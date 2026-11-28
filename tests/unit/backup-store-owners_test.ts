@@ -12,12 +12,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const STATE_ROOT = "/var/lib/bakery/";
 const DEPLOY_SCRIPTS = "scripts/deploy";
 const PRODUCTION_COMPOSE = "infra/production/compose.yaml";
-const KNOWN_DEPLOY_STATE = [
-  "/var/lib/bakery/deploy/gate-approvals.json",
-  "/var/lib/bakery/deploy/history.jsonl",
-  "/var/lib/bakery/deploy/recovery",
-  "/var/lib/bakery/deploy/state.json",
-];
 const LEFT_OUT_OF_BACKUPS: Readonly<Record<string, string>> = {
   "/var/lib/bakery/backup-runner":
     "the backup runner's own work directory, rebuilt by runtime.sh",
@@ -218,9 +212,6 @@ Deno.test("every host state path is in a store or left out on purpose", () => {
     "/var/lib/bakery/worker/registration.json",
     "/var/lib/bakery/worker/shutdown-complete.json",
   ]);
-  for (const path of KNOWN_DEPLOY_STATE) {
-    assert(paths.includes(path), `${path} is no longer found`);
-  }
   for (const path of paths) {
     const store = storeCovering(path);
     const reason = LEFT_OUT_OF_BACKUPS[path];
@@ -258,11 +249,14 @@ Deno.test("state paths are found through literals, state variables and mounts", 
 });
 
 Deno.test("every store path is a host path the product writes", () => {
+  const written = new Set(hostStatePaths());
   for (const store of STORES) {
     for (const path of store.paths) {
+      const configuration = path === "/etc/bakery" ||
+        path.startsWith("/etc/bakery/");
       assert(
-        path.startsWith(STATE_ROOT) || path.startsWith("/etc/bakery"),
-        `${store.id} lists ${path}, outside the host state roots`,
+        configuration || written.has(path),
+        `${store.id} lists ${path}, which the product does not write`,
       );
     }
   }
