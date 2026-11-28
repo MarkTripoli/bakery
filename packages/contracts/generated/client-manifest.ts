@@ -21060,6 +21060,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
             "worker.plugin.files",
@@ -22987,7 +22988,10 @@ export const clientManifest = {
           "type": "array",
           "items": {
             "type": "string",
-            "const": "identity.read",
+            "enum": [
+              "identity.read",
+              "model.inference"
+            ],
             "description": "Default deny: an empty list grants no action. Each array item follows this format."
           }
         },
@@ -52233,6 +52237,7 @@ export const clientManifest = {
                   "worker.claim",
                   "worker.repositorySource",
                   "worker.tools.secrets",
+                  "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
                   "worker.plugin.files",
@@ -52894,7 +52899,10 @@ export const clientManifest = {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "const": "identity.read",
+                  "enum": [
+                    "identity.read",
+                    "model.inference"
+                  ],
                   "description": "Actions permitted to use the secret. Each array item follows this format."
                 },
                 "description": "Actions permitted to use the secret."
@@ -75840,6 +75848,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
             "worker.plugin.files",
@@ -76381,7 +76390,10 @@ export const clientManifest = {
           "type": "array",
           "items": {
             "type": "string",
-            "const": "identity.read",
+            "enum": [
+              "identity.read",
+              "model.inference"
+            ],
             "description": "Actions permitted to use the secret. Each array item follows this format."
           },
           "description": "Actions permitted to use the secret."
@@ -82019,6 +82031,10 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Current inventory revision used to judge check freshness."
+        },
+        "meteredModelReady": {
+          "type": "boolean",
+          "description": "Whether the machine still takes model work paid by API key although its model check fails: the only blocked capability is model and the machine has an enabled api_secret binding to a live key that allows model.inference. The claim gate then admits only api-route jobs that such a key covers."
         }
       },
       "required": [
@@ -82029,7 +82045,8 @@ export const clientManifest = {
         "blockedCapabilities",
         "failedChecks",
         "credentialGeneration",
-        "inventoryRevision"
+        "inventoryRevision",
+        "meteredModelReady"
       ],
       "additionalProperties": false,
       "description": "Safe per-machine dispatch gate projection. Freshness is evaluated against the host credential generation, inventory revision and check expiry by the same dispatchGate rule the worker claim gate uses, which also folds in host status, desired mode and heartbeat connectivity; stale results are omitted."

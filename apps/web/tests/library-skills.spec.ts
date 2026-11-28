@@ -353,6 +353,29 @@ for (
       await still(page, "skill-file-cannot-show");
     });
 
+    test("a huge table is cut off and an address with brackets links", async ({ page }) => {
+      const address = "https://api.test/items?page[size]=2";
+      await skillsFixture(page, {
+        extraFiles: [{
+          path: "huge.md",
+          mediaType: "text/markdown",
+          words: `[docs](${address})\n\n${"a|".repeat(40)}\n${
+            "-|".repeat(40)
+          }\n${"|\n".repeat(400)}`,
+        }],
+      });
+      await page.goto(skillPage(IDS.houseStyle));
+      const files = page.getByTestId("skill-files");
+      await files.getByRole("button", { name: "huge.md" }).click();
+      await expect(files.getByRole("link", { name: "docs" })).toHaveAttribute(
+        "href",
+        address,
+      );
+      await expect(files.getByRole("columnheader")).toHaveCount(40);
+      await expect(files.getByRole("cell")).toHaveCount(4_960);
+      await expect(files.locator("pre").last()).toContainText("|");
+    });
+
     test("awkward files stay inside the page and lose nothing", async ({ page }) => {
       const longName =
         "references/a-very-long-reference-file-name-for-the-team.md";
@@ -370,6 +393,17 @@ for (
               "---\n\nNever publish without approval.\n\n---\n\n| Rule | Why |\n| --- | --- |\n| Ask first | Mistakes |\n",
           },
           { path: "empty.txt", mediaType: "text/plain", words: "" },
+          {
+            path: "wide.md",
+            mediaType: "text/markdown",
+            words: `| ${
+              Array.from({ length: 12 }, (_, i) => `Column ${i + 1}`).join(
+                " | ",
+              )
+            } |\n|${" --- |".repeat(12)}\n| ${
+              Array.from({ length: 12 }, () => "measurement").join(" | ")
+            } |\n`,
+          },
           { path: longName, mediaType: "text/markdown", words: "Short." },
         ],
       });
@@ -392,6 +426,24 @@ for (
       await expect(files.getByRole("cell", { name: "Ask first" }))
         .toBeVisible();
       await still(page, "skill-files-table");
+      await files.getByRole("button", { name: "wide.md" }).click();
+      const wide = files.getByRole("group", { name: /^Column 1, / });
+      await expect(wide).toBeVisible();
+      expect(
+        await page.evaluate(() =>
+          document.documentElement.scrollWidth - globalThis.innerWidth
+        ),
+      ).toBeLessThanOrEqual(0);
+      expect(
+        await files.getByRole("cell", { name: "measurement" }).first()
+          .evaluate((cell) => cell.getBoundingClientRect().width),
+      ).toBeGreaterThan(60);
+      if (test.info().project.name === "mobile") {
+        expect(
+          await wide.evaluate((box) => box.scrollWidth > box.clientWidth),
+        ).toBe(true);
+      }
+      await still(page, "skill-files-wide-table");
       await files.getByRole("button", { name: "empty.txt" }).click();
       await expect(files).toContainText("This file is empty.");
       const long = files.getByRole("button", { name: longName });

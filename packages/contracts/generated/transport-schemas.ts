@@ -21497,6 +21497,21 @@ const transportSchemas = {
         "inputs": "Every input pinned for this attempt's run, ordered as the pins were created."
       }
     },
+    "WorkerModelKey": {
+      "fields": [
+        "provider",
+        "apiKey"
+      ],
+      "fieldTypes": {
+        "provider": "enum(anthropic|openai|openrouter)",
+        "apiKey": "string"
+      },
+      "description": "The model API key a coding agent pays with on a metered route, read by the worker holding the attempt's live lease. It comes from the enabled api_secret binding of this machine, the job's harness and the job's provider, and is never stored by the worker or shown in output.",
+      "fieldDescriptions": {
+        "provider": "The model provider the key belongs to; the worker hands it to the harness under that provider's own variable.",
+        "apiKey": "The decrypted key from the binding's secret; the worker passes it to the coding agent's process and redacts it from every output."
+      }
+    },
     "CoordinationPlan": {
       "projection": "coordination_plans",
       "fields": [
@@ -27474,7 +27489,8 @@ const transportSchemas = {
         "blockedCapabilities",
         "failedChecks",
         "credentialGeneration",
-        "inventoryRevision"
+        "inventoryRevision",
+        "meteredModelReady"
       ],
       "fieldTypes": {
         "workerHostId": "uuid",
@@ -27484,7 +27500,8 @@ const transportSchemas = {
         "blockedCapabilities": "string[]",
         "failedChecks": "DispatchBlocker[]",
         "credentialGeneration": "integer",
-        "inventoryRevision": "integer"
+        "inventoryRevision": "integer",
+        "meteredModelReady": "boolean"
       },
       "nullableFields": [
         "reason"
@@ -27498,7 +27515,8 @@ const transportSchemas = {
         "blockedCapabilities": "Sorted capabilities blocked by fresh failed or unknown capability checks.",
         "failedChecks": "Sorted fresh failed or unknown checks with bounded safe reasons; stale or superseded checks are excluded.",
         "credentialGeneration": "Current credential generation used to judge check freshness.",
-        "inventoryRevision": "Current inventory revision used to judge check freshness."
+        "inventoryRevision": "Current inventory revision used to judge check freshness.",
+        "meteredModelReady": "Whether the machine still takes model work paid by API key although its model check fails: the only blocked capability is model and the machine has an enabled api_secret binding to a live key that allows model.inference. The claim gate then admits only api-route jobs that such a key covers."
       }
     },
     "WorkerEnrollmentSummary": {

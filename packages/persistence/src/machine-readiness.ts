@@ -1068,6 +1068,13 @@ export function createMachineReadinessWorkflows(
       ) {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
+      await transaction.query(
+        `update bakery.worker_enrollments
+         set canceled_at = current_timestamp, updated_at = current_timestamp,
+             version = version + 1
+         where organization_id = $1 and id = $2`,
+        [organizationId, predecessor.id],
+      );
       const successor = await insertEnrollment({
         organizationId,
         principalId,
@@ -1079,18 +1086,11 @@ export function createMachineReadinessWorkflows(
           slots: predecessor.slots,
         },
         replacementOfId: predecessor.id,
-        targetWorkerHostId: null,
-        expectedCredentialGeneration: null,
+        targetWorkerHostId: predecessor.targetWorkerHostId,
+        expectedCredentialGeneration: predecessor.expectedCredentialGeneration,
         metadata,
         now,
       });
-      await transaction.query(
-        `update bakery.worker_enrollments
-         set canceled_at = current_timestamp, updated_at = current_timestamp,
-             version = version + 1
-         where organization_id = $1 and id = $2`,
-        [organizationId, predecessor.id],
-      );
       await appendEnrollmentEvent(
         organizationId,
         predecessor.id,
@@ -1567,13 +1567,30 @@ export function createMachineReadinessWorkflows(
         throw new StandardError({ code: "UNPROCESSABLE" });
       }
       if (input.secretId) {
-        const secret = await transaction.query<{ id: string }>(
-          `select id from bakery.secrets
-           where organization_id = $1 and id = $2`,
+        const secret = await transaction.query<{ provider: string | null }>(
+          `select provider from bakery.secrets
+           where organization_id = $1 and id = $2 and revoked_at is null`,
           [organizationId, input.secretId],
         );
-        if (secret.rows.length === 0) {
+        const found = secret.rows[0];
+        if (found === undefined) {
           throw new StandardError({ code: "UNPROCESSABLE" });
+        }
+        if (
+          input.billingRoute !== "api_metered" ||
+          found.provider !== input.provider
+        ) {
+          throw new StandardError({
+            code: "VALIDATION_FAILED",
+            params: {
+              issues: [{
+                path: ["secretId"],
+                code: "model_key_provider_mismatch",
+                message:
+                  "Choose a metered API key saved for this binding's provider.",
+              }],
+            },
+          });
         }
       }
       const inserted = await transaction.query<{ id: string }>(
