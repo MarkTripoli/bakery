@@ -492,3 +492,71 @@ Deno.test("re-pair rotation refuses non-revoked hosts and stale generations", ()
       beforeStale,
     );
   }));
+
+Deno.test("an agent's sign-in state is a state word only: token-shaped or misplaced detection fields are refused and never stored", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-sign-in-state-only",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const token = "sk-ant-oat01-detection-must-never-carry-this";
+    const send = (component: Record<string, unknown>) =>
+      workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision: 1,
+          components: [{
+            componentKey: "harness.claude",
+            kind: "harness",
+            actualVersion: "2.1.331",
+            installOwner: "external",
+            adapterVersion: "agent-detection-1",
+            observedAt: OBSERVED,
+            capabilities: [],
+            maintenanceSupport: { remoteLogin: "none", verbs: [] },
+            ...component,
+          }],
+          checks: [],
+        },
+        { headers: { ...PROTOCOL }, idempotencyKey: crypto.randomUUID() },
+      );
+    const refused = [
+      { agentKey: "claude_code", signIn: token, detectionTrigger: "start" },
+      { agentKey: "claude_code", signIn: "signed_in", detectionTrigger: token },
+      { agentKey: "codex", signIn: "signed_in", detectionTrigger: "start" },
+      { signIn: "signed_in", detectionTrigger: "start" },
+      { agentKey: "claude_code", detectionTrigger: "start" },
+      { agentKey: "claude_code", signIn: "signed_in" },
+      {
+        agentKey: "claude_code",
+        signIn: "signed_in",
+        detectionTrigger: "start",
+        kind: "toolchain",
+      },
+    ];
+    for (const fields of refused) {
+      const response = await send(fields);
+      const text = await response.text();
+      assertEquals(response.status, 422, JSON.stringify(fields));
+      assertEquals(text.includes(token), false, "the refusal echoes nothing");
+    }
+    const components = await adminRequest(
+      fixture,
+      `/v1/workers/${worker.registration.workerHostId}/components?limit=25`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(components.status, 200);
+    const body = await components.text();
+    assertEquals(JSON.parse(body).items, []);
+    const stored = await fixture.pgDatabase.query<{ rows: number }>(
+      `select count(*)::int as rows from bakery.worker_components
+       where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(stored.rows[0]?.rows, 0);
+  }));

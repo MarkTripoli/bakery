@@ -1,0 +1,275 @@
+import { join } from "node:path";
+import {
+  type AgentDetectionTrigger,
+  type AgentSignInState,
+  agentVersionFrom,
+  CODING_AGENT_COMPONENT_KEYS,
+  type CodingAgentKey,
+  isCodingAgentKey,
+  UNREADABLE_AGENT_VERSION,
+} from "@bakery/contracts/coding-agents";
+import { jobHarnessOf } from "./harness-dispatch.ts";
+import {
+  type HarnessChildEnvironment,
+  probeHarnessCommand,
+} from "./harness-common.ts";
+import type { WorkerInventoryComponent } from "./types.ts";
+
+export const AGENT_DETECTION_INTERVAL_MS = 900_000;
+export const AGENT_DETECTION_JITTER_MS = 60_000;
+export const AGENT_PROBE_TIMEOUT_MS = 5_000;
+const AGENT_DETECTION_ADAPTER_VERSION = "agent-detection-1";
+const VERSION_ARGS: readonly string[] = Object.freeze(["--version"]);
+const PROGRAM_NOT_RUNNABLE_EXIT_CODES: ReadonlySet<number> = new Set([
+  126,
+  127,
+]);
+
+const SIGN_IN_STATUS_ARGS: Readonly<
+  Record<CodingAgentKey, readonly string[] | null>
+> = Object.freeze({
+  claude_code: Object.freeze(["auth", "status"]),
+  codex: Object.freeze(["login", "status"]),
+  pi: null,
+});
+
+const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
+  number,
+  AgentSignInState
+>([
+  [0, "signed_in"],
+  [1, "signed_out"],
+]);
+
+export type AgentProbeTarget = Readonly<{
+  agentKey: CodingAgentKey;
+  executable: string;
+  cwd: string;
+  environment: HarnessChildEnvironment;
+}>;
+
+export type AgentProgramResult =
+  | Readonly<{ kind: "missing" }>
+  | Readonly<{ kind: "timed_out" }>
+  | Readonly<{ kind: "exited"; code: number; firstLine: string | null }>;
+
+export type AgentProgramRunner = (
+  target: AgentProbeTarget,
+  args: readonly string[],
+  keepFirstLine: boolean,
+  signal: AbortSignal,
+) => Promise<AgentProgramResult>;
+
+export type AgentDetectorOptions = {
+  targets: readonly AgentProbeTarget[];
+  run?: AgentProgramRunner;
+  now?: () => Date;
+  monotonicNow?: () => number;
+  random?: () => number;
+};
+
+type DetectedAgent = Readonly<{
+  agentKey: CodingAgentKey;
+  version: string;
+  signIn: AgentSignInState;
+  trigger: AgentDetectionTrigger;
+  observedAt: string;
+}>;
+
+export type AgentHomeLocations = Readonly<{
+  home: string | undefined;
+  claudeConfigDir?: string;
+  codexHome?: string;
+  piAgentDir?: string;
+}>;
+
+function agentEnvironment(
+  agentKey: CodingAgentKey,
+  home: string,
+  locations: AgentHomeLocations,
+): HarnessChildEnvironment {
+  if (agentKey === "claude_code") {
+    const own = locations.claudeConfigDir;
+    return own === undefined || own === join(home, ".claude")
+      ? { HOME: home }
+      : { HOME: home, CLAUDE_CONFIG_DIR: own };
+  }
+  if (agentKey === "codex") {
+    return {
+      HOME: home,
+      CODEX_HOME: locations.codexHome ?? join(home, ".codex"),
+    };
+  }
+  return locations.piAgentDir === undefined
+    ? { HOME: home }
+    : { HOME: home, PI_CODING_AGENT_DIR: locations.piAgentDir };
+}
+
+export function agentProbeTargets(
+  harnesses: readonly Readonly<
+    { name: string; executable: string; repository: string }
+  >[],
+  locations: AgentHomeLocations,
+): AgentProbeTarget[] {
+  return harnesses.flatMap((harness) => {
+    const agentKey = jobHarnessOf(harness.name);
+    if (agentKey === undefined || !isCodingAgentKey(agentKey)) return [];
+    const home = locations.home ?? harness.repository;
+    return [{
+      agentKey,
+      executable: harness.executable,
+      cwd: home,
+      environment: agentEnvironment(agentKey, home, locations),
+    }];
+  });
+}
+
+export async function runAgentProgram(
+  target: AgentProbeTarget,
+  args: readonly string[],
+  keepFirstLine: boolean,
+  signal: AbortSignal = new AbortController().signal,
+  timeoutMs = AGENT_PROBE_TIMEOUT_MS,
+): Promise<AgentProgramResult> {
+  let probe;
+  try {
+    probe = await probeHarnessCommand({
+      executable: target.executable,
+      args,
+      cwd: target.cwd,
+      environment: target.environment,
+      signal,
+      waitMs: timeoutMs,
+      keepFirstLine,
+    });
+  } catch {
+    return { kind: "missing" };
+  }
+  if (probe.timedOut) return { kind: "timed_out" };
+  if (probe.code === null || PROGRAM_NOT_RUNNABLE_EXIT_CODES.has(probe.code)) {
+    return { kind: "missing" };
+  }
+  return {
+    kind: "exited",
+    code: probe.code,
+    firstLine: keepFirstLine ? probe.firstLine ?? null : null,
+  };
+}
+
+function readVersion(result: AgentProgramResult): string {
+  if (result.kind !== "exited" || result.code !== 0) {
+    return UNREADABLE_AGENT_VERSION;
+  }
+  return (result.firstLine === null
+    ? null
+    : agentVersionFrom(result.firstLine)) ??
+    UNREADABLE_AGENT_VERSION;
+}
+
+function signInFrom(result: AgentProgramResult): AgentSignInState {
+  return result.kind === "exited"
+    ? SIGN_IN_BY_EXIT_CODE.get(result.code) ?? "unknown"
+    : "unknown";
+}
+
+export class AgentDetector {
+  readonly #targets: readonly AgentProbeTarget[];
+  readonly #run: AgentProgramRunner;
+  readonly #now: () => Date;
+  readonly #monotonicNow: () => number;
+  readonly #random: () => number;
+  #detected: readonly DetectedAgent[] = [];
+  #tail: Promise<void> = Promise.resolve();
+  #runsUnderWay = 0;
+  #nextDueAtMs: number | null = null;
+  readonly #stopped = new AbortController();
+
+  constructor(options: AgentDetectorOptions) {
+    this.#targets = options.targets;
+    this.#run = options.run ?? runAgentProgram;
+    this.#now = options.now ?? (() => new Date());
+    this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
+    this.#random = options.random ?? Math.random;
+  }
+
+  detect(trigger: AgentDetectionTrigger): Promise<void> {
+    if (this.#stopped.signal.aborted) return Promise.resolve();
+    this.#runsUnderWay += 1;
+    const run = this.#tail.then(() => this.#detectAll(trigger)).finally(() => {
+      this.#runsUnderWay -= 1;
+    });
+    this.#tail = run.catch(() => undefined);
+    return run;
+  }
+
+  detectWhenDue(): Promise<void> | null {
+    if (this.#runsUnderWay > 0 || this.#stopped.signal.aborted) return null;
+    if (this.#nextDueAtMs === null) return this.detect("start");
+    if (this.#monotonicNow() < this.#nextDueAtMs) return null;
+    return this.detect("schedule");
+  }
+
+  async stop(): Promise<void> {
+    this.#stopped.abort();
+    await this.#tail;
+  }
+
+  inventoryComponents(): WorkerInventoryComponent[] {
+    return this.#detected.map((agent) => ({
+      componentKey: CODING_AGENT_COMPONENT_KEYS[agent.agentKey],
+      kind: "harness",
+      actualVersion: agent.version,
+      installOwner: "external",
+      adapterVersion: AGENT_DETECTION_ADAPTER_VERSION,
+      observedAt: agent.observedAt,
+      capabilities: [],
+      maintenanceSupport: { remoteLogin: "none", verbs: [] },
+      agentKey: agent.agentKey,
+      signIn: agent.signIn,
+      detectionTrigger: agent.trigger,
+    }));
+  }
+
+  async #detectAll(trigger: AgentDetectionTrigger): Promise<void> {
+    const observedAt = this.#now().toISOString();
+    const found = await Promise.all(
+      this.#targets.map((target) =>
+        this.#detectOne(target, trigger, observedAt).catch(() => null)
+      ),
+    );
+    if (this.#stopped.signal.aborted) return;
+    this.#detected = found.filter((agent): agent is DetectedAgent =>
+      agent !== null
+    );
+    this.#nextDueAtMs = this.#monotonicNow() + AGENT_DETECTION_INTERVAL_MS +
+      Math.floor(this.#random() * AGENT_DETECTION_JITTER_MS);
+  }
+
+  async #detectOne(
+    target: AgentProbeTarget,
+    trigger: AgentDetectionTrigger,
+    observedAt: string,
+  ): Promise<DetectedAgent | null> {
+    const version = await this.#run(
+      target,
+      VERSION_ARGS,
+      true,
+      this.#stopped.signal,
+    );
+    if (version.kind === "missing") return null;
+    return {
+      agentKey: target.agentKey,
+      version: readVersion(version),
+      signIn: await this.#signIn(target),
+      trigger,
+      observedAt,
+    };
+  }
+
+  async #signIn(target: AgentProbeTarget): Promise<AgentSignInState> {
+    const args = SIGN_IN_STATUS_ARGS[target.agentKey];
+    return args === null ? "unknown" : signInFrom(
+      await this.#run(target, args, false, this.#stopped.signal),
+    );
+  }
+}

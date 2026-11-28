@@ -9291,9 +9291,39 @@
           "type": "jsonb",
           "nullable": false,
           "references": null
+        },
+        {
+          "name": "agent_key",
+          "type": "enum(claude_code,codex,pi)?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "sign_in_state",
+          "type": "enum(signed_in,signed_out,unknown)?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "support",
+          "type": "enum(supported,unsupported)?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "supported_range",
+          "type": "text?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "detection_trigger",
+          "type": "enum(start,schedule,refresh)?",
+          "nullable": true,
+          "references": null
         }
       ],
-      "constraints": "UNIQUE(worker_host_id,component_key); one row per host component from the latest accepted inventory report; changing inventory increments the host inventory revision. Paths stay host-local unless a scoped diagnostic explicitly needs one; no secret values. Externally managed installations stay read-only until an Admin explicitly adopts a supported install. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "UNIQUE(worker_host_id,component_key); one row per host component from the latest accepted inventory report; changing inventory increments the host inventory revision. Paths stay host-local unless a scoped diagnostic explicitly needs one; no secret values. Externally managed installations stay read-only until an Admin explicitly adopts a supported install. agent_key, sign_in_state and detection_trigger are set together, only on a detected coding agent's own harness component; sign_in_state is the state word alone, never account or token content; support and supported_range are judged by the server from the shared per-agent minimum version. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": []
     },
     {

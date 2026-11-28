@@ -1,4 +1,12 @@
 import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
+import {
+  AGENT_DETECTION_TRIGGERS,
+  AGENT_SIGN_IN_STATES,
+  agentVersionSupport,
+  CODING_AGENT_COMPONENT_KEYS,
+  isCodingAgentKey,
+  supportedAgentRange,
+} from "@bakery/contracts/coding-agents";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "./postgres.ts";
 import {
@@ -92,7 +100,56 @@ export type InventoryComponentInput = {
   observedAt: string;
   capabilities: unknown;
   maintenanceSupport: unknown;
+  agentKey?: string | null;
+  signIn?: string | null;
+  detectionTrigger?: string | null;
 };
+
+type AgentDetectionColumns = {
+  agentKey: string | null;
+  signIn: string | null;
+  support: string | null;
+  supportedRange: string | null;
+  detectionTrigger: string | null;
+};
+
+const NOT_A_DETECTED_AGENT: AgentDetectionColumns = Object.freeze({
+  agentKey: null,
+  signIn: null,
+  support: null,
+  supportedRange: null,
+  detectionTrigger: null,
+});
+
+function agentDetectionColumns(
+  component: InventoryComponentInput,
+): AgentDetectionColumns {
+  const agentKey = component.agentKey ?? null;
+  const signIn = component.signIn ?? null;
+  const detectionTrigger = component.detectionTrigger ?? null;
+  if (agentKey === null) {
+    if (signIn !== null || detectionTrigger !== null) {
+      throw new StandardError({ code: "UNPROCESSABLE" });
+    }
+    return NOT_A_DETECTED_AGENT;
+  }
+  if (
+    !isCodingAgentKey(agentKey) || component.kind !== "harness" ||
+    component.componentKey !== CODING_AGENT_COMPONENT_KEYS[agentKey] ||
+    signIn === null || detectionTrigger === null
+  ) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  assertVocabulary(signIn, AGENT_SIGN_IN_STATES);
+  assertVocabulary(detectionTrigger, AGENT_DETECTION_TRIGGERS);
+  return {
+    agentKey,
+    signIn,
+    support: agentVersionSupport(agentKey, component.actualVersion),
+    supportedRange: supportedAgentRange(agentKey),
+    detectionTrigger,
+  };
+}
 
 export type InventoryCheckInput = {
   checkId: string;
@@ -584,6 +641,8 @@ function componentFingerprint(
     actualDigest?: string | null;
     installOwner: string;
     maintenanceSupport: unknown;
+    agentKey?: string | null;
+    signIn?: string | null;
   }[],
 ): string {
   return canonicalJson(
@@ -593,6 +652,8 @@ function componentFingerprint(
       digest: component.actualDigest ?? null,
       owner: component.installOwner,
       support: component.maintenanceSupport ?? {},
+      agent: component.agentKey ?? null,
+      signIn: component.signIn ?? null,
     })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   );
 }
@@ -1338,6 +1399,7 @@ export function createMachineReadinessWorkflows(
         if (!declared.every((entry) => hostCapabilities.includes(entry))) {
           throw new StandardError({ code: "UNPROCESSABLE" });
         }
+        agentDetectionColumns(component);
         assertSafeText(component.channel, "UNPROCESSABLE");
       }
       for (const check of input.checks) {
@@ -1362,9 +1424,11 @@ export function createMachineReadinessWorkflows(
         actual_digest: string | null;
         install_owner: string;
         maintenance_support: unknown;
+        agent_key: string | null;
+        sign_in_state: string | null;
       }>(
         `select component_key, actual_version, actual_digest, install_owner,
-                maintenance_support
+                maintenance_support, agent_key, sign_in_state
          from bakery.worker_components
          where worker_host_id = $1`,
         [hostRow.id],
@@ -1376,6 +1440,8 @@ export function createMachineReadinessWorkflows(
           actualDigest: row.actual_digest,
           installOwner: row.install_owner,
           maintenanceSupport: row.maintenance_support,
+          agentKey: row.agent_key,
+          signIn: row.sign_in_state,
         }))) !== componentFingerprint(input.components);
 
       await transaction.query(
@@ -1385,13 +1451,16 @@ export function createMachineReadinessWorkflows(
       for (const component of input.components) {
         assertVocabulary(component.kind, COMPONENT_KINDS);
         assertVocabulary(component.installOwner, COMPONENT_INSTALL_OWNERS);
+        const agent = agentDetectionColumns(component);
         await transaction.query(
           `insert into bakery.worker_components (
              organization_id, worker_host_id, component_key, kind,
              actual_version, actual_digest, install_owner, adapter_version,
              available_version, channel, observed_at, capabilities,
-             maintenance_support
-           ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)`,
+             maintenance_support, agent_key, sign_in_state, support,
+             supported_range, detection_trigger
+           ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
+             $13::jsonb, $14, $15, $16, $17, $18)`,
           [
             hostRow.organizationId,
             hostRow.id,
@@ -1406,6 +1475,11 @@ export function createMachineReadinessWorkflows(
             new Date(component.observedAt),
             JSON.stringify(component.capabilities ?? []),
             JSON.stringify(component.maintenanceSupport ?? {}),
+            agent.agentKey,
+            agent.signIn,
+            agent.support,
+            agent.supportedRange,
+            agent.detectionTrigger,
           ],
         );
       }

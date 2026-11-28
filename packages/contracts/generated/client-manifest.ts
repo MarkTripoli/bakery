@@ -24277,6 +24277,33 @@ export const clientManifest = {
                   }
                 ],
                 "x-utf8-max-bytes": 8000
+              },
+              "agentKey": {
+                "description": "Built-in coding agent this harness component is, set only by agent detection and only on that agent's own component key (harness.claude, harness.codex or harness.pi); omitted for every other component. The server derives whether its actualVersion is supported from this key.",
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ]
+              },
+              "signIn": {
+                "description": "Whether the agent's own sign-in status command said it is signed in (exit 0), signed out (exit 1), or neither (unknown, also for an agent with no such command). Only this state word is sent: never the command's output, an account name, a token or any credential content. Required with agentKey, omitted otherwise.",
+                "type": "string",
+                "enum": [
+                  "signed_in",
+                  "signed_out",
+                  "unknown"
+                ]
+              },
+              "detectionTrigger": {
+                "description": "What started the detection run that produced this entry: the worker starting, the fifteen-minute schedule, or a refresh_inventory maintenance request. Required with agentKey, omitted otherwise.",
+                "type": "string",
+                "enum": [
+                  "start",
+                  "schedule",
+                  "refresh"
+                ]
               }
             },
             "required": [
@@ -55280,6 +55307,91 @@ export const clientManifest = {
                   }
                 ],
                 "description": "Structured adapter support flags, including remote-login support."
+              },
+              "agentKey": {
+                "anyOf": [
+                  {
+                    "description": "Built-in coding agent this component is when the worker's agent detection reported it; null for the worker binary, toolchains and any component detection did not report.",
+                    "type": "string",
+                    "enum": [
+                      "claude_code",
+                      "codex",
+                      "pi"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.agentKey may be null in the safe projection."
+              },
+              "signIn": {
+                "anyOf": [
+                  {
+                    "description": "The agent's own sign-in status as the worker last read it: signed_in, signed_out, or unknown when the agent has no status command or its answer was neither. Only this state is stored, never account names, tokens or command output; null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "signed_in",
+                      "signed_out",
+                      "unknown"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.signIn may be null in the safe projection."
+              },
+              "support": {
+                "anyOf": [
+                  {
+                    "description": "Whether actualVersion meets Bakery's minimum supported version for this agent, judged by the server from the shared per-agent table; a version the worker could not read is unsupported. Null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "supported",
+                      "unsupported"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.support may be null in the safe projection."
+              },
+              "supportedRange": {
+                "anyOf": [
+                  {
+                    "description": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.supportedRange may be null in the safe projection."
+              },
+              "detectionTrigger": {
+                "anyOf": [
+                  {
+                    "description": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "schedule",
+                      "refresh"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.detectionTrigger may be null in the safe projection."
               }
             },
             "required": [
