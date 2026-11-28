@@ -29,6 +29,11 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import {
+  ArchiveCommand,
+  needsArchiveCommand,
+} from "./library/ArchiveCommand.tsx";
+import {
+  SourceProblemCommand,
   useCheckedWhen,
   useSourceProblemSentence,
 } from "./library/SkillSourceCheckControl.tsx";
@@ -353,6 +358,17 @@ function Review(
             {failed}
           </UI.InlineNotice>
         )}
+        {outcome?.state === "failed" &&
+            needsArchiveCommand(
+              importFailureKind(
+                outcome.failureCode,
+                address,
+                check.latestRevision,
+                archive,
+              ),
+            )
+          ? <ArchiveCommand />
+          : null}
         <UI.Text variant="strong">
           {check.changesTruncated
             ? translate("library.skills.update.truncated", {
@@ -484,6 +500,10 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
             source.data?.sourceType === "url",
           )} {translate("library.skills.update.stillWorks")}
         </UI.InlineNotice>
+        <SourceProblemCommand
+          check={result}
+          archive={source.data?.sourceType === "url"}
+        />
         <UI.Inline gap="compact">
           {back}
           {retry}

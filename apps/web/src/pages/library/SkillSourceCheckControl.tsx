@@ -9,6 +9,7 @@ import {
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ArchiveCommand, needsArchiveCommand } from "./ArchiveCommand.tsx";
 import { importFailureKind } from "./skill-source-state.ts";
 import { shortRevision } from "./skill-update-state.ts";
 
@@ -44,6 +45,21 @@ export function useSourceProblemSentence() {
       },
     );
   };
+}
+
+export function SourceProblemCommand(
+  { check, archive }: {
+    readonly check: SkillSourceCheck;
+    readonly archive: boolean;
+  },
+) {
+  const kind = importFailureKind(
+    check.problem,
+    "",
+    check.requestedRevision,
+    archive,
+  );
+  return needsArchiveCommand(kind) ? <ArchiveCommand /> : null;
 }
 
 export function SkillSourceCheckControl(
@@ -118,6 +134,7 @@ export function SkillSourceCheckControl(
           {problemSentence(result, address, archive)}{" "}
           {translate("library.skills.update.stillWorks")}
         </UI.InlineNotice>
+        <SourceProblemCommand check={result} archive={archive} />
         {checkButton(translate("library.skills.update.checkAgain"))}
       </UI.Stack>
     );

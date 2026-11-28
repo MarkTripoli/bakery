@@ -7975,8 +7975,5 @@
   "library.skills.add.hint.archiveFolder": "⟪Where the skill is in the archive. Leave empty when it is at the top.⟫",
   "library.skills.add.problem.archiveAddress": "⟪Enter the web address.⟫",
   "library.skills.add.failure.unavailableArchive": "⟪Bakery could not read {address}. Check the address and that this installation can read it.⟫",
-  "library.skills.add.failure.savedArchive": "⟪This address is already saved. Choose it under A source added before.⟫",
-  "library.skills.add.hint.webAddress": "⟪Where the archive is. Build it inside the skill's folder with: tar --format=ustar -b 1 -czf skill.tar.gz SKILL.md, then each other file by name. Folder entries are not accepted, so GitHub's download links do not work yet.⟫",
-  "library.skills.add.failure.invalidArchive": "⟪Bakery cannot use what is in {folder} of the archive. It needs SKILL.md there and must be built with tar --format=ustar -b 1, naming each file and no folders.⟫",
-  "library.skills.add.failure.invalidArchiveAtTop": "⟪Bakery cannot use the archive at {address}. Build it inside the skill's folder with: tar --format=ustar -b 1 -czf skill.tar.gz SKILL.md, then each other file by name. GitHub's download links do not work yet.⟫"
+  "library.skills.add.failure.savedArchive": "⟪This address is already saved. Choose it under A source added before.⟫"
 }

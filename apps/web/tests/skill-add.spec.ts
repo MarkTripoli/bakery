@@ -355,8 +355,15 @@ test.describe("add a skill from a source", () => {
     await expect(box(page, /Branch, tag or commit/)).toHaveCount(0);
     await submit(page).click();
     await expect(page.getByRole("alert")).toContainText(
-      "Bakery cannot use the archive at https://example.test/acme/release.tar.gz. Build it inside the skill's folder with: tar --format=ustar -b 1 -czf skill.tar.gz SKILL.md",
+      "Bakery cannot use the archive at https://example.test/acme/release.tar.gz. Build it inside the skill's folder with the command below",
     );
+    const command = page.getByRole("region", {
+      name: "Command that builds the archive",
+    });
+    await expect(command).toHaveText(
+      "tar --format=ustar -b 1 -czf skill.tar.gz SKILL.md",
+    );
+    await expect(command).toHaveCSS("white-space", "pre");
     await still(page, "skill-add-web-failed");
   });
 
