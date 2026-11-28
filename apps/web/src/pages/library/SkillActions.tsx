@@ -617,7 +617,11 @@ function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
   if (agents.size === 0 && workflows.size === 0 && !more) {
     return (
       <UI.Text variant="muted">
-        {translate("library.skill.turnOff.none")}
+        {translate(
+          skill.scope === "personal"
+            ? "library.skill.turnOff.nonePrivate"
+            : "library.skill.turnOff.none",
+        )}
       </UI.Text>
     );
   }

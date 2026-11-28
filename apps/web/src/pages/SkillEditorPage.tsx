@@ -254,12 +254,17 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     }
   };
 
+  const showCheckResult = () => {
+    setShowProblems(true);
+    if (phone) setView("files");
+  };
+
   const publish = () =>
     void run(async () => {
       const result = await state.check();
       if (result === null) return;
       if (!result.ok) {
-        setShowProblems(true);
+        showCheckResult();
         focusAfterPaint(() => problemsHeading.current);
         return;
       }
@@ -375,7 +380,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         onClick={() =>
           void run(async () => {
             const result = await state.check();
-            if (result !== null) setShowProblems(true);
+            if (result !== null) showCheckResult();
           })}
       >
         {translate("library.skills.editor.check")}
@@ -743,21 +748,23 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                         title={translate(words.key, words.values)}
                         tone="danger"
                       />
-                      {missing === null ? null : (
-                        <UI.Inline>
-                          <UI.Button
-                            variant="secondary"
-                            disabled={working}
-                            aria-label={translate(
-                              "library.skills.editor.problems.addNamed",
-                              { file: missing },
-                            )}
-                            onClick={() => addMissing(missing)}
-                          >
-                            {translate("library.skills.editor.problems.add")}
-                          </UI.Button>
-                        </UI.Inline>
-                      )}
+                      {missing === null
+                        ? null
+                        : (
+                          <UI.Inline data-line="row-action">
+                            <UI.Button
+                              variant="secondary"
+                              disabled={working}
+                              aria-label={translate(
+                                "library.skills.editor.problems.addNamed",
+                                { file: missing },
+                              )}
+                              onClick={() => addMissing(missing)}
+                            >
+                              {translate("library.skills.editor.problems.add")}
+                            </UI.Button>
+                          </UI.Inline>
+                        )}
                     </div>
                   );
                 })}
@@ -839,7 +846,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 })}
             </UI.Text>
             <UI.Text variant="caption">
-              {translate("library.skills.editor.untilPublish")}
+              {translate(
+                skill.scope === "personal"
+                  ? "library.skills.editor.untilPublishPrivate"
+                  : "library.skills.editor.untilPublish",
+              )}
             </UI.Text>
             {problems.length === 0 || stale ? null : (
               <UI.Inline>
@@ -1177,7 +1188,11 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
         {heading}
         <UI.EmptyState
           title={translate("library.skills.editor.noDraft.title")}
-          description={translate("library.skills.editor.noDraft.description")}
+          description={translate(
+            skill.scope === "personal"
+              ? "library.skills.editor.noDraft.private"
+              : "library.skills.editor.noDraft.description",
+          )}
           action={
             <UI.Button
               variant="primary"

@@ -8005,5 +8005,10 @@
   "library.skills.editor.problemCount": "⟦{count, plural, one {# problem} other {# problems}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.skill.access.share": "⟦Šĥàŕë à çôþÿ ŵïŧĥ ŧĥë ôŕĝàñïžàŧïôñ… ŧëšŧ çôþÿŧ⟧",
   "library.skill.turnOff.body": "⟦Ŧûŕñïñĝ ïŧ ôƒƒ šŧôþš ïŧ ëṽëŕÿŵĥëŕë, àñð ïŧ çàññôŧ ƀë àððëð ŧô àñÿŧĥïñĝ ñëŵ, ûñŧïļ ÿôû ŧûŕñ ïŧ ôñ àĝàïñ. Ñôŧĥïñĝ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix this to publish} other {Fix these to publish}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix this to publish} other {Fix these to publish}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "library.skill.turnOff.nonePrivate": "⟦Ñô ŵôŕķƒļôŵ ûšëš ïŧ. ŧëšŧ⟧",
+  "library.skills.editor.noDraft.private": "⟦Šŧàŕŧ à ðŕàƒŧ ŧô çĥàñĝë ŧĥïš šķïļļ. Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.skills.editor.untilPublishPrivate": "⟦Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

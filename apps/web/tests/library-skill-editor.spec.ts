@@ -47,7 +47,7 @@ for (
       await expect(page.getByText("Draft · based on version 2")).toBeVisible();
       await expect(
         page.getByText(
-          "Nothing changes for agents or workflows until you publish.",
+          "Nothing changes for workflows until you publish.",
         ),
       ).toBeVisible();
       const files = page.getByTestId("skill-editor-files");
@@ -497,6 +497,52 @@ for (
       await still(page, "skill-editor-problems");
     });
 
+    test("each Add the file button keeps space above the next problem", async ({ page }) => {
+      const missing = (path: string, line: number) => ({
+        file: "SKILL.md",
+        line,
+        code: "referenced_file_missing",
+        message: `The instructions mention "${path}".`,
+        missingPath: path,
+      });
+      await skillEditorFixture(page, {
+        problems: [
+          missing("examples/long.md", 3),
+          missing("examples/short.md", 4),
+        ],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      const list = page.getByTestId("skill-editor-problems");
+      const button = list.getByRole("button", {
+        name: "Add the file examples/long.md",
+      });
+      const next = list.locator('[data-ui-component="listRow"]').nth(1);
+      await expect(next).toBeVisible();
+      const above = (await button.boundingBox())!;
+      const below = (await next.boundingBox())!;
+      expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(8);
+      await still(page, "skill-editor-two-missing");
+    });
+
+    test("Check and Publish pressed with a file open show what they found", async ({ page }) => {
+      await skillEditorFixture(page, {
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "missing_file",
+          message: 'The instructions mention "examples/long.md".',
+        }],
+      });
+      await page.goto(EDITOR);
+      for (const name of ["Check", "Publish"]) {
+        await openFile(page, "SKILL.md");
+        await page.getByRole("button", { name, exact: true }).click();
+        await expect(page.getByTestId("skill-editor-problems")).toBeVisible();
+        await page.reload();
+      }
+    });
+
     test("a problem about a missing file offers to add it", async ({ page }) => {
       const { calls } = await skillEditorFixture(page, {
         problems: [{
@@ -563,6 +609,11 @@ for (
         scope: "organization",
       });
       await page.goto(EDITOR);
+      await expect(
+        page.getByText(
+          "Nothing changes for agents or workflows until you publish.",
+        ),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Publish" }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Publish version 3?");
@@ -663,6 +714,16 @@ for (
       await expect(page.getByText("No draft is open")).toBeVisible();
       await page.getByRole("button", { name: "Start a draft" }).click();
       await expect(page.getByText("Draft · based on version 2")).toBeVisible();
+    });
+
+    test("a private skill with no draft does not speak of agents", async ({ page }) => {
+      await skillEditorFixture(page, { hasDraft: false });
+      await page.goto(EDITOR);
+      await expect(
+        page.getByText(
+          "Start a draft to change this skill. Nothing changes for workflows until you publish.",
+        ),
+      ).toBeVisible();
     });
 
     test("someone who may not edit it is told so", async ({ page }) => {

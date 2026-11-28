@@ -1000,6 +1000,30 @@ for (
       expect(patches[1].ifMatch).toContain("1");
     });
 
+    test("a private skill's page and turn-off dialog do not speak of agents", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.toneOfVoice));
+      const files = page.getByTestId("skill-files");
+      await expect(files).toContainText(
+        "A version never changes after it is published.",
+      );
+      await expect(files).not.toContainText(/agents keep/i);
+      await still(page, "skill-files-private");
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("No workflow uses it.");
+      await expect(dialog).not.toContainText(/agent/i);
+    });
+
+    test("an organization skill's page says agents keep their version", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.releaseNotes));
+      await expect(page.getByTestId("skill-files")).toContainText(
+        "Agents keep the version they were given until someone changes it.",
+      );
+    });
+
     test("turning a skill off asks first, then offers Turn on", async ({ page }) => {
       const { seen } = await skillsFixture(page);
       await page.goto(skillPage(IDS.houseStyle));

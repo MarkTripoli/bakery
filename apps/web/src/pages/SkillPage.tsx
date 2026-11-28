@@ -196,7 +196,11 @@ function FilesCard(
         })}
       </UI.Text>
       <UI.Text variant="muted">
-        {translate("library.skill.files.versionsKept")}
+        {translate(
+          skill.scope === "personal"
+            ? "library.skill.files.versionsKeptPrivate"
+            : "library.skill.files.versionsKept",
+        )}
       </UI.Text>
       <UI.DescriptionList>
         <UI.DescriptionItem

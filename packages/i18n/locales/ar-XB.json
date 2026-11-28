@@ -8005,5 +8005,10 @@
   "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
   "library.skill.access.share": "⟪Share a copy with the organization…⟫",
   "library.skill.turnOff.body": "⟪Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again. Nothing is deleted.⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix this to publish} other {Fix these to publish}}⟫"
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix this to publish} other {Fix these to publish}}⟫",
+  "library.skill.turnOff.nonePrivate": "⟪No workflow uses it.⟫",
+  "library.skills.editor.noDraft.private": "⟪Start a draft to change this skill. Nothing changes for workflows until you publish.⟫",
+  "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
+  "library.skill.files.versionsKeptPrivate": "⟪A version never changes after it is published.⟫",
+  "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫"
 }
