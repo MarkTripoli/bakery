@@ -124257,6 +124257,18 @@ export const clientManifest = {
           "maximum": 9007199254740991,
           "description": "Other database transactions of the server role that began before the hold and are still open."
         },
+        "livePluginRuns": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Plugin authoring runs still running that reported within the last 15 minutes; a run silent longer is treated as interrupted and not waited for."
+        },
+        "liveMachineOperations": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Machine maintenance operations (update, restart, repair and the like) not yet in a final phase and not past their expiry."
+        },
         "retryAfterSeconds": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -124270,6 +124282,8 @@ export const clientManifest = {
         "leaseExpiresAt",
         "liveAttempts",
         "openTransactions",
+        "livePluginRuns",
+        "liveMachineOperations",
         "retryAfterSeconds"
       ],
       "additionalProperties": false,

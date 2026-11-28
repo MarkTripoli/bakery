@@ -38805,6 +38805,8 @@ const transportSchemas = {
         "leaseExpiresAt",
         "liveAttempts",
         "openTransactions",
+        "livePluginRuns",
+        "liveMachineOperations",
         "retryAfterSeconds"
       ],
       "fieldTypes": {
@@ -38813,7 +38815,9 @@ const transportSchemas = {
         "leaseExpiresAt": "timestamp",
         "liveAttempts": "integer",
         "openTransactions": "integer",
-        "retryAfterSeconds": "integer"
+        "retryAfterSeconds": "integer",
+        "livePluginRuns": "integer",
+        "liveMachineOperations": "integer"
       },
       "description": "Where the installation stands for the backup run that holds it: draining while work already in flight finishes, quiesced once nothing is left and the snapshot may be taken. The counts are everything the check can see and nothing more.",
       "fieldDescriptions": {
@@ -38822,7 +38826,9 @@ const transportSchemas = {
         "leaseExpiresAt": "When the hold ends on its own unless the run reports again before then.",
         "liveAttempts": "Worker job attempts that are leased, running or canceling with an unexpired lease.",
         "openTransactions": "Other database transactions of the server role that began before the hold and are still open.",
-        "retryAfterSeconds": "Whole seconds to wait before asking again; 0 when quiesced."
+        "retryAfterSeconds": "Whole seconds to wait before asking again; 0 when quiesced.",
+        "livePluginRuns": "Plugin authoring runs still running that reported within the last 15 minutes; a run silent longer is treated as interrupted and not waited for.",
+        "liveMachineOperations": "Machine maintenance operations (update, restart, repair and the like) not yet in a final phase and not past their expiry."
       }
     },
     "BackupCutoff": {

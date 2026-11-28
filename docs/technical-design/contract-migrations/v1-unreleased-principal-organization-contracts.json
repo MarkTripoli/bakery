@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "2e099b3937fcc8ca44a243945e227484c04edb6b"
+    "3a377a94977773e50759801e782cfdc7a4e56fd3"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:4f68ecf91b8b89950636437ce16000b33214b2331811e4c64122e551119c3390",
-  "reason": "Rebound onto main 2e099b39: DispatchBlockers gains meteredModelReady, whether a machine with no model login still takes model work paid by an API key (#70 B3).",
+  "targetCompatibilityDigest": "sha256:06555316a4ac404b0092248710c68ff431e70e87cf7f80fb20dacf7ecd584c1a",
+  "reason": "Rebound onto main 3a377a94: BackupMaintenance gains livePluginRuns and liveMachineOperations, the plugin authoring runs and machine maintenance operations a backup drain now waits for (#64).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "2e099b3937fcc8ca44a243945e227484c04edb6b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4f68ecf91b8b89950636437ce16000b33214b2331811e4c64122e551119c3390",
+      "reason": "Rebound onto main 2e099b39: DispatchBlockers gains meteredModelReady, whether a machine with no model login still takes model work paid by an API key (#70 B3)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

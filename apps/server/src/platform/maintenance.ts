@@ -86,6 +86,10 @@ export type DrainObservation = {
   readonly liveAttempts: number;
   /** Other open transactions of this role that began before the switch was set. */
   readonly openTransactions: number;
+  /** Plugin authoring runs still running that reported within their stale window. */
+  readonly livePluginRuns: number;
+  /** Machine maintenance operations not yet in a final phase and not expired. */
+  readonly liveMachineOperations: number;
 };
 
 export type DrainDecision = {
@@ -111,7 +115,9 @@ export function drainDecision(input: {
     Math.ceil((settledAt - input.now.getTime()) / 1000),
   );
   const busy = input.observation.liveAttempts > 0 ||
-    input.observation.openTransactions > 0;
+    input.observation.openTransactions > 0 ||
+    input.observation.livePluginRuns > 0 ||
+    input.observation.liveMachineOperations > 0;
   if (!busy && settleLeft === 0) return { drained: true, waitSeconds: 0 };
   return { drained: false, waitSeconds: busy ? 2 : Math.max(1, settleLeft) };
 }

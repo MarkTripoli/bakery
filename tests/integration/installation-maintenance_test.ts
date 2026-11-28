@@ -154,6 +154,8 @@ type MaintenanceBody = {
   leaseExpiresAt: string;
   liveAttempts: number;
   openTransactions: number;
+  livePluginRuns: number;
+  liveMachineOperations: number;
   retryAfterSeconds: number;
 };
 
@@ -486,6 +488,95 @@ Deno.test("a live worker attempt keeps the installation draining until it ends",
       (await (await backup.maintain()).json() as MaintenanceBody).state,
       "quiesced",
     );
+  }));
+
+Deno.test("a running plugin authoring run or a live machine operation keeps the installation draining until it ends", () =>
+  withFixture(async (f) => {
+    const worker = await registeredWorker(f, {
+      name: `maint-ops-${crypto.randomUUID().slice(0, 8)}`,
+      capabilities: workerFixtureCapabilities,
+    });
+    const pluginRun = (await f.pgDatabase.query<{ id: string }>(
+      `insert into bakery.plugin_authoring_runs
+         (organization_id, actor_principal_id, status, request_text,
+          request_digest, authorized_capabilities, budget_usd, max_attempts,
+          kit_digest, sdk_version, model_id, idempotency_key,
+          request_body_digest)
+       values ($1, $2, 'running', 'a plugin', 'd', '[]'::jsonb, 1, 1, 'k',
+               '1', 'm', $3, 'b')
+       returning id`,
+      [f.organizationId, f.principalId, crypto.randomUUID()],
+    )).rows[0].id;
+    const operation = (await f.pgDatabase.query<{ id: string }>(
+      `insert into bakery.worker_maintenance_operations
+         (organization_id, worker_host_id, verb, requested_by,
+          expected_inventory_revision, expected_credential_generation,
+          captured_desired_mode, phase, deadline_at, expires_at,
+          idempotency_key, request_digest)
+       values ($1, $2, 'refresh_inventory', $3, 0, 0, 'active', 'requested',
+               clock_timestamp() + interval '10 minutes',
+               clock_timestamp() + interval '10 minutes', $4, 'r')
+       returning id`,
+      [
+        f.organizationId,
+        worker.registration.workerHostId,
+        f.principalId,
+        crypto.randomUUID(),
+      ],
+    )).rows[0].id;
+
+    const backup = await claimedBackup(f);
+    assertEquals(
+      (await (await backup.maintain()).json() as MaintenanceBody).state,
+      "draining",
+    );
+    await f.pgDatabase.query(
+      "update bakery.installation_maintenance set entered_at = entered_at - interval '10 seconds'",
+    );
+    const both = await (await backup.maintain()).json() as MaintenanceBody;
+    assertEquals(both.state, "draining");
+    assertEquals(both.livePluginRuns, 1);
+    assertEquals(both.liveMachineOperations, 1);
+
+    await f.pgDatabase.query(
+      "update bakery.plugin_authoring_runs set status = 'succeeded', finished_at = now() where id = $1",
+      [pluginRun],
+    );
+    const machineOnly = await (await backup.maintain())
+      .json() as MaintenanceBody;
+    assertEquals(machineOnly.state, "draining");
+    assertEquals(machineOnly.livePluginRuns, 0);
+    assertEquals(machineOnly.liveMachineOperations, 1);
+
+    await f.pgDatabase.query(
+      "update bakery.worker_maintenance_operations set phase = 'succeeded' where id = $1",
+      [operation],
+    );
+    const quiet = await (await backup.maintain()).json() as MaintenanceBody;
+    assertEquals(quiet.state, "quiesced");
+    assertEquals(quiet.liveMachineOperations, 0);
+  }));
+
+Deno.test("a plugin authoring run silent past its stale window does not hold up the drain", () =>
+  withFixture(async (f) => {
+    await f.pgDatabase.query(
+      `insert into bakery.plugin_authoring_runs
+         (organization_id, actor_principal_id, status, request_text,
+          request_digest, authorized_capabilities, budget_usd, max_attempts,
+          kit_digest, sdk_version, model_id, idempotency_key,
+          request_body_digest, updated_at)
+       values ($1, $2, 'running', 'a plugin', 'd', '[]'::jsonb, 1, 1, 'k',
+               '1', 'm', $3, 'b', now() - interval '16 minutes')`,
+      [f.organizationId, f.principalId, crypto.randomUUID()],
+    );
+    const backup = await claimedBackup(f);
+    await backup.maintain();
+    await f.pgDatabase.query(
+      "update bakery.installation_maintenance set entered_at = entered_at - interval '10 seconds'",
+    );
+    const answer = await (await backup.maintain()).json() as MaintenanceBody;
+    assertEquals(answer.livePluginRuns, 0);
+    assertEquals(answer.state, "quiesced");
   }));
 
 Deno.test("the settle window keeps a just-entered hold draining even with nothing in flight", () =>

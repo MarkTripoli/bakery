@@ -74,7 +74,12 @@ Deno.test("the retry hint is the usual interval, shorter when the lease ends soo
 
 Deno.test("drained needs nothing live and the settle window to have passed", () => {
   const settle = DRAIN_SETTLE_SECONDS * 1000;
-  const idle = { liveAttempts: 0, openTransactions: 0 };
+  const idle = {
+    liveAttempts: 0,
+    openTransactions: 0,
+    livePluginRuns: 0,
+    liveMachineOperations: 0,
+  };
   // Quiet from the first look, but the window has not passed.
   const early = drainDecision({
     enteredAt: now,
@@ -97,9 +102,11 @@ Deno.test("drained needs nothing live and the settle window to have passed", () 
   // A live attempt or an open transaction blocks it however long it has waited.
   for (
     const busy of [
-      { liveAttempts: 1, openTransactions: 0 },
-      { liveAttempts: 0, openTransactions: 1 },
-      { liveAttempts: 3, openTransactions: 2 },
+      { ...idle, liveAttempts: 1 },
+      { ...idle, openTransactions: 1 },
+      { ...idle, liveAttempts: 3, openTransactions: 2 },
+      { ...idle, livePluginRuns: 1 },
+      { ...idle, liveMachineOperations: 1 },
     ]
   ) {
     const decision = drainDecision({
