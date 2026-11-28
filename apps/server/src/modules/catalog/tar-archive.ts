@@ -183,6 +183,7 @@ type EntryKind = "file" | "directory" | "pax" | "paxGlobal" | "longName";
 
 type PendingEntry = {
   kind: EntryKind;
+  keep: boolean;
   path: string;
   size: number;
   isExecutable: boolean;
@@ -214,22 +215,24 @@ const ENTRY_KINDS: Readonly<Record<number, EntryKind>> = {
   0x4c: "longName",
 };
 
-function directoryPath(raw: string): string {
-  return normalizeArchivePath(raw.endsWith("/") ? raw.slice(0, -1) : raw);
+function checkDirectoryPath(raw: string): void {
+  const path = withoutDotPrefix(raw.endsWith("/") ? raw.slice(0, -1) : raw);
+  if (path !== "" && path !== ".") normalizeArchivePath(path);
 }
 
 function paxRecords(bytes: Uint8Array): Map<string, string> {
-  const text = decodeHeaderText(bytes);
   const records = new Map<string, string>();
   let offset = 0;
-  while (offset < text.length) {
-    const space = text.indexOf(" ", offset);
+  while (offset < bytes.length) {
+    const space = bytes.indexOf(0x20, offset);
     if (space < 0) fail("ARCHIVE_TAR_HEADER");
-    const lengthText = text.slice(offset, space);
+    const lengthText = decodeHeaderText(bytes.subarray(offset, space));
     if (!/^[1-9][0-9]*$/.test(lengthText)) fail("ARCHIVE_TAR_HEADER");
     const end = offset + Number(lengthText);
-    if (end > text.length || text[end - 1] !== "\n") fail("ARCHIVE_TAR_HEADER");
-    const record = text.slice(space + 1, end - 1);
+    if (end > bytes.length || bytes[end - 1] !== 0x0a) {
+      fail("ARCHIVE_TAR_HEADER");
+    }
+    const record = decodeHeaderText(bytes.subarray(space + 1, end - 1));
     const equals = record.indexOf("=");
     if (equals <= 0) fail("ARCHIVE_TAR_HEADER");
     records.set(record.slice(0, equals), record.slice(equals + 1));
@@ -238,9 +241,26 @@ function paxRecords(bytes: Uint8Array): Map<string, string> {
   return records;
 }
 
+function withoutDotPrefix(raw: string): string {
+  let path = raw;
+  while (path.startsWith("./")) path = path.slice(2);
+  return path;
+}
+
+function parseIdField(header: Uint8Array, start: number, length: number) {
+  if ((header[start] & 0x80) === 0) parseOctal(header, start, length);
+}
+
 function withoutSharedTopFolder(
   entries: readonly RawEntry[],
+  selectedPath: string,
 ): readonly RawEntry[] {
+  if (
+    selectedPath !== "" &&
+    entries.some((entry) => entry.path.startsWith(`${selectedPath}/`))
+  ) {
+    return entries;
+  }
   const tops = new Set(entries.map((entry) => entry.path.split("/")[0]));
   if (tops.size !== 1 || entries.some((entry) => !entry.path.includes("/"))) {
     return entries;
@@ -307,10 +327,12 @@ class UstarInventoryParser {
             entry.size - entry.offset,
             chunk.length - offset,
           );
-          entry.content.set(
-            chunk.subarray(offset, offset + count),
-            entry.offset,
-          );
+          if (entry.keep) {
+            entry.content.set(
+              chunk.subarray(offset, offset + count),
+              entry.offset,
+            );
+          }
           entry.offset += count;
           offset += count;
           continue;
@@ -360,19 +382,15 @@ class UstarInventoryParser {
       fail("ARCHIVE_ENTRY_TYPE");
     }
     const mode = parseOctal(header, 100, 8);
-    parseOctal(header, 108, 8);
-    parseOctal(header, 116, 8);
+    parseIdField(header, 108, 8);
+    parseIdField(header, 116, 8);
     const headerSize = parseOctal(header, 124, 12);
-    parseOctal(header, 136, 12);
+    parseIdField(header, 136, 12);
     if (mode > 0o7777) fail("ARCHIVE_TAR_HEADER");
 
-    this.#entryCount++;
-    if (this.#entryCount > 2 * (MAX_UPLOAD_FILES + 1) + 2) {
-      fail("ARCHIVE_ENTRY_COUNT");
-    }
     if (kind === "pax" || kind === "paxGlobal" || kind === "longName") {
       if (headerSize > MAX_USTAR_HEADER_BYTES) fail("ARCHIVE_TAR_HEADER");
-      this.#entry = this.#pending(kind, "", headerSize, false);
+      this.#entry = this.#pending(kind, "", headerSize, false, true);
       return;
     }
     const rawPath = this.#nextPath ?? headerPathText(header);
@@ -380,11 +398,17 @@ class UstarInventoryParser {
     this.#nextPath = undefined;
     this.#nextSize = undefined;
     if (kind === "directory") {
-      directoryPath(rawPath);
-      this.#entry = this.#pending(kind, "", size, false);
+      checkDirectoryPath(rawPath);
+      this.#entry = this.#pending(kind, "", size, false, false);
       return;
     }
-    const path = normalizeArchivePath(rawPath);
+    const path = normalizeArchivePath(withoutDotPrefix(rawPath));
+    if (!this.#mayBeSelected(path)) {
+      this.#entry = this.#pending(kind, path, size, false, false);
+      return;
+    }
+    this.#entryCount++;
+    if (this.#entryCount > MAX_UPLOAD_FILES + 1) fail("ARCHIVE_ENTRY_COUNT");
     if (
       size > MAX_DECODED_FILE_BYTES ||
       this.#expandedEntryBytes >
@@ -393,7 +417,21 @@ class UstarInventoryParser {
       fail("ARCHIVE_ENTRY_LIMIT");
     }
     this.#expandedEntryBytes += size;
-    this.#entry = this.#pending(kind, path, size, (mode & 0o111) !== 0);
+    this.#entry = this.#pending(
+      kind,
+      path,
+      size,
+      (mode & 0o111) !== 0,
+      true,
+    );
+  }
+
+  #mayBeSelected(path: string): boolean {
+    if (this.#selectedPath === "") return true;
+    const prefix = `${this.#selectedPath}/`;
+    if (path.startsWith(prefix)) return true;
+    return this.#stripSharedTopFolder &&
+      path.slice(path.indexOf("/") + 1).startsWith(prefix);
   }
 
   #pending(
@@ -401,14 +439,16 @@ class UstarInventoryParser {
     path: string,
     size: number,
     isExecutable: boolean,
+    keep: boolean,
   ): PendingEntry {
     return {
       kind,
+      keep,
       path,
       size,
       isExecutable,
-      content: new Uint8Array(kind === "directory" ? 0 : size),
-      offset: kind === "directory" ? size : 0,
+      content: new Uint8Array(keep ? size : 0),
+      offset: 0,
       padding: (512 - size % 512) % 512,
     };
   }
@@ -432,7 +472,7 @@ class UstarInventoryParser {
       );
       return;
     }
-    if (entry.kind !== "file") return;
+    if (entry.kind !== "file" || !entry.keep) return;
     this.#entries.push(Object.freeze({
       path: entry.path,
       content: entry.content,
@@ -448,7 +488,7 @@ class UstarInventoryParser {
       fail("ARCHIVE_TRUNCATED");
     }
     const entries = this.#stripSharedTopFolder
-      ? withoutSharedTopFolder(this.#entries)
+      ? withoutSharedTopFolder(this.#entries, this.#selectedPath)
       : this.#entries;
     const identities = new Set<string>();
     const files: SkillArchiveFile[] = [];

@@ -863,6 +863,85 @@ Deno.test("ordinary tar.gz archives inventory without their shared top folder: G
   ]);
 });
 
+Deno.test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
+  const accented = await archiveWithTool(async (directory) => {
+    await Deno.writeTextFile(
+      `${directory}/my-skill-0a1b2c3/résumé-übersicht.md`,
+      "accented\n",
+    );
+    return ["tar", "--format=posix", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  const accentedFiles = (await parseGzipUstarArchive(accented, undefined, {
+    stripSharedTopFolder: true,
+  })).files.map((file) => file.path);
+  assertEquals(accentedFiles.includes("résumé-übersicht.md"), true);
+
+  const named = await archiveWithTool(() => [
+    "tar",
+    "--format=ustar",
+    "-b",
+    "1",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3/SKILL.md",
+    "my-skill-0a1b2c3/manifest.json",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(named, "my-skill-0a1b2c3", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    ["SKILL.md"],
+  );
+
+  const dotted = await archiveWithTool(() => [
+    "tar",
+    "-C",
+    "my-skill-0a1b2c3",
+    "-czf",
+    "out.tar.gz",
+    ".",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(dotted, undefined, {
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path).sort(),
+    ["SKILL.md", LONG_NOTES],
+  );
+
+  const bigIds = await archiveWithTool(() => [
+    "tar",
+    "--format=gnu",
+    "--owner=builder:1869000000",
+    "--group=builder:1869000000",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(bigIds, undefined, {
+      stripSharedTopFolder: true,
+    })).files.length,
+    2,
+  );
+
+  const repository = await archiveWithTool(async (directory) => {
+    const other = `${directory}/my-skill-0a1b2c3/other`;
+    await Deno.mkdir(other);
+    for (let index = 0; index < 600; index++) {
+      await Deno.writeTextFile(`${other}/${index}.txt`, "x");
+    }
+    return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  assertEquals(
+    (await parseGzipUstarArchive(repository, "references", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    [`${"deep".repeat(30)}/notes.md`],
+  );
+});
+
 Deno.test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
   const gnu = await archiveWithTool(() => [
     "tar",
