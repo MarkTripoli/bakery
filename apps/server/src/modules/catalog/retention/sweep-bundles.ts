@@ -1,6 +1,7 @@
 import type { PgDatabase } from "@bakery/persistence";
 import { type SkillObjectStore } from "../storage-port.ts";
 import { collectPluginBundle } from "./collect-bundle.ts";
+import { pluginBundleStillWanted } from "./bundle-references.ts";
 
 /**
  * Collects every plugin version that nothing may install again, newest last.
@@ -28,17 +29,8 @@ export async function sweepCollectablePluginBundles(
   const candidates = await ownerDatabase.query<{ id: string }>(
     `select version.id
        from bakery.plugin_versions version
-       join bakery.plugin_packages package
-         on package.organization_id = version.organization_id
-        and package.id = version.plugin_package_id
       where version.bundle_purged_at is null
-        and (package.listing_status = 'withdrawn' or version.published_at is null)
-        and not exists (
-          select 1 from bakery.plugin_installs install
-           where install.organization_id = version.organization_id
-             and install.plugin_version_id = version.id
-             and install.status <> 'uninstalled'
-        )
+        and not ${pluginBundleStillWanted("version")}
       order by version.created_at
       limit $1`,
     [limit],

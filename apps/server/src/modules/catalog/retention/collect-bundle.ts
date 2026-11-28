@@ -2,7 +2,7 @@ import { type PgDatabase, withPgTransaction } from "@bakery/persistence";
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { StandardError } from "@bakery/contracts/http";
 import { type SkillObjectStore } from "../storage-port.ts";
-import { hasProtectedPluginBundleReference } from "./bundle-references.ts";
+import { pluginBundleStillWanted } from "./bundle-references.ts";
 import { blobKeyLock } from "../../../platform/blob-key-lock.ts";
 import { postgresErrorCode } from "../../../platform/postgres-errors.ts";
 
@@ -52,17 +52,11 @@ export async function collectPluginBundle(
           bundle_object_ref: string;
           bundle_digest: string;
           bundle_purged_at: Date | null;
-          published_at: Date | null;
-          listing_status: string;
         }
       >(
         `select version.organization_id, version.bundle_object_ref,
-              version.bundle_digest, version.bundle_purged_at,
-              version.published_at, package.listing_status
+              version.bundle_digest, version.bundle_purged_at
          from bakery.plugin_versions version
-         join bakery.plugin_packages package
-           on package.organization_id = version.organization_id
-          and package.id = version.plugin_package_id
         where version.id = $1
         for update of version`,
         [versionId],
@@ -78,44 +72,16 @@ export async function collectPluginBundle(
         [blobKeyLock(row.organization_id, row.bundle_object_ref)],
       );
 
-      const withdrawn = row.listing_status === "withdrawn";
-      const unpublished = row.published_at === null;
-      if (!withdrawn && !unpublished) return null;
-      if (
-        await hasProtectedPluginBundleReference(
-          transaction,
-          row.organization_id,
-          versionId,
-        )
-      ) return null;
-      // The object key is the organization and the digest, while the digest is
-      // unique only per package, so two packages publishing identical archives
-      // share one object. Only a version that could still serve an install
-      // needs the bytes back; one that is itself collectable does not, so two
-      // dead versions do not keep each other's archive alive forever.
-      const shared = await transaction.query(
+      const wanted = await transaction.query(
         `select 1
-         from bakery.plugin_versions other
-         join bakery.plugin_packages package
-           on package.organization_id = other.organization_id
-          and package.id = other.plugin_package_id
-        where other.organization_id = $1
-          and other.bundle_object_ref = $2
-          and other.id <> $3
-          and other.bundle_purged_at is null
-          and (
-            (package.listing_status <> 'withdrawn' and other.published_at is not null)
-            or exists (
-              select 1 from bakery.plugin_installs install
-               where install.organization_id = other.organization_id
-                 and install.plugin_version_id = other.id
-                 and install.status <> 'uninstalled'
-            )
-          )
+         from bakery.plugin_versions version
+        where version.organization_id = $1
+          and (version.id = $2 or version.bundle_object_ref = $3)
+          and ${pluginBundleStillWanted("version")}
         limit 1`,
-        [row.organization_id, row.bundle_object_ref, versionId],
+        [row.organization_id, versionId, row.bundle_object_ref],
       );
-      if (shared.rows.length > 0) return null;
+      if (wanted.rows.length > 0) return null;
       // Artifact and upload bytes share this organization-and-digest identity,
       // so an object the blob registry knows is never a plugin bundle's to
       // delete. Kept conservative on purpose: this guard is on a delete path,

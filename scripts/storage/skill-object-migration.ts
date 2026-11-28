@@ -9,6 +9,7 @@ import {
   parseStoredObjectKey,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { pluginBundleStillWanted } from "../../apps/server/src/modules/catalog/retention/bundle-references.ts";
 import { MAX_BLOB_BYTES } from "../../apps/server/src/modules/knowledge/blobs.ts";
 import { z } from "zod";
 
@@ -121,10 +122,13 @@ export async function assertReferencedInventory(
       Number(blob.size_bytes),
     );
   }
-  const bundles = await database<
+  const bundles = await database.unsafe<
     { bundle_object_ref: string; bundle_digest: string }[]
-  >`select bundle_object_ref, bundle_digest from bakery.plugin_versions
-      where bundle_purged_at is null`;
+  >(
+    `select version.bundle_object_ref, version.bundle_digest
+       from bakery.plugin_versions version
+      where ${pluginBundleStillWanted("version")}`,
+  );
   for (const bundle of bundles) {
     requireObject(bundle.bundle_object_ref, bundle.bundle_digest);
   }
