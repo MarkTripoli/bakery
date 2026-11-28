@@ -15,10 +15,6 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import {
-  ArchiveCommand,
-  needsArchiveCommand,
-} from "./library/ArchiveCommand.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import {
   cleanFolder,
@@ -417,7 +413,6 @@ export function AddSkillPage() {
             <UI.Stack gap="tight">
               <UI.Text variant="strong">{copy("failedTitle")}</UI.Text>
               <UI.Text>{copy(`failure.${failedKind}`, failureValues)}</UI.Text>
-              {needsArchiveCommand(failedKind) ? <ArchiveCommand /> : null}
               {fromSaved && failedKind !== "removed"
                 ? <UI.Text>{copy("sourceKept")}</UI.Text>
                 : null}
@@ -565,7 +560,6 @@ export function AddSkillPage() {
                       copy(archive ? "hint.webAddress" : "hint.address"),
                       copy(archive ? "field.webAddress" : "field.address"),
                     )}
-                    {archive ? <ArchiveCommand /> : null}
                     {text("name", true, copy("hint.name"))}
                     {text("licence", true, copy("hint.licence"))}
                   </>

@@ -12,6 +12,9 @@ const PAGE = `/library/skills/${SKILL}`;
 const RUN = "00000000-0000-4000-8000-000000000801";
 const INSTALLED = "a".repeat(40);
 const LATEST = "b".repeat(40);
+const ARCHIVE = "https://example.test/acme/release.tar.gz";
+const NOT_A_SKILL =
+  `The file at ${ARCHIVE} is not a skill Bakery can use. It needs to be a .tar.gz archive with an instructions file, usually SKILL.md, at the top.`;
 
 const account = (scope: "installation" | "run", runId: string | null) => ({
   scope,
@@ -109,6 +112,8 @@ type Setup = {
   readonly role?: "admin" | "developer";
   readonly takeReason?: string;
   readonly failureCode?: string;
+  readonly problem?: string;
+  readonly webSource?: true;
   readonly alreadyHeld?: true;
   readonly activatesNothing?: true;
 };
@@ -148,7 +153,22 @@ async function open(page: Page, setup: Setup = {}, path = PAGE) {
     (url) => url.pathname === `/v1/skill-sources/${IDS.source}`,
     (route) => {
       state.sourceReads += 1;
-      return route.fallback();
+      if (setup.webSource !== true) return route.fallback();
+      return route.fulfill({
+        json: {
+          id: IDS.source,
+          name: "Acme archive",
+          sourceType: "url",
+          locator: ARCHIVE,
+          publisher: null,
+          license: "MIT",
+          lastCheckedAt: AT,
+          enabled: true,
+          createdAt: AT,
+          updatedAt: AT,
+          version: 1,
+        },
+      });
     },
   );
   await page.route(
@@ -187,7 +207,9 @@ async function open(page: Page, setup: Setup = {}, path = PAGE) {
             ? INSTALLED
             : LATEST,
           lastCheckedAt: AT,
-          problem: status === "unreachable" ? "SOURCE_TIMEOUT" : null,
+          problem: status === "unreachable"
+            ? setup.problem ?? "SOURCE_TIMEOUT"
+            : null,
           changes: status === "update_available" ? CHANGES : [],
           changesTruncated: false,
         },
@@ -425,4 +447,36 @@ test("someone who cannot change the skill cannot review an update by its address
   const { state } = await open(page, { role: "developer" }, `${PAGE}/update`);
   await expect(page.getByText("You cannot update this skill")).toBeVisible();
   expect(state.checks).toBe(0);
+});
+
+test("a web source that is not a skill is said plainly when the skill page checks it", async ({ page }) => {
+  await open(page, {
+    status: "unreachable",
+    problem: "SOURCE_INVALID",
+    webSource: true,
+  });
+  await origin(page).getByRole("button", { name: "Check for updates" }).click();
+  await expect(origin(page)).toContainText(NOT_A_SKILL);
+  await still(page, "skill-web-source-check");
+});
+
+test("a web source that is not a skill is said plainly on the update review", async ({ page }) => {
+  await open(
+    page,
+    { status: "unreachable", problem: "SOURCE_INVALID", webSource: true },
+    `${PAGE}/update`,
+  );
+  await expect(page.getByText(NOT_A_SKILL)).toBeVisible();
+  await expect(page.getByText("of the archive")).toHaveCount(0);
+});
+
+test("a failed take from a web source names the archive, not a folder", async ({ page }) => {
+  await open(
+    page,
+    { failureCode: "SOURCE_INVALID", webSource: true },
+    `${PAGE}/update`,
+  );
+  await take(page).click();
+  await expect(page.getByRole("alert")).toHaveText(NOT_A_SKILL);
+  await still(page, "skill-web-source-failed-take");
 });
