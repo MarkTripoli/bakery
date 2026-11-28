@@ -8,6 +8,7 @@ import {
   fan,
   implement,
   lane,
+  laneImplement,
   plan,
   queuedUnclaimed,
   rowOf,
@@ -41,8 +42,8 @@ Deno.test("an engine restart with a parallel group in flight resumes it without 
       slots: 2,
       plan: plan([
         fan([
-          lane("lane_a", [implement("a1")]),
-          lane("lane_b", [implement("b1")]),
+          lane("lane_a", [laneImplement("a1")]),
+          lane("lane_b", [laneImplement("b1")]),
         ]),
         { ...implement("after"), needs: ["fan"] },
       ]),

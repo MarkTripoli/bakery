@@ -26,6 +26,7 @@ type Check = {
     line: number | null;
     code: string;
     message: string;
+    missingPath: string | null;
   }[];
   draftVersion: number;
 };
@@ -233,6 +234,7 @@ Deno.test("a skill's draft starts from its active version, is edited and checked
       flagged.problems[0].message,
       'The instructions mention "references/missing.md", which is not in this skill.',
     );
+    assertEquals(flagged.problems[0].missingPath, "references/missing.md");
 
     // Bad files are refused with the field named; nothing is stored.
     const unsafe = await owner.call("POST", `${draftPath}/files`, {
@@ -556,6 +558,55 @@ Deno.test("a stray percent sign in a link is a problem the check reports, not a 
       [{ file: "SKILL.md", line: 3, code: "referenced_file_missing" }],
     );
     assert(linkProblems[0].message.includes("50%off.md"));
+    assertEquals(linkProblems[0].missingPath, "50%off.md");
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("an angle-bracket link, a ./ link and a link differing only in case each name the right missing path, or none", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-74-forms-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const owner = api(f, f.ownerCookie);
+    const created = await f.post(f.ownerCookie, "/v1/skills", {
+      slug: "forms",
+      name: "Forms",
+    }, "skill-forms");
+    assertEquals(created.status, 201, await created.clone().text());
+    const skill = await created.json() as { id: string };
+    const draftPath = `/v1/skills/${skill.id}/draft`;
+    const opened = await owner.call("POST", draftPath);
+    const draft = await opened.json() as Draft;
+    const saved = await owner.call("POST", `${draftPath}/files`, {
+      version: draft.version,
+      body: {
+        path: "SKILL.md",
+        mediaType: "text/markdown",
+        contentBase64: b64(
+          "# Forms\n\n[a](<with space.md>)\n[b](./references/b.md)\n[c](skill.md)\n",
+        ),
+      },
+    });
+    assertEquals(saved.status, 200, await saved.clone().text());
+    const check = await (await owner.call("POST", `${draftPath}/check`))
+      .json() as Check;
+    const linkProblems = check.problems.filter((problem) =>
+      problem.code === "referenced_file_missing"
+    );
+    assertEquals(
+      linkProblems.map(({ line, missingPath }) => ({ line, missingPath })),
+      [
+        { line: 3, missingPath: "with space.md" },
+        { line: 4, missingPath: "references/b.md" },
+        { line: 5, missingPath: null },
+      ],
+    );
+    assertEquals(
+      linkProblems[2].message,
+      'The instructions mention "skill.md", but the file is named "SKILL.md".',
+    );
   } finally {
     await f.close();
     await Deno.remove(root, { recursive: true });
