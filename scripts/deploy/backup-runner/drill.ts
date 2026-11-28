@@ -15,6 +15,8 @@ import {
   type DrillFailureCode,
   drillProblems,
 } from "../../../apps/server/src/modules/backups/drill-rules.ts";
+import { storedDraftProblem } from "../../../apps/server/src/modules/knowledge/drafts.ts";
+import { blobObjectKey } from "../../../apps/server/src/modules/catalog/storage-port.ts";
 import {
   type Problem,
   readKeyFingerprint,
@@ -432,6 +434,7 @@ async function sha256OfFile(path: string): Promise<string> {
 
 async function checkReferences(
   context: Context,
+  container: string,
   expected: { skillFiles: number; blobs: number },
 ): Promise<Failure | null> {
   const { directory, identityFile } = context.options;
@@ -492,6 +495,209 @@ async function checkReferences(
           );
         }
       }
+    }
+    const bundles = await checkPluginBundles(context, container, stored);
+    if (bundles !== null) return fail(bundles);
+  }
+  const drafts = await checkDrafts(context, container);
+  return drafts === null ? null : fail(drafts);
+}
+
+type PluginBundleRow = {
+  readonly package: string;
+  readonly version: string;
+  readonly organizationId: string;
+  readonly objectKey: string;
+  readonly digest: string;
+};
+
+function parseJson<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+function expectedBlobKey(
+  organizationId: string,
+  digest: string,
+): string | null {
+  try {
+    return blobObjectKey(organizationId, digest);
+  } catch {
+    return null;
+  }
+}
+
+async function checkPluginBundles(
+  context: Context,
+  container: string,
+  stored: string,
+): Promise<string | null> {
+  const listed = await psql(
+    context,
+    container,
+    "bakery",
+    `select coalesce(json_agg(json_build_object(
+       'package', p.name, 'version', v.version_name,
+       'organizationId', v.organization_id, 'objectKey', v.bundle_object_ref,
+       'digest', v.bundle_digest) order by v.id), '[]')
+       from bakery.plugin_versions v
+       join bakery.plugin_packages p
+         on p.organization_id = v.organization_id and p.id = v.plugin_package_id
+      where v.bundle_purged_at is null`,
+  );
+  const rows = listed.code === 0
+    ? parseJson<PluginBundleRow[]>(listed.stdout.trim())
+    : null;
+  if (!Array.isArray(rows)) {
+    return "The restored database's plugin versions could not be read. Check that the backup restored the plugin tables, then run the drill again.";
+  }
+  for (const row of rows) {
+    const named = `Plugin ${row.package} version ${row.version}`;
+    const fix =
+      "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
+    if (expectedBlobKey(row.organizationId, row.digest) !== row.objectKey) {
+      return `${named} points at a bundle path that does not match its digest ${row.digest}. ${fix}`;
+    }
+    const path = join(stored, row.objectKey);
+    let present = false;
+    try {
+      present = (await lstat(path)).isFile();
+    } catch {
+      present = false;
+    }
+    if (!present) {
+      return `${named} has no bundle bytes in the restored files. ${fix}`;
+    }
+    if (await sha256OfFile(path) !== row.digest) {
+      return `${named} has bundle bytes that do not hash to its recorded digest ${row.digest}. ${fix}`;
+    }
+  }
+  return null;
+}
+
+type DraftRow = {
+  readonly id: string;
+  readonly epoch: number;
+  readonly sequence: number;
+  readonly checkpointId: string;
+  readonly checkpointEpoch: number | null;
+  readonly checkpointSequence: number | null;
+};
+
+type StoredDraftRow = {
+  readonly state: string;
+  readonly text: string;
+  readonly textDigest: string;
+  readonly updates: readonly {
+    readonly sequence: number;
+    readonly bytes: string;
+    readonly digest: string;
+  }[];
+};
+
+function fromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+const DRAFT_FIX =
+  "Take a new backup and drill it; if it fails the same way, the draft is damaged in the live database too and needs repair before these backups can be relied on.";
+
+const DRAFT_PROBLEMS = {
+  state: "has a current checkpoint whose snapshot does not load",
+  text:
+    "has a snapshot that loads to text other than its stored text or text digest",
+  update:
+    "has a retained edit that does not match its digest or does not fit its snapshot",
+} as const;
+
+async function checkDrafts(
+  context: Context,
+  container: string,
+): Promise<string | null> {
+  const listed = await psql(
+    context,
+    container,
+    "bakery",
+    `select coalesce(json_agg(json_build_object(
+       'id', d.id, 'epoch', d.epoch, 'sequence', d.server_sequence,
+       'checkpointId', d.current_checkpoint_id, 'checkpointEpoch', c.epoch,
+       'checkpointSequence', c.server_sequence) order by d.id), '[]')
+       from bakery.artifact_drafts d
+       left join bakery.artifact_draft_checkpoints c
+         on c.organization_id = d.organization_id
+        and c.id = d.current_checkpoint_id
+      where d.current_checkpoint_id is not null`,
+  );
+  const drafts = listed.code === 0
+    ? parseJson<DraftRow[]>(listed.stdout.trim())
+    : null;
+  if (!Array.isArray(drafts)) {
+    return "The restored database's collaborative drafts could not be read. Check that the backup restored the draft tables, then run the drill again.";
+  }
+  for (const draft of drafts) {
+    const named = `Collaborative draft ${draft.id}`;
+    if (
+      draft.checkpointSequence === null || draft.checkpointEpoch !== draft.epoch
+    ) {
+      return `${named} names a current checkpoint the restored database does not hold. ${DRAFT_FIX}`;
+    }
+    if (draft.checkpointSequence > draft.sequence) {
+      return `${named} has a current checkpoint ahead of the draft itself. ${DRAFT_FIX}`;
+    }
+    const read = await psqlWithVariable(
+      context,
+      container,
+      "bakery",
+      `select json_build_object(
+         'state', translate(encode(c.state, 'base64'), E'\\n', ''),
+         'text', c.text_content, 'textDigest', c.text_digest,
+         'updates', coalesce((select json_agg(json_build_object(
+             'sequence', u.server_sequence,
+             'bytes', translate(encode(u.update_bytes, 'base64'), E'\\n', ''),
+             'digest', u.update_digest) order by u.server_sequence)
+           from bakery.artifact_draft_updates u
+          where u.organization_id = d.organization_id and u.draft_id = d.id
+            and u.epoch = d.epoch), '[]'))
+         from bakery.artifact_drafts d
+         join bakery.artifact_draft_checkpoints c
+           on c.organization_id = d.organization_id
+          and c.id = d.current_checkpoint_id
+        where d.id = :'draft'::uuid;`,
+      "draft",
+      draft.id,
+    );
+    const stored = read.code === 0
+      ? parseJson<StoredDraftRow>(read.stdout.trim())
+      : null;
+    if (stored === null || typeof stored.state !== "string") {
+      return `${named} could not be read from the restored database. ${DRAFT_FIX}`;
+    }
+    if (
+      stored.updates.some((update) =>
+        update.sequence > (draft.checkpointSequence ?? 0)
+      )
+    ) {
+      return `${named} has retained edits newer than its current checkpoint, so compaction would lose them. ${DRAFT_FIX}`;
+    }
+    let problem: keyof typeof DRAFT_PROBLEMS | null;
+    try {
+      problem = await storedDraftProblem({
+        state: fromBase64(stored.state),
+        text: stored.text,
+        textDigest: stored.textDigest,
+        updates: stored.updates.map((update) => ({
+          bytes: fromBase64(update.bytes),
+          digest: update.digest,
+        })),
+      });
+    } catch {
+      problem = "state";
+    }
+    if (problem !== null) {
+      return `${named} ${DRAFT_PROBLEMS[problem]}. ${DRAFT_FIX}`;
     }
   }
   return null;
@@ -761,7 +967,11 @@ export async function runDrill(options: DrillOptions): Promise<DrillOutcome> {
     const manifest = JSON.parse(
       await readFile(join(options.directory, "manifest.json"), "utf8"),
     ) as { references: { skillFiles: number; blobs: number } };
-    if (stop(await checkReferences(context, manifest.references))) {
+    if (
+      stop(
+        await checkReferences(context, restored.container, manifest.references),
+      )
+    ) {
       return await finish();
     }
     pass("references");

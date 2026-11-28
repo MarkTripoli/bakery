@@ -11,11 +11,15 @@ import {
 } from "../../apps/server/src/modules/backups/drill-rules.ts";
 import {
   bad,
+  BUNDLE_SHA256,
   CUTOFF_AT,
+  DRAFT_ID,
+  draftList,
   EFFECTS,
   ok,
   POSTGRES,
   REDIS,
+  storedDraft,
   withDrillFixture as withFixture,
 } from "../helpers/backup-drill-fixture.ts";
 
@@ -224,6 +228,103 @@ Deno.test("a stored file the database refers to that the set lacks, or holds wit
     assert(missing.detail!.includes("stored file"));
     const changed = await f.run({ script: { "corrupt-blob": ok() } });
     assertEquals(changed.checksFailed, ["references"]);
+  });
+});
+
+Deno.test("a restored draft whose snapshot and retained update load to its stored text passes the references check", async () => {
+  await withFixture({}, async (f) => {
+    const result = await f.run();
+    assertEquals(result.outcome, "passed", JSON.stringify(result));
+    assert(f.calls.some((call) => call.includes(DRAFT_ID)));
+  });
+});
+
+Deno.test("a restored draft whose snapshot does not decode fails the references check, naming the draft", async () => {
+  await withFixture({}, async (f) => {
+    const draft = await storedDraft();
+    const result = await f.run({
+      script: {
+        "update_bytes": ok(
+          JSON.stringify({ ...draft, state: btoa("not a loro snapshot") }),
+        ),
+      },
+    });
+    assertEquals(result.checksFailed, ["references"]);
+    assertEquals(result.failureCode, "references_missing");
+    assert(result.detail!.includes(DRAFT_ID), result.detail!);
+    assert(result.detail!.includes("does not load"), result.detail!);
+    assertEquals(drillProblems(result), []);
+  });
+});
+
+Deno.test("a restored draft whose stored text or retained update disagrees with its snapshot fails the references check", async () => {
+  await withFixture({}, async (f) => {
+    const draft = await storedDraft();
+    const text = await f.run({
+      script: {
+        "update_bytes": ok(JSON.stringify({ ...draft, text: "hello there" })),
+      },
+    });
+    assertEquals(text.checksFailed, ["references"]);
+    assert(text.detail!.includes(DRAFT_ID), text.detail!);
+    const update = await f.run({
+      script: {
+        "update_bytes": ok(
+          JSON.stringify({
+            ...draft,
+            updates: [{ ...draft.updates[0], digest: "0".repeat(64) }],
+          }),
+        ),
+      },
+    });
+    assertEquals(update.checksFailed, ["references"]);
+    assert(update.detail!.includes("retained edit"), update.detail!);
+  });
+});
+
+Deno.test("a restored draft whose compaction point is missing or behind its edits fails the references check", async () => {
+  await withFixture({}, async (f) => {
+    const missing = await f.run({
+      script: {
+        "checkpointSequence": ok(
+          draftList({ checkpointEpoch: null, checkpointSequence: null }),
+        ),
+      },
+    });
+    assertEquals(missing.checksFailed, ["references"]);
+    assert(missing.detail!.includes("current checkpoint"), missing.detail!);
+    const behind = await f.run({
+      script: {
+        "update_bytes": ok(JSON.stringify({
+          ...(await storedDraft()),
+          updates: [
+            ...(await storedDraft()).updates,
+            {
+              sequence: 2,
+              bytes: "",
+              digest:
+                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            },
+          ],
+        })),
+      },
+    });
+    assertEquals(behind.checksFailed, ["references"]);
+    assert(behind.detail!.includes("newer than"), behind.detail!);
+  });
+});
+
+Deno.test("a plugin bundle the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
+  await withFixture({}, async (f) => {
+    const missing = await f.run({ script: { "skip-bundle": ok() } });
+    assertEquals(missing.checksFailed, ["references"]);
+    assertEquals(missing.failureCode, "references_missing");
+    assert(missing.detail!.includes("acme-tools"), missing.detail!);
+    assert(missing.detail!.includes("1.0.0"), missing.detail!);
+    const changed = await f.run({ script: { "corrupt-bundle": ok() } });
+    assertEquals(changed.checksFailed, ["references"]);
+    assert(changed.detail!.includes(BUNDLE_SHA256), changed.detail!);
+    assertEquals(drillProblems(changed), []);
   });
 });
 
