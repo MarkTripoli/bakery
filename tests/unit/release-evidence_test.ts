@@ -1467,6 +1467,14 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
     await Deno.remove(root, { recursive: true });
   }
 });
+function killUnlessGone(pid: number): void {
+  try {
+    Deno.kill(pid, "SIGKILL");
+  } catch (error) {
+    if (!(error instanceof Deno.errors.NotFound)) throw error;
+  }
+}
+
 Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
   const archive = await zipFixture(manifest, { directoryCount: 1 });
   const root = await Deno.makeTempDir();
@@ -1510,11 +1518,7 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
   } finally {
     const pid = (await Deno.readTextFile(pidFile).catch(() => "")).trim();
     if (/^[0-9]+$/.test(pid)) {
-      try {
-        Deno.kill(Number(pid), "SIGKILL");
-      } catch {
-        await Promise.resolve();
-      }
+      killUnlessGone(Number(pid));
     }
     await Deno.remove(root, { recursive: true });
   }
