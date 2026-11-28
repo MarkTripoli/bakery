@@ -52,6 +52,24 @@ Deno.test("a tab, a repeated key and an unclosed quote each get their sentence",
   assert(/^Column \d+: /.test(quote.message), quote.message);
 });
 
+Deno.test("a field with no space after its colon is named at its line wherever it sits", () => {
+  for (
+    const [text, line] of [
+      ["---\nname:notes\ndescription: Does things.\n---\n", 2],
+      ["---\nname: notes\ndescription:Does things.\nlicense: MIT\n---\n", 3],
+      ["---\nname:notes\ndescription:Does things.\n---\n", 2],
+    ] as const
+  ) {
+    const [problem] = found(text);
+    assertEquals(problem.code, "front_matter_yaml");
+    assertEquals(problem.line, line);
+    assert(
+      problem.message.endsWith(`Line ${line} needs a space after the colon.`),
+      problem.message,
+    );
+  }
+});
+
 Deno.test("anything else the reader rejects says where to look", () => {
   const [problem] = found("---\nname: [a\n---\n");
   assertEquals(problem.code, "front_matter_yaml");

@@ -216,6 +216,19 @@ export function skillMdFrontMatterProblems(
     }];
   }
   const frontMatter = lines.slice(1, end);
+  const crowded = frontMatter.findIndex((line) =>
+    /^[A-Za-z0-9_-]+:[^\s:]/.test(line)
+  );
+  if (crowded >= 0) {
+    const line = crowded + 2;
+    return [{
+      line,
+      code: "front_matter_yaml",
+      message: `Column ${
+        frontMatter[crowded].indexOf(":") + 2
+      }: Line ${line} needs a space after the colon.`,
+    }];
+  }
   let parsed: unknown;
   try {
     parsed = parseYaml(frontMatter.join("\n"), {
