@@ -94,28 +94,102 @@ export type SkillMdProblem = Readonly<{
   message: string;
 }>;
 
-const FRONT_MATTER_EXAMPLE = [
-  FRONT_MATTER_FENCE,
-  "name: my-skill",
-  "description: What the skill does and when to use it.",
-  FRONT_MATTER_FENCE,
-].map((line) => `"${line}"`).join(", then ");
+type YamlFault = Readonly<{ line: number; column: number; message: string }>;
 
-function yamlReason(error: unknown): string {
-  const first = error instanceof Error ? error.message.split("\n")[0] : "";
-  return first.replace(/ at line \d+, column \d+:?$/, "");
+function quotedValueWord(text: string, colon: number): string {
+  const before = text.slice(0, colon).split(/[.!?]\s+/).pop() ?? "";
+  return before.trim().split(/\s+/).slice(-2).join(" ");
+}
+
+function yamlFault(
+  error: unknown,
+  frontMatter: readonly string[],
+): YamlFault {
+  const position = error instanceof YAMLParseError
+    ? error.linePos?.[0]
+    : undefined;
+  const yamlLine = position?.line ?? 1;
+  const line = yamlLine + 1;
+  const column = position?.col ?? 1;
+  const code = error instanceof YAMLParseError ? error.code : undefined;
+  const text = frontMatter[yamlLine - 1] ?? "";
+  const field = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(text);
+  const at = (message: string, faultColumn = column): YamlFault => ({
+    line,
+    column: faultColumn,
+    message: `Column ${faultColumn}: ${message}`,
+  });
+  if (code === "TAB_AS_INDENT" || /^\s*\t/.test(text)) {
+    return at(
+      `Line ${line} starts with a tab. YAML only allows spaces for indenting.`,
+      1,
+    );
+  }
+  if (code === "DUPLICATE_KEY" && field) {
+    const first = frontMatter.findIndex((candidate) =>
+      new RegExp(`^${field[1]}\\s*:`).test(candidate)
+    ) + 2;
+    return at(
+      `"${
+        field[1]
+      }" appears twice, on lines ${first} and ${line}. Keep one and delete the other.`,
+    );
+  }
+  if (
+    (code === "BLOCK_AS_IMPLICIT_KEY" || code === "MULTILINE_IMPLICIT_KEY" ||
+      code === "UNEXPECTED_TOKEN") && field && field[2].includes(": ")
+  ) {
+    const valueStart = text.length - field[2].length;
+    const colon = field[2].indexOf(": ");
+    return at(
+      `The colon after "${
+        quotedValueWord(field[2], colon)
+      }" starts a new field, so the ${field[1]} stops there. Put the whole ${
+        field[1]
+      } in quotes.`,
+      valueStart + colon + 1,
+    );
+  }
+  if (code === "MISSING_CHAR" && /^[A-Za-z0-9_-]+:[^\s]/.test(text)) {
+    return at(`Line ${line} needs a space after the colon.`);
+  }
+  if (code === "MISSING_CHAR" && /["']/.test(text)) {
+    const opening = text.search(/["']/) + 1;
+    return at(
+      `The quote that opens at column ${opening} never closes. Add the closing quote at the end of the value.`,
+    );
+  }
+  if (code === "BAD_INDENT") {
+    return at(
+      `Line ${line} is indented differently from the lines around it. Line it up with the other fields at its level. Each level is two spaces.`,
+    );
+  }
+  if (
+    code === "BAD_ALIAS" || code === "ALIAS_PROPS" ||
+    code === "MULTIPLE_ANCHORS" || code === "MULTIPLE_TAGS" ||
+    code === "TAG_RESOLVE_FAILED" ||
+    /alias|anchor/i.test(error instanceof Error ? error.message : "")
+  ) {
+    return at(
+      `Line ${line} uses a YAML feature Bakery does not read. Write the value out in full.`,
+    );
+  }
+  return at(
+    `Bakery can't read line ${line} from column ${column}. Look for a missing colon, quote or bracket just before it.`,
+  );
 }
 
 function textFieldState(
   value: unknown,
   maxLength?: number,
-): "missing" | "not_text" | "invalid" | "ok" {
+): "missing" | "not_text" | "too_long" | "ok" {
   if (value === undefined || value === null) return "missing";
   if (typeof value !== "string") return "not_text";
   const text = value.trim();
   if (text.length < 1) return "missing";
-  if (maxLength !== undefined && text.length > maxLength) return "invalid";
-  return [...text].some(isDisallowedControl) ? "invalid" : "ok";
+  if ([...text].some(isDisallowedControl)) return "not_text";
+  if (maxLength !== undefined && text.length > maxLength) return "too_long";
+  return "ok";
 }
 
 export function skillMdFrontMatterProblems(
@@ -127,7 +201,7 @@ export function skillMdFrontMatterProblems(
       line: 1,
       code: "front_matter_missing",
       message:
-        `SKILL.md has no front matter, so no agent can tell what the skill is. Add four lines at the very top, each on its own line: ${FRONT_MATTER_EXAMPLE}.`,
+        "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
     }];
   }
   const end = lines.findIndex((line, index) =>
@@ -138,26 +212,22 @@ export function skillMdFrontMatterProblems(
       line: 1,
       code: "front_matter_unclosed",
       message:
-        "The front matter starts on line 1 but never ends. Add a line with only --- after the last field.",
+        "The front matter starts on line 1 but never ends. Add a line with --- after the last field.",
     }];
   }
+  const frontMatter = lines.slice(1, end);
   let parsed: unknown;
   try {
-    parsed = parseYaml(lines.slice(1, end).join("\n"), {
+    parsed = parseYaml(frontMatter.join("\n"), {
       maxAliasCount: 0,
       uniqueKeys: true,
     });
   } catch (error) {
-    const yamlLine = error instanceof YAMLParseError
-      ? error.linePos?.[0]?.line
-      : undefined;
-    const line = yamlLine === undefined ? 2 : yamlLine + 1;
+    const fault = yamlFault(error, frontMatter);
     return [{
-      line,
-      code: "front_matter_yaml_invalid",
-      message: `Line ${line} of the front matter is not valid YAML (${
-        yamlReason(error)
-      }). Write each field on its own line as name: value.`,
+      line: fault.line,
+      code: "front_matter_yaml",
+      message: fault.message,
     }];
   }
   if (
@@ -165,66 +235,54 @@ export function skillMdFrontMatterProblems(
   ) {
     return [{
       line: 2,
-      code: "front_matter_not_fields",
+      code: "field_type",
       message:
-        "The front matter must be fields written as name: value, for example name: my-skill.",
+        "The front matter must be key: value pairs whose values are text.",
     }];
   }
   const fields = (parsed ?? {}) as Record<string, unknown>;
   const fieldLine = (key: string): number => {
-    const index = lines.slice(1, end).findIndex((line) =>
+    const index = frontMatter.findIndex((line) =>
       new RegExp(`^${key}\\s*:`).test(line)
     );
-    return index < 0 ? 2 : index + 2;
+    return index < 0 ? 1 : index + 2;
   };
-  const closing = end + 1;
   const problems: SkillMdProblem[] = [];
   const name = textFieldState(fields.name, MAX_NAME_LENGTH);
   if (name === "missing") {
     problems.push({
-      line: closing,
+      line: fieldLine("name"),
       code: "name_missing",
-      message:
-        `The front matter has no name. Add a line like "name: my-skill" before line ${closing}.`,
+      message: "Add a name to the front matter, like name: release-notes.",
     });
   } else if (name === "not_text") {
     problems.push({
       line: fieldLine("name"),
-      code: "name_not_text",
-      message: `The name on line ${
-        fieldLine("name")
-      } must be text, like "name: my-skill". Replace the value on that line.`,
+      code: "field_type",
+      message: "name must be one line of text.",
     });
-  } else if (name === "invalid") {
+  } else if (name === "too_long") {
     problems.push({
       line: fieldLine("name"),
-      code: "name_invalid",
-      message:
-        `The name must be one line of at most ${MAX_NAME_LENGTH} characters with no control characters. Shorten or retype it.`,
+      code: "name_too_long",
+      message: `The name is ${
+        String(fields.name).trim().length
+      } characters. Use ${MAX_NAME_LENGTH} or fewer.`,
     });
   }
   const description = textFieldState(fields.description);
   if (description === "missing") {
     problems.push({
-      line: closing,
+      line: fieldLine("description"),
       code: "description_missing",
       message:
-        `The front matter has no description. Add a line like "description: What the skill does and when to use it." before line ${closing}.`,
+        "Add a description to the front matter. Agents use it to decide when to use the skill.",
     });
-  } else if (description === "not_text") {
+  } else if (description !== "ok") {
     problems.push({
       line: fieldLine("description"),
-      code: "description_not_text",
-      message: `The description on line ${
-        fieldLine("description")
-      } must be text, like "description: What the skill does." Replace the value on that line.`,
-    });
-  } else if (description === "invalid") {
-    problems.push({
-      line: fieldLine("description"),
-      code: "description_invalid",
-      message:
-        "The description has control characters in it. Retype it as plain text.",
+      code: "field_type",
+      message: "description must be one line of text.",
     });
   }
   return problems;

@@ -848,7 +848,10 @@ Deno.test("a SKILL.md with no front matter is a problem on line 1 and the draft 
       missing.map(({ file, line }) => ({ file, line })),
       [{ file: "SKILL.md", line: 1 }],
     );
-    assert(missing[0].message.includes("name:"), missing[0].message);
+    assertEquals(
+      missing[0].message,
+      "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
+    );
     const versions = () =>
       f.fixture.pgDatabase.query<{ n: number }>(
         "select count(*)::int as n from bakery.skill_versions where skill_id = $1",
