@@ -101,11 +101,6 @@ type Failure = {
   readonly detail: string;
 };
 
-/**
- * The environment a drill's child processes get: only what `bash`, `docker`,
- * `age` and `tar` need to find themselves and the Docker daemon. Nothing else
- * is passed on, so nothing of the runner's credential reaches a child.
- */
 export const CHILD_ENV_NAMES = [
   "PATH",
   "HOME",
