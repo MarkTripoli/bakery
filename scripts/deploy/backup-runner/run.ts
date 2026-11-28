@@ -267,7 +267,7 @@ export async function runOnce(deps: RunnerDeps): Promise<RunOutcome> {
           "drain_timeout",
           `The installation did not go quiet within ${
             Math.round(drainTimeoutMs / 60_000)
-          } minutes: ${view.liveAttempts} worker attempts and ${view.openTransactions} open transactions were still in flight. No backup was taken.`,
+          } minutes: ${view.liveAttempts} worker attempts, ${view.openTransactions} open transactions, ${view.livePluginRuns} plugin authoring runs and ${view.liveMachineOperations} machine operations were still in flight. No backup was taken.`,
         );
       }
       await deps.sleep(

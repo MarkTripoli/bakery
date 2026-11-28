@@ -52,7 +52,7 @@ export const TERMINAL_PHASES: ReadonlySet<string> = new Set([
  * reopens its claims, but it still holds the one-mutating slot so no
  * conflicting update can be created; an Admin clears it by canceling it.
  */
-const CANCELABLE_PHASES: ReadonlySet<string> = new Set([
+export const CANCELABLE_PHASES: ReadonlySet<string> = new Set([
   "queued",
   "waiting_for_idle",
   "assigned",
