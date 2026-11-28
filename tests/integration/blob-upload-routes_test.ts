@@ -14,13 +14,13 @@ import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { SkillObjectStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { lockUploadSessionForCompletion } from "../../apps/server/src/modules/knowledge/blobs.ts";
-
-type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 import {
   assertQuiesced,
   holdInstallation,
   letGoInstallation,
 } from "../helpers/installation-maintenance.ts";
+
+type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 
 /**
  * An object store that keeps bytes in memory, so completion has somewhere real

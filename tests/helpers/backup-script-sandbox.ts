@@ -43,6 +43,7 @@ case "$service" in
         fi
         if [[ "$sql" == *jsonb_build_object* ]]; then
           if [[ -n "\${FAKE_FAIL_REFERENCES:-}" ]]; then exit 1; fi
+          if [[ "$sql" == *"count(*)"* ]]; then echo "7 2"; fi
           echo '{"format":1,"storageBackend":"filesystem","skillFiles":[{"objectKey":"skills/a","sha256":"x"}],"blobs":[]}'
         else
           echo "7 2"

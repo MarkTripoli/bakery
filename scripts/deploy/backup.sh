@@ -102,25 +102,26 @@ counts_sql="select (select count(*) from bakery.skill_files) || ' ' || (select c
 skill_files=0
 blobs=0
 capture_references() {
-  "${compose[@]}" exec -T postgres psql -U postgres -d bakery -Atq -v ON_ERROR_STOP=1 \
-    -c "$references_sql" | encrypt > "$attempt/references.json.age" || return 1
-  test -s "$attempt/references.json.age"
-}
-read_reference_counts() {
-  local counts
-  counts=$("${compose[@]}" exec -T postgres psql -U postgres -d bakery -Atq -v ON_ERROR_STOP=1 -c "$counts_sql") || return 1
+  local out counts
+  out=$("${compose[@]}" exec -T postgres psql -U postgres -d bakery -Atq -v ON_ERROR_STOP=1 \
+    -c "begin transaction isolation level repeatable read read only; $counts_sql; $references_sql; commit;") || return 1
+  counts=${out%%$'\n'*}
   [[ "$counts" =~ ^([0-9]+)\ ([0-9]+)$ ]] || return 1
-  skill_files=${BASH_REMATCH[1]}
-  blobs=${BASH_REMATCH[2]}
+  printf '%s\n' "$counts" > "$attempt/.reference-counts" || return 1
+  printf '%s\n' "${out#*$'\n'}" | encrypt > "$attempt/references.json.age" || return 1
+  test -s "$attempt/references.json.age"
 }
 
 capture postgres-bakery dump_database bakery
 capture postgres-inngest dump_database inngest
 capture redis capture_redis
 capture object-references capture_references
-if ! read_reference_counts; then
-  failed+=(--failed "object-references=the reference counts could not be read")
+if [[ -s "$attempt/.reference-counts" ]] &&
+  [[ "$(cat "$attempt/.reference-counts")" =~ ^([0-9]+)\ ([0-9]+)$ ]]; then
+  skill_files=${BASH_REMATCH[1]}
+  blobs=${BASH_REMATCH[2]}
 fi
+rm -f "$attempt/.reference-counts"
 capture files capture_files
 capture release-journal capture_release
 # Restore to any minute: a physical base backup of the whole cluster, which the
