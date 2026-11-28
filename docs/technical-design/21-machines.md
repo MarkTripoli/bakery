@@ -123,14 +123,15 @@ npx -y https://bakery.example/v1/worker/link.tgz link --server https://bakery.ex
 The name may be left empty (the machine's host name is used) and the system and
 processor may be left to the machine. The terminal calls
 `worker.inspectLinkCode` with the code and what the machine is, prints the
-organization, name, slots, coding agent and system, and asks one yes or no. An
-unsupported system stops there and does not use the code up. On yes it installs
-the worker, records the link (the code goes into the owner-only code file the
-worker reads, never the binding), adds and starts the service. The worker then
-registers with `linkCode` in place of `enrollmentToken`; registration checks the
-code's hash, expiry and one use, the reported system against the supported list,
-and the slot and capability ceiling, and consumes the row atomically.
-Inspection, issue and consumption are audited.
+organization, name, slots and system (not a coding agent: since #1136 the
+machine runs every agent it finds), and asks one yes or no. An unsupported
+system stops there and does not use the code up. On yes it installs the worker,
+records the link (the code goes into the owner-only code file the worker reads,
+never the binding), adds and starts the service. The worker then registers with
+`linkCode` in place of `enrollmentToken`; registration checks the code's hash,
+expiry and one use, the reported system against the supported list, and the slot
+and capability ceiling, and consumes the row atomically. Inspection, issue and
+consumption are audited.
 
 **A machine you are not sitting at.** `link --server URL` with no code calls
 `worker.createLinkRequest` (unauthenticated, rate-limited) and prints the short
@@ -332,18 +333,20 @@ does not reserve a task slot or run an LLM.
 
 ## Harness and provider management
 
-The daemon inventories the worker binary, Pi, Claude Code, Codex and declared
-toolchains through versioned host adapters. Each adapter implements bounded
-discovery, version inspection, compatibility checks and supported maintenance
-verbs using fixed executables/argument arrays. It is not a user-supplied shell
-script. Capabilities such as remote login or rollback are explicit adapter
-features, not promises every CLI can satisfy.
+The daemon inventories the worker binary, every coding agent it detects (Pi,
+Claude Code, Codex and ACP agents; see "Several agents per machine") and
+declared toolchains through versioned host adapters. Each adapter implements
+bounded discovery, version inspection, compatibility checks and supported
+maintenance verbs using fixed executables/argument arrays. It is not a
+user-supplied shell script. Capabilities such as remote login or rollback are
+explicit adapter features, not promises every CLI can satisfy.
 
 Inventory includes component ID/kind, actual version, install owner (`bakery` or
 `external`), adapter version, update channel, compatible available version, last
 check, verification state and maintenance support. Externally managed
 installations are read-only until the Admin explicitly adopts a supported
-install; adoption verifies ownership, path and recovery support before any
+install (for agents, pressing Update or turning on auto-update is that
+adoption); adoption verifies ownership, path and recovery support before any
 change. A changed binary invalidates dependent checks and session-resume
 compatibility.
 
@@ -370,14 +373,14 @@ per-machine/harness binding:
 - API credentials use existing encrypted secret records and an explicit
   host/harness grant. Prefer brokered access when supported. A coding agent's
   model API key is released to an attempt only when three things hold: the
-  machine has an enabled `api_secret` binding for the job's harness and
-  provider that names the key; the key belongs to the job's project; and the
-  key's own policy allows `model.inference` for the person who started the
-  run. Only the worker holding the attempt's live lease can read it, each
-  release is audited, and an attempt that is being canceled gets nothing. Direct harness
-  credentials must be restricted to the work they can perform; an arbitrary
-  shell running with those credentials can read them. They never inherit the
-  supervisor's worker credential or privileged integration secrets.
+  machine has an enabled `api_secret` binding for the job's harness and provider
+  that names the key; the key belongs to the job's project; and the key's own
+  policy allows `model.inference` for the person who started the run. Only the
+  worker holding the attempt's live lease can read it, each release is audited,
+  and an attempt that is being canceled gets nothing. Direct harness credentials
+  must be restricted to the work they can perform; an arbitrary shell running
+  with those credentials can read them. They never inherit the supervisor's
+  worker credential or privileged integration secrets.
 - Account health and quota are keyed to verified provider/billing account
   identity. Multiple machines using the same account share its observation;
   never multiply remaining usage. Different organizations do not discover each
@@ -390,13 +393,213 @@ per-machine/harness binding:
   erasure. Revoke a shared provider secret/account only through a separate
   explicit action showing all affected bindings.
 
+## Several agents per machine (#1136)
+
+The owner's request (issue #1136, 2026-11-28): one machine runs every coding
+agent installed on it, finds agents by itself, says when one is out of date and
+updates it, automatically only when the owner turns that on. This section
+replaces the earlier one-agent-per-machine rule wherever the two disagree.
+
+### One worker, many agents
+
+- One worker process runs every enabled agent on its machine. Each job names its
+  agent (`agentKey`), and the worker dispatches it to that agent's executor. A
+  job never falls back to another agent; if its agent is unavailable it stays
+  queued, or fails with a named reason when no machine can run it.
+- Each machine keeps, per agent: `enabled` (on/off), `position` (order) and one
+  default. The default is used when a run or workflow step names no agent. Order
+  decides what the page lists first and which enabled agent becomes the default
+  when the current default is turned off or removed.
+- `worker.claim` matches a job only to a machine where that agent is enabled,
+  detected Ready and has a free slot. Slots stay per machine, not per agent.
+- The link flow no longer asks which agent to run. The terminal summary and
+  `worker.inspectLinkCode` drop the coding-agent line; the machine reports what
+  it found on its first inventory report. Link codes and enrollments stop
+  carrying an agent choice.
+- `BAKERY_CODING_HARNESS_CONFLICT` is removed. Several
+  `BAKERY_<AGENT>_HARNESS=1` settings are valid together and each builds its own
+  executor in a registry keyed by agent. What still fails config is a broken
+  setting for one agent (`BAKERY_<AGENT>_HARNESS_INVALID`): that agent is
+  reported `unsupported` with the reason and the others start. With no agent
+  enabled by env, detection decides; the env flags become overrides (force off,
+  or pin a path), not the only way to turn an agent on.
+
+### Detection
+
+The worker detects agents at start, every 15 minutes with jitter, and on demand
+through the existing `refresh_inventory` maintenance verb. Fifteen minutes is
+short enough that an agent installed by hand appears within one coffee break,
+and long enough that running a few `--version` and status probes stays well
+under the 5-minute check expiry budget. A detection run never starts while that
+agent has a job running if the probe could touch its session state; version and
+sign-in probes are read-only and may run beside work. The approved release index
+is still read at most every six hours.
+
+For each agent, detection reports:
+
+| Field           | Meaning                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `agentKey`      | Open identifier (below).                                                                                      |
+| `source`        | `builtin`, `acp_known` or `acp_registry`.                                                                     |
+| `version`       | Actual version from the agent's own version command, or null when it could not be read.                       |
+| `latestVersion` | Newest version the release index or registry offers; null when unknown.                                       |
+| `support`       | `supported` or `unsupported` against Bakery's per-agent supported range, with the range shown.                |
+| `signIn`        | `signed_in`, `signed_out` or `unknown`, from the adapter's status probe. Never inferred from a file existing. |
+| `features`      | `steering`, `toolGateway`, `usage`: each `true`, `false` or `unknown`.                                        |
+| `installOwner`  | `bakery` or `external`, as today.                                                                             |
+
+Built-in agents are Claude Code, Codex and Pi, each with its own adapter as
+today. ACP agents (the [Agent Client Protocol](https://agentclientprotocol.com),
+as bb's `plugins/provider-acp` drives them) come from two lists: a known list
+shipped with the worker (agent key, launch command, version probe, supported
+range) and the public ACP registry, read with the release index and cached. A
+registry entry is only a candidate: the worker shows it once its command is
+found on the machine and the ACP `initialize` handshake succeeds. Every ACP
+agent runs through one generic ACP executor with fixed argument arrays; no
+registry entry can supply a shell string.
+
+The agent identifier becomes open. Contracts keep the built-in names and add a
+pattern-checked key for ACP agents:
+`agentKey = "pi" | "claude_code" | "codex"
+| "mastra" | "acp:<slug>"`, where
+`<slug>` is lowercase letters, digits and dashes, at most 64 characters.
+`packages/contracts/src/contracts.ts` and `library-packages.ts` change from
+`z.enum` to this union. Unknown values in stored jobs still parse; scheduling
+simply finds no machine for them.
+
+An ACP agent may lack features the built-ins have. The page shows what it lacks
+in plain words on its row: "Can't be steered while running", "No Bakery tools"
+(no tool gateway), "Usage not reported". A job that needs a missing feature (for
+example a workflow step that needs Bakery tools) does not schedule on that agent
+and says why. Unknown usage stays null and reads "Unknown", never 0, in every
+total that includes it.
+
+### Status and updates
+
+Each agent row shows one status and one action:
+
+| Status                  | When                                                                     | Action                             |
+| ----------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
+| **Ready**               | Supported version, signed in, checks fresh.                              | none                               |
+| **Sign in**             | `signIn` is `signed_out` or `unknown` and the agent needs a login.       | Sign in (remote or terminal steps) |
+| **Update available**    | Supported, signed in, `latestVersion` is newer. Both versions are shown. | Update                             |
+| **Unsupported version** | Outside the supported range, or the version could not be read.           | Update, when one is offered        |
+
+Only **Ready** and **Update available** agents take jobs. A **Sign in** agent's
+jobs do not start; the row shows how to sign in, using the existing provider
+auth attempt (remote flow where the adapter supports one, terminal steps
+otherwise). The worker re-detects after the attempt finishes.
+
+**Update** creates an `update_component` operation in the existing
+`worker_maintenance_operations` journal for that agent's component. Each agent
+gets a maintenance adapter (today only the worker itself has one): built-ins use
+their own installer command; ACP agents use the update command from the known
+list, or have no Update action when none is listed.
+
+Auto-update is opt-in per agent per machine and **off by default**. With it on,
+when detection sees a newer supported version the server creates the same
+`update_component` operation with `trigger = auto` and the policy that enabled
+it as the actor. With it off, nothing is installed without an Admin.
+
+Every update, manual or automatic, waits until **that agent** is idle: no job of
+that agent running or holding a resumable session on this machine. Claude Code
+and Pi resume a session only on the exact version that wrote it, so updating
+mid-session would strand it. Claims for that agent pause while it waits; other
+agents keep claiming. The 30-minute idle wait applies to manual updates; an
+automatic update has no deadline and simply waits for the next idle moment, but
+never interrupts work.
+
+After the switch the worker re-detects that agent and runs its version and
+sign-in checks. The operation succeeds only when the new version reads back as
+the target and is supported. A failed update keeps the old version where the
+installer allows, records the reason (`update_failed` with the installer's
+redacted message, `version_mismatch`, `unsupported_after_update`), and sets that
+agent's row to the failure with a Retry. Other agents keep working; one agent's
+failure is not a host-level blocking check.
+
+This changes two earlier rules, and only these:
+
+1. "Admin-triggered installs/updates" becomes: Admin-triggered, or automatic for
+   an agent whose auto-update an Admin turned on for that machine. Turning
+   auto-update on is an Admin action, audited, and shown on the row.
+2. "Externally managed installations are read-only until adopted" becomes: still
+   read-only by default, but turning on auto-update for an external install, or
+   pressing Update on one, is the explicit adoption. The confirmation says
+   Bakery will run that agent's own updater on the install it found. The worker
+   binary itself stays Admin-triggered only.
+
+### Open decision: which account the worker runs as on Linux
+
+**This is open. The owner decides; neither option is settled.** On Linux the
+service runs as `bakery-worker`, so it cannot see agents installed in the
+owner's home directory or the sign-ins stored there.
+
+| Question            | Option A: run the worker as the owner's account                                                                                                                                                                                  | Option B: install agents for `bakery-worker`                                                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What detection sees | Everything the owner installed and signed in to, on their own `PATH`.                                                                                                                                                            | Only agents installed in the service account's home or a shared prefix. The owner's own installs are invisible.                                                                     |
+| Sign-in             | Already signed in; nothing new.                                                                                                                                                                                                  | Each agent signed in again as `bakery-worker` (`sudo -u bakery-worker <agent> login` or the remote flow).                                                                           |
+| Updates             | Run as the owner; updaters that write to `~/.local` or npm's user prefix just work.                                                                                                                                              | Run as `bakery-worker` on its own copies; global installs under `/usr` would need root and stay read-only.                                                                          |
+| Security            | Jobs run with the owner's files, SSH keys and every credential they hold. A bad job reaches all of it.                                                                                                                           | Jobs reach only the service account. The owner's account and keys stay out of reach. Matches the current isolation check.                                                           |
+| Installer and unit  | `link` asks which account; the systemd unit gets `User=<owner>` (or becomes a user unit with lingering). The rule rejecting an existing person's account (`packages/worker-bootstrap/src/errors.ts`) is relaxed for this choice. | `link` keeps `User=bakery-worker` and adds a step that lists agents found for the owner and offers to install the same ones for the service account, then prints the sign-in steps. |
+
+On macOS the worker already runs as a user LaunchAgent in the logged-in person's
+session, so it sees their agents and sign-ins; macOS has Option A's behaviour
+and its blast radius today. Whichever Linux option is chosen, the
+`credential_isolation` check must state what it proves for that option.
+
+### Data, contracts and errors
+
+- `worker_components` gains `agent_key` (nullable, set for agents), `source`,
+  `sign_in_state`, `support`, `supported_range`, `feature_steering`,
+  `feature_tool_gateway`, `feature_usage` (nullable booleans) and
+  `latest_version`.
+- New `worker_agent_settings`: `organization_id`, `worker_host_id`, `agent_key`,
+  `enabled`, `position`, `is_default`, `auto_update` (default false),
+  `auto_update_set_by`, `auto_update_set_at`. Unique
+  `(worker_host_id, agent_key)`; one default per host is enforced in the service
+  under the host-row lock, not by a trigger. A row is created enabled the first
+  time an agent is detected.
+- `worker_maintenance_operations` gains `trigger` (`admin` | `auto`) and a
+  nullable `agent_key`. The one-mutating-operation-per-host guard stays.
+- `worker_enrollments` and link codes drop the coding-agent field.
+- Jobs and attempts carry `agent_key`; the claim query filters on it.
+- Read shape:
+  `WorkerAgent { agentKey, displayName, source, version,
+  latestVersion, support, supportedRange, signIn, status, features, enabled,
+  position, isDefault, autoUpdate, lastDetectedAt, lastUpdate? }`
+  listed by `GET /v1/workers/{id}/agents` (Developer readable, no paths) and
+  changed by `PATCH /v1/workers/{id}/agents/{agentKey}` (Admin, `If-Match`;
+  enabled, position, isDefault, autoUpdate). Update reuses
+  `POST /v1/workers/{id}/maintenance` with `update_component`.
+- `worker.reportInventory` agent entries carry the detection fields above, a
+  detection run ID and the trigger (`start`, `schedule`, `refresh`,
+  `after_update`).
+- New reason codes: `agent_not_enabled`, `agent_signed_out`,
+  `agent_unsupported_version`, `agent_feature_missing`, `update_failed`,
+  `version_mismatch`, `unsupported_after_update`, `agent_busy`. Turning off the
+  last enabled agent is allowed and leaves the machine with no capacity, shown
+  plainly; setting a disabled agent as default is `UNPROCESSABLE`.
+
+### Acceptance for #1136
+
+| # | Criterion                                                  | Proof                                                                                                                                  |
+| - | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | All three appear without being chosen and each runs a job. | Link a real Linux machine and a real Mac with Claude Code, Codex and Pi; no agent prompt; one job per agent succeeds on its own agent. |
+| 2 | A listed ACP agent installed later appears.                | Install one known-list ACP agent after linking; it appears by the next scheduled run (≤15 min) or Refresh.                             |
+| 3 | Behind its release shows both versions and Update.         | Install an older supported version; row reads Update available with current and latest.                                                |
+| 4 | Auto-update off installs nothing.                          | Newer version exists, auto-update off; no operation is created and the version is unchanged after two runs.                            |
+| 5 | Auto-update on updates when idle and checks the version.   | Turn it on with a job running; the operation waits, runs after the job, and re-detection reads the target.                             |
+| 6 | A failed update shows why; others keep working.            | Force an installer failure; the row shows the reason and Retry; a job on another agent runs meanwhile.                                 |
+| 7 | Not signed in shows how to sign in; its jobs do not start. | Sign one agent out; the row reads Sign in with steps; its queued job stays queued with `agent_signed_out`.                             |
+
 ## Remote maintenance and recovery
 
-Default policy: automatic checks, **Admin-triggered installs/updates**, and
-**wait for active work to finish**. The update review shows component,
-current/target version, source, compatibility, active attempts, expected
-interruption and rollback support. No silent paid-provider fallback or automatic
-major-version migration.
+Default policy: automatic checks, **Admin-triggered installs/updates** (or
+automatic agent updates an Admin opted in to, per agent per machine), and **wait
+for active work to finish** (for an agent update, wait until that agent is
+idle). The update review shows component, current/target version, source,
+compatibility, active attempts, expected interruption and rollback support. No
+silent paid-provider fallback or automatic major-version migration.
 
 ```text
 queued → waiting_for_idle → staging → applying → verifying → succeeded
