@@ -79,10 +79,10 @@ function Explained(
   },
 ) {
   return (
-    <UI.Text variant="muted">
-      {text}
+    <UI.Inline data-line="help" gap="compact">
+      <UI.Text variant="muted">{text}</UI.Text>
       <UI.HelpTip label={label}>{help}</UI.HelpTip>
-    </UI.Text>
+    </UI.Inline>
   );
 }
 
