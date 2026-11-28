@@ -554,6 +554,18 @@ for (
       expect(gone!.ifMatch).toBe('"v1"');
     });
 
+    test("a first publish says nothing uses the skill yet", async ({ page }) => {
+      await skillEditorFixture(page, { baseRevision: null });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText(
+        "It becomes the version in use. Nothing uses this skill yet.",
+      );
+      await expect(dialog).not.toContainText("keep the version they have");
+      await still(page, "skill-editor-first-publish");
+    });
+
     test("a draft never published says the skill stays with no version", async ({ page }) => {
       await skillEditorFixture(page, { baseRevision: null });
       await page.goto(EDITOR);

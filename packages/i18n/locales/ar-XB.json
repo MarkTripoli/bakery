@@ -7987,5 +7987,6 @@
   "library.skill.turnOff.none": "⟪No agent or workflow uses it.⟫",
   "library.skill.turnOff.unknown": "⟪Bakery could not check what uses it.⟫",
   "library.skill.turnOff.more": "⟪More use it than are listed here.⟫",
-  "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫"
+  "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
+  "library.skills.editor.publish.first": "⟪It becomes the version in use. Nothing uses this skill yet.⟫"
 }

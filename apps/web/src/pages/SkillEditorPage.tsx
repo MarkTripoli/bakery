@@ -990,9 +990,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       >
         <UI.Stack gap="compact">
           <UI.Text>
-            {translate("library.skills.editor.publish.body", {
-              number: nextRevision,
-            })}
+            {skill.activeRevision === null
+              ? translate("library.skills.editor.publish.first")
+              : translate("library.skills.editor.publish.body", {
+                number: nextRevision,
+              })}
           </UI.Text>
           {dialog === "publish" && skill.scope === "personal"
             ? <PinnedWorkflows skill={skill} next={nextRevision} />
