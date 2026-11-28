@@ -670,8 +670,12 @@ export function relativeLinks(
 ): { target: string; line: number }[] {
   const found: { target: string; line: number }[] = [];
   markdown.split("\n").forEach((text, index) => {
-    for (const match of text.matchAll(/\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) {
-      const raw = match[1];
+    for (
+      const match of text.matchAll(
+        /\[[^\]]*\]\((?:<([^>\n]*)>|([^)\s]+))[^)]*\)/g,
+      )
+    ) {
+      const raw = match[1] ?? match[2];
       if (
         /^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith("#") ||
         raw.startsWith("/")
@@ -782,23 +786,39 @@ async function draftProblems(
   const entry = rows.find((file) => file.path === row.entry_path);
   if (entry) {
     const paths = new Set(rows.map((file) => file.path));
+    const byIdentity = new Map(
+      rows.map((file) => [skillFileIdentity(file.path), file.path]),
+    );
     const text = new TextDecoder().decode(entry.content);
     for (const link of relativeLinks(text)) {
       let target: string;
       try {
-        target = normalizeSkillFilePath(link.target);
+        target = normalizeSkillFilePath(
+          link.target.split("/").filter((segment) => segment !== ".").join(
+            "/",
+          ),
+        );
       } catch {
         continue;
       }
-      if (!paths.has(target)) {
+      if (paths.has(target)) continue;
+      const namedOtherwise = byIdentity.get(skillFileIdentity(target));
+      if (namedOtherwise !== undefined) {
         add(
           entry.path,
           link.line,
           "referenced_file_missing",
-          `The instructions mention "${link.target}", which is not in this skill.`,
-          target,
+          `The instructions mention "${link.target}", but the file is named "${namedOtherwise}".`,
         );
+        continue;
       }
+      add(
+        entry.path,
+        link.line,
+        "referenced_file_missing",
+        `The instructions mention "${link.target}", which is not in this skill.`,
+        target,
+      );
     }
   }
   return problems;
