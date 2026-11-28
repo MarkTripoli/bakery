@@ -960,6 +960,7 @@ async function fetchUrlSource(
     try {
       inventory = await parseGzipUstarArchive(compressed, normalizedPath, {
         manifestRequired: false,
+        stripSharedTopFolder: true,
       });
     } catch (error) {
       if (error instanceof TarArchiveError) fail("SOURCE_INVALID");

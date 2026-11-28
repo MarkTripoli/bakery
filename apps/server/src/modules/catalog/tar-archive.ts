@@ -170,15 +170,19 @@ function selectedArchivePath(path: string, selectedPath: string): string {
   return normalizeArchivePath(path.slice(prefix.length));
 }
 
-function parseHeaderPath(header: Uint8Array): string {
+function headerPathText(header: Uint8Array): string {
   const name = decodeHeaderText(boundedZeroTerminatedField(header, 0, 100));
+  if (hasMagic(header, GNU_MAGIC)) return name;
   const prefix = decodeHeaderText(
     boundedZeroTerminatedField(header, 345, 155),
   );
-  return normalizeArchivePath(prefix === "" ? name : `${prefix}/${name}`);
+  return prefix === "" ? name : `${prefix}/${name}`;
 }
 
+type EntryKind = "file" | "directory" | "pax" | "paxGlobal" | "longName";
+
 type PendingEntry = {
+  kind: EntryKind;
   path: string;
   size: number;
   isExecutable: boolean;
@@ -186,6 +190,66 @@ type PendingEntry = {
   offset: number;
   padding: number;
 };
+
+type RawEntry = Readonly<{
+  path: string;
+  content: Uint8Array;
+  isExecutable: boolean;
+}>;
+
+const USTAR_MAGIC = [0x75, 0x73, 0x74, 0x61, 0x72, 0, 0x30, 0x30];
+const GNU_MAGIC = [0x75, 0x73, 0x74, 0x61, 0x72, 0x20, 0x20, 0];
+
+function hasMagic(header: Uint8Array, magic: readonly number[]): boolean {
+  return magic.every((byte, index) => header[257 + index] === byte);
+}
+
+const ENTRY_KINDS: Readonly<Record<number, EntryKind>> = {
+  0: "file",
+  0x30: "file",
+  0x37: "file",
+  0x35: "directory",
+  0x78: "pax",
+  0x67: "paxGlobal",
+  0x4c: "longName",
+};
+
+function directoryPath(raw: string): string {
+  return normalizeArchivePath(raw.endsWith("/") ? raw.slice(0, -1) : raw);
+}
+
+function paxRecords(bytes: Uint8Array): Map<string, string> {
+  const text = decodeHeaderText(bytes);
+  const records = new Map<string, string>();
+  let offset = 0;
+  while (offset < text.length) {
+    const space = text.indexOf(" ", offset);
+    if (space < 0) fail("ARCHIVE_TAR_HEADER");
+    const lengthText = text.slice(offset, space);
+    if (!/^[1-9][0-9]*$/.test(lengthText)) fail("ARCHIVE_TAR_HEADER");
+    const end = offset + Number(lengthText);
+    if (end > text.length || text[end - 1] !== "\n") fail("ARCHIVE_TAR_HEADER");
+    const record = text.slice(space + 1, end - 1);
+    const equals = record.indexOf("=");
+    if (equals <= 0) fail("ARCHIVE_TAR_HEADER");
+    records.set(record.slice(0, equals), record.slice(equals + 1));
+    offset = end;
+  }
+  return records;
+}
+
+function withoutSharedTopFolder(
+  entries: readonly RawEntry[],
+): readonly RawEntry[] {
+  const tops = new Set(entries.map((entry) => entry.path.split("/")[0]));
+  if (tops.size !== 1 || entries.some((entry) => !entry.path.includes("/"))) {
+    return entries;
+  }
+  return entries.map((entry) => ({
+    ...entry,
+    path: entry.path.slice(entry.path.indexOf("/") + 1),
+  }));
+}
 
 class UstarInventoryParser {
   readonly #selectedPath: string;
@@ -195,17 +259,23 @@ class UstarInventoryParser {
   #zeroBlocks = 0;
   #ended = false;
   #entryCount = 0;
-  #fileBytes = 0;
-  #manifestBytes: Uint8Array | undefined;
-  #files: SkillArchiveFile[] = [];
-  #identities = new Set<string>();
+  #expandedEntryBytes = 0;
+  #nextPath: string | undefined;
+  #nextSize: number | undefined;
+  #entries: RawEntry[] = [];
   #deferredError: TarArchiveError | undefined;
 
   readonly #manifestRequired: boolean;
+  readonly #stripSharedTopFolder: boolean;
 
-  constructor(selectedPath: string | undefined, manifestRequired: boolean) {
+  constructor(
+    selectedPath: string | undefined,
+    manifestRequired: boolean,
+    stripSharedTopFolder: boolean,
+  ) {
     this.#selectedPath = normalizeSelectedPath(selectedPath);
     this.#manifestRequired = manifestRequired;
+    this.#stripSharedTopFolder = stripSharedTopFolder;
   }
 
   push(chunk: Uint8Array): void {
@@ -224,7 +294,12 @@ class UstarInventoryParser {
   #consume(chunk: Uint8Array): void {
     let offset = 0;
     while (offset < chunk.length) {
-      if (this.#ended) fail("ARCHIVE_END");
+      if (this.#ended) {
+        if (!chunk.subarray(offset).every((byte) => byte === 0)) {
+          fail("ARCHIVE_END");
+        }
+        return;
+      }
       if (this.#entry) {
         const entry = this.#entry;
         if (entry.offset < entry.size) {
@@ -276,66 +351,89 @@ class UstarInventoryParser {
 
   #startEntry(header: Uint8Array): void {
     validateHeaderChecksum(header);
-    const magic = header.subarray(257, 263);
-    const version = header.subarray(263, 265);
-    if (
-      !magic.every((byte, index) =>
-        byte === [0x75, 0x73, 0x74, 0x61, 0x72, 0][index]
-      ) ||
-      version[0] !== 0x30 || version[1] !== 0x30
-    ) {
+    if (!hasMagic(header, USTAR_MAGIC) && !hasMagic(header, GNU_MAGIC)) {
       fail("ARCHIVE_TAR_HEADER");
     }
-    const type = header[156];
-    if (type !== 0 && type !== 0x30) fail("ARCHIVE_ENTRY_TYPE");
+    const kind = ENTRY_KINDS[header[156]];
+    if (kind === undefined) fail("ARCHIVE_ENTRY_TYPE");
     if (boundedZeroTerminatedField(header, 157, 100).length !== 0) {
       fail("ARCHIVE_ENTRY_TYPE");
     }
     const mode = parseOctal(header, 100, 8);
     parseOctal(header, 108, 8);
     parseOctal(header, 116, 8);
-    const size = parseOctal(header, 124, 12);
+    const headerSize = parseOctal(header, 124, 12);
     parseOctal(header, 136, 12);
-    parseOctal(header, 329, 8);
-    parseOctal(header, 337, 8);
     if (mode > 0o7777) fail("ARCHIVE_TAR_HEADER");
 
-    const sourcePath = parseHeaderPath(header);
-    const path = selectedArchivePath(sourcePath, this.#selectedPath);
-    const identity = unicodeDefaultCaseFold(path);
-    if (this.#identities.has(identity)) fail("ARCHIVE_PATH_COLLISION");
-    this.#identities.add(identity);
     this.#entryCount++;
-    if (this.#entryCount > MAX_UPLOAD_FILES + 1) fail("ARCHIVE_ENTRY_COUNT");
-
-    if (path === "manifest.json") {
-      if (size > MAX_MANIFEST_BYTES) fail("ARCHIVE_MANIFEST_LIMIT");
-    } else {
-      if (
-        size > MAX_DECODED_FILE_BYTES ||
-        this.#fileBytes > MAX_DECODED_FILE_BYTES - size
-      ) {
-        fail("ARCHIVE_ENTRY_LIMIT");
-      }
-      this.#fileBytes += size;
+    if (this.#entryCount > 2 * (MAX_UPLOAD_FILES + 1) + 2) {
+      fail("ARCHIVE_ENTRY_COUNT");
     }
-    this.#entry = {
+    if (kind === "pax" || kind === "paxGlobal" || kind === "longName") {
+      if (headerSize > MAX_USTAR_HEADER_BYTES) fail("ARCHIVE_TAR_HEADER");
+      this.#entry = this.#pending(kind, "", headerSize, false);
+      return;
+    }
+    const rawPath = this.#nextPath ?? headerPathText(header);
+    const size = this.#nextSize ?? headerSize;
+    this.#nextPath = undefined;
+    this.#nextSize = undefined;
+    if (kind === "directory") {
+      directoryPath(rawPath);
+      this.#entry = this.#pending(kind, "", size, false);
+      return;
+    }
+    const path = normalizeArchivePath(rawPath);
+    if (
+      size > MAX_DECODED_FILE_BYTES ||
+      this.#expandedEntryBytes >
+        MAX_DECODED_FILE_BYTES + MAX_MANIFEST_BYTES - size
+    ) {
+      fail("ARCHIVE_ENTRY_LIMIT");
+    }
+    this.#expandedEntryBytes += size;
+    this.#entry = this.#pending(kind, path, size, (mode & 0o111) !== 0);
+  }
+
+  #pending(
+    kind: EntryKind,
+    path: string,
+    size: number,
+    isExecutable: boolean,
+  ): PendingEntry {
+    return {
+      kind,
       path,
       size,
-      isExecutable: (mode & 0o111) !== 0,
-      content: new Uint8Array(size),
-      offset: 0,
+      isExecutable,
+      content: new Uint8Array(kind === "directory" ? 0 : size),
+      offset: kind === "directory" ? size : 0,
       padding: (512 - size % 512) % 512,
     };
   }
 
   #finishEntry(entry: PendingEntry): void {
-    if (entry.path === "manifest.json") {
-      if (this.#manifestBytes) fail("ARCHIVE_INVENTORY");
-      this.#manifestBytes = entry.content;
+    if (entry.kind === "pax") {
+      const records = paxRecords(entry.content);
+      const path = records.get("path");
+      if (path !== undefined) this.#nextPath = path;
+      const size = records.get("size");
+      if (size !== undefined) {
+        if (!/^(0|[1-9][0-9]*)$/.test(size)) fail("ARCHIVE_TAR_HEADER");
+        this.#nextSize = Number(size);
+      }
+      if (records.has("linkpath")) fail("ARCHIVE_ENTRY_TYPE");
       return;
     }
-    this.#files.push(Object.freeze({
+    if (entry.kind === "longName") {
+      this.#nextPath = decodeHeaderText(
+        boundedZeroTerminatedField(entry.content, 0, entry.content.length),
+      );
+      return;
+    }
+    if (entry.kind !== "file") return;
+    this.#entries.push(Object.freeze({
       path: entry.path,
       content: entry.content,
       isExecutable: entry.isExecutable,
@@ -345,20 +443,52 @@ class UstarInventoryParser {
   finish(): SkillArchiveInventory {
     if (this.#deferredError) throw this.#deferredError;
     if (this.#entry || this.#headerOffset !== 0) fail("ARCHIVE_TRUNCATED");
-    if (!this.#ended || this.#zeroBlocks !== 2) fail("ARCHIVE_END");
-    if (!this.#manifestBytes) {
+    if (!this.#ended) fail("ARCHIVE_END");
+    if (this.#nextPath !== undefined || this.#nextSize !== undefined) {
+      fail("ARCHIVE_TRUNCATED");
+    }
+    const entries = this.#stripSharedTopFolder
+      ? withoutSharedTopFolder(this.#entries)
+      : this.#entries;
+    const identities = new Set<string>();
+    const files: SkillArchiveFile[] = [];
+    let manifestBytes: Uint8Array | undefined;
+    let fileBytes = 0;
+    for (const entry of entries) {
+      if (
+        this.#selectedPath !== "" &&
+        !entry.path.startsWith(`${this.#selectedPath}/`)
+      ) {
+        continue;
+      }
+      const path = selectedArchivePath(entry.path, this.#selectedPath);
+      const identity = unicodeDefaultCaseFold(path);
+      if (identities.has(identity)) fail("ARCHIVE_PATH_COLLISION");
+      identities.add(identity);
+      if (path === "manifest.json") {
+        if (entry.content.byteLength > MAX_MANIFEST_BYTES) {
+          fail("ARCHIVE_MANIFEST_LIMIT");
+        }
+        manifestBytes = entry.content;
+        continue;
+      }
+      fileBytes += entry.content.byteLength;
+      if (fileBytes > MAX_DECODED_FILE_BYTES) fail("ARCHIVE_ENTRY_LIMIT");
+      files.push(Object.freeze({ ...entry, path }));
+    }
+    if (files.length > MAX_UPLOAD_FILES) fail("ARCHIVE_ENTRY_COUNT");
+    if (!manifestBytes) {
       if (this.#manifestRequired) fail("ARCHIVE_INVENTORY");
-      if (this.#files.length > MAX_UPLOAD_FILES) fail("ARCHIVE_ENTRY_COUNT");
       return Object.freeze({
         manifest: Object.freeze({}),
         manifestBytes: new Uint8Array(),
-        files: Object.freeze(this.#files),
+        files: Object.freeze(files),
       });
     }
     let manifest: unknown;
     try {
       manifest = JSON.parse(
-        new TextDecoder("utf-8", { fatal: true }).decode(this.#manifestBytes),
+        new TextDecoder("utf-8", { fatal: true }).decode(manifestBytes),
       );
     } catch {
       return fail("ARCHIVE_INVENTORY");
@@ -369,11 +499,10 @@ class UstarInventoryParser {
     ) {
       fail("ARCHIVE_INVENTORY");
     }
-    if (this.#files.length > MAX_UPLOAD_FILES) fail("ARCHIVE_ENTRY_COUNT");
     return Object.freeze({
       manifest: Object.freeze(manifest as Record<string, unknown>),
-      manifestBytes: this.#manifestBytes,
-      files: Object.freeze(this.#files),
+      manifestBytes,
+      files: Object.freeze(files),
     });
   }
 }
@@ -433,7 +562,10 @@ function consumeOptionalGzipHeader(bytes: Uint8Array): number {
 export async function parseGzipUstarArchive(
   compressed: Uint8Array,
   selectedPath?: string,
-  options: Readonly<{ manifestRequired?: boolean }> = {},
+  options: Readonly<{
+    manifestRequired?: boolean;
+    stripSharedTopFolder?: boolean;
+  }> = {},
 ): Promise<SkillArchiveInventory> {
   if (compressed.byteLength > MAX_SKILL_ARCHIVE_BYTES) {
     fail("ARCHIVE_COMPRESSED_LIMIT");
@@ -445,6 +577,7 @@ export async function parseGzipUstarArchive(
   const parser = new UstarInventoryParser(
     selectedPath,
     options.manifestRequired ?? true,
+    options.stripSharedTopFolder ?? false,
   );
   let crc = 0xffffffff;
   let expandedBytes = 0;
