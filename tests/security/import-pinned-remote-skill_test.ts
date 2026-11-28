@@ -766,6 +766,231 @@ Deno.test("gzip USTAR rejects manifest, entry, count, type, collision, and end v
   );
 });
 
+async function archiveWithTool(
+  build: (directory: string) => string[] | Promise<string[]>,
+): Promise<Uint8Array> {
+  const directory = await Deno.makeTempDir({ prefix: "bakery-74-tar-" });
+  try {
+    const top = `${directory}/my-skill-0a1b2c3`;
+    await Deno.mkdir(`${top}/references/${"deep".repeat(30)}`, {
+      recursive: true,
+    });
+    await Deno.writeTextFile(`${top}/manifest.json`, "{}");
+    await Deno.writeTextFile(`${top}/SKILL.md`, "# Skill\n");
+    await Deno.writeTextFile(
+      `${top}/references/${"deep".repeat(30)}/notes.md`,
+      "notes\n",
+    );
+    const [command, ...args] = await build(directory);
+    const made = await new Deno.Command(command, {
+      args,
+      cwd: directory,
+      stdout: "null",
+      stderr: "piped",
+    }).output();
+    assertEquals(made.success, true, new TextDecoder().decode(made.stderr));
+    return await Deno.readFile(`${directory}/out.tar.gz`);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+}
+
+const LONG_NOTES = `references/${"deep".repeat(30)}/notes.md`;
+
+Deno.test("ordinary tar.gz archives inventory without their shared top folder: GNU default, pax, and git archive", async () => {
+  const gnu = await archiveWithTool(() => [
+    "tar",
+    "--format=gnu",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const pax = await archiveWithTool(() => [
+    "tar",
+    "--format=pax",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const git = await archiveWithTool(async (directory) => {
+    const top = `${directory}/my-skill-0a1b2c3`;
+    for (
+      const args of [
+        ["init", "-q"],
+        ["add", "."],
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.invalid",
+          "commit",
+          "-qm",
+          "skill",
+        ],
+      ]
+    ) {
+      const step = await new Deno.Command("git", { args, cwd: top }).output();
+      assertEquals(step.success, true);
+    }
+    return [
+      "git",
+      "-C",
+      top,
+      "archive",
+      "--format=tar.gz",
+      "--prefix=owner-my-skill-0a1b2c3/",
+      "-o",
+      `${directory}/out.tar.gz`,
+      "HEAD",
+    ];
+  });
+  for (const archive of [gnu, pax, git]) {
+    const inventory = await parseGzipUstarArchive(archive, undefined, {
+      stripSharedTopFolder: true,
+    });
+    assertEquals(inventory.manifest, {});
+    assertEquals(
+      inventory.files.map((file) => file.path).sort(),
+      ["SKILL.md", LONG_NOTES],
+    );
+  }
+  const selected = await parseGzipUstarArchive(git, "references", {
+    manifestRequired: false,
+    stripSharedTopFolder: true,
+  });
+  assertEquals(selected.files.map((file) => file.path), [
+    `${"deep".repeat(30)}/notes.md`,
+  ]);
+});
+
+Deno.test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
+  const accented = await archiveWithTool(async (directory) => {
+    await Deno.writeTextFile(
+      `${directory}/my-skill-0a1b2c3/résumé-übersicht.md`,
+      "accented\n",
+    );
+    return ["tar", "--format=posix", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  const accentedFiles = (await parseGzipUstarArchive(accented, undefined, {
+    stripSharedTopFolder: true,
+  })).files.map((file) => file.path);
+  assertEquals(accentedFiles.includes("résumé-übersicht.md"), true);
+
+  const named = await archiveWithTool(() => [
+    "tar",
+    "--format=ustar",
+    "-b",
+    "1",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3/SKILL.md",
+    "my-skill-0a1b2c3/manifest.json",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(named, "my-skill-0a1b2c3", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    ["SKILL.md"],
+  );
+
+  const dotted = await archiveWithTool(() => [
+    "tar",
+    "-C",
+    "my-skill-0a1b2c3",
+    "-czf",
+    "out.tar.gz",
+    ".",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(dotted, undefined, {
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path).sort(),
+    ["SKILL.md", LONG_NOTES],
+  );
+
+  const bigIds = await archiveWithTool(() => [
+    "tar",
+    "--format=gnu",
+    "--owner=builder:1869000000",
+    "--group=builder:1869000000",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(bigIds, undefined, {
+      stripSharedTopFolder: true,
+    })).files.length,
+    2,
+  );
+
+  const repository = await archiveWithTool(async (directory) => {
+    const other = `${directory}/my-skill-0a1b2c3/other`;
+    await Deno.mkdir(other);
+    for (let index = 0; index < 600; index++) {
+      await Deno.writeTextFile(`${other}/${index}.txt`, "x");
+    }
+    return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  assertEquals(
+    (await parseGzipUstarArchive(repository, "references", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    [`${"deep".repeat(30)}/notes.md`],
+  );
+});
+
+Deno.test("a chosen folder never imports a same-named folder deeper in an archive with no shared top folder", async () => {
+  for (const nested of ["vendor", "examples"]) {
+    const archive = await archiveWithTool(async (directory) => {
+      const root = `${directory}/repo`;
+      await Deno.mkdir(`${root}/${nested}/skills/foo`, { recursive: true });
+      await Deno.writeTextFile(`${root}/README.md`, "readme\n");
+      await Deno.writeTextFile(
+        `${root}/${nested}/skills/foo/SKILL.md`,
+        "# nested\n",
+      );
+      return ["tar", "-C", root, "-czf", "out.tar.gz", "."];
+    });
+    const inventory = await parseGzipUstarArchive(archive, "skills/foo", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    });
+    assertEquals(inventory.files, [], nested);
+  }
+});
+
+Deno.test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
+  const gnu = await archiveWithTool(() => [
+    "tar",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const kept = await parseGzipUstarArchive(gnu, undefined, {
+    manifestRequired: false,
+  });
+  assertEquals(
+    kept.files.every((file) => file.path.startsWith("my-skill-0a1b2c3/")),
+    true,
+  );
+  const linked = await archiveWithTool(async (directory) => {
+    const linkedUp = await new Deno.Command("ln", {
+      args: ["-s", "SKILL.md", `${directory}/my-skill-0a1b2c3/again.md`],
+    }).output();
+    assertEquals(linkedUp.success, true);
+    return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  const error = await assertRejects(
+    () =>
+      parseGzipUstarArchive(linked, undefined, { stripSharedTopFolder: true }),
+    TarArchiveError,
+  );
+  assertEquals(error.code, "ARCHIVE_ENTRY_TYPE");
+});
+
 Deno.test("complete inventory, executable bit, and registered license use shared validation", async () => {
   const fixture = await createRemoteSkillFixture();
   const archiveWithUndeclaredFile = await createRemoteSkillArchive(fixture, {
