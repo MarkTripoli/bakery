@@ -8,7 +8,6 @@ import type {
   SkillVersionResponse,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
-import { RouterLink } from "../app/router-link.tsx";
 import {
   skillDraftQueryOptions,
   skillQueryOptions,
@@ -303,15 +302,6 @@ function DraftRow({ skill }: { readonly skill: SkillResponse }) {
             number: draft.data.baseRevision,
           })}
       </UI.Text>
-      <UI.Inline>
-        <RouterLink
-          to="/library/skills/$skillId/edit"
-          params={{ skillId: skill.id }}
-          variant="sentence"
-        >
-          {translate("library.skills.continueEditing")}
-        </RouterLink>
-      </UI.Inline>
     </UI.Stack>
   );
 }

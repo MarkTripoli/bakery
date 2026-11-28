@@ -414,7 +414,8 @@ for (
       });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
-      const heading = page.getByText("Fix 2 problems to publish");
+      const heading = page.getByText("Fix these to publish");
+      await expect(page.getByText("2 problems", { exact: true })).toBeVisible();
       await expect(heading).toBeVisible();
       await expect(heading).toBeFocused();
       const list = page.getByTestId("skill-editor-problems");
@@ -493,9 +494,12 @@ for (
       );
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
-      await expect(page.getByRole("alertdialog")).toContainText(
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("Version 3 becomes the one in use.");
+      await expect(dialog).toContainText(
         "Workflows that use this skill keep the version they have. To give a workflow version 3, update its step; you will be asked to allow the new version.",
       );
+      await expect(dialog).not.toContainText(/agent/i);
       await still(page, "skill-editor-publish-private");
     });
 
@@ -589,8 +593,11 @@ for (
       const row = page.getByTestId("skill-draft-row");
       await expect(row).toContainText("Draft · ");
       await still(page, "skill-draft-row");
-      await row.getByRole("link", { name: "Continue editing" }).click();
-      await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
+      await expect(row.getByRole("link")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Continue editing" }))
+        .toHaveCount(1);
+      await expect(page.getByRole("link", { name: "Continue editing" }))
+        .toHaveCount(0);
     });
 
     test("opening the editor with no draft says so and starts one on request", async ({ page }) => {

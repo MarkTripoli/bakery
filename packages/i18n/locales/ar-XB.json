@@ -7324,7 +7324,6 @@
   "library.skills.editor.path.invalid": "⟪Use a path like scripts/check.sh, with no empty parts, “.” or “..”.⟫",
   "library.skills.editor.path.taken": "⟪A file with this name already exists.⟫",
   "library.skills.editor.path.full": "⟪A skill can have 256 files.⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix # problem to publish} other {Fix # problems to publish}}⟫",
   "library.skills.editor.problems.none": "⟪No problems found. This draft can be published.⟫",
   "library.skills.editor.problems.stale": "⟪Checked before your last change.⟫",
   "library.skills.editor.problems.whole": "⟪The whole skill: {message}⟫",
@@ -7988,5 +7987,7 @@
   "library.skill.turnOff.unknown": "⟪Bakery could not check what uses it.⟫",
   "library.skill.turnOff.more": "⟪More use it than are listed here.⟫",
   "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
-  "library.skills.editor.publish.first": "⟪It becomes the version in use. Nothing uses this skill yet.⟫"
+  "library.skills.editor.publish.first": "⟪It becomes the version in use. Nothing uses this skill yet.⟫",
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix this to publish} other {Fix these to publish}}⟫",
+  "library.skills.editor.publish.private": "⟪Version {number} becomes the one in use.⟫"
 }

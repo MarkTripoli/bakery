@@ -2565,15 +2565,14 @@ button.ui-activity-line__row:hover {
   padding: 0;
 }
 /* The text a chosen suggestion would change. */
-.ui-document-editor .cm-line.ui-document-editor__marked {
-  background: var(--color-status-warning-surface);
-}
-
 .ui-document-editor .ui-document-editor__suggested {
   background: var(--color-status-warning-surface);
   border-radius: var(--radius-control);
   outline: var(--focus-width) solid var(--color-status-warning);
   outline-offset: var(--space-0);
+}
+.ui-document-editor .cm-line.ui-document-editor__marked {
+  background: var(--color-status-warning-surface);
 }
 /* Other people's carets and selections, each in their own presence colour. */
 .ui-document-editor .ui-document-editor__caret {

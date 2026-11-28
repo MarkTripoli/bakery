@@ -7324,7 +7324,6 @@
   "library.skills.editor.path.invalid": "⟦Ûšë à þàŧĥ ļïķë šçŕïþŧš/çĥëçķ.šĥ, ŵïŧĥ ñô ëɱþŧÿ þàŕŧš, “.” ôŕ “..”. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "library.skills.editor.path.taken": "⟦À ƒïļë ŵïŧĥ ŧĥïš ñàɱë àļŕëàðÿ ëẋïšŧš. ŧëšŧ çôþÿŧ⟧",
   "library.skills.editor.path.full": "⟦À šķïļļ çàñ ĥàṽë 256 ƒïļëš. ŧëšŧ çô⟧",
-  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix # problem to publish} other {Fix # problems to publish}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.skills.editor.problems.none": "⟦Ñô þŕôƀļëɱš ƒôûñð. Ŧĥïš ðŕàƒŧ çàñ ƀë þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.editor.problems.stale": "⟦Çĥëçķëð ƀëƒôŕë ÿôûŕ ļàšŧ çĥàñĝë. ŧëšŧ çôþÿ⟧",
   "library.skills.editor.problems.whole": "⟦Ŧĥë ŵĥôļë šķïļļ: {message} ŧëšŧ çô⟧",
@@ -7988,5 +7987,7 @@
   "library.skill.turnOff.unknown": "⟦Ɓàķëŕÿ çôûļð ñôŧ çĥëçķ ŵĥàŧ ûšëš ïŧ. ŧëšŧ çôþÿŧ⟧",
   "library.skill.turnOff.more": "⟦Ṁôŕë ûšë ïŧ ŧĥàñ àŕë ļïšŧëð ĥëŕë. ŧëšŧ çôþÿ⟧",
   "library.skills.editor.publish.pinned": "⟦Ŵôŕķƒļôŵš ŧĥàŧ ûšë ŧĥïš šķïļļ ķëëþ ŧĥë ṽëŕšïôñ ŧĥëÿ ĥàṽë. Ŧô ĝïṽë à ŵôŕķƒļôŵ ṽëŕšïôñ {number}, ûþðàŧë ïŧš šŧëþ; ÿôû ŵïļļ ƀë àšķëð ŧô àļļôŵ ŧĥë ñëŵ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "library.skills.editor.publish.first": "⟦Ïŧ ƀëçôɱëš ŧĥë ṽëŕšïôñ ïñ ûšë. Ñôŧĥïñĝ ûšëš ŧĥïš šķïļļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "library.skills.editor.publish.first": "⟦Ïŧ ƀëçôɱëš ŧĥë ṽëŕšïôñ ïñ ûšë. Ñôŧĥïñĝ ûšëš ŧĥïš šķïļļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix this to publish} other {Fix these to publish}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "library.skills.editor.publish.private": "⟦Ṽëŕšïôñ {number} ƀëçôɱëš ŧĥë ôñë ïñ ûšë. ŧëšŧ çôþÿ ŧ⟧"
 }

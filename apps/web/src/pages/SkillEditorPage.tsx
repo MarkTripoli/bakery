@@ -842,7 +842,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             </UI.Text>
             {problems.length === 0 || stale ? null : (
               <UI.Inline>
-                <UI.Badge tone="warning">
+                <UI.Badge tone="danger">
                   {translate("library.skills.editor.problemCount", {
                     count: problems.length,
                   })}
@@ -990,11 +990,14 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       >
         <UI.Stack gap="compact">
           <UI.Text>
-            {skill.activeRevision === null
-              ? translate("library.skills.editor.publish.first")
-              : translate("library.skills.editor.publish.body", {
-                number: nextRevision,
-              })}
+            {translate(
+              skill.activeRevision === null
+                ? "library.skills.editor.publish.first"
+                : skill.scope === "personal"
+                ? "library.skills.editor.publish.private"
+                : "library.skills.editor.publish.body",
+              { number: nextRevision },
+            )}
           </UI.Text>
           {dialog === "publish" && skill.scope === "personal"
             ? <PinnedWorkflows skill={skill} next={nextRevision} />
