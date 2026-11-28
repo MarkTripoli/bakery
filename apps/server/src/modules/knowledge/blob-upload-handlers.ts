@@ -17,6 +17,7 @@ import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { StandardError } from "@bakery/contracts/http";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { assertNotQuiesced } from "../../platform/maintenance.ts";
 import {
   assembleVerifiedBytes,
   completeUploadSession,
@@ -89,6 +90,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async startUpload(context: ActionContext, input: StartInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const session = await startUploadSession(transaction, {
         organizationId,
         principalId,
@@ -110,6 +112,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async putPart(context: ActionContext, input: PartInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const partNumber = Number(input.partNumber);
       if (!Number.isInteger(partNumber)) {
         throw new StandardError({
@@ -154,6 +157,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async completeUpload(context: ActionContext, input: CompleteInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const session = await lockUploadSessionForCompletion(transaction, {
         organizationId,
         principalId,

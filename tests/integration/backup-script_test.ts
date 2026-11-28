@@ -24,6 +24,16 @@ import type { Cutoff } from "../../apps/server/src/modules/backups/cutoff-rules.
  * never becomes a backup: no `latest`, no set directory, exit 70.
  */
 
+Deno.test("the referenced files are listed before the files are captured, so every listed file is in the set", async () => {
+  await withSandbox({}, async (box) => {
+    const result = await box.run({
+      FAKE_REFERENCES_BEFORE_FILES_IN: box.backups,
+    });
+    assertEquals(result.code, 0, result.stderr);
+    assert(/BACKUP_COMPLETED (\S+)/.test(result.stdout), result.stdout);
+  });
+});
+
 Deno.test("a complete set holds every declared store, a manifest and verifies", async () => {
   await withSandbox({}, async (box) => {
     const result = await box.run();

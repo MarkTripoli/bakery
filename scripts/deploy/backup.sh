@@ -117,9 +117,12 @@ read_reference_counts() {
 capture postgres-bakery dump_database bakery
 capture postgres-inngest dump_database inngest
 capture redis capture_redis
+capture object-references capture_references
+if ! read_reference_counts; then
+  failed+=(--failed "object-references=the reference counts could not be read")
+fi
 capture files capture_files
 capture release-journal capture_release
-capture object-references capture_references
 # Restore to any minute: a physical base backup of the whole cluster, which the
 # archived WAL replays forward from. Only when the runner says the switch is on;
 # otherwise the manifest records it as excluded.
@@ -131,10 +134,6 @@ capture_base_backup() {
 }
 if [[ "${BAKERY_POINT_IN_TIME:-}" == 1 ]]; then
   capture postgres-base-backup capture_base_backup
-fi
-# The counts are read in this shell (a failed capture above does not stop them).
-if ! read_reference_counts; then
-  failed+=(--failed "object-references=the reference counts could not be read")
 fi
 
 # The secrets key: only its id is recorded, never the key. A host with neither
