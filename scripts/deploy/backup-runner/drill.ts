@@ -475,29 +475,39 @@ async function checkReferences(
       "The references list does not match the counts the manifest recorded.",
     );
   }
-  // Skill files kept on this host are in the set: each must be there with the
-  // recorded size and hash. Objects in a remote store are recorded by key and
-  // hash only; their bytes are not in the set, so they are counted, not read.
   if (references.storageBackend === "filesystem") {
-    const skills = join(context.scratch, "files", "skills");
-    for (const entry of references.skillFiles as SkillReference[]) {
-      if (!safeMemberName(entry.objectKey)) {
-        return fail("A skill file reference names a path outside the set.");
-      }
-      const path = join(skills, entry.objectKey);
-      try {
-        const info = await lstat(path);
-        if (!info.isFile()) throw new Error();
-        if (info.size !== entry.sizeBytes) throw new Error();
-        if (await sha256OfFile(path) !== entry.sha256) throw new Error();
-      } catch {
-        return fail(
-          "A skill file the database refers to is missing or does not match its recorded hash.",
-        );
+    const stored = join(context.scratch, "files", "skills");
+    const kinds = [
+      ["skill file", references.skillFiles],
+      ["stored file", references.blobs],
+    ] as const;
+    for (const [kind, entries] of kinds) {
+      for (const entry of entries as SkillReference[]) {
+        if (!safeMemberName(entry.objectKey)) {
+          return fail(`A ${kind} reference names a path outside the set.`);
+        }
+        if (!await matchesReference(join(stored, entry.objectKey), entry)) {
+          return fail(
+            `A ${kind} the database refers to is missing or does not match its recorded hash.`,
+          );
+        }
       }
     }
   }
   return null;
+}
+
+async function matchesReference(
+  path: string,
+  entry: SkillReference,
+): Promise<boolean> {
+  try {
+    const info = await lstat(path);
+    return info.isFile() && info.size === entry.sizeBytes &&
+      await sha256OfFile(path) === entry.sha256;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -709,14 +719,14 @@ export async function runDrill(options: DrillOptions): Promise<DrillOutcome> {
             check: "key",
             code: "key_mismatch",
             detail:
-              "No secrets key file was given, so the key could not be checked; pass the installation's key file.",
+              "No secrets key file was given, so the key could not be checked. Pass the installation's secrets key file, the one whose fingerprint the backup's manifest records, and run the drill again.",
           }
           : problemsOf("key").length > 0
           ? {
             check: "key",
             code: "key_mismatch",
             detail:
-              "The secrets key file is not the one this backup was taken with.",
+              "The secrets key file is not the one this backup was taken with. Find the key file whose fingerprint matches the key id in the backup's manifest, pass that file, and run the drill again; without it the saved secrets cannot be read.",
           }
           : null,
       )

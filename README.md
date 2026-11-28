@@ -127,7 +127,7 @@ flowchart TB
 | `infra/`                 | Compose stack for local development, deployment images |
 | `docs/technical-design/` | System design records and interface references         |
 | `learnings/`             | Engineering corrections, indexed by `index.xml`        |
-| `assets/`, `brand/`      | Brand assets ([usage rules](assets/brand/README.md))   |
+| `assets/`                | Brand assets ([usage rules](assets/brand/README.md))   |
 
 ## Quickstart
 

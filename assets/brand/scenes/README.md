@@ -15,11 +15,10 @@ Overview: [`contact-sheet.png`](contact-sheet.png) (light on `--color-surface` l
 
 No SVG: see below. Pick light or dark by theme; never bake a white box.
 
-## Pipeline
+## How these were made
 
-`node brand/scripts/scenes.mjs [screen-id ...]` (reads `brand/raw/`, tokens from
-`packages/ui/src/brand/tokens.ts`, surfaces from `packages/ui/src/foundations/theme.css`;
-helpers from `brand/scripts/lib.mjs`). Needs the brand-tools dir (`BRAND_TOOLS`).
+Colours came from `packages/ui/src/brand/tokens.ts` and surfaces from
+`packages/ui/src/foundations/theme.css`. The scripts that did this are in git history.
 
 1. **Cutout.** Flood fill from the border over near-white (min channel ≥ 243) = outside. Flood
    again over near-white + cream = ground (outside + blob). Blob edge ramps to transparent over
@@ -39,8 +38,8 @@ helpers from `brand/scripts/lib.mjs`). Needs the brand-tools dir (`BRAND_TOOLS`)
 
 ## SVG: rejected
 
-`SCENES_SVG=1 node brand/scripts/scenes.mjs` traces the light PNG with vtracer (stacked,
-14-colour palette snap, SVGO, `brand/scripts/scenes_trace.py`). All 15 came out 18–67 KB, under
+Tracing the light PNG with vtracer (stacked, 14-colour palette snap, SVGO) was tried. All
+15 came out 18–67 KB, under
 the 90 KB cap, but fail the render check at 600 px: wobbly line weight, blotchy face plate and
 cheeks, dropped details (eyebrow, small legs, bolts), and a full-canvas background rect instead
 of transparent. Raster only.

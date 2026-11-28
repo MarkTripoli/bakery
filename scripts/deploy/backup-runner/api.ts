@@ -40,6 +40,8 @@ export type Maintenance = {
   readonly leaseExpiresAt: string;
   readonly liveAttempts: number;
   readonly openTransactions: number;
+  readonly livePluginRuns: number;
+  readonly liveMachineOperations: number;
   readonly retryAfterSeconds: number;
 };
 

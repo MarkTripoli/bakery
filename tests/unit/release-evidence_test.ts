@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertRejects } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from "@std/assert";
 import {
   assetName,
   downloadJobLog,
@@ -1462,6 +1467,59 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
     await Deno.remove(root, { recursive: true });
   }
 });
+Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
+  const archive = await zipFixture(manifest, { directoryCount: 1 });
+  const root = await Deno.makeTempDir();
+  const bin = `${root}/bin`;
+  const pidFile = `${root}/fake-unzip.pid`;
+  await Deno.mkdir(bin);
+  await Deno.writeFile(`${root}/archive.zip`, archive);
+  await Deno.writeTextFile(
+    `${bin}/unzip`,
+    [
+      "#!/bin/bash",
+      "trap '' TERM PIPE",
+      `echo $$ > "${pidFile}"`,
+      "for i in $(seq 1 200000); do",
+      '  echo "        0  2026-01-01 00:00   d$i/"',
+      "done",
+      "exec sleep 600",
+      "",
+    ].join("\n"),
+  );
+  await Deno.chmod(`${bin}/unzip`, 0o755);
+  const child = new Deno.Command(Deno.execPath(), {
+    args: [
+      "run",
+      "--allow-all",
+      new URL("./release-evidence-sigterm.child.ts", import.meta.url).pathname,
+      `${root}/archive.zip`,
+      JSON.stringify(manifest),
+      root,
+    ],
+    env: { PATH: `${bin}:${Deno.env.get("PATH") ?? ""}`, SCRATCH_DIR: root },
+    stdout: "piped",
+    stderr: "null",
+    signal: AbortSignal.timeout(60_000),
+  });
+  try {
+    const result = await child.output();
+    const said = new TextDecoder().decode(result.stdout).trim();
+    assertStringIncludes(said, "REJECTED");
+    assertStringIncludes(said, "too many archive entries");
+  } finally {
+    const pid = (await Deno.readTextFile(pidFile).catch(() => "")).trim();
+    if (/^[0-9]+$/.test(pid)) {
+      await new Deno.Command("/usr/bin/kill", {
+        args: ["-9", pid],
+        stdout: "null",
+        stderr: "null",
+      }).output();
+    }
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("verbose ZIP metadata is bounded before type inspection", async () => {
   const archive = await zipFixture(manifest, {
     directoryCount: 500,
