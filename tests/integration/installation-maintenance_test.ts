@@ -513,7 +513,7 @@ Deno.test("a running plugin authoring run or a live machine operation keeps the 
           expected_inventory_revision, expected_credential_generation,
           captured_desired_mode, phase, deadline_at, expires_at,
           idempotency_key, request_digest)
-       values ($1, $2, 'refresh_inventory', $3, 0, 0, 'active', 'requested',
+       values ($1, $2, 'refresh_inventory', $3, 0, 0, 'active', 'applying',
                clock_timestamp() + interval '10 minutes',
                clock_timestamp() + interval '10 minutes', $4, 'r')
        returning id`,
@@ -555,6 +555,36 @@ Deno.test("a running plugin authoring run or a live machine operation keeps the 
     const quiet = await (await backup.maintain()).json() as MaintenanceBody;
     assertEquals(quiet.state, "quiesced");
     assertEquals(quiet.liveMachineOperations, 0);
+  }));
+
+Deno.test("a machine request no machine has started does not hold up the drain, whatever its phase", () =>
+  withFixture(async (f) => {
+    const worker = await registeredWorker(f, {
+      name: `maint-offline-${crypto.randomUUID().slice(0, 8)}`,
+      capabilities: workerFixtureCapabilities,
+    });
+    await f.pgDatabase.query(
+      `insert into bakery.worker_maintenance_operations
+         (organization_id, worker_host_id, verb, requested_by,
+          expected_inventory_revision, expected_credential_generation,
+          captured_desired_mode, phase, deadline_at, expires_at,
+          idempotency_key, request_digest)
+       select $1, $2, 'refresh_inventory', $3, 0, 0, 'active', phase,
+              clock_timestamp() + interval '24 hours',
+              clock_timestamp() + interval '24 hours',
+              gen_random_uuid()::text, 'r'
+         from unnest(array['queued', 'waiting_for_idle', 'assigned',
+                           'needs_attention']) as phase`,
+      [f.organizationId, worker.registration.workerHostId, f.principalId],
+    );
+    const backup = await claimedBackup(f);
+    await backup.maintain();
+    await f.pgDatabase.query(
+      "update bakery.installation_maintenance set entered_at = entered_at - interval '10 seconds'",
+    );
+    const answer = await (await backup.maintain()).json() as MaintenanceBody;
+    assertEquals(answer.liveMachineOperations, 0);
+    assertEquals(answer.state, "quiesced");
   }));
 
 Deno.test("a plugin authoring run silent past its stale window does not hold up the drain", () =>

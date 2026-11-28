@@ -11,7 +11,10 @@ import {
   MaintenanceState,
 } from "../../platform/maintenance.ts";
 import { recordAuthAudit } from "../auth/application/audit.ts";
-import { TERMINAL_PHASES } from "../execution/maintenance.ts";
+import {
+  CANCELABLE_PHASES,
+  TERMINAL_PHASES,
+} from "../execution/maintenance.ts";
 import { PLUGIN_AUTHORING_STALE_AFTER_MS } from "../workflows/plugin-authoring/runner.ts";
 import { BackupRunStatus } from "./state.ts";
 
@@ -87,7 +90,6 @@ export async function audit(
   );
 }
 
-/** What the drain check can see: live attempts, open transactions, plugin runs and machine operations. */
 export async function observeDrain(
   transaction: PgTransactionClient,
   enteredAt: Date,
@@ -117,7 +119,7 @@ export async function observeDrain(
   const machineOperations = await transaction.query<{ live: number }>(
     `select count(*)::integer as live from bakery.worker_maintenance_operations
       where phase <> all($1::text[]) and expires_at > clock_timestamp()`,
-    [[...TERMINAL_PHASES]],
+    [[...TERMINAL_PHASES, ...CANCELABLE_PHASES]],
   );
   return {
     liveAttempts: attempts.rows[0]?.live ?? 0,

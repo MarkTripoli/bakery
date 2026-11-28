@@ -86,9 +86,7 @@ export type DrainObservation = {
   readonly liveAttempts: number;
   /** Other open transactions of this role that began before the switch was set. */
   readonly openTransactions: number;
-  /** Plugin authoring runs still running that reported within their stale window. */
   readonly livePluginRuns: number;
-  /** Machine maintenance operations not yet in a final phase and not expired. */
   readonly liveMachineOperations: number;
 };
 
