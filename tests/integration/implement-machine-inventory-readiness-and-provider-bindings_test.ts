@@ -643,6 +643,52 @@ Deno.test("a Claude machine enrolled before the tool gateway reports and claims 
     assertEquals(refused.status, 403);
   }));
 
+Deno.test("a machine that installs Claude Code after linking reports its checks", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-codex-then-claude",
+      capabilities: ["git", "shell", "codex"],
+    });
+    const report = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      1,
+      [
+        { checkId: "capability:git", status: "pass" },
+        { checkId: "capability:harness:claude_code", status: "pass" },
+        { checkId: "capability:tool-gateway", status: "pass" },
+      ],
+    );
+    assertEquals(report.status, 200, await report.clone().text());
+    const { inventoryRevision } = await report.json() as {
+      inventoryRevision: number;
+    };
+    const outside = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      inventoryRevision,
+      [
+        { checkId: "capability:harness:claude_code", status: "pass" },
+        { checkId: "capability:ios", status: "pass" },
+      ],
+    );
+    assertEquals(outside.status, 422, await outside.clone().text());
+    const gatewayWithoutClaude = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      inventoryRevision,
+      [{ checkId: "capability:tool-gateway", status: "pass" }],
+    );
+    assertEquals(
+      gatewayWithoutClaude.status,
+      422,
+      await gatewayWithoutClaude.clone().text(),
+    );
+  }));
+
 Deno.test("a machine read lists every check with its result and when, and who retired it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue70-checks" });

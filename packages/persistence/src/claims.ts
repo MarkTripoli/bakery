@@ -422,11 +422,12 @@ export function createClaimsRepository(
             typeof value === "string"
           )
           : [],
+        requestedCapabilities,
       );
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
       ) => enrolled.includes(capability));
-      const advertisedHarnesses = requestedCapabilities.filter(
+      const advertisedHarnesses = authenticatedCapabilities.filter(
         isHarnessCapability,
       );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets

@@ -1,7 +1,4 @@
-import {
-  hostAllowedCapabilities,
-  isHarnessCapability,
-} from "@bakery/contracts/workflow-action-registry";
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "./postgres.ts";
 import {
@@ -135,9 +132,7 @@ function isSubset(
   requested: readonly string[],
   allowed: readonly string[],
 ): boolean {
-  return requested.every((value) =>
-    allowed.includes(value) || isHarnessCapability(value)
-  );
+  return requested.every((value) => allowed.includes(value));
 }
 const WORKER_OS_VALUES = ["linux", "macos"] as const;
 
