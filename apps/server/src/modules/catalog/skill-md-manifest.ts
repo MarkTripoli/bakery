@@ -1,4 +1,4 @@
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, YAMLParseError } from "yaml";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
   compareByCodeUnitPath,
@@ -86,6 +86,124 @@ export function parseSkillMdFrontMatter(
     invalid();
   }
   return parsed as Record<string, unknown>;
+}
+
+export type SkillMdProblem = Readonly<{
+  line: number;
+  code: string;
+  message: string;
+}>;
+
+const FRONT_MATTER_EXAMPLE = [
+  FRONT_MATTER_FENCE,
+  "name: my-skill",
+  "description: What the skill does and when to use it.",
+  FRONT_MATTER_FENCE,
+].join("\n");
+
+function yamlReason(error: unknown): string {
+  const first = error instanceof Error ? error.message.split("\n")[0] : "";
+  return first.replace(/ at line \d+, column \d+:?$/, "");
+}
+
+function textFieldState(
+  value: unknown,
+  maxLength?: number,
+): "missing" | "invalid" | "ok" {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (text.length < 1) return "missing";
+  if (maxLength !== undefined && text.length > maxLength) return "invalid";
+  return [...text].some(isDisallowedControl) ? "invalid" : "ok";
+}
+
+export function skillMdFrontMatterProblems(
+  text: string,
+): readonly SkillMdProblem[] {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines[0]?.trimEnd() !== FRONT_MATTER_FENCE) {
+    return [{
+      line: 1,
+      code: "front_matter_missing",
+      message:
+        `SKILL.md has no front matter, so no agent can tell what the skill is. Add these lines at the very top:\n${FRONT_MATTER_EXAMPLE}`,
+    }];
+  }
+  const end = lines.findIndex((line, index) =>
+    index > 0 && line.trimEnd() === FRONT_MATTER_FENCE
+  );
+  if (end < 0) {
+    return [{
+      line: 1,
+      code: "front_matter_unclosed",
+      message:
+        "The front matter starts on line 1 but never ends. Add a line with only --- after the last field.",
+    }];
+  }
+  let parsed: unknown;
+  try {
+    parsed = parseYaml(lines.slice(1, end).join("\n"), {
+      maxAliasCount: 0,
+      uniqueKeys: true,
+    });
+  } catch (error) {
+    const yamlLine = error instanceof YAMLParseError
+      ? error.linePos?.[0]?.line
+      : undefined;
+    const line = yamlLine === undefined ? 2 : yamlLine + 1;
+    return [{
+      line,
+      code: "front_matter_yaml_invalid",
+      message: `Line ${line} of the front matter is not valid YAML (${
+        yamlReason(error)
+      }). Write each field on its own line as name: value.`,
+    }];
+  }
+  if (
+    parsed !== null && (typeof parsed !== "object" || Array.isArray(parsed))
+  ) {
+    return [{
+      line: 2,
+      code: "front_matter_not_fields",
+      message:
+        "The front matter must be fields written as name: value, for example name: my-skill.",
+    }];
+  }
+  const fields = (parsed ?? {}) as Record<string, unknown>;
+  const closing = end + 1;
+  const problems: SkillMdProblem[] = [];
+  const name = textFieldState(fields.name, MAX_NAME_LENGTH);
+  if (name === "missing") {
+    problems.push({
+      line: closing,
+      code: "name_missing",
+      message:
+        `The front matter has no name. Add a line like "name: my-skill" before line ${closing}.`,
+    });
+  } else if (name === "invalid") {
+    problems.push({
+      line: 2,
+      code: "name_invalid",
+      message:
+        `The name must be one line of at most ${MAX_NAME_LENGTH} characters with no control characters. Shorten or retype it.`,
+    });
+  }
+  const description = textFieldState(fields.description);
+  if (description === "missing") {
+    problems.push({
+      line: closing,
+      code: "description_missing",
+      message:
+        `The front matter has no description. Add a line like "description: What the skill does and when to use it." before line ${closing}.`,
+    });
+  } else if (description === "invalid") {
+    problems.push({
+      line: 2,
+      code: "description_invalid",
+      message:
+        "The description has control characters in it. Retype it as plain text.",
+    });
+  }
+  return problems;
 }
 
 function isDisallowedControl(character: string): boolean {
