@@ -1751,6 +1751,9 @@
 .ui-list-row:last-child {
   border-block-end: var(--border-default) solid var(--color-border);
 }
+.ui-stack--none[role="list"] > [role="listitem"]:not(:last-child) > .ui-list-row:last-child {
+  border-block-end: var(--border-none);
+}
 .ui-list-row[data-selected="true"] {
   background: var(--color-surface-subtle);
 }

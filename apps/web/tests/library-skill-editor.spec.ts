@@ -525,6 +525,24 @@ for (
       await still(page, "skill-editor-two-missing");
     });
 
+    test("one line separates two problems that offer no button", async ({ page }) => {
+      const mention = (line: number) => ({
+        file: "SKILL.md",
+        line,
+        code: "missing_file",
+        message: `The instructions mention "examples/${line}.md".`,
+      });
+      await skillEditorFixture(page, { problems: [mention(3), mention(4)] });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      const rows = page.getByTestId("skill-editor-problems")
+        .locator('[data-ui-component="listRow"]');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first()).toHaveCSS("border-bottom-width", "0px");
+      await expect(rows.last()).toHaveCSS("border-top-width", "1px");
+      await expect(rows.last()).toHaveCSS("border-bottom-width", "1px");
+    });
+
     test("Check and Publish pressed with a file open show what they found", async ({ page }) => {
       await skillEditorFixture(page, {
         problems: [{
