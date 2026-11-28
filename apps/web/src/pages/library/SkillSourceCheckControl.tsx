@@ -28,6 +28,7 @@ export function updateFailureKind(
   archive: boolean,
 ) {
   const kind = importFailureKind(code, "", revision, archive);
+  if (kind === "invalidArchiveAtTop") return "invalidArchiveUpdate";
   return kind === "invalidAtTop" ? "invalidUpdate" : kind;
 }
 

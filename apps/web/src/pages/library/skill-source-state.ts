@@ -77,6 +77,7 @@ export type ImportFailure =
   | "invalid"
   | "invalidAtTop"
   | "invalidUpdate"
+  | "invalidArchiveUpdate"
   | "invalidArchive"
   | "invalidArchiveAtTop"
   | "unavailable"

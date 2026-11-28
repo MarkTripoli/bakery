@@ -14,7 +14,7 @@ const INSTALLED = "a".repeat(40);
 const LATEST = "b".repeat(40);
 const ARCHIVE = "https://example.test/acme/release.tar.gz";
 const NOT_A_SKILL =
-  `The file at ${ARCHIVE} is not a skill Bakery can use. It needs to be a .tar.gz archive with an instructions file, usually SKILL.md, at the top.`;
+  `The archive at ${ARCHIVE} no longer holds a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.`;
 
 const account = (scope: "installation" | "run", runId: string | null) => ({
   scope,
