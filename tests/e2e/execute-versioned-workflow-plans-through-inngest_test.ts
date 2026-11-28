@@ -9,6 +9,7 @@ import {
   fan,
   implement,
   lane,
+  laneImplement,
   plan,
   queuedUnclaimed,
   rowOf,
@@ -52,8 +53,8 @@ Deno.test("a parallel group's lanes are admitted together and joined before the 
       slots: 2,
       plan: plan([
         fan([
-          lane("lane_a", [implement("a1")]),
-          lane("lane_b", [implement("b1")]),
+          lane("lane_a", [laneImplement("a1")]),
+          lane("lane_b", [laneImplement("b1")]),
         ]),
         { ...implement("after"), needs: ["fan"] },
       ]),
@@ -151,8 +152,8 @@ Deno.test("a cancel reaches every live lane and the engine does not run the plan
       slots: 3,
       plan: plan([
         fan([
-          lane("lane_a", [implement("a1"), implement("a2")]),
-          lane("lane_b", [implement("b1")]),
+          lane("lane_a", [laneImplement("a1"), implement("a2")]),
+          lane("lane_b", [laneImplement("b1")]),
           lane("lane_c", [implement("c1")]),
         ]),
       ]),

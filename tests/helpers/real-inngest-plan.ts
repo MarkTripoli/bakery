@@ -18,6 +18,11 @@ export const implement = (id: string) => ({
   with: { repositoryId: "$input.repo", planArtifact: PLAN_ARTIFACT },
 });
 
+export const laneImplement = (id: string) => ({
+  ...implement(id),
+  files: { read: ["inputs"], write: ["outputs"] },
+});
+
 /** A lane of a parallel group: its steps run in order on one repository. */
 export const lane = (id: string, steps: readonly unknown[]) => ({
   id,
