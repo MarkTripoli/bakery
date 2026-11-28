@@ -467,6 +467,16 @@ export const HOST_CAPABILITY_SUBSTITUTES: Readonly<
 /** The worker host capability a Claude harness worker advertises (#436). */
 export const TOOL_GATEWAY_CAPABILITY = "tool-gateway" as const;
 
+export const HARNESS_CAPABILITY_PREFIX = "harness:" as const;
+
+export function harnessCapability(harness: string): string {
+  return `${HARNESS_CAPABILITY_PREFIX}${harness}`;
+}
+
+export function isHarnessCapability(capability: string): boolean {
+  return capability.startsWith(HARNESS_CAPABILITY_PREFIX);
+}
+
 const CLAUDE_HOST_CAPABILITIES: ReadonlySet<string> = new Set([
   "claude",
   "claude-code",

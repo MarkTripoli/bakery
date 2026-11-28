@@ -210,6 +210,67 @@ Deno.test("concurrent claimers past a rejected prefix lease a successor only onc
     }
   }));
 
+Deno.test("a job for one agent is claimed only by a host that runs that agent", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-harness-claim",
+    });
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+        agentConfig: { harness: "codex" },
+      },
+    );
+    const claimWith = async (capabilities: string[]) => {
+      const claimKey = crypto.randomUUID();
+      const response = await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/claims",
+        {
+          claimKey,
+          workerHostId: worker.registration.workerHostId,
+          capabilities,
+        },
+        { idempotencyKey: claimKey },
+      );
+      return {
+        status: response.status,
+        body: response.status === 200
+          ? await response.json()
+          : await response.text(),
+      };
+    };
+    const otherAgent = await claimWith([
+      ...workerFixtureCapabilities,
+      "harness:claude_code",
+      "harness:pi",
+    ]);
+    assertEquals(otherAgent, { status: 204, body: "" });
+    const unleased = await fixture.pgDatabase.query(
+      `select id from bakery.job_attempts
+        where organization_id = $1 and job_id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    assertEquals(unleased.rows, []);
+    const sameAgent = await claimWith([
+      ...workerFixtureCapabilities,
+      "harness:claude_code",
+      "harness:codex",
+    ]);
+    assertEquals(sameAgent.status, 200);
+    assertEquals(sameAgent.body.jobId, job.jobId);
+    assertEquals(sameAgent.body.agentConfig, { harness: "codex" });
+  }));
+
 Deno.test("heartbeat takeovers are ordered and exact retries replay the saved bytes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
