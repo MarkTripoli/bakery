@@ -2069,6 +2069,7 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly runId: string;
     readonly stepKey: string;
+    readonly runStepId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<StepGivenResponse>>;
   readonly restartRunStep: (options: {
@@ -6969,7 +6970,11 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["runSteps.given"](
-          { id: options.runId, stepKey: options.stepKey },
+          {
+            id: options.runId,
+            stepKey: options.stepKey,
+            runStepId: options.runStepId,
+          },
           { signal: options.signal },
         );
         if (data.stepKey !== options.stepKey) {

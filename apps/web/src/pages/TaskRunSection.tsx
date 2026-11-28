@@ -549,6 +549,10 @@ export function TaskRunSection(
       document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
     );
   };
+  const stepKeys = (steps.data?.items ?? []).map((step) => step.stepKey);
+  const repeated = new Set(
+    stepKeys.filter((key, index) => stepKeys.indexOf(key) !== index),
+  );
   const withGiven = (row: TimelineRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -560,7 +564,12 @@ export function TaskRunSection(
           <UI.Inline>
             <UI.Button
               aria-haspopup="dialog"
-              aria-label={t("tasks.run.given.openNamed", { step: row.title })}
+              aria-label={repeated.has(offer.step.stepKey)
+                ? t("tasks.run.given.openPass", {
+                  step: row.title,
+                  time: row.timeLabel ?? "",
+                })
+                : t("tasks.run.given.openNamed", { step: row.title })}
               data-given-step={row.id}
               onClick={() => {
                 setGivenStepId(row.id);

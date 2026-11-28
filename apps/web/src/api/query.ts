@@ -1430,6 +1430,7 @@ export function stepGivenQueryOptions(
           organizationId: scope.organizationId,
           runId: input.runId,
           stepKey: input.stepKey,
+          runStepId: input.stepId,
           signal,
         }),
       );

@@ -35,6 +35,7 @@ const runId = uuid(20);
 const stepId = uuid(21);
 const manifestId = uuid(70);
 const secondStepId = uuid(23);
+const earlierStepId = uuid(24);
 const secondManifestId = uuid(74);
 const SHA = "a7254e7".padEnd(40, "c");
 const RUN_VERSION = 4;
@@ -193,8 +194,8 @@ type World = {
   secondStep?: boolean;
   given?: Record<string, unknown>;
   givenFailures?: number;
-  givenMovesOn?: boolean;
-  givenReads?: number;
+  earlierPass?: boolean;
+  asked?: string[];
 };
 
 function world(over: Partial<World> = {}): World {
@@ -241,48 +242,66 @@ async function open(page: Page, w: World) {
   await page.route(`**/v1/runs/${runId}`, (r) => r.fulfill({ json: run }));
   await page.route(`**/v1/runs/${runId}/steps*`, (r) =>
     r.fulfill({
-      json: page_([...(w.secondStep ? [secondStep()] : []), {
-        id: stepId,
-        runId,
-        stepKey: "implement",
-        iteration: 1,
-        status: "running",
-        input: {},
-        output: null,
-        error: null,
-        startedAt: "2026-01-01T00:00:02.000Z",
-        finishedAt: null,
-        createdAt: "2026-01-01T00:00:02.000Z",
-        updatedAt: "2026-01-01T00:00:03.000Z",
-        version: 1,
-        handoffManifest: w.stepHasManifest
-          ? {
-            id: manifestId,
-            status: w.status,
-            savedAt: "2026-01-01T00:00:30.000Z",
-          }
-          : null,
-      }]),
+      json: page_([
+        ...(w.secondStep ? [secondStep()] : []),
+        ...(
+          w.earlierPass
+            ? [{
+              ...secondStep(),
+              id: earlierStepId,
+              stepKey: "implement",
+              iteration: 0,
+              status: "completed",
+              startedAt: "2025-12-31T20:00:00.000Z",
+              finishedAt: "2025-12-31T20:30:00.000Z",
+              handoffManifest: null,
+            }]
+            : []
+        ),
+        {
+          id: stepId,
+          runId,
+          stepKey: "implement",
+          iteration: 1,
+          status: "running",
+          input: {},
+          output: null,
+          error: null,
+          startedAt: "2026-01-01T00:00:02.000Z",
+          finishedAt: null,
+          createdAt: "2026-01-01T00:00:02.000Z",
+          updatedAt: "2026-01-01T00:00:03.000Z",
+          version: 1,
+          handoffManifest: w.stepHasManifest
+            ? {
+              id: manifestId,
+              status: w.status,
+              savedAt: "2026-01-01T00:00:30.000Z",
+            }
+            : null,
+        },
+      ]),
     }));
   await page.route("**/v1/runs?*", (r) => r.fulfill({ json: page_([run]) }));
   await page.route(
     `**/v1/runs/${runId}/requests/mine*`,
     (r) => r.fulfill({ json: page_([]) }),
   );
-  await page.route(`**/v1/runs/${runId}/steps/*/given`, (r) => {
+  await page.route(`**/v1/runs/${runId}/steps/*/given*`, (r) => {
     if ((w.givenFailures ?? 0) > 0) {
       w.givenFailures! -= 1;
       return problemReply(r, 500, "INTERNAL_ERROR");
     }
     const stepKey = new URL(r.request().url()).pathname.split("/").at(-2)!;
-    w.givenReads = (w.givenReads ?? 0) + 1;
-    if (w.givenMovesOn && w.givenReads > 1) {
+    const asked = new URL(r.request().url()).searchParams.get("runStepId");
+    w.asked?.push(asked ?? "");
+    if (asked === earlierStepId) {
       return r.fulfill({
         json: {
           stepKey,
-          startedAt: "2026-01-01T00:09:00.000Z",
+          startedAt: "2025-12-31T20:00:00.000Z",
           ranAnAgent: true,
-          facts: [],
+          facts: [fact(9)],
           factsOmitted: 0,
           documents: [],
           documentsHidden: 0,
@@ -1247,28 +1266,35 @@ test.describe("what a step was given", () => {
     await expect(givenButton(page)).toBeFocused();
   });
 
-  test("a newer pass arriving does not take away what this pass was given", async ({ page }) => {
+  test("each pass of a repeated step opens what that pass was given", async ({ page }) => {
     const w = world({
       stepHasManifest: false,
       given: givenAll,
-      givenMovesOn: true,
+      earlierPass: true,
+      asked: [],
     });
     await open(page, w);
-    await givenButton(page).click();
-    await expect.poll(() => w.givenReads).toBeGreaterThan(1);
-    await expect(givenPanel(page)).toContainText("Documents · 2");
+    const passes = page.getByRole("button", {
+      name: /^What it was given: Implement, /,
+    });
+    await expect(passes).toHaveCount(2);
+    await expect.poll(() => new Set(w.asked)).toEqual(
+      new Set([stepId, earlierStepId]),
+    );
+    await passes.last().click();
+    const panel = givenPanel(page);
+    await expect(panel).toContainText("Refunds over 900 euros");
+    await expect(panel).not.toContainText("Documents ·");
+    await still(page, "step-given-earlier-pass", false);
     await page.keyboard.press("Escape");
-    await expect(givenButton(page)).toBeFocused();
+    await expect(passes.last()).toBeFocused();
+    await passes.first().click();
+    await expect(panel).toContainText("Documents · 2");
+    await expect(panel).not.toContainText("Refunds over 900 euros");
   });
 
-  test("a step that ran no agent, or an earlier pass, offers nothing", async ({ page }) => {
-    await open(
-      page,
-      world({
-        stepHasManifest: false,
-        given: { ranAnAgent: true, startedAt: "2026-01-01T00:09:00.000Z" },
-      }),
-    );
+  test("a step that ran no agent offers nothing", async ({ page }) => {
+    await open(page, world({ stepHasManifest: false }));
     await expect(page.getByText("Running").first()).toBeVisible();
     await page.waitForLoadState("networkidle");
     await expect(givenButton(page)).toHaveCount(0);
