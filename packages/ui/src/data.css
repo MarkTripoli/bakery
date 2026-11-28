@@ -1842,9 +1842,12 @@
   overflow: hidden;
 }
 .ui-list-row:not([data-tone="default"]) .ui-list-row__headline {
+  align-items: flex-start;
   flex-wrap: nowrap;
+  font: var(--type-control);
 }
 .ui-list-row:not([data-tone="default"]) .ui-list-row__headline > .ui-icon {
+  block-size: 1lh;
   flex: none;
 }
 .ui-list-row:not([data-tone="default"]) .ui-list-row__title {

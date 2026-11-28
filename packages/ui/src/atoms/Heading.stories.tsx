@@ -26,6 +26,11 @@ export const Contract: StoryObj = {
           A deliberately long subsection heading demonstrates wrapping behavior.
         </Heading>
       </div>
+      <div style={{ inlineSize: "10rem", maxInlineSize: "100%" }}>
+        <Heading level="subsection" rank={2} tone="danger">
+          Fix 12 problems before you publish this skill
+        </Heading>
+      </div>
     </Stack>
   ),
 };

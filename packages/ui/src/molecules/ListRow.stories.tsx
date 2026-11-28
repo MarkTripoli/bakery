@@ -47,6 +47,13 @@ export const Contract: StoryObj = {
         tone="danger"
       />
       <ListRow title="scripts/run.sh: not marked runnable" tone="warning" />
+      <div style={{ inlineSize: "16rem", maxInlineSize: "100%" }}>
+        <ListRow
+          data-semantic-interaction="wrapped"
+          title="SKILL.md line 3: the instructions mention examples/long.md, which is not in this skill"
+          tone="danger"
+        />
+      </div>
     </>
   ),
 };

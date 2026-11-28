@@ -403,7 +403,7 @@ for (
             line: 3,
             code: "missing_file",
             message:
-              'The instructions mention "examples/long.md", which is not in this skill.',
+              'The instructions mention "examples/long.md", which is not in this skill. Add the file or remove the mention.',
           },
         ],
       });
