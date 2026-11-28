@@ -1,5 +1,5 @@
 {
-  "revision": "7dfb572ea14bb9d2c61e5ecfa4e1c7699fd758efc3695692e790c493d75e0b15",
+  "revision": "98f1c8e779dc2554cf5a628930560ca65555ebc344c1cd14c52df2a1f060172b",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -461,8 +461,10 @@
         "keyboard": []
       },
       "tokens": [
+        "--color-destructive",
         "--color-fg",
         "--space-0",
+        "--space-2",
         "--tracking-heading-page",
         "--tracking-heading-section",
         "--tracking-normal",
@@ -1541,7 +1543,8 @@
         "book",
         "plus",
         "chevron-right",
-        "close"
+        "close",
+        "error"
       ],
       "states": [
         "default"
@@ -1603,7 +1606,8 @@
             "book",
             "plus",
             "chevron-right",
-            "close"
+            "close",
+            "error"
           ],
           "states": [
             "default"
@@ -23810,6 +23814,7 @@
         "--border-default",
         "--border-none",
         "--color-border",
+        "--color-destructive",
         "--color-fg",
         "--color-fg-muted",
         "--color-status-warning",

@@ -41,6 +41,12 @@ export const Contract: StoryObj = {
         title="northwind/payments"
         trailing={<StatusDot size="small" tone="success">Active</StatusDot>}
       />
+      <ListRow
+        onSelect={() => undefined}
+        title="SKILL.md: add front matter at the top of the file"
+        tone="danger"
+      />
+      <ListRow title="scripts/run.sh: not marked runnable" tone="warning" />
     </>
   ),
 };
