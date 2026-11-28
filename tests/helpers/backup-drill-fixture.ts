@@ -9,6 +9,11 @@ import {
   STORES,
   writeBackupManifest,
 } from "../../scripts/deploy/backup-runner/manifest.ts";
+import { LoroDoc } from "loro-crdt";
+import {
+  createInitialDraftCandidate,
+  importDraftUpdateCandidate,
+} from "../../apps/server/src/modules/knowledge/drafts.ts";
 import {
   type Census,
   censusOf,
@@ -33,6 +38,63 @@ export const BLOB_BYTES = "artifact blob bytes";
 export const BLOB_SHA256 = "4f".repeat(32);
 export const BLOB_KEY =
   `organizations/11111111-1111-4111-8111-111111111111/blobs/sha256/${BLOB_SHA256}`;
+
+export const BUNDLE_BYTES = "plugin bundle bytes";
+export const BUNDLE_SHA256 =
+  "53ed09671f1b47f1b16c275c68395128b96484ccf18c8af6096f59fa4df1006e";
+export const BUNDLE_KEY =
+  `organizations/11111111-1111-4111-8111-111111111111/blobs/sha256/${BUNDLE_SHA256}`;
+export const DRAFT_ID = "33333333-3333-4333-8333-333333333333";
+export const CHECKPOINT_ID = "44444444-4444-4444-8444-444444444444";
+
+export type StoredDraft = {
+  state: string;
+  text: string;
+  textDigest: string;
+  updates: { sequence: number; bytes: string; digest: string }[];
+};
+
+function base64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes));
+}
+
+export async function storedDraft(): Promise<StoredDraft> {
+  const initial = await createInitialDraftCandidate("hello");
+  const editor = new LoroDoc();
+  editor.import(initial.state);
+  const from = editor.version();
+  editor.getText("body").insert(5, " world");
+  editor.commit();
+  const edited = await importDraftUpdateCandidate(
+    initial.state,
+    editor.export({ mode: "update", from }),
+  );
+  return {
+    state: base64(edited.state),
+    text: edited.text,
+    textDigest: edited.textDigest,
+    updates: [
+      {
+        sequence: 1,
+        bytes: base64(edited.update),
+        digest: edited.updateDigest,
+      },
+    ],
+  };
+}
+
+export const draftList = (
+  overrides: Record<string, unknown> = {},
+): string =>
+  JSON.stringify([{
+    id: DRAFT_ID,
+    epoch: 1,
+    sequence: 1,
+    checkpointId: CHECKPOINT_ID,
+    checkpointEpoch: 1,
+    checkpointSequence: 1,
+    ...overrides,
+  }]);
 
 export const EFFECTS: EffectRow[] = [
   {
@@ -174,6 +236,14 @@ export async function withDrillFixture(
         sha256: await sha256Hex(BLOB_BYTES),
       }],
     });
+    const draft = await storedDraft();
+    const plugins = JSON.stringify([{
+      package: "acme-tools",
+      version: "1.0.0",
+      organizationId: "11111111-1111-4111-8111-111111111111",
+      objectKey: BUNDLE_KEY,
+      digest: BUNDLE_SHA256,
+    }]);
     const rows = EFFECTS.map((e) => `${e.id}|${e.status}|${e.operation}`).join(
       "\n",
     );
@@ -188,6 +258,9 @@ export async function withDrillFixture(
       "tar -tzf": ok("skills/\nworker/\n"),
       "tar -xzf": ok(),
       "references.json.age": ok(references),
+      "checkpointSequence": ok(draftList()),
+      "update_bytes": ok(JSON.stringify(draft)),
+      "plugin_versions": ok(plugins),
       "schema_migrations": ok("0001_start\n0002_next\n0003_last"),
       "backup_cutoffs": ok(census.digest),
       "external_effects": ok(rows),
@@ -244,6 +317,16 @@ export async function withDrillFixture(
                   overrides.script?.["corrupt-blob"]
                     ? BLOB_BYTES.toUpperCase()
                     : BLOB_BYTES,
+                );
+              }
+              if (!overrides.script?.["skip-bundle"]) {
+                const path = join(root, "skills", BUNDLE_KEY);
+                await Deno.mkdir(join(path, ".."), { recursive: true });
+                await Deno.writeTextFile(
+                  path,
+                  overrides.script?.["corrupt-bundle"]
+                    ? BUNDLE_BYTES.toUpperCase()
+                    : BUNDLE_BYTES,
                 );
               }
             }
