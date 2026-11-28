@@ -7986,5 +7986,6 @@
   "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep version {old}. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
   "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
   "library.skill.access.share": "⟪Share a copy with the organization…⟫",
-  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere until you turn it on again. Nothing is deleted.⟫"
+  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere until you turn it on again. Nothing is deleted.⟫",
+  "library.skill.failure.unpublished": "⟪Publish {name} first. A skill with no published version has nothing to copy.⟫"
 }

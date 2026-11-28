@@ -5347,6 +5347,7 @@
   "library.skill.turnOff.unknown": "Bakery could not check which workflows use it.",
   "library.skill.turnOff.more": "More workflows use it than are listed here.",
   "library.skill.failure.forbidden": "You cannot change {name}.",
+  "library.skill.failure.unpublished": "Publish {name} first. A skill with no published version has nothing to copy.",
   "library.skill.failure.conflict": "{name} changed while you were on this page. Reload the page and try again.",
   "library.skill.failure.offline": "You are offline. Nothing changed. Try again when you are back online.",
   "library.skill.failure.failed": "That did not work and nothing changed. Try again in a moment.",

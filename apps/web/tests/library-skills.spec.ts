@@ -1076,6 +1076,43 @@ for (
       await still(page, "skill-share-copy");
     });
 
+    test("a skill with no published version is not offered to share, and copying it says why", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.scratch}/copy`,
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "x",
+              detail: "x",
+              status: 409,
+              code: "STATE_CONFLICT",
+              reason: "skill_has_no_published_version",
+              requestId: "00000000-0000-4000-8000-000000000110",
+              traceId: "00000000-0000-4000-8000-000000000111",
+              retryable: false,
+            }),
+          }),
+      );
+      await page.goto(skillPage(IDS.scratch));
+      await expect(page.getByTestId("skill-access")).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
+      await more(page).click();
+      await menuItem(page, "Make a copy").click();
+      const dialog = page.getByRole("dialog", { name: "Make a copy" });
+      await dialog.getByRole("button", { name: "Make a copy" }).click();
+      await expect(dialog).toContainText(
+        "Publish Scratch idea first. A skill with no published version has nothing to copy.",
+      );
+    });
+
     test("someone who cannot add organization skills is not offered to share one", async ({ page }) => {
       await skillsFixture(page);
       await page.goto(skillPage(IDS.houseStyle));

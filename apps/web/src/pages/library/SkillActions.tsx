@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
-import type { SkillResponse } from "../../api/client.ts";
+import type { ApiFailure, SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
@@ -69,10 +69,16 @@ type Failure =
   | "nameRejected"
   | "conflict"
   | "offline"
+  | "unpublished"
   | "failed";
 
 function failureOf(error: unknown): Failure {
   if (asyncKindForError(error) === "offline") return "offline";
+  const refusal = error as Partial<ApiFailure>;
+  if (
+    refusal.kind === "problem" &&
+    refusal.problem?.reason === "skill_has_no_published_version"
+  ) return "unpublished";
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";
@@ -568,7 +574,7 @@ export function useSkillActions(
         : null}
     </>
   );
-  const shareCopy = admin && !offline
+  const shareCopy = admin && !offline && skill.activeVersionId !== null
     ? () => open("copy", "organization")
     : null;
   return { actions: bar, below, shareCopy };
