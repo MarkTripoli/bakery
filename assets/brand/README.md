@@ -3,7 +3,7 @@
 Logo colour-variant system. Every logo asset is transparent; only `tile-*` carry a background, by design. Three platform exports are full-bleed and opaque on purpose: `favicon/apple-touch-icon.png`, `favicon/icon-maskable-512.png` and the `social/og-1200x630*.png` cards.
 Colours come from tokens, never typed by hand: surfaces and ink from
 `packages/ui/src/foundations/theme.css`, brand colours and role tables from
-`packages/ui/src/brand/tokens.ts`. Rebuild reads both.
+`packages/ui/src/brand/tokens.ts`.
 
 ## Variants
 
@@ -124,21 +124,13 @@ assets/brand/
             site.webmanifest
   social/   og-1200x630.png og-1200x630-dark.png
   sheets/   legibility.png variants.png clear-space.png
+  requests/ the prompts the art was generated from
 ```
 
 Sheets: `sheets/legibility.png` (every surface, actual 16/24/32 px and 6× nearest, old favicons
 as "before"), `sheets/variants.png` (each variant on its recommended surfaces, with ratios).
 
-## Rebuild
-
-```sh
-node brand/scripts/build.mjs
-```
-
-Needs `BRAND_TOOLS` (default `~/.local/state/bakery/agent-tmp/brand-tools`). See
-`brand/scripts/README.md`. Wordmark and character trace from
-`brand/raw/001-logo-refine/001-logo-refine-3.png`; mark is rebuilt from primitives.
-
 ## Provenance
 
-Source images, prompts and licences: `assets/brand/credits.json`.
+Source images, prompts and licences: `assets/brand/credits.json`. The prompts are in
+`requests/`.
