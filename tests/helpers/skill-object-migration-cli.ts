@@ -1,4 +1,7 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { createHash } from "node:crypto";
+import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
+import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { DatabaseSkillObjectStore } from "../../apps/server/src/modules/catalog/storage-backend.ts";
 import { readSkillStorageSettings } from "../../apps/server/src/modules/catalog/skill-storage-settings.ts";
@@ -68,6 +71,14 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
       source,
       (key, bytes) => Deno.writeFile(`${sourceRoot}/${key}`, bytes),
     );
+    const blobBytes = new TextEncoder().encode("a blob the CLI copies\n");
+    const blobDigest = createHash("sha256").update(blobBytes).digest("hex");
+    await new ScopedOrganizationBlobStore(source).putIfAbsent(
+      context.organizationId,
+      blobDigest,
+      blobBytes,
+    );
+    const blobKey = blobObjectKey(context.organizationId, blobDigest);
     const saved = await call(
       context.fixture,
       "PUT",
@@ -123,6 +134,10 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     await ok("inventory", `${root}/before.json`);
     await ok("copy", "r2", `${root}/copied.json`);
     await ok("verify", "r2", `${root}/copied.json`);
+    const copied = JSON.parse(
+      await Deno.readTextFile(`${root}/copied.json`),
+    ) as { objectKey: string }[];
+    assert(copied.some((object) => object.objectKey === blobKey));
     const owner = openPgDatabase(databaseUrl, 2);
     try {
       assertEquals(

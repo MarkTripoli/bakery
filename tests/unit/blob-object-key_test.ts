@@ -5,6 +5,7 @@ import {
   blobKeyDigest,
   blobKeyOrganization,
   blobObjectKey,
+  parseStoredObjectKey,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
 
@@ -78,4 +79,40 @@ Deno.test("a store of one shape refuses the other shape's key", () => {
   assertEquals(assertObjectKey("skill-version", skill), undefined);
   assertThrows(() => assertObjectKey("blob", skill));
   assertThrows(() => assertObjectKey("skill-version", blob));
+});
+
+Deno.test("a stored object key is a skill-version or blob key that starts with its organization", () => {
+  const skill =
+    `organizations/${ORG}/skill-versions/${OTHER_ORG}/sha256/${DIGEST}`;
+  assertEquals(parseStoredObjectKey(skill), {
+    shape: "skill-version",
+    organizationId: ORG,
+    sha256: DIGEST,
+  });
+  assertEquals(parseStoredObjectKey(blobObjectKey(OTHER_ORG, DIGEST)), {
+    shape: "blob",
+    organizationId: OTHER_ORG,
+    sha256: DIGEST,
+  });
+  for (
+    const key of [
+      `organizations/${ORG}/plugin-bundles/sha256/${DIGEST}`,
+      `organizations/${ORG}/artifacts/sha256/${DIGEST}`,
+      `organizations/${ORG}/blobs/sha256/${DIGEST}/extra`,
+      `organizations/${ORG}/blobs/sha256/../${DIGEST}`,
+      `organizations/${ORG}/blobs/sha256/${DIGEST}\n`,
+      `organizations/${ORG}/skill-versions/${OTHER_ORG}/blobs/sha256/${DIGEST}`,
+      `organizations/ABCDEF01-2345-4678-89AB-CDEF01234567/blobs/sha256/${DIGEST}`,
+      `organizations//blobs/sha256/${DIGEST}`,
+      `tenants/${ORG}/blobs/sha256/${DIGEST}`,
+      `x/organizations/${ORG}/blobs/sha256/${DIGEST}`,
+      `blobs/sha256/${DIGEST}`,
+      `bakery-probe/${ORG}`,
+      "",
+    ]
+  ) {
+    const error = assertThrows(() => parseStoredObjectKey(key));
+    assert(error instanceof SkillFileStoreError);
+    assertEquals(error.code, "SKILL_FILE_KEY_INVALID", key);
+  }
 });
