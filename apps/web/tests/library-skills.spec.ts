@@ -502,6 +502,17 @@ for (
         }),
       ).toBeVisible();
       await still(page, "skill-guidance");
+      await page.keyboard.press("Escape");
+      await page.goto(skillPage(IDS.houseStyle));
+      const access = page.getByTestId("skill-access");
+      const sentence = access.getByRole("paragraph").first();
+      await expect(sentence.getByRole("button")).toBeVisible();
+      const [line, tip] = await Promise.all([
+        sentence.boundingBox(),
+        sentence.getByRole("button").boundingBox(),
+      ]);
+      expect(tip!.y + tip!.height / 2).toBeLessThan(line!.y + line!.height);
+      expect(tip!.y + tip!.height / 2).toBeGreaterThan(line!.y);
     });
 
     test("an organization skill: its description, what uses it in two groups, written here", async ({ page }) => {
