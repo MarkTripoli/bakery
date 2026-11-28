@@ -473,8 +473,14 @@ export function harnessCapability(harness: string): string {
   return `${HARNESS_CAPABILITY_PREFIX}${harness}`;
 }
 
+export const HARNESS_CAPABILITIES: ReadonlySet<string> = new Set([
+  harnessCapability("claude_code"),
+  harnessCapability("pi"),
+  harnessCapability("codex"),
+]);
+
 export function isHarnessCapability(capability: string): boolean {
-  return capability.startsWith(HARNESS_CAPABILITY_PREFIX);
+  return HARNESS_CAPABILITIES.has(capability);
 }
 
 const CLAUDE_HOST_CAPABILITIES: ReadonlySet<string> = new Set([

@@ -425,7 +425,10 @@ export function createClaimsRepository(
       );
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
-      ) => enrolled.includes(capability) || isHarnessCapability(capability));
+      ) => enrolled.includes(capability));
+      const advertisedHarnesses = requestedCapabilities.filter(
+        isHarnessCapability,
+      );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
       await transaction.query(
@@ -556,7 +559,7 @@ export function createClaimsRepository(
           JSON.stringify(hostSatisfiedCapabilities(authenticatedCapabilities)),
           supportedActions,
           identity.host.os,
-          authenticatedCapabilities.filter(isHarnessCapability),
+          advertisedHarnesses,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
