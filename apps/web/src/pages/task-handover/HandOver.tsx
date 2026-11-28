@@ -14,6 +14,7 @@ import { failureStatus } from "../../app/async-state.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { stepTitle } from "../task-timeline.ts";
+import { DocumentList } from "../task-given/DocumentList.tsx";
 import {
   type CarryOn,
   carryOn,
@@ -38,7 +39,6 @@ type Notice = Readonly<{
 }>;
 
 const DECISIONS_SHOWN = 5;
-const DOCUMENTS_SHOWN = 5;
 
 export function HandOver(
   { taskId, runId, runVersion, steps, canControl, online }: {
@@ -57,6 +57,7 @@ export function HandOver(
   const [openStep, setOpenStep] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
   const [tries, setTries] = useState(0);
+  const [mode, setMode] = useState<"exact" | "fresh">("exact");
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const alive = useRef(true);
@@ -89,6 +90,7 @@ export function HandOver(
   const closeCard = () => {
     setOpenStep(null);
     setTries(0);
+    setMode("exact");
     setProblem(null);
     pending.current = null;
     const button = opener.current;
@@ -151,7 +153,7 @@ export function HandOver(
       view === null || view.capturePaused
     ) return;
     const manifestId = open.handoffManifest.id;
-    const input = { runVersion };
+    const input = way?.kind === "exact" ? { runVersion, mode } : { runVersion };
     const signature = JSON.stringify({ manifestId, input });
     const key = pending.current?.signature === signature
       ? pending.current.key
@@ -211,6 +213,7 @@ export function HandOver(
                   }
                   opener.current = event.currentTarget;
                   setTries(0);
+                  setMode("exact");
                   setProblem(null);
                   setNotice(null);
                   pending.current = null;
@@ -240,6 +243,8 @@ export function HandOver(
                   machine={manifest.data?.machineName ?? null}
                   view={view}
                   way={way}
+                  mode={mode}
+                  onMode={setMode}
                   online={online}
                   working={working}
                   problem={problem}
@@ -278,6 +283,8 @@ function Card(
     machine,
     view,
     way,
+    mode,
+    onMode,
     online,
     working,
     problem,
@@ -294,6 +301,8 @@ function Card(
     readonly machine: string | null;
     readonly view: ManifestView | null;
     readonly way: CarryOn | null;
+    readonly mode: "exact" | "fresh";
+    readonly onMode: (mode: "exact" | "fresh") => void;
     readonly online: boolean;
     readonly working: boolean;
     readonly problem: string | null;
@@ -413,31 +422,31 @@ function Card(
     : view.capturePaused
     ? t("tasks.run.handover.capturePaused")
     : null;
-  const actions = (
-    <>
-      <UI.Button
-        data-testid="handover-keep"
-        disabled={working}
-        variant="secondary"
-        onClick={onKeep}
-      >
-        {t("tasks.run.handover.keep")}
-      </UI.Button>
-      <UI.Button
-        data-testid="handover-confirm"
-        loading={working}
-        variant="primary"
-        onClick={() => {
-          if (blockedReason !== null) {
-            document.getElementById("handover-blocked")?.focus();
-            return;
-          }
-          onConfirm();
-        }}
-      >
-        {t("tasks.run.handover.confirm")}
-      </UI.Button>
-    </>
+  const keepButton = (
+    <UI.Button
+      data-testid="handover-keep"
+      disabled={working}
+      variant="secondary"
+      onClick={onKeep}
+    >
+      {t("tasks.run.handover.keep")}
+    </UI.Button>
+  );
+  const confirmButton = (
+    <UI.Button
+      data-testid="handover-confirm"
+      loading={working}
+      variant="primary"
+      onClick={() => {
+        if (blockedReason !== null) {
+          document.getElementById("handover-blocked")?.focus();
+          return;
+        }
+        onConfirm();
+      }}
+    >
+      {t("tasks.run.handover.confirm")}
+    </UI.Button>
   );
   return (
     <UI.Stack gap="standard" data-testid="handover-card">
@@ -449,42 +458,69 @@ function Card(
           ? t("tasks.run.handover.leadNoMachine")
           : t("tasks.run.handover.lead", { machine })}
       </UI.Text>
-      <UI.InlineNotice
-        data-testid="handover-way"
-        data-way={way.kind}
-        tone={way.kind === "exact" ? "information" : "warning"}
-      >
-        <UI.Stack gap="tight">
-          <UI.Text variant="strong">
-            {way.kind === "exact"
-              ? t("tasks.run.handover.exact.title")
-              : t("tasks.run.handover.fresh.title")}
-          </UI.Text>
-          <UI.Text>
-            {way.kind === "exact"
-              ? t("tasks.run.handover.exact.body", { time: when })
-              : t("tasks.run.handover.fresh.body")}
-          </UI.Text>
-          {way.kind === "exact"
-            ? (
-              <UI.Text variant="muted">
-                {t("tasks.run.handover.exact.caption")}
+      {way.kind === "exact"
+        ? (
+          <UI.Stack gap="compact" data-testid="handover-choice">
+            <UI.Text variant="strong" id="handover-choice-legend">
+              {t("tasks.run.handover.choice.legend")}
+            </UI.Text>
+            <UI.Stack
+              gap="compact"
+              role="radiogroup"
+              aria-labelledby="handover-choice-legend"
+            >
+              <UI.PresetOption
+                name="handover-mode"
+                value="exact"
+                checked={mode === "exact"}
+                disabled={working}
+                onChange={() => onMode("exact")}
+                title={t("tasks.run.handover.choice.exact.title")}
+                description={t("tasks.run.handover.choice.exact.body", {
+                  time: when,
+                })}
+              />
+              <UI.PresetOption
+                name="handover-mode"
+                value="fresh"
+                checked={mode === "fresh"}
+                disabled={working}
+                onChange={() => onMode("fresh")}
+                title={t("tasks.run.handover.choice.fresh.title")}
+                description={t("tasks.run.handover.choice.fresh.body")}
+              />
+            </UI.Stack>
+            {mode === "exact"
+              ? (
+                <UI.Text variant="caption" data-testid="handover-exact-caption">
+                  {t("tasks.run.handover.exact.caption")}
+                </UI.Text>
+              )
+              : null}
+          </UI.Stack>
+        )
+        : (
+          <UI.InlineNotice
+            data-testid="handover-way"
+            data-way={way.kind}
+            tone="warning"
+          >
+            <UI.Stack gap="tight">
+              <UI.Text variant="strong">
+                {t("tasks.run.handover.fresh.title")}
               </UI.Text>
-            )
-            : (
-              <>
-                <UI.Text variant="muted">
-                  {t("tasks.run.handover.fresh.why")}
-                </UI.Text>
-                <UI.Text data-testid="handover-reason">
-                  {t(reasonKey(way.reason) as never, {
-                    count: view.unconfirmedEffects,
-                  })}
-                </UI.Text>
-              </>
-            )}
-        </UI.Stack>
-      </UI.InlineNotice>
+              <UI.Text>{t("tasks.run.handover.fresh.body")}</UI.Text>
+              <UI.Text variant="muted">
+                {t("tasks.run.handover.fresh.why")}
+              </UI.Text>
+              <UI.Text data-testid="handover-reason">
+                {t(reasonKey(way.reason) as never, {
+                  count: view.unconfirmedEffects,
+                })}
+              </UI.Text>
+            </UI.Stack>
+          </UI.InlineNotice>
+        )}
       <Given
         view={view}
         reasonIsOutside={way.kind === "fresh" &&
@@ -511,14 +547,20 @@ function Card(
       {phone
         ? (
           <>
-            <UI.Inline variant="actions" gap="compact">{actions}</UI.Inline>
+            <UI.Stack gap="compact" data-testid="handover-actions">
+              {confirmButton}
+              {keepButton}
+            </UI.Stack>
             <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
           </>
         )
         : (
           <UI.Inline variant="between" gap="compact">
             <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
-            <UI.Inline gap="compact">{actions}</UI.Inline>
+            <UI.Inline gap="compact">
+              {keepButton}
+              {confirmButton}
+            </UI.Inline>
           </UI.Inline>
         )}
     </UI.Stack>
@@ -645,7 +687,6 @@ function Documents(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
-  const [all, setAll] = useState(false);
   const files = useQueries({
     queries: refs.map((ref) =>
       storageFileAtVersionQueryOptions(api, scope, ref.versionId)
@@ -708,59 +749,18 @@ function Documents(
     return (artifactError && !noAccess(artifactError)) ||
       (versionError && !noAccess(versionError));
   }).length;
-  const shown = all ? known : known.slice(0, DOCUMENTS_SHOWN);
   return (
     <UI.DescriptionItem
       title={t("tasks.run.handover.documents", { count: refs.length })}
       description={refs.length === 0
         ? t("tasks.run.handover.documentsNone")
         : (
-          <UI.Stack gap="tight">
-            {shown.map((document) => (
-              <UI.Link
-                key={document.versionId}
-                variant="sentence"
-                href={`/files/versions/${document.versionId}`}
-              >
-                {t("tasks.run.handover.documentVersion", {
-                  name: document.name,
-                  version: document.revision,
-                })}
-              </UI.Link>
-            ))}
-            {known.length > DOCUMENTS_SHOWN && !all
-              ? (
-                <UI.Button variant="quiet" onClick={() => setAll(true)}>
-                  {t("tasks.run.handover.showAll", { count: known.length })}
-                </UI.Button>
-              )
-              : null}
-            {unchecked === 0 ? null : (
-              <UI.Text
-                variant="muted"
-                data-testid="handover-documents-unchecked"
-              >
-                {t("tasks.run.handover.documentsUnchecked", {
-                  count: unchecked,
-                })}
-              </UI.Text>
-            )}
-            {gone === 0
-              ? null
-              : (
-                <UI.Text variant="muted" data-testid="handover-documents-gone">
-                  {t("tasks.run.handover.documentsGone", { count: gone })}
-                </UI.Text>
-              )}
-            {hidden === 0 ? null : (
-              <UI.Text
-                variant="muted"
-                data-testid="handover-documents-hidden"
-              >
-                {t("tasks.run.handover.documentsHidden", { count: hidden })}
-              </UI.Text>
-            )}
-          </UI.Stack>
+          <DocumentList
+            documents={known}
+            gone={gone}
+            hidden={hidden}
+            unchecked={unchecked}
+          />
         )}
     />
   );
