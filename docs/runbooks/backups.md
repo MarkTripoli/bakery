@@ -47,6 +47,26 @@ Left out on purpose, and listed in the manifest with the reason: `incoming`
 secrets key and the age identity are operator-managed and secret) and
 `postgres-roles` (recreated when a restore starts a database).
 
+Each store names the module that owns its state (`owners` in the same file),
+and `tests/unit/backup-store-owners_test.ts` fails when a store has no owner,
+when a module with migrations does not own `postgres-bakery`, or when a
+directory the host scripts create under `/var/lib/bakery` is covered by no
+store. Adding a migrations folder or a state directory means adding it to a
+store on purpose.
+
+| store                  | owned by                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| `postgres-bakery`      | every server module with migrations: `apps/server/src/platform` and `apps/server/src/modules/*` |
+| `postgres-inngest`     | `apps/server/src/modules/workflow-adapter`                                                |
+| `redis`                | `apps/server/src/modules/workflow-adapter`                                                |
+| `files`                | `apps/server/src/modules/catalog` (skills), `apps/worker` (worker state)                  |
+| `release-journal`      | `scripts/deploy`                                                                          |
+| `object-references`    | `apps/server/src/modules/catalog`, `apps/server/src/modules/knowledge`                    |
+| `postgres-base-backup` | `apps/server/src/modules/backups` (#64)                                                   |
+| `secrets-key-identity` | `apps/server/src/modules/secrets`, `apps/server/src/modules/backups` (#64)                |
+| `incoming`, `host-configuration` | `scripts/deploy`                                                            |
+| `postgres-roles`       | `infra/production` (the role bootstrap script)                                            |
+
 **The secrets key is yours to keep.** The manifest records only the key's id and
 a fingerprint. The key file (`BAKERY_SECRETS_KEY_FILE`,
 `/etc/bakery/secrets.key`) is read **once, only to compute the fingerprint**,
