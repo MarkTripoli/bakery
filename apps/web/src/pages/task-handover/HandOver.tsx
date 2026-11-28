@@ -422,31 +422,31 @@ function Card(
     : view.capturePaused
     ? t("tasks.run.handover.capturePaused")
     : null;
-  const actions = (
-    <>
-      <UI.Button
-        data-testid="handover-keep"
-        disabled={working}
-        variant="secondary"
-        onClick={onKeep}
-      >
-        {t("tasks.run.handover.keep")}
-      </UI.Button>
-      <UI.Button
-        data-testid="handover-confirm"
-        loading={working}
-        variant="primary"
-        onClick={() => {
-          if (blockedReason !== null) {
-            document.getElementById("handover-blocked")?.focus();
-            return;
-          }
-          onConfirm();
-        }}
-      >
-        {t("tasks.run.handover.confirm")}
-      </UI.Button>
-    </>
+  const keepButton = (
+    <UI.Button
+      data-testid="handover-keep"
+      disabled={working}
+      variant="secondary"
+      onClick={onKeep}
+    >
+      {t("tasks.run.handover.keep")}
+    </UI.Button>
+  );
+  const confirmButton = (
+    <UI.Button
+      data-testid="handover-confirm"
+      loading={working}
+      variant="primary"
+      onClick={() => {
+        if (blockedReason !== null) {
+          document.getElementById("handover-blocked")?.focus();
+          return;
+        }
+        onConfirm();
+      }}
+    >
+      {t("tasks.run.handover.confirm")}
+    </UI.Button>
   );
   return (
     <UI.Stack gap="standard" data-testid="handover-card">
@@ -547,14 +547,20 @@ function Card(
       {phone
         ? (
           <>
-            <UI.Inline variant="actions" gap="compact">{actions}</UI.Inline>
+            <UI.Stack gap="compact" data-testid="handover-actions">
+              {confirmButton}
+              {keepButton}
+            </UI.Stack>
             <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
           </>
         )
         : (
           <UI.Inline variant="between" gap="compact">
             <UI.Text variant="caption">{t("tasks.run.handover.same")}</UI.Text>
-            <UI.Inline gap="compact">{actions}</UI.Inline>
+            <UI.Inline gap="compact">
+              {keepButton}
+              {confirmButton}
+            </UI.Inline>
           </UI.Inline>
         )}
     </UI.Stack>

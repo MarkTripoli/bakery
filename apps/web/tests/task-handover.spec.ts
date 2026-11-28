@@ -570,6 +570,15 @@ test.describe("hand over a running step to a new session", () => {
       "1 more that you do not have access to.",
     );
     expect(w.continues).toHaveLength(0);
+    if (test.info().project.name === "mobile") {
+      const confirmBox = await page.getByTestId("handover-confirm")
+        .boundingBox();
+      const keepBox = await page.getByTestId("handover-keep").boundingBox();
+      expect(confirmBox!.y + confirmBox!.height).toBeLessThanOrEqual(
+        keepBox!.y,
+      );
+      expect(Math.round(confirmBox!.width)).toEqual(Math.round(keepBox!.width));
+    }
     await still(page, "handover-exact");
     const axe = await new AxeBuilder({ page }).include(
       '[data-testid="handover"]',
