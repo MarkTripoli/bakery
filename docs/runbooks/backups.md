@@ -404,7 +404,7 @@ never writes to a production store. It is **not** a restore in place.
 | `postgres`   | both databases restore into an isolated Postgres of the image production runs                                                                                                                                                                       | `restore_failed`        |
 | `redis`      | the Redis snapshot is a readable RDB file                                                                                                                                                                                                           | `restore_failed`        |
 | `files`      | the files archive extracts, stays inside its directory, and holds the skills and worker trees                                                                                                                                                       | `restore_failed`        |
-| `references` | the references list matches the manifest's counts; every collaborative draft loads and matches its saved text and digests; and on a filesystem store each skill file, stored file (blob) and plugin bundle it names is there with its recorded hash | `references_missing`    |
+| `references` | the references list matches the manifest's counts; every collaborative draft loads and matches its saved text and digests; every plugin bundle's path matches its digest; and each skill file, stored file (blob) and plugin bundle is read back with its recorded size (bundles: hash only) and SHA-256, from the restored files on a filesystem store or from the bucket on a remote one (see below) | `references_missing`    |
 | `migrations` | every migration the restored database has applied is one this release knows                                                                                                                                                                         | `migration_unsupported` |
 | `cutoff`     | the restored database holds the cutoff record of the manifest, and its live effects match the recorded census                                                                                                                                       | `cutoff_mismatch`       |
 
@@ -421,8 +421,19 @@ this host for a set of this size: it measures the restore, not a failover to
 another machine. Both clocks are the host's clock and the database's clock, so a
 skew between them shows up in the age.
 
-**What it does not cover.** Objects kept in a remote store (R2) are recorded by
-key and hash and are counted, not read: their bytes are not in the set. The
+**Remote stores.** When files are kept in R2, their bytes are not in the set, so
+the drill reads them from the bucket. It opens the bucket settings and the
+encrypted credential pair from the restored database with the secrets key file
+(read-only: it only sends GET requests) and reads each referenced object in
+full. Up to 1,000 distinct objects are all read. Above that it reads a fixed
+sample of 1,000: the objects whose key has the lowest SHA-256, so every drill of
+the same set reads the same ones. A missing object, one with another size or
+hash, or a bucket it cannot reach fails `references` with a message that names
+the object by its digest (or the plugin and version) and what to do. The drill
+host needs outbound HTTPS to `*.r2.cloudflarestorage.com`; `restore-drill.sh`
+allows only that host besides the reporting API.
+
+**What it does not cover.** The
 drill cannot say what any unsettled effect did at its provider; that is what the
 cutoff records and what a restore must treat as unknown (slice E).
 

@@ -64,9 +64,13 @@ args=("$snapshot" --identity "$identity" --release-root "$root/background" --scr
 # runner credential on this host, the result is printed and not reported.
 env_file="$etc/backup-runner.env"
 permissions=(--no-prompt "--allow-read" "--allow-write=$scratch" "--allow-run=bash,age,tar,docker")
+object_hosts="*.r2.cloudflarestorage.com"
+drill_env="BAKERY_ENV,NODE_V8_COVERAGE,PATH,HOME,LANG,TMPDIR,DOCKER_HOST,DOCKER_CONFIG,DOCKER_CONTEXT,XDG_RUNTIME_DIR,AWS_*,SMITHY_*,_X_AMZN_TRACE_ID,USERPROFILE,HOMEPATH,HOMEDRIVE"
+[[ "${BAKERY_ENV:-}" == test ]] && object_hosts+=",127.0.0.1,localhost"
+permissions+=("--allow-sys=osRelease")
 if [[ "$report" == --no-report ]]; then
   args+=(--no-report)
-  permissions+=("--allow-env=BAKERY_ENV,NODE_V8_COVERAGE,PATH,HOME,LANG,TMPDIR,DOCKER_HOST,DOCKER_CONFIG,DOCKER_CONTEXT,XDG_RUNTIME_DIR")
+  permissions+=("--allow-env=$drill_env" "--allow-net=$object_hosts")
 else
   if [[ ! -s "$env_file" ]]; then
     echo "restore-drill.sh: no runner credential at $env_file, so the result cannot be reported (pass --no-report to run without it)" >&2
@@ -77,6 +81,6 @@ else
   source "$env_file"
   set +a
   api_host=$(printf '%s' "${BAKERY_API_URL:-}" | sed -E 's#^[a-z]+://([^/]+).*#\1#')
-  permissions+=("--allow-env=BAKERY_API_URL,BAKERY_BACKUP_RUNNER_TOKEN,BAKERY_ENV,NODE_V8_COVERAGE,PATH,HOME,LANG,TMPDIR,DOCKER_HOST,DOCKER_CONFIG,DOCKER_CONTEXT,XDG_RUNTIME_DIR" "--allow-net=$api_host")
+  permissions+=("--allow-env=BAKERY_API_URL,BAKERY_BACKUP_RUNNER_TOKEN,$drill_env" "--allow-net=$api_host,$object_hosts")
 fi
 exec deno run "${permissions[@]}" "$drill" "${args[@]}"

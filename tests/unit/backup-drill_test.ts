@@ -10,7 +10,13 @@ import {
   drillProblems,
 } from "../../apps/server/src/modules/backups/drill-rules.ts";
 import {
+  REMOTE_READ_LIMIT,
+  remoteReadSelection,
+} from "../../scripts/deploy/backup-runner/remote-objects.ts";
+import {
   bad,
+  BLOB_KEY,
+  BUNDLE_KEY,
   BUNDLE_SHA256,
   CUTOFF_AT,
   DRAFT_ID,
@@ -19,6 +25,9 @@ import {
   ok,
   POSTGRES,
   REDIS,
+  REMOTE_ACCESS_KEY_ID,
+  SKILL_KEY,
+  SKILL_SHA256,
   storedDraft,
   withDrillFixture as withFixture,
 } from "../helpers/backup-drill-fixture.ts";
@@ -328,11 +337,71 @@ Deno.test("a plugin bundle the database refers to that the set lacks, or holds w
   });
 });
 
-Deno.test("objects in a remote store are counted, not read, so a set with none of their bytes still passes", async () => {
+Deno.test("on a remote store the drill opens the saved credentials and reads back every object the database refers to", async () => {
   await withFixture({ storageBackend: "r2" }, async (f) => {
-    const result = await f.run({ script: { "skip-skill-file": ok() } });
+    const result = await f.run();
     assertEquals(result.outcome, "passed", JSON.stringify(result));
+    assertEquals(f.remoteOpened, [REMOTE_ACCESS_KEY_ID]);
+    assertEquals(f.remoteReads, [SKILL_KEY, BLOB_KEY, BUNDLE_KEY]);
   });
+});
+
+Deno.test("a remote object that is missing or holds other bytes fails the references check, naming the object and the fix", async () => {
+  await withFixture({ storageBackend: "r2" }, async (f) => {
+    const skill = await f.run({ script: { "skip-skill-file": ok() } });
+    assertEquals(skill.checksFailed, ["references"]);
+    assertEquals(skill.failureCode, "references_missing");
+    assert(skill.detail!.includes(SKILL_SHA256), skill.detail!);
+    assert(skill.detail!.includes("missing from the remote"), skill.detail!);
+    assert(skill.detail!.includes("take a new backup"), skill.detail!);
+    assertEquals(drillProblems(skill), []);
+    const blob = await f.run({ script: { "corrupt-blob": ok() } });
+    assertEquals(blob.checksFailed, ["references"]);
+    assert(blob.detail!.includes("size and SHA-256"), blob.detail!);
+    const bundle = await f.run({ script: { "skip-bundle": ok() } });
+    assertEquals(bundle.checksFailed, ["references"]);
+    assert(bundle.detail!.includes("acme-tools"), bundle.detail!);
+    assert(bundle.detail!.includes("1.0.0"), bundle.detail!);
+    const changed = await f.run({ script: { "corrupt-bundle": ok() } });
+    assertEquals(changed.checksFailed, ["references"]);
+    assert(changed.detail!.includes(BUNDLE_SHA256), changed.detail!);
+  });
+});
+
+Deno.test("a remote store that cannot be reached or opened fails the references check instead of passing", async () => {
+  await withFixture({ storageBackend: "r2" }, async (f) => {
+    const down = await f.run({ script: { "remote-down": ok() } });
+    assertEquals(down.checksFailed, ["references"]);
+    assert(down.detail!.includes("could not be read"), down.detail!);
+    const none = await f.run({
+      script: { "skill_storage_settings": ok("null") },
+    });
+    assertEquals(none.checksFailed, ["references"]);
+    assert(none.detail!.includes("no usable settings"), none.detail!);
+    assertEquals(f.remoteOpened, [REMOTE_ACCESS_KEY_ID]);
+  });
+});
+
+Deno.test("past the read limit the drill reads a fixed sample chosen by key, the same one every time", () => {
+  const objects = Array.from({ length: 1500 }, (_, index) => ({
+    shape: "blob" as const,
+    objectKey:
+      `organizations/11111111-1111-4111-8111-111111111111/blobs/sha256/${
+        index.toString(16).padStart(64, "0")
+      }`,
+    sha256: "0".repeat(64),
+    sizeBytes: 1,
+    named: "Stored file",
+    fix: "fix",
+  }));
+  const first = remoteReadSelection(objects);
+  assertEquals(first.length, REMOTE_READ_LIMIT);
+  assertEquals(remoteReadSelection([...objects].reverse()), first);
+  assertEquals(remoteReadSelection(objects.slice(0, 10)).length, 10);
+  assertEquals(
+    remoteReadSelection([...objects.slice(0, 3), objects[0]]).length,
+    3,
+  );
 });
 
 Deno.test("a backup newer than the release fails the migrations check, naming the first unknown one", async () => {
