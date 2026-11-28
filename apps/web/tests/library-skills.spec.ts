@@ -502,6 +502,21 @@ for (
         }),
       ).toBeVisible();
       await still(page, "skill-guidance");
+      await page.keyboard.press("Escape");
+      await page.goto(skillPage(IDS.houseStyle));
+      const access = page.getByTestId("skill-access");
+      const sentence = access.getByRole("paragraph").first();
+      const button = access.getByRole("button", {
+        name: "What allowing a workflow means",
+      });
+      await expect(button).toBeVisible();
+      const [text, tip] = await Promise.all([
+        sentence.boundingBox(),
+        button.boundingBox(),
+      ]);
+      expect(tip!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1);
+      expect(Math.abs(tip!.y + tip!.height / 2 - (text!.y + 12)))
+        .toBeLessThan(10);
     });
 
     test("an organization skill: its description, what uses it in two groups, written here", async ({ page }) => {

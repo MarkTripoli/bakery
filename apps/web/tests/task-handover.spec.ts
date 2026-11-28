@@ -187,8 +187,14 @@ type World = {
   continues: { key: string; body: Record<string, unknown> }[];
   continuedBy: string | null;
   reply?: (route: Route) => Promise<void>;
+  waitingNow?: boolean;
+  manifestAfter?: Record<string, unknown>;
   reads: number;
   secondStep?: boolean;
+  given?: Record<string, unknown>;
+  givenFailures?: number;
+  givenMovesOn?: boolean;
+  givenReads?: number;
 };
 
 function world(over: Partial<World> = {}): World {
@@ -258,6 +264,48 @@ async function open(page: Page, w: World) {
           : null,
       }]),
     }));
+  await page.route("**/v1/runs?*", (r) => r.fulfill({ json: page_([run]) }));
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine*`,
+    (r) => r.fulfill({ json: page_([]) }),
+  );
+  await page.route(`**/v1/runs/${runId}/steps/*/given`, (r) => {
+    if ((w.givenFailures ?? 0) > 0) {
+      w.givenFailures! -= 1;
+      return problemReply(r, 500, "INTERNAL_ERROR");
+    }
+    const stepKey = new URL(r.request().url()).pathname.split("/").at(-2)!;
+    w.givenReads = (w.givenReads ?? 0) + 1;
+    if (w.givenMovesOn && w.givenReads > 1) {
+      return r.fulfill({
+        json: {
+          stepKey,
+          startedAt: "2026-01-01T00:09:00.000Z",
+          ranAnAgent: true,
+          facts: [],
+          factsOmitted: 0,
+          documents: [],
+          documentsHidden: 0,
+          documentsGone: 0,
+          documentsUnchecked: 0,
+        },
+      });
+    }
+    return r.fulfill({
+      json: {
+        stepKey,
+        startedAt: "2026-01-01T00:00:02.000Z",
+        ranAnAgent: false,
+        facts: [],
+        factsOmitted: 0,
+        documents: [],
+        documentsHidden: 0,
+        documentsGone: 0,
+        documentsUnchecked: 0,
+        ...(stepKey === "implement" ? w.given : {}),
+      },
+    });
+  });
   await page.route(`**/v1/runs/${runId}/controls`, (r) =>
     r.fulfill({
       json: {
@@ -294,6 +342,7 @@ async function open(page: Page, w: World) {
             continuedFreshReason: w.decision.freshReason,
             continuedByName: w.continuedBy,
             continuedAt: "2026-01-01T00:05:00.000Z",
+            continuedWaiting: w.waitingNow ?? null,
           }
           : w.decision),
       },
@@ -307,7 +356,14 @@ async function open(page: Page, w: World) {
         body: r.request().postDataJSON() as Record<string, unknown>,
       });
       if (w.reply) return await w.reply(r);
+      if ((r.request().postDataJSON() as { mode?: string }).mode === "fresh") {
+        w.decision = {
+          decisionMode: "fresh_session",
+          freshReason: "fresh_requested",
+        };
+      }
       w.status = "continued";
+      if (w.manifestAfter) w.manifest = w.manifestAfter;
       await r.fulfill({
         status: 201,
         json: {
@@ -503,12 +559,27 @@ test.describe("hand over a running step to a new session", () => {
     await expect(card(page)).toContainText(
       "The session on build-box-01 stops and a new one carries on with this step.",
     );
-    await expect(page.getByTestId("handover-way")).toHaveAttribute(
-      "data-way",
-      "exact",
+    await expect(page.getByTestId("handover-way")).toHaveCount(0);
+    const choice = page.getByTestId("handover-choice");
+    await expect(
+      choice.getByRole("radiogroup", {
+        name: "How should the new session start?",
+      }),
+    ).toBeVisible();
+    await expect(
+      choice.getByRole("radio", { name: "Pick up exactly where it stopped" }),
+    ).toBeChecked();
+    await expect(
+      choice.getByRole("radio", { name: "Start fresh from a summary" }),
+    ).not.toBeChecked();
+    await expect(choice).toContainText(
+      "Keeps the conversation with the agent up to the point saved",
     );
-    await expect(page.getByTestId("handover-way")).toContainText(
-      "It will try to pick up exactly where it stopped",
+    await expect(choice).toContainText(
+      "Starts a new conversation that gets only what is listed below. Choose this when the work went off track.",
+    );
+    await expect(page.getByTestId("handover-exact-caption")).toContainText(
+      "If Bakery cannot prove that is still safe when the new session starts",
     );
     const given = page.getByTestId("handover-given");
     await expect(given).toContainText(
@@ -535,16 +606,25 @@ test.describe("hand over a running step to a new session", () => {
     await expect(
       given.getByRole("link", { name: "refund-plan.pdf, version 2" }),
     ).toHaveAttribute("href", `/files/versions/${DOC_PLAIN}`);
-    await expect(page.getByTestId("handover-documents-unchecked")).toHaveText(
+    await expect(page.getByTestId("documents-unchecked")).toHaveText(
       "2 could not be checked right now.",
     );
-    await expect(page.getByTestId("handover-documents-gone")).toHaveText(
+    await expect(page.getByTestId("documents-gone")).toHaveText(
       "1 is no longer available.",
     );
-    await expect(page.getByTestId("handover-documents-hidden")).toHaveText(
+    await expect(page.getByTestId("documents-hidden")).toHaveText(
       "1 more that you do not have access to.",
     );
     expect(w.continues).toHaveLength(0);
+    if (test.info().project.name === "mobile") {
+      const confirmBox = await page.getByTestId("handover-confirm")
+        .boundingBox();
+      const keepBox = await page.getByTestId("handover-keep").boundingBox();
+      expect(confirmBox!.y + confirmBox!.height).toBeLessThanOrEqual(
+        keepBox!.y,
+      );
+      expect(Math.round(confirmBox!.width)).toEqual(Math.round(keepBox!.width));
+    }
     await still(page, "handover-exact");
     const axe = await new AxeBuilder({ page }).include(
       '[data-testid="handover"]',
@@ -554,12 +634,123 @@ test.describe("hand over a running step to a new session", () => {
     await page.getByTestId("handover-confirm").click();
     await expect(card(page)).toHaveCount(0);
     expect(w.continues).toHaveLength(1);
-    expect(w.continues[0]!.body).toEqual({ runVersion: RUN_VERSION });
+    expect(w.continues[0]!.body).toEqual({
+      runVersion: RUN_VERSION,
+      mode: "exact",
+    });
     expect(w.continues[0]!.key).toBeTruthy();
     await expect(page.getByText(
       "Ana Silva handed this step to a new session. It picked up exactly where it stopped.",
     )).toBeVisible();
     await still(page, "timeline-exact", false);
+  });
+
+  test("choosing a fresh start hides the safety caption, sends mode fresh, and the timeline says it was chosen", async ({ page }) => {
+    const w = world();
+    await open(page, w);
+    await button(page).click();
+    const choice = page.getByTestId("handover-choice");
+    await choice.getByRole("radio", { name: "Start fresh from a summary" })
+      .check();
+    await expect(page.getByTestId("handover-exact-caption")).toHaveCount(0);
+    await still(page, "handover-choice-fresh");
+    const axe = await new AxeBuilder({ page }).include(
+      '[data-testid="handover"]',
+    ).analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+    await page.getByTestId("handover-confirm").click();
+    await expect(card(page)).toHaveCount(0);
+    expect(w.continues).toHaveLength(1);
+    expect(w.continues[0]!.body).toEqual({
+      runVersion: RUN_VERSION,
+      mode: "fresh",
+    });
+    await expect(page.getByText(
+      "Ana Silva handed this step to a new session and chose to start fresh from a summary.",
+    )).toBeVisible();
+    await still(page, "timeline-fresh-chosen", false);
+  });
+
+  test("a fresh start chosen while outside actions are unconfirmed shows the waiting line, then the chosen line, never both", async ({ page }) => {
+    const w = world({
+      manifestAfter: storedManifest({
+        pendingEffects: [{ effectId: uuid(1), state: "uncertain" }],
+      }),
+      waitingNow: true,
+    });
+    await open(page, w);
+    await button(page).click();
+    await page.getByTestId("handover-choice").getByRole("radio", {
+      name: "Start fresh from a summary",
+    }).check();
+    await page.getByTestId("handover-confirm").click();
+    await expect(card(page)).toHaveCount(0);
+    expect(w.continues[0]!.body).toEqual({
+      runVersion: RUN_VERSION,
+      mode: "fresh",
+    });
+    const waiting = page.getByText(
+      "Handed over. The old session has stopped. The new one starts when Bakery knows whether 1 outside action happened.",
+    );
+    const chosen = page.getByText(
+      "Ana Silva handed this step to a new session and chose to start fresh from a summary.",
+    );
+    await expect(waiting).toBeVisible();
+    await expect(chosen).toHaveCount(0);
+    w.waitingNow = false;
+    await page.reload();
+    await expect(chosen).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+  });
+
+  test("a changed choice gets a new key, and a retry of the same choice reuses its key", async ({ page }) => {
+    let attempts = 0;
+    const w = world({
+      reply: async (route) => {
+        attempts += 1;
+        await route.abort();
+      },
+    });
+    await open(page, w);
+    await button(page).click();
+    await page.getByTestId("handover-confirm").click();
+    await expect.poll(() => w.continues.length).toBe(1);
+    await expect(page.getByTestId("handover-problem")).toBeVisible();
+    await page.getByTestId("handover-confirm").click();
+    await expect.poll(() => w.continues.length).toBe(2);
+    expect(w.continues[1]!.key).toBe(w.continues[0]!.key);
+    expect(w.continues[1]!.body).toEqual({
+      runVersion: RUN_VERSION,
+      mode: "exact",
+    });
+    await page.getByTestId("handover-choice").getByRole("radio", {
+      name: "Start fresh from a summary",
+    }).check();
+    await page.getByTestId("handover-confirm").click();
+    await expect.poll(() => w.continues.length).toBe(3);
+    expect(w.continues[2]!.key).not.toBe(w.continues[0]!.key);
+    expect(w.continues[2]!.body).toEqual({
+      runVersion: RUN_VERSION,
+      mode: "fresh",
+    });
+    expect(attempts).toBe(3);
+  });
+
+  test("closing the card and opening it again starts on exact again", async ({ page }) => {
+    const w = world();
+    await open(page, w);
+    await button(page).click();
+    await page.getByTestId("handover-choice").getByRole("radio", {
+      name: "Start fresh from a summary",
+    }).check();
+    await page.getByTestId("handover-keep").click();
+    await expect(card(page)).toHaveCount(0);
+    await button(page).click();
+    await expect(
+      page.getByTestId("handover-choice").getByRole("radio", {
+        name: "Pick up exactly where it stopped",
+      }),
+    ).toBeChecked();
   });
 
   test("a fresh start says why before the click, and again on the timeline after it", async ({ page }) => {
@@ -761,7 +952,7 @@ test.describe("hand over a running step to a new session", () => {
     await expect(page.getByTestId("handover-keep")).toBeEnabled();
     await still(page, "read-failed");
     await page.getByTestId("handover-retry").click();
-    await expect(page.getByTestId("handover-way")).toBeVisible();
+    await expect(page.getByTestId("handover-choice")).toBeVisible();
     await expect(page.locator("#handover-heading")).toBeFocused();
   });
 
@@ -840,7 +1031,7 @@ test.describe("hand over a running step to a new session", () => {
     await expect(page.getByText("Reading the saved point")).toBeVisible();
     await expect(page.getByTestId("handover-read-failed")).toHaveCount(0);
     release();
-    await expect(page.getByTestId("handover-way")).toBeVisible();
+    await expect(page.getByTestId("handover-choice")).toBeVisible();
   });
 
   test("a dropped connection says so after the automatic retry", async ({ page }) => {
@@ -870,7 +1061,7 @@ test.describe("hand over a running step to a new session", () => {
     await expect(card(page).getByRole("progressbar")).toHaveCount(0);
     await still(page, "read-offline");
     await context.setOffline(false);
-    await expect(page.getByTestId("handover-way")).toBeVisible();
+    await expect(page.getByTestId("handover-choice")).toBeVisible();
   });
 
   test("back online, the card does not take focus from where the person is", async ({ page, context }) => {
@@ -883,7 +1074,7 @@ test.describe("hand over a running step to a new session", () => {
     const composer = page.getByPlaceholder("Message this task…");
     await composer.focus();
     await context.setOffline(false);
-    await expect(page.getByTestId("handover-way")).toBeVisible();
+    await expect(page.getByTestId("handover-choice")).toBeVisible();
     await expect(composer).toBeFocused();
   });
 
@@ -984,5 +1175,128 @@ test.describe("hand over a running step to a new session", () => {
       await expect.poll(() => w.continues.length).toBe(2);
       expect(w.continues[1]!.key).toBe(w.continues[0]!.key);
     });
+  });
+});
+
+const fact = (n: number, state = "given") => ({
+  memoryId: uuid(300 + n),
+  wording: `Refunds over ${n}00 euros need a second approval.`,
+  recordedAt: "2025-12-01T10:00:00.000Z",
+  state,
+});
+
+const givenAll = {
+  ranAnAgent: true,
+  documents: [{
+    artifactVersionId: DOC_OPEN,
+    state: "available",
+    name: "refund-rules.md",
+    kind: "plan",
+    version: 3,
+    sizeBytes: 2048,
+  }],
+  documentsHidden: 1,
+  facts: [
+    fact(1, "corrected_since"),
+    fact(2, "stopped_since"),
+    fact(3),
+    fact(4),
+    fact(5),
+    fact(6),
+  ],
+  factsOmitted: 2,
+};
+
+const givenButton = (page: Page) =>
+  page.getByRole("button", { name: "What it was given: Implement" });
+const givenPanel = (page: Page) =>
+  page.getByRole("dialog", { name: "Given to the agent · Implement" });
+
+test.describe("what a step was given", () => {
+  test("lists the documents and facts the step started with, and Escape returns to the row", async ({ page }) => {
+    await open(page, world({ stepHasManifest: false, given: givenAll }));
+    await givenButton(page).click();
+    const panel = givenPanel(page);
+    await expect(panel).toContainText("As given when this step started,");
+    await expect(panel).toContainText("Documents · 2");
+    await expect(
+      panel.getByRole("link", { name: "refund-rules.md, version 3" }),
+    ).toHaveAttribute("href", `/files/versions/${DOC_OPEN}`);
+    await expect(panel).toContainText("Plan · 2 kB");
+    await expect(panel.getByTestId("documents-hidden")).toHaveText(
+      "1 more that you do not have access to.",
+    );
+    await expect(panel).toContainText("Remembered facts · 6");
+    await expect(panel).toContainText("corrected since");
+    await expect(panel).toContainText("no longer used");
+    await expect(panel.getByRole("link", { name: "See the fact" }))
+      .toHaveAttribute("href", new RegExp(`fact=${uuid(301)}`));
+    await expect(panel).not.toContainText("Refunds over 600 euros");
+    await expect(panel.getByTestId("given-omitted")).toHaveText(
+      "2 more facts were left out to fit the agent's limit. The agent did not see them.",
+    );
+    await still(page, "step-given", false);
+    expect(
+      (await new AxeBuilder({ page }).include('[data-testid="step-given"]')
+        .analyze()).violations,
+    ).toEqual([]);
+    await panel.getByRole("button", { name: "Show all 6" }).click();
+    await expect(panel).toContainText("Refunds over 600 euros");
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+    await expect(givenButton(page)).toBeFocused();
+  });
+
+  test("a newer pass arriving does not take away what this pass was given", async ({ page }) => {
+    const w = world({
+      stepHasManifest: false,
+      given: givenAll,
+      givenMovesOn: true,
+    });
+    await open(page, w);
+    await givenButton(page).click();
+    await expect.poll(() => w.givenReads).toBeGreaterThan(1);
+    await expect(givenPanel(page)).toContainText("Documents · 2");
+    await page.keyboard.press("Escape");
+    await expect(givenButton(page)).toBeFocused();
+  });
+
+  test("a step that ran no agent, or an earlier pass, offers nothing", async ({ page }) => {
+    await open(
+      page,
+      world({
+        stepHasManifest: false,
+        given: { ranAnAgent: true, startedAt: "2026-01-01T00:09:00.000Z" },
+      }),
+    );
+    await expect(page.getByText("Running").first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(givenButton(page)).toHaveCount(0);
+  });
+
+  test("a step given nothing more says so", async ({ page }) => {
+    await open(
+      page,
+      world({ stepHasManifest: false, given: { ranAnAgent: true } }),
+    );
+    await givenButton(page).click();
+    await expect(givenPanel(page)).toContainText(
+      "Nothing besides the step's own instructions.",
+    );
+  });
+
+  test("a failed read says so and Try again reads it again", async ({ page }) => {
+    await open(
+      page,
+      world({ stepHasManifest: false, given: givenAll, givenFailures: 2 }),
+    );
+    await givenButton(page).click();
+    const panel = givenPanel(page);
+    await expect(panel).toContainText(
+      "Bakery could not read what this step was given.",
+    );
+    await still(page, "step-given-failed", false);
+    await panel.getByRole("button", { name: "Try again" }).click();
+    await expect(panel).toContainText("Documents · 2");
   });
 });

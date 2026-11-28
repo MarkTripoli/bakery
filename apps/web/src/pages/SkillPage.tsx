@@ -81,7 +81,7 @@ function Explained(
   },
 ) {
   return (
-    <UI.Inline gap="compact">
+    <UI.Inline data-line="help" gap="compact">
       <UI.Text variant="muted">{text}</UI.Text>
       <UI.HelpTip label={label}>{help}</UI.HelpTip>
     </UI.Inline>
