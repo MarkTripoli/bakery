@@ -152,9 +152,9 @@ Deno.test("a cancel reaches every live lane and the engine does not run the plan
       slots: 3,
       plan: plan([
         fan([
-          lane("lane_a", [laneImplement("a1"), implement("a2")]),
+          lane("lane_a", [laneImplement("a1"), laneImplement("a2")]),
           lane("lane_b", [laneImplement("b1")]),
-          lane("lane_c", [implement("c1")]),
+          lane("lane_c", [laneImplement("c1")]),
         ]),
       ]),
     });
