@@ -10,7 +10,13 @@ import {
   maintenanceIsActive,
   MaintenanceState,
 } from "../../platform/maintenance.ts";
+import { WORKER_OFFLINE_AFTER_SECONDS } from "@bakery/persistence";
 import { recordAuthAudit } from "../auth/application/audit.ts";
+import {
+  CANCELABLE_PHASES,
+  TERMINAL_PHASES,
+} from "../execution/maintenance.ts";
+import { PLUGIN_AUTHORING_STALE_AFTER_MS } from "../workflows/plugin-authoring/runner.ts";
 import { BackupRunStatus } from "./state.ts";
 
 /**
@@ -85,7 +91,6 @@ export async function audit(
   );
 }
 
-/** What the drain check can see: live attempts and open transactions. */
 export async function observeDrain(
   transaction: PgTransactionClient,
   enteredAt: Date,
@@ -105,9 +110,30 @@ export async function observeDrain(
         and xact_start < $1`,
     [enteredAt],
   );
+  const pluginRuns = await transaction.query<{ live: number }>(
+    `select count(*)::integer as live from bakery.plugin_authoring_runs
+      where status = 'running'
+        and updated_at >= clock_timestamp()
+          - make_interval(secs => $1::double precision / 1000)`,
+    [PLUGIN_AUTHORING_STALE_AFTER_MS],
+  );
+  const machineOperations = await transaction.query<{ live: number }>(
+    `select count(*)::integer as live
+       from bakery.worker_maintenance_operations operation
+       join bakery.worker_hosts host
+         on host.organization_id = operation.organization_id
+        and host.id = operation.worker_host_id
+      where operation.phase <> all($1::text[])
+        and operation.expires_at > clock_timestamp()
+        and host.last_heartbeat_at >= clock_timestamp()
+          - make_interval(secs => $2::double precision)`,
+    [[...TERMINAL_PHASES, ...CANCELABLE_PHASES], WORKER_OFFLINE_AFTER_SECONDS],
+  );
   return {
     liveAttempts: attempts.rows[0]?.live ?? 0,
     openTransactions: open.rows[0]?.open ?? 0,
+    livePluginRuns: pluginRuns.rows[0]?.live ?? 0,
+    liveMachineOperations: machineOperations.rows[0]?.live ?? 0,
   };
 }
 
@@ -216,7 +242,12 @@ export async function maintainRun(
   }
   const held = row!;
 
-  let observation: DrainObservation = { liveAttempts: 0, openTransactions: 0 };
+  let observation: DrainObservation = {
+    liveAttempts: 0,
+    openTransactions: 0,
+    livePluginRuns: 0,
+    liveMachineOperations: 0,
+  };
   let state: string = held.state;
   let retryAfterSeconds = 0;
   if (held.state === MaintenanceState.Draining) {
@@ -242,6 +273,8 @@ export async function maintainRun(
     leaseExpiresAt: held.leaseExpiresAt.toISOString(),
     liveAttempts: observation.liveAttempts,
     openTransactions: observation.openTransactions,
+    livePluginRuns: observation.livePluginRuns,
+    liveMachineOperations: observation.liveMachineOperations,
     retryAfterSeconds,
   });
 }

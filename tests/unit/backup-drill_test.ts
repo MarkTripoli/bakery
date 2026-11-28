@@ -134,6 +134,8 @@ Deno.test("no key file, or the wrong one, fails the key check and nothing is res
     const wrong = await f.run({ keyFile: other });
     assertEquals(wrong.checksFailed, ["key"]);
     assertEquals(wrong.checksPassed, ["manifest", "checksums"]);
+    assert(missing.detail!.includes("run the drill again"));
+    assert(wrong.detail!.includes("key id in the backup's manifest"));
     assertEquals(
       f.calls.filter((call) => call.startsWith("docker run")).length,
       0,
@@ -211,6 +213,17 @@ Deno.test("a skill file the database refers to but the set lacks fails the refer
     const result = await f.run({ script: { "skip-skill-file": ok() } });
     assertEquals(result.checksFailed, ["references"]);
     assertEquals(result.failureCode, "references_missing");
+  });
+});
+
+Deno.test("a stored file the database refers to that the set lacks, or holds with other bytes, fails the references check", async () => {
+  await withFixture({}, async (f) => {
+    const missing = await f.run({ script: { "skip-blob": ok() } });
+    assertEquals(missing.checksFailed, ["references"]);
+    assertEquals(missing.failureCode, "references_missing");
+    assert(missing.detail!.includes("stored file"));
+    const changed = await f.run({ script: { "corrupt-blob": ok() } });
+    assertEquals(changed.checksFailed, ["references"]);
   });
 });
 
