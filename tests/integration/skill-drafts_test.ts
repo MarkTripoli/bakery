@@ -34,6 +34,10 @@ type Check = {
 const encoder = new TextEncoder();
 const b64 = (text: string) =>
   btoa(String.fromCharCode(...encoder.encode(text)));
+const withFrontMatter = (
+  body: string,
+  description = "A skill the tests use.",
+) => `---\nname: test-skill\ndescription: ${description}\n---\n${body}`;
 
 async function sha256(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest(
@@ -148,7 +152,9 @@ Deno.test("a skill's draft starts from its active version, is edited and checked
       f.ownerCookie,
       `/v1/skills/${skill.id}/versions`,
       await upload({
-        "SKILL.md": "# Guide\n\nRead [the reference](references/guide.md).\n",
+        "SKILL.md": withFrontMatter(
+          "# Guide\n\nRead [the reference](references/guide.md).\n",
+        ),
         "references/guide.md": "The reference.\n",
       }),
       "publish-guide-v1",
@@ -188,8 +194,9 @@ Deno.test("a skill's draft starts from its active version, is edited and checked
     ]);
 
     // Saving a file needs the draft's version; a stale one is "someone else changed it".
-    const edited =
-      "# Guide\n\nRead [the reference](references/guide.md)\nand [the missing one](references/missing.md).\n";
+    const edited = withFrontMatter(
+      "# Guide\n\nRead [the reference](references/guide.md)\nand [the missing one](references/missing.md).\n",
+    );
     const save = (
       cookieApi: ReturnType<typeof api>,
       version: number,
@@ -227,7 +234,7 @@ Deno.test("a skill's draft starts from its active version, is edited and checked
     assertEquals(
       flagged.problems.map(({ file, line, code }) => ({ file, line, code })),
       [
-        { file: "SKILL.md", line: 4, code: "referenced_file_missing" },
+        { file: "SKILL.md", line: 8, code: "referenced_file_missing" },
       ],
     );
     assertEquals(
@@ -630,7 +637,9 @@ Deno.test("a draft publishes as the next version once; a stale or flawed draft p
       f.ownerCookie,
       `/v1/skills/${skill.id}/versions`,
       await upload({
-        "SKILL.md": "# Publisher\n\nRead [the notes](notes.md).\n",
+        "SKILL.md": withFrontMatter(
+          "# Publisher\n\nRead [the notes](notes.md).\n",
+        ),
         "notes.md": "The notes.\n",
       }),
       "publisher-v1",
@@ -668,7 +677,9 @@ Deno.test("a draft publishes as the next version once; a stale or flawed draft p
       return await saved.json() as Draft;
     };
     const flawed = await save(
-      "# Publisher 2\n\nRead [the notes](notes.md) and [gone](gone.md).\n",
+      withFrontMatter(
+        "# Publisher 2\n\nRead [the notes](notes.md) and [gone](gone.md).\n",
+      ),
       opened.version,
     );
     const refused = await owner.call("POST", publishPath, {
@@ -684,7 +695,7 @@ Deno.test("a draft publishes as the next version once; a stale or flawed draft p
 
     // The corrected draft publishes as revision 2, and the draft is gone.
     const fixed = await save(
-      "# Publisher 2\n\nRead [the notes](notes.md).\n",
+      withFrontMatter("# Publisher 2\n\nRead [the notes](notes.md).\n"),
       flawed.version,
     );
     const key = "publisher-v2";
@@ -744,7 +755,7 @@ Deno.test("an administrator publishes an organization skill's draft with no gran
     const first = await f.post(
       f.ownerCookie,
       `/v1/skills/${skill.id}/versions`,
-      await upload({ "SKILL.md": "# Shared\n\nFirst.\n" }),
+      await upload({ "SKILL.md": withFrontMatter("# Shared\n\nFirst.\n") }),
       "shared-v1",
     );
     assertEquals(first.status, 201, await first.clone().text());
@@ -757,7 +768,9 @@ Deno.test("an administrator publishes an organization skill's draft with no gran
       body: {
         path: "SKILL.md",
         mediaType: "text/markdown",
-        contentBase64: b64("# Shared\n\nBy the administrator.\n"),
+        contentBase64: b64(
+          withFrontMatter("# Shared\n\nBy the administrator.\n"),
+        ),
       },
     });
     assertEquals(saved.status, 200, await saved.clone().text());
@@ -768,6 +781,110 @@ Deno.test("an administrator publishes an organization skill's draft with no gran
     assertEquals(published.status, 201, await published.clone().text());
     assertEquals((await published.json() as { revision: number }).revision, 2);
     assertEquals((await admin.call("GET", draftPath)).status, 404);
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+async function openNewSkillDraft(f: Fx, slug: string) {
+  const owner = api(f, f.ownerCookie);
+  const created = await f.post(f.ownerCookie, "/v1/skills", {
+    slug,
+    name: slug,
+  }, `skill-${slug}`);
+  assertEquals(created.status, 201, await created.clone().text());
+  const skill = await created.json() as { id: string };
+  const draftPath = `/v1/skills/${skill.id}/draft`;
+  const opened = await owner.call("POST", draftPath);
+  assertEquals(opened.status, 200, await opened.clone().text());
+  const draft = await opened.json() as Draft;
+  const licensed = await owner.call("PATCH", draftPath, {
+    version: draft.version,
+    body: { license: "MIT" },
+  });
+  assertEquals(licensed.status, 200, await licensed.clone().text());
+  const save = async (content: string, version: number) => {
+    const saved = await owner.call("POST", `${draftPath}/files`, {
+      version,
+      body: {
+        path: "SKILL.md",
+        mediaType: "text/markdown",
+        contentBase64: b64(content),
+      },
+    });
+    assertEquals(saved.status, 200, await saved.clone().text());
+    return await saved.json() as Draft;
+  };
+  const check = async () => {
+    const checked = await owner.call("POST", `${draftPath}/check`);
+    assertEquals(checked.status, 200, await checked.clone().text());
+    return await checked.json() as Check;
+  };
+  return {
+    owner,
+    skillId: skill.id,
+    draftPath,
+    save,
+    check,
+    version: (await licensed.json() as Draft).version,
+  };
+}
+
+Deno.test("a SKILL.md with no front matter is a problem on line 1 and the draft publishes nothing", async () => {
+  const root = await Deno.makeTempDir({
+    prefix: "bakery-1145-no-front-matter-",
+  });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const d = await openNewSkillDraft(f, "bare");
+    const saved = await d.save("# Bare\n\nNo front matter here.\n", d.version);
+    const check = await d.check();
+    assertEquals(check.ok, false);
+    const missing = check.problems.filter((problem) =>
+      problem.code === "front_matter_missing"
+    );
+    assertEquals(
+      missing.map(({ file, line }) => ({ file, line })),
+      [{ file: "SKILL.md", line: 1 }],
+    );
+    assertEquals(
+      missing[0].message,
+      "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
+    );
+    const versions = () =>
+      f.fixture.pgDatabase.query<{ n: number }>(
+        "select count(*)::int as n from bakery.skill_versions where skill_id = $1",
+        [d.skillId],
+      ).then((result) => result.rows[0].n);
+    const before = await versions();
+    const refused = await d.owner.call("POST", `${d.draftPath}/publish`, {
+      version: saved.version,
+    });
+    assertEquals(refused.status, 422, await refused.clone().text());
+    assert((await refused.text()).includes("front_matter_missing"));
+    assertEquals(await versions(), before);
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("a SKILL.md whose front matter has no description is a problem the check reports", async () => {
+  const root = await Deno.makeTempDir({
+    prefix: "bakery-1145-no-description-",
+  });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const d = await openNewSkillDraft(f, "undescribed");
+    await d.save("---\nname: undescribed\n---\n# Undescribed\n", d.version);
+    const check = await d.check();
+    assertEquals(check.ok, false);
+    assertEquals(
+      check.problems.filter((problem) => problem.code === "description_missing")
+        .map(({ file }) => file),
+      ["SKILL.md"],
+    );
   } finally {
     await f.close();
     await Deno.remove(root, { recursive: true });
