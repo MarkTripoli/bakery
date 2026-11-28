@@ -1,4 +1,7 @@
-import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
+import {
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { jobAssignmentPayloadSchema } from "@bakery/contracts/contracts";
@@ -423,6 +426,9 @@ export function createClaimsRepository(
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
       ) => enrolled.includes(capability));
+      const advertisedHarnesses = requestedCapabilities.filter(
+        isHarnessCapability,
+      );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
       await transaction.query(
@@ -538,6 +544,12 @@ export function createClaimsRepository(
            end
          ) <@ $2::jsonb
          and (requirements->>'platform' is null or requirements->>'platform' = $4::text)
+         and (
+           cardinality($5::text[]) = 0
+           or jsonb_typeof(agent_config) is distinct from 'object'
+           or agent_config->>'harness' is null
+           or ('harness:' || (agent_config->>'harness')) = any($5::text[])
+         )
        order by priority desc, available_at asc, id asc
        for update skip locked`,
         [
@@ -547,6 +559,7 @@ export function createClaimsRepository(
           JSON.stringify(hostSatisfiedCapabilities(authenticatedCapabilities)),
           supportedActions,
           identity.host.os,
+          advertisedHarnesses,
         ],
       );
       // Bound durable writes and retained locks without starving valid work

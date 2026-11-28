@@ -22,29 +22,38 @@ export function useCheckedWhen() {
     }).format(iso === null ? new Date() : new Date(iso));
 }
 
+export function updateFailureKind(
+  code: string | null,
+  revision: string,
+  archive: boolean,
+) {
+  const kind = importFailureKind(code, "", revision, archive);
+  if (kind === "invalidArchiveAtTop") return "invalidArchiveUpdate";
+  return kind === "invalidAtTop" ? "invalidUpdate" : kind;
+}
+
 export function useSourceProblemSentence() {
   const { translate } = useI18n();
-  return (check: SkillSourceCheck, address: string) => {
-    const kind = importFailureKind(check.problem, "", check.requestedRevision);
-    const host = URL.canParse(address) ? new URL(address).host : address;
-    return translate(
-      `library.skills.add.failure.${
-        kind === "invalidAtTop" ? "invalid" : kind
-      }`,
-      {
-        address,
-        host,
-        folder: address,
-        revision: shortRevision(check.requestedRevision),
-      },
+  return (check: SkillSourceCheck, address: string, archive: boolean) => {
+    const kind = updateFailureKind(
+      check.problem,
+      check.requestedRevision,
+      archive,
     );
+    const host = URL.canParse(address) ? new URL(address).host : address;
+    return translate(`library.skills.add.failure.${kind}`, {
+      address,
+      host,
+      revision: shortRevision(check.requestedRevision),
+    });
   };
 }
 
 export function SkillSourceCheckControl(
-  { skill, address }: {
+  { skill, address, archive }: {
     readonly skill: SkillResponse & { readonly activeVersionId: string };
     readonly address: string;
+    readonly archive: boolean;
   },
 ) {
   const api = useBakeryApi();
@@ -109,7 +118,7 @@ export function SkillSourceCheckControl(
     return (
       <UI.Stack gap="compact">
         <UI.InlineNotice role="status" tone="warning">
-          {problemSentence(result, address)}{" "}
+          {problemSentence(result, address, archive)}{" "}
           {translate("library.skills.update.stillWorks")}
         </UI.InlineNotice>
         {checkButton(translate("library.skills.update.checkAgain"))}

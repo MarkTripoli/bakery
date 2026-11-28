@@ -1,4 +1,5 @@
 import type { ArtifactRef } from "./client.ts";
+import { createHash } from "node:crypto";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -162,11 +163,35 @@ export function harnessFault(
   };
 }
 
-/**
- * A single fixed worktree cannot safely service overlapping coding runs.
- * Adapters use this latch around their full bounded execution.
- */
-export function createHarnessBusyLatch(): {
+type HarnessBusyLatch = {
+  readonly isBusy: () => boolean;
+  readonly acquire: () => boolean;
+  readonly release: () => void;
+  readonly track: (pass: Promise<unknown>) => void;
+  readonly settled: () => Promise<void>;
+};
+
+const checkoutBusyLatches = new Map<string, HarnessBusyLatch>();
+
+export function harnessCheckoutKey(repository: string): string {
+  try {
+    return Deno.realPathSync(repository);
+  } catch {
+    return repository;
+  }
+}
+
+export function createHarnessBusyLatch(repository?: string): HarnessBusyLatch {
+  if (repository === undefined) return newHarnessBusyLatch();
+  const key = harnessCheckoutKey(repository);
+  const shared = checkoutBusyLatches.get(key);
+  if (shared) return shared;
+  const latch = newHarnessBusyLatch();
+  checkoutBusyLatches.set(key, latch);
+  return latch;
+}
+
+function newHarnessBusyLatch(): {
   readonly isBusy: () => boolean;
   readonly acquire: () => boolean;
   readonly release: () => void;
@@ -177,8 +202,6 @@ export function createHarnessBusyLatch(): {
   let pass: Promise<unknown> | undefined;
   return {
     isBusy: () => busy,
-    // A readiness or recovery pass registers its promise so an execute that
-    // lands inside it can wait for the pass instead of failing as busy.
     track: (next) => {
       const tracked: Promise<unknown> = next.then(
         () => undefined,
@@ -701,7 +724,6 @@ export const HARNESS_WORKTREE_DIRTY_REASON =
 export const HARNESS_WORKTREE_UNREADABLE_REASON =
   "HARNESS_WORKTREE_UNREADABLE: git could not read the harness repository state.";
 
-const HARNESS_RESTORE_MARKER_FILE = "harness-restore.json";
 const HARNESS_BASE_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const HARNESS_STATUS_ARGS = [
   "status",
@@ -734,18 +756,23 @@ export function harnessWorktreeGuard(
     : undefined;
 }
 
-/** Path of the durable restore marker inside the worker state root. */
-export function harnessRestoreMarkerPath(stateDir: string): string {
-  return `${stateDir}/${HARNESS_RESTORE_MARKER_FILE}`;
+export function harnessRestoreMarkerPath(
+  stateDir: string,
+  repository: string,
+): string {
+  const checkout = createHash("sha256").update(harnessCheckoutKey(repository))
+    .digest("hex").slice(0, 32);
+  return `${stateDir}/harness-restore-${checkout}.json`;
 }
 
 async function readHarnessRestoreMarker(
   stateDir: string,
+  repository: string,
 ): Promise<{ worktree: string; baseSha: string } | null> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(
-      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir)),
+      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir, repository)),
     );
   } catch {
     return null;
@@ -759,8 +786,13 @@ async function readHarnessRestoreMarker(
   return { worktree, baseSha };
 }
 
-async function clearHarnessRestoreMarker(stateDir: string): Promise<void> {
-  await Deno.remove(harnessRestoreMarkerPath(stateDir)).catch(() => undefined);
+async function clearHarnessRestoreMarker(
+  stateDir: string,
+  repository: string,
+): Promise<void> {
+  await Deno.remove(harnessRestoreMarkerPath(stateDir, repository)).catch(() =>
+    undefined
+  );
 }
 
 /**
@@ -776,7 +808,7 @@ export async function recordHarnessRestoreTarget(
   stateDir?: string,
 ): Promise<void> {
   if (stateDir) {
-    const path = harnessRestoreMarkerPath(stateDir);
+    const path = harnessRestoreMarkerPath(stateDir, worktree);
     const temporary = `${path}.${crypto.randomUUID()}.tmp`;
     try {
       await Deno.writeTextFile(
@@ -830,7 +862,10 @@ function logHarnessWorktreeState(
 export async function recoverHarnessWorktree(
   guard: HarnessWorktreeGuard,
 ): Promise<HarnessWorktreeState> {
-  const marker = await readHarnessRestoreMarker(guard.stateDir);
+  const marker = await readHarnessRestoreMarker(
+    guard.stateDir,
+    guard.repository,
+  );
   const usable = marker !== null && marker.worktree === guard.repository;
   if (usable) await restoreHarnessWorktree(marker);
   const clean = await harnessWorktreeIsClean(guard.repository);
@@ -840,7 +875,9 @@ export async function recoverHarnessWorktree(
   } else if (!clean) {
     state = "dirty";
   } else {
-    if (usable) await clearHarnessRestoreMarker(guard.stateDir);
+    if (usable) {
+      await clearHarnessRestoreMarker(guard.stateDir, guard.repository);
+    }
     state = usable ? "restored" : "clean";
   }
   logHarnessWorktreeState(guard.repository, state);
@@ -945,12 +982,10 @@ async function restoreAndClearMarker(
   stateDir: string | undefined,
 ): Promise<void> {
   await restoreHarnessWorktree(target);
-  // Keep the marker while the clone is still dirty so startup and readiness
-  // retry the restore.
   if (
     stateDir && target.worktree && await harnessWorktreeIsClean(target.worktree)
   ) {
-    await clearHarnessRestoreMarker(stateDir);
+    await clearHarnessRestoreMarker(stateDir, target.worktree);
   }
 }
 
@@ -977,7 +1012,7 @@ export async function withHarnessRestore(
   if (outcome.status !== "completed") {
     await restoreAndClearMarker(target, stateDir);
   } else if (stateDir && target.worktree) {
-    await clearHarnessRestoreMarker(stateDir);
+    await clearHarnessRestoreMarker(stateDir, target.worktree);
   }
   return outcome;
 }

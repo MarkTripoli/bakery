@@ -672,7 +672,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           )
           : (
             <>
-              <UI.Heading level="subsection" rank={2}>
+              <UI.Heading level="subsection" rank={2} tone="danger">
                 <span
                   ref={(node) => {
                     problemsHeading.current = node as HTMLHeadingElement | null;
@@ -697,6 +697,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                       onSelect={() => openProblem(problem)}
                       role="listitem"
                       title={translate(words.key, words.values)}
+                      tone="danger"
                     />
                   );
                 })}

@@ -388,6 +388,51 @@ for (
       await expect(page.getByText("MIT")).toBeVisible();
     });
 
+    test("problems show in the danger tone with an error glyph", async ({ page }) => {
+      await skillEditorFixture(page, {
+        problems: [
+          {
+            file: "SKILL.md",
+            line: 1,
+            code: "front_matter_missing",
+            message:
+              "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
+          },
+          {
+            file: "SKILL.md",
+            line: 3,
+            code: "missing_file",
+            message:
+              'The instructions mention "examples/long.md", which is not in this skill. Add the file or remove the mention.',
+          },
+        ],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      const heading = page.getByRole("heading", {
+        name: "Fix 2 problems to publish",
+      });
+      await expect(heading).toHaveAttribute("data-tone", "danger");
+      await expect(heading.locator('[data-variant="error"]')).toHaveCount(1);
+      const rows = page.getByTestId("skill-editor-problems").locator(
+        '[data-ui-component="listRow"]',
+      );
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all()) {
+        await expect(row).toHaveAttribute("data-tone", "danger");
+        await expect(row.locator('[data-variant="error"]')).toHaveCount(1);
+      }
+      await still(page, "skill-editor-problems-danger");
+    });
+
+    test("a check with no problems says the draft can be published", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await expect(page.getByText("No problems found.")).toBeVisible();
+      await still(page, "skill-editor-no-problems");
+    });
+
     test("Publish checks first and, with problems, publishes nothing and moves focus to the list", async ({ page }) => {
       const { calls } = await skillEditorFixture(page, {
         problems: [
@@ -418,6 +463,16 @@ for (
       await expect(list).toContainText(
         "The whole skill: This skill is larger than the limit of 10 MB.",
       );
+      await expect(
+        page.getByRole("heading", { name: "Fix 2 problems to publish" }),
+      )
+        .toHaveAttribute("data-tone", "danger");
+      const rows = list.locator('[data-ui-component="listRow"]');
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all()) {
+        await expect(row).toHaveAttribute("data-tone", "danger");
+        await expect(row.locator('[data-variant="error"]')).toHaveCount(1);
+      }
       expect(calls.some((call) => call.path.endsWith("/publish"))).toBe(false);
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await openFile(page, "SKILL.md");

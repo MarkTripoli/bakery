@@ -44,6 +44,7 @@ const glyphs: readonly IconGlyphName[] = [
   "plus",
   "chevron-right",
   "close",
+  "error",
 ];
 
 const BaseContract: StoryObj = {

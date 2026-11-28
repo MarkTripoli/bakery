@@ -2113,7 +2113,7 @@ export function createClaudeHarnessExecutor(
     );
   }
   const inner = options.inner;
-  const harnessBusy = createHarnessBusyLatch();
+  const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
   return {
     supportedActions: [

@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
+import { IconGlyph } from "./IconGlyph.tsx";
 import "./atoms.css";
 
 type HeadingLevel =
@@ -26,10 +27,12 @@ export type HeadingProps =
      * unchanged.
      */
     inset?: "row";
+    tone?: "default" | "danger";
   };
 
 export function Heading(
-  { level = "section", rank, inset, ...props }: HeadingProps,
+  { children, level = "section", rank, inset, tone = "default", ...props }:
+    HeadingProps,
 ) {
   const Tag = rank !== undefined
     ? (`h${rank}` as "h1" | "h2" | "h3")
@@ -46,8 +49,12 @@ export function Heading(
       {...props}
       data-inset={inset}
       data-state="default"
+      data-tone={tone}
       data-ui-component="heading"
       data-variant={level}
-    />
+    >
+      {tone === "danger" ? <IconGlyph name="error" size="small" /> : null}
+      {children}
+    </Tag>
   );
 }
