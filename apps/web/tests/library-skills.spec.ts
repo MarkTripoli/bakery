@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -466,6 +467,37 @@ for (
       fail = false;
       await files.getByRole("button", { name: "Try again" }).click();
       await expect(files.getByText("Write plainly.")).toBeVisible();
+    });
+
+    test("the scope tip never leaves a blank where the organization's name goes", async ({ page }) => {
+      await skillsFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/organizations",
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                id: MOCK_ORGANIZATION_ID,
+                name: "",
+                slug: "fixture-org",
+                logo: null,
+                defaultLocale: null,
+                metadata: {},
+                createdAt: "2026-11-25T10:00:00.000Z",
+                updatedAt: "2026-11-25T10:00:00.000Z",
+                version: 1,
+                role: "developer",
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(skillPage(IDS.releaseNotes));
+      await page.getByRole("button", { name: "What Organization means" })
+        .click();
+      await expect(
+        page.getByText("Everyone in your organization can see and use it."),
+      ).toBeVisible();
     });
 
     test("a skill page explains its scope, versions and who may change it", async ({ page }) => {

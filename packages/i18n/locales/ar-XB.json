@@ -7976,5 +7976,6 @@
   "library.skill.copied": "⟪Copied. {name} starts at version 1.⟫",
   "library.skill.nameTaken": "⟪You already have a skill with this name here. Choose another.⟫",
   "library.skill.turnedOn": "⟪{name} is on again.⟫",
-  "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫"
+  "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫",
+  "library.skill.scope.yourOrganization": "⟪your organization⟫"
 }
