@@ -1007,12 +1007,15 @@ for (
       const dialog = page.getByRole("alertdialog");
       await expect(dialog.getByText("Turn off House style?")).toBeVisible();
       await expect(dialog).toContainText(
-        "Turning it off stops it everywhere until you turn it on again.",
+        "Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again.",
       );
       await expect(dialog).toContainText(
-        "1 workflow uses this skill. New runs of it will be refused at the steps that need it.",
+        "These use this skill. Their new runs will be refused where they need it.",
       );
-      await expect(dialog.getByRole("listitem")).toHaveText(["Weekly digest"]);
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Weekly digest"]);
+      await expect(dialog.getByRole("list", { name: "Agents" })).toHaveCount(0);
       await expect(dialog).not.toContainText("keep working");
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-dialog");
@@ -1033,17 +1036,48 @@ for (
       expect(writes(seen).at(-1)?.body).toMatchObject({ enabled: true });
     });
 
+    test("turning off a skill only an agent uses names the agent", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.releaseNotes}/used-by`,
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                kind: "agent",
+                definitionId: "00000000-0000-4000-8000-000000000621",
+                definitionName: "Writer",
+                versionId: "00000000-0000-4000-8000-000000000622",
+                revision: 1,
+                skillVersionIds: [versionId(IDS.releaseNotes, 1)],
+                createdAt: "2026-11-15T09:00:00.000Z",
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Writer"]);
+      await expect(dialog).not.toContainText("No agent or workflow uses it.");
+    });
+
     test("turning off an organization skill names every workflow that uses it", async ({ page }) => {
       await skillsFixture(page, { role: "admin" });
       await page.goto(skillPage(IDS.releaseNotes));
       await more(page).click();
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
-      await expect(dialog.getByRole("listitem")).toHaveText([
-        "Release",
-        "Nightly build",
-      ]);
-      await expect(dialog).toContainText("2 workflows use this skill.");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Reviewer"]);
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Release", "Nightly build"]);
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-organization");
     });
@@ -1054,7 +1088,7 @@ for (
       await more(page).click();
       await menuItem(page, "Turn off").click();
       await expect(page.getByRole("alertdialog")).toContainText(
-        "Bakery could not check which workflows use it.",
+        "Bakery could not check what uses it.",
       );
     });
 

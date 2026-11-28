@@ -566,7 +566,7 @@ export function useSkillActions(
           >
             <UI.Stack gap="compact">
               <UI.Text>{translate("library.skill.turnOff.body")}</UI.Text>
-              <StoppedWorkflows skill={skill} />
+              <StoppedUsers skill={skill} />
               {failureLine}
             </UI.Stack>
           </UI.AlertDialog>
@@ -580,7 +580,7 @@ export function useSkillActions(
   return { actions: bar, below, shareCopy };
 }
 
-function StoppedWorkflows({ skill }: { readonly skill: SkillResponse }) {
+function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate } = useI18n();
@@ -602,39 +602,43 @@ function StoppedWorkflows({ skill }: { readonly skill: SkillResponse }) {
   if (reads.some((read) => read.isPending)) {
     return <UI.Skeleton shape="row" />;
   }
+  const used = usedBy.data!.pages.flatMap((page) => page.items);
+  const named = (kind: "agent" | "workflow") =>
+    used.filter((item) => item.kind === kind).map((item) =>
+      [item.definitionId, item.definitionName] as const
+    );
+  const agents = new Map(named("agent"));
   const workflows = new Map([
-    ...usedBy.data!.pages.flatMap((page) => page.items)
-      .filter((item) => item.kind === "workflow")
-      .map((item) => [item.definitionId, item.definitionName] as const),
+    ...named("workflow"),
     ...(grants.data?.pages.flatMap((page) => page.items) ?? [])
       .map((grant) => [grant.workflowId, grant.workflowName] as const),
   ]);
   const more = reads.some((read) => read.hasNextPage);
-  if (workflows.size === 0 && !more) {
+  if (agents.size === 0 && workflows.size === 0 && !more) {
     return (
       <UI.Text variant="muted">
         {translate("library.skill.turnOff.none")}
       </UI.Text>
     );
   }
-  return (
-    <UI.Stack gap="tight">
-      <UI.Text>
-        {translate("library.skill.turnOff.workflows", {
-          count: workflows.size,
-        })}
-      </UI.Text>
-      <UI.Stack
-        gap="none"
-        role="list"
-        aria-label={translate("library.skill.usedBy.workflows")}
-      >
-        {[...workflows].map(([id, name]) => (
-          <div key={id} role="listitem">
-            <UI.Text variant="strong">{name}</UI.Text>
-          </div>
-        ))}
+  const group = (label: string, names: ReadonlyMap<string, string>) =>
+    names.size === 0 ? null : (
+      <UI.Stack gap="none">
+        <UI.Text variant="muted">{label}</UI.Text>
+        <UI.Stack gap="none" role="list" aria-label={label}>
+          {[...names].map(([id, name]) => (
+            <div key={id} role="listitem">
+              <UI.Text variant="strong">{name}</UI.Text>
+            </div>
+          ))}
+        </UI.Stack>
       </UI.Stack>
+    );
+  return (
+    <UI.Stack gap="compact">
+      <UI.Text>{translate("library.skill.turnOff.users")}</UI.Text>
+      {group(translate("library.skill.usedBy.agents"), agents)}
+      {group(translate("library.skill.usedBy.workflows"), workflows)}
       {more
         ? (
           <UI.Text variant="muted">

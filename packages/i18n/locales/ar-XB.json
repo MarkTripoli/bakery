@@ -7978,14 +7978,15 @@
   "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫",
   "library.skill.scope.yourOrganization": "⟪your organization⟫",
   "library.skill.turnOff.workflows": "⟪{count, plural, one {# workflow uses this skill. New runs of it will be refused at the steps that need it.} other {# workflows use this skill. New runs of them will be refused at the steps that need it.}}⟫",
-  "library.skill.turnOff.none": "⟪No workflow uses it.⟫",
-  "library.skill.turnOff.unknown": "⟪Bakery could not check which workflows use it.⟫",
-  "library.skill.turnOff.more": "⟪More workflows use it than are listed here.⟫",
   "library.skills.editor.problems.add": "⟪Add the file⟫",
   "library.skills.editor.problems.addNamed": "⟪Add the file {file}⟫",
-  "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep version {old}. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
   "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
   "library.skill.access.share": "⟪Share a copy with the organization…⟫",
-  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere until you turn it on again. Nothing is deleted.⟫",
-  "library.skill.failure.unpublished": "⟪Publish {name} first. A skill with no published version has nothing to copy.⟫"
+  "library.skill.failure.unpublished": "⟪Publish {name} first. A skill with no published version has nothing to copy.⟫",
+  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again. Nothing is deleted.⟫",
+  "library.skill.turnOff.users": "⟪These use this skill. Their new runs will be refused where they need it.⟫",
+  "library.skill.turnOff.none": "⟪No agent or workflow uses it.⟫",
+  "library.skill.turnOff.unknown": "⟪Bakery could not check what uses it.⟫",
+  "library.skill.turnOff.more": "⟪More use it than are listed here.⟫",
+  "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫"
 }

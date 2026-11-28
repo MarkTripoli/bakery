@@ -494,7 +494,7 @@ for (
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
       await expect(page.getByRole("alertdialog")).toContainText(
-        "Workflows that use this skill keep version 2. To give a workflow version 3, update its step; you will be asked to allow the new version.",
+        "Workflows that use this skill keep the version they have. To give a workflow version 3, update its step; you will be asked to allow the new version.",
       );
       await still(page, "skill-editor-publish-private");
     });

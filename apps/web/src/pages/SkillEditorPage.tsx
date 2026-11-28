@@ -71,9 +71,8 @@ function FailureLine(
 }
 
 function PinnedWorkflows(
-  { skill, keeps, next }: {
+  { skill, next }: {
     readonly skill: SkillResponse;
-    readonly keeps: number;
     readonly next: number;
   },
 ) {
@@ -88,7 +87,6 @@ function PinnedWorkflows(
     ? (
       <UI.Text>
         {translate("library.skills.editor.publish.pinned", {
-          old: keeps,
           number: next,
         })}
       </UI.Text>
@@ -996,15 +994,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
               number: nextRevision,
             })}
           </UI.Text>
-          {dialog === "publish" && skill.scope === "personal" &&
-              skill.activeRevision !== null
-            ? (
-              <PinnedWorkflows
-                skill={skill}
-                keeps={skill.activeRevision}
-                next={nextRevision}
-              />
-            )
+          {dialog === "publish" && skill.scope === "personal"
+            ? <PinnedWorkflows skill={skill} next={nextRevision} />
             : null}
         </UI.Stack>
       </UI.AlertDialog>
