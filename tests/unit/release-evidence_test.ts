@@ -1497,7 +1497,7 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
       JSON.stringify(manifest),
       root,
     ],
-    env: { PATH: `${bin}:${Deno.env.get("PATH") ?? ""}` },
+    env: { PATH: `${bin}:${Deno.env.get("PATH") ?? ""}`, SCRATCH_DIR: root },
     stdout: "piped",
     stderr: "null",
     signal: AbortSignal.timeout(60_000),
@@ -1510,11 +1510,11 @@ Deno.test("an unzip that ignores SIGTERM is still stopped when the listing break
   } finally {
     const pid = (await Deno.readTextFile(pidFile).catch(() => "")).trim();
     if (/^[0-9]+$/.test(pid)) {
-      await new Deno.Command("/usr/bin/kill", {
-        args: ["-9", pid],
-        stdout: "null",
-        stderr: "null",
-      }).output();
+      try {
+        Deno.kill(Number(pid), "SIGKILL");
+      } catch {
+        await Promise.resolve();
+      }
     }
     await Deno.remove(root, { recursive: true });
   }
