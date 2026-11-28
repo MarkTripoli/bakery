@@ -7977,7 +7977,6 @@
   "library.skill.turnedOn": "⟦{name} ïš ôñ àĝàïñ. ŧëšŧ⟧",
   "library.skill.rename.hint": "⟦Ŧĥë ñàɱë çĥàñĝëš ëṽëŕÿŵĥëŕë ïŧ ïš šĥôŵñ. Ṽëŕšïôñš, àñð ŵĥàŧ ûšëš ŧĥëɱ, ðô ñôŧ çĥàñĝë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skill.scope.yourOrganization": "⟦ÿôûŕ ôŕĝàñïžàŧïôñ ŧëš⟧",
-  "library.skill.turnOff.workflows": "⟦{count, plural, one {# workflow uses this skill. New runs of it will be refused at the steps that need it.} other {# workflows use this skill. New runs of them will be refused at the steps that need it.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "library.skills.editor.problems.add": "⟦Àðð ŧĥë ƒïļë ŧë⟧",
   "library.skills.editor.problems.addNamed": "⟦Àðð ŧĥë ƒïļë {file} ŧëšŧ⟧",
   "library.skills.editor.problemCount": "⟦{count, plural, one {# problem} other {# problems}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",

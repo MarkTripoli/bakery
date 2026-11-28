@@ -7977,7 +7977,6 @@
   "library.skill.turnedOn": "⟪{name} is on again.⟫",
   "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫",
   "library.skill.scope.yourOrganization": "⟪your organization⟫",
-  "library.skill.turnOff.workflows": "⟪{count, plural, one {# workflow uses this skill. New runs of it will be refused at the steps that need it.} other {# workflows use this skill. New runs of them will be refused at the steps that need it.}}⟫",
   "library.skills.editor.problems.add": "⟪Add the file⟫",
   "library.skills.editor.problems.addNamed": "⟪Add the file {file}⟫",
   "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
