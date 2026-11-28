@@ -11,6 +11,7 @@ Deno.test("a SKILL.md with no front matter, or nothing at all, is reported on li
     assertEquals(problem.code, "front_matter_missing");
     assert(problem.message.includes("name: my-skill"));
     assert(problem.message.includes("description:"));
+    assert(!problem.message.includes("\n"), problem.message);
   }
 });
 
@@ -62,4 +63,20 @@ Deno.test("a complete front matter has no problems, and the built-in skill passe
     ),
   );
   assertEquals(codes(builtIn), []);
+});
+
+Deno.test("a name or description that is not text is reported at its own line, not as missing", () => {
+  assertEquals(codes("---\ndescription: Does things.\nname: 2024\n---\n"), [
+    { line: 3, code: "name_not_text" },
+  ]);
+  assertEquals(codes("---\nname: my-skill\n\ndescription: [a, b]\n---\n"), [
+    { line: 4, code: "description_not_text" },
+  ]);
+});
+
+Deno.test("an invalid name is reported at the line it is on", () => {
+  assertEquals(
+    codes(`---\ndescription: Does things.\nname: ${"n".repeat(500)}\n---\n`),
+    [{ line: 3, code: "name_invalid" }],
+  );
 });

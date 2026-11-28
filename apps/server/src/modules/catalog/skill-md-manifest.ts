@@ -99,7 +99,7 @@ const FRONT_MATTER_EXAMPLE = [
   "name: my-skill",
   "description: What the skill does and when to use it.",
   FRONT_MATTER_FENCE,
-].join("\n");
+].map((line) => `"${line}"`).join(", then ");
 
 function yamlReason(error: unknown): string {
   const first = error instanceof Error ? error.message.split("\n")[0] : "";
@@ -109,8 +109,10 @@ function yamlReason(error: unknown): string {
 function textFieldState(
   value: unknown,
   maxLength?: number,
-): "missing" | "invalid" | "ok" {
-  const text = typeof value === "string" ? value.trim() : "";
+): "missing" | "not_text" | "invalid" | "ok" {
+  if (value === undefined || value === null) return "missing";
+  if (typeof value !== "string") return "not_text";
+  const text = value.trim();
   if (text.length < 1) return "missing";
   if (maxLength !== undefined && text.length > maxLength) return "invalid";
   return [...text].some(isDisallowedControl) ? "invalid" : "ok";
@@ -125,7 +127,7 @@ export function skillMdFrontMatterProblems(
       line: 1,
       code: "front_matter_missing",
       message:
-        `SKILL.md has no front matter, so no agent can tell what the skill is. Add these lines at the very top:\n${FRONT_MATTER_EXAMPLE}`,
+        `SKILL.md has no front matter, so no agent can tell what the skill is. Add four lines at the very top, each on its own line: ${FRONT_MATTER_EXAMPLE}.`,
     }];
   }
   const end = lines.findIndex((line, index) =>
@@ -169,6 +171,12 @@ export function skillMdFrontMatterProblems(
     }];
   }
   const fields = (parsed ?? {}) as Record<string, unknown>;
+  const fieldLine = (key: string): number => {
+    const index = lines.slice(1, end).findIndex((line) =>
+      new RegExp(`^${key}\\s*:`).test(line)
+    );
+    return index < 0 ? 2 : index + 2;
+  };
   const closing = end + 1;
   const problems: SkillMdProblem[] = [];
   const name = textFieldState(fields.name, MAX_NAME_LENGTH);
@@ -179,9 +187,17 @@ export function skillMdFrontMatterProblems(
       message:
         `The front matter has no name. Add a line like "name: my-skill" before line ${closing}.`,
     });
+  } else if (name === "not_text") {
+    problems.push({
+      line: fieldLine("name"),
+      code: "name_not_text",
+      message: `The name on line ${
+        fieldLine("name")
+      } must be text, like "name: my-skill". Replace the value on that line.`,
+    });
   } else if (name === "invalid") {
     problems.push({
-      line: 2,
+      line: fieldLine("name"),
       code: "name_invalid",
       message:
         `The name must be one line of at most ${MAX_NAME_LENGTH} characters with no control characters. Shorten or retype it.`,
@@ -195,9 +211,17 @@ export function skillMdFrontMatterProblems(
       message:
         `The front matter has no description. Add a line like "description: What the skill does and when to use it." before line ${closing}.`,
     });
+  } else if (description === "not_text") {
+    problems.push({
+      line: fieldLine("description"),
+      code: "description_not_text",
+      message: `The description on line ${
+        fieldLine("description")
+      } must be text, like "description: What the skill does." Replace the value on that line.`,
+    });
   } else if (description === "invalid") {
     problems.push({
-      line: 2,
+      line: fieldLine("description"),
       code: "description_invalid",
       message:
         "The description has control characters in it. Retype it as plain text.",
