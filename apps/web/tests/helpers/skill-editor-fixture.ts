@@ -28,6 +28,7 @@ export type EditProblem = {
   readonly line: number | null;
   readonly code: string;
   readonly message: string;
+  readonly missingPath?: string;
 };
 
 export type EditOptions = {

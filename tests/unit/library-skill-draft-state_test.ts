@@ -112,21 +112,39 @@ Deno.test("files are grouped as the instructions and the rest", () => {
 
 Deno.test("a problem reads tied to its file and line, or to the whole skill", () => {
   assertEquals(
-    problemWords({ file: null, line: null, code: "c", message: "Too big." }),
+    problemWords({
+      file: null,
+      line: null,
+      code: "c",
+      message: "Too big.",
+      missingPath: null,
+    }),
     {
       key: "library.skills.editor.problems.whole",
       values: { message: "Too big." },
     },
   );
   assertEquals(
-    problemWords({ file: "SKILL.md", line: null, code: "c", message: "Bad." }),
+    problemWords({
+      file: "SKILL.md",
+      line: null,
+      code: "c",
+      message: "Bad.",
+      missingPath: null,
+    }),
     {
       key: "library.skills.editor.problems.file",
       values: { file: "SKILL.md", message: "Bad." },
     },
   );
   assertEquals(
-    problemWords({ file: "SKILL.md", line: 3, code: "c", message: "Bad." }),
+    problemWords({
+      file: "SKILL.md",
+      line: 3,
+      code: "c",
+      message: "Bad.",
+      missingPath: null,
+    }),
     {
       key: "library.skills.editor.problems.line",
       values: { file: "SKILL.md", line: 3, message: "Bad." },
@@ -141,6 +159,7 @@ Deno.test("a missing licence is said in plain words, not the server's", () => {
       line: null,
       code: "license",
       message: "The manifest needs a license of 1 to 200 printable characters.",
+      missingPath: null,
     }),
     { key: "library.skills.editor.problems.licence", values: {} },
   );
@@ -164,9 +183,15 @@ Deno.test("what the contract leaves untyped is read as files and problems, and s
   const check = typedCheck({
     ok: false,
     draftVersion: 2,
-    problems: [{ file: "a.md", line: 2, code: "x", message: "M" }, "nope"],
+    problems: [{
+      file: "a.md",
+      line: 2,
+      code: "x",
+      message: "M",
+      missingPath: null,
+    }, "nope"],
   } as never);
   assertEquals(check.problems, [
-    { file: "a.md", line: 2, code: "x", message: "M" },
+    { file: "a.md", line: 2, code: "x", message: "M", missingPath: null },
   ]);
 });

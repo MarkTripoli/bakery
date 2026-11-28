@@ -218,6 +218,13 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   ) => {
     setPendingFocus({ fileId: file.id, path: file.path, line });
   };
+  const addMissing = (path: string) =>
+    void run(async () => {
+      const added = await state.addFile(path);
+      if (added === null) return;
+      if (phone) setView("file");
+      focusEditor(added);
+    });
   const openProblem = (problem: DraftProblem) => {
     const target = problem.file === null
       ? null
@@ -721,17 +728,38 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
               <UI.Stack gap="none" role="list">
                 {problems.map((problem, index) => {
                   const words = problemWords(problem);
+                  const missing = stale ||
+                      draft.files.some((file) =>
+                        file.path === problem.missingPath
+                      )
+                    ? null
+                    : problem.missingPath;
                   return (
-                    <UI.ListRow
-                      controlLabel={translate(
-                        words.key,
-                        words.values,
+                    <div key={index} role="listitem">
+                      <UI.ListRow
+                        controlLabel={translate(
+                          words.key,
+                          words.values,
+                        )}
+                        onSelect={() => openProblem(problem)}
+                        title={translate(words.key, words.values)}
+                      />
+                      {missing === null ? null : (
+                        <UI.Inline>
+                          <UI.Button
+                            variant="secondary"
+                            disabled={working}
+                            aria-label={translate(
+                              "library.skills.editor.problems.addNamed",
+                              { file: missing },
+                            )}
+                            onClick={() => addMissing(missing)}
+                          >
+                            {translate("library.skills.editor.problems.add")}
+                          </UI.Button>
+                        </UI.Inline>
                       )}
-                      key={index}
-                      onSelect={() => openProblem(problem)}
-                      role="listitem"
-                      title={translate(words.key, words.values)}
-                    />
+                    </div>
                   );
                 })}
               </UI.Stack>

@@ -7983,5 +7983,7 @@
   "library.skill.nameTaken": "⟪You already have a skill with this name here. Choose another.⟫",
   "library.skill.turnedOn": "⟪{name} is on again.⟫",
   "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫",
-  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere until you turn it on again. Nothing is deleted.⟫"
+  "library.skill.turnOff.body": "⟪Turning it off stops it everywhere until you turn it on again. Nothing is deleted.⟫",
+  "library.skills.editor.problems.add": "⟪Add the file⟫",
+  "library.skills.editor.problems.addNamed": "⟪Add the file {file}⟫"
 }

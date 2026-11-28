@@ -5424,6 +5424,8 @@
   "library.skills.editor.problems.licence": "Licence: add one before publishing, up to 200 plain characters.",
   "library.skills.editor.problems.none": "No problems found. This draft can be published.",
   "library.skills.editor.problems.stale": "Checked before your last change.",
+  "library.skills.editor.problems.add": "Add the file",
+  "library.skills.editor.problems.addNamed": "Add the file {file}",
   "library.skills.editor.problems.whole": "The whole skill: {message}",
   "library.skills.editor.problems.file": "{file}: {message}",
   "library.skills.editor.problems.line": "{file} · line {line}: {message}",

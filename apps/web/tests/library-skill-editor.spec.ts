@@ -441,6 +441,32 @@ for (
       await still(page, "skill-editor-problems");
     });
 
+    test("a problem about a missing file offers to add it", async ({ page }) => {
+      const { calls } = await skillEditorFixture(page, {
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "referenced_file_missing",
+          message: 'The instructions mention "examples/long.md".',
+          missingPath: "examples/long.md",
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      const add = page.getByRole("button", {
+        name: "Add the file examples/long.md",
+      });
+      await still(page, "skill-editor-add-missing");
+      await add.click();
+      await expect(
+        page.getByRole("textbox", { name: "Text of examples/long.md" }),
+      ).toBeFocused();
+      await expect(add).toHaveCount(0);
+      expect(
+        calls.filter((call) => call.path.endsWith("/files")).at(-1)?.body,
+      ).toMatchObject({ path: "examples/long.md", contentBase64: "" });
+    });
+
     test("publishing a private skill that workflows use says they keep their version", async ({ page }) => {
       await skillEditorFixture(page, { scope: "personal" });
       await page.route(
