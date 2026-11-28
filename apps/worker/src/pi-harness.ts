@@ -2316,7 +2316,7 @@ export function createPiHarnessExecutor(
   options: PiHarnessOptions,
 ): WorkerExecutor {
   const inner = options.inner;
-  const harnessBusy = createHarnessBusyLatch();
+  const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
   let activeControl: PiHarnessControl | undefined;
   return {
