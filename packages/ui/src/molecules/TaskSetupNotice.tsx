@@ -17,7 +17,11 @@ export function TaskSetupNotice(
   { id, heading, reasons, nextStep, ref }: TaskSetupNoticeProps,
 ) {
   return (
-    <div data-ui-component="taskSetupNotice" data-variant="warning">
+    <div
+      data-ui-component="taskSetupNotice"
+      data-variant="warning"
+      data-state="default"
+    >
       <InlineNotice id={id} ref={ref} role="none" tabIndex={-1} tone="warning">
         <div className="ui-task-setup-notice__content">
           <Text variant="strong">{heading}</Text>
