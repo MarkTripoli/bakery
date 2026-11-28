@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import { TOOL_GATEWAY_CAPABILITY } from "@bakery/contracts/workflow-action-registry";
+import {
+  harnessCapability,
+  TOOL_GATEWAY_CAPABILITY,
+} from "@bakery/contracts/workflow-action-registry";
+import { jobHarnessOf } from "./harness-dispatch.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import { parseStdioAllowlist } from "./stdio-mcp.ts";
 import { DF_EXECUTABLE } from "./machine-checks.ts";
@@ -101,8 +105,8 @@ export type WorkerConfig = {
   shutdownReceiptLaunchId?: string;
   /** Test-only directory the scripted harness uses for its start and release files. */
   scriptedHarnessDir?: string;
-  /** The single coding harness enabled for this worker, when configured. */
   codingHarness?: CodingHarnessConfig;
+  codingHarnesses?: readonly CodingHarnessConfig[];
   /**
    * Directory holding the Claude Code credentials, for the claude harness only:
    * `BAKERY_CLAUDE_AUTH_SOURCE_DIR`, else `$HOME/.claude`. Feeds both the
@@ -140,7 +144,7 @@ function enabledHarnessPrefixes(
   return Object.entries(env).flatMap(([name, value]) => {
     const match = /^BAKERY_([A-Z][A-Z0-9_]*)_HARNESS$/.exec(name);
     return match && value?.trim() === "1" ? [match[1]] : [];
-  });
+  }).sort();
 }
 
 function readHarnessSettings(
@@ -205,22 +209,38 @@ function readCodingHarness(
   env: Record<string, string | undefined>,
 ): {
   codingHarness?: CodingHarnessConfig;
+  codingHarnesses: readonly CodingHarnessConfig[];
   codexHarness?: HarnessSettings;
 } {
   const enabled = enabledHarnessPrefixes(env);
-  if (enabled.length > 1) {
-    throw new Error(`BAKERY_CODING_HARNESS_CONFLICT:${enabled.join(",")}`);
-  }
-  if (enabled.length === 0) {
-    rejectUnenabledHarnessRepositories(env);
-    return {};
-  }
-  const prefix = enabled[0]!;
-  const settings = readHarnessSettings(env, prefix);
-  const codingHarness = { name: harnessName(prefix), ...settings };
-  return prefix === "CODEX"
-    ? { codingHarness, codexHarness: settings }
-    : { codingHarness };
+  rejectUnenabledHarnessRepositories(env);
+  const codingHarnesses = enabled.map((prefix) => ({
+    name: harnessName(prefix),
+    ...readHarnessSettings(env, prefix),
+  }));
+  const codex = codingHarnesses.find((harness) => harness.name === "codex");
+  return {
+    codingHarnesses,
+    ...(codingHarnesses[0] ? { codingHarness: codingHarnesses[0] } : {}),
+    ...(codex
+      ? {
+        codexHarness: {
+          executable: codex.executable,
+          timeLimitMs: codex.timeLimitMs,
+          repository: codex.repository,
+          ...(codex.model === undefined ? {} : { model: codex.model }),
+          ...(codex.effort === undefined ? {} : { effort: codex.effort }),
+        },
+      }
+      : {}),
+  };
+}
+
+function enablesHarness(
+  codingHarnesses: readonly CodingHarnessConfig[],
+  name: string,
+): boolean {
+  return codingHarnesses.some((harness) => harness.name === name);
 }
 
 /**
@@ -490,7 +510,7 @@ export type WorkerLaunchPermissions = {
  */
 export function workerRunExecutables(
   denoPath: string,
-  harnessExecutable?: string,
+  ...harnessExecutables: string[]
 ): readonly string[] {
   return [
     denoPath,
@@ -498,8 +518,8 @@ export function workerRunExecutables(
     "/usr/bin/ldd",
     "/usr/bin/kill",
     DF_EXECUTABLE,
-    ...(harnessExecutable
-      ? ["/usr/bin/setsid", GIT_EXECUTABLE, harnessExecutable]
+    ...(harnessExecutables.length > 0
+      ? [...new Set(["/usr/bin/setsid", GIT_EXECUTABLE, ...harnessExecutables])]
       : []),
   ];
 }
@@ -551,9 +571,9 @@ function launchPath(value: string, field: string): string {
 
 function piAgentSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "pi") return undefined;
+  if (!enablesHarness(codingHarnesses, "pi")) return undefined;
   const configured = env.PI_CODING_AGENT_DIR?.trim();
   if (configured) return launchPath(configured, "PI_CODING_AGENT_DIR");
   const home = env.HOME?.trim();
@@ -563,9 +583,9 @@ function piAgentSourcePath(
 
 function claudeAuthSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "claude") return undefined;
+  if (!enablesHarness(codingHarnesses, "claude")) return undefined;
   const configured = env.BAKERY_CLAUDE_AUTH_SOURCE_DIR?.trim();
   if (configured) {
     return launchPath(configured, "BAKERY_CLAUDE_AUTH_SOURCE_DIR");
@@ -577,9 +597,9 @@ function claudeAuthSourcePath(
 
 function codexAuthSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "codex") return undefined;
+  if (!enablesHarness(codingHarnesses, "codex")) return undefined;
   const configured = env.BAKERY_CODEX_AUTH_SOURCE_DIR?.trim();
   if (configured) {
     return launchPath(configured, "BAKERY_CODEX_AUTH_SOURCE_DIR");
@@ -633,18 +653,18 @@ export function readWorkerLaunchPermissions(
     : undefined;
   const tokenInput = enrollmentInputPath(env);
   const scriptedHarnessDir = readScriptedHarnessDir(env, environment);
-  const codingHarness = readCodingHarness(env).codingHarness;
-  const claudeAuthSource = claudeAuthSourcePath(env, codingHarness);
-  const piAgentSource = piAgentSourcePath(env, codingHarness);
-  const codexAuthSource = codexAuthSourcePath(env, codingHarness);
-
-  const harnessPrefix = codingHarness?.name.toUpperCase().replaceAll("-", "_");
-  const harnessRepository = codingHarness
-    ? launchPath(
-      codingHarness.repository,
-      `BAKERY_${harnessPrefix}_HARNESS_REPOSITORY`,
+  const codingHarnesses = readCodingHarness(env).codingHarnesses;
+  const claudeAuthSource = claudeAuthSourcePath(env, codingHarnesses);
+  const piAgentSource = piAgentSourcePath(env, codingHarnesses);
+  const codexAuthSource = codexAuthSourcePath(env, codingHarnesses);
+  const harnessRepositories = codingHarnesses.map((harness) =>
+    launchPath(
+      harness.repository,
+      `BAKERY_${
+        harness.name.toUpperCase().replaceAll("-", "_")
+      }_HARNESS_REPOSITORY`,
     )
-    : undefined;
+  );
   const readPaths = new Set([
     pathUnder(root, "apps/worker"),
     pathUnder(root, "packages/config"),
@@ -654,10 +674,10 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "deno.lock"),
     pathUnder(root, "node_modules/zod"),
     ...workerRuntimeReadPaths(Deno.execPath(), {
-      codingHarness: codingHarness !== undefined,
+      codingHarness: codingHarnesses.length > 0,
     }),
     stateDir,
-    ...(harnessRepository ? [harnessRepository] : []),
+    ...harnessRepositories,
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),
     ...(codexAuthSource ? [codexAuthSource] : []),
@@ -681,7 +701,7 @@ export function readWorkerLaunchPermissions(
     read: [...readPaths],
     write: [
       stateDir,
-      ...(harnessRepository ? [harnessRepository] : []),
+      ...harnessRepositories,
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir
         ? [launchPath(scriptedHarnessDir, "BAKERY_WORKER_SCRIPTED_HARNESS_DIR")]
@@ -695,7 +715,7 @@ export function readWorkerLaunchPermissions(
     ],
     run: workerRunExecutables(
       Deno.execPath(),
-      codingHarness?.executable,
+      ...codingHarnesses.map((harness) => harness.executable),
     ),
     sys: ["uid"],
   };
@@ -835,22 +855,19 @@ export function readWorkerConfig(
   ) throw new Error("BAKERY_WORKER_LAUNCH_ID_INVALID");
   const scriptedHarnessDir = readScriptedHarnessDir(env, environment);
   const harnessConfiguration = readCodingHarness(env);
-  const claudeAuthSourceDir = claudeAuthSourcePath(
-    env,
-    harnessConfiguration.codingHarness,
-  );
-  const codexAuthSourceDir = codexAuthSourcePath(
-    env,
-    harnessConfiguration.codingHarness,
-  );
-  // The Claude harness serves each agent session its bound tools through a
-  // local MCP gateway (#436), so a Claude worker advertises `tool-gateway`:
-  // that is how the server knows this host can run a design step without
-  // `paper` (HOST_CAPABILITY_SUBSTITUTES). The host's enrollment must allow it.
+  const { codingHarnesses } = harnessConfiguration;
+  const claudeAuthSourceDir = claudeAuthSourcePath(env, codingHarnesses);
+  const codexAuthSourceDir = codexAuthSourcePath(env, codingHarnesses);
   if (
-    harnessConfiguration.codingHarness?.name === "claude" &&
+    enablesHarness(codingHarnesses, "claude") &&
     !capabilities.includes(TOOL_GATEWAY_CAPABILITY)
   ) capabilities.push(TOOL_GATEWAY_CAPABILITY);
+  for (const harness of codingHarnesses) {
+    const jobHarness = jobHarnessOf(harness.name);
+    if (jobHarness === undefined) continue;
+    const advertised = harnessCapability(jobHarness);
+    if (!capabilities.includes(advertised)) capabilities.push(advertised);
+  }
   const coordinatorEffort = env.BAKERY_CLAUDE_COORDINATOR_EFFORT?.trim();
   if (coordinatorEffort && !/^[a-z]{1,20}$/.test(coordinatorEffort)) {
     throw new Error("BAKERY_CLAUDE_COORDINATOR_EFFORT_INVALID");
@@ -915,7 +932,10 @@ export function readWorkerConfig(
     ...(shutdownReceiptLaunchId ? { shutdownReceiptLaunchId } : {}),
     ...(scriptedHarnessDir ? { scriptedHarnessDir } : {}),
     ...(harnessConfiguration.codingHarness
-      ? { codingHarness: harnessConfiguration.codingHarness }
+      ? {
+        codingHarness: harnessConfiguration.codingHarness,
+        codingHarnesses,
+      }
       : {}),
     ...(claudeAuthSourceDir ? { claudeAuthSourceDir } : {}),
     ...(codexAuthSourceDir ? { codexAuthSourceDir } : {}),

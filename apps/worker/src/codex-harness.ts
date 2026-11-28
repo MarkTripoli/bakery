@@ -800,7 +800,7 @@ export function createCodexHarnessExecutor(
   // one bounded run stages and commits, another run's `add -A` would sweep
   // the first run's edits into its own commit. Overlapping claims are
   // rejected with a retryable fault, mirroring the spool/capacity codes.
-  const harnessBusy = createHarnessBusyLatch();
+  const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
   return {
     supportedActions: [
