@@ -60,7 +60,7 @@
       "name": "elkjs",
       "versions": ["0.12.1"],
       "licence": "EPL-2.0 OR GPL-3.0-or-later",
-      "reason": "dual licence, used under EPL-2.0 (weak copyleft) unmodified: the workflow canvas lays out its boxes in a lazily loaded browser worker; listed in NOTICE with its source location"
+      "reason": "dual licence, used unmodified under GPL-3.0-or-later with the AGPL and under EPL-2.0 with a commercial licence: the workflow canvas lays out its boxes in a lazily loaded browser worker; listed in NOTICE with its source location"
     }
   ],
   "families": [

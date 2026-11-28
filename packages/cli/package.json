@@ -1,6 +1,7 @@
 {
   "name": "@bakery/cli",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "description": "The bakery command line: read the storage tree (list, stat, history, uses, search, cat, get, open by version id) with an access token.",
