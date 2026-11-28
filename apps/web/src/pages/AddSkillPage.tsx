@@ -16,6 +16,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
+import { mayAddSkills } from "./library/skills-state.ts";
 import {
   cleanFolder,
   EMPTY_SOURCE_FORM,
@@ -67,7 +68,7 @@ export function AddSkillPage() {
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const organizations = useQuery(organizationsListQueryOptions(api, scope));
   const admin = access.data?.role === "admin";
-  const mayAdd = admin || access.data?.role === "developer";
+  const mayAdd = mayAddSkills(access.data?.role);
   const sources = useQuery({
     ...importableSkillSourcesQueryOptions(api, scope),
     enabled: mayAdd,
@@ -90,6 +91,11 @@ export function AddSkillPage() {
   const who: Who = admin ? pickedWho : "personal";
   const [tried, setTried] = useState(false);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [submitted, setSubmitted] = useState({
+    address: "",
+    folder: "",
+    revision: "",
+  });
   const importKey = useRef<{ body: string; key: string } | null>(null);
   const finished = useRef<string | null>(null);
   const copy = (key: AddKey, values?: Record<string, string | number>) =>
@@ -329,6 +335,11 @@ export function AddSkillPage() {
       return;
     }
     setAttempt(null);
+    setSubmitted({
+      address,
+      folder: cleanFolder(form.folder),
+      revision: form.revision.trim(),
+    });
     add.mutate();
   };
   const leave = () =>
@@ -398,10 +409,8 @@ export function AddSkillPage() {
   }
 
   const failureValues = {
-    address: attempt?.address ?? address,
-    folder: attempt?.folder ?? cleanFolder(form.folder),
-    revision: attempt?.revision ?? form.revision.trim(),
-    host: httpsAddress(attempt?.address ?? address)?.host ?? "",
+    ...submitted,
+    host: httpsAddress(submitted.address)?.host ?? "",
   };
 
   return (

@@ -43,6 +43,7 @@ import { presetSource } from "./library/copy-workflow.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
 import { type LibraryRow, LibraryRows } from "./library/LibraryRows.tsx";
+import { mayAddSkills } from "./library/skills-state.ts";
 import { ImportDialog } from "./library/ImportDialog.tsx";
 import { SkillNewDialog } from "./library/SkillNewDialog.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
@@ -469,7 +470,7 @@ export function LibraryPage() {
   const newSkillButton = tab === "skills"
     ? (
       <UI.Inline gap="compact">
-        {canManage || access.data?.role === "developer"
+        {mayAddSkills(access.data?.role)
           ? (
             <UI.Button
               variant="secondary"

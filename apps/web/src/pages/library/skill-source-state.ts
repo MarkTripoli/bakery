@@ -76,6 +76,7 @@ export function importedName(folder: string): string {
 export type ImportFailure =
   | "invalid"
   | "invalidAtTop"
+  | "invalidUpdate"
   | "invalidArchive"
   | "invalidArchiveAtTop"
   | "unavailable"

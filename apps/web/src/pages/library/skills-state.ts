@@ -360,3 +360,7 @@ export function isMarkdownFile(
   return file.mediaType.startsWith("text/markdown") ||
     mediaTypeOf(file.path) === "text/markdown";
 }
+
+export function mayAddSkills(role: string | null | undefined): boolean {
+  return role === "admin" || role === "developer";
+}

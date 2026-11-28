@@ -29,10 +29,10 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import {
+  updateFailureKind,
   useCheckedWhen,
   useSourceProblemSentence,
 } from "./library/SkillSourceCheckControl.tsx";
-import { importFailureKind } from "./library/skill-source-state.ts";
 import {
   type FileChange as Change,
   fileChanges,
@@ -292,9 +292,8 @@ function Review(
   const failed = outcome?.state === "failed"
     ? translate(
       `library.skills.add.failure.${
-        importFailureKind(
+        updateFailureKind(
           outcome.failureCode,
-          archive ? "" : address,
           check.latestRevision,
           archive,
         )
@@ -302,7 +301,6 @@ function Review(
       {
         address,
         host: URL.canParse(address) ? new URL(address).host : address,
-        folder: address,
         revision: shortRevision(check.latestRevision),
       },
     )

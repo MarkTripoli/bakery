@@ -378,6 +378,12 @@ test.describe("add a skill from a source", () => {
       0,
     );
     await expect(box(page, /Branch, tag or commit/)).toHaveCount(0);
+    await page.getByRole("radio", { name: "A web address" }).check();
+    await box(page, /Web address/).fill("https://c");
+    await expect(page.getByRole("alert")).toContainText(
+      "Bakery could not read https://example.test/acme/release.tar.gz.",
+    );
+    await page.getByRole("radio", { name: "A source added before" }).check();
     await still(page, "skill-add-web-unreadable");
   });
 

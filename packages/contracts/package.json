@@ -12,6 +12,7 @@
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
     "./client": "./src/client.ts",
+    "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
     "./coordinator-turn": "./src/coordinator-turn.ts",

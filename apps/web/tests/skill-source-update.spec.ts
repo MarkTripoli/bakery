@@ -482,3 +482,12 @@ test("a failed take from a web source names the archive, not a folder", async ({
   await expect(page.getByRole("alert")).toHaveText(NOT_A_SKILL);
   await still(page, "skill-web-source-failed-take");
 });
+
+test("a failed take from a repository claims no folder it does not know", async ({ page }) => {
+  await open(page, { failureCode: "SOURCE_INVALID" }, `${PAGE}/update`);
+  await take(page).click();
+  await expect(page.getByRole("alert")).toContainText(
+    `now holds at ${LATEST.slice(0, 7)} is not a skill Bakery can use.`,
+  );
+  await expect(page.getByRole("alert")).not.toContainText("What is in");
+});

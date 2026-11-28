@@ -22,27 +22,29 @@ export function useCheckedWhen() {
     }).format(iso === null ? new Date() : new Date(iso));
 }
 
+export function updateFailureKind(
+  code: string | null,
+  revision: string,
+  archive: boolean,
+) {
+  const kind = importFailureKind(code, "", revision, archive);
+  return kind === "invalidAtTop" ? "invalidUpdate" : kind;
+}
+
 export function useSourceProblemSentence() {
   const { translate } = useI18n();
   return (check: SkillSourceCheck, address: string, archive: boolean) => {
-    const kind = importFailureKind(
+    const kind = updateFailureKind(
       check.problem,
-      "",
       check.requestedRevision,
       archive,
     );
     const host = URL.canParse(address) ? new URL(address).host : address;
-    return translate(
-      `library.skills.add.failure.${
-        kind === "invalidAtTop" ? "invalid" : kind
-      }`,
-      {
-        address,
-        host,
-        folder: address,
-        revision: shortRevision(check.requestedRevision),
-      },
-    );
+    return translate(`library.skills.add.failure.${kind}`, {
+      address,
+      host,
+      revision: shortRevision(check.requestedRevision),
+    });
   };
 }
 

@@ -30,6 +30,7 @@ import { contractSchemas, routeParameterNames } from "./contracts.ts";
 import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
+import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
@@ -224,13 +225,7 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
   "plugin_authoring_unavailable",
-  "SOURCE_INVALID",
-  "SOURCE_LIMIT_EXCEEDED",
-  "SOURCE_ORIGIN_REJECTED",
-  "SOURCE_REVISION_MISMATCH",
-  "SOURCE_REVISION_NOT_FOUND",
-  "SOURCE_TIMEOUT",
-  "SOURCE_UNAVAILABLE",
+  ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {
   return typeof value === "string" && UNAVAILABLE_REASONS.has(value)

@@ -5279,6 +5279,7 @@
   "library.skills.add.sourceKept": "The source is saved, so you can correct it and try again.",
   "library.skills.add.failure.invalid": "What is in {folder} at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.",
   "library.skills.add.failure.invalidAtTop": "What is at the top of the repository at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.",
+  "library.skills.add.failure.invalidUpdate": "What {address} now holds at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.",
   "library.skills.add.failure.unavailable": "Bakery could not read {revision} from {address}. Check the address, the branch, tag or commit, and that this installation can read it.",
   "library.skills.add.failure.timeout": "{address} did not answer in time.",
   "library.skills.add.failure.origin": "This installation is not allowed to read from {host}. An installation administrator decides which addresses are allowed.",
