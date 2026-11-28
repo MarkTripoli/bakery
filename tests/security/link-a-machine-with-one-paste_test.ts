@@ -285,6 +285,50 @@ Deno.test("registration cannot raise the slots or capabilities a link code binds
     assertEquals(row.rows[0]!.consumed, false);
   }));
 
+Deno.test("a machine linked without naming an agent registers every agent it runs", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model"],
+    });
+    const registered = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      workerCredential(),
+      {
+        slots: 1,
+        capabilities: [
+          "git",
+          "model",
+          "harness:claude_code",
+          "harness:codex",
+          "tool-gateway",
+        ],
+      },
+    );
+    assertEquals(registered.status, 200, await registered.clone().text());
+  }));
+
+Deno.test("a machine that runs no Claude Code cannot claim the tool gateway", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model"],
+    });
+    const refused = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      workerCredential(),
+      {
+        slots: 1,
+        capabilities: ["git", "harness:codex", "tool-gateway"],
+      },
+    );
+    assertEquals(refused.status, 422);
+  }));
+
 Deno.test("guessing codes hits RATE_LIMITED", () =>
   withWorkerFixture(async (fixture) => {
     await clearLinkRateLimits(fixture);

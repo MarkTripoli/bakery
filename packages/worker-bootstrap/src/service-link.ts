@@ -15,14 +15,6 @@ export const LINK_LINUX_ACCOUNT = "bakery-worker";
 export const REGISTRATION_SET_ASIDE = "registration.before-repair.json";
 export const LINK_LINUX_ROOT = "/var/lib/bakery-worker";
 
-const HARNESSES: Readonly<Record<string, { prefix: string; program: string }>> =
-  {
-    claude: { prefix: "CLAUDE", program: "claude" },
-    "claude-code": { prefix: "CLAUDE", program: "claude" },
-    codex: { prefix: "CODEX", program: "codex" },
-    pi: { prefix: "PI", program: "pi" },
-  };
-
 export function bindingSettings(
   binding: PairingBinding,
   root: string,
@@ -41,22 +33,6 @@ export function harnessWorkspace(root: string): string {
   return join(root, "workspace");
 }
 
-function harnessSettings(
-  binding: PairingBinding,
-  root: string,
-): Record<string, string> {
-  const agent = binding.capabilities.map((capability) =>
-    HARNESSES[capability.toLowerCase()]
-  ).find((harness) => harness !== undefined);
-  if (agent === undefined) return {};
-  return {
-    [`BAKERY_${agent.prefix}_HARNESS`]: "1",
-    [`BAKERY_${agent.prefix}_HARNESS_REPOSITORY`]: harnessWorkspace(root),
-    [`BAKERY_${agent.prefix}_HARNESS_TIME_LIMIT_MS`]: "120000",
-    [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`]: agent.program,
-  };
-}
-
 export function linkServiceSpec(
   binding: PairingBinding,
   root: string,
@@ -67,7 +43,7 @@ export function linkServiceSpec(
     account,
     settings: {
       ...bindingSettings(binding, root),
-      ...harnessSettings(binding, root),
+      BAKERY_WORKER_AGENT_WORKSPACE: harnessWorkspace(root),
     },
   };
 }

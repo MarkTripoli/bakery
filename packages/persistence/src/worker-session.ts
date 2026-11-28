@@ -414,6 +414,7 @@ export function createWorkerSessionWorkflows(
           options.capabilities,
           hostAllowedCapabilities(
             normalized(enrollmentRow.allowed_capabilities),
+            options.capabilities,
           ),
         )
       ) {
@@ -486,7 +487,10 @@ export function createWorkerSessionWorkflows(
         if (
           !isSubset(
             options.capabilities,
-            hostAllowedCapabilities(normalized(host.capabilities)),
+            hostAllowedCapabilities(
+              normalized(host.capabilities),
+              options.capabilities,
+            ),
           )
         ) {
           throw new StandardError({

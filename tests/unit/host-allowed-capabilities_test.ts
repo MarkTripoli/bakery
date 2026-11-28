@@ -26,6 +26,25 @@ Deno.test("an enrollment without Claude allows no tool gateway", () => {
   assertEquals(hostAllowedCapabilities([]), []);
 });
 
+Deno.test("a worker that runs Claude Code gets the tool gateway without a Claude enrollment", () => {
+  assertEquals(
+    hostAllowedCapabilities(["git", "model"], [
+      "git",
+      "harness:claude_code",
+      "tool-gateway",
+    ]),
+    ["git", "model", "tool-gateway"],
+  );
+  assertEquals(
+    hostAllowedCapabilities(["git", "model"], ["git", "harness:codex"]),
+    ["git", "model"],
+  );
+  assertEquals(
+    hostAllowedCapabilities(["git", "model"], ["git", "tool-gateway"]),
+    ["git", "model"],
+  );
+});
+
 Deno.test("a pre-gateway Claude host meets a design step's paper requirement at attempt start", () => {
   const design = { capabilities: ["paper"] };
   assertEquals(
