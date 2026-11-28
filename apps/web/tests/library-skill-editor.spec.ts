@@ -416,7 +416,7 @@ for (
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Check", exact: true }).click();
       const heading = page.getByRole("heading", {
-        name: "Fix 2 problems to publish",
+        name: "Fix these to publish",
       });
       await expect(heading).toHaveAttribute("data-tone", "danger");
       await expect(heading.locator('[data-variant="error"]')).toHaveCount(1);
@@ -471,7 +471,7 @@ for (
         "The whole skill: This skill is larger than the limit of 10 MB.",
       );
       await expect(
-        page.getByRole("heading", { name: "Fix 2 problems to publish" }),
+        page.getByRole("heading", { name: "Fix these to publish" }),
       )
         .toHaveAttribute("data-tone", "danger");
       const rows = list.locator('[data-ui-component="listRow"]');
