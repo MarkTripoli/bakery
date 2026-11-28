@@ -49,10 +49,18 @@ secrets key and the age identity are operator-managed and secret) and
 
 Each store names the module that owns its state (`owners` in the same file),
 and `tests/unit/backup-store-owners_test.ts` fails when a store has no owner,
-when a module with migrations does not own `postgres-bakery`, or when a
-directory the host scripts create under `/var/lib/bakery` is covered by no
-store. Adding a migrations folder or a state directory means adding it to a
-store on purpose.
+when a module with migrations does not own `postgres-bakery`, or when a path
+under `/var/lib/bakery` is in no store's paths (or under one) and not on the
+test's pinned list of paths left out of backups, each with its reason. It finds
+paths as `/var/lib/bakery/...` literals and as paths built on a variable set to
+`/var/lib/bakery` in every file under `scripts/deploy`, and as the host side of
+each volume in `infra/production/compose.yaml`; the whole list is pinned, so a
+new path fails the test until it is added to a store or to the left-out list.
+Left out today: `deploy/history.jsonl` (unsent release messages),
+`deploy/gate-approvals.json` (approvals for a release waiting at a gate),
+`deploy/recovery/` (recovery-launcher run records), `release-target` (rebuilt
+from release artifacts), `wal-spool` (archived off-site) and the backup
+machinery (`backups`, `backup-runner`).
 
 | store                  | owned by                                                                                  |
 | ---------------------- | ----------------------------------------------------------------------------------------- |
