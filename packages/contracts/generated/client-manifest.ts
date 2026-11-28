@@ -124291,7 +124291,7 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
-          "description": "Machine maintenance operations (update, restart, repair and the like) not yet in a final phase and not past their expiry."
+          "description": "Machine maintenance operations a machine has already started (applying or running) that are not final and not past their expiry. A request still queued, waiting or needing attention is not counted: an offline machine never starts it, and nothing on the machine is changing."
         },
         "retryAfterSeconds": {
           "type": "integer",
