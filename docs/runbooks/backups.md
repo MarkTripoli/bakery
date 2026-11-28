@@ -282,16 +282,17 @@ when all of this is true: no worker job attempt is leased, running or canceling
 with an unexpired lease; no other open database transaction of the server's role
 began before the hold; no plugin authoring run is running and has reported in
 the last 15 minutes; no machine maintenance operation a machine has started
-(applying or running) is unfinished and unexpired; and the hold has lasted at
-least 5 seconds (the settle window, which covers a write that passed the check
-just before the hold began). It **cannot see** Inngest or Redis engine steps,
-work a worker does without a lease, a transaction of another database role, or a
-transaction that began before the hold and stays open past the settle window. An
-attempt whose lease has lapsed is not waited for: the lease rule already fences
-it. A machine request that is still queued, waiting for idle or needing
-attention is not waited for either: an offline machine may never start it, and
-nothing on that machine is changing. The references list of a backup (slice A)
-is read while the hold is on, so it matches the dump.
+(applying or reconciling) is unfinished, unexpired and on a machine that
+reported in the last 60 seconds; and the hold has lasted at least 5 seconds (the
+settle window, which covers a write that passed the check just before the hold
+began). It **cannot see** Inngest or Redis engine steps, work a worker does
+without a lease, a transaction of another database role, or a transaction that
+began before the hold and stays open past the settle window. An attempt whose
+lease has lapsed is not waited for: the lease rule already fences it. A machine
+request that is still queued, waiting for idle or needing attention is not
+waited for either: an offline machine may never start it, and nothing on that
+machine is changing. The references list of a backup (slice A) is read while the
+hold is on, so it matches the dump.
 
 **The hold always ends.** It is lease-bound: it lasts only as long as the
 claim's lease (5 minutes), and every running report from the runner extends

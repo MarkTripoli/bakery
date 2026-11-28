@@ -38838,7 +38838,7 @@ const transportSchemas = {
         "openTransactions": "Other database transactions of the server role that began before the hold and are still open.",
         "retryAfterSeconds": "Whole seconds to wait before asking again; 0 when quiesced.",
         "livePluginRuns": "Plugin authoring runs still running that reported within the last 15 minutes; a run silent longer is treated as interrupted and not waited for.",
-        "liveMachineOperations": "Machine maintenance operations a machine has already started (applying or running) that are not final and not past their expiry. A request still queued, waiting or needing attention is not counted: an offline machine never starts it, and nothing on the machine is changing."
+        "liveMachineOperations": "Machine maintenance operations a machine has already started (applying or reconciling) that are not final, not past their expiry, and on a machine that reported in the last 60 seconds. A request still queued, waiting or needing attention is not counted, and neither is one on a machine that stopped reporting."
       }
     },
     "BackupCutoff": {
