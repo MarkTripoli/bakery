@@ -463,6 +463,8 @@ pattern-checked key for ACP agents:
 `agentKey = "pi" | "claude_code" | "codex"
 | "mastra" | "acp:<slug>"`, where
 `<slug>` is lowercase letters, digits and dashes, at most 64 characters.
+`"mastra"` stays in the union because the existing contracts carry it for
+library packages; it is not a machine agent and detection never reports it.
 `packages/contracts/src/contracts.ts` and `library-packages.ts` change from
 `z.enum` to this union. Unknown values in stored jobs still parse; scheduling
 simply finds no machine for them.
@@ -488,8 +490,9 @@ Each agent row shows one status and one action:
 Only **Ready** and **Update available** agents take jobs, and only with an
 account the job may use (#1137). A **Sign in** agent's jobs do not start; the
 row shows how to sign in, using the existing provider auth attempt (remote flow
-where the adapter supports one, terminal steps otherwise). The worker re-detects
-after the attempt finishes.
+where the adapter supports one, terminal steps otherwise). Only the person who
+will own the account can start that attempt; an Admin cannot. The worker
+re-detects after the attempt finishes.
 
 **Update** creates an `update_component` operation in the existing
 `worker_maintenance_operations` journal for that agent's component. Each agent
@@ -669,15 +672,17 @@ The worker points the agent at it with the agent's own setting
 (`CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, the adapter's
 equivalent for others). An agent with no such setting supports one account per
 machine user and says so on its row. The account the owner already had before
-linking stays in place and is adopted as their first placement; nothing is
-moved.
+linking stays where it is. The worker moves nothing: it records the agent's
+default home folder (for example `~/.claude`) as an **adopted** placement owned
+by that person.
 
-Each job's sandbox mounts only the chosen placement's folder, read-write. Every
-other account folder, and the agent's default home folder, are not visible
-inside the sandbox. An API key job gets the key as a job-scoped environment
-value and no account folder at all. The `credential_isolation` check proves this
-per job: the sandbox lists exactly one account folder, and reading a sibling
-fails.
+Each job's sandbox mounts only the chosen placement's folder, read-write. For an
+adopted placement that folder is the default home, mounted only for jobs of its
+owner that chose it. Every other account folder, and the default home for every
+other job, are not visible inside the sandbox. An API key job gets the key as a
+job-scoped environment value and no account folder at all. The
+`credential_isolation` check proves this per job: the sandbox lists exactly one
+account folder, and reading a sibling fails.
 
 ### Choosing an account
 
@@ -706,7 +711,14 @@ The worker reports sign-in state by running the agent's status probe against the
 folder and sending only the allowlisted fields. The existing auth-attempt flow
 is used for API keys and for any remote flow that completes on the provider's
 own page with the credential written straight into the folder; the attempt
-record never holds a subscription credential.
+record never holds a subscription credential. Only the person who will own the
+account can create its auth attempt.
+
+A Claude or Codex subscription may use only flows where no code or token passes
+through the Bakery server: terminal sign-in on the machine, or a browser flow
+that completes on the provider's page and writes straight to the machine. A flow
+that relays a pasted code through the server would break rule 1, so where an
+adapter offers only that, the subscription is terminal-only.
 
 ### Admin view and its limits
 
@@ -716,10 +728,13 @@ and last checked. A person sees the same list filtered to their own accounts,
 plus which machines still need their sign-in.
 
 An Admin may **disable** a placement or account (jobs stop using it at once) and
-**sign it out** (the worker runs the agent's logout in that folder and deletes
-the folder). An Admin can never start a job on it, never pick it for a job,
-never reveal or export its credential, and no route returns one. Disabling and
-signing out are audited with the actor and shown to the owner.
+**sign it out**. Sign-out never deletes a folder Bakery did not create. For a
+placement Bakery created, the worker runs the agent's logout in that folder and
+deletes the folder. For an adopted placement, the worker runs the provider's own
+logout and disables the placement; it deletes nothing. An Admin can never start
+a job on it, never pick it for a job, never reveal or export its credential, and
+no route returns one. Disabling and signing out are audited with the actor and
+shown to the owner.
 
 ### Before signing in
 
@@ -930,7 +945,7 @@ ordinary enrollment creation returns `201`.
 | `workerMaintenance.get/cancel`              | `GET /v1/workers/{id}/maintenance/{operationId}`; `POST .../{operationId}/cancellations`                           | Developer reads; Admin requests cancellation under phase rules.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `modelProviderAccounts.list`                | `GET /v1/model-provider-accounts`                                                                                  | Admin; `Page<ModelProviderAccount>` of organization-owned provider accounts — provider, `billing_identity`/`identity_hash` unique per `(organization_id, provider, identity_hash)` so cross-org identities never discover each other, billing route, safe `display_identity`, `verified_at`, `auth_state` (`unknown`/`signed_in`/`signed_out`/`invalid`) and quota source/remaining/observed time. Quota is null when unknown, never coerced to zero. No billing identity value is returned. Developers see only non-sensitive availability in worker projections.                                                          |
 | `workerProviderBindings.list/create/update` | `GET/POST /v1/workers/{id}/provider-bindings`; `PATCH .../{bindingId}`                                             | Admin; select a verified existing account or declare a new provider/billing route for authentication, configure placement or disable binding. Unique per `(worker_host_id, component_key, provider)`; carries `billing_route`, `enabled`, `auth_mode` (`host_native`/`api_secret`), `credential_location` (`harness_host`/`bakery_secret`), optional secret/account FK, `auth_generation`, `last_checked_at` and a safe problem — never credential values.                                                                                                                                                                  |
-| `workerProviderAuth.create/get/cancel`      | `POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts`; `GET/PATCH .../auth-attempts/{authAttemptId}` | Admin; create issues a bound, expiring attempt (`remote_device`/`remote_browser`/`terminal` flow), GET returns safe state only. The challenge is delivered once, at create/request time, to the initiating principal; responses are session-scoped and no-store, and protected challenge material is never returned raw or emitted as an event. Terminal-only adapters return an explicit terminal handoff (`flow=terminal`, safe local login instructions) instead of a fabricated remote login.                                                                                                                           |
+| `workerProviderAuth.create/get/cancel`      | `POST /v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts`; `GET/PATCH .../auth-attempts/{authAttemptId}` | The account's own person only, never an Admin on another person's behalf; create issues a bound, expiring attempt (`remote_device`/`remote_browser`/`terminal` flow), GET returns safe state only. The challenge is delivered once, at create/request time, to the initiating principal; responses are session-scoped and no-store, and protected challenge material is never returned raw or emitted as an event. Terminal-only adapters return an explicit terminal handoff (`flow=terminal`, safe local login instructions) instead of a fabricated remote login.                                                        |
 | `worker.reportInventory`                    | `POST /v1/worker/inventory`                                                                                        | Current worker; bounded inventory/check report with report ID, boot ID, expected revision and current generation. Rejected when the report host generation differs from the current credential generation or the expected inventory revision mismatches; components declaring capabilities outside the host's granted set are rejected (`UNPROCESSABLE`). An accepted report bumps `inventory_revision` on component changes and `readiness_revision`, and emits `worker.inventory_changed`/`worker.readiness_changed`. Safe allowlist, bounded response acknowledgment.                                                    |
 | `worker.heartbeat` (extend)                 | Existing heartbeat route                                                                                           | Current worker; add maintenance assignments/acks and supported provider-auth commands in distinct typed fields. Existing task commands unchanged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `worker.reportMaintenance`                  | `POST /v1/worker/maintenance/{operationId}/reports`                                                                | Current worker + maintenance fence; monotonically sequenced phase/check/receipt reports. Duplicate exact report returns the same result.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
