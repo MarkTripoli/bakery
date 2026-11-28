@@ -13,6 +13,16 @@ import {
 } from "../../apps/server/src/modules/knowledge/collect-blob.ts";
 import type { OrganizationBlobStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import type { SkillObjectStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
+import {
+  call as pluginCall,
+  CHECKLIST_HTML,
+  install as installPlugin,
+  pageBundle,
+  pagesManifest,
+  RENDER,
+} from "../helpers/plugin-pages-fixture.ts";
 
 /**
  * An in-memory object store, keyed the way the real one is.
@@ -1047,4 +1057,112 @@ Deno.test("an upload still in flight keeps its bytes until it expires or is aban
     );
     assertEquals(store.objects.size, 0);
   });
+});
+
+const bundledPage = {
+  id: "checklist",
+  title: "Release checklist",
+  file: "pages/checklist.html",
+};
+
+async function uploadBundleAsBlob(fixture: WorkerFixture, bytes: Uint8Array) {
+  const sha256 = await sha256Bytes(bytes);
+  const started = await pluginCall(fixture, "/v1/blobs/uploads", {
+    method: "POST",
+    body: { sha256, sizeBytes: bytes.byteLength, mediaType: "application/zip" },
+  });
+  assertEquals(started.status, 201, await started.clone().text());
+  const session = await started.json();
+  const part = await pluginCall(
+    fixture,
+    `/v1/blobs/uploads/${session.id}/parts/1`,
+    {
+      method: "PUT",
+      body: { sha256, content: btoa(String.fromCharCode(...bytes)) },
+    },
+  );
+  assertEquals(part.ok, true, await part.clone().text());
+  await part.body?.cancel();
+  const completed = await pluginCall(
+    fixture,
+    `/v1/blobs/uploads/${session.id}/complete`,
+    { method: "POST", body: {} },
+  );
+  assertEquals(completed.status, 201, await completed.clone().text());
+  await completed.body?.cancel();
+  return sha256;
+}
+
+async function publishBundle(fixture: WorkerFixture, digest: string) {
+  const created = await pluginCall(fixture, "/v1/plugin-packages", {
+    method: "POST",
+    body: {
+      name: `bundle-sweep-${crypto.randomUUID()}`,
+      displayName: "Bundle sweep",
+      license: "MIT",
+      provenance: { author: "bundle-sweep", method: "generated" },
+    },
+  });
+  assertEquals(created.status, 201, await created.clone().text());
+  const packageId = (await created.json()).id;
+  const version = await pluginCall(
+    fixture,
+    `/v1/plugin-packages/${packageId}/versions`,
+    {
+      method: "POST",
+      body: {
+        versionName: "1.0.0",
+        sdkRange: "^1.0.0",
+        manifest: pagesManifest([bundledPage]),
+        bundleObjectRef: blobObjectKey(fixture.organizationId, digest),
+        bundleDigest: digest,
+        sourceEvidence: { repository: "example/bundle", commit: "cafebabe" },
+        buildEvidence: { checks: ["typecheck"] },
+      },
+    },
+  );
+  assertEquals(version.status, 201, await version.clone().text());
+  return { packageId, versionId: (await version.json()).id };
+}
+
+Deno.test("a published plugin bundle uploaded as a blob outlives its upload session", async () => {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(async (fixture) => {
+      const bytes = await pageBundle({ [bundledPage.file]: CHECKLIST_HTML });
+      const digest = await uploadBundleAsBlob(fixture, bytes);
+      const installId = await installPlugin(
+        fixture,
+        await publishBundle(fixture, digest),
+      );
+      const pageStatus = async () => {
+        const response = await pluginCall(
+          fixture,
+          `/v1/plugin-installs/${installId}/pages/${bundledPage.id}/document?${RENDER}`,
+          { method: "GET" },
+        );
+        await response.body?.cancel();
+        return response.status;
+      };
+      assertEquals(await pageStatus(), 200);
+
+      await fixture.pgDatabase.query(
+        `update bakery.blob_upload_sessions
+            set expires_at = now() - interval '1 day'
+          where organization_id = $1`,
+        [fixture.organizationId],
+      );
+      const swept = await sweepCollectableBlobs(fixture.pgDatabase, store);
+      assertEquals(swept.collected, 0);
+      assertNotEquals(
+        await store.stat(blobObjectKey(fixture.organizationId, digest)),
+        null,
+      );
+      assertEquals(await pageStatus(), 200);
+    }, { skillFileStore: store });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
 });

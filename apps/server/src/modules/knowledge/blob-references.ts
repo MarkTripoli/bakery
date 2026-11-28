@@ -110,6 +110,14 @@ export const blobReferenceKinds: readonly BlobReferenceKind[] = [
     column: "sha256",
     liveCondition: "state = 'pending' and expires_at > now()",
   },
+  {
+    kind: "plugin-version-bundle",
+    table: "plugin_versions",
+    constraint: null,
+    names: "digest",
+    column: "bundle_digest",
+    liveCondition: "bundle_purged_at is null",
+  },
 ];
 
 function assertRegistry(kinds: readonly BlobReferenceKind[]): void {
