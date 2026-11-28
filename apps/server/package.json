@@ -1,6 +1,7 @@
 {
   "name": "@bakery/server",
   "private": true,
+  "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "exports": {
     "./outbox-dispatch-task": "./src/platform/outbox-dispatch-task.ts"
