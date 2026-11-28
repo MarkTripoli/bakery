@@ -200,7 +200,7 @@ A failed backup keeps a stable code and the runner's plain-text detail:
 | `destination_refused`     | only ever the cause of a `not_copied` backup (below): the off-site destination said no.                                                                                                                                                                                                                |
 | `destination_unreachable` | only ever the cause of a `not_copied` backup (below): no answer, or an unverifiable copy.                                                                                                                                                                                                              |
 | `incomplete_set`          | the finished set was missing a state store, or did not match its manifest, so it is **not a recoverable backup** and was not kept as `latest`. The detail names the store (for example `redis: store_not_captured`) or the cause `manifest_builder_missing` (below). Fix that and take another backup. |
-| `drain_timeout`           | the installation did not go quiet within 10 minutes, so **no backup was taken** and the installation was released. The detail counts what was still in flight (worker attempts and open transactions). See "While a backup is taken" below.                                                            |
+| `drain_timeout`           | the installation did not go quiet within 10 minutes, so **no backup was taken** and the installation was released. The detail counts what was still in flight (worker attempts, open transactions, plugin authoring runs and machine operations). See "While a backup is taken" below.                 |
 | `runner_error`            | anything else: `journalctl -u bakery-backup-runner` has the script's last lines.                                                                                                                                                                                                                       |
 
 ### Taken, but not copied off-site (`not_copied`)
@@ -280,13 +280,19 @@ runner's routes, and attempts already running.
 **What "quiet" means, and what it does not.** The server reports `quiesced` only
 when all of this is true: no worker job attempt is leased, running or canceling
 with an unexpired lease; no other open database transaction of the server's role
-began before the hold; and the hold has lasted at least 5 seconds (the settle
-window, which covers a write that passed the check just before the hold began).
-It **cannot see** Inngest or Redis engine steps, work a worker does without a
-lease, a transaction of another database role, or a transaction that began
-before the hold and stays open past the settle window. An attempt whose lease
-has lapsed is not waited for: the lease rule already fences it. The references
-list of a backup (slice A) is read while the hold is on, so it matches the dump.
+began before the hold; no plugin authoring run is running and has reported in
+the last 15 minutes; no machine maintenance operation a machine has started
+(applying or reconciling) is unfinished, unexpired and on a machine that
+reported in the last 60 seconds; and the hold has lasted at least 5 seconds (the
+settle window, which covers a write that passed the check just before the hold
+began). It **cannot see** Inngest or Redis engine steps, work a worker does
+without a lease, a transaction of another database role, or a transaction that
+began before the hold and stays open past the settle window. An attempt whose
+lease has lapsed is not waited for: the lease rule already fences it. A machine
+request that is still queued, waiting for idle or needing attention is not
+waited for either: an offline machine may never start it, and nothing on that
+machine is changing. The references list of a backup (slice A) is read while the
+hold is on, so it matches the dump.
 
 **The hold always ends.** It is lease-bound: it lasts only as long as the
 claim's lease (5 minutes), and every running report from the runner extends
@@ -299,9 +305,10 @@ is written to the audit trail (`backupRunner.maintenance.exit`, outcome
 **`drain_timeout`.** The runner waits up to 10 minutes for the installation to
 go quiet. If work is still in flight it reports `failed` with `drain_timeout`,
 takes no backup, and the installation is released. The detail says how many
-worker attempts and open transactions were still running. Fix: find the
-long-running attempts (`GET /v1/workers`), let them finish or cancel them, or
-set the workers to draining, then ask for another backup.
+worker attempts, open transactions, plugin authoring runs and machine operations
+were still running. Fix: find the long-running attempts (`GET /v1/workers`), let
+them finish or cancel them, or set the workers to draining; let a plugin
+authoring run or a machine update finish; then ask for another backup.
 
 **Audit.** Entering and leaving are audited as `backupRunner.maintenance.enter`
 and `backupRunner.maintenance.exit` with the runner credential's generation, the
