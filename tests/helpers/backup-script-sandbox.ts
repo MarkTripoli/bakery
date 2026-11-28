@@ -37,8 +37,13 @@ case "$service" in
         echo "dump of $database" ;;
       psql)
         sql=\${cmd[\${#cmd[@]}-1]}
+        if [[ -n "\${FAKE_REFERENCES_BEFORE_FILES_IN:-}" ]] &&
+          [[ -n "$(find "$FAKE_REFERENCES_BEFORE_FILES_IN" -name files.tar.gz.age 2>/dev/null)" ]]; then
+          exit 1
+        fi
         if [[ "$sql" == *jsonb_build_object* ]]; then
           if [[ -n "\${FAKE_FAIL_REFERENCES:-}" ]]; then exit 1; fi
+          if [[ "$sql" == *"count(*)"* ]]; then echo "7 2"; fi
           echo '{"format":1,"storageBackend":"filesystem","skillFiles":[{"objectKey":"skills/a","sha256":"x"}],"blobs":[]}'
         else
           echo "7 2"

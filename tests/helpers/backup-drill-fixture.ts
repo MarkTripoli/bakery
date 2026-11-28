@@ -29,6 +29,10 @@ export const REDIS = "redis:7.4-alpine@sha256:" + "b".repeat(64);
 export const SKILL_KEY =
   "organizations/11111111-1111-4111-8111-111111111111/skill-versions/22222222-2222-4222-8222-222222222222/sha256/abc";
 export const SKILL_BYTES = "skill file bytes";
+export const BLOB_BYTES = "artifact blob bytes";
+export const BLOB_SHA256 = "4f".repeat(32);
+export const BLOB_KEY =
+  `organizations/11111111-1111-4111-8111-111111111111/blobs/sha256/${BLOB_SHA256}`;
 
 export const EFFECTS: EffectRow[] = [
   {
@@ -88,6 +92,7 @@ export async function withDrillFixture(
     cutoff?: "database" | "none";
     storageBackend?: "filesystem" | "r2";
     skillFiles?: number;
+    blobs?: number;
   },
   work: (fixture: DrillFixture) => Promise<void>,
 ): Promise<void> {
@@ -107,6 +112,7 @@ export async function withDrillFixture(
     }
     const census = options.census ?? await censusOf(EFFECTS);
     const skillFiles = options.skillFiles ?? 1;
+    const blobs = options.blobs ?? 1;
     await writeBackupManifest({
       directory: set,
       startedAt: new Date("2026-11-21T03:00:00.000Z"),
@@ -116,7 +122,7 @@ export async function withDrillFixture(
         id: "key-2026",
         fingerprint: keyFingerprint(KEY_BYTES),
       },
-      references: { skillFiles, blobs: 0 },
+      references: { skillFiles, blobs },
       ...(options.cutoff === "none"
         ? {}
         : { cutoff: { at: CUTOFF_AT, source: "database", effects: census } }),
@@ -162,7 +168,11 @@ export async function withDrillFixture(
         sizeBytes: SKILL_BYTES.length,
         sha256: await sha256Hex(SKILL_BYTES),
       }],
-      blobs: [],
+      blobs: blobs === 0 ? [] : [{
+        objectKey: BLOB_KEY,
+        sizeBytes: BLOB_BYTES.length,
+        sha256: await sha256Hex(BLOB_BYTES),
+      }],
     });
     const rows = EFFECTS.map((e) => `${e.id}|${e.status}|${e.operation}`).join(
       "\n",
@@ -225,6 +235,16 @@ export async function withDrillFixture(
                 const path = join(root, "skills", SKILL_KEY);
                 await Deno.mkdir(join(path, ".."), { recursive: true });
                 await Deno.writeTextFile(path, SKILL_BYTES);
+              }
+              if (!overrides.script?.["skip-blob"]) {
+                const path = join(root, "skills", BLOB_KEY);
+                await Deno.mkdir(join(path, ".."), { recursive: true });
+                await Deno.writeTextFile(
+                  path,
+                  overrides.script?.["corrupt-blob"]
+                    ? BLOB_BYTES.toUpperCase()
+                    : BLOB_BYTES,
+                );
               }
             }
             return result;
