@@ -47,6 +47,36 @@ Left out on purpose, and listed in the manifest with the reason: `incoming`
 secrets key and the age identity are operator-managed and secret) and
 `postgres-roles` (recreated when a restore starts a database).
 
+Each store names the module that owns its state (`owners` in the same file), and
+`tests/unit/backup-store-owners_test.ts` fails when a store has no owner, when a
+module with migrations does not own `postgres-bakery`, or when a path under
+`/var/lib/bakery` is in no store's paths (or under one) and not on the test's
+pinned list of paths left out of backups, each with its reason. It finds paths
+as `/var/lib/bakery/...` literals in every file under `scripts/deploy`, as paths
+built on a shell variable set to `/var/lib/bakery` in those files, and as the
+host side of each volume in `infra/production/compose.yaml`. It does not follow
+constants in JavaScript or TypeScript, and it skips names that start with a dot
+(temporary files). The found list is pinned, so a new path it finds fails the
+test until it is added to a store or to the left-out list. Left out today:
+`deploy/history.jsonl` (unsent release messages), `deploy/gate-approvals.json`
+(approvals for a release waiting at a gate), `deploy/recovery/`
+(recovery-launcher run records), `release-target` (rebuilt from release
+artifacts), `wal-spool` (archived off-site) and the backup machinery (`backups`,
+`backup-runner`).
+
+| store                            | owned by                                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `postgres-bakery`                | every server module with migrations: `apps/server/src/platform` and `apps/server/src/modules/*` |
+| `postgres-inngest`               | `apps/server/src/modules/workflow-adapter`                                                      |
+| `redis`                          | `apps/server/src/modules/workflow-adapter`                                                      |
+| `files`                          | `apps/server/src/modules/catalog` (skills), `apps/worker` (worker state)                        |
+| `release-journal`                | `scripts/deploy`                                                                                |
+| `object-references`              | `apps/server/src/modules/catalog`, `apps/server/src/modules/knowledge`                          |
+| `postgres-base-backup`           | `apps/server/src/modules/backups` (#64)                                                         |
+| `secrets-key-identity`           | `apps/server/src/modules/secrets`, `apps/server/src/modules/backups` (#64)                      |
+| `incoming`, `host-configuration` | `scripts/deploy`                                                                                |
+| `postgres-roles`                 | `infra/production` (the role bootstrap script)                                                  |
+
 **The secrets key is yours to keep.** The manifest records only the key's id and
 a fingerprint. The key file (`BAKERY_SECRETS_KEY_FILE`,
 `/etc/bakery/secrets.key`) is read **once, only to compute the fingerprint**,
