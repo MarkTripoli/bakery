@@ -7959,5 +7959,12 @@
   "library.skill.versions.fingerprintHelpLabel": "⟪What a fingerprint is⟫",
   "library.skill.versions.fingerprintHelp": "⟪A fingerprint identifies the exact files of a version. Two versions with the same fingerprint have the same files.⟫",
   "library.skill.access.helpLabel": "⟪What allowing a workflow means⟫",
-  "library.skill.access.help": "⟪A private skill is yours alone. Letting a shared workflow use it lets everyone who can see or run that workflow run it with the skill. They never see its files.⟫"
+  "library.skill.access.help": "⟪A private skill is yours alone. Letting a shared workflow use it lets everyone who can see or run that workflow run it with the skill. They never see its files.⟫",
+  "library.skill.turnOff.workflows": "⟪{count, plural, one {# workflow uses this skill. New runs of it will be refused at the steps that need it.} other {# workflows use this skill. New runs of them will be refused at the steps that need it.}}⟫",
+  "library.skill.turnOff.none": "⟪No workflow uses it.⟫",
+  "library.skill.turnOff.unknown": "⟪Bakery could not check which workflows use it.⟫",
+  "library.skill.turnOff.more": "⟪More workflows use it than are listed here.⟫",
+  "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep version {old}. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
+  "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
+  "library.skill.access.share": "⟪Share a copy with the organization…⟫"
 }

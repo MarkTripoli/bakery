@@ -8,7 +8,9 @@ import type {
   SkillVersionResponse,
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
+import { RouterLink } from "../app/router-link.tsx";
 import {
+  skillDraftQueryOptions,
   skillQueryOptions,
   skillSourceQueryOptions,
   skillUsedByQueryOptions,
@@ -281,6 +283,39 @@ function FilesCard(
   );
 }
 
+function DraftRow({ skill }: { readonly skill: SkillResponse }) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const canChange = useCanChangeSkill(skill) === true;
+  const draft = useQuery({
+    ...skillDraftQueryOptions(api, scope, skill.id),
+    enabled: canChange && scope.organizationId !== null,
+    retry: false,
+  });
+  if (!canChange || draft.data === undefined) return null;
+  return (
+    <UI.Stack gap="tight" data-testid="skill-draft-row">
+      <UI.Text variant="strong">
+        {draft.data.baseRevision === null
+          ? translate("library.skills.editor.draftNew")
+          : translate("library.skills.editor.draftBased", {
+            number: draft.data.baseRevision,
+          })}
+      </UI.Text>
+      <UI.Inline>
+        <RouterLink
+          to="/library/skills/$skillId/edit"
+          params={{ skillId: skill.id }}
+          variant="sentence"
+        >
+          {translate("library.skills.continueEditing")}
+        </RouterLink>
+      </UI.Inline>
+    </UI.Stack>
+  );
+}
+
 function VersionsCard(
   { skill, state }: {
     readonly skill: SkillResponse;
@@ -306,6 +341,7 @@ function VersionsCard(
         label={translate("library.skill.versions.fingerprintHelpLabel")}
         help={translate("library.skill.versions.fingerprintHelp")}
       />
+      <DraftRow skill={skill} />
       {versions.isError
         ? (
           <CardError
@@ -480,9 +516,10 @@ function UsedByCard(
 
 /** A private skill only. Only its owner may read the grants; anyone else is not shown the card. */
 function AccessCard(
-  { skill, versions }: {
+  { skill, versions, shareCopy }: {
     readonly skill: SkillResponse;
     readonly versions: readonly SkillVersionResponse[];
+    readonly shareCopy: (() => void) | null;
   },
 ) {
   const api = useBakeryApi();
@@ -542,6 +579,13 @@ function AccessCard(
             </UI.Stack>
           </UI.Stack>
         )}
+      {shareCopy === null ? null : (
+        <UI.Inline>
+          <UI.Button variant="quiet" onClick={shareCopy}>
+            {translate("library.skill.access.share")}
+          </UI.Button>
+        </UI.Inline>
+      )}
       {grants.hasNextPage && !grants.isError
         ? (
           <UI.Button
@@ -715,7 +759,22 @@ function OriginCard({ skill }: { readonly skill: SkillResponse }) {
   );
 }
 
-function SkillBody({ skill }: { readonly skill: SkillResponse }) {
+function SkillView({ skill }: { readonly skill: SkillResponse }) {
+  const { actions, below, shareCopy } = useSkillActions(skill);
+  return (
+    <>
+      <SkillHeader skill={skill} actions={actions} below={below} />
+      <SkillBody skill={skill} shareCopy={shareCopy} />
+    </>
+  );
+}
+
+function SkillBody(
+  { skill, shareCopy }: {
+    readonly skill: SkillResponse;
+    readonly shareCopy: (() => void) | null;
+  },
+) {
   const state = useVersions(skill);
   return (
     <UI.FormWithSummary
@@ -724,7 +783,13 @@ function SkillBody({ skill }: { readonly skill: SkillResponse }) {
           <VersionsCard skill={skill} state={state} />
           <UsedByCard skill={skill} versions={state.items} />
           {skill.scope === "personal"
-            ? <AccessCard skill={skill} versions={state.items} />
+            ? (
+              <AccessCard
+                skill={skill}
+                versions={state.items}
+                shareCopy={shareCopy}
+              />
+            )
             : null}
           <OriginCard skill={skill} />
         </UI.Stack>
@@ -735,12 +800,17 @@ function SkillBody({ skill }: { readonly skill: SkillResponse }) {
   );
 }
 
-function SkillHeader({ skill }: { readonly skill: SkillResponse }) {
+function SkillHeader(
+  { skill, actions, below }: {
+    readonly skill: SkillResponse;
+    readonly actions: ReactNode;
+    readonly below: ReactNode;
+  },
+) {
   const { translate } = useI18n();
   const organizationName = useOrganizationName();
   const canChange = useCanChangeSkill(skill);
   const words = (entry: Words) => translate(entry.key, entry.values);
-  const { actions, below } = useSkillActions(skill);
   const phone = useShellViewport() === "phone";
   return (
     <>
@@ -896,8 +966,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
       {breadcrumbs}
       <UI.SettingsContent data-testid="skill-page" variant="wide">
         <SkillToast />
-        <SkillHeader skill={skill} />
-        <SkillBody key={skill.id} skill={skill} />
+        <SkillView key={skill.id} skill={skill} />
       </UI.SettingsContent>
     </>
   );

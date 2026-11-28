@@ -1,5 +1,10 @@
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { SkillResponse } from "../../api/client.ts";
@@ -7,6 +12,8 @@ import { useBakeryApi } from "../../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
   skillDraftQueryOptions,
+  skillUsedByQueryOptions,
+  skillUseGrantsQueryOptions,
 } from "../../api/query.ts";
 import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
@@ -79,7 +86,11 @@ function failureOf(error: unknown): Failure {
 
 export function useSkillActions(
   skill: SkillResponse,
-): { readonly actions: ReactNode; readonly below: ReactNode } {
+): {
+  readonly actions: ReactNode;
+  readonly below: ReactNode;
+  readonly shareCopy: (() => void) | null;
+} {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -150,7 +161,12 @@ export function useSkillActions(
   });
   const pending = copy.isPending || update.isPending;
 
-  const open = (next: Exclude<Dialog, null>) => {
+  const open = (
+    next: Exclude<Dialog, null>,
+    preferred: "organization" | "personal" = admin
+      ? "organization"
+      : "personal",
+  ) => {
     opener.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -158,10 +174,9 @@ export function useSkillActions(
     setFailure(null);
     setTried(false);
     if (next === "copy") {
-      const scope = admin ? "organization" : "personal";
-      setName(suggestedName(scope));
+      setName(suggestedName(preferred));
       setNameTyped(false);
-      setCopyScope(scope);
+      setCopyScope(preferred);
     }
     if (next === "rename") setName(skill.name);
     setDialog(next);
@@ -541,6 +556,7 @@ export function useSkillActions(
           >
             <UI.Stack gap="compact">
               <UI.Text>{translate("library.skill.turnOff.body")}</UI.Text>
+              <StoppedWorkflows skill={skill} />
               {failureLine}
             </UI.Stack>
           </UI.AlertDialog>
@@ -548,5 +564,74 @@ export function useSkillActions(
         : null}
     </>
   );
-  return { actions: bar, below };
+  const shareCopy = admin && !offline
+    ? () => open("copy", "organization")
+    : null;
+  return { actions: bar, below, shareCopy };
+}
+
+function StoppedWorkflows({ skill }: { readonly skill: SkillResponse }) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const usedBy = useInfiniteQuery(
+    skillUsedByQueryOptions(api, scope, skill.id, 100),
+  );
+  const grants = useInfiniteQuery({
+    ...skillUseGrantsQueryOptions(api, scope, skill.id, 100),
+    enabled: skill.scope === "personal" && scope.organizationId !== null,
+  });
+  const reads = skill.scope === "personal" ? [usedBy, grants] : [usedBy];
+  if (reads.some((read) => read.isError)) {
+    return (
+      <UI.Text variant="muted">
+        {translate("library.skill.turnOff.unknown")}
+      </UI.Text>
+    );
+  }
+  if (reads.some((read) => read.isPending)) {
+    return <UI.Skeleton shape="row" />;
+  }
+  const workflows = new Map([
+    ...usedBy.data!.pages.flatMap((page) => page.items)
+      .filter((item) => item.kind === "workflow")
+      .map((item) => [item.definitionId, item.definitionName] as const),
+    ...(grants.data?.pages.flatMap((page) => page.items) ?? [])
+      .map((grant) => [grant.workflowId, grant.workflowName] as const),
+  ]);
+  const more = reads.some((read) => read.hasNextPage);
+  if (workflows.size === 0 && !more) {
+    return (
+      <UI.Text variant="muted">
+        {translate("library.skill.turnOff.none")}
+      </UI.Text>
+    );
+  }
+  return (
+    <UI.Stack gap="tight">
+      <UI.Text>
+        {translate("library.skill.turnOff.workflows", {
+          count: workflows.size,
+        })}
+      </UI.Text>
+      <UI.Stack
+        gap="none"
+        role="list"
+        aria-label={translate("library.skill.usedBy.workflows")}
+      >
+        {[...workflows].map(([id, name]) => (
+          <div key={id} role="listitem">
+            <UI.Text variant="strong">{name}</UI.Text>
+          </div>
+        ))}
+      </UI.Stack>
+      {more
+        ? (
+          <UI.Text variant="muted">
+            {translate("library.skill.turnOff.more")}
+          </UI.Text>
+        )
+        : null}
+    </UI.Stack>
+  );
 }

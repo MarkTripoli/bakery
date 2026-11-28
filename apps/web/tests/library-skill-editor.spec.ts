@@ -227,8 +227,14 @@ for (
       }).click();
       const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
       await expect(box).toBeFocused();
+      await expect(page.getByText("1 problem", { exact: true })).toBeVisible();
+      await expect(box.locator(".ui-document-editor__marked")).toHaveText(
+        "three",
+      );
+      await still(page, "skill-editor-problem-line");
       await page.keyboard.type("HERE ");
       await expect(box).toContainText("HERE three");
+      await expect(box.locator(".ui-document-editor__marked")).toHaveCount(0);
     });
 
     test("changing the licence after a check keeps the result and says it is old", async ({ page }) => {
@@ -435,6 +441,38 @@ for (
       await still(page, "skill-editor-problems");
     });
 
+    test("publishing a private skill that workflows use says they keep their version", async ({ page }) => {
+      await skillEditorFixture(page, { scope: "personal" });
+      await page.route(
+        (url) => url.pathname.endsWith("/use-grants"),
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                id: "00000000-0000-4000-8000-000000000901",
+                skillId: "00000000-0000-4000-8000-000000000902",
+                skillVersionId: "00000000-0000-4000-8000-000000000903",
+                revision: 2,
+                workflowId: "00000000-0000-4000-8000-000000000904",
+                workflowName: "Weekly digest",
+                revisionDigest: "sha256:2222abcdef0123456789",
+                stepPath: "/steps/0",
+                grantedBy: "00000000-0000-4000-8000-000000000001",
+                createdAt: "2026-11-18T09:00:00.000Z",
+                version: 1,
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Workflows that use this skill keep version 2. To give a workflow version 3, update its step; you will be asked to allow the new version.",
+      );
+      await still(page, "skill-editor-publish-private");
+    });
+
     test("Publish with no problems asks first, then opens the skill with the new version in use", async ({ page }) => {
       const { calls } = await skillEditorFixture(page);
       await page.goto(EDITOR);
@@ -510,6 +548,11 @@ for (
       await expect(
         page.getByRole("button", { name: "Continue editing" }),
       ).toBeVisible();
+      const row = page.getByTestId("skill-draft-row");
+      await expect(row).toContainText("Draft · ");
+      await still(page, "skill-draft-row");
+      await row.getByRole("link", { name: "Continue editing" }).click();
+      await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
     });
 
     test("opening the editor with no draft says so and starts one on request", async ({ page }) => {

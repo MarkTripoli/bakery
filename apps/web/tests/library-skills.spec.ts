@@ -959,8 +959,14 @@ for (
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog.getByText("Turn off House style?")).toBeVisible();
-      await expect(dialog.getByText(/keep working with the version they have/))
-        .toBeVisible();
+      await expect(dialog).toContainText(
+        "Turning it off stops it everywhere until you turn it on again.",
+      );
+      await expect(dialog).toContainText(
+        "1 workflow uses this skill. New runs of it will be refused at the steps that need it.",
+      );
+      await expect(dialog.getByRole("listitem")).toHaveText(["Weekly digest"]);
+      await expect(dialog).not.toContainText("keep working");
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-dialog");
       await dialog.getByRole("button", { name: "Turn off" }).click();
@@ -978,6 +984,62 @@ for (
         0,
       );
       expect(writes(seen).at(-1)?.body).toMatchObject({ enabled: true });
+    });
+
+    test("turning off an organization skill names every workflow that uses it", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByRole("listitem")).toHaveText([
+        "Release",
+        "Nightly build",
+      ]);
+      await expect(dialog).toContainText("2 workflows use this skill.");
+      await page.mouse.move(700, 700);
+      await still(page, "skill-turn-off-organization");
+    });
+
+    test("turning off says when it could not check what uses the skill", async ({ page }) => {
+      await skillsFixture(page, { role: "admin", usedByStatus: 500 });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Bakery could not check which workflows use it.",
+      );
+    });
+
+    test("an administrator shares a copy of a private skill with the organization", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.houseStyle));
+      const share = page.getByRole("button", {
+        name: "Share a copy with the organization…",
+      });
+      await share.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio", { name: "Organization" }))
+        .toBeChecked();
+      await expect(dialog.getByRole("textbox", { name: /Name/ })).toHaveValue(
+        "House style (Fixture Org)",
+      );
+      await page.keyboard.press("Escape");
+      await expect(share).toBeFocused();
+      await still(page, "skill-share-copy");
+    });
+
+    test("someone who cannot add organization skills is not offered to share one", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.houseStyle));
+      await expect(page.getByTestId("skill-access")).toContainText(
+        "Weekly digest",
+      );
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
     });
 
     test("a change the server refuses says nothing changed", async ({ page }) => {

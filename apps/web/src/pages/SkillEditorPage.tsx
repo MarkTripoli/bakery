@@ -12,6 +12,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   skillDraftQueryOptions,
   skillQueryOptions,
+  skillUseGrantsQueryOptions,
   skillVersionsQueryOptions,
 } from "../api/query.ts";
 import {
@@ -67,6 +68,32 @@ function FailureLine(
       {translate(`library.skills.editor.failure.${failure}` as never)}
     </UI.InlineNotice>
   );
+}
+
+function PinnedWorkflows(
+  { skill, keeps, next }: {
+    readonly skill: SkillResponse;
+    readonly keeps: number;
+    readonly next: number;
+  },
+) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const grants = useInfiniteQuery(
+    skillUseGrantsQueryOptions(api, scope, skill.id),
+  );
+  const used = (grants.data?.pages[0]?.items.length ?? 0) > 0;
+  return used
+    ? (
+      <UI.Text>
+        {translate("library.skills.editor.publish.pinned", {
+          old: keeps,
+          number: next,
+        })}
+      </UI.Text>
+    )
+    : null;
 }
 
 function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
@@ -621,6 +648,13 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           ? <UI.Skeleton shape="row" />
           : (
             <UI.DocumentEditor
+              markedLines={stale
+                ? []
+                : problems.flatMap((problem) =>
+                  problem.file === selected.path && problem.line !== null
+                    ? [problem.line]
+                    : []
+                )}
               aria-label={translate("library.skills.editor.file.label", {
                 file: selected.path,
               })}
@@ -780,6 +814,15 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             <UI.Text variant="caption">
               {translate("library.skills.editor.untilPublish")}
             </UI.Text>
+            {problems.length === 0 || stale ? null : (
+              <UI.Inline>
+                <UI.Badge tone="warning">
+                  {translate("library.skills.editor.problemCount", {
+                    count: problems.length,
+                  })}
+                </UI.Badge>
+              </UI.Inline>
+            )}
           </UI.Stack>
         }
       />
@@ -919,9 +962,23 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           </UI.Button>
         }
       >
-        {translate("library.skills.editor.publish.body", {
-          number: nextRevision,
-        })}
+        <UI.Stack gap="compact">
+          <UI.Text>
+            {translate("library.skills.editor.publish.body", {
+              number: nextRevision,
+            })}
+          </UI.Text>
+          {dialog === "publish" && skill.scope === "personal" &&
+              skill.activeRevision !== null
+            ? (
+              <PinnedWorkflows
+                skill={skill}
+                keeps={skill.activeRevision}
+                next={nextRevision}
+              />
+            )
+            : null}
+        </UI.Stack>
       </UI.AlertDialog>
       <UI.AlertDialog
         open={dialog === "discard"}

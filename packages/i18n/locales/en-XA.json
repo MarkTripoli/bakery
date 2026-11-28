@@ -7959,5 +7959,12 @@
   "library.skill.versions.fingerprintHelpLabel": "⟦Ŵĥàŧ à ƒïñĝëŕþŕïñŧ ïš ŧëšŧŧ⟧",
   "library.skill.versions.fingerprintHelp": "⟦À ƒïñĝëŕþŕïñŧ ïðëñŧïƒïëš ŧĥë ëẋàçŧ ƒïļëš ôƒ à ṽëŕšïôñ. Ŧŵô ṽëŕšïôñš ŵïŧĥ ŧĥë šàɱë ƒïñĝëŕþŕïñŧ ĥàṽë ŧĥë šàɱë ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skill.access.helpLabel": "⟦Ŵĥàŧ àļļôŵïñĝ à ŵôŕķƒļôŵ ɱëàñš ŧëšŧ çôþ⟧",
-  "library.skill.access.help": "⟦À þŕïṽàŧë šķïļļ ïš ÿôûŕš àļôñë. Ļëŧŧïñĝ à šĥàŕëð ŵôŕķƒļôŵ ûšë ïŧ ļëŧš ëṽëŕÿôñë ŵĥô çàñ šëë ôŕ ŕûñ ŧĥàŧ ŵôŕķƒļôŵ ŕûñ ïŧ ŵïŧĥ ŧĥë šķïļļ. Ŧĥëÿ ñëṽëŕ šëë ïŧš ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
+  "library.skill.access.help": "⟦À þŕïṽàŧë šķïļļ ïš ÿôûŕš àļôñë. Ļëŧŧïñĝ à šĥàŕëð ŵôŕķƒļôŵ ûšë ïŧ ļëŧš ëṽëŕÿôñë ŵĥô çàñ šëë ôŕ ŕûñ ŧĥàŧ ŵôŕķƒļôŵ ŕûñ ïŧ ŵïŧĥ ŧĥë šķïļļ. Ŧĥëÿ ñëṽëŕ šëë ïŧš ƒïļëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "library.skill.turnOff.workflows": "⟦{count, plural, one {# workflow uses this skill. New runs of it will be refused at the steps that need it.} other {# workflows use this skill. New runs of them will be refused at the steps that need it.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "library.skill.turnOff.none": "⟦Ñô ŵôŕķƒļôŵ ûšëš ïŧ. ŧëšŧ⟧",
+  "library.skill.turnOff.unknown": "⟦Ɓàķëŕÿ çôûļð ñôŧ çĥëçķ ŵĥïçĥ ŵôŕķƒļôŵš ûšë ïŧ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.skill.turnOff.more": "⟦Ṁôŕë ŵôŕķƒļôŵš ûšë ïŧ ŧĥàñ àŕë ļïšŧëð ĥëŕë. ŧëšŧ çôþÿ ŧëš⟧",
+  "library.skills.editor.publish.pinned": "⟦Ŵôŕķƒļôŵš ŧĥàŧ ûšë ŧĥïš šķïļļ ķëëþ ṽëŕšïôñ {old}. Ŧô ĝïṽë à ŵôŕķƒļôŵ ṽëŕšïôñ {number}, ûþðàŧë ïŧš šŧëþ; ÿôû ŵïļļ ƀë àšķëð ŧô àļļôŵ ŧĥë ñëŵ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "library.skills.editor.problemCount": "⟦{count, plural, one {# problem} other {# problems}} ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.skill.access.share": "⟦Šĥàŕë à çôþÿ ŵïŧĥ ŧĥë ôŕĝàñïžàŧïôñ… ŧëšŧ çôþÿŧ⟧"
 }
