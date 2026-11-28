@@ -60,34 +60,6 @@ function decodeUtf8(bytes: Uint8Array): string | null {
   }
 }
 
-function frontMatterLines(text: string): string[] {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  if (lines[0]?.trimEnd() !== FRONT_MATTER_FENCE) invalid();
-  const end = lines.findIndex((line, index) =>
-    index > 0 && line.trimEnd() === FRONT_MATTER_FENCE
-  );
-  if (end < 0) invalid();
-  return lines.slice(1, end);
-}
-
-export function parseSkillMdFrontMatter(
-  text: string,
-): Readonly<Record<string, unknown>> {
-  let parsed: unknown;
-  try {
-    parsed = parseYaml(frontMatterLines(text).join("\n"), {
-      maxAliasCount: 0,
-      uniqueKeys: true,
-    });
-  } catch {
-    return invalid();
-  }
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    invalid();
-  }
-  return parsed as Record<string, unknown>;
-}
-
 export type SkillMdProblem = Readonly<{
   line: number;
   code: string;
@@ -192,28 +164,37 @@ function textFieldState(
   return "ok";
 }
 
-export function skillMdFrontMatterProblems(
-  text: string,
-): readonly SkillMdProblem[] {
+type FrontMatterRead = Readonly<{
+  problems: readonly SkillMdProblem[];
+  parsed: unknown;
+  frontMatter: readonly string[];
+}>;
+
+function readFrontMatter(text: string, fileName: string): FrontMatterRead {
+  const refused = (problem: SkillMdProblem): FrontMatterRead => ({
+    problems: [problem],
+    parsed: null,
+    frontMatter: [],
+  });
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   if (lines[0]?.trimEnd() !== FRONT_MATTER_FENCE) {
-    return [{
+    return refused({
       line: 1,
       code: "front_matter_missing",
       message:
-        "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
-    }];
+        `${fileName} has no front matter. It must start with a name and a description between two --- lines.`,
+    });
   }
   const end = lines.findIndex((line, index) =>
     index > 0 && line.trimEnd() === FRONT_MATTER_FENCE
   );
   if (end < 0) {
-    return [{
+    return refused({
       line: 1,
       code: "front_matter_unclosed",
       message:
         "The front matter starts on line 1 but never ends. Add a line with --- after the last field.",
-    }];
+    });
   }
   const frontMatter = lines.slice(1, end);
   const crowded = frontMatter.findIndex((line) =>
@@ -221,13 +202,13 @@ export function skillMdFrontMatterProblems(
   );
   if (crowded >= 0) {
     const line = crowded + 2;
-    return [{
+    return refused({
       line,
       code: "front_matter_yaml",
       message: `Column ${
         frontMatter[crowded].indexOf(":") + 2
       }: Line ${line} needs a space after the colon.`,
-    }];
+    });
   }
   let parsed: unknown;
   try {
@@ -237,23 +218,41 @@ export function skillMdFrontMatterProblems(
     });
   } catch (error) {
     const fault = yamlFault(error, frontMatter);
-    return [{
+    return refused({
       line: fault.line,
       code: "front_matter_yaml",
       message: fault.message,
-    }];
+    });
   }
   if (
     parsed !== null && (typeof parsed !== "object" || Array.isArray(parsed))
   ) {
-    return [{
+    return refused({
       line: 2,
       code: "field_type",
       message:
         "The front matter must be key: value pairs whose values are text.",
-    }];
+    });
   }
-  const fields = (parsed ?? {}) as Record<string, unknown>;
+  return { problems: [], parsed, frontMatter };
+}
+
+export function parseSkillMdFrontMatter(
+  text: string,
+): Readonly<Record<string, unknown>> {
+  const read = readFrontMatter(text, SKILL_MD);
+  if (read.problems.length > 0 || read.parsed === null) invalid();
+  return read.parsed as Record<string, unknown>;
+}
+
+export function skillMdFrontMatterProblems(
+  text: string,
+  fileName: string = SKILL_MD,
+): readonly SkillMdProblem[] {
+  const read = readFrontMatter(text, fileName);
+  if (read.problems.length > 0) return read.problems;
+  const { frontMatter } = read;
+  const fields = (read.parsed ?? {}) as Record<string, unknown>;
   const fieldLine = (key: string): number => {
     const index = frontMatter.findIndex((line) =>
       new RegExp(`^${key}\\s*:`).test(line)
@@ -307,12 +306,8 @@ function isDisallowedControl(character: string): boolean {
 }
 
 function boundedText(value: unknown, maxLength?: number): string {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (text.length < 1 || (maxLength !== undefined && text.length > maxLength)) {
-    invalid();
-  }
-  if ([...text].some(isDisallowedControl)) invalid();
-  return text;
+  if (textFieldState(value, maxLength) !== "ok") invalid();
+  return String(value).trim();
 }
 
 function extension(path: string): string {

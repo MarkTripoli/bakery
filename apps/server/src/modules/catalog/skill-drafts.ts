@@ -791,7 +791,7 @@ async function draftProblems(
       rows.map((file) => [skillFileIdentity(file.path), file.path]),
     );
     const text = new TextDecoder().decode(entry.content);
-    for (const problem of skillMdFrontMatterProblems(text)) {
+    for (const problem of skillMdFrontMatterProblems(text, entry.path)) {
       add(entry.path, problem.line, problem.code, problem.message);
     }
     for (const link of relativeLinks(text)) {

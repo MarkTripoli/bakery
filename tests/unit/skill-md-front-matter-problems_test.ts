@@ -1,5 +1,9 @@
-import { assert, assertEquals } from "@std/assert";
-import { skillMdFrontMatterProblems } from "../../apps/server/src/modules/catalog/skill-md-manifest.ts";
+import { assert, assertEquals, assertThrows } from "@std/assert";
+import {
+  parseSkillMdFrontMatter,
+  skillMdFrontMatterProblems,
+  SkillMdManifestInvalid,
+} from "../../apps/server/src/modules/catalog/skill-md-manifest.ts";
 
 const found = (text: string) => skillMdFrontMatterProblems(text);
 const codes = (text: string) =>
@@ -14,6 +18,32 @@ Deno.test("a SKILL.md with no front matter, or nothing at all, gets the designed
         "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
     }]);
   }
+});
+
+Deno.test("the missing front matter sentence names the instructions file that was checked", () => {
+  const [problem] = skillMdFrontMatterProblems("# Notes\n", "docs/GUIDE.md");
+  assertEquals(
+    problem.message,
+    "docs/GUIDE.md has no front matter. It must start with a name and a description between two --- lines.",
+  );
+});
+
+Deno.test("the import parser refuses exactly when the draft check finds a front matter problem", () => {
+  for (
+    const text of [
+      "# none\n",
+      "---\nname: a\n",
+      "---\nname:a\ndescription: b\n---\n",
+      "---\nname: [a\n---\n",
+      "---\n- a\n---\n",
+    ]
+  ) {
+    assertThrows(() => parseSkillMdFrontMatter(text), SkillMdManifestInvalid);
+  }
+  assertEquals(
+    parseSkillMdFrontMatter("---\nname: a\ndescription: b\n---\n"),
+    { name: "a", description: "b" },
+  );
 });
 
 Deno.test("front matter that never ends gets the designed sentence", () => {
