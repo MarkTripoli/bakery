@@ -29,10 +29,10 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill } from "./library/SkillActions.tsx";
 import {
+  updateFailureKind,
   useCheckedWhen,
   useSourceProblemSentence,
 } from "./library/SkillSourceCheckControl.tsx";
-import { importFailureKind } from "./library/skill-source-state.ts";
 import {
   type FileChange as Change,
   fileChanges,
@@ -165,7 +165,8 @@ function Consequences(
 }
 
 function Review(
-  { skill, check, address, onStale }: {
+  { skill, check, address, archive, onStale }: {
+    readonly archive: boolean;
     readonly skill: SkillResponse;
     readonly check: SkillSourceCheck & { readonly latestRevision: string };
     readonly address: string;
@@ -291,12 +292,15 @@ function Review(
   const failed = outcome?.state === "failed"
     ? translate(
       `library.skills.add.failure.${
-        importFailureKind(outcome.failureCode, address, check.latestRevision)
+        updateFailureKind(
+          outcome.failureCode,
+          check.latestRevision,
+          archive,
+        )
       }`,
       {
         address,
         host: URL.canParse(address) ? new URL(address).host : address,
-        folder: address,
         revision: shortRevision(check.latestRevision),
       },
     )
@@ -472,8 +476,11 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
     return frame(
       <>
         <UI.InlineNotice role="status" tone="warning">
-          {problemSentence(result, address)}{" "}
-          {translate("library.skills.update.stillWorks")}
+          {problemSentence(
+            result,
+            address,
+            source.data?.sourceType === "url",
+          )} {translate("library.skills.update.stillWorks")}
         </UI.InlineNotice>
         <UI.Inline gap="compact">
           {back}
@@ -498,6 +505,7 @@ function UpdateBody({ skill }: { readonly skill: SkillResponse }) {
   return frame(
     <Review
       address={address}
+      archive={source.data?.sourceType === "url"}
       check={{ ...result, latestRevision: result.latestRevision }}
       onStale={() => queryClient.invalidateQueries({ queryKey: ["protected"] })}
       skill={skill}

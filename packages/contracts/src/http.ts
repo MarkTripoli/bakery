@@ -30,6 +30,7 @@ import { contractSchemas, routeParameterNames } from "./contracts.ts";
 import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
+import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
@@ -220,16 +221,11 @@ function safeConflictReason(value: unknown): string | undefined {
     ? value
     : undefined;
 }
-/**
- * The only reasons a DEPENDENCY_UNAVAILABLE may name: a busy draft worker pool
- * or the caller's own organization share of it (#297). An exact allowlist,
- * so a 503 never carries free text or anything about another tenant.
- */
 const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
-  // No plugin generator or preview runtime is configured (#45).
   "plugin_authoring_unavailable",
+  ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {
   return typeof value === "string" && UNAVAILABLE_REASONS.has(value)

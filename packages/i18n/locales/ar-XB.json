@@ -7977,5 +7977,21 @@
   "library.skill.nameTaken": "⟪You already have a skill with this name here. Choose another.⟫",
   "library.skill.turnedOn": "⟪{name} is on again.⟫",
   "library.skill.rename.hint": "⟪The name changes everywhere it is shown. Versions, and what uses them, do not change.⟫",
-  "library.skill.scope.yourOrganization": "⟪your organization⟫"
+  "library.skill.scope.yourOrganization": "⟪your organization⟫",
+  "library.skills.add.webAddress": "⟪A web address⟫",
+  "library.skills.add.webAddressHint": "⟪A .tar.gz archive of the skill's files.⟫",
+  "library.skills.add.noSource": "⟪No source to add from yet⟫",
+  "library.skills.add.noSourceHint": "⟪An organization administrator saves a source first. You can then add a private skill from it.⟫",
+  "library.skills.add.field.webAddress": "⟪Web address⟫",
+  "library.skills.add.field.label": "⟪Version name (optional)⟫",
+  "library.skills.add.hint.label": "⟪Shown with the version. Without one, the version is known by the archive's fingerprint.⟫",
+  "library.skills.add.hint.archiveFolder": "⟪Where the skill is in the archive. Leave empty when it is at the top.⟫",
+  "library.skills.add.problem.archiveAddress": "⟪Enter the web address.⟫",
+  "library.skills.add.failure.unavailableArchive": "⟪Bakery could not read {address}. Check the address and that this installation can read it.⟫",
+  "library.skills.add.failure.savedArchive": "⟪This address is already saved. Choose it under A source added before.⟫",
+  "library.skills.add.hint.webAddress": "⟪The direct address of a .tar.gz archive; an address that redirects elsewhere does not work. It must be one this installation is allowed to read.⟫",
+  "library.skills.add.failure.invalidArchive": "⟪What is in {folder} of the archive is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
+  "library.skills.add.failure.invalidArchiveAtTop": "⟪The file at {address} is not a skill Bakery can use. It needs to be a .tar.gz archive with an instructions file, usually SKILL.md, at the top.⟫",
+  "library.skills.add.failure.invalidUpdate": "⟪What {address} now holds at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
+  "library.skills.add.failure.invalidArchiveUpdate": "⟪The archive at {address} no longer holds a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫"
 }

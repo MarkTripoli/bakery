@@ -1,3 +1,4 @@
+import { SOURCE_UNAVAILABLE_REASONS } from "@bakery/contracts/source-reasons";
 import {
   type ApiProblem,
   ApiProblemError,
@@ -3086,9 +3087,12 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
       }
       : {}),
     ...((problem.code === "STATE_CONFLICT" ||
-        problem.code === "PRECONDITION_FAILED") &&
-        typeof problem.reason === "string" &&
-        /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason)
+            problem.code === "PRECONDITION_FAILED") &&
+          typeof problem.reason === "string" &&
+          /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
+        problem.code === "DEPENDENCY_UNAVAILABLE" &&
+          typeof problem.reason === "string" &&
+          SOURCE_UNAVAILABLE_REASONS.has(problem.reason)
       ? { reason: problem.reason }
       : {}),
     ...(problem.issueCodes ? { issueCodes: problem.issueCodes } : {}),
