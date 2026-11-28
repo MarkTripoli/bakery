@@ -52,7 +52,8 @@ export async function listModelProviderAccounts(
           id: string;
         }
       >(
-        `select id, provider, billing_route as "billingRoute",
+        `select id, provider, owner_principal_id as "ownerPrincipalId", kind,
+                plan, billing_route as "billingRoute",
                 display_identity as "displayIdentity", verified_at as "verifiedAt",
                 auth_state as "authState", last_checked_at as "lastCheckedAt",
                 quota_source as "quotaSource", quota_remaining as "quotaRemaining",

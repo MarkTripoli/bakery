@@ -1121,6 +1121,9 @@ test("a signed-in agent names the account it is signed in as", async ({ page }) 
         items: [{
           id: accountId,
           provider: "anthropic",
+          ownerPrincipalId: "00000000-0000-4000-8000-0000000000d2",
+          kind: "subscription",
+          plan: "Max",
           billingRoute: "subscription",
           displayIdentity: "a***@example.com",
           verifiedAt: "2026-11-14T00:00:00.000Z",
