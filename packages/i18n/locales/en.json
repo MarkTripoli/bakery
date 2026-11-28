@@ -5207,6 +5207,7 @@
   "machines.signIn.commandLabel": "Command to run on the machine",
   "machines.signIn.completed": "Signed in.",
   "machines.signIn.failed": "Sign-in did not work. Try again.",
+  "machines.signIn.accountNotYours": "This account belongs to another person. Pick one of your own accounts.",
   "machines.signIn.expired": "The sign-in expired.",
   "machines.signIn.done": "Done",
   "machines.signIn.tryAgain": "Try again",

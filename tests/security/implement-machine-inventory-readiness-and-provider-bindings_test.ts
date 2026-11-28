@@ -3,7 +3,7 @@
 // completion are rejected, protected challenge delivery is no-store and
 // credential material is never echoed.
 import { assert, assertEquals } from "@std/assert";
-import { cleanupAuthFixture } from "../helpers/auth.ts";
+import { authTestOrigin, cleanupAuthFixture } from "../helpers/auth.ts";
 import { addMember } from "../helpers/run-requests.ts";
 import {
   adminRequest,
@@ -547,12 +547,32 @@ Deno.test("a sign-in that reports another person's account does not take it over
         "select state from bakery.worker_provider_auth_attempts where id = $1",
         [theirAttempt.authAttemptId],
       );
-      assertEquals(pending.rows[0]?.state, "pending");
+      assertEquals(pending.rows[0]?.state, "failed");
+      const poll = await readAttempt(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+        theirAttempt.authAttemptId,
+        other,
+      );
+      assertEquals(poll.status, 200);
+      const polled = await poll.json() as {
+        state: string;
+        result: { reason?: string } | null;
+      };
+      assertEquals(polled.state, "failed");
+      assertEquals(polled.result?.reason, "account_not_yours");
 
+      const retry = await createAttempt(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+        other,
+      );
       const ownSignIn = await completeSignIn(
         fixture,
         theirs.worker,
-        theirAttempt.authAttemptId,
+        retry.authAttemptId,
         {
           billingIdentity: "acct_issue1137_theirs",
           displayIdentity: "Issue 1137 other",
@@ -568,6 +588,163 @@ Deno.test("a sign-in that reports another person's account does not take it over
       );
     })
   ));
+
+async function readAttempt(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  hostId: string,
+  bindingId: string,
+  authAttemptId: string,
+  scope: WorkerScope,
+) {
+  return await fixture.app.fetch(
+    new Request(
+      `${authTestOrigin}/v1/workers/${hostId}/provider-bindings/${bindingId}/auth-attempts/${authAttemptId}`,
+      {
+        headers: {
+          cookie: scope.adminCookie,
+          origin: fixture.config.publicBaseUrl,
+          "Bakery-Organization-Id": scope.organizationId,
+        },
+      },
+    ),
+  );
+}
+
+async function patchBinding(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  hostId: string,
+  bindingId: string,
+  body: Record<string, unknown>,
+  scope: WorkerScope,
+) {
+  const row = await fixture.pgDatabase.query<{ version: number }>(
+    "select version from bakery.worker_provider_bindings where id = $1",
+    [bindingId],
+  );
+  return await adminRequest(
+    fixture,
+    `/v1/workers/${hostId}/provider-bindings/${bindingId}`,
+    body,
+    {
+      method: "PATCH",
+      idempotencyKey: crypto.randomUUID(),
+      headers: { "If-Match": `"${row.rows[0]?.version}"` },
+      scope,
+    },
+  );
+}
+
+Deno.test("a placement can be pointed only at an account its editor owns", () =>
+  withWorkerFixture((fixture) =>
+    withSecondAdmin(fixture, async (other) => {
+      const mine = await signInReadyWorker(
+        fixture,
+        "issue1137-sec-attach-mine",
+      );
+      const attempt = await createAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+      );
+      const signedIn = await completeSignIn(
+        fixture,
+        mine.worker,
+        attempt.authAttemptId,
+        { billingIdentity: "acct_issue1137_attach", displayIdentity: "Mine" },
+      );
+      assertEquals(signedIn.status, 200, await signedIn.clone().text());
+      const [myAccount] = await accountsByIdentity(fixture);
+
+      const theirs = await signInReadyWorker(
+        fixture,
+        "issue1137-sec-attach-theirs",
+      );
+      const attach = await patchBinding(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+        { modelProviderAccountId: myAccount!.id },
+        other,
+      );
+      assertEquals(attach.status, 403, await attach.clone().text());
+      const problem = await attach.json() as { code: string; reason?: string };
+      assertEquals(problem.code, "AUTH_FORBIDDEN");
+      assertEquals(problem.reason, "account_not_yours");
+      assertEquals(await bindingAccount(fixture, theirs.binding.id), null);
+    })
+  ));
+
+Deno.test("only the person who started a sign-in can read or cancel it", () =>
+  withWorkerFixture((fixture) =>
+    withSecondAdmin(fixture, async (other) => {
+      const mine = await signInReadyWorker(fixture, "issue1137-sec-pending");
+      const attempt = await createAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+      );
+      const path =
+        `/v1/workers/${mine.hostId}/provider-bindings/${mine.binding.id}/auth-attempts/${attempt.authAttemptId}`;
+
+      const read = await readAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        attempt.authAttemptId,
+        other,
+      );
+      assertEquals(read.status, 404, await read.clone().text());
+      await read.body?.cancel();
+      const cancel = await adminRequest(fixture, path, {}, {
+        method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
+        scope: other,
+      });
+      assertEquals(cancel.status, 404, await cancel.clone().text());
+      await cancel.body?.cancel();
+
+      const state = await fixture.pgDatabase.query<{ state: string }>(
+        "select state from bakery.worker_provider_auth_attempts where id = $1",
+        [attempt.authAttemptId],
+      );
+      assertEquals(state.rows[0]?.state, "pending");
+      const own = await adminRequest(fixture, path, {}, {
+        method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
+      });
+      assertEquals(own.status, 200, await own.clone().text());
+      await own.body?.cancel();
+    })
+  ));
+
+Deno.test("a second sign-in waits for the open one and an expired one makes room", () =>
+  withWorkerFixture(async (fixture) => {
+    const mine = await signInReadyWorker(fixture, "issue1137-sec-second");
+    await createAttempt(fixture, mine.hostId, mine.binding.id);
+    const second = await requestAttempt(fixture, mine.hostId, mine.binding.id);
+    assertEquals(second.status, 409, await second.clone().text());
+    assertEquals(await problemCode(second), "STATE_CONFLICT");
+
+    await fixture.pgDatabase.query(
+      `update bakery.worker_provider_auth_attempts
+          set expires_at = now() - interval '1 hour'
+        where worker_provider_binding_id = $1`,
+      [mine.binding.id],
+    );
+    const afterExpiry = await requestAttempt(
+      fixture,
+      mine.hostId,
+      mine.binding.id,
+    );
+    assertEquals(afterExpiry.status, 201, await afterExpiry.clone().text());
+    await afterExpiry.body?.cancel();
+    const states = await fixture.pgDatabase.query<{ state: string }>(
+      `select state from bakery.worker_provider_auth_attempts
+        where worker_provider_binding_id = $1 order by created_at`,
+      [mine.binding.id],
+    );
+    assertEquals(states.rows.map((row) => row.state), ["expired", "pending"]);
+  }));
 
 // Re-pair rotation (credential_hash/credential_generation UPDATE grant, 0124)
 // must refuse hosts that are not revoked and stale credential generations.

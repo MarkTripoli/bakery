@@ -1262,6 +1262,59 @@ test.describe("Check", () => {
   });
 });
 
+test.describe("an account that belongs to another person", () => {
+  async function refuseAsNotYours(page: Page) {
+    await page.route("**/auth-attempts", async (route) => {
+      if (route.request().method() !== "POST") return await route.fallback();
+      await route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/forbidden",
+          title: "Forbidden",
+          status: 403,
+          code: "AUTH_FORBIDDEN",
+          reason: "account_not_yours",
+          retryable: false,
+          detail: "You do not have access.",
+          requestId: "00000000-0000-4000-8000-00000000f003",
+          traceId: "00000000000000000000000000000003",
+        }),
+      });
+    });
+  }
+
+  test("signing in names the refusal in plain words", async ({ page }) => {
+    const w = world({});
+    await open(page, w);
+    await refuseAsNotYours(page);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Pick one of your own accounts.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+  });
+
+  test("a check names the refusal under the row", async ({ page }) => {
+    const w = world({
+      bindings: [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })],
+    });
+    await open(page, w);
+    await refuseAsNotYours(page);
+    await row(page, "claude").getByRole("button", { name: "Check" }).click();
+    await expect(row(page, "claude")).toContainText(
+      "This account belongs to another person. Pick one of your own accounts.",
+    );
+    await expect(row(page, "claude")).not.toContainText(
+      "Bakery could not check this. Try again in a moment.",
+    );
+    await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
 test.describe("arriving from the wizard", () => {
   test("the machine page opens the sign-in for the agent in the address, once", async ({ page }) => {
     const w = world({ script: script({ reads: ["challenge_issued"] }) });

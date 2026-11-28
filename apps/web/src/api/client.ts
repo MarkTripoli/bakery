@@ -51,6 +51,14 @@ export type ApiFailure =
   | { readonly kind: "network" }
   | { readonly kind: "invalid-response"; readonly status: number };
 
+export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
+
+export function isAccountNotYours(failure: ApiFailure): boolean {
+  return failure.kind === "problem" &&
+    failure.problem.code === "AUTH_FORBIDDEN" &&
+    failure.problem.reason === ACCOUNT_NOT_YOURS_REASON;
+}
+
 export type ApiResult<T> =
   | { readonly ok: true; readonly data: T }
   | { readonly ok: false; readonly error: ApiFailure };
@@ -3092,7 +3100,9 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
           /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
         problem.code === "DEPENDENCY_UNAVAILABLE" &&
           typeof problem.reason === "string" &&
-          SOURCE_UNAVAILABLE_REASONS.has(problem.reason)
+          SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
+        problem.code === "AUTH_FORBIDDEN" &&
+          problem.reason === ACCOUNT_NOT_YOURS_REASON
       ? { reason: problem.reason }
       : {}),
     ...(problem.issueCodes ? { issueCodes: problem.issueCodes } : {}),

@@ -7993,5 +7993,6 @@
   "library.skills.add.failure.invalidArchive": "⟪What is in {folder} of the archive is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
   "library.skills.add.failure.invalidArchiveAtTop": "⟪The file at {address} is not a skill Bakery can use. It needs to be a .tar.gz archive with an instructions file, usually SKILL.md, at the top.⟫",
   "library.skills.add.failure.invalidUpdate": "⟪What {address} now holds at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
-  "library.skills.add.failure.invalidArchiveUpdate": "⟪The archive at {address} no longer holds a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫"
+  "library.skills.add.failure.invalidArchiveUpdate": "⟪The archive at {address} no longer holds a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
+  "machines.signIn.accountNotYours": "⟪This account belongs to another person. Pick one of your own accounts.⟫"
 }

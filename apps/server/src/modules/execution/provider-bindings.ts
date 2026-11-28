@@ -319,10 +319,11 @@ export async function getProviderAuthAttempt(
     options,
     "worker:manage",
     "workerProviderAuth.get",
-    async (transaction, organization) => {
+    async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
       const result = await workflows.getProviderAuthAttempt({
         organizationId: organization,
+        principalId: principal.principalId,
         workerHostId,
         bindingId,
         authAttemptId,
@@ -401,6 +402,12 @@ export async function reportProviderAuth(
       });
     },
   );
+  if (result.refusedReason) {
+    throw new StandardError({
+      code: "AUTH_FORBIDDEN",
+      params: { reason: result.refusedReason },
+    });
+  }
   const response = contractSchemas.WorkerProviderAuthAttempt.parse(
     result.response,
   );

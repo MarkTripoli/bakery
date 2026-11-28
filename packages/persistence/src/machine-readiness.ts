@@ -55,6 +55,72 @@ export function providerAccountPlanLabel(value: unknown): string | null {
   return SINGLE_LINE_LABEL.test(label) ? label : null;
 }
 
+async function refuseCompletionForAnotherOwner(
+  transaction: PgTransactionClient,
+  {
+    attempt,
+    hostRow,
+    metadata,
+  }: {
+    attempt: {
+      id: string;
+      worker_provider_binding_id: string;
+      worker_host_id: string;
+      flow: string;
+      expires_at: Date | string;
+    };
+    hostRow: { id: string; organizationId: string; principalId: string };
+    metadata: RequestMetadata;
+  },
+): Promise<MutationWorkflowResult> {
+  const result = { reason: ACCOUNT_NOT_YOURS };
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'failed', result = $2::jsonb, protected_state = null,
+         completed_at = clock_timestamp(), updated_at = current_timestamp,
+         version = version + 1
+     where id = $1`,
+    [attempt.id, JSON.stringify(result)],
+  );
+  await appendDomainEvent(transaction, {
+    organizationId: hostRow.organizationId,
+    eventType: "worker.provider_binding_changed",
+    aggregateId: attempt.worker_provider_binding_id,
+    aggregateVersion: await bindingEventVersion(
+      transaction,
+      hostRow.organizationId,
+      attempt.worker_provider_binding_id,
+    ),
+    workerHostId: hostRow.id,
+    payload: { resourceId: attempt.id, resourceVersion: 1 },
+    traceId: metadata.traceId,
+  });
+  await appendAudit(transaction, {
+    organizationId: hostRow.organizationId,
+    principalId: hostRow.principalId,
+    operation: "worker.reportProviderAuth",
+    resourceType: "worker_provider_auth_attempt",
+    resourceId: attempt.id,
+    requestId: metadata.requestId,
+    traceId: metadata.traceId,
+    details: { phase: "completion", refused: ACCOUNT_NOT_YOURS },
+  });
+  return {
+    response: {
+      id: attempt.id,
+      bindingId: attempt.worker_provider_binding_id,
+      workerHostId: attempt.worker_host_id,
+      flow: attempt.flow,
+      state: "failed",
+      challenge: null,
+      expiresAt: new Date(attempt.expires_at).toISOString(),
+      result,
+    },
+    replayed: false,
+    refusedReason: ACCOUNT_NOT_YOURS,
+  };
+}
+
 function refuseAccountNotYours(): never {
   throw new StandardError({
     code: "AUTH_FORBIDDEN",
@@ -112,6 +178,7 @@ export type EnrollmentStatusResult = {
 export type MutationWorkflowResult = {
   response: Record<string, unknown>;
   replayed: boolean;
+  refusedReason?: typeof ACCOUNT_NOT_YOURS;
 };
 
 export type InventoryComponentInput = {
@@ -553,6 +620,7 @@ export type MachineReadinessWorkflows = {
   }): Promise<MutationWorkflowResult>;
   getProviderAuthAttempt(options: {
     organizationId: string;
+    principalId: string;
     workerHostId: string;
     bindingId: string;
     authAttemptId: string;
@@ -1700,13 +1768,19 @@ export function createMachineReadinessWorkflows(
       }
       if (input.modelProviderAccountId !== undefined) {
         if (input.modelProviderAccountId !== null) {
-          const account = await transaction.query<{ id: string }>(
-            `select id from bakery.model_provider_accounts
+          const account = await transaction.query<{
+            owner_principal_id: string | null;
+          }>(
+            `select owner_principal_id from bakery.model_provider_accounts
              where organization_id = $1 and id = $2`,
             [organizationId, input.modelProviderAccountId],
           );
-          if (account.rows.length === 0) {
+          const target = account.rows[0];
+          if (!target) {
             throw new StandardError({ code: "UNPROCESSABLE" });
+          }
+          if (target.owner_principal_id !== principalId) {
+            refuseAccountNotYours();
           }
         }
         await transaction.query(
@@ -1838,6 +1912,24 @@ export function createMachineReadinessWorkflows(
       const hostGeneration = hosts.rows[0]?.credential_generation;
       if (!hostGeneration) {
         throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      await transaction.query(
+        `update bakery.worker_provider_auth_attempts
+         set state = 'expired', updated_at = current_timestamp,
+             version = version + 1
+         where worker_provider_binding_id = $1
+           and state in ('pending', 'challenge_issued')
+           and expires_at <= $2`,
+        [bindingId, now.toISOString()],
+      );
+      const open = await transaction.query<{ id: string }>(
+        `select id from bakery.worker_provider_auth_attempts
+         where worker_provider_binding_id = $1
+           and state in ('pending', 'challenge_issued')`,
+        [bindingId],
+      );
+      if (open.rows.length > 0) {
+        throw new StandardError({ code: "STATE_CONFLICT" });
       }
       const support = await transaction.query<{ maintenance_support: unknown }>(
         `select maintenance_support from bakery.worker_components
@@ -1974,6 +2066,7 @@ export function createMachineReadinessWorkflows(
 
     async getProviderAuthAttempt({
       organizationId,
+      principalId,
       workerHostId,
       bindingId,
       authAttemptId,
@@ -1989,8 +2082,9 @@ export function createMachineReadinessWorkflows(
         `select id, state, flow, expires_at, result
          from bakery.worker_provider_auth_attempts
          where organization_id = $1 and worker_provider_binding_id = $2
-           and worker_host_id = $3 and id = $4`,
-        [organizationId, bindingId, workerHostId, authAttemptId],
+           and worker_host_id = $3 and id = $4
+           and requesting_principal_id = $5`,
+        [organizationId, bindingId, workerHostId, authAttemptId, principalId],
       );
       const attempt = attempts.rows[0];
       if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -2040,8 +2134,9 @@ export function createMachineReadinessWorkflows(
         `select id, state, flow, expires_at from bakery.worker_provider_auth_attempts
          where organization_id = $1 and worker_provider_binding_id = $2
            and worker_host_id = $3 and id = $4
+           and requesting_principal_id = $5
          for update`,
-        [organizationId, bindingId, workerHostId, authAttemptId],
+        [organizationId, bindingId, workerHostId, authAttemptId, principalId],
       );
       const attempt = attempts.rows[0];
       if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -2363,7 +2458,11 @@ export function createMachineReadinessWorkflows(
         existingAccount &&
         existingAccount.owner_principal_id !== attempt.requesting_principal_id
       ) {
-        refuseAccountNotYours();
+        return await refuseCompletionForAnotherOwner(transaction, {
+          attempt,
+          hostRow,
+          metadata,
+        });
       }
       let accountId = existingAccount?.id;
       if (!accountId) {

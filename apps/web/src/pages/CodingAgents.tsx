@@ -8,7 +8,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
-import type { BakeryApiClient } from "../api/client.ts";
+import { type BakeryApiClient, isAccountNotYours } from "../api/client.ts";
 import { workerProviderAuthQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -70,6 +70,7 @@ type Session = Readonly<{
   created: AttemptFacts | null;
   /** Creating the setup or the attempt did not work. */
   failedToStart: boolean;
+  accountNotYours: boolean;
   dialogOpen: boolean;
 }>;
 
@@ -80,6 +81,7 @@ export type AgentSignIn = Readonly<{
   check: (row: AgentRow) => void;
   checking: CodingAgent | null;
   checkFailed: ReadonlySet<CodingAgent>;
+  checkRefusedNotYours: ReadonlySet<CodingAgent>;
   dialog: ReactNode;
 }>;
 
@@ -101,6 +103,9 @@ export function useAgentSignIn(options: {
   const [checkFailed, setCheckFailed] = useState<ReadonlySet<CodingAgent>>(
     new Set(),
   );
+  const [checkRefusedNotYours, setCheckRefusedNotYours] = useState<
+    ReadonlySet<CodingAgent>
+  >(new Set());
   const settled = useRef<string | null>(null);
   // The sign-in being started: closing the dialog (or starting another) ends it, so a late answer knows nobody is waiting.
   const started = useRef(0);
@@ -164,6 +169,11 @@ export function useAgentSignIn(options: {
         next.delete(row.agent);
         return next;
       });
+      setCheckRefusedNotYours((previous) => {
+        const next = new Set(previous);
+        next.delete(row.agent);
+        return next;
+      });
       setSession({
         row,
         mode,
@@ -171,13 +181,14 @@ export function useAgentSignIn(options: {
         attemptId: null,
         created: null,
         failedToStart: false,
+        accountNotYours: false,
         dialogOpen: mode === "signIn",
       });
-      const failed = () => {
+      const failed = (accountNotYours = false) => {
         if (!mine()) return;
         setSession((current) =>
           current && current.row.agent === row.agent
-            ? { ...current, failedToStart: true }
+            ? { ...current, failedToStart: true, accountNotYours }
             : current
         );
       };
@@ -217,7 +228,7 @@ export function useAgentSignIn(options: {
         bindingId,
         idempotencyKey: crypto.randomUUID(),
       });
-      if (!created.ok) return failed();
+      if (!created.ok) return failed(isAccountNotYours(created.error));
       if (!mine()) {
         // The dialog was closed (or another sign-in began) while this one was starting: nobody is waiting for it.
         if (!attemptEnded(created.data.state)) {
@@ -323,7 +334,10 @@ export function useAgentSignIn(options: {
   // A check that could not even start says so under the row.
   useEffect(() => {
     if (session?.mode === "check" && session.failedToStart) {
-      setCheckFailed((previous) => new Set(previous).add(session.row.agent));
+      const mark = session.accountNotYours
+        ? setCheckRefusedNotYours
+        : setCheckFailed;
+      mark((previous) => new Set(previous).add(session.row.agent));
       setSession(null);
       refocus(session.row.agent);
     }
@@ -475,7 +489,12 @@ export function useAgentSignIn(options: {
               {view.kind === "failed"
                 ? (
                   <UI.Text>
-                    {message(translate, "machines.signIn.failed")}
+                    {message(
+                      translate,
+                      session.accountNotYours
+                        ? "machines.signIn.accountNotYours"
+                        : "machines.signIn.failed",
+                    )}
                   </UI.Text>
                 )
                 : null}
@@ -546,6 +565,7 @@ export function useAgentSignIn(options: {
       ? session.row.agent
       : null,
     checkFailed,
+    checkRefusedNotYours,
     dialog,
   };
 }
@@ -671,6 +691,13 @@ export function CodingAgentRow(
             ? (
               <span role="status">
                 {message(translate, "machines.agents.checkFailed")}
+              </span>
+            )
+            : null}
+          {signIn.checkRefusedNotYours.has(row.agent)
+            ? (
+              <span role="status">
+                {message(translate, "machines.signIn.accountNotYours")}
               </span>
             )
             : null}
