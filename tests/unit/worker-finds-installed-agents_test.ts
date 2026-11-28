@@ -27,7 +27,6 @@ function linkedWorker(
     BAKERY_WORKER_STATE_DIR: "/tmp/bakery-worker-agents-test-state",
     BAKERY_WORKER_CAPABILITIES: "git,shell,web,model",
     BAKERY_WORKER_AGENT_WORKSPACE: WORKSPACE,
-    BAKERY_CODEX_AUTH_SOURCE_DIR: "/tmp/bakery-worker-agents-test-codex",
     HOME: "/tmp/bakery-worker-agents-test-home",
     PATH: path,
     ...extra,
