@@ -504,7 +504,9 @@ for (
     });
 
     test("Publish with no problems asks first, then opens the skill with the new version in use", async ({ page }) => {
-      const { calls } = await skillEditorFixture(page);
+      const { calls } = await skillEditorFixture(page, {
+        scope: "organization",
+      });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
       const dialog = page.getByRole("alertdialog");
