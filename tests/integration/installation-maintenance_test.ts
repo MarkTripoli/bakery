@@ -525,6 +525,10 @@ Deno.test("a running plugin authoring run or a live machine operation keeps the 
       ],
     )).rows[0].id;
 
+    await f.pgDatabase.query(
+      "update bakery.worker_hosts set last_heartbeat_at = clock_timestamp() where id = $1",
+      [worker.registration.workerHostId],
+    );
     const backup = await claimedBackup(f);
     assertEquals(
       (await (await backup.maintain()).json() as MaintenanceBody).state,
@@ -575,6 +579,38 @@ Deno.test("a machine request no machine has started does not hold up the drain, 
               gen_random_uuid()::text, 'r'
          from unnest(array['queued', 'waiting_for_idle', 'assigned',
                            'needs_attention']) as phase`,
+      [f.organizationId, worker.registration.workerHostId, f.principalId],
+    );
+    const backup = await claimedBackup(f);
+    await backup.maintain();
+    await f.pgDatabase.query(
+      "update bakery.installation_maintenance set entered_at = entered_at - interval '10 seconds'",
+    );
+    const answer = await (await backup.maintain()).json() as MaintenanceBody;
+    assertEquals(answer.liveMachineOperations, 0);
+    assertEquals(answer.state, "quiesced");
+  }));
+
+Deno.test("a started machine operation on a machine that stopped reporting does not hold up the drain", () =>
+  withFixture(async (f) => {
+    const worker = await registeredWorker(f, {
+      name: `maint-dark-${crypto.randomUUID().slice(0, 8)}`,
+      capabilities: workerFixtureCapabilities,
+    });
+    await f.pgDatabase.query(
+      "update bakery.worker_hosts set last_heartbeat_at = clock_timestamp() - interval '2 hours' where id = $1",
+      [worker.registration.workerHostId],
+    );
+    await f.pgDatabase.query(
+      `insert into bakery.worker_maintenance_operations
+         (organization_id, worker_host_id, verb, requested_by,
+          expected_inventory_revision, expected_credential_generation,
+          captured_desired_mode, phase, deadline_at, expires_at,
+          idempotency_key, request_digest)
+       values ($1, $2, 'refresh_inventory', $3, 0, 0, 'active', 'applying',
+               clock_timestamp() - interval '90 minutes',
+               clock_timestamp() + interval '22 hours',
+               gen_random_uuid()::text, 'r')`,
       [f.organizationId, worker.registration.workerHostId, f.principalId],
     );
     const backup = await claimedBackup(f);

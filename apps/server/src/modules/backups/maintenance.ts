@@ -10,6 +10,7 @@ import {
   maintenanceIsActive,
   MaintenanceState,
 } from "../../platform/maintenance.ts";
+import { WORKER_OFFLINE_AFTER_SECONDS } from "@bakery/persistence";
 import { recordAuthAudit } from "../auth/application/audit.ts";
 import {
   CANCELABLE_PHASES,
@@ -117,9 +118,16 @@ export async function observeDrain(
     [PLUGIN_AUTHORING_STALE_AFTER_MS],
   );
   const machineOperations = await transaction.query<{ live: number }>(
-    `select count(*)::integer as live from bakery.worker_maintenance_operations
-      where phase <> all($1::text[]) and expires_at > clock_timestamp()`,
-    [[...TERMINAL_PHASES, ...CANCELABLE_PHASES]],
+    `select count(*)::integer as live
+       from bakery.worker_maintenance_operations operation
+       join bakery.worker_hosts host
+         on host.organization_id = operation.organization_id
+        and host.id = operation.worker_host_id
+      where operation.phase <> all($1::text[])
+        and operation.expires_at > clock_timestamp()
+        and host.last_heartbeat_at >= clock_timestamp()
+          - make_interval(secs => $2::double precision)`,
+    [[...TERMINAL_PHASES, ...CANCELABLE_PHASES], WORKER_OFFLINE_AFTER_SECONDS],
   );
   return {
     liveAttempts: attempts.rows[0]?.live ?? 0,
