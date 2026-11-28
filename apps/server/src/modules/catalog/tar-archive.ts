@@ -254,7 +254,9 @@ function parseIdField(header: Uint8Array, start: number, length: number) {
 function withoutSharedTopFolder(
   entries: readonly RawEntry[],
   selectedPath: string,
+  everyFileShares: boolean,
 ): readonly RawEntry[] {
+  if (!everyFileShares) return entries;
   if (
     selectedPath !== "" &&
     entries.some((entry) => entry.path.startsWith(`${selectedPath}/`))
@@ -283,6 +285,8 @@ class UstarInventoryParser {
   #nextPath: string | undefined;
   #nextSize: number | undefined;
   #entries: RawEntry[] = [];
+  #topFolders = new Set<string>();
+  #rootFile = false;
   #deferredError: TarArchiveError | undefined;
 
   readonly #manifestRequired: boolean;
@@ -403,6 +407,11 @@ class UstarInventoryParser {
       return;
     }
     const path = normalizeArchivePath(withoutDotPrefix(rawPath));
+    if (path.includes("/")) {
+      this.#topFolders.add(path.slice(0, path.indexOf("/")));
+    } else {
+      this.#rootFile = true;
+    }
     if (!this.#mayBeSelected(path)) {
       this.#entry = this.#pending(kind, path, size, false, false);
       return;
@@ -488,7 +497,11 @@ class UstarInventoryParser {
       fail("ARCHIVE_TRUNCATED");
     }
     const entries = this.#stripSharedTopFolder
-      ? withoutSharedTopFolder(this.#entries, this.#selectedPath)
+      ? withoutSharedTopFolder(
+        this.#entries,
+        this.#selectedPath,
+        !this.#rootFile && this.#topFolders.size === 1,
+      )
       : this.#entries;
     const identities = new Set<string>();
     const files: SkillArchiveFile[] = [];

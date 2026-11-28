@@ -942,6 +942,26 @@ Deno.test("ordinary archives QA found refused or emptied now inventory as expect
   );
 });
 
+Deno.test("a chosen folder never imports a same-named folder deeper in an archive with no shared top folder", async () => {
+  for (const nested of ["vendor", "examples"]) {
+    const archive = await archiveWithTool(async (directory) => {
+      const root = `${directory}/repo`;
+      await Deno.mkdir(`${root}/${nested}/skills/foo`, { recursive: true });
+      await Deno.writeTextFile(`${root}/README.md`, "readme\n");
+      await Deno.writeTextFile(
+        `${root}/${nested}/skills/foo/SKILL.md`,
+        "# nested\n",
+      );
+      return ["tar", "-C", root, "-czf", "out.tar.gz", "."];
+    });
+    const inventory = await parseGzipUstarArchive(archive, "skills/foo", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    });
+    assertEquals(inventory.files, [], nested);
+  }
+});
+
 Deno.test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
   const gnu = await archiveWithTool(() => [
     "tar",
