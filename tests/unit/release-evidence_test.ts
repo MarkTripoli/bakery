@@ -1462,6 +1462,49 @@ Deno.test("ZIP directory entries are counted before metadata buffering", async (
     await Deno.remove(root, { recursive: true });
   }
 });
+Deno.test("an unzip that ignores SIGTERM is still stopped when the listing breaks a limit", async () => {
+  const archive = await zipFixture(manifest, { directoryCount: 1 });
+  const root = await Deno.makeTempDir();
+  const bin = `${root}/bin`;
+  await Deno.mkdir(bin);
+  await Deno.writeTextFile(
+    `${bin}/unzip`,
+    [
+      "#!/bin/bash",
+      "trap '' TERM PIPE",
+      "for i in $(seq 1 200000); do",
+      '  echo "        0  2026-01-01 00:00   d$i/"',
+      "done",
+      "exec sleep 600",
+      "",
+    ].join("\n"),
+  );
+  await Deno.chmod(`${bin}/unzip`, 0o755);
+  const path = Deno.env.get("PATH") ?? "";
+  Deno.env.set("PATH", `${bin}:${path}`);
+  const started = Date.now();
+  try {
+    await assertRejects(
+      () =>
+        fetchEvidence(
+          {
+            request: (): Promise<Response> =>
+              Promise.resolve(new Response(archive as unknown as BodyInit)),
+          },
+          9,
+          manifest,
+          `${root}/evidence`,
+          `${root}/artifacts`,
+        ),
+      Error,
+    );
+    assert(Date.now() - started < 60_000);
+  } finally {
+    Deno.env.set("PATH", path);
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("verbose ZIP metadata is bounded before type inspection", async () => {
   const archive = await zipFixture(manifest, {
     directoryCount: 500,
