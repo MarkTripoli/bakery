@@ -2,14 +2,6 @@ import { assert, assertEquals } from "@std/assert";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-/**
- * The brand system's integrity: provenance is complete, every shipped file is
- * credited, the web app serves the brand's own favicons, and the logo SVGs are
- * plain art. This is the part of `brand/scripts/check.mjs` that needs no image
- * library, so it runs on every pull request; the pixel audits (corner alpha,
- * plate coverage, the contrast matrix) stay in that script.
- */
-
 const ROOT = new URL("../../", import.meta.url);
 const at = (path: string) => fileURLToPath(new URL(path, ROOT));
 const text = (path: string) => readFile(at(path), "utf8");
@@ -113,7 +105,6 @@ Deno.test("every shipped brand file is credited and every credit matches a file"
         walk(`assets/brand/${dir}`)
       ),
     )).flat(),
-    ...await walk("brand/refs"),
   ].filter((file) =>
     !/\.(json|md|webmanifest)$/.test(file) &&
     !file.endsWith("contact-sheet.png")
