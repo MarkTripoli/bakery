@@ -34,12 +34,6 @@ import {
 /** How long typing rests before the search is sent. */
 const SEARCH_REST_MS = 300;
 
-/**
- * The Skills tab of the Library (design-ux #74, revision 3, slice 1): every
- * skill the reader can see, filtered by who it belongs to and found by name,
- * as a table whose row opens the skill's page. Read only: making, copying and
- * changing skills are later slices, so the tab has no button for them.
- */
 export function SkillsTab(
   { onNewSkill, offline }: {
     readonly onNewSkill: () => void;

@@ -23,7 +23,10 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { clip, copyName, NAME_LIMIT } from "./copy-workflow.ts";
 import { useCanChangeSkill } from "./useCanChangeSkill.ts";
-import { useOrganizationName } from "./useOrganizationName.ts";
+import {
+  useOrganizationInSentence,
+  useOrganizationName,
+} from "./useOrganizationName.ts";
 
 const toastStore = (() => {
   let message: string | null = null;
@@ -101,6 +104,7 @@ export function useSkillActions(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const organizationId = scope.organizationId as string;
   const organizationName = useOrganizationName();
+  const organizationInSentence = useOrganizationInSentence();
   const admin = access.data?.role === "admin";
   const canChange = useCanChangeSkill(skill) === true;
 
@@ -401,7 +405,7 @@ export function useSkillActions(
                     <UI.Text variant="hint">
                       {admin
                         ? translate("library.skill.copy.organizationHint", {
-                          organization: organizationName ?? "",
+                          organization: organizationInSentence,
                         })
                         : translate(
                           "library.skill.copy.organizationOnlyAdmins",

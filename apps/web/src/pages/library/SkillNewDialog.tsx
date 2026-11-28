@@ -12,7 +12,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { clip } from "./copy-workflow.ts";
 import { draftFailure, SKILL_NAME_LIMIT, slugOf } from "./skill-draft-state.ts";
-import { useOrganizationName } from "./useOrganizationName.ts";
+import { useOrganizationInSentence } from "./useOrganizationName.ts";
 
 type Choice = "organization" | "personal";
 export function SkillNewDialog({ onClose }: { readonly onClose: () => void }) {
@@ -24,7 +24,7 @@ export function SkillNewDialog({ onClose }: { readonly onClose: () => void }) {
   const organizationId = scope.organizationId as string;
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const admin = access.data?.role === "admin";
-  const organizationName = useOrganizationName() ?? "";
+  const organizationName = useOrganizationInSentence();
   const [who, setWho] = useState<Choice | null>(null);
   const chosen: Choice = who ?? (admin ? "organization" : "personal");
   const [name, setName] = useState("");

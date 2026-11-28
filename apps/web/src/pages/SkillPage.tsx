@@ -34,7 +34,7 @@ import { SkillGrantRow } from "./library/SkillGrantRow.tsx";
 import { SkillSourceCheckControl } from "./library/SkillSourceCheckControl.tsx";
 import { SkillUseVersion } from "./library/SkillUseVersion.tsx";
 import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
-import { useOrganizationName } from "./library/useOrganizationName.ts";
+import { useOrganizationInSentence } from "./library/useOrganizationName.ts";
 import {
   copiedWords,
   fileSize,
@@ -808,7 +808,7 @@ function SkillHeader(
   },
 ) {
   const { translate } = useI18n();
-  const organizationName = useOrganizationName();
+  const organizationName = useOrganizationInSentence();
   const canChange = useCanChangeSkill(skill);
   const words = (entry: Words) => translate(entry.key, entry.values);
   const phone = useShellViewport() === "phone";
@@ -833,7 +833,7 @@ function SkillHeader(
                 })}
               >
                 {translate(`library.skill.scope.help.${skill.scope}`, {
-                  organization: organizationName ?? "",
+                  organization: organizationName,
                 })}
               </UI.HelpTip>
               {skill.enabled ? null : (

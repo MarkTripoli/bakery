@@ -5457,6 +5457,7 @@
   "library.skill.files.title": "Files",
   "library.skill.files.versionsKept": "A version never changes after it is published. Agents keep the version they were given until someone changes it.",
   "library.skill.scope.helpLabel": "What {scope} means",
+  "library.skill.scope.yourOrganization": "your organization",
   "library.skill.scope.help.global": "Comes with Bakery. Anyone can use it; nobody can change it. Make a copy to adapt it.",
   "library.skill.scope.help.organization": "Everyone in {organization} can see and use it.",
   "library.skill.scope.help.personal": "Only you can see it. A shared workflow can use it if you allow that.",
