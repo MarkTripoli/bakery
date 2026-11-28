@@ -1,5 +1,5 @@
 {
-  "revision": "98f1c8e779dc2554cf5a628930560ca65555ebc344c1cd14c52df2a1f060172b",
+  "revision": "18957311164732d718eef1f22c4ff2efab044dd087560773d6b4ee8d63f41b76",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -8242,7 +8242,8 @@
         "--type-control"
       ],
       "variants": [
-        "default", "row"
+        "default",
+        "row"
       ],
       "states": [
         "closed",
@@ -8273,7 +8274,8 @@
           "id": "contract",
           "description": "Exercises the documented Disclosure states across required contexts: closed and open.",
           "variants": [
-            "default", "row"
+            "default",
+            "row"
           ],
           "states": [
             "closed",
@@ -20710,6 +20712,127 @@
         ]
       },
       "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no segmented or stacked bar."
+    },
+    {
+      "id": "ui.markdownPreview",
+      "name": "MarkdownPreview",
+      "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/MarkdownPreview",
+      "usage": {
+        "whenToUse": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "group",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "A code box or table that scrolls sideways takes focus and a name; the caller supplies translated labels."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--color-border",
+        "--color-canvas",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-selection",
+        "--font-mono",
+        "--radius-control",
+        "--space-2",
+        "--space-4",
+        "--type-caption",
+        "--type-meta"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1146, not in Paper."
     },
     {
       "id": "ui.statTile",

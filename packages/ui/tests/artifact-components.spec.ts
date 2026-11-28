@@ -27,6 +27,9 @@ test("renders hostile Markdown as inert text and safe links", async ({ page }) =
     "https://example.test/docs",
   );
   await expect(viewer).toContainText("<script>");
+  await expect(viewer.getByText("HTML is shown as text. It never runs."))
+    .not.toHaveCount(0);
+  await expect(viewer.getByText("Image: Remote")).toBeVisible();
   await expect(page.getByText("Must not render before verification"))
     .toHaveCount(0);
   await expect(page.getByText("Must not render after verification failure"))
@@ -40,6 +43,36 @@ test("renders hostile Markdown as inert text and safe links", async ({ page }) =
   }
   await viewer.screenshot({
     path: resolve(evidenceDir, "hostile-markdown.png"),
+  });
+});
+
+test("keeps steps, levels and quotes and runs nothing in a preview", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(story("markdownpreview", "molecules"));
+  const preview = page.locator('[data-ui-component="markdownPreview"]').first();
+  await expect(preview.locator("ol > li")).toHaveCount(2);
+  await expect(preview.locator("ol > li > ul > li")).toHaveCount(2);
+  await expect(preview.locator("blockquote")).toContainText(
+    "Say what is wrong and show the evidence.",
+  );
+  await expect(preview.locator("script, img")).toHaveCount(0);
+  await expect(preview.locator("a")).toHaveCount(0);
+  expect(await page.evaluate(() => "markdownExecuted" in globalThis)).toBe(
+    false,
+  );
+  const code = preview.getByRole("group", { name: "Code" }).first();
+  await expect(code).toHaveAttribute("data-fade-right", "true");
+  await code.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(code).toHaveAttribute("data-fade-left", "true");
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth <= globalThis.innerWidth
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    fullPage: true,
+    path: resolve(evidenceDir, "markdown-preview.png"),
   });
 });
 

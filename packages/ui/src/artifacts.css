@@ -2,7 +2,7 @@
 .ui-artifact-layout__identity,
 .ui-artifact-layout__content,
 .ui-artifact-viewer,
-.ui-artifact-viewer__markdown,
+.ui-markdown,
 .ui-comment-rail,
 .ui-artifact-discussion,
 .ui-artifact-discussion__reply,
@@ -166,7 +166,7 @@
   font: var(--type-meta);
   font-weight: var(--weight-medium);
 }
-.ui-artifact-viewer pre,
+.ui-artifact-viewer > pre,
 .ui-artifact-evidence > pre {
   margin: 0;
   padding: var(--space-4);
@@ -180,43 +180,88 @@
   line-height: var(--space-6);
 }
 .ui-artifact-viewer code,
+.ui-markdown code,
 .ui-artifact-evidence > pre > code,
 .ui-send-to-agent-dialog pre > code {
   font-family: var(--font-mono);
 }
-.ui-artifact-viewer__markdown ul {
+.ui-markdown ul,
+.ui-markdown ol {
   margin: 0;
   padding-inline-start: var(--space-5);
   line-height: var(--target-fine);
 }
-.ui-artifact-viewer__markdown a {
+.ui-markdown a {
   color: var(--color-selection);
 }
-.ui-artifact-viewer__markdown hr {
+.ui-markdown hr {
   inline-size: 100%;
   margin: 0;
   border-width: var(--space-0);
   border-block-start: var(--border-default) solid var(--color-border);
 }
-.ui-artifact-viewer__table {
+.ui-markdown blockquote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-emphasis) solid var(--color-border);
+  color: var(--color-fg-muted);
+}
+.ui-markdown li > :not(span:first-child) {
+  margin-block-start: var(--space-2);
+}
+.ui-markdown li > span {
+  display: block;
+}
+.ui-markdown pre {
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  border-radius: var(--radius-control);
+  font: var(--type-caption);
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  line-height: var(--space-6);
+}
+.ui-markdown__html {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: var(--border-default) dashed var(--color-border);
+  border-radius: var(--radius-control);
+}
+.ui-markdown__html figcaption,
+.ui-markdown__image {
+  color: var(--color-fg-muted);
+  font: var(--type-meta);
+}
+.ui-markdown__table {
   inline-size: var(--space-0);
   min-inline-size: 100%;
   overflow-x: auto;
 }
-.ui-artifact-viewer__markdown table {
+.ui-markdown table {
   border-collapse: collapse;
   overflow-wrap: normal;
   word-break: normal;
 }
-.ui-artifact-viewer__markdown th,
-.ui-artifact-viewer__markdown td {
+.ui-markdown th,
+.ui-markdown td {
   border: var(--border-default) solid var(--color-border);
   padding: var(--space-1) var(--space-2);
   text-align: start;
   vertical-align: top;
 }
 @media (pointer: coarse) {
-  .ui-artifact-viewer__markdown a {
+  .ui-markdown a {
     display: inline-flex;
     align-items: center;
     min-inline-size: var(--target-coarse);
@@ -376,11 +421,11 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.ui-artifact-viewer__markdown p:has(> em:only-child) {
+.ui-markdown p:has(> em:only-child) {
   color: var(--color-fg-muted);
   font: var(--type-meta);
 }
-.ui-artifact-viewer__markdown p > em:only-child {
+.ui-markdown p > em:only-child {
   font-style: normal;
 }
 .ui-artifact-layout .ui-badge {
@@ -467,8 +512,8 @@
  * is a max height rather than `line-clamp` so it holds for markdown blocks as well
  * as plain text.
  */
-.ui-artifact-viewer__markdown[data-cut="panel"],
-.ui-artifact-viewer pre[data-cut="panel"] {
+.ui-markdown[data-cut="panel"],
+.ui-artifact-viewer > pre[data-cut="panel"] {
   max-block-size: calc(var(--space-16) * 5);
   overflow: hidden;
   mask-image: linear-gradient(

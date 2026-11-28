@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
 import { skillFileQueryOptions } from "../../api/query.ts";
+import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -20,6 +21,7 @@ export function SkillFileView(
   },
 ) {
   const { translate } = useI18n();
+  const markdownLabels = useMarkdownLabels();
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const shown = skillFileShown(file);
@@ -63,10 +65,11 @@ export function SkillFileView(
     <UI.ArtifactViewer
       label={translate("library.skill.files.contents")}
       size="full"
-      content={{
-        kind: isMarkdownFile(file) ? "markdown" : "text",
-        text: shownWords,
-      }}
+      content={textContent(
+        isMarkdownFile(file) ? "markdown" : "text",
+        shownWords,
+        markdownLabels,
+      )}
     />
   );
 }

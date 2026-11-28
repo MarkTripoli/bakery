@@ -27,6 +27,8 @@ Deno.test("long hostile lines are read in time", () => {
   "*".repeat(120_001).split(INLINE_TOKEN);
   "`".concat("a".repeat(120_000)).split(INLINE_TOKEN);
   "[a](".concat("]".repeat(120_000)).split(INLINE_TOKEN);
+  "![".repeat(60_000).split(INLINE_TOKEN);
+  "![](".repeat(30_000).split(INLINE_TOKEN);
   HEADING.exec(`#${" ".repeat(120_000)}\u2028`);
   assert(performance.now() - started < 1_000);
 });

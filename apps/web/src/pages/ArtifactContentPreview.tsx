@@ -9,6 +9,7 @@ import { previewActions } from "./preview-actions.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { textContent, useMarkdownLabels } from "../app/text-content.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   MAX_IMAGE_PREVIEW_BYTES,
@@ -100,6 +101,7 @@ export function ArtifactPreviewBody(
   // A caller with no version still calls the hooks, so the query key is empty
   // rather than the call being skipped.
   const versionId = version?.id ?? "";
+  const markdownLabels = useMarkdownLabels();
   const probe = useQuery({
     queryKey: protectedQueryKey(scope, "artifactVersions.probe", { versionId }),
     enabled: scope.organizationId !== null && version !== null,
@@ -338,11 +340,12 @@ export function ArtifactPreviewBody(
           alt: t("artifact.preview.image"),
           unavailableLabel: t("artifact.preview.error"),
         }
-        : {
-          kind: textMode,
-          text: new TextDecoder().decode(content.data),
-          cut: cutText === true,
-        }}
+        : textContent(
+          textMode,
+          new TextDecoder().decode(content.data),
+          markdownLabels,
+          cutText === true,
+        )}
     />
   );
 }
