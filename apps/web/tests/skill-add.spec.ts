@@ -355,7 +355,7 @@ test.describe("add a skill from a source", () => {
     await expect(box(page, /Branch, tag or commit/)).toHaveCount(0);
     await submit(page).click();
     await expect(page.getByRole("alert")).toContainText(
-      "The file at https://example.test/acme/release.tar.gz is not a skill Bakery can use. It needs to be a .tar.gz archive",
+      "Bakery cannot use the archive at https://example.test/acme/release.tar.gz. Build it inside the skill's folder with: tar --format=ustar -b 1 -czf skill.tar.gz SKILL.md",
     );
     await still(page, "skill-add-web-failed");
   });
