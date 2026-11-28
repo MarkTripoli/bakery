@@ -7,6 +7,7 @@ import {
   LONG_NAME,
   type Seen,
   skillsFixture,
+  versionId,
 } from "./helpers/skills-fixture.ts";
 
 registerPageHealth(test);
