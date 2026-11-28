@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { skillMdFrontMatterProblems } from "./skill-md-manifest.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { type contractSchemas } from "@bakery/contracts/contracts";
 import { requireCommandMetadata, StandardError } from "@bakery/contracts/http";
@@ -790,6 +791,9 @@ async function draftProblems(
       rows.map((file) => [skillFileIdentity(file.path), file.path]),
     );
     const text = new TextDecoder().decode(entry.content);
+    for (const problem of skillMdFrontMatterProblems(text, entry.path)) {
+      add(entry.path, problem.line, problem.code, problem.message);
+    }
     for (const link of relativeLinks(text)) {
       let target: string;
       try {

@@ -1841,6 +1841,27 @@
   display: -webkit-box;
   overflow: hidden;
 }
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  font: var(--type-control);
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline > .ui-icon {
+  block-size: 1lh;
+  flex: none;
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.ui-list-row[data-tone="danger"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="danger"] .ui-list-row__title {
+  color: var(--color-destructive);
+}
+.ui-list-row[data-tone="warning"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="warning"] .ui-list-row__title {
+  color: var(--color-status-warning);
+}
 .ui-list-row__detail[data-tone="warning"] {
   color: var(--color-status-warning);
 }

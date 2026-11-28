@@ -1,5 +1,6 @@
 import { type HTMLAttributes, type ReactNode, useId } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
+import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import "../data.css";
 
 export type ListRowProps =
@@ -26,11 +27,16 @@ export type ListRowProps =
     selected?: boolean;
     /** Trailing status or glyph. */
     trailing?: ReactNode;
+    tone?: ListRowTone;
   }
   & (
     | { title: ReactNode; titleEnd?: undefined }
     | { title: string; titleEnd: string | undefined }
   );
+
+export type ListRowTone = "default" | "danger" | "warning";
+
+const toneGlyphs = { danger: "error", warning: "warning" } as const;
 
 /** A phone list row: title over a detail line, with a trailing status. */
 export function ListRow(
@@ -45,6 +51,7 @@ export function ListRow(
     size = "regular",
     title,
     titleEnd,
+    tone = "default",
     trailing,
     ...props
   }: ListRowProps,
@@ -70,9 +77,12 @@ export function ListRow(
   const content = (
     <>
       <span className="ui-list-row__lead">
-        {badge
+        {badge || tone !== "default"
           ? (
             <span className="ui-list-row__headline">
+              {tone === "default"
+                ? null
+                : <IconGlyph name={toneGlyphs[tone]} size="small" />}
               {name}
               {badge}
             </span>
@@ -102,6 +112,7 @@ export function ListRow(
       data-selected={selected ? "true" : undefined}
       data-size={size}
       data-state="default"
+      data-tone={tone}
       data-ui-component="listRow"
       data-variant={onSelect ? "selectable" : "static"}
     >

@@ -55,6 +55,15 @@
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
+.ui-heading[data-tone="danger"] {
+  align-items: flex-start;
+  color: var(--color-destructive);
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-heading[data-tone="danger"] > .ui-icon {
+  block-size: 1lh;
+}
 .ui-heading--page {
   font: var(--type-heading-page);
   letter-spacing: var(--tracking-heading-page);
