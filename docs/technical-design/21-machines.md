@@ -437,16 +437,16 @@ is still read at most every six hours.
 
 For each agent, detection reports:
 
-| Field           | Meaning                                                                                                       |
-| --------------- | ------------------------------------------------------------------------------------------------------------- |
-| `agentKey`      | Open identifier (below).                                                                                      |
-| `source`        | `builtin`, `acp_known` or `acp_registry`.                                                                     |
-| `version`       | Actual version from the agent's own version command, or null when it could not be read.                       |
-| `latestVersion` | Newest version the release index or registry offers; null when unknown.                                       |
-| `support`       | `supported` or `unsupported` against Bakery's per-agent supported range, with the range shown.                |
-| `signIn`        | `signed_in`, `signed_out` or `unknown`, from the adapter's status probe. Never inferred from a file existing. |
-| `features`      | `steering`, `toolGateway`, `usage`: each `true`, `false` or `unknown`.                                        |
-| `installOwner`  | `bakery` or `external`, as today.                                                                             |
+| Field           | Meaning                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agentKey`      | Open identifier (below).                                                                                                                                               |
+| `source`        | `builtin`, `acp_known` or `acp_registry`.                                                                                                                              |
+| `version`       | Actual version from the agent's own version command, or null when it could not be read.                                                                                |
+| `latestVersion` | Newest version the release index or registry offers; null when unknown.                                                                                                |
+| `support`       | `supported` or `unsupported` against Bakery's per-agent supported range, with the range shown.                                                                         |
+| `signIn`        | Per account folder (#1137): `signed_in`, `signed_out` or `unknown`, from the adapter's status probe. Never inferred from a file existing. The agent row rolls this up. |
+| `features`      | `steering`, `toolGateway`, `usage`: each `true`, `false` or `unknown`.                                                                                                 |
+| `installOwner`  | `bakery` or `external`, as today.                                                                                                                                      |
 
 Built-in agents are Claude Code, Codex and Pi, each with its own adapter as
 today. ACP agents (the [Agent Client Protocol](https://agentclientprotocol.com),
@@ -481,14 +481,15 @@ Each agent row shows one status and one action:
 | Status                  | When                                                                     | Action                             |
 | ----------------------- | ------------------------------------------------------------------------ | ---------------------------------- |
 | **Ready**               | Supported version, signed in, checks fresh.                              | none                               |
-| **Sign in**             | `signIn` is `signed_out` or `unknown` and the agent needs a login.       | Sign in (remote or terminal steps) |
+| **Sign in**             | No signed-in, enabled account on this machine for this agent (#1137).    | Sign in (remote or terminal steps) |
 | **Update available**    | Supported, signed in, `latestVersion` is newer. Both versions are shown. | Update                             |
 | **Unsupported version** | Outside the supported range, or the version could not be read.           | Update, when one is offered        |
 
-Only **Ready** and **Update available** agents take jobs. A **Sign in** agent's
-jobs do not start; the row shows how to sign in, using the existing provider
-auth attempt (remote flow where the adapter supports one, terminal steps
-otherwise). The worker re-detects after the attempt finishes.
+Only **Ready** and **Update available** agents take jobs, and only with an
+account the job may use (#1137). A **Sign in** agent's jobs do not start; the
+row shows how to sign in, using the existing provider auth attempt (remote flow
+where the adapter supports one, terminal steps otherwise). The worker re-detects
+after the attempt finishes.
 
 **Update** creates an `update_component` operation in the existing
 `worker_maintenance_operations` journal for that agent's component. Each agent
@@ -528,24 +529,31 @@ This changes two earlier rules, and only these:
    Bakery will run that agent's own updater on the install it found. The worker
    binary itself stays Admin-triggered only.
 
-### Open decision: which account the worker runs as on Linux
+### Linux account the worker runs as (decided)
 
-**This is open. The owner decides; neither option is settled.** On Linux the
-service runs as `bakery-worker`, so it cannot see agents installed in the
-owner's home directory or the sign-ins stored there.
+**Decided by the owner on 2026-11-28: Option A on personal Linux machines.** The
+worker runs as the owner's own account, so it sees the agents they installed and
+the sign-ins stored in their home directory. Option B, the `bakery-worker`
+service account, stays available for shared servers, where several people use
+one machine and nobody's personal files should be in reach of jobs.
 
-| Question            | Option A: run the worker as the owner's account                                                                                                                                                                                  | Option B: install agents for `bakery-worker`                                                                                                                                        |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What detection sees | Everything the owner installed and signed in to, on their own `PATH`.                                                                                                                                                            | Only agents installed in the service account's home or a shared prefix. The owner's own installs are invisible.                                                                     |
-| Sign-in             | Already signed in; nothing new.                                                                                                                                                                                                  | Each agent signed in again as `bakery-worker` (`sudo -u bakery-worker <agent> login` or the remote flow).                                                                           |
-| Updates             | Run as the owner; updaters that write to `~/.local` or npm's user prefix just work.                                                                                                                                              | Run as `bakery-worker` on its own copies; global installs under `/usr` would need root and stay read-only.                                                                          |
-| Security            | Jobs run with the owner's files, SSH keys and every credential they hold. A bad job reaches all of it.                                                                                                                           | Jobs reach only the service account. The owner's account and keys stay out of reach. Matches the current isolation check.                                                           |
-| Installer and unit  | `link` asks which account; the systemd unit gets `User=<owner>` (or becomes a user unit with lingering). The rule rejecting an existing person's account (`packages/worker-bootstrap/src/errors.ts`) is relaxed for this choice. | `link` keeps `User=bakery-worker` and adds a step that lists agents found for the owner and offers to install the same ones for the service account, then prints the sign-in steps. |
+| Question            | Option A (chosen for personal machines): run the worker as the owner's account                                                                                                                | Option B (shared servers): install agents for `bakery-worker`                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What detection sees | Everything the owner installed and signed in to, on their own `PATH`.                                                                                                                         | Only agents installed in the service account's home or a shared prefix. The owner's own installs are invisible.                                                                                                       |
+| Sign-in             | Already signed in; nothing new. Extra accounts get their own folders (#1137).                                                                                                                 | Each account signed in again as `bakery-worker` (`sudo -u bakery-worker <agent> login` or the remote flow), each into its own folder (#1137).                                                                         |
+| Updates             | Run as the owner; updaters that write to `~/.local` or npm's user prefix just work.                                                                                                           | Run as `bakery-worker` on its own copies; global installs under `/usr` would need root and stay read-only.                                                                                                            |
+| Security            | Jobs run with the owner's files, SSH keys and every credential they hold. A bad job reaches all of it. The sandbox narrows this per job (#1137).                                              | Jobs reach only the service account. Personal accounts and keys stay out of reach. Matches the current isolation check.                                                                                               |
+| Installer and unit  | `link` installs a systemd **user** unit (`~/.config/systemd/user/bakery-worker.service`) and enables lingering (`loginctl enable-linger`) so it runs without a login session. No root needed. | `link --shared` installs a **system** unit with `User=bakery-worker`, needs root, lists agents found for the person running it, offers to install the same ones for the service account and prints the sign-in steps. |
 
-On macOS the worker already runs as a user LaunchAgent in the logged-in person's
-session, so it sees their agents and sign-ins; macOS has Option A's behaviour
-and its blast radius today. Whichever Linux option is chosen, the
-`credential_isolation` check must state what it proves for that option.
+The installer defaults to Option A. The rule that rejects an existing person's
+account (`packages/worker-bootstrap/src/errors.ts`) is relaxed for the user unit
+only; the system unit still refuses to run as a person. The machine records its
+mode (`personal` or `shared`) on its first inventory report, and the page shows
+it. On macOS the worker already runs as a user LaunchAgent in the logged-in
+person's session, which is Option A. The `credential_isolation` check states
+what it proves for each mode: under A, that each job's sandbox sees only its
+chosen account folder; under B, that, plus that the service account cannot read
+any person's home.
 
 ### Data, contracts and errors
 
@@ -591,6 +599,182 @@ and its blast radius today. Whichever Linux option is chosen, the
 | 5 | Auto-update on updates when idle and checks the version.   | Turn it on with a job running; the operation waits, runs after the job, and re-detection reads the target.                             |
 | 6 | A failed update shows why; others keep working.            | Force an installer failure; the row shows the reason and Retry; a job on another agent runs meanwhile.                                 |
 | 7 | Not signed in shows how to sign in; its jobs do not start. | Sign one agent out; the row reads Sign in with steps; its queued job stays queued with `agent_signed_out`.                             |
+
+## Accounts and people per machine (#1137)
+
+The owner's request (issue #1137, 2026-11-28): several accounts and several
+people signed in on one machine, each person switching between their own
+accounts, and an Admin view of every sign-in that cannot use any of them. This
+section builds on #1136 and replaces the earlier one-binding-per-agent picture
+wherever the two disagree.
+
+### Rules that do not bend
+
+These are hard limits. A change that breaks one is wrong, whatever it enables.
+
+1. **Bakery never collects, stores, passes along or syncs a Claude subscription
+   credential or session token.** A Claude subscription signs in on each machine
+   through Anthropic's own flow, on that machine. The server never receives that
+   credential, not even encrypted or in transit through a Bakery relay.
+2. **One Codex `auth.json` is never shared across machines.** Each machine uses
+   OpenAI's own sign-in, or an API key.
+3. **API keys may be stored once in Bakery**, in the existing secrets store,
+   used through the `model.inference` action, and used only on machines the
+   key's policy permits.
+4. **Any other provider: check its rules before storing its credentials.** This
+   is a required step when a provider is added. The result is recorded in the
+   provider table below, with the source link and date. Until it is recorded,
+   that provider is per-machine sign-in only.
+5. **Whoever controls a machine can read credentials kept on it.** Root, or the
+   account the worker runs as under Option A, can read every account folder.
+   Bakery cannot prevent this, and it does not pretend to. The UI tells a person
+   who controls the machine before they sign in.
+6. **Every account has exactly one person as owner.** Nobody else's job can use
+   it, Admins included.
+7. **Before release, the owner reads and accepts Anthropic's Commercial Terms**
+   for products that run Claude Code. This is an owner action, tracked on the
+   release checklist, not something a seat can do.
+
+| Provider  | Subscription sign-in          | API key stored in Bakery     | Rules checked                                                                            |
+| --------- | ----------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
+| Anthropic | Per machine, Anthropic's flow | Yes, secrets store           | 2026-11-28, [legal and compliance](https://code.claude.com/docs/en/legal-and-compliance) |
+| OpenAI    | Per machine, OpenAI's flow    | Yes, secrets store           | 2026-11-28, [Codex auth](https://learn.chatgpt.com/docs/auth)                            |
+| Any other | Per machine only              | No, until its rules are read | Required before storing anything                                                         |
+
+### Account model and ownership
+
+- A **provider account** is one sign-in to one provider: a subscription signed
+  in on a machine, or an API key in the secrets store. It belongs to the
+  organization for billing and to **one person** as owner. Today accounts belong
+  only to the organization; this adds the person.
+- A **placement** is that account on one machine and agent: today's
+  `worker_provider_bindings` row, now owned by the account's person. One machine
+  holds any number of placements per agent, from any number of people.
+- A subscription account exists only where it was signed in. Signing in on a
+  second machine makes a second placement of the same account when the provider
+  reports the same identity, so usage is not double counted.
+- An API key account has one secret and a policy: which machines (all, or a
+  named list) may use it, and which people besides its owner may use it. The
+  policy is the only way one person's job uses another's account.
+
+### One folder per account
+
+Each placement has its own config folder on the machine, created by the worker:
+
+```text
+<worker data dir>/accounts/<agentKey>/<placementId>/
+```
+
+The worker points the agent at it with the agent's own setting
+(`CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, the adapter's
+equivalent for others). An agent with no such setting supports one account per
+machine user and says so on its row. The account the owner already had before
+linking stays in place and is adopted as their first placement; nothing is
+moved.
+
+Each job's sandbox mounts only the chosen placement's folder, read-write. Every
+other account folder, and the agent's default home folder, are not visible
+inside the sandbox. An API key job gets the key as a job-scoped environment
+value and no account folder at all. The `credential_isolation` check proves this
+per job: the sandbox lists exactly one account folder, and reading a sibling
+fails.
+
+### Choosing an account
+
+- Each person sets a **machine default** per agent from their own placements.
+- A run or workflow step may name an account (`accountId`) **per job**. The
+  choice is checked when the job is created and again at claim.
+- With none named, the job uses the starter's machine default, then their only
+  signed-in placement on that machine, then an API key whose policy allows them.
+  If none applies the job does not start: `no_permitted_account`.
+- A job uses only an account of the person who started it, or an API key whose
+  policy allows that person. Scheduled and workflow jobs act as the person who
+  owns the schedule or started the run, never as the workflow's author.
+- Claim matches a job to a machine only where a permitted, enabled, signed-in
+  placement exists. A job never falls back to another person's account.
+
+### What the server stores
+
+| Kind                   | Server stores                                                                      | Server never stores                                        |
+| ---------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Claude subscription    | Placement, owner, plan and safe display identity the adapter reports, state, usage | Any credential, token, cookie or file from the folder      |
+| Codex subscription     | Same as above                                                                      | `auth.json` or any token from it; no copy between machines |
+| API key (any provider) | The key, once, in the secrets store; its policy                                    | A plain copy outside the secrets store                     |
+| Other providers        | Placement metadata only, until rule 4 is recorded                                  | Credentials                                                |
+
+The worker reports sign-in state by running the agent's status probe against the
+folder and sending only the allowlisted fields. The existing auth-attempt flow
+is used for API keys and for any remote flow that completes on the provider's
+own page with the credential written straight into the folder; the attempt
+record never holds a subscription credential.
+
+### Admin view and its limits
+
+One **Accounts** page for Admins lists every machine and every placement:
+person, provider, plan, state (`signed_in`, `signed_out`, `disabled`, `unknown`)
+and last checked. A person sees the same list filtered to their own accounts,
+plus which machines still need their sign-in.
+
+An Admin may **disable** a placement or account (jobs stop using it at once) and
+**sign it out** (the worker runs the agent's logout in that folder and deletes
+the folder). An Admin can never start a job on it, never pick it for a job,
+never reveal or export its credential, and no route returns one. Disabling and
+signing out are audited with the actor and shown to the owner.
+
+### Before signing in
+
+Before any sign-in on a machine, the page says who controls it, in plain words:
+"This machine runs Bakery as Sam's account. Sam, and anyone with root here, can
+read what you sign in with." For a shared server: "This machine runs Bakery as a
+service account. Its administrators can read what you sign in with." The person
+confirms before the sign-in steps appear. It also says why a subscription needs
+a sign-in on each machine: the provider requires it, and Bakery never carries
+the credential.
+
+### Data, contracts and errors
+
+- `model_provider_accounts` gains `owner_principal_id` (not null, FK to the
+  person; existing rows take the Admin who created them), `kind` (`subscription`
+  | `api_key`), `plan` (safe label, nullable), `disabled_at`, `disabled_by`.
+- `worker_provider_bindings` (placements) gains `agent_key`, `folder_key` (the
+  placement ID, never a path), `disabled_at`, `disabled_by`; unique
+  `(worker_host_id, agent_key, account_id)`.
+- New `worker_account_defaults`: `organization_id`, `principal_id`,
+  `worker_host_id`, `agent_key`, `placement_id`; unique
+  `(principal_id, worker_host_id, agent_key)`.
+- New `provider_account_grants` for API key policy: `account_id`, nullable
+  `worker_host_id` (null means every machine), nullable `principal_id` (null
+  means owner only). Checked in the service, not the database.
+- `worker_hosts` gains `run_mode` (`personal` | `shared`) and
+  `controller_display` (safe label shown before sign-in).
+- Jobs and attempts carry `account_id` and `placement_id`.
+- Read shapes carry no credential field of any kind:
+  `ProviderAccount { id, provider, kind, plan, owner, state, disabled,
+  placements[] }`,
+  `AccountPlacement { id, workerId, agentKey, state, lastCheckedAt, isMyDefault }`,
+  `MachineSignInNeed { workerId, agentKey, provider, how }`.
+- Routes: `GET /v1/me/accounts`, `GET /v1/me/accounts/sign-in-needs`,
+  `PUT /v1/me/workers/{id}/agents/{agentKey}/default-account`,
+  `GET /v1/admin/accounts` (Admin, keyset pages),
+  `POST /v1/admin/accounts/{id}/disable`,
+  `POST /v1/admin/placements/{id}/sign-out`. Every schema carries a description;
+  generated REST and MCP parity as usual.
+- New reason codes: `account_disabled`, `no_permitted_account`,
+  `account_not_yours`, `account_signed_out`, `api_key_not_permitted_here`,
+  `provider_rules_unchecked`. Naming an account the starter may not use is
+  `AUTH_FORBIDDEN` with `account_not_yours`, and reveals nothing about it.
+
+### Acceptance for #1137
+
+| # | Criterion                                                        | Proof on a real machine                                                                                                                          |
+| - | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 | Switching my account changes my next job's account.              | Two of my Claude Code accounts on one machine; change the default; the next job's attempt records the new placement and its usage.               |
+| 2 | Two people each use only their own account.                      | Two people signed in on one real machine; each starts a job; each uses its own; a probe in each job fails to read the other's folder.            |
+| 3 | Admin sees every sign-in and no credential.                      | Admin opens Accounts; every placement listed; the response bodies contain no credential field or token value.                                    |
+| 4 | Nobody else's job runs on my subscription.                       | Admin and another person name my account; both get `account_not_yours`; no attempt is created.                                                   |
+| 5 | An API key saved once works on a permitted machine.              | Save a key allowing two machines; a job runs on each with no sign-in; a third machine refuses with `api_key_not_permitted_here`.                 |
+| 6 | A new machine shows I need to sign in; the server never sees it. | Link a fresh machine; sign-in needs lists it with steps; after signing in, server logs, DB and traffic captures hold no subscription credential. |
+| 7 | A disabled account stops the job and says why.                   | Admin disables an account; a job naming it does not start and reads `account_disabled`.                                                          |
 
 ## Remote maintenance and recovery
 
