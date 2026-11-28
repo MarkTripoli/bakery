@@ -116,6 +116,8 @@ const quiet: Maintenance = {
   leaseExpiresAt: "2026-11-20T12:05:00.000Z",
   liveAttempts: 0,
   openTransactions: 0,
+  livePluginRuns: 0,
+  liveMachineOperations: 0,
   retryAfterSeconds: 0,
 };
 const draining = (over: Partial<Maintenance> = {}): Maintenance => ({
@@ -695,7 +697,14 @@ Deno.test("the installation is held and quiet before settings are read or anythi
 
 Deno.test("a drain that never finishes fails the run with drain_timeout and takes no backup", async () => {
   const h = harness({
-    maintain: [draining({ liveAttempts: 3, openTransactions: 1 })],
+    maintain: [
+      draining({
+        liveAttempts: 3,
+        openTransactions: 1,
+        livePluginRuns: 1,
+        liveMachineOperations: 2,
+      }),
+    ],
     drainTimeoutMs: 60_000,
   });
   const pending = runOnce(h.deps);
@@ -715,6 +724,11 @@ Deno.test("a drain that never finishes fails the run with drain_timeout and take
   // The cause names what was still in flight, so the operator knows what to look at.
   assertStringIncludes(last.body.failureDetail ?? "", "3 worker attempts");
   assertStringIncludes(last.body.failureDetail ?? "", "1 open transactions");
+  assertStringIncludes(
+    last.body.failureDetail ?? "",
+    "1 plugin authoring runs",
+  );
+  assertStringIncludes(last.body.failureDetail ?? "", "2 machine operations");
   assertStringIncludes(last.body.failureDetail ?? "", "No backup was taken");
   // No settings were read (no credentials released), nothing was backed up
   // or uploaded; the failed report is what lets the installation go.

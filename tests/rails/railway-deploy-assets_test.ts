@@ -58,7 +58,6 @@ const ignoredPaths = [
   "docs/technical-design/enterprise-mocks/index.html",
   "tests/rails/workspace_test.ts",
   "apps/web/tests/placeholder.ts",
-  "brand/scripts/placeholder.ts",
   ".env",
   "infra/.env",
   "apps/x/.env.local",
