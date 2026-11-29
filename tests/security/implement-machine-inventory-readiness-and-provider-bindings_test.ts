@@ -1231,3 +1231,49 @@ Deno.test("an agent's sign-in state is a state word only: token-shaped or mispla
     );
     assertEquals(stored.rows[0]?.rows, 0);
   }));
+
+Deno.test("a revoked or archived machine refuses a new sign-in", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const { hostId, binding } = await signInReadyWorker(
+        fixture,
+        "issue1137-sec-revoked",
+      );
+      const revoked = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/revocations`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(revoked.status, 200, await revoked.clone().text());
+      await revoked.body?.cancel();
+
+      const attemptsBefore = await attemptCount(fixture, binding.id);
+      const onRevoked = await requestAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        developer,
+      );
+      assertEquals(onRevoked.status, 422, await onRevoked.clone().text());
+      assertEquals(await problemCode(onRevoked), "UNPROCESSABLE");
+
+      const archived = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/archives`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(archived.status, 200, await archived.clone().text());
+      await archived.body?.cancel();
+      const onArchived = await requestAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        developer,
+      );
+      assertEquals(onArchived.status, 422, await onArchived.clone().text());
+      assertEquals(await problemCode(onArchived), "UNPROCESSABLE");
+      assertEquals(await attemptCount(fixture, binding.id), attemptsBefore);
+    })
+  ));

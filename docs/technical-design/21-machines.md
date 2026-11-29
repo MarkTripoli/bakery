@@ -740,8 +740,8 @@ Everyone in the organization who builds (Developer and Admin) holds
 Every machine change stays `worker:manage` (Admin only): linking, re-pairing,
 revoking, archiving, updating the machine, maintenance and agent installs,
 creating placements and changing a placement's route or enabled state.
-`providerAccount:manageOwn` is an operate-scope permission, so an access token
-needs the `operate` bundle, not `admin`.
+Signing in and checking accounts need a browser session; an access token
+cannot reach these routes. A revoked or archived machine refuses a new sign-in.
 
 ### Admin view and its limits
 
