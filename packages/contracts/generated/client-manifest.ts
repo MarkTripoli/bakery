@@ -43346,6 +43346,22 @@ export const clientManifest = {
                 "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "boolean"
               },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "Run.agentWaitReason may be null in the safe projection."
+              },
               "releaseStep": {
                 "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
                 "type": "string",
@@ -64783,6 +64799,22 @@ export const clientManifest = {
         "waitingOnModel": {
           "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "boolean"
+        },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "Run.agentWaitReason may be null in the safe projection."
         },
         "releaseStep": {
           "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",

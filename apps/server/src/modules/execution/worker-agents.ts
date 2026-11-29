@@ -1,3 +1,4 @@
+import type { PgTransactionClient } from "../../platform/database.ts";
 import { type Context } from "hono";
 import type { AuthVariables } from "../auth/middleware.ts";
 import { StandardError } from "@bakery/contracts/http";
@@ -219,4 +220,50 @@ export async function updateWorkerAgent(
       );
     },
   );
+}
+
+export const AGENT_NOT_ENABLED = "agent_not_enabled" as const;
+
+export async function readRunsWaitingOnAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runIds: readonly string[],
+): Promise<Set<string>> {
+  if (runIds.length === 0) return new Set();
+  const result = await transaction.query<{ run_id: string }>(
+    `select distinct run.id as run_id
+       from bakery.workflow_runs as run
+       join bakery.run_steps as step
+         on step.organization_id = run.organization_id and step.run_id = run.id
+       join bakery.jobs as job
+         on job.organization_id = run.organization_id
+        and job.run_step_id = step.id
+      where run.organization_id = $1
+        and run.id = any($2::uuid[])
+        and job.status = 'queued'
+        and jsonb_typeof(job.agent_config) = 'object'
+        and exists (
+          select 1
+            from bakery.worker_agent_settings as setting
+            join bakery.worker_hosts as host
+              on host.organization_id = setting.organization_id
+             and host.id = setting.worker_host_id
+             and host.status <> 'revoked'
+           where setting.organization_id = run.organization_id
+             and setting.agent_key = job.agent_config->>'harness'
+        )
+        and not exists (
+          select 1
+            from bakery.worker_agent_settings as setting
+            join bakery.worker_hosts as host
+              on host.organization_id = setting.organization_id
+             and host.id = setting.worker_host_id
+             and host.status <> 'revoked'
+           where setting.organization_id = run.organization_id
+             and setting.agent_key = job.agent_config->>'harness'
+             and setting.enabled
+        )`,
+    [organizationId, runIds],
+  );
+  return new Set(result.rows.map((row) => row.run_id));
 }

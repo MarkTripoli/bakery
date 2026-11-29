@@ -24254,6 +24254,7 @@ const transportSchemas = {
         "blockedReason",
         "blockingTasks",
         "waitingOnModel",
+        "agentWaitReason",
         "releaseStep",
         "limitStop"
       ],
@@ -24285,7 +24286,8 @@ const transportSchemas = {
         "blockingTasks": "RunBlockingTask[]",
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
-        "limitStop": "RunLimitStop|null"
+        "limitStop": "RunLimitStop|null",
+        "agentWaitReason": "enum(agent_not_enabled)"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -24303,7 +24305,8 @@ const transportSchemas = {
         "startedAt",
         "finishedAt",
         "blockedReason",
-        "limitStop"
+        "limitStop",
+        "agentWaitReason"
       ],
       "optionalFields": [
         "kind",
@@ -24312,6 +24315,7 @@ const transportSchemas = {
         "blockedReason",
         "blockingTasks",
         "waitingOnModel",
+        "agentWaitReason",
         "releaseStep",
         "limitStop"
       ],
@@ -24352,7 +24356,8 @@ const transportSchemas = {
         "blockingTasks": "For a run blocked with dependency_incomplete, the dependency tasks of the run's task that have not completed, read live and limited to the run's organization, oldest dependency first, at most 25; empty otherwise. Served by runs.get and runs.list; omitted by other run responses.",
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
-        "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses."
+        "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
+        "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses."
       },
       "fieldBounds": {
         "blockingTasks": {

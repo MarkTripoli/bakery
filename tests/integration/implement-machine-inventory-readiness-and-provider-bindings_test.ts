@@ -1038,14 +1038,30 @@ Deno.test("a machine does not claim a job whose agent is turned off there", () =
         [job.jobId],
       )).rows[0]?.status;
 
+    const waitReason = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/runs/${job.runId}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      return (contractSchemas.Run.parse(await response.json()) as {
+        agentWaitReason?: string | null;
+      }).agentWaitReason;
+    };
+
+    assertEquals(await waitReason(), null);
     await setEnabled(false);
     const refused = await claimRaw(fixture, worker, [
       ...workerFixtureCapabilities,
     ]);
     assertEquals(refused.status, 204);
     assertEquals(await jobStatus(), "queued");
+    assertEquals(await waitReason(), "agent_not_enabled");
 
     await setEnabled(true);
+    assertEquals(await waitReason(), null);
     const claimed = await claimRaw(fixture, worker, [
       ...workerFixtureCapabilities,
     ]);

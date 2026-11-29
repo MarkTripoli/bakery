@@ -19,6 +19,10 @@ import { readRunBudgetSummary } from "./budget.ts";
 import { isTaskStatus, toIso } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
+import {
+  AGENT_NOT_ENABLED,
+  readRunsWaitingOnAgent,
+} from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
 import { readLimitStop } from "../workflow-adapter/limit-stop.ts";
 
@@ -335,6 +339,11 @@ export function createRunQueryHandlers(secret: string) {
         organizationId,
         visible.map((row) => row.id),
       );
+      const waitingOnAgent = await readRunsWaitingOnAgent(
+        transaction,
+        organizationId,
+        visible.map((row) => row.id),
+      );
       const items: RunOutput[] = [];
       for (const row of visible) {
         items.push({
@@ -348,6 +357,9 @@ export function createRunQueryHandlers(secret: string) {
           ),
           ...await readRunBlocking(transaction, organizationId, row),
           waitingOnModel: waiting.has(row.id),
+          agentWaitReason: waitingOnAgent.has(row.id)
+            ? AGENT_NOT_ENABLED
+            : null,
         });
       }
       const last = visible.at(-1);
@@ -382,6 +394,13 @@ export function createRunQueryHandlers(secret: string) {
           organizationId,
           [run.id],
         )).has(run.id),
+        agentWaitReason: (await readRunsWaitingOnAgent(
+            transaction,
+            organizationId,
+            [run.id],
+          )).has(run.id)
+          ? AGENT_NOT_ENABLED
+          : null,
         releaseStep: await readRunReleaseStep(transaction, {
           organizationId,
           runId: run.id,
