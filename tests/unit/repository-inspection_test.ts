@@ -1,7 +1,6 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import { assertEquals } from "@std/assert";
 import {
   deriveRepositoryInspectionConfig,
-  RepositoryInspectionError,
 } from "../../apps/server/src/modules/projects/repository-inspect.ts";
 import {
   canonicalJson,
@@ -353,7 +352,7 @@ Deno.test("inspection blocks malformed manifest command maps and unparsed JSONC"
   }
 });
 
-Deno.test("inspection records a manifest's unsupported scripts as one required check and rejects supported-check overflow rather than truncating", async () => {
+Deno.test("inspection records a manifest's unsupported scripts as one required check and turns supported-check overflow into one required unsupported check", async () => {
   const unsupportedScripts = Object.fromEntries(
     Array.from({ length: 200 }, (_, index) => [`check${index}`, "npm test"]),
   );
@@ -379,15 +378,22 @@ Deno.test("inspection records a manifest's unsupported scripts as one required c
     }),
   );
   assertEquals(manifestChecks(atBound).length, 60);
-  const overflow = await source({
-    "package.json": JSON.stringify({ scripts: supported(61) }),
-    "main.js": "const answer = 42;",
-  });
-  const error = assertThrows(
-    () => deriveRepositoryInspectionConfig(baseline, overflow),
-    RepositoryInspectionError,
+  const overflow = deriveRepositoryInspectionConfig(
+    baseline,
+    await source({
+      "package.json": JSON.stringify({ scripts: supported(61) }),
+      "main.js": "const answer = 42;",
+    }),
   );
-  assertEquals(error.code, "source_limit");
+  assertEquals(overflow.checkPolicy.checks.length, 64);
+  assertEquals(overflow.checkPolicy.checks.at(-1), {
+    id: "manifest.overflow",
+    template: "unsupported.v1",
+    tool: null,
+    paths: [],
+    required: true,
+  });
+  assertEquals(manifestChecks(overflow).length, 60);
 });
 
 Deno.test("inspection blocks Deno compiler settings for tasks and inherited package scripts without disabling Node checks", async () => {

@@ -128,7 +128,10 @@ function inspectionRefusal(error: RepositoryInspectionError): never {
     throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
   }
   if (error.code === "source_limit") {
-    throw new StandardError({ code: "UNPROCESSABLE" });
+    throw new StandardError({
+      code: "UNPROCESSABLE",
+      params: { reason: "source_limit" },
+    });
   }
   throw new StandardError({
     code: "STATE_CONFLICT",
@@ -188,7 +191,7 @@ async function onboardRepository(
     organizationId,
     repositoryId,
   );
-  const inflight = await transaction.query(
+  const inflight = await transaction.query<{ id: string }>(
     `select o.id from bakery.repository_onboardings o
        join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
       where o.organization_id = $1 and o.repository_id = $2
@@ -198,7 +201,10 @@ async function onboardRepository(
   if (inflight.rows.length !== 0) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "inspection_in_flight" },
+      params: {
+        reason: "inspection_in_flight",
+        existingResourceId: inflight.rows[0].id,
+      },
     });
   }
   if (repository.active_profile_id === null) {

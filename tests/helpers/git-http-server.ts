@@ -55,7 +55,7 @@ async function backendResponse(
 
 export function serveGitRepositories(
   root: string,
-  requiredAuthorization: string,
+  requiredAuthorization: string | null,
 ): ServedGitRepositories {
   const authorizations: (string | null)[] = [];
   const server = Deno.serve(

@@ -763,11 +763,25 @@ export function deriveRepositoryInspectionConfig(
         paths: valid ? paths : [],
         required: true,
       });
-      if (valid && tool) requiredTools.add(tool);
     }
   }
-  if (checks.length > INSPECTION_CHECK_LIMIT) fail("source_limit");
-  for (const check of checks) {
+  const boundedChecks = checks.length > INSPECTION_CHECK_LIMIT
+    ? [...checks.slice(0, INSPECTION_CHECK_LIMIT - 1), {
+      id: "manifest.overflow",
+      template: "unsupported.v1" as const,
+      tool: null,
+      paths: [],
+      required: true,
+    }]
+    : checks;
+  for (const check of boundedChecks) {
+    if (
+      check.tool !== null &&
+      (check.template === "node.syntax.v1" ||
+        check.template === "deno.check.v1")
+    ) requiredTools.add(check.tool);
+  }
+  for (const check of boundedChecks) {
     if (check.template === "tool.version.v1" && check.tool) {
       check.required = requiredTools.has(check.tool);
     }
@@ -779,7 +793,7 @@ export function deriveRepositoryInspectionConfig(
       tool,
       required: requiredTools.has(tool),
     })),
-    checks,
+    checks: boundedChecks,
   };
   const fixedPolicy = config.fixedPolicy === undefined ? undefined : {
     ...config.fixedPolicy,

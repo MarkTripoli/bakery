@@ -26,6 +26,7 @@ export type StartFailureKind =
 export type StartFailure = Readonly<{
   kind: StartFailureKind;
   requestId: string | null;
+  runningCheckId?: string;
 }>;
 
 const REFUSAL_REASONS: Readonly<Record<string, StartFailureKind>> = {
@@ -56,6 +57,13 @@ export function startFailureOf(error: unknown): StartFailure {
   const known = problem?.reason === undefined
     ? undefined
     : REFUSAL_REASONS[problem.reason];
+  if (known === "inspectionInFlight" && problem?.existingResourceId) {
+    return {
+      kind: known,
+      requestId: null,
+      runningCheckId: problem.existingResourceId,
+    };
+  }
   if (known !== undefined) return { kind: known, requestId: null };
   if (problem === null || problem.status >= 500) {
     return { kind: "failed", requestId: null };
@@ -89,7 +97,11 @@ export function useStartCheck(
       if (!result.ok) {
         const status = failureStatus(result.error);
         if (status !== null && status < 500) key.current = null;
-        setFailure(startFailureOf(result.error));
+        const failure = startFailureOf(result.error);
+        setFailure(failure);
+        if (failure.runningCheckId !== undefined) {
+          onStarted(failure.runningCheckId);
+        }
         throw result.error;
       }
       key.current = null;

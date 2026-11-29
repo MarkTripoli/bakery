@@ -71,7 +71,7 @@ remote_git() {
     /usr/bin/git --git-dir="$dir" \
     -c core.hooksPath=/dev/null -c core.fsmonitor=false \
     -c credential.helper= -c core.askPass= -c http.followRedirects=false \
-    -c protocol.version=2 \
+    -c protocol.version=2 -c maintenance.auto=false -c gc.auto=0 \
     "$@"
 }
 

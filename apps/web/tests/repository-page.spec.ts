@@ -982,6 +982,22 @@ test.describe("the readiness check", () => {
     });
   }
 
+  test("a start refused because a check is already running reads that check until it finishes", async ({ page }) => {
+    await open(page, { ...WORLD, start: "inspection_in_flight" });
+    await run(page).click();
+    const notice = page.getByRole("alert").filter({
+      hasText:
+        "A check is already running. Its result shows here when it finishes.",
+    });
+    await expect(notice).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`check=${CHECK_ID}`));
+    await expect(step(page)).toContainText(
+      "All 3 required checks passed · checked",
+      { timeout: 15_000 },
+    );
+    await expect(notice).toHaveCount(0);
+  });
+
   test("a start refused for a reason the page does not know names the request", async ({ page }) => {
     await open(page, { ...WORLD, start: "unknown_refusal" });
     await run(page).click();

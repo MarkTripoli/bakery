@@ -84,6 +84,8 @@ for name in "${allowed_names[@]}"; do
 done
 
 repository_check_parent="$(mktemp -d)"
+env -i PATH=/usr/bin:/bin /bin/sh -c 'while kill -0 "$1" 2>/dev/null; do sleep 1; done; rm -rf -- "$2"' \
+  remove-repository-check-folder "$$" "$repository_check_parent" </dev/null >/dev/null 2>&1 &
 sanitized_environment+=("TMPDIR=$repository_check_parent")
 read_permissions=("--allow-read=src/modules/catalog/bundled-skills" "--allow-read=$repository_check_parent")
 write_permissions=("--allow-write=$repository_check_parent")

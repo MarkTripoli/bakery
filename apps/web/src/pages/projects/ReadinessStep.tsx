@@ -198,18 +198,22 @@ export function ReadinessStep(
   let detail: ReactNode;
   let next: ReactNode; // the primary action, placed by `phone`
   let quiet: ReactNode; // a text action at the end of the line
-  const notice = starter.failure === null ? null : (
-    <UI.InlineNotice
-      role="alert"
-      tone="error"
-      action={startFailureAction(starter.failure.kind)}
-    >
-      {translate(
-        `projects.repository.check.startFailure.${starter.failure.kind}` as never,
-        { requestId: starter.failure.requestId ?? "" },
-      )}
-    </UI.InlineNotice>
-  );
+  const runningCheckSettled = starter.failure?.kind === "inspectionInFlight" &&
+    !inFlight && view.kind !== "loading" && view.kind !== "none";
+  const notice = starter.failure === null || runningCheckSettled
+    ? null
+    : (
+      <UI.InlineNotice
+        role="alert"
+        tone="error"
+        action={startFailureAction(starter.failure.kind)}
+      >
+        {translate(
+          `projects.repository.check.startFailure.${starter.failure.kind}` as never,
+          { requestId: starter.failure.requestId ?? "" },
+        )}
+      </UI.InlineNotice>
+    );
 
   if (active === null) {
     summary = translate("projects.repository.step.check.blocked" as never);

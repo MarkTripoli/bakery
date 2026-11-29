@@ -4,7 +4,21 @@ const root = new URL("../../", import.meta.url);
 const serverExec =
   new URL("apps/server/src/platform/server-exec.ts", root).href;
 
-Deno.test("the server started by run-main.sh gets a private, unique repository check folder each run", async () => {
+async function removedWithin(path: string, milliseconds: number) {
+  const deadline = Date.now() + milliseconds;
+  while (Date.now() < deadline) {
+    try {
+      await Deno.lstat(path);
+    } catch (error) {
+      if (error instanceof Deno.errors.NotFound) return true;
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
+Deno.test("the server started by run-main.sh gets a private, unique repository check folder each run and it is removed when the server stops", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
   try {
     await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
@@ -23,6 +37,7 @@ await Deno.writeTextFile(\`\${first}/config\`, "probe");
 await Deno.realPath(first);
 await Deno.remove(first, { recursive: true });
 await Deno.remove(second, { recursive: true });
+console.log(Deno.env.get("TMPDIR"));
 console.log(first !== second && mode === 0o700 ? "private and unique" : "shared or open");
 `,
     );
@@ -40,9 +55,11 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
       stdout: "piped",
       stderr: "piped",
     }).output();
-    const said = new TextDecoder().decode(output.stdout).trim() +
-      new TextDecoder().decode(output.stderr).trim();
+    const [parent, verdict] = new TextDecoder().decode(output.stdout).trim()
+      .split("\n");
+    const said = verdict + new TextDecoder().decode(output.stderr).trim();
     assertEquals([output.code, said], [0, "private and unique"]);
+    assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
     await Deno.remove(layout, { recursive: true });
   }

@@ -3,6 +3,7 @@
 // that the launcher runs it, and that nothing else gets through: no `-c`, no
 // alias, no upload-pack, no other transport, no environment.
 import { assert, assertEquals, assertThrows } from "@std/assert";
+import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import {
   gitLauncherArgs,
@@ -126,6 +127,51 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
   } finally {
     await refusing.close();
     await Deno.remove(repo.root, { recursive: true });
+  }
+});
+
+async function looseObjectCount(gitDirectory: string) {
+  let count = 0;
+  for await (const folder of Deno.readDir(`${gitDirectory}/objects`)) {
+    if (!/^[0-9a-f]{2}$/.test(folder.name)) continue;
+    for await (
+      const _ of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
+    ) {
+      count++;
+    }
+  }
+  return count;
+}
+
+Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-maintenance-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    for (const value of ["938", "1151", "1199"]) {
+      await Deno.writeTextFile(`${root}/w/demo-${value}`, `demo ${value}\n`);
+    }
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    const afterFetch = await looseObjectCount(destination);
+    assert(afterFetch > 0);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assertEquals(await looseObjectCount(destination), afterFetch);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
   }
 });
 

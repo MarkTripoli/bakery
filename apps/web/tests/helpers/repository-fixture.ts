@@ -67,6 +67,7 @@ export type Options = {
     | "no_machine_linked"
     | "no_machine_ready"
     | "source_unreadable"
+    | "inspection_in_flight"
     | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */
   existingCheck?: boolean;
@@ -543,6 +544,18 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         return route.fulfill(
           refusal("mystery_reason", "00000000-0000-4000-8000-000000001166"),
         );
+      }
+      if (options.start === "inspection_in_flight") {
+        checkState.started = true;
+        checkState.polls = 0;
+        const refused = refusal("inspection_in_flight");
+        return route.fulfill({
+          ...refused,
+          body: JSON.stringify({
+            ...JSON.parse(refused.body),
+            existingResourceId: CHECK_ID,
+          }),
+        });
       }
       if (options.start !== undefined && options.start !== "down") {
         return route.fulfill(refusal(options.start));
