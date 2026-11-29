@@ -605,6 +605,7 @@
   "artifact.markdown.description": "Description",
   "artifact.markdown.htmlAsText": "HTML is shown as text. It never runs.",
   "artifact.markdown.image": "Image: {name}",
+  "artifact.markdown.imageUnnamed": "Image",
   "artifact.markdown.name": "Name",
   "artifact.retrieval.authRequiredDescription": "Sign in again to continue viewing this artifact.",
   "artifact.retrieval.authRequiredTitle": "Sign-in required",

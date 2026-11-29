@@ -58,7 +58,16 @@ test("keeps steps, levels and quotes and runs nothing in a preview", async ({ pa
     "Say what is wrong and show the evidence.",
   );
   await expect(preview.locator("script, img")).toHaveCount(0);
-  await expect(preview.locator("a")).toHaveCount(0);
+  await expect(preview.locator("a")).toHaveText("Image");
+  await expect(preview.locator("a")).toHaveAttribute(
+    "href",
+    "https://example.com/ci",
+  );
+  await expect(preview).toContainText(
+    "Image: Local https://example.com/local.svg",
+  );
+  await expect(preview).not.toContainText("[!");
+  await expect(preview).not.toContainText("example.com/ci");
   expect(await page.evaluate(() => "markdownExecuted" in globalThis)).toBe(
     false,
   );
@@ -97,6 +106,11 @@ test("a cut preview cannot be scrolled and takes no keyboard focus", async ({ pa
   );
   await expect(cut.locator("pre").first()).toBeAttached();
   await expect(cut.locator('[tabindex="0"], [role="group"]')).toHaveCount(0);
+  await expect(cut.locator("a")).toHaveAttribute("tabindex", "-1");
+  await expect(cut.locator("pre").first()).toHaveAttribute(
+    "data-fade-right",
+    "true",
+  );
   expect(
     await cut.evaluate((preview) =>
       [preview, ...preview.querySelectorAll("pre")].map((box) => {

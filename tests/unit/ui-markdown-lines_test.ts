@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import {
   HEADING,
   INLINE_LINK,
+  INLINE_LINKED_IMAGE,
   INLINE_TOKEN,
   MOST_TABLE_CELLS,
   readTable,
@@ -88,4 +89,16 @@ Deno.test("asterisks in file patterns stay as written", () => {
     "```npm test```",
     " now",
   ]);
+});
+
+Deno.test("a linked image is one token with the alt and both addresses", () => {
+  const badge = "[![Build](https://ci.test/b.svg)](https://ci.test/run)";
+  const [, token] = `see ${badge} now`.split(INLINE_TOKEN);
+  assertEquals(token, badge);
+  assertEquals(INLINE_LINKED_IMAGE.exec(badge)?.slice(1), [
+    "Build",
+    "https://ci.test/b.svg",
+    "https://ci.test/run",
+  ]);
+  "[![a](b)](".repeat(20_000).split(INLINE_TOKEN);
 });

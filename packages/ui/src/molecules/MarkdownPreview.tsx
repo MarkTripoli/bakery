@@ -6,7 +6,12 @@ import {
   type FrontMatterField,
   splitFrontMatter,
 } from "../markdown-front-matter.ts";
-import { INLINE_IMAGE, INLINE_LINK, INLINE_TOKEN } from "../markdown-lines.ts";
+import {
+  INLINE_IMAGE,
+  INLINE_LINK,
+  INLINE_LINKED_IMAGE,
+  INLINE_TOKEN,
+} from "../markdown-lines.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
 
 export type MarkdownLabels = {
@@ -43,26 +48,33 @@ function inline(text: string, { labels, still }: Shown): ReactNode[] {
       if (part.startsWith("*")) {
         return <em key={index}>{part.slice(1, -1)}</em>;
       }
-      const image = INLINE_IMAGE.exec(part);
-      if (image) {
-        return (
-          <span className="ui-markdown__image" key={index}>
-            {labels.image(image[1] ?? "")} <bdi dir="ltr">{image[2]}</bdi>
-          </span>
-        );
+      const link = (href: string, text: ReactNode) => (
+        <a
+          href={href}
+          key={index}
+          rel="noopener noreferrer"
+          tabIndex={still ? -1 : undefined}
+        >
+          {text}
+        </a>
+      );
+      const picture = (alt: string, address: string) => (
+        <span className="ui-markdown__image" key={index}>
+          {labels.image(alt)} <bdi dir="ltr">{address}</bdi>
+        </span>
+      );
+      const linked = INLINE_LINKED_IMAGE.exec(part);
+      if (linked) {
+        const [, alt = "", source = "", href = ""] = linked;
+        return LINK_TARGET.test(href)
+          ? link(href, labels.image(alt))
+          : picture(alt, source);
       }
-      const link = INLINE_LINK.exec(part);
-      if (link?.[1] && link[2] && LINK_TARGET.test(link[2])) {
-        return (
-          <a
-            href={link[2]}
-            key={index}
-            rel="noopener noreferrer"
-            tabIndex={still ? -1 : undefined}
-          >
-            {link[1]}
-          </a>
-        );
+      const image = INLINE_IMAGE.exec(part);
+      if (image) return picture(image[1] ?? "", image[2] ?? "");
+      const named = INLINE_LINK.exec(part);
+      if (named?.[1] && named[2] && LINK_TARGET.test(named[2])) {
+        return link(named[2], named[1]);
       }
       return part;
     });

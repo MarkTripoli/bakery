@@ -1,6 +1,6 @@
 export const markdownLabels = {
   htmlAsText: "HTML is shown as text. It never runs.",
-  image: (name: string) => `Image: ${name}`,
+  image: (name: string) => name ? `Image: ${name}` : "Image",
   code: "Code",
   name: "Name",
   description: "Description",
@@ -27,4 +27,6 @@ export const markdownGuide = [
   "<script>globalThis.markdownExecuted = true</script>",
   "",
   "![Build status](https://example.com/badge.svg) and [a script](javascript:alert(1))",
+  "",
+  "[![](https://example.com/ci.svg)](https://example.com/ci) [![Local](https://example.com/local.svg)](/local)",
 ].join("\n");

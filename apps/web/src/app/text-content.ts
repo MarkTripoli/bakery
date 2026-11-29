@@ -5,7 +5,10 @@ export function useMarkdownLabels(): UI.MarkdownLabels {
   const { translate } = useI18n();
   return {
     htmlAsText: translate("artifact.markdown.htmlAsText"),
-    image: (name) => translate("artifact.markdown.image", { name }),
+    image: (name) =>
+      name
+        ? translate("artifact.markdown.image", { name })
+        : translate("artifact.markdown.imageUnnamed"),
     code: translate("artifact.markdown.code"),
     name: translate("artifact.markdown.name"),
     description: translate("artifact.markdown.description"),

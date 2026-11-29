@@ -8021,5 +8021,6 @@
   "artifact.markdown.description": "⟪Description⟫",
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
   "artifact.markdown.image": "⟪Image: {name}⟫",
-  "artifact.markdown.name": "⟪Name⟫"
+  "artifact.markdown.name": "⟪Name⟫",
+  "artifact.markdown.imageUnnamed": "⟪Image⟫"
 }
