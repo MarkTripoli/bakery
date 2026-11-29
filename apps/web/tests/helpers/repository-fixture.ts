@@ -70,6 +70,7 @@ export type Options = {
     | "no_machine_linked"
     | "no_machine_ready"
     | "source_unreadable"
+    | "source_too_large"
     | "inspection_in_flight"
     | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */

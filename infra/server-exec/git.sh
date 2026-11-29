@@ -53,7 +53,7 @@ local_git() {
 
 max_fetch_blobs=257
 remote_deadline_seconds=120
-snapshot_blob_bytes=1048576
+snapshot_blob_bytes=1048577
 snapshot_pack_bytes=268435456
 file_limit=unlimited:unlimited
 

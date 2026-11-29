@@ -146,6 +146,30 @@ async function runLauncher(
   }
 }
 
+export const SNAPSHOT_PACK_BYTES = 268_435_456;
+
+export async function packReachedSizeCap(directory: string): Promise<boolean> {
+  try {
+    for await (const entry of Deno.readDir(`${directory}/objects/pack`)) {
+      if (!entry.isFile || !entry.name.startsWith("tmp_pack_")) continue;
+      const { size } = await Deno.stat(
+        `${directory}/objects/pack/${entry.name}`,
+      );
+      if (size >= SNAPSHOT_PACK_BYTES) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function sourceTooLarge(): never {
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "source_too_large" },
+  });
+}
+
 function basicAuthorization(token: string): string {
   return btoa(`x-access-token:${token}`);
 }
@@ -198,7 +222,10 @@ export async function fetchConnectedRepositorySnapshot(
         "--",
         url,
         `refs/heads/${row.defaultBranch}`,
-      ], signal);
+      ], signal).catch(async (error) => {
+        if (await packReachedSizeCap(directory)) sourceTooLarge();
+        throw error;
+      });
     } finally {
       await Deno.writeTextFile(configPath, config);
     }

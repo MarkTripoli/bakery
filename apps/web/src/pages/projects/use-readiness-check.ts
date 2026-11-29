@@ -17,6 +17,7 @@ export type StartFailureKind =
   | "noMachineLinked"
   | "noMachineReady"
   | "sourceUnreadable"
+  | "sourceTooLarge"
   | "inspectionInFlight"
   | "baselineRequired"
   | "baselineStale"
@@ -33,6 +34,7 @@ const REFUSAL_REASONS: Readonly<Record<string, StartFailureKind>> = {
   no_machine_linked: "noMachineLinked",
   no_machine_ready: "noMachineReady",
   source_unreadable: "sourceUnreadable",
+  source_too_large: "sourceTooLarge",
   inspection_in_flight: "inspectionInFlight",
   baseline_required: "baselineRequired",
   baseline_stale: "baselineStale",

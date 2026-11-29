@@ -1076,6 +1076,18 @@ test.describe("the readiness check", () => {
     });
   }
 
+  test("a start refused because the repository is over the copy cap says so with no action", async ({ page }) => {
+    await open(page, { ...WORLD, start: "source_too_large" });
+    await run(page).click();
+    const notice = page.getByRole("alert").filter({
+      hasText:
+        "This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.",
+    });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("button")).toHaveCount(0);
+    await expect(run(page)).toBeEnabled();
+  });
+
   test("a start refused because a check is already running reads that check until it finishes", async ({ page }) => {
     await open(page, { ...WORLD, start: "inspection_in_flight" });
     await run(page).click();

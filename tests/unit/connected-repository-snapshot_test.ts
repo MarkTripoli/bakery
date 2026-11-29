@@ -3,6 +3,8 @@ import {
   connectedMappingDigest,
   connectedMappingRevision,
   type ConnectedRepositoryRow,
+  packReachedSizeCap,
+  SNAPSHOT_PACK_BYTES,
 } from "../../apps/server/src/modules/projects/connected-source.ts";
 import { sourceStillTrusted } from "../../apps/server/src/modules/projects/inspection-publication.ts";
 import type { RepositoryInspectionJobInput } from "../../packages/contracts/src/repository-inspection.ts";
@@ -78,4 +80,22 @@ Deno.test("a connected source stays trusted only while its connection and instal
     await sourceStillTrusted(transactionAnswering(() => [row]), input),
     true,
   );
+});
+
+Deno.test("a snapshot pack stopped at the 256 MiB write cap reads as too large, and a smaller one does not", async () => {
+  const directory = await Deno.makeTempDir();
+  try {
+    assertEquals(await packReachedSizeCap(directory), false);
+    await Deno.mkdir(`${directory}/objects/pack`, { recursive: true });
+    const pack = `${directory}/objects/pack/tmp_pack_abc123`;
+    const file = await Deno.open(pack, { create: true, write: true });
+    await file.truncate(SNAPSHOT_PACK_BYTES - 1);
+    assertEquals(await packReachedSizeCap(directory), false);
+    await file.truncate(SNAPSHOT_PACK_BYTES);
+    file.close();
+    assertEquals(await packReachedSizeCap(directory), true);
+    assertEquals(SNAPSHOT_PACK_BYTES, 268_435_456);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
 });

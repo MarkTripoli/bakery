@@ -195,7 +195,7 @@ Deno.test("the connected snapshot fetch leaves out large blobs and caps what it 
     snapshot.includes('file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"'),
     "the snapshot fetch has no size cap",
   );
-  assert(commands.includes("snapshot_blob_bytes=1048576\n"));
+  assert(commands.includes("snapshot_blob_bytes=1048577\n"));
   const remote = commands.slice(
     commands.indexOf("remote_git() {"),
     commands.indexOf("\n}", commands.indexOf("remote_git() {")),

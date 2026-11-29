@@ -135,18 +135,60 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
   }
 });
 
-async function looseObjectCount(gitDirectory: string) {
-  let count = 0;
+async function objectFiles(gitDirectory: string) {
+  const names: string[] = [];
   for await (const folder of Deno.readDir(`${gitDirectory}/objects`)) {
-    if (!/^[0-9a-f]{2}$/.test(folder.name)) continue;
+    if (!folder.isDirectory) continue;
     for await (
-      const _ of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
+      const entry of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
     ) {
-      count++;
+      names.push(`${folder.name}/${entry.name}`);
     }
   }
-  return count;
+  return names.sort();
 }
+
+Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-blob-limit-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    await Deno.writeFile(`${root}/w/exact`, new Uint8Array(1048576).fill(97));
+    await Deno.writeFile(`${root}/w/over`, new Uint8Array(1048577).fill(98));
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    await git(
+      `${root}/served/r.git`,
+      "config",
+      "uploadpack.allowFilter",
+      "true",
+    );
+    const blobOf = async (name: string) =>
+      (await new Deno.Command("git", {
+        args: ["-C", `${root}/w`, "rev-parse", `HEAD:${name}`],
+      }).output()).stdout;
+    const exact = decoder.decode(await blobOf("exact")).trim();
+    const over = decoder.decode(await blobOf("over")).trim();
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    assertEquals((await launch(["cat-file-size", destination, exact])).code, 0);
+    assert((await launch(["cat-file-size", destination, over])).code !== 0);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
 
 Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-git-maintenance-" });
@@ -171,10 +213,10 @@ Deno.test("a snapshot fetch leaves its objects in place: git does not repack the
       "refs/heads/main",
     ]);
     assertEquals(fetched.code, 0);
-    const afterFetch = await looseObjectCount(destination);
-    assert(afterFetch > 0);
+    const afterFetch = await objectFiles(destination);
+    assert(afterFetch.length > 0);
     await new Promise((resolve) => setTimeout(resolve, 3000));
-    assertEquals(await looseObjectCount(destination), afterFetch);
+    assertEquals(await objectFiles(destination), afterFetch);
   } finally {
     await served.close();
     await Deno.remove(root, { recursive: true });

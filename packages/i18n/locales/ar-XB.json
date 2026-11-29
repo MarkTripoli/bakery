@@ -8060,5 +8060,6 @@
   "projects.repository.check.startFailure.other": "⟪Bakery could not start the check. Your server's log has the reason under request {requestId}.⟫",
   "projects.repository.check.startFailure.action.addMachine": "⟪Add machine⟫",
   "projects.repository.check.startFailure.action.openMachines": "⟪Open Machines⟫",
-  "projects.repository.check.startFailure.action.openIntegrations": "⟪Open Integrations⟫"
+  "projects.repository.check.startFailure.action.openIntegrations": "⟪Open Integrations⟫",
+  "projects.repository.check.startFailure.sourceTooLarge": "⟪This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.⟫"
 }

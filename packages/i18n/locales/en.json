@@ -6239,6 +6239,7 @@
   "projects.repository.check.startFailure.noMachineLinked": "Bakery runs this check on one of your machines, and none is linked yet.",
   "projects.repository.check.startFailure.noMachineReady": "None of your machines can run this check now. It needs one that is online and has Git installed.",
   "projects.repository.check.startFailure.sourceUnreadable": "Bakery cannot read this repository from GitHub. Check that your GitHub connection still includes it.",
+  "projects.repository.check.startFailure.sourceTooLarge": "This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.",
   "projects.repository.check.startFailure.inspectionInFlight": "A check is already running. Its result shows here when it finishes.",
   "projects.repository.check.startFailure.baselineRequired": "Save the Working settings, then run the check.",
   "projects.repository.check.startFailure.baselineStale": "The Working settings were saved for a different default branch. Save them again, then run the check.",
