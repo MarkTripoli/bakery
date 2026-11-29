@@ -67,6 +67,7 @@
 button.ui-problem-list__words {
   cursor: pointer;
 }
+.ui-problem-list__line:focus-visible,
 button.ui-problem-list__words:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);

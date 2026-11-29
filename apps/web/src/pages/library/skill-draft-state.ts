@@ -244,32 +244,34 @@ export function sizeWords(
     values: { used: megabytes, count: draft.files.length },
   };
 }
-export function problemWords(problem: DraftProblem): Words {
+export type Said = string | Words;
+
+export function problemWords(
+  problem: DraftProblem,
+): { where: Said; sentence: Said } {
   if (problem.code === "license") {
     return {
-      key: "library.skills.editor.problems.licence" as MessageKey,
-      values: {},
+      where: said("library.skills.editor.problems.where.settings"),
+      sentence: said("library.skills.editor.problems.licence"),
     };
   }
   if (problem.file === null) {
     return {
-      key: "library.skills.editor.problems.whole" as MessageKey,
-      values: { message: problem.message },
+      where: said("library.skills.editor.problems.where.whole"),
+      sentence: problem.message,
     };
   }
-  return problem.line === null
-    ? {
-      key: "library.skills.editor.problems.file" as MessageKey,
-      values: { file: problem.file, message: problem.message },
-    }
-    : {
-      key: "library.skills.editor.problems.line" as MessageKey,
-      values: {
-        file: problem.file,
-        line: problem.line,
-        message: problem.message,
-      },
-    };
+  return {
+    where: problem.line === null ? problem.file : {
+      key: "library.skills.editor.problems.where.line" as MessageKey,
+      values: { file: problem.file, line: problem.line },
+    },
+    sentence: problem.message,
+  };
+}
+
+function said(key: string): Words {
+  return { key: key as MessageKey, values: {} };
 }
 
 export type DraftFailure =

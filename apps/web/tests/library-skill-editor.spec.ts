@@ -222,12 +222,12 @@ for (
       });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Check", exact: true }).click();
-      await page.getByRole("button", {
-        name: "SKILL.md · line 3: Something on line three.",
-      }).click();
+      await page.getByRole("button", { name: /^SKILL\.md · line 3/ }).click();
       const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
       await expect(box).toBeFocused();
-      await expect(page.getByText("1 problem", { exact: true })).toBeVisible();
+      await expect(page.getByTestId("skill-editor-problems")).toHaveCount(
+        viewport.phone ? 0 : 1,
+      );
       await expect(box.locator(".ui-document-editor__marked")).toHaveText(
         "three",
       );
@@ -394,7 +394,7 @@ for (
       await expect(page.getByText("MIT")).toBeVisible();
     });
 
-    test("problems show in the danger tone with an error glyph", async ({ page }) => {
+    test("problems are counted once, grouped and can be hidden", async ({ page }) => {
       await skillEditorFixture(page, {
         problems: [
           {
@@ -405,30 +405,37 @@ for (
               "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
           },
           {
-            file: "SKILL.md",
-            line: 3,
-            code: "missing_file",
-            message:
-              'The instructions mention "examples/long.md", which is not in this skill. Add the file or remove the mention.',
+            file: null,
+            line: null,
+            code: "license",
+            message: "The manifest needs a license.",
           },
         ],
       });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Check", exact: true }).click();
-      const heading = page.getByRole("heading", {
-        name: "Fix these to publish",
-      });
-      await expect(heading).toHaveAttribute("data-tone", "danger");
-      await expect(heading.locator('[data-variant="error"]')).toHaveCount(1);
-      const rows = page.getByTestId("skill-editor-problems").locator(
-        '[data-ui-component="listRow"]',
+      const list = page.getByTestId("skill-editor-problems");
+      await expect(list.getByRole("status")).toHaveText(
+        "Fix 2 problems to publish.",
       );
+      await expect(page.getByText(/\d+ problems?/)).toHaveCount(1);
+      await expect(list.getByRole("heading", { name: "Fix before publishing" }))
+        .toBeVisible();
+      const rows = list.getByRole("listitem");
       await expect(rows).toHaveCount(2);
       for (const row of await rows.all()) {
         await expect(row).toHaveAttribute("data-tone", "danger");
         await expect(row.locator('[data-variant="error"]')).toHaveCount(1);
       }
       await still(page, "skill-editor-problems-danger");
+      await list.getByRole("button", { name: /^Skill settings · Licence/ })
+        .click();
+      await expect(page.getByRole("textbox", { name: "Licence" }))
+        .toBeFocused();
+      await list.getByRole("button", { name: "Hide list" }).click();
+      await expect(rows).toHaveCount(0);
+      await list.getByRole("button", { name: "Show all (2)" }).click();
+      await expect(rows).toHaveCount(2);
     });
 
     test("a check with no problems says the draft can be published", async ({ page }) => {
@@ -459,27 +466,22 @@ for (
       });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
-      const heading = page.getByText("Fix these to publish");
-      await expect(page.getByText("2 problems", { exact: true })).toBeVisible();
-      await expect(heading).toBeVisible();
-      await expect(heading).toBeFocused();
       const list = page.getByTestId("skill-editor-problems");
-      await expect(list).toContainText(
-        'SKILL.md · line 3: The instructions mention "examples/long.md", which is not in this skill.',
+      await expect(list.getByRole("status")).toHaveText(
+        "Fix 2 problems to publish.",
       );
-      await expect(list).toContainText(
-        "The whole skill: This skill is larger than the limit of 10 MB.",
-      );
-      await expect(
-        page.getByRole("heading", { name: "Fix these to publish" }),
-      )
-        .toHaveAttribute("data-tone", "danger");
-      const rows = list.locator('[data-ui-component="listRow"]');
+      await expect(list.getByRole("status")).toBeFocused();
+      const rows = list.getByRole("listitem");
       await expect(rows).toHaveCount(2);
-      for (const row of await rows.all()) {
-        await expect(row).toHaveAttribute("data-tone", "danger");
-        await expect(row.locator('[data-variant="error"]')).toHaveCount(1);
-      }
+      await expect(rows.first()).toContainText("SKILL.md · line 3");
+      await expect(rows.first()).toContainText(
+        'The instructions mention "examples/long.md", which is not in this skill.',
+      );
+      await expect(rows.last()).toContainText("The whole skill");
+      await expect(rows.last()).toContainText(
+        "This skill is larger than the limit of 10 MB.",
+      );
+      await expect(rows.last().getByRole("button")).toHaveCount(0);
       expect(calls.some((call) => call.path.endsWith("/publish"))).toBe(false);
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await openFile(page, "SKILL.md");
@@ -517,30 +519,12 @@ for (
       const button = list.getByRole("button", {
         name: "Add the file examples/long.md",
       });
-      const next = list.locator('[data-ui-component="listRow"]').nth(1);
+      const next = list.getByRole("listitem").nth(1);
       await expect(next).toBeVisible();
       const above = (await button.boundingBox())!;
-      const below = (await next.boundingBox())!;
+      const below = (await next.getByRole("button").first().boundingBox())!;
       expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(8);
       await still(page, "skill-editor-two-missing");
-    });
-
-    test("one line separates two problems that offer no button", async ({ page }) => {
-      const mention = (line: number) => ({
-        file: "SKILL.md",
-        line,
-        code: "missing_file",
-        message: `The instructions mention "examples/${line}.md".`,
-      });
-      await skillEditorFixture(page, { problems: [mention(3), mention(4)] });
-      await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      const rows = page.getByTestId("skill-editor-problems")
-        .locator('[data-ui-component="listRow"]');
-      await expect(rows).toHaveCount(2);
-      await expect(rows.first()).toHaveCSS("border-bottom-width", "0px");
-      await expect(rows.last()).toHaveCSS("border-top-width", "1px");
-      await expect(rows.last()).toHaveCSS("border-bottom-width", "1px");
     });
 
     test("Check and Publish pressed with a file open show what they found", async ({ page }) => {
