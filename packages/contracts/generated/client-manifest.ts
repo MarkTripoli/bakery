@@ -18106,7 +18106,8 @@ export const clientManifest = {
         "name": {
           "description": "New display name for the workflow, agent, or skill shown in its catalog listing; independent of its immutable slug. DefinitionUpdate.name must contain at most 200 characters.",
           "type": "string",
-          "maxLength": 200
+          "maxLength": 200,
+          "pattern": "\\S"
         },
         "description": {
           "description": "DefinitionUpdate.description may be null in this transport value.",
@@ -20845,6 +20846,7 @@ export const clientManifest = {
         "name": {
           "type": "string",
           "maxLength": 200,
+          "pattern": "\\S",
           "description": "Display name shown for this workflow, agent, or automation wherever it is listed for selection. NamedDefinitionCreate.name must contain at most 200 characters."
         },
         "description": {

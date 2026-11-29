@@ -1910,7 +1910,7 @@
       "fields": [
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": false,
           "bounds": {
             "maxLength": 200
@@ -3044,7 +3044,7 @@
         },
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": true,
           "bounds": {
             "maxLength": 200
