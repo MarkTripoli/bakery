@@ -11,6 +11,10 @@ import {
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
+import {
+  permittedAccountPlacement,
+  readJobKeyScope,
+} from "@bakery/persistence/model-key-coverage";
 
 type SecretsFixture = Awaited<ReturnType<typeof openSecretsFixture>>;
 type Worker = Awaited<ReturnType<typeof registeredWorker>>;
@@ -848,6 +852,131 @@ Deno.test("the attempt reads the placement of the person who started it, never a
     );
     assert(stale.status >= 400, await stale.clone().text());
     await stale.body?.cancel();
+  } finally {
+    await f.cleanup();
+  }
+});
+
+const HARNESS_CAPABILITIES = [
+  ...workerFixtureCapabilities,
+  "harness:claude_code",
+];
+
+const MODEL_CHECK_PASSES = [{
+  checkId: "capability:model",
+  checkVersion: "claude-auth-1",
+  status: "pass",
+  observedAt: OBSERVED,
+}];
+
+async function subscriptionModelJob(fixture: WorkerFixture): Promise<string> {
+  const job = await seedFundedModelJob(
+    fixture.pgDatabase,
+    fixture.organizationId,
+    fixture.principalId,
+    {
+      agentConfig: {
+        harness: "claude_code",
+        billing: {
+          provider: "anthropic",
+          billingAccountId: "budget-test-account",
+          model: "claude-fixture",
+          billingRoute: "subscription",
+          maxTokens: 1000,
+          maxUsdReservation: 0.1,
+          pricingMetadataSnapshot: "budget-test-price-v1",
+        },
+      },
+    },
+  );
+  return job.jobId;
+}
+
+async function claimWithModel(fixture: WorkerFixture, worker: Worker) {
+  const claimKey = crypto.randomUUID();
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/claims",
+    {
+      claimKey,
+      workerHostId: worker.registration.workerHostId,
+      capabilities: HARNESS_CAPABILITIES,
+    },
+    { idempotencyKey: claimKey },
+  );
+  const body = response.status === 200
+    ? await response.json() as { jobId: string }
+    : (await response.body?.cancel(), null);
+  return { status: response.status, jobId: body?.jobId ?? null };
+}
+
+async function choiceFor(
+  fixture: WorkerFixture,
+  worker: Worker,
+  jobId: string,
+) {
+  const client = await fixture.pgDatabase.connect();
+  try {
+    return await permittedAccountPlacement(
+      client,
+      fixture.organizationId,
+      worker.registration.workerHostId,
+      await readJobKeyScope(client, fixture.organizationId, jobId),
+    );
+  } finally {
+    client.release();
+  }
+}
+
+Deno.test("a machine with placements refuses a job whose starter has none there: no_permitted_account", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-no-permitted-account",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const { accountId } = await subscriptionPlacement(fixture, worker, null);
+    const jobId = await subscriptionModelJob(fixture);
+    assertEquals(await choiceFor(fixture, worker, jobId), {
+      ok: false,
+      reason: "no_permitted_account",
+    });
+    assertEquals((await claimWithModel(fixture, worker)).status, 204);
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = $2 where id = $1",
+      [accountId, f.principalId],
+    );
+    assertEquals(await claimWithModel(fixture, worker), {
+      status: 200,
+      jobId,
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("a machine with no placements for the agent still takes the job in its default home", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-no-placements",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const jobId = await subscriptionModelJob(fixture);
+    assertEquals(await choiceFor(fixture, worker, jobId), {
+      ok: true,
+      placementId: null,
+    });
+    assertEquals(await claimWithModel(fixture, worker), {
+      status: 200,
+      jobId,
+    });
   } finally {
     await f.cleanup();
   }

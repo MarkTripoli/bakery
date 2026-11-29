@@ -5,11 +5,11 @@ import {
 } from "@bakery/contracts/coding-agents";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { noStoreJsonResponse } from "./machines.ts";
+import { SIGNED_OUT_PROBLEM } from "@bakery/persistence/model-key-coverage";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import { workerTransaction } from "./shared.ts";
 
 export const WORKER_PLACEMENTS_MAX = 500;
-export const SIGNED_OUT_PROBLEM = "signed_out_on_request";
 
 const AGENT_BY_COMPONENT: ReadonlyMap<string, CodingAgentKey> = new Map(
   Object.entries(CODING_AGENT_COMPONENT_KEYS).map(([agentKey, component]) => [
