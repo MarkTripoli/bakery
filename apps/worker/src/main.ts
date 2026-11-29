@@ -94,7 +94,12 @@ function optionalEnvironmentValue(name: string): string | undefined {
   }
 }
 
-export async function main(options: WorkerMainOptions = {}): Promise<void> {
+export const AGENTS_CHANGED_EXIT_CODE = 75;
+
+export async function main(
+  options: WorkerMainOptions = {},
+): Promise<{ restartForAgentChange: boolean }> {
+  let restartForAgentChange = false;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -542,12 +547,12 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     const maintenance = new MaintenanceExecutor({
       journal: await MaintenanceJournalStore.open(config.stateDir),
       adapters: maintenanceAdapters,
-      refreshInventory: () => agentDetection.detect("refresh"),
+      refreshInventory: () => supervisor.refreshInventory(),
       report: async (operationId, body, idempotencyKey) => {
         await client.reportMaintenance(operationId, body, idempotencyKey);
       },
     });
-    const supervisor = new WorkerSupervisor({
+    const supervisor: WorkerSupervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
       maintenance,
       agentDetection,
@@ -584,6 +589,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
       }
+      restartForAgentChange = supervisor.restartRequested;
       if (config.shutdownReceiptLaunchId && shutdownSignal === "SIGTERM") {
         shutdownReceiptIdentity = supervisor.shutdownIdentity ?? undefined;
         if (!shutdownReceiptIdentity) {
@@ -615,6 +621,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       identity: shutdownReceiptIdentity,
     });
   }
+  return { restartForAgentChange };
 }
 
 function startLocalMcpDiscovery(
@@ -653,6 +660,7 @@ function startLocalMcpDiscovery(
 if (import.meta.main) {
   let monitoring = disabledMonitoring;
   let failed = false;
+  let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
     monitoring = await initializeDenoMonitoring(
@@ -660,7 +668,7 @@ if (import.meta.main) {
       "worker",
       config.serverUrl,
     );
-    await main({ config, monitoring });
+    ({ restartForAgentChange } = await main({ config, monitoring }));
   } catch (error) {
     failed = true;
     monitoring.capture(error);
@@ -676,4 +684,8 @@ if (import.meta.main) {
     await monitoring.close();
   }
   if (failed) Deno.exit(1);
+  if (restartForAgentChange) {
+    console.log("worker restarting: installed coding agents changed");
+    Deno.exit(AGENTS_CHANGED_EXIT_CODE);
+  }
 }

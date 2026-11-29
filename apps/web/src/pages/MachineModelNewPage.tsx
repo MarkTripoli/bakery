@@ -28,7 +28,7 @@ import {
   type ModelDraft,
   validateDraft,
 } from "./machine-models.ts";
-import { codingAgents } from "./machine-state.ts";
+import { codingAgents, hasReportedInventory } from "./machine-state.ts";
 
 type Say = (key: string, arguments_?: MessageArguments) => string;
 
@@ -82,6 +82,8 @@ export function MachineModelNewPage(
     codingAgents(worker.data?.capabilities),
     bindings.data?.items ?? [],
     components.data?.items ?? [],
+    new Set(),
+    hasReportedInventory(worker.data),
   );
   // The providers the person can pick: those this machine's sign-ins and the existing models already use.
   const providers = [

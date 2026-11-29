@@ -64,6 +64,7 @@ import {
   checkCounts,
   type CodingAgent,
   codingAgents,
+  hasReportedInventory,
   machineBadge,
   machineBadgeTone,
   machineReason,
@@ -303,6 +304,7 @@ export function MachineDetailPage(
     providerItems,
     componentItems,
     failedModelCheckAgents(workerData?.failedCheckIds),
+    hasReportedInventory(workerData),
   );
   const agentsRead: AgentsRead = components.isError ||
       isAdmin && providers.isError
@@ -380,10 +382,17 @@ export function MachineDetailPage(
     : null;
   // Only an administrator reads the sign-ins, so only then (and once they and
   // the machine's software have loaded) can an agent be called not signed in.
+  const componentsRead = !components.isLoading && !components.isError;
   const agentsKnown = agentAccess === "full" && !providers.isLoading &&
-    !providers.isError && !components.isLoading && !components.isError;
+    !providers.isError && componentsRead;
   const headerBadge = workerData
-    ? pageBadge(machineBadge(workerData), agents, agentsKnown)
+    ? pageBadge(
+      machineBadge(workerData),
+      agentAccess === "adminOnly"
+        ? agents.filter((row) => row.detected !== null)
+        : agents,
+      agentAccess === "adminOnly" ? componentsRead : agentsKnown,
+    )
     : "checking";
   const changeMode = async (mode: MachineMode): Promise<boolean> => {
     if (!organizationId || !workerData) return false;

@@ -170,6 +170,12 @@ export function codingAgents(
   return agents;
 }
 
+export function hasReportedInventory(
+  machine: Pick<MachineFacts, "checks"> | null | undefined,
+): boolean {
+  return (machine?.checks?.length ?? 0) > 0;
+}
+
 /** Which rows a filter keeps; "needsAttention" also keeps a machine that has stopped answering. */
 export type MachineFilter = "all" | "needsAttention" | "offline" | "retired";
 

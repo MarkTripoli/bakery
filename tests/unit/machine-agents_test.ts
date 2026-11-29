@@ -859,3 +859,32 @@ Deno.test("a reported signed-out agent reads signed out only after it was signed
   );
   assertEquals(stateWith(binding({ safeProblem: "AUTH" })), "signedOut");
 });
+
+const onMachine = (key: "claude_code" | "codex" | "pi"): ComponentFacts => ({
+  ...component(`harness.${key}`),
+  agentKey: key,
+});
+
+Deno.test("a machine that reported no coding agent has no rows, whatever it used to advertise", () => {
+  assertEquals(
+    agentRows(["claude", "codex"], [binding()], [], new Set(), true),
+    [],
+  );
+  assertEquals(
+    agentRows(["claude", "codex"], [], []).map((row) => row.agent),
+    ["claude", "codex"],
+  );
+});
+
+Deno.test("rows keep the machine's agent order whatever order the reports arrive in", () => {
+  const reports = [
+    onMachine("pi"),
+    onMachine("codex"),
+    onMachine("claude_code"),
+  ];
+  const agentsOf = (components: ComponentFacts[], advertised: "codex"[]) =>
+    agentRows(advertised, [], components).map((row) => row.agent);
+  assertEquals(agentsOf(reports, []), ["claude", "codex", "pi"]);
+  assertEquals(agentsOf(reports.toReversed(), []), ["claude", "codex", "pi"]);
+  assertEquals(agentsOf(reports, ["codex"]), ["codex", "claude", "pi"]);
+});

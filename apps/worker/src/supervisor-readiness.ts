@@ -133,6 +133,18 @@ function logReadiness(event: string, details: Record<string, unknown>): void {
   }));
 }
 
+export async function refreshDetectedAgents(
+  state: SupervisorState,
+  signal: AbortSignal,
+): Promise<void> {
+  await state.agentDetection?.detect("refresh");
+  await refreshReadiness(
+    state,
+    { inventoryRevision: 0, replayed: true },
+    signal,
+  );
+}
+
 /**
  * Called after an accepted heartbeat. Records the heartbeat's revision (never
  * from a replayed response, which may carry an older one), collects local
@@ -147,7 +159,7 @@ export async function refreshReadiness(
   signal: AbortSignal,
 ): Promise<void> {
   const readinessChecks = state.executor?.readinessChecks;
-  if (!readinessChecks || !state.executor) return;
+  if (!state.executor || !readinessChecks && !state.agentDetection) return;
   void state.agentDetection?.detectWhenDue();
   await state.agentDetection?.firstDetection();
   const readiness = state.readiness;
@@ -169,7 +181,7 @@ export async function refreshReadiness(
     ];
     capabilityChecks = configuredCapabilityChecks(
       state,
-      await readinessChecks.call(state.executor),
+      await readinessChecks?.call(state.executor) ?? [],
     );
     // The five machine checks the server requires travel with every report.
     checks = [

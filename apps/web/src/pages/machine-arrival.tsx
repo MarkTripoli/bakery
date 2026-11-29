@@ -19,6 +19,7 @@ import { machineLine } from "./MachineList.tsx";
 import {
   type CodingAgent,
   codingAgents,
+  hasReportedInventory,
   machineReason,
 } from "./machine-state.ts";
 
@@ -97,6 +98,7 @@ export function useMachineArrival(
       bindings.data?.items ?? [],
       components.data.items,
       failedModelCheckAgents(failedCheckIds),
+      hasReportedInventory(worker.data),
     )
     : null;
   const agents = progress?.kind === "ready" || progress?.kind === "attention"

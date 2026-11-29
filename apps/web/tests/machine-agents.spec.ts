@@ -58,6 +58,13 @@ type World = {
   status: "online" | "revoked";
   /** Checks the server reports as failed: the machine then needs attention. */
   failedChecks: { checkId: string; reason: string | null }[];
+  checks?: {
+    checkId: string;
+    componentKey: null;
+    result: "pass";
+    reason: null;
+    observedAt: string;
+  }[];
 };
 
 const AGENT_KEYS: Record<string, string> = {
@@ -142,6 +149,7 @@ function workerBody(w: World) {
     os: "linux",
     architecture: "x86_64",
     capabilities: w.capabilities,
+    ...(w.checks ? { checks: w.checks } : {}),
     toolchainVersions: {},
     slots: 2,
     status: w.status,
@@ -730,10 +738,51 @@ test.describe("the Coding agents rows", () => {
     await shot(page, "machine-page-ready-signed-in");
   });
 
-  test("for anyone but an administrator the header is the machine's own reading", async ({ page }) => {
-    await open(page, world({ role: "developer" }));
+  test("for anyone but an administrator a signed-in agent leaves the header Ready", async ({ page }) => {
+    await open(
+      page,
+      world({
+        role: "developer",
+        reports: { "harness.claude": { signIn: "signed_in" } },
+      }),
+    );
     await expect(header(page).getByText("Ready", { exact: true }))
       .toBeVisible();
+  });
+
+  test("the header agrees with a signed-out row for anyone but an administrator", async ({ page }) => {
+    await open(page, world({ role: "developer" }));
+    await expect(row(page, "claude")).toContainText("Not signed in");
+    await expect(header(page).getByText("Needs attention")).toBeVisible();
+    await expect(header(page).getByText("Ready", { exact: true })).toHaveCount(
+      0,
+    );
+  });
+
+  test("a machine whose agents were all uninstalled says it found none", async ({ page }) => {
+    await open(
+      page,
+      world({
+        capabilities: ["git", "shell", "web", "model", "claude", "codex"],
+        components: [],
+        bindings: [],
+        checks: [{
+          checkId: "disk_threshold",
+          componentKey: null,
+          result: "pass",
+          reason: null,
+          observedAt: "2026-01-01T00:00:00.000Z",
+        }],
+      }),
+    );
+    const section = page.getByTestId("machine-agents");
+    await expect(section).toContainText("No coding agents found");
+    await expect(section).not.toContainText("Checking its version");
+    await expect(row(page, "claude")).toHaveCount(0);
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+    await shot(page, "machine-agents-none-found");
   });
 
   test(

@@ -165,6 +165,7 @@ export function agentRows(
   bindings: readonly BindingFacts[],
   components: readonly ComponentFacts[],
   failedModelAgents: ReadonlySet<CodingAgent> = new Set(),
+  inventoryReported = false,
 ): AgentRow[] {
   const detected = new Map(
     components.flatMap((component) =>
@@ -173,17 +174,19 @@ export function agentRows(
         : []
     ),
   );
-  const agents: CodingAgent[] = [...advertised];
-  const named = [
+  const named = new Set([
     ...bindings.map((binding) => agentOfBinding(binding)),
     ...components.map((component) => agentOfKey(component.componentKey)),
+  ]);
+  const agents: CodingAgent[] = [
+    ...advertised,
+    ...AGENT_ORDER.filter((agent) =>
+      named.has(agent) && !advertised.includes(agent)
+    ),
   ];
-  for (const agent of named) {
-    if (agent !== null && !agents.includes(agent)) agents.push(agent);
-  }
-  const installed = detected.size === 0
-    ? agents
-    : agents.filter((agent) => detected.has(agent));
+  const installed = inventoryReported || detected.size > 0
+    ? agents.filter((agent) => detected.has(agent))
+    : agents;
   return installed.map((agent) => {
     const own = bindings.filter((binding) => agentOfBinding(binding) === agent);
     const binding = own.find((entry) => entry.enabled) ?? own[0] ?? null;
