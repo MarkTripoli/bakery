@@ -9601,6 +9601,69 @@
     },
     {
       "group": "Execution",
+      "name": "worker_agent_settings",
+      "purpose": "Per-machine settings for each detected coding agent: on or off, order, default and auto-update",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "worker_host_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "worker_hosts"
+        },
+        {
+          "name": "agent_key",
+          "type": "enum(claude_code,codex,pi)",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "is_default",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "auto_update",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "auto_update_set_by",
+          "type": "uuid?",
+          "nullable": true,
+          "references": "principals"
+        },
+        {
+          "name": "auto_update_set_at",
+          "type": "timestamp?",
+          "nullable": true,
+          "references": null
+        }
+      ],
+      "constraints": "UNIQUE(worker_host_id,agent_key); a row is created enabled, last in the order, the first time inventory reports that agent, and the first agent on a machine becomes its default. Exactly one enabled default per machine (none when no agent is enabled) and dense positions from 1 are kept by the service under the worker_hosts row lock, not by a trigger. auto_update defaults to false; changing it records auto_update_set_by and auto_update_set_at and is audited. A disabled agent's jobs are not claimed on that machine. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "scopedReferences": []
+    },
+    {
+      "group": "Execution",
       "name": "worker_provider_auth_attempts",
       "purpose": "Scoped expiring provider-login attempts with protected challenges",
       "fields": [
