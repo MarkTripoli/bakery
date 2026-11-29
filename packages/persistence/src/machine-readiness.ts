@@ -21,6 +21,11 @@ import {
   WORKER_STALE_AFTER_SECONDS,
 } from "./constants.ts";
 import type { RequestMetadata } from "./types.ts";
+import { recordDetectedAgentSettings } from "./worker-agent-settings.ts";
+export {
+  type AgentSettingChange,
+  updateWorkerAgentSetting,
+} from "./worker-agent-settings.ts";
 
 /** Check IDs that gate every capability of a machine when they fail. */
 export const GLOBAL_CHECK_IDS = Object.freeze(
@@ -1638,6 +1643,14 @@ export function createMachineReadinessWorkflows(
           ],
         );
       }
+      await recordDetectedAgentSettings(transaction, {
+        organizationId: hostRow.organizationId,
+        workerHostId: hostRow.id,
+        agentKeys: input.components.flatMap((component) => {
+          const agentKey = agentDetectionColumns(component).agentKey;
+          return agentKey === null ? [] : [agentKey];
+        }),
+      });
       for (const check of input.checks) {
         assertVocabulary(check.status, CHECK_STATUSES);
         await transaction.query(

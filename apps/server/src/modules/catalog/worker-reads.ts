@@ -347,9 +347,6 @@ export async function workerSkillFileRoute(
   context: Context,
   options: WorkerSkillReadRouteOptions,
 ): Promise<Response> {
-  if (!options.skillFileStore) {
-    throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
-  }
   const authority = parseAuthority(context.req.raw.headers);
   const route = parseFileRoute(context);
   const staged = await workerTransaction(
@@ -365,10 +362,14 @@ export async function workerSkillFileRoute(
         route.path,
       ),
   );
+  const store = options.skillFileStore;
+  if (!store) {
+    throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+  }
   const file = staged.file;
   if (!file) contentIntegrity();
   const bytes = await boundedStoreRead(
-    options.skillFileStore,
+    store,
     file,
     context.req.raw.signal,
   );

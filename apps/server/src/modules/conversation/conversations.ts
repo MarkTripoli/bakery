@@ -13,6 +13,7 @@ import {
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { toTurn, type TurnRow } from "./queries.ts";
+import { readTurnsWaitingOnAgent } from "../execution/worker-agents.ts";
 import {
   admitQueuedTurn,
   hasQueuedTurnCapacity,
@@ -317,7 +318,10 @@ export async function getConversationTurn(context: ActionContext) {
   );
   const row = result.rows[0];
   if (!row) notFound();
-  return toTurn(row);
+  const waiting = await readTurnsWaitingOnAgent(transaction, organizationId, [
+    row.id,
+  ]);
+  return toTurn(row, waiting.get(row.id));
 }
 
 /** queued -> canceled; active -> cancel_requested; never touches runs. */
