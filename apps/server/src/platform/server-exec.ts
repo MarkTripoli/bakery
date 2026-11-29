@@ -20,6 +20,19 @@ export const SERVER_DISPATCH_LAUNCHER =
 export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
   new URL("infra/server-exec/draft-systemd.sh", repositoryRoot).pathname;
 
+export const REPOSITORY_CHECK_SCRATCH_ROOT = "/tmp/bakery-repository-check";
+
+export async function makeRepositoryCheckDirectory(): Promise<string> {
+  await Deno.mkdir(REPOSITORY_CHECK_SCRATCH_ROOT, {
+    recursive: true,
+    mode: 0o700,
+  });
+  return await Deno.makeTempDir({
+    dir: REPOSITORY_CHECK_SCRATCH_ROOT,
+    prefix: "check-",
+  });
+}
+
 export class UnsupportedGitInvocationError extends Error {
   constructor() {
     super("GIT_INVOCATION_UNSUPPORTED");

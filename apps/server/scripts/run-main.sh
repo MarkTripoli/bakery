@@ -83,8 +83,9 @@ for name in "${allowed_names[@]}"; do
   fi
 done
 
-read_permissions=("--allow-read=src/modules/catalog/bundled-skills")
-write_permissions=()
+readonly repository_check_scratch_root=/tmp/bakery-repository-check
+read_permissions=("--allow-read=src/modules/catalog/bundled-skills" "--allow-read=$repository_check_scratch_root")
+write_permissions=("--allow-write=$repository_check_scratch_root")
 if declare -p BAKERY_SKILL_FILE_ROOT &>/dev/null; then
   if [[
     -z "$BAKERY_SKILL_FILE_ROOT" ||

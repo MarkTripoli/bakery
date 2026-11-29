@@ -3,6 +3,7 @@ import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
   gitLauncherArgs,
+  makeRepositoryCheckDirectory,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
 import type { TrustedRepositorySource } from "../knowledge/import.ts";
@@ -161,9 +162,7 @@ export async function fetchConnectedRepositorySnapshot(
   const url = `${origin}/${encodeURIComponent(row.owner)}/${
     encodeURIComponent(row.name)
   }.git`;
-  const directory = await Deno.makeTempDir({
-    prefix: "bakery-repository-check-",
-  });
+  const directory = await makeRepositoryCheckDirectory();
   const cleanup = () => Deno.remove(directory, { recursive: true });
   try {
     await runLauncher(directory, ["init", "--bare"], signal);
