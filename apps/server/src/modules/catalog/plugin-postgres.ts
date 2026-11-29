@@ -476,10 +476,6 @@ function assertSdkRangeReadable(range: string): void {
   }
 }
 
-/**
- * Prove the organization holds bytes hashing to `bundleDigest`, and that the
- * ref names those bytes and no others.
- */
 async function assertBundleStillHeld(
   bundles: Pick<ScopedOrganizationBlobStore, "stat"> | undefined,
   input: { organizationId: string; bundleDigest: string },
@@ -495,6 +491,10 @@ async function assertBundleStillHeld(
   }
 }
 
+/**
+ * Prove the organization holds bytes hashing to `bundleDigest`, and that the
+ * ref names those bytes and no others.
+ */
 async function assertBundleHeld(
   bundles: Pick<ScopedOrganizationBlobStore, "stat" | "read"> | undefined,
   input: {
