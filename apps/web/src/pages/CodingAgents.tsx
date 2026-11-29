@@ -130,11 +130,10 @@ export function useAgentSignIn(options: {
     resultReason(polled.data.result) === SUPERSEDED_BY_ACCOUNT_OWNER_REASON;
 
   const refocus = useCallback((agent: CodingAgent) => {
-    // The row's own button takes focus back once the row has settled.
     setTimeout(() => {
-      document.querySelector<HTMLElement>(
+      (document.querySelector<HTMLElement>(
         `[data-agent-signin="${agent}"]`,
-      )?.focus();
+      ) ?? document.querySelector<HTMLElement>("[data-agents-check]"))?.focus();
     }, 50);
   }, []);
 
@@ -584,12 +583,6 @@ function CopyBlock(
 
 export type AgentAccess = "full" | "readOnly" | "adminOnly";
 
-/**
- * The line under an agent's name, or null when there is nothing to add. It
- * never restates the state badge beside it: it says what the agent uses, or why
- * it cannot be signed in yet (Bakery has not heard from it).
- */
-/** The one banner for an agent that is not signed in or is signed out. */
 export function CodingAgentBanner(
   { row, translate, signIn, otherAgentReady, offline = false }: {
     row: AgentRow;
@@ -611,6 +604,7 @@ export function CodingAgentBanner(
         ? (
           <UI.Button
             variant="secondary"
+            data-agent-signin={row.agent}
             disabled={offline}
             onClick={() => signIn.signIn(row)}
           >

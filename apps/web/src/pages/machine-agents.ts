@@ -131,7 +131,9 @@ function detectedState(
 ): AgentState {
   if (agentState(binding) === "signedOut") return "signedOut";
   if (checkedSince(binding, component.observedAt ?? "")) return "ready";
-  const needsSignIn = binding?.enabled ? "signedOut" : "notSignedIn";
+  const needsSignIn = binding?.enabled && binding.lastCheckedAt
+    ? "signedOut"
+    : "notSignedIn";
   if (component.signIn === "signed_out") return needsSignIn;
   return component.signIn !== "signed_in" && modelCheckFailed
     ? needsSignIn

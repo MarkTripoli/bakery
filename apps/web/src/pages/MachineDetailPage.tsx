@@ -1,4 +1,5 @@
 import { checkAgentsNow } from "./machine-agent-check.ts";
+import { canTakeWork } from "./machine-agent-status.ts";
 import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -681,7 +682,7 @@ export function MachineDetailPage(
                     offline={offline}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
-                      entry.state === "ready"
+                      canTakeWork(entry)
                     )}
                   />
                 )

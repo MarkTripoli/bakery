@@ -242,16 +242,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     );
   }
 
-  const settingsFacts = input
-    ? {
-      name: input.name ?? "",
-      slots: input.slots,
-    }
-    : finishRow
-    ? {
-      name: finishRow.name ?? "",
-      slots: finishRow.slots,
-    }
+  const chosen = finishId ? finishRow : input;
+  const settingsFacts = chosen
+    ? { name: chosen.name ?? "", slots: chosen.slots }
     : null;
   const machineName = worker.data?.name ?? settingsFacts?.name ?? "";
   const hasCommand = issued !== null && progress !== null &&

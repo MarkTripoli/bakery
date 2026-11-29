@@ -841,3 +841,21 @@ Deno.test("failed checks that are only an agent's sign-in give that agent's bann
     "pi",
   );
 });
+
+Deno.test("a reported signed-out agent reads signed out only after it was signed in once", () => {
+  const found: ComponentFacts = {
+    ...component("harness.claude"),
+    agentKey: "claude_code",
+    signIn: "signed_out",
+    observedAt: "2026-11-14T10:00:00.000Z",
+  };
+  const stateWith = (...bindings: BindingFacts[]) =>
+    agentRows(["claude"], bindings, [found])[0]!.state;
+  assertEquals(stateWith(), "notSignedIn");
+  assertEquals(stateWith(binding()), "notSignedIn");
+  assertEquals(
+    stateWith(binding({ lastCheckedAt: "2026-11-14T09:00:00.000Z" })),
+    "signedOut",
+  );
+  assertEquals(stateWith(binding({ safeProblem: "AUTH" })), "signedOut");
+});

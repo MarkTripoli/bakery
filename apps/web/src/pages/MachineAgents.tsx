@@ -73,6 +73,7 @@ export function MachineAgents(
   const checkButton = (
     <UI.Button
       variant="text"
+      data-agents-check
       loading={checkNow.running}
       onClick={checkNow.run}
     >
@@ -148,8 +149,10 @@ export function MachineAgents(
               <UI.Text variant="caption">
                 {[version(row), latest(row)].filter(Boolean).join(" · ")}
               </UI.Text>
-              {detail(row)}
-              {action(row)}
+              <UI.Stack gap="standard">
+                <UI.Stack gap="none">{detail(row)}</UI.Stack>
+                {action(row)}
+              </UI.Stack>
             </UI.StackedRow>
           </div>
         ))}

@@ -536,8 +536,6 @@ test.describe("machine page: the one banner", () => {
     // The line under the name is where it is and when it was last seen, not its status.
     await expect(detail.getByText(/^Linux · x86_64 · Last seen /))
       .toBeVisible();
-    // The coding agents are rows with no internal words: this machine reports
-    // Claude Code and nothing has signed it in yet.
     await expect(detail.getByRole("heading", { name: "Coding agents" }))
       .toBeVisible();
     // The agent banner says why it cannot be signed in yet; the row keeps its badge.
@@ -545,7 +543,7 @@ test.describe("machine page: the one banner", () => {
       "Bakery has not heard from Claude Code on this machine yet.",
     );
     await expect(detail.getByTestId("coding-agent-claude")).toContainText(
-      "Not signed in",
+      "Checking",
     );
     await expect(detail.getByTestId("coding-agent-claude")).not.toContainText(
       "has not heard",
@@ -1012,7 +1010,10 @@ test.describe("machine page: mode and Retire", () => {
     await expect(setup.locator("[data-ui-component=codeBlock]").first())
       .not.toContainText("link --server");
     await expect(setup).toContainText("BAKERY_WORKER_NAME=fixture-host");
-    await expect(setup).toContainText("BAKERY_CLAUDE_HARNESS=1");
+    await expect(setup).toContainText(
+      "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
+    );
+    await expect(setup).not.toContainText("_HARNESS");
     await expect(setup.getByText("Waiting for the machine to connect…"))
       .toHaveCount(0);
     await expect(setup.getByText("is not a supported system yet"))
