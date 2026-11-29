@@ -16,6 +16,7 @@ import { legacyStorageEnvironment } from "../helpers/legacy-storage-environment.
 import { readRuntimeConfig } from "../../packages/config/src/env.ts";
 import {
   assertSkillObjectKey,
+  blobObjectKey,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import {
@@ -178,6 +179,105 @@ Deno.test("S3 failures expose only fixed codes and reject traversal before trans
     client.destroy();
   }
 });
+Deno.test("the S3 store holds blob keys as it holds skill keys and sends no other shape", async () => {
+  const bytes = new TextEncoder().encode("blob bytes");
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const blobKey = blobObjectKey(crypto.randomUUID(), digest);
+  const skillKey = skillObjectKey(
+    crypto.randomUUID(),
+    crypto.randomUUID(),
+    digest,
+  );
+  const refused =
+    `organizations/${crypto.randomUUID()}/plugin-bundles/sha256/${digest}`;
+  let listed = [skillKey, blobKey];
+  const listing = (keys: readonly string[]) =>
+    new TextEncoder().encode(
+      `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>fixture</Name><Prefix>organizations/</Prefix><KeyCount>${keys.length}</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>false</IsTruncated>${
+        keys.map((key) =>
+          `<Contents><Key>${key}</Key><Size>${bytes.length}</Size></Contents>`
+        ).join("")
+      }</ListBucketResult>`,
+    );
+  const requests: string[] = [];
+  const respond = (
+    statusCode: number,
+    headers: Record<string, string>,
+    body: Uint8Array | Readable,
+  ) => Promise.resolve({ response: { statusCode, headers, body } });
+  const client = new S3Client({
+    region: "auto",
+    endpoint: "http://localhost",
+    forcePathStyle: true,
+    credentials: { accessKeyId: "fixture", secretAccessKey: "fixture" },
+    maxAttempts: 1,
+    requestHandler: {
+      handle(
+        request: {
+          readonly method: string;
+          readonly query?: Record<string, unknown>;
+        },
+      ) {
+        requests.push(request.method);
+        if (request.method === "PUT") {
+          return respond(200, {}, new Uint8Array());
+        }
+        if (request.method === "HEAD") {
+          return respond(200, {
+            "content-length": String(bytes.length),
+          }, new Uint8Array());
+        }
+        if (request.query?.["list-type"] === "2") {
+          return respond(
+            200,
+            { "content-type": "application/xml" },
+            listing(
+              listed,
+            ),
+          );
+        }
+        return respond(200, {
+          "content-length": String(bytes.length),
+        }, Readable.from([bytes]));
+      },
+    },
+  });
+  try {
+    const store = new S3SkillObjectStore(client, "fixture");
+    await store.putIfAbsent(blobKey, bytes, digest);
+    assertEquals(await store.read(blobKey, digest, bytes.length), bytes);
+    assertEquals(await store.stat(blobKey), { sizeBytes: bytes.length });
+    assertEquals(
+      await Array.fromAsync(store.list()),
+      [skillKey, blobKey].map((objectKey) => ({
+        objectKey,
+        sha256: digest,
+        sizeBytes: bytes.length,
+      })),
+    );
+    assertEquals(requests, ["PUT", "GET", "HEAD", "GET"]);
+    for (
+      const call of [
+        () => store.putIfAbsent(refused, bytes, digest),
+        () => store.read(refused, digest, bytes.length),
+        () => store.stat(refused),
+        () => store.delete(refused),
+      ]
+    ) {
+      await assertRejects(call, SkillFileStoreError, "SKILL_FILE_KEY_INVALID");
+    }
+    assertEquals(requests.length, 4);
+    listed = [blobKey, refused];
+    await assertRejects(
+      () => Array.fromAsync(store.list()),
+      SkillFileStoreError,
+      "SKILL_FILE_KEY_INVALID",
+    );
+  } finally {
+    client.destroy();
+  }
+});
+
 Deno.test("filesystem obeys the shared immutable object contract", async () => {
   const root = await Deno.makeTempDir();
   try {

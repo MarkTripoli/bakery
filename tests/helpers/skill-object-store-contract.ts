@@ -2,6 +2,7 @@ import { assertEquals, assertRejects } from "@std/assert";
 import { createHash } from "node:crypto";
 import { skillObjectKey } from "../../apps/server/src/modules/catalog/identity.ts";
 import {
+  blobObjectKey,
   SkillFileStoreError,
   type SkillObjectStore,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
@@ -53,12 +54,50 @@ export async function skillObjectStoreContract(
     ),
     null,
   );
+  const blobBytes = new TextEncoder().encode("organization blob bytes\n");
+  const blobDigest = createHash("sha256").update(blobBytes).digest("hex");
+  const blobKey = blobObjectKey(crypto.randomUUID(), blobDigest);
+  await store.putIfAbsent(blobKey, blobBytes, blobDigest);
+  await store.putIfAbsent(blobKey, blobBytes, blobDigest);
+  await store.recover(blobKey, blobDigest, blobBytes.length);
+  assertEquals(
+    await store.read(blobKey, blobDigest, blobBytes.length),
+    blobBytes,
+  );
+  assertEquals(await store.stat(blobKey), { sizeBytes: blobBytes.length });
+  const organizationId = crypto.randomUUID();
+  for (
+    const refused of [
+      `organizations/${organizationId}/plugin-bundles/sha256/${digest}`,
+      `organizations/${organizationId}/blobs/sha256/${digest}/extra`,
+      `organizations/${organizationId}/blobs/${digest}`,
+      `blobs/sha256/${digest}`,
+      `bakery-probe/${crypto.randomUUID()}`,
+    ]
+  ) {
+    for (
+      const call of [
+        () => store.putIfAbsent(refused, bytes, digest),
+        () => store.read(refused, digest, bytes.length),
+        () => store.recover(refused, digest, bytes.length),
+        () => store.stat(refused),
+        () => store.delete(refused),
+      ]
+    ) {
+      await assertRejects(call, SkillFileStoreError, "SKILL_FILE_KEY_INVALID");
+    }
+  }
   const inventory = [];
   for await (const object of store.list()) inventory.push(object);
   assertEquals(inventory.filter((item) => item.objectKey === key), [{
     objectKey: key,
     sha256: digest,
     sizeBytes: bytes.length,
+  }]);
+  assertEquals(inventory.filter((item) => item.objectKey === blobKey), [{
+    objectKey: blobKey,
+    sha256: blobDigest,
+    sizeBytes: blobBytes.length,
   }]);
 
   // Seed conflicting stored bytes so the valid put reaches conditional creation.
@@ -97,4 +136,6 @@ export async function skillObjectStoreContract(
   assertEquals(await store.delete(key), true);
   assertEquals(await store.stat(key), null);
   assertEquals(await store.delete(key), false);
+  assertEquals(await store.delete(blobKey), true);
+  assertEquals(await store.stat(blobKey), null);
 }

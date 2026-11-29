@@ -2,7 +2,11 @@ import {
   assertArtifactWriteCapacity,
   readStorageCapacity,
 } from "../../platform/storage-capacity.ts";
-import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import {
+  blobObjectKey,
+  type OrganizationBlobStore,
+} from "../catalog/storage-port.ts";
+import { blobKeyLock } from "../../platform/blob-key-lock.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
 import { enqueueProbeSubject } from "./probe-runner.ts";
 import {
@@ -180,11 +184,6 @@ export async function commitArtifactVersion(
       );
     }
   }
-  // Put, then insert. The order is the invariant, not atomicity: the object
-  // store is not part of this transaction, so a rollback after the put leaves
-  // an object with no row. That is the safe direction - an object with no row
-  // is collectable, a row naming an object that was never written is a lie the
-  // registry cannot detect.
   let blobId: string | null = null;
   if (args.blobStore) {
     await args.blobStore.putIfAbsent(
@@ -192,6 +191,19 @@ export async function commitArtifactVersion(
       version.sha256,
       version.content,
     );
+    const objectKey = blobObjectKey(scope.organizationId, version.sha256);
+    await transaction.query(
+      `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
+      [blobKeyLock(scope.organizationId, objectKey)],
+    );
+    if (
+      await args.blobStore.stat(scope.organizationId, version.sha256) === null
+    ) {
+      throw new StandardError({
+        code: "PRECONDITION_FAILED",
+        params: { reason: "blob_bytes_missing" },
+      });
+    }
     const blob = await transaction.query<{ id: string }>(
       `insert into bakery.blobs
          (organization_id, sha256, size_bytes, media_type, created_by_id)
