@@ -48,6 +48,10 @@ export type ConnectedRepositoryRow = {
   registrationId: string;
 };
 
+function dependencyUnavailable(): never {
+  throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+}
+
 function sourceUnreadable(): never {
   throw new StandardError({
     code: "STATE_CONFLICT",
@@ -78,7 +82,7 @@ export function connectedMappingRevision(providerRepoId: string): string {
   return `${CONNECTED_MAPPING_PREFIX}${providerRepoId}`;
 }
 
-async function loadConnectedRepository(
+export async function loadConnectedRepository(
   transaction: PgTransactionClient,
   organizationId: string,
   repositoryId: string,
@@ -118,9 +122,11 @@ async function runLauncher(
     stdout: "piped",
     stderr: "null",
   }).spawn();
+  let stopped = false;
   const kill = () => {
+    stopped = true;
     try {
-      child.kill("SIGKILL");
+      child.kill("SIGTERM");
     } catch {
       return;
     }
@@ -129,6 +135,7 @@ async function runLauncher(
   signal.addEventListener("abort", kill, { once: true });
   try {
     const output = await child.output();
+    if (stopped) dependencyUnavailable();
     if (!output.success) sourceUnreadable();
     return new TextDecoder().decode(output.stdout).trim();
   } finally {

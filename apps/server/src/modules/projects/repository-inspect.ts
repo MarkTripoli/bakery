@@ -518,18 +518,30 @@ export async function inspectTrustedRepositorySource(
     const entries: RepositoryInspectionSourceEnvelope["entries"] = [];
     let total = 0;
     let unreadable = 0;
+    const blobSize = async (blobSha: string): Promise<number | null> => {
+      try {
+        return await objectSize(
+          path,
+          blobSha,
+          "blob",
+          Number.MAX_SAFE_INTEGER,
+          controller.signal,
+        );
+      } catch (error) {
+        const leftOutBySnapshotFetch = history === "snapshot" &&
+          !controller.signal.aborted &&
+          error instanceof RepositoryInspectionError &&
+          error.code === "source_unavailable";
+        if (leftOutBySnapshotFetch) return null;
+        throw error;
+      }
+    };
     const readEntry = async (record: TreeFile): Promise<Uint8Array | null> => {
-      const size = await objectSize(
-        path,
-        record.blobSha,
-        "blob",
-        Number.MAX_SAFE_INTEGER,
-        controller.signal,
-      );
+      const size = await blobSize(record.blobSha);
       const skip = isManifestPath(record.path)
         ? (reason: SkipReason) => skipped.addManifest(record.path, reason)
         : (reason: SkipReason) => skipped.add(record.path, reason);
-      if (size > LIMITS.fileBytes) {
+      if (size === null || size > LIMITS.fileBytes) {
         skip("too_large");
         unreadable++;
         return null;

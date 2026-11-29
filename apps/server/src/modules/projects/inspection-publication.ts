@@ -32,6 +32,7 @@ import {
   CONNECTED_MAPPING_PREFIX,
   connectedMappingDigest,
   connectedMappingRevision,
+  loadConnectedRepository,
 } from "./connected-source.ts";
 
 type InspectionRow = {
@@ -144,17 +145,19 @@ export async function inspectionReceipt(
   });
 }
 
-async function sourceStillTrusted(
+export async function sourceStillTrusted(
   transaction: PgTransactionClient,
   input: RepositoryInspectionJobInput,
 ): Promise<boolean> {
   if (input.source.mappingRevision.startsWith(CONNECTED_MAPPING_PREFIX)) {
-    const repository = (await transaction.query<{ providerRepoId: string }>(
-      `select provider_repo_id as "providerRepoId" from bakery.repositories
-        where organization_id = $1 and id = $2`,
-      [input.organizationId, input.repositoryId],
-    )).rows[0];
+    const repository = await loadConnectedRepository(
+      transaction,
+      input.organizationId,
+      input.repositoryId,
+    ).catch(() => undefined);
     return repository !== undefined &&
+      repository.connectionStatus === "enabled" &&
+      repository.installationStatus === "enabled" &&
       connectedMappingRevision(repository.providerRepoId) ===
         input.source.mappingRevision &&
       await connectedMappingDigest(

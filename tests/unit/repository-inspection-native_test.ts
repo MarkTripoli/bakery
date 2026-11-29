@@ -718,3 +718,49 @@ Deno.test("an oversized package file is named and blocks even after eight other 
     await Deno.remove(directory, { recursive: true });
   }
 });
+
+Deno.test("a package file a snapshot fetch left out for its size reads as too large, and a full repository missing it is still refused", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-snapshot-left-out-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const leftOut = await git(
+      directory,
+      ["hash-object", "-t", "blob", "--stdin"],
+      new Uint8Array(LIMITS.fileBytes + 1),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries([treeEntry("package.json", leftOut)]),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    await assertRejects(
+      () => inspectTrustedRepositorySource(scope, mapping(directory, snapshot)),
+      RepositoryInspectionError,
+    );
+    await Deno.writeTextFile(`${directory}/shallow`, `${snapshot}\n`);
+    await ownerOnlyWritable(directory);
+    const envelope = await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+      undefined,
+      "snapshot",
+    );
+    assert(
+      envelope.source.skipped.entries.some((entry) =>
+        entry.path === "package.json" && entry.reason === "too_large"
+      ),
+    );
+    const observed = deriveRepositoryInspectionConfig(baseline, envelope);
+    assert(
+      observed.checkPolicy.checks.some((check) =>
+        check.id === "manifest.unreadable" && check.required
+      ),
+    );
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});

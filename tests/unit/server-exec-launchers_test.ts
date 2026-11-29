@@ -178,3 +178,31 @@ Deno.test("the systemd draft launcher refuses everything it does not define", as
     assertEquals(code, 64, JSON.stringify(args));
   }
 });
+
+Deno.test("the connected snapshot fetch leaves out large blobs and caps what it writes", async () => {
+  const commands = await Deno.readTextFile(
+    new URL("../../infra/server-exec/git.sh", import.meta.url),
+  );
+  const snapshot = commands.slice(
+    commands.indexOf("  fetch-snapshot)"),
+    commands.indexOf("\n    ;;\n", commands.indexOf("  fetch-snapshot)")),
+  );
+  assert(
+    snapshot.includes('--filter=blob:limit="$snapshot_blob_bytes"'),
+    "the snapshot fetch downloads every blob",
+  );
+  assert(
+    snapshot.includes('file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"'),
+    "the snapshot fetch has no size cap",
+  );
+  assert(commands.includes("snapshot_blob_bytes=1048576\n"));
+  const remote = commands.slice(
+    commands.indexOf("remote_git() {"),
+    commands.indexOf("\n}", commands.indexOf("remote_git() {")),
+  );
+  assert(
+    remote.indexOf('/usr/bin/prlimit --fsize="$file_limit"') <
+      remote.indexOf("/usr/bin/git "),
+    "the cap must wrap git",
+  );
+});

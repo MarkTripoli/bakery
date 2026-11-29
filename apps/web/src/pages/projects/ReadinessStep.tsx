@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { type LinkProps, useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryProfileResponse,
@@ -25,7 +25,10 @@ import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
 const SHOWN_FILES = 3;
 
 const START_FAILURE_ACTIONS: Partial<
-  Record<StartFailureKind, Readonly<{ to: string; label: string }>>
+  Record<
+    StartFailureKind,
+    Readonly<{ to: NonNullable<LinkProps["to"]>; label: string }>
+  >
 > = {
   noMachineLinked: {
     to: "/machines/new",
@@ -73,7 +76,7 @@ export function ReadinessStep(
     return target === undefined ? undefined : (
       <UI.Button
         variant="secondary"
-        onClick={() => void navigate({ to: target.to as never })}
+        onClick={() => void navigate({ to: target.to })}
       >
         {translate(target.label as never)}
       </UI.Button>

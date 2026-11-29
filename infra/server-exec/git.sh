@@ -53,6 +53,9 @@ local_git() {
 
 max_fetch_blobs=257
 remote_deadline_seconds=120
+snapshot_blob_bytes=1048576
+snapshot_pack_bytes=268435456
+file_limit=unlimited:unlimited
 
 check_url() {
   case "$1" in *[[:space:][:cntrl:]]*) exit 64 ;; esac
@@ -68,6 +71,7 @@ remote_git() {
   # shellcheck disable=SC2086 # ENVIRONMENT is a fixed list of NAME=value words.
   exec /usr/bin/env -i $ENVIRONMENT \
     /usr/bin/timeout --kill-after=5 "$remote_deadline_seconds" \
+    /usr/bin/prlimit --fsize="$file_limit" -- \
     /usr/bin/git --git-dir="$dir" \
     -c core.hooksPath=/dev/null -c core.fsmonitor=false \
     -c credential.helper= -c core.askPass= -c http.followRedirects=false \
@@ -133,7 +137,8 @@ case "$op" in
     check_url "$url"
     case "$revision" in refs/heads/*) ;; *) exit 64 ;; esac
     case "$revision" in *[!A-Za-z0-9._/-]* | *..* | */ | *//*) exit 64 ;; esac
-    remote_git fetch --no-tags --depth=1 -- "$url" "$revision"
+    file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"
+    remote_git fetch --no-tags --depth=1 --filter=blob:limit="$snapshot_blob_bytes" -- "$url" "$revision"
     ;;
   ls-remote)
     [ "$#" -eq 2 ] || exit 64
