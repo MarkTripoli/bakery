@@ -8011,6 +8011,8 @@
   "library.skills.editor.untilPublishPrivate": "⟦Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.run.step.pass": "⟦{step}, þàšš {pass, number} ŧëšŧ çô⟧",
+  "tasks.run.given.openPass": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step}, {time} ŧëšŧ çôþÿ⟧",
   "artifact.markdown.code": "⟦Çôðë⟧",
   "artifact.markdown.htmlAsText": "⟦ĤŦṀĻ ïš šĥôŵñ àš ŧëẋŧ. Ïŧ ñëṽëŕ ŕûñš. ŧëšŧ çôþÿŧ⟧",
   "artifact.markdown.image": "⟦Ïɱàĝë: {name} ŧë⟧"

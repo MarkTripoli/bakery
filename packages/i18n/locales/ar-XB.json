@@ -8011,6 +8011,8 @@
   "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
   "library.skill.files.versionsKeptPrivate": "⟪A version never changes after it is published.⟫",
   "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫",
+  "tasks.run.step.pass": "⟪{step}, pass {pass, number}⟫",
+  "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
   "artifact.markdown.code": "⟪Code⟫",
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
   "artifact.markdown.image": "⟪Image: {name}⟫"

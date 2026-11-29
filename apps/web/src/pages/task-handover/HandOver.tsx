@@ -13,7 +13,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { failureStatus } from "../../app/async-state.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
-import { stepTitle } from "../task-timeline.ts";
+import { stepLabels } from "../task-timeline.ts";
 import { DocumentList } from "../task-given/DocumentList.tsx";
 import {
   type CarryOn,
@@ -28,6 +28,7 @@ import {
 export type HandOverStep = Readonly<{
   id: string;
   stepKey: string;
+  iteration: number;
   status: string;
   handoffManifest: Readonly<{ id: string; status: string }> | null;
 }>;
@@ -76,6 +77,7 @@ export function HandOver(
     )
     : [];
   const open = offered.find((step) => step.id === openStep) ?? null;
+  const labels = stepLabels(t, steps);
   const manifest = useQuery({
     ...handoffManifestQueryOptions(
       api,
@@ -199,7 +201,7 @@ export function HandOver(
         return (
           <UI.Stack gap="standard" key={step.id}>
             <UI.Inline gap="compact">
-              <UI.Text variant="muted">{stepTitle(t, step.stepKey)}</UI.Text>
+              <UI.Text variant="muted">{labels.get(step.id)!}</UI.Text>
               <UI.Button
                 aria-expanded={isOpen}
                 data-testid="handover-open"
@@ -227,7 +229,7 @@ export function HandOver(
               ? (
                 <Card
                   key={step.id}
-                  stepName={stepTitle(t, step.stepKey)}
+                  stepName={labels.get(step.id)!}
                   loading={manifest.isPending &&
                     manifest.fetchStatus !== "paused" && tries === 0}
                   readState={readState}
