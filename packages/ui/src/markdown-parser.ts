@@ -89,16 +89,39 @@ function wildcardAware(state: StateInline, silent: boolean): boolean {
 
 type Delimiters = StateInline["delimiters"];
 
+type NestingEnv = {
+  depth?: number;
+  scanned?: Map<number, number>;
+  typedIndents?: Map<number, number>;
+};
+
+type StarRuns = { readonly after: Int32Array; readonly before: Int32Array };
+
+function starRuns(tokens: StateInline["tokens"]): StarRuns {
+  const after = new Int32Array(tokens.length + 1).fill(tokens.length);
+  const before = new Int32Array(tokens.length).fill(-1);
+  for (let index = tokens.length - 1; index >= 0; index--) {
+    after[index] = tokens[index]!.content === "*" ? after[index + 1]! : index;
+  }
+  for (let index = 0; index < tokens.length; index++) {
+    before[index] = tokens[index]!.content !== "*"
+      ? index
+      : index > 0
+      ? before[index - 1]!
+      : -1;
+  }
+  return { after, before };
+}
+
 function spansAPath(
   state: StateInline,
+  runs: StarRuns,
   from: number,
   to: number,
   double: boolean,
 ): boolean {
-  let first = from;
-  while (first < to && state.tokens[first]!.content === "*") first++;
-  let last = to - 1;
-  while (last > first && state.tokens[last]!.content === "*") last--;
+  const first = Math.min(runs.after[from]!, to);
+  const last = Math.max(runs.before[to - 1]!, first);
   if (!state.tokens[last]?.content.endsWith("/")) return false;
   const opening = state.tokens[first]!.content;
   if (!double || opening.startsWith("/")) return true;
@@ -110,21 +133,26 @@ function spansAPath(
   return false;
 }
 
-function unpairPaths(state: StateInline, delimiters: Delimiters): void {
+function unpairPaths(
+  state: StateInline,
+  runs: StarRuns,
+  delimiters: Delimiters,
+): void {
   for (const opener of delimiters) {
     if (opener.end === -1 || opener.marker !== 0x2a) continue;
     const closer = delimiters[opener.end]!;
     const double = (opener.length ?? 0) > 1 && (closer.length ?? 0) > 1;
-    if (spansAPath(state, opener.token + 1, closer.token, double)) {
+    if (spansAPath(state, runs, opener.token + 1, closer.token, double)) {
       opener.end = -1;
     }
   }
 }
 
 function keepPathPatterns(state: StateInline): void {
-  unpairPaths(state, state.delimiters);
+  const runs = starRuns(state.tokens);
+  unpairPaths(state, runs, state.delimiters);
   for (const meta of state.tokens_meta) {
-    if (meta?.delimiters) unpairPaths(state, meta.delimiters);
+    if (meta?.delimiters) unpairPaths(state, runs, meta.delimiters);
   }
 }
 
@@ -145,14 +173,24 @@ function nestAtTwoSpaces(
   let column = contentColumn(state, startLine);
   if (column === null) return;
   const nested = state.sCount[startLine]! + 2;
-  for (let line = startLine + 1; line < endLine; line++) {
+  const env = state.env as NestingEnv;
+  const scanned = env.scanned ??= new Map();
+  const typedIndents = env.typedIndents ??= new Map();
+  if (startLine < (scanned.get(nested) ?? 0)) return;
+  let line = startLine + 1;
+  for (; line < endLine; line++) {
     if (state.isEmpty(line)) continue;
     const indent = state.sCount[line]!;
     if (indent < nested) {
       column = contentColumn(state, line);
       if (column === null) return;
-    } else if (indent < column) state.sCount[line] = column;
+    } else if (indent < column) {
+      const offset = state.bMarks[line]!;
+      if (!typedIndents.has(offset)) typedIndents.set(offset, indent);
+      state.sCount[line] = column;
+    }
   }
+  scanned.set(nested, line);
 }
 
 function limitNesting(parser: MarkdownIt, name: string): void {
@@ -160,13 +198,33 @@ function limitNesting(parser: MarkdownIt, name: string): void {
     rule.name === name
   )!;
   parser.block.ruler.at(name, (state, startLine, endLine, silent) => {
-    const env = state.env as { depth?: number };
+    const env = state.env as NestingEnv;
     const depth = env.depth ?? 0;
     if (depth >= MOST_NESTING) return false;
     if (name === "list" && !silent) nestAtTwoSpaces(state, startLine, endLine);
+    const scannedOutside = env.scanned;
+    if (name === "blockquote") env.scanned = undefined;
     env.depth = depth + 1;
     const matched = fn(state, startLine, endLine, silent);
     env.depth = depth;
+    if (name === "blockquote") env.scanned = scannedOutside;
+    return matched;
+  }, { alt });
+}
+
+function stripFencesAsTyped(parser: MarkdownIt): void {
+  const { fn, alt } = parser.block.ruler.__rules__.find((rule) =>
+    rule.name === "fence"
+  )!;
+  parser.block.ruler.at("fence", (state, startLine, endLine, silent) => {
+    const typed = (state.env as NestingEnv).typedIndents?.get(
+      state.bMarks[startLine]!,
+    );
+    if (typed === undefined) return fn(state, startLine, endLine, silent);
+    const nested = state.sCount[startLine]!;
+    state.sCount[startLine] = typed;
+    const matched = fn(state, startLine, endLine, silent);
+    state.sCount[startLine] = nested;
     return matched;
   }, { alt });
 }
@@ -177,6 +235,7 @@ export function markdownParser(): MarkdownIt {
   parser.normalizeLinkText = (url) => url;
   limitNesting(parser, "blockquote");
   limitNesting(parser, "list");
+  stripFencesAsTyped(parser);
   parser.block.ruler.before("paragraph", "html_text", htmlAsText, {
     alt: ["paragraph", "reference", "blockquote"],
   });

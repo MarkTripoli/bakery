@@ -478,3 +478,34 @@ Deno.test("marks nested too deep are shown as typed", () => {
   assert(shown.includes("x"), shown.slice(0, 200));
   assert(shown.split("<strong>").length + shown.split("<em>").length <= 34);
 });
+
+Deno.test("a fence indented under a numbered item keeps its inner indent", () => {
+  const fence = "  ```py\n  def run():\n      return 1\n  ```";
+  assertEquals(outline(markdownBlocks(`1. Run it\n${fence}`)), [
+    ["ol 1", [["Run it", "code py: def run():\n    return 1"]]],
+  ]);
+});
+
+Deno.test("a list inside a quoted list item still nests at two spaces", () => {
+  assertEquals(
+    outline(markdownBlocks("- Read\n  > 1. one\n  >   - two")),
+    [["ul", [["Read", ["quote", [["ol 1", [["one", ["ul", [["two"]]]]]]]]]]]],
+  );
+});
+
+for (
+  const [name, source] of [
+    ["lists that keep changing type", "- a\n1. b\n".repeat(10_000)],
+    [
+      "very long runs of asterisks",
+      "*".repeat(45_000) + "a" + "*".repeat(45_000),
+    ],
+  ] as const
+) {
+  Deno.test(`${name} are read in time`, () => {
+    const started = performance.now();
+    markdownBlocks(source);
+    const took = performance.now() - started;
+    assert(took < 3_000, `took ${Math.round(took)} ms`);
+  });
+}
