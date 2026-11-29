@@ -56,6 +56,7 @@ export type Options = {
     | "optional"
     | "grouped"
     | "scriptsOnly"
+    | "scriptsCut"
     | "failed"
     | "canceled"
     | "stuck"
@@ -155,6 +156,10 @@ const SCRIPT_FILES = Array.from(
   { length: 5 },
   (_, index) => `packages/app-${index + 1}/package.json`,
 );
+const CUT_FILES = Array.from(
+  { length: 36 },
+  (_, index) => `packages/p${String(index).padStart(2, "0")}/package.json`,
+);
 const UNREADABLE_FILES = ["vendor/huge/package.json"];
 const filesFor = (mode: string) =>
   mode === "grouped"
@@ -164,6 +169,8 @@ const filesFor = (mode: string) =>
     ]
     : mode === "scriptsOnly"
     ? [{ id: "manifest.unsupported", paths: SCRIPT_FILES.slice(0, 2) }]
+    : mode === "scriptsCut"
+    ? [{ id: "manifest.unsupported", paths: CUT_FILES, count: 75 }]
     : [];
 const rowsFor = (mode: string): CheckRow[] =>
   mode === "grouped"
@@ -173,7 +180,7 @@ const rowsFor = (mode: string): CheckRow[] =>
       unsupportedRow("manifest.unreadable", true),
       unsupportedRow("manifest.overflow", true),
     ]
-    : mode === "scriptsOnly"
+    : mode === "scriptsOnly" || mode === "scriptsCut"
     ? [...PASSING, unsupportedRow("manifest.unsupported", false)]
     : mode === "blocked"
     ? [

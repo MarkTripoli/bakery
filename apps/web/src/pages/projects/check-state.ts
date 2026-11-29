@@ -40,6 +40,11 @@ export type CheckView =
   | { readonly kind: "loading" }
   | { readonly kind: "result"; readonly outcome: CheckOutcome };
 
+export type CheckFiles = Readonly<{
+  paths: readonly string[];
+  count: number;
+}>;
+
 export type CheckOutcome = {
   /** Every required check passed. */
   readonly ready: boolean;
@@ -47,7 +52,7 @@ export type CheckOutcome = {
   /** Required checks that did not pass. */
   readonly blocking: number;
   readonly checks: readonly CheckResult[];
-  readonly files: ReadonlyMap<string, readonly string[]>;
+  readonly files: ReadonlyMap<string, CheckFiles>;
   readonly host: CheckHost;
   readonly observedAt: string;
 };
@@ -71,7 +76,7 @@ export function outcomeOf(
     files: new Map(
       (observation.payload.checkFiles ?? []).map((entry) => [
         entry.id,
-        entry.paths,
+        { paths: entry.paths, count: entry.count ?? entry.paths.length },
       ]),
     ),
     host: observation.payload.host,

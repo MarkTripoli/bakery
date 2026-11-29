@@ -58,7 +58,11 @@ function checkFilesOf(
 ) {
   const checkFiles = checks.filter((check) =>
     check.template === "unsupported.v1" && check.paths.length > 0
-  ).map(({ id, paths }) => ({ id, paths }));
+  ).map(({ id, paths, count }) => ({
+    id,
+    paths,
+    ...(count === undefined ? {} : { count }),
+  }));
   return checkFiles.length === 0 ? {} : { checkFiles };
 }
 

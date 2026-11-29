@@ -2,6 +2,11 @@ import { assertEquals } from "@std/assert";
 import {
   deriveRepositoryInspectionConfig,
 } from "../../apps/server/src/modules/projects/repository-inspect.ts";
+import {
+  encodedByteLength,
+  INSPECTION_GROUP_PATH_BYTES_MAX,
+  profileConfigFitsInspectionBudget,
+} from "../../apps/server/src/modules/projects/inspection-budget.ts";
 import { repositoryInspectionReadiness } from "../../packages/persistence/src/repository-admission.ts";
 import {
   canonicalJson,
@@ -624,9 +629,9 @@ Deno.test("a package file the source read skipped for its size or a limit is a r
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "blocked");
 });
 
-Deno.test("seventy package files with scripts Bakery cannot run make one optional row, not one row each", async () => {
+Deno.test("seventy-five package files with scripts Bakery cannot run make one optional row counting all of them", async () => {
   const files: Record<string, string> = {};
-  for (let index = 0; index < 70; index++) {
+  for (let index = 0; index < 75; index++) {
     files[`packages/p${String(index).padStart(2, "0")}/package.json`] = JSON
       .stringify({ scripts: { build: "tsc" } });
   }
@@ -637,7 +642,47 @@ Deno.test("seventy package files with scripts Bakery cannot run make one optiona
   const rows = manifestChecks(config);
   assertEquals(rows.length, 1);
   assertEquals(rows[0].required, false);
-  assertEquals(rows[0].paths.length, 64);
+  assertEquals(
+    config.checkPolicy.checks.find((check) =>
+      check.id === "manifest.unsupported"
+    )?.count,
+    75,
+  );
+  assertEquals(rows[0].paths.length < 75, true);
+  assertEquals(rows[0].paths.length <= 64, true);
   assertEquals(rows[0].paths[0], "packages/p00/package.json");
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "eligible");
+});
+
+Deno.test("long package paths in both groups stop at the byte budget and the config still fits the inspection budget", async () => {
+  const deep = Array.from({ length: 14 }, () => "d".repeat(30)).join("/");
+  const files: Record<string, string> = {};
+  for (let index = 0; index < 75; index++) {
+    files[`${deep}/s${String(index).padStart(2, "0")}/package.json`] = JSON
+      .stringify({ scripts: { build: "tsc" } });
+    files[`${deep}/u${String(index).padStart(2, "0")}/package.json`] =
+      "{not json";
+  }
+  const config = deriveRepositoryInspectionConfig(
+    baseline,
+    await source(files),
+  );
+  const groups = config.checkPolicy.checks.filter((check) =>
+    check.template === "unsupported.v1"
+  );
+  assertEquals(groups.map((check) => check.count), [75, 75]);
+  for (const group of groups) {
+    assertEquals(
+      encodedByteLength(JSON.stringify(group.paths)) <=
+        INSPECTION_GROUP_PATH_BYTES_MAX + 1,
+      true,
+    );
+    assertEquals(group.paths.length > 0, true);
+  }
+  assertEquals(
+    profileConfigFitsInspectionBudget(
+      encodedByteLength(canonicalJson(config)),
+    ),
+    true,
+  );
 });

@@ -6218,6 +6218,7 @@
   "projects.repository.check.group.unreadable.name": "Package files Bakery can't read ({count})",
   "projects.repository.check.group.unreadable.text": "Each is too large or isn't valid JSON, so Bakery can't see its scripts: {files}.",
   "projects.repository.check.group.filesMore": "{shown} and {count} more",
+  "projects.repository.check.group.listCut": "Showing the first {shown, plural, one {# file} other {# files}} of {count}.",
   "projects.repository.check.group.showAll": "Show all",
   "projects.repository.check.group.notRunYet": "Not run yet",
   "projects.repository.check.reason.verified": "Passed.",

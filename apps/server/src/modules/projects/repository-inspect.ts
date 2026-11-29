@@ -17,6 +17,10 @@ import {
 } from "@bakery/contracts/repository-inspection";
 import type { TrustedRepositorySource } from "../knowledge/import.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
+import {
+  encodedByteLength,
+  INSPECTION_GROUP_PATH_BYTES_MAX,
+} from "./inspection-budget.ts";
 
 export class RepositoryInspectionError extends Error {
   constructor(
@@ -311,6 +315,17 @@ async function bytesSha256Hex(bytes: Uint8Array): Promise<string> {
 
 const INSPECTION_CHECK_LIMIT = 64;
 const GROUP_PATH_LIMIT = 64;
+
+function listedGroupPaths(paths: readonly string[]): string[] {
+  const listed: string[] = [];
+  let bytes = 0;
+  for (const path of paths.slice(0, GROUP_PATH_LIMIT)) {
+    bytes += encodedByteLength(JSON.stringify(path)) + 1;
+    if (bytes > INSPECTION_GROUP_PATH_BYTES_MAX) break;
+    listed.push(path);
+  }
+  return listed;
+}
 
 type TreeFile = {
   path: string;
@@ -794,15 +809,17 @@ export function deriveRepositoryInspectionConfig(
       id: "manifest.unreadable",
       template: "unsupported.v1" as const,
       tool: null,
-      paths: unreadablePaths.slice(0, GROUP_PATH_LIMIT),
+      paths: listedGroupPaths(unreadablePaths),
       required: true,
+      count: unreadablePaths.length,
     }]),
     ...(unsupportedPaths.length === 0 ? [] : [{
       id: "manifest.unsupported",
       template: "unsupported.v1" as const,
       tool: null,
-      paths: unsupportedPaths.slice(0, GROUP_PATH_LIMIT),
+      paths: listedGroupPaths(unsupportedPaths),
       required: false,
+      count: unsupportedPaths.length,
     }]),
   ];
   const room = INSPECTION_CHECK_LIMIT - checks.length - groupChecks.length;

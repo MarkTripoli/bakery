@@ -64046,6 +64046,12 @@ export const clientManifest = {
                       "description": "Canonical bounded relative regular-file path, excluding Git metadata."
                     },
                     "description": "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names."
+                  },
+                  "count": {
+                    "description": "Absent on observations made before the total was recorded.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [

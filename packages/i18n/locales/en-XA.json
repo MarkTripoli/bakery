@@ -8058,5 +8058,6 @@
   "projects.repository.check.group.unreadable.text": "⟦Ëàçĥ ïš ŧôô ļàŕĝë ôŕ ïšñ'ŧ ṽàļïð ĴŠÔÑ, šô Ɓàķëŕÿ çàñ'ŧ šëë ïŧš šçŕïþŧš: {files}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "projects.repository.check.group.filesMore": "⟦{shown} àñð {count} ɱôŕë ŧëšŧ ç⟧",
   "projects.repository.check.group.showAll": "⟦Šĥôŵ àļļ…⟧",
-  "projects.repository.check.group.notRunYet": "⟦Ñôŧ ŕûñ ÿëŧ ŧ⟧"
+  "projects.repository.check.group.notRunYet": "⟦Ñôŧ ŕûñ ÿëŧ ŧ⟧",
+  "projects.repository.check.group.listCut": "⟦Šĥôŵïñĝ ŧĥë ƒïŕšŧ {shown, plural, one {# file} other {# files}} ôƒ {count}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

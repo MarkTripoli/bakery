@@ -274,6 +274,7 @@ Deno.test("inspection of a large repository reads only manifests and the files t
         tool: null,
         paths: ["nested/package.json"],
         required: true,
+        count: 1,
       },
     );
   } finally {

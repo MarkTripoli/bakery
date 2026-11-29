@@ -155,20 +155,23 @@ export function ReadinessStep(
         translate("projects.repository.check.reason.optionalSuffix" as never)
       }`;
   };
-  const fileList = (paths: readonly string[]) =>
-    paths.length <= SHOWN_FILES
+  const fileList = (paths: readonly string[], count: number) =>
+    count <= SHOWN_FILES
       ? paths.join(", ")
       : translate("projects.repository.check.group.filesMore" as never, {
         shown: paths.slice(0, SHOWN_FILES).join(", "),
-        count: paths.length - SHOWN_FILES,
+        count: count - SHOWN_FILES,
       });
   const groupedRow = (
     result: CheckResult,
     outcome: CheckOutcome,
   ):
-    | Readonly<{ name: string; text: string; paths: readonly string[] }>
+    | Readonly<
+      { name: string; text: string; paths: readonly string[]; count: number }
+    >
     | null => {
-    const paths = outcome.files.get(result.id) ?? [];
+    const { paths, count } = outcome.files.get(result.id) ??
+      { paths: [], count: 0 };
     if (result.id === GROUPED_CHECK.overflow) {
       return {
         name: translate(
@@ -178,6 +181,7 @@ export function ReadinessStep(
           "projects.repository.check.group.overflow.text" as never,
         ),
         paths: [],
+        count: 0,
       };
     }
     if (paths.length === 0) return null;
@@ -190,13 +194,14 @@ export function ReadinessStep(
     return {
       name: translate(
         `projects.repository.check.group.${key}.name` as never,
-        { count: paths.length },
+        { count },
       ),
       text: translate(
         `projects.repository.check.group.${key}.text` as never,
-        { files: fileList(paths) },
+        { files: fileList(paths, count) },
       ),
       paths,
+      count,
     };
   };
   const badges = (result: CheckResult) =>
@@ -249,7 +254,7 @@ export function ReadinessStep(
                 <UI.Text variant="muted">
                   {grouped?.text ?? reasonOf(result, outcome)}
                 </UI.Text>
-                {grouped !== null && grouped.paths.length > SHOWN_FILES
+                {grouped !== null && grouped.count > SHOWN_FILES
                   ? (
                     <UI.Disclosure
                       summary={translate(
@@ -262,6 +267,21 @@ export function ReadinessStep(
                             <UI.Text variant="muted">{path}</UI.Text>
                           </div>
                         ))}
+                        {grouped.count > grouped.paths.length
+                          ? (
+                            <div role="listitem">
+                              <UI.Text variant="muted">
+                                {translate(
+                                  "projects.repository.check.group.listCut" as never,
+                                  {
+                                    shown: grouped.paths.length,
+                                    count: grouped.count,
+                                  },
+                                )}
+                              </UI.Text>
+                            </div>
+                          )
+                          : null}
                       </UI.Stack>
                     </UI.Disclosure>
                   )

@@ -55,6 +55,11 @@ export const RepositoryInspectionCheckSchema = z.object({
   required: z.boolean().describe(
     "Server-owned blocking requirement; the worker cannot downgrade it.",
   ),
+  count: z.number().int().nonnegative().describe(
+    "How many package files an unsupported check covers in total; paths lists at most the first of them.",
+  ).optional().describe(
+    "Present only on unsupported checks that name package files.",
+  ),
 }).strict().describe("One finite inspection check definition.");
 export const RepositoryInspectionCheckPolicySchema = z.object({
   schemaVersion: z.literal(1).describe(
@@ -438,6 +443,11 @@ export const RepositoryProfileObservationPayloadSchema = z.object({
     z.object({
       id: RepositoryInspectionCheckSchema.shape.id,
       paths: RepositoryInspectionCheckSchema.shape.paths,
+      count: z.number().int().nonnegative().describe(
+        "How many package files the check covers in total; paths lists at most the first of them.",
+      ).optional().describe(
+        "Absent on observations made before the total was recorded.",
+      ),
     }).strict().describe(
       "The package files one unsupported check names, from its policy.",
     ),

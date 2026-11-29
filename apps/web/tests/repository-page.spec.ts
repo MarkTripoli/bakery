@@ -912,6 +912,27 @@ test.describe("the readiness check", () => {
     await expect(scripts.getByText("Show all")).toHaveCount(0);
   });
 
+  test("over the listed limit the row counts every package file and Show all says the list is cut", async ({ page }) => {
+    await open(page, { ...WORLD, check: "scriptsCut" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 75 package files",
+    );
+    await expect(scripts).toContainText(
+      "packages/p00/package.json, packages/p01/package.json, packages/p02/package.json and 72 more.",
+    );
+    await scripts.getByText("Show all").click();
+    await expect(scripts.getByText("packages/p35/package.json")).toBeVisible();
+    await expect(scripts.getByText("Showing the first 36 files of 75."))
+      .toBeVisible();
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-list-cut");
+  });
+
   test("a check that failed or was cancelled says nothing was recorded", async ({ page }) => {
     await open(page, { ...WORLD, check: "failed" });
     await run(page).click();
