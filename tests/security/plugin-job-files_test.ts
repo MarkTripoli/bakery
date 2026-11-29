@@ -13,7 +13,10 @@ import {
   seedEligibleJob,
   workerFixtureCapabilities,
 } from "../helpers/worker-execution.ts";
-import { claimAssignment } from "../helpers/worker-execution/scenarios.ts";
+import {
+  claimAssignment,
+  withWorkerFixture,
+} from "../helpers/worker-execution/scenarios.ts";
 
 /**
  * The route that hands a contained plugin job its code (#29, B14.02): the
@@ -509,4 +512,26 @@ Deno.test("a version whose stored bundle reference is not the recomputed key is 
       await files(fixture, worker, assignment),
       "plugin_bundle_missing",
     );
+  }));
+
+Deno.test("a caller with no credentials is refused before bundle storage is checked", () =>
+  withWorkerFixture(async (fixture) => {
+    const response = await fixture.app.fetch(
+      new Request(
+        `${fixture.config.publicBaseUrl}/v1/worker/attempts/${crypto.randomUUID()}/plugin-job-files`,
+        {
+          method: "GET",
+          headers: {
+            "X-Bakery-Worker-Protocol-Version": "1",
+            "X-Worker-Lease-Token": crypto.randomUUID(),
+            "X-Worker-Fence": "1",
+            "X-Worker-Session-Id": crypto.randomUUID(),
+            "X-Worker-Session-Generation": "1",
+          },
+        },
+      ),
+    );
+    const text = await response.text();
+    assertEquals(response.status, 401, text);
+    assert(!text.includes("plugin_bundle_storage_unavailable"), text);
   }));
