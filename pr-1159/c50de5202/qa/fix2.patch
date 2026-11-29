@@ -1,0 +1,78 @@
+diff --git i/packages/ui/src/markdown-parser.ts w/packages/ui/src/markdown-parser.ts
+index fd96c13ab..366d5f2cd 100644
+--- i/packages/ui/src/markdown-parser.ts
++++ w/packages/ui/src/markdown-parser.ts
+@@ -89,9 +89,12 @@ function wildcardAware(state: StateInline, silent: boolean): boolean {
+ 
+ type Delimiters = StateInline["delimiters"];
+ 
++type Scan = { readonly line: number; readonly raises: number | undefined };
++
+ type NestingEnv = {
+   depth?: number;
+-  scanned?: Map<number, number>;
++  scanned?: Map<number, Scan>;
++  raises?: number;
+   typedIndents?: Map<number, number>;
+ };
+ 
+@@ -176,21 +179,24 @@ function nestAtTwoSpaces(
+   const env = state.env as NestingEnv;
+   const scanned = env.scanned ??= new Map();
+   const typedIndents = env.typedIndents ??= new Map();
+-  if (startLine < (scanned.get(nested) ?? 0)) return;
++  const earlier = scanned.get(nested);
++  const known = earlier?.raises === env.raises ? earlier?.line ?? 0 : 0;
+   let line = startLine + 1;
+   for (; line < endLine; line++) {
+     if (state.isEmpty(line)) continue;
+     const indent = state.sCount[line]!;
+     if (indent < nested) {
++      if (line < known) break;
+       column = contentColumn(state, line);
+-      if (column === null) return;
++      if (column === null) break;
+     } else if (indent < column) {
+       const offset = state.bMarks[line]!;
+       if (!typedIndents.has(offset)) typedIndents.set(offset, indent);
+       state.sCount[line] = column;
++      env.raises = (env.raises ?? 0) + 1;
+     }
+   }
+-  scanned.set(nested, line);
++  scanned.set(nested, { line: Math.max(line, known), raises: env.raises });
+ }
+ 
+ function limitNesting(parser: MarkdownIt, name: string): void {
+diff --git i/tests/unit/ui-markdown-blocks_test.ts w/tests/unit/ui-markdown-blocks_test.ts
+index 3bd6f4aae..32082513e 100644
+--- i/tests/unit/ui-markdown-blocks_test.ts
++++ w/tests/unit/ui-markdown-blocks_test.ts
+@@ -495,6 +495,10 @@ Deno.test("a list inside a quoted list item still nests at two spaces", () => {
+ for (
+   const [name, source] of [
+     ["lists that keep changing type", "- a\n1. b\n".repeat(10_000)],
++    [
++      "lists that change type before a paragraph",
++      "- a\n1. b\n".repeat(10_000) + "\nThat is all.",
++    ],
+     [
+       "very long runs of asterisks",
+       "*".repeat(45_000) + "a" + "*".repeat(45_000),
+@@ -508,3 +512,16 @@ for (
+     assert(took < 3_000, `took ${Math.round(took)} ms`);
+   });
+ }
++
++Deno.test("a deeper list earlier on does not flatten a later nested step", () => {
++  assertEquals(
++    outline(markdownBlocks(
++      "1. see\n      - Run\n   2) Then\n     1. Check\n        1. Verify",
++    )),
++    [["ol 1", [[
++      "see",
++      ["ul", [["Run"]]],
++      ["ol 2", [["Then", ["ol 1", [["Check", ["ol 1", [["Verify"]]]]]]]]],
++    ]]]],
++  );
++});
