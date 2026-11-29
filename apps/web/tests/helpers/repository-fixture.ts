@@ -402,6 +402,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         grantedScopes: { metadata: "read", contents: "write" },
         createdBy: uuid(1),
         status: options.connection ?? "enabled",
+        removedBy: null,
         lastCheckedAt: STAMP,
         createdAt: STAMP,
         updatedAt: STAMP,
