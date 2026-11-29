@@ -20,7 +20,7 @@ import { isTaskStatus, toIso } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
 import {
-  AGENT_NOT_ENABLED,
+  agentWaitFields,
   readRunsWaitingOnAgent,
 } from "../execution/worker-agents.ts";
 import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
@@ -357,9 +357,7 @@ export function createRunQueryHandlers(secret: string) {
           ),
           ...await readRunBlocking(transaction, organizationId, row),
           waitingOnModel: waiting.has(row.id),
-          agentWaitReason: waitingOnAgent.has(row.id)
-            ? AGENT_NOT_ENABLED
-            : null,
+          ...agentWaitFields(waitingOnAgent.get(row.id)),
         });
       }
       const last = visible.at(-1);
@@ -394,13 +392,10 @@ export function createRunQueryHandlers(secret: string) {
           organizationId,
           [run.id],
         )).has(run.id),
-        agentWaitReason: (await readRunsWaitingOnAgent(
-            transaction,
-            organizationId,
-            [run.id],
-          )).has(run.id)
-          ? AGENT_NOT_ENABLED
-          : null,
+        ...agentWaitFields(
+          (await readRunsWaitingOnAgent(transaction, organizationId, [run.id]))
+            .get(run.id),
+        ),
         releaseStep: await readRunReleaseStep(transaction, {
           organizationId,
           runId: run.id,

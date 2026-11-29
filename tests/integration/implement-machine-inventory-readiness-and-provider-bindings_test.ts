@@ -1038,7 +1038,7 @@ Deno.test("a machine does not claim a job whose agent is turned off there", () =
         [job.jobId],
       )).rows[0]?.status;
 
-    const waitReason = async () => {
+    const agentWait = async () => {
       const response = await adminRequest(
         fixture,
         `/v1/runs/${job.runId}`,
@@ -1046,22 +1046,40 @@ Deno.test("a machine does not claim a job whose agent is turned off there", () =
         { method: "GET" },
       );
       assertEquals(response.status, 200, await response.clone().text());
-      return (contractSchemas.Run.parse(await response.json()) as {
+      const run = contractSchemas.Run.parse(await response.json()) as {
         agentWaitReason?: string | null;
-      }).agentWaitReason;
+        agentWaitAgentKey?: string | null;
+        agentWaitMachines?: { workerHostId: string; name: string }[];
+      };
+      return {
+        reason: run.agentWaitReason,
+        agentKey: run.agentWaitAgentKey,
+        machines: run.agentWaitMachines,
+      };
     };
+    const hostName = (await fixture.pgDatabase.query<{ name: string }>(
+      "select name from bakery.worker_hosts where id = $1",
+      [worker.registration.workerHostId],
+    )).rows[0]?.name;
+    const notWaiting = { reason: null, agentKey: null, machines: [] };
 
-    assertEquals(await waitReason(), null);
+    assertEquals(await agentWait(), notWaiting);
     await setEnabled(false);
     const refused = await claimRaw(fixture, worker, [
       ...workerFixtureCapabilities,
     ]);
     assertEquals(refused.status, 204);
     assertEquals(await jobStatus(), "queued");
-    assertEquals(await waitReason(), "agent_not_enabled");
+    const off = await agentWait();
+    assertEquals(off.reason, "agent_not_enabled");
+    assertEquals(off.agentKey, "codex");
+    assertEquals(off.machines, [{
+      workerHostId: worker.registration.workerHostId,
+      name: hostName,
+    }]);
 
     await setEnabled(true);
-    assertEquals(await waitReason(), null);
+    assertEquals(await agentWait(), notWaiting);
     const claimed = await claimRaw(fixture, worker, [
       ...workerFixtureCapabilities,
     ]);

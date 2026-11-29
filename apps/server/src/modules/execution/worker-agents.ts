@@ -224,23 +224,7 @@ export async function updateWorkerAgent(
 
 export const AGENT_NOT_ENABLED = "agent_not_enabled" as const;
 
-export async function readRunsWaitingOnAgent(
-  transaction: PgTransactionClient,
-  organizationId: string,
-  runIds: readonly string[],
-): Promise<Set<string>> {
-  if (runIds.length === 0) return new Set();
-  const result = await transaction.query<{ run_id: string }>(
-    `select distinct run.id as run_id
-       from bakery.workflow_runs as run
-       join bakery.run_steps as step
-         on step.organization_id = run.organization_id and step.run_id = run.id
-       join bakery.jobs as job
-         on job.organization_id = run.organization_id
-        and job.run_step_id = step.id
-      where run.organization_id = $1
-        and run.id = any($2::uuid[])
-        and job.status = 'queued'
+const JOB_AGENT_TURNED_OFF_EVERYWHERE = `job.status = 'queued'
         and jsonb_typeof(job.agent_config) = 'object'
         and exists (
           select 1
@@ -249,7 +233,7 @@ export async function readRunsWaitingOnAgent(
               on host.organization_id = setting.organization_id
              and host.id = setting.worker_host_id
              and host.status <> 'revoked'
-           where setting.organization_id = run.organization_id
+           where setting.organization_id = job.organization_id
              and setting.agent_key = job.agent_config->>'harness'
         )
         and not exists (
@@ -259,11 +243,99 @@ export async function readRunsWaitingOnAgent(
               on host.organization_id = setting.organization_id
              and host.id = setting.worker_host_id
              and host.status <> 'revoked'
-           where setting.organization_id = run.organization_id
+           where setting.organization_id = job.organization_id
              and setting.agent_key = job.agent_config->>'harness'
              and setting.enabled
-        )`,
+        )`;
+
+export const AGENT_WAIT_MACHINE_LIMIT = 20;
+
+export type AgentWaitMachine = { workerHostId: string; name: string };
+
+export type AgentWait = { agentKey: string; machines: AgentWaitMachine[] };
+
+export function agentWaitFields(wait: AgentWait | undefined) {
+  return {
+    agentWaitReason: wait ? AGENT_NOT_ENABLED : null,
+    agentWaitAgentKey: wait?.agentKey ?? null,
+    agentWaitMachines: wait?.machines ?? [],
+  };
+}
+
+async function readAgentWaits(
+  transaction: PgTransactionClient,
+  subjectId: string,
+  fromAndScope: string,
+  params: unknown[],
+): Promise<Map<string, AgentWait>> {
+  const result = await transaction.query<{
+    subject_id: string;
+    agent_key: string;
+    machines: AgentWaitMachine[];
+  }>(
+    `select distinct on (${subjectId}) ${subjectId} as subject_id,
+            job.agent_config->>'harness' as agent_key,
+            coalesce((
+              select json_agg(machine order by machine.name, machine."workerHostId")
+                from (
+                  select host.id as "workerHostId", host.name
+                    from bakery.worker_agent_settings as setting
+                    join bakery.worker_hosts as host
+                      on host.organization_id = setting.organization_id
+                     and host.id = setting.worker_host_id
+                     and host.status <> 'revoked'
+                   where setting.organization_id = job.organization_id
+                     and setting.agent_key = job.agent_config->>'harness'
+                   order by host.name, host.id
+                   limit ${AGENT_WAIT_MACHINE_LIMIT}
+                ) as machine
+            ), '[]'::json) as machines
+       ${fromAndScope}
+        and ${JOB_AGENT_TURNED_OFF_EVERYWHERE}
+      order by ${subjectId}, job.created_at, job.id`,
+    params,
+  );
+  return new Map(
+    result.rows.map((row) => [row.subject_id, {
+      agentKey: row.agent_key,
+      machines: row.machines,
+    }]),
+  );
+}
+
+export async function readRunsWaitingOnAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runIds: readonly string[],
+): Promise<Map<string, AgentWait>> {
+  if (runIds.length === 0) return new Map();
+  return await readAgentWaits(
+    transaction,
+    "run.id",
+    `from bakery.workflow_runs as run
+       join bakery.run_steps as step
+         on step.organization_id = run.organization_id and step.run_id = run.id
+       join bakery.jobs as job
+         on job.organization_id = run.organization_id
+        and job.run_step_id = step.id
+      where run.organization_id = $1
+        and run.id = any($2::uuid[])`,
     [organizationId, runIds],
   );
-  return new Set(result.rows.map((row) => row.run_id));
+}
+
+export async function readTurnsWaitingOnAgent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  turnIds: readonly string[],
+): Promise<Map<string, AgentWait>> {
+  if (turnIds.length === 0) return new Map();
+  return await readAgentWaits(
+    transaction,
+    "job.conversation_turn_id",
+    `from bakery.jobs as job
+      where job.organization_id = $1
+        and job.conversation_turn_id = any($2::uuid[])`,
+    [organizationId, turnIds],
+  );
 }

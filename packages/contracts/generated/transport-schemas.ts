@@ -24256,7 +24256,9 @@ const transportSchemas = {
         "waitingOnModel",
         "agentWaitReason",
         "releaseStep",
-        "limitStop"
+        "limitStop",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -24287,7 +24289,9 @@ const transportSchemas = {
         "waitingOnModel": "boolean",
         "releaseStep": "enum(yes|no|unknown)",
         "limitStop": "RunLimitStop|null",
-        "agentWaitReason": "enum(agent_not_enabled)"
+        "agentWaitReason": "enum(agent_not_enabled)",
+        "agentWaitAgentKey": "string|null",
+        "agentWaitMachines": "AgentWaitMachine[]"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -24306,7 +24310,8 @@ const transportSchemas = {
         "finishedAt",
         "blockedReason",
         "limitStop",
-        "agentWaitReason"
+        "agentWaitReason",
+        "agentWaitAgentKey"
       ],
       "optionalFields": [
         "kind",
@@ -24317,7 +24322,9 @@ const transportSchemas = {
         "waitingOnModel",
         "agentWaitReason",
         "releaseStep",
-        "limitStop"
+        "limitStop",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "computedFields": {
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
@@ -24357,7 +24364,9 @@ const transportSchemas = {
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
         "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
         "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
-        "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses."
+        "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+        "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
+        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -29458,7 +29467,10 @@ const transportSchemas = {
         "failure",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "agentWaitReason",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -29471,13 +29483,18 @@ const transportSchemas = {
         "failure": "Problem|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "agentWaitReason": "enum(agent_not_enabled)",
+        "agentWaitAgentKey": "string|null",
+        "agentWaitMachines": "AgentWaitMachine[]"
       },
       "nullableFields": [
         "agentSessionId",
         "contextThroughSequence",
         "finishedAt",
-        "failure"
+        "failure",
+        "agentWaitReason",
+        "agentWaitAgentKey"
       ],
       "description": "Stored redacted Fault is projected through the shared StandardError/toProblem mapper as failure:Problem|null. No raw exception or credentials.",
       "fieldDescriptions": {
@@ -29491,8 +29508,16 @@ const transportSchemas = {
         "failure": "Redacted failure detail associated with the turn.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
-      }
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "agentWaitReason": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+        "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
+        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
+      },
+      "optionalFields": [
+        "agentWaitReason",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
+      ]
     },
     "Page<ConversationTurn>": {
       "pageOf": "ConversationTurn",
@@ -40610,6 +40635,21 @@ const transportSchemas = {
     "Page<WorkerAgent>": {
       "pageOf": "WorkerAgent",
       "description": "Cursor page of one machine's coding agents in the machine's order, with detection results and settings; readable by Developers and carrying no paths or credential content."
+    },
+    "AgentWaitMachine": {
+      "fields": [
+        "workerHostId",
+        "name"
+      ],
+      "fieldTypes": {
+        "workerHostId": "uuid",
+        "name": "string"
+      },
+      "description": "A machine where the waiting agent is turned off, so a person can turn it on there.",
+      "fieldDescriptions": {
+        "workerHostId": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on.",
+        "name": "The machine's display name."
+      }
     }
   },
   "pageEnvelope": {

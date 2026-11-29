@@ -1370,6 +1370,7 @@ export type ContractOutputName =
   | "AgentSession"
   | "AgentSessionPage"
   | "AgentVersion"
+  | "AgentWaitMachine"
   | "AlertChannel"
   | "AlertChannelCreate"
   | "AlertChannelList"

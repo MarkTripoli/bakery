@@ -43416,6 +43416,46 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "agentWaitAgentKey": {
+                "description": "Run.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -64870,6 +64910,46 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "agentWaitAgentKey": {
+          "description": "Run.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -85662,6 +85742,62 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+        },
+        "agentWaitAgentKey": {
+          "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -86072,6 +86208,62 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+              },
+              "agentWaitAgentKey": {
+                "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
