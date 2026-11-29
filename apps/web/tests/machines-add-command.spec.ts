@@ -29,6 +29,7 @@ type Fixture = {
   cancels: Request[];
   replacements: Request[];
   failures: number;
+  agents: { key: string; signIn: "signed_in" | "signed_out" }[] | null;
   readFailures: number;
   reads: number;
   list: unknown[];
@@ -44,6 +45,7 @@ function fixture(over: Partial<Fixture> = {}): Fixture {
     cancels: [],
     replacements: [],
     failures: 0,
+    agents: [{ key: "claude_code", signIn: "signed_out" }],
     readFailures: 0,
     reads: 0,
     list: [],
@@ -74,6 +76,33 @@ const worker = (f: Fixture) => ({
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   version: 1,
+});
+
+const COMPONENT_KEYS: Record<string, string> = {
+  claude_code: "harness.claude",
+  codex: "harness.codex",
+};
+
+const component = (
+  agent: NonNullable<Fixture["agents"]>[number],
+  index: number,
+) => ({
+  id: `00000000-0000-4000-8000-0000000000d${index}`,
+  componentKey: COMPONENT_KEYS[agent.key],
+  paymentMethods: ["subscription"],
+  kind: "harness",
+  actualVersion: "1.0.0",
+  actualDigest: null,
+  installOwner: "external",
+  adapterVersion: "1",
+  availableVersion: null,
+  channel: null,
+  observedAt: "2026-01-01T00:00:00.000Z",
+  maintenanceSupport: null,
+  agentKey: agent.key,
+  signIn: agent.signIn,
+  support: "supported",
+  supportedRange: ">=1.0.0",
 });
 
 async function open(
@@ -181,6 +210,19 @@ async function open(
     (route) => route.fulfill(json(worker(f))),
   );
   await page.route(
+    (url) => /^\/v1\/workers\/[0-9a-f-]{36}\/components$/.test(url.pathname),
+    (route) =>
+      route.fulfill(json({
+        items: (f.agents ?? []).map(component),
+        nextCursor: null,
+      })),
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/workers\/[0-9a-f-]{36}\/provider-bindings$/.test(url.pathname),
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
     (url) => url.pathname === "/v1/workers",
     (route) => route.fulfill(json({ items: [], nextCursor: null })),
   );
@@ -188,7 +230,6 @@ async function open(
 }
 
 async function getTheCommand(page: Page) {
-  await page.getByRole("radio", { name: /Claude Code/ }).check({ force: true });
   await page.getByRole("button", { name: "Get the command" }).click();
 }
 
@@ -229,10 +270,8 @@ test.describe("add a machine with one command", () => {
       "shell",
       "web",
       "model",
-      "claude",
-      "tool-gateway",
     ]);
-    await expect(page.getByText("build-box-01 · 2 tasks at once · Claude Code"))
+    await expect(page.getByText("build-box-01 · 2 tasks at once"))
       .toBeVisible();
     await expect(page.getByText("Works once, for 10 minutes", { exact: false }))
       .toContainText("Linux arm64 or Linux x86_64");
@@ -250,15 +289,17 @@ test.describe("add a machine with one command", () => {
     expect(axe.violations.map((v) => v.id)).toEqual([]);
   });
 
-  test("a coding agent is required, a name is not", async ({ page }) => {
+  test("no coding agent is asked, and a name is optional", async ({ page }) => {
     const f = fixture();
     await open(page, f);
-    await page.getByRole("button", { name: "Get the command" }).click();
-    await expect(page.getByText("Choose a coding agent to continue."))
-      .toBeVisible();
-    expect(f.creates).toHaveLength(0);
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
-    await page.getByRole("button", { name: "Get the command" }).click();
+    await expect(page.getByRole("radio", { name: /Claude Code|Codex|Pi/ }))
+      .toHaveCount(0);
+    await expect(
+      page.getByText(
+        "Bakery finds the coding agents installed on the machine by itself.",
+      ),
+    ).toBeVisible();
+    await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toBeVisible();
     expect(f.creates[0]!.postDataJSON().name).toBeUndefined();
   });
@@ -275,32 +316,79 @@ test.describe("add a machine with one command", () => {
     );
   });
 
-  test("connected, then ready: only the banner, with Sign in", async ({ page }) => {
-    const f = fixture();
+  test("connected, then what it found and the one sign-in left", async ({ page }) => {
+    const f = fixture({ agents: [] });
     await open(page, f);
     await getTheCommand(page);
     f.state = "consumed";
     f.workerHostId = MACHINE_ID;
     f.readiness = "checking";
     await expect(status(page)).toHaveText(
-      "Connected. Checking that it can run work…",
+      "Connected. Looking for coding agents…",
       { timeout: 20_000 },
     );
     await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(0);
     await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
       .toHaveCount(0);
+    f.agents = [{ key: "claude_code", signIn: "signed_out" }];
     f.readiness = "ready";
     await expect(
       page.getByRole("status").filter({
-        hasText:
-          "build-box-01 is ready. One thing left: sign in to Claude Code.",
+        hasText: "build-box-01 is connected. It found Claude Code.",
       }),
     ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByText("Claude Code needs you to sign in before it takes work."),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign in to Claude Code" }))
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Add another machine" }))
       .toBeVisible();
     await expect(page.getByTestId("machine-add-other")).toHaveCount(0);
+  });
+
+  test("every agent signed in reads ready, with Open and Add another", async ({ page }) => {
+    const f = fixture({
+      agents: [
+        { key: "claude_code", signIn: "signed_in" },
+        { key: "codex", signIn: "signed_in" },
+      ],
+    });
+    await open(page, f);
+    await getTheCommand(page);
+    f.state = "consumed";
+    f.workerHostId = MACHINE_ID;
+    await expect(
+      page.getByRole("status").filter({
+        hasText: "build-box-01 is ready. It found Claude Code and Codex.",
+      }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Open build-box-01" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add another machine" }))
+      .toBeVisible();
+  });
+
+  test("two agents to sign in are named once, with Open", async ({ page }) => {
+    const f = fixture({
+      agents: [
+        { key: "claude_code", signIn: "signed_out" },
+        { key: "codex", signIn: "signed_out" },
+      ],
+    });
+    await open(page, f);
+    await getTheCommand(page);
+    f.state = "consumed";
+    f.workerHostId = MACHINE_ID;
+    await expect(
+      page.getByText(
+        "Claude Code and Codex need you to sign in before they take work.",
+      ),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Open build-box-01" }))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: /Sign in/ })).toHaveCount(0);
   });
 
   test("a failed check shows only a warning and Open", async ({ page }) => {
@@ -386,7 +474,7 @@ test.describe("add a machine with one command", () => {
     });
     await open(page, f, { path: `/machines/new?finish=${ENROLLMENT_ID}` });
     await expect(page.getByText("The command is shown once.")).toBeVisible();
-    await expect(page.getByText("build-box-01 · 2 tasks at once · Claude Code"))
+    await expect(page.getByText("build-box-01 · 2 tasks at once"))
       .toBeVisible();
     await expect(steps(page).nth(1).locator(".ui-step-item__detail"))
       .toHaveCount(0);
@@ -412,7 +500,7 @@ test.describe("add a machine with one command", () => {
     ).toHaveCount(1);
     await expect(steps(page).first()).toHaveAttribute("data-state", "done");
     await expect(steps(page).first()).toContainText(
-      "1 task at once · Claude Code",
+      "1 task at once",
     );
     await expect(steps(page).first().getByRole("button", { name: "Change" }))
       .toBeVisible();

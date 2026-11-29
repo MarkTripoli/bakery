@@ -1,3 +1,10 @@
+import { checkAgentsNow, checkSettled } from "./machine-agent-check.ts";
+import {
+  canTakeWork,
+  lastDetectedAt,
+  onlyModelChecks,
+} from "./machine-agent-status.ts";
+import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
 import { useEffect, useRef, useState } from "react";
 import {
   useInfiniteQuery,
@@ -11,7 +18,6 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   dispatchBlockersQueryOptions,
   effectiveAccessQueryOptions,
-  modelProviderAccountsQueryOptions,
   workerAttemptsQueryOptions,
   workerComponentsListQueryOptions,
   workerEnrollmentQueryOptions,
@@ -39,11 +45,7 @@ import {
 } from "./machine-wording.tsx";
 import { MachineRepair, type RepairIssued } from "./MachineRepair.tsx";
 import { issueRepair } from "./machine-repair.ts";
-import {
-  CodingAgentBanner,
-  CodingAgentRow,
-  useAgentSignIn,
-} from "./CodingAgents.tsx";
+import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
 import { MachineWork } from "./MachineWork.tsx";
@@ -51,8 +53,8 @@ import {
   agentNeedingSignIn,
   agentOfFailedChecks,
   agentRows,
+  failedModelCheckAgents,
   pageBadge,
-  paidPerUse,
 } from "./machine-agents.ts";
 import {
   type BannerFix,
@@ -66,6 +68,7 @@ import {
   checkCounts,
   type CodingAgent,
   codingAgents,
+  hasReportedInventory,
   machineBadge,
   machineBadgeTone,
   machineReason,
@@ -300,22 +303,48 @@ export function MachineDetailPage(
       });
     }
   };
-  const accounts = useQuery({
-    ...modelProviderAccountsQueryOptions(api, scope),
-    enabled: isAdmin && Boolean(organizationId) &&
-      providerItems.some((binding) => binding.modelProviderAccountId),
-  });
-  const accountOf = (
-    binding: { modelProviderAccountId?: string | null } | null,
-  ) =>
-    accounts.data?.items.find((account) =>
-      account.id === binding?.modelProviderAccountId
-    )?.displayIdentity;
   const agents = agentRows(
     workerData ? codingAgents(workerData.capabilities) : [],
     providerItems,
     componentItems,
+    failedModelCheckAgents(workerData?.failedCheckIds),
+    hasReportedInventory(workerData),
   );
+  const agentsRead: AgentsRead = components.isError ||
+      isAdmin && providers.isError
+    ? isAdmin && providers.isError && isForbiddenFailure(providers.error)
+      ? "forbidden"
+      : "failed"
+    : components.isPending || isAdmin && providers.isPending
+    ? "loading"
+    : "ready";
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const readDetectedAt = async () => {
+    const read = await components.refetch();
+    return lastDetectedAt(agentRows([], [], read.data?.items ?? []));
+  };
+  const checkNow = {
+    running: checking,
+    failed: checkFailed,
+    run: () => {
+      if (!organizationId || checking) return;
+      setChecking(true);
+      setCheckFailed(false);
+      void checkSettled(
+        () =>
+          checkAgentsNow(
+            api,
+            { organizationId, id: machineId },
+            readDetectedAt,
+          ),
+        refreshMachine,
+      ).then((checked) => {
+        setCheckFailed(!checked);
+        setChecking(false);
+      });
+    },
+  };
   const agentAccess = workerData?.status === "revoked"
     ? "readOnly"
     : isAdmin
@@ -358,10 +387,17 @@ export function MachineDetailPage(
     : null;
   // Only an administrator reads the sign-ins, so only then (and once they and
   // the machine's software have loaded) can an agent be called not signed in.
+  const componentsRead = !components.isLoading && !components.isError;
   const agentsKnown = agentAccess === "full" && !providers.isLoading &&
-    !providers.isError && !components.isLoading && !components.isError;
+    !providers.isError && componentsRead;
   const headerBadge = workerData
-    ? pageBadge(machineBadge(workerData), agents, agentsKnown)
+    ? pageBadge(
+      machineBadge(workerData),
+      agentAccess === "adminOnly"
+        ? agents.filter((row) => row.detected !== null)
+        : agents,
+      agentAccess === "adminOnly" ? componentsRead : agentsKnown,
+    )
     : "checking";
   const changeMode = async (mode: MachineMode): Promise<boolean> => {
     if (!organizationId || !workerData) return false;
@@ -430,6 +466,10 @@ export function MachineDetailPage(
     problem.focus({ preventScroll: true });
     setFocusBanner(false);
   }, [focusBanner, bannerSaysMode]);
+  const noCodingAgent = componentsRead && agents.length === 0 &&
+    hasReportedInventory(workerData);
+  const emptyAgentsSaysIt = noCodingAgent && reason?.kind === "checkFailed" &&
+    onlyModelChecks(workerData?.failedCheckIds);
   // The agent the coding-agent banner names, if that banner is drawn.
   const agentBannerRow = (!reason && bannerAgent) || signInBanner
     ? (signInBanner ?? bannerAgent!)
@@ -572,7 +612,7 @@ export function MachineDetailPage(
           : workerData
           ? (
             <>
-              {reason && !signInBanner
+              {reason && !signInBanner && !emptyAgentsSaysIt
                 ? (
                   <UI.AlertBanner
                     tone={reason.kind === "checkFailed" ||
@@ -668,7 +708,7 @@ export function MachineDetailPage(
                     offline={offline}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
-                      entry.state === "ready"
+                      canTakeWork(entry)
                     )}
                   />
                 )
@@ -785,7 +825,30 @@ export function MachineDetailPage(
                     label: message(translate, "machines.tabs.overview"),
                     content: tab === "overview"
                       ? (
-                        <>
+                        <UI.Stack gap="spacious">
+                          {!isRetired
+                            ? (
+                              <MachineAgents
+                                rows={agents}
+                                read={agentsRead}
+                                onRetry={() => {
+                                  void components.refetch();
+                                  if (isAdmin) void providers.refetch();
+                                }}
+                                machineName={machineTitle}
+                                isAdmin={isAdmin}
+                                offline={offline ||
+                                  machineBadge(workerData) === "offline"}
+                                lastReportedAt={workerData.lastHeartbeatAt ??
+                                  null}
+                                bannerAgent={agentBannerRow?.agent ?? null}
+                                signIn={signIn}
+                                checkNow={checkNow}
+                                formatTime={formatDate}
+                                translate={translate}
+                              />
+                            )
+                            : null}
                           <UI.SettingsSection
                             title={message(translate, "machines.about.title")}
                             variant="stack"
@@ -821,93 +884,6 @@ export function MachineDetailPage(
                               />
                             </UI.DescriptionList>
                           </UI.SettingsSection>
-                          {!isRetired
-                            ? (
-                              <UI.SettingsSection
-                                title={message(
-                                  translate,
-                                  "machines.detail.providers",
-                                )}
-                                variant="stack"
-                                data-testid="machine-agents"
-                              >
-                                {providers.isError && isAdmin
-                                  ? isForbiddenFailure(providers.error)
-                                    ? (
-                                      <UI.EmptyState
-                                        title={message(
-                                          translate,
-                                          "machines.forbidden.title",
-                                        )}
-                                        description={message(
-                                          translate,
-                                          "machines.agents.adminOnly",
-                                        )}
-                                      />
-                                    )
-                                    : (
-                                      <UI.ErrorState
-                                        title={message(
-                                          translate,
-                                          "machines.error.title",
-                                        )}
-                                        description={message(
-                                          translate,
-                                          "machines.error.description",
-                                        )}
-                                        action={
-                                          <UI.Button
-                                            variant="secondary"
-                                            onClick={() =>
-                                              void providers.refetch()}
-                                          >
-                                            {message(
-                                              translate,
-                                              "core.pagination.retry",
-                                            )}
-                                          </UI.Button>
-                                        }
-                                      />
-                                    )
-                                  : agents.length
-                                  ? (
-                                    <UI.DescriptionList>
-                                      {agents.map((row) => (
-                                        <CodingAgentRow
-                                          key={row.agent}
-                                          row={row}
-                                          translate={translate}
-                                          access={agentAccess}
-                                          signIn={signIn}
-                                          inBanner={agentBannerRow?.agent ===
-                                            row.agent}
-                                          offline={offline}
-                                          account={accountOf(row.binding)}
-                                        />
-                                      ))}
-                                    </UI.DescriptionList>
-                                  )
-                                  : (
-                                    <UI.Text>
-                                      {message(
-                                        translate,
-                                        "machines.provider.empty",
-                                      )}
-                                    </UI.Text>
-                                  )}
-                                {agents.length && !agents.some(paidPerUse)
-                                  ? (
-                                    <UI.Text variant="muted">
-                                      {message(
-                                        translate,
-                                        "machines.agents.apiKeyLater",
-                                      )}
-                                    </UI.Text>
-                                  )
-                                  : null}
-                              </UI.SettingsSection>
-                            )
-                            : null}
                           {isAdmin && workerData.status !== "revoked"
                             ? (
                               <UI.SettingsSection
@@ -1042,7 +1018,7 @@ export function MachineDetailPage(
                               </UI.SettingsSection>
                             )
                             : null}
-                        </>
+                        </UI.Stack>
                       )
                       : null,
                   },
@@ -1126,6 +1102,7 @@ export function MachineDetailPage(
                       ? (
                         <MachineChecks
                           blockers={blockers}
+                          noCodingAgent={noCodingAgent}
                           reported={workerData.checks ?? []}
                           reachable={workerData.connectivity === "online"}
                           formatDate={formatDate}

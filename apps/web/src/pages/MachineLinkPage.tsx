@@ -270,7 +270,6 @@ export function MachineLinkPage() {
           arrival={arrival}
           name={arrival.worker.data?.name ??
             (answers.name || approved.hostname)}
-          agent={answers.agent}
           translate={translate}
           onAnother={() =>
             void navigate({

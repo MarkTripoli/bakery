@@ -132,6 +132,25 @@ const worker = {
   version: 1,
 };
 
+const foundCodex = {
+  id: "00000000-0000-4000-8000-0000000000d1",
+  componentKey: "harness.codex",
+  paymentMethods: ["subscription"],
+  kind: "harness",
+  actualVersion: "1.0.0",
+  actualDigest: null,
+  installOwner: "external",
+  adapterVersion: "1",
+  availableVersion: null,
+  channel: null,
+  observedAt: "2026-01-01T00:00:00.000Z",
+  maintenanceSupport: null,
+  agentKey: "codex",
+  signIn: "signed_out",
+  support: "supported",
+  supportedRange: ">=1.0.0",
+};
+
 async function open(
   page: Page,
   f: Fixture,
@@ -190,6 +209,14 @@ async function open(
     (url) => url.pathname === `/v1/workers/${MACHINE_ID}`,
     (route) => route.fulfill(json(worker)),
   );
+  await page.route(
+    (url) => url.pathname === `/v1/workers/${MACHINE_ID}/components`,
+    (route) => route.fulfill(json({ items: [foundCodex], nextCursor: null })),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/workers/${MACHINE_ID}/provider-bindings`,
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
   await page.route("**/v1/principals**", (route) =>
     route.fulfill(json({
       items: [{
@@ -242,15 +269,16 @@ test.describe("approve a machine", () => {
     );
     expect(f.lookups[0]!.postDataJSON()).toEqual({ userCode: "k7qm2xpd" });
     await expect(page.getByLabel("Name")).toHaveValue("build-box-01");
-    await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+    await expect(page.getByRole("radio")).toHaveCount(0);
+    await expect(panel(page)).not.toContainText("Coding agent");
     await accessible(page);
+    await page.getByLabel("How many tasks at once").fill("0");
     await button(page, "Approve").click();
-    await expect(page.getByText("Choose a coding agent to continue."))
+    await expect(page.getByText("Enter a whole number from 1 to 100."))
       .toBeVisible();
     expect(f.approvals).toHaveLength(0);
     await page.getByLabel("Name").fill("release-box");
     await page.getByLabel("How many tasks at once").fill("2");
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
     await still(page, "link-found");
     await button(page, "Approve").click();
     await expect(page.getByTestId("machine-add-status")).toHaveText(
@@ -261,16 +289,17 @@ test.describe("approve a machine", () => {
     expect(f.approvals[0]!.postDataJSON()).toEqual({
       name: "release-box",
       slots: 2,
-      capabilities: ["git", "shell", "web", "model", "codex"],
+      capabilities: ["git", "shell", "web", "model"],
     });
     expect(f.approvals[0]!.headers()["idempotency-key"]).toBeTruthy();
     await still(page, "link-waiting");
     f.enrollment = { state: "consumed", workerHostId: MACHINE_ID };
     await expect(
-      page.getByText(
-        "release-box is ready. One thing left: sign in to Codex.",
-      ),
+      page.getByText("release-box is connected. It found Codex."),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByText("Codex needs you to sign in before it takes work."),
+    ).toBeVisible();
     await expect(button(page, "Sign in to Codex")).toBeVisible();
     await still(page, "link-ready");
   });
@@ -363,7 +392,6 @@ test.describe("approve a machine", () => {
     });
     await open(page, f);
     await find(page);
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
     f.found = request({
       state: "declined",
       decidedAt: new Date().toISOString(),
