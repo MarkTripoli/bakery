@@ -211,7 +211,7 @@ export function MachineAgents(
     );
 
   const listed = read === "ready" && rows.length > 0;
-  const checkedAt = listed && checked
+  const checkedAt = listed && !offline && checked
     ? say("machines.agents.checked", { time: formatTime(checked) })
     : null;
   const headerCheck = listed && canCheck ? checkButton : null;
@@ -283,7 +283,7 @@ export function MachineAgents(
           )
           : null}
         {body}
-        {checkNow.failed
+        {checkNow.failed && canCheck
           ? (
             <UI.InlineNotice tone="error">
               {say("machines.agents.checkFailed")}

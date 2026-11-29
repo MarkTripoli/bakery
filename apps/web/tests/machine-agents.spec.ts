@@ -226,7 +226,20 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         id: "00000000-0000-4000-8000-00000000e001",
         workerHostId: MACHINE_ID,
         verb: "refresh_inventory",
+        componentKey: null,
+        targetVersion: null,
+        targetDigest: null,
+        requestedBy: "00000000-0000-4000-8000-0000000000a2",
+        expectedInventoryRevision: 1,
+        expectedCredentialGeneration: 1,
+        capturedDesiredMode: "accepting",
         phase,
+        deadlineAt: inMinutes(5),
+        expiresAt: inMinutes(5),
+        result: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        version: 1,
       }, method === "POST" ? 201 : 200));
     }
     if (path.endsWith("/provider-bindings") && method === "POST") {
@@ -1202,19 +1215,30 @@ test.describe("the dialog while it starts", () => {
 
 test.describe("Check now", () => {
   test("asks the machine to look again and says so while it does", async ({ page }) => {
-    const w = world({ maintenance: ["pending", "running", "succeeded"] });
+    const w = world({ maintenance: ["queued", "applying", "succeeded"] });
     await open(page, w);
     const section = page.getByTestId("machine-agents");
     await expect(row(page, "claude")).toContainText("1.0.0");
-    w.reports = { "harness.claude": { actualVersion: "1.2.0" } };
     await section.getByRole("button", { name: "Check now" }).click();
     await expect(section.getByRole("button", { name: "Checking…" }))
       .toBeVisible();
+    await expect.poll(() => w.maintenance).toEqual(["succeeded"]);
+    await page.waitForTimeout(3_000);
+    await expect(section.getByRole("button", { name: "Checking…" }))
+      .toBeVisible();
+    await expect(row(page, "claude")).toContainText("1.0.0");
+    w.reports = {
+      "harness.claude": {
+        actualVersion: "1.2.0",
+        observedAt: "2026-01-01T00:05:00.000Z",
+      },
+    };
     await expect(row(page, "claude")).toContainText("1.2.0", {
       timeout: 15_000,
     });
     await expect(section.getByRole("button", { name: "Check now" }))
       .toBeVisible();
+    await expect(section).not.toContainText("Bakery could not check this.");
     expect(w.maintenanceCreates).toEqual([{ verb: "refresh_inventory" }]);
   });
 
@@ -1225,6 +1249,20 @@ test.describe("Check now", () => {
     await expect(section).toContainText(
       "Bakery could not check this. Try again in a moment.",
     );
+  });
+
+  test("offline says once when Bakery last checked and asks for no retry", async ({ page, context }) => {
+    await open(page, world({ maintenance: ["failed"] }));
+    const section = page.getByTestId("machine-agents");
+    await section.getByRole("button", { name: "Check now" }).click();
+    await expect(section).toContainText("Bakery could not check this.");
+    await expect(section).toContainText("Checked ");
+    await context.setOffline(true);
+    await expect(section).toContainText("As of ");
+    await expect(section).not.toContainText("Checked ");
+    await expect(section).not.toContainText("Bakery could not check this.");
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toHaveCount(0);
   });
 });
 

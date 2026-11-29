@@ -1,5 +1,5 @@
 import { checkAgentsNow } from "./machine-agent-check.ts";
-import { canTakeWork } from "./machine-agent-status.ts";
+import { canTakeWork, lastDetectedAt } from "./machine-agent-status.ts";
 import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -314,6 +314,10 @@ export function MachineDetailPage(
     : "ready";
   const [checking, setChecking] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
+  const readDetectedAt = async () => {
+    const read = await components.refetch();
+    return lastDetectedAt(agentRows([], [], read.data?.items ?? []));
+  };
   const checkNow = {
     running: checking,
     failed: checkFailed,
@@ -321,7 +325,11 @@ export function MachineDetailPage(
       if (!organizationId || checking) return;
       setChecking(true);
       setCheckFailed(false);
-      void checkAgentsNow(api, { organizationId, id: machineId }).then(
+      void checkAgentsNow(
+        api,
+        { organizationId, id: machineId },
+        readDetectedAt,
+      ).then(
         async (checked) => {
           await refreshMachine();
           setCheckFailed(!checked);
