@@ -535,3 +535,25 @@ Deno.test("a caller with no credentials is refused before bundle storage is chec
     assertEquals(response.status, 401, text);
     assert(!text.includes("plugin_bundle_storage_unavailable"), text);
   }));
+
+Deno.test("a caller with no credentials is refused before skill file storage is checked", () =>
+  withWorkerFixture(async (fixture) => {
+    const response = await fixture.app.fetch(
+      new Request(
+        `${fixture.config.publicBaseUrl}/v1/skill-versions/${crypto.randomUUID()}/files/SKILL.md`,
+        {
+          method: "GET",
+          headers: {
+            "X-Bakery-Worker-Protocol-Version": "1",
+            "X-Worker-Lease-Token": crypto.randomUUID(),
+            "X-Worker-Fence": "1",
+            "X-Worker-Session-Id": crypto.randomUUID(),
+            "X-Worker-Session-Generation": "1",
+          },
+        },
+      ),
+    );
+    const text = await response.text();
+    assertEquals(response.status, 400, text);
+    assert(text.includes("MALFORMED_REQUEST"), text);
+  }));
