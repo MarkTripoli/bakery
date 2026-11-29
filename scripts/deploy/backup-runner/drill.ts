@@ -516,7 +516,7 @@ async function checkReferences(
   return drafts === null ? null : fail(drafts);
 }
 
-type PluginBundleRow = {
+export type PluginBundleRow = {
   readonly package: string;
   readonly version: string;
   readonly organizationId: string;
@@ -588,8 +588,29 @@ async function readPluginBundles(
   return rows;
 }
 
+const BUNDLE_NAME_PART_LIMIT = 60;
+
+function boundedPart(value: string): string {
+  return value.length <= BUNDLE_NAME_PART_LIMIT
+    ? value
+    : `${value.slice(0, BUNDLE_NAME_PART_LIMIT - 1)}…`;
+}
+
 function bundleName(row: PluginBundleRow): string {
-  return `Plugin ${row.package} version ${row.version}`;
+  return `Plugin ${boundedPart(row.package)} version ${
+    boundedPart(row.version)
+  }`;
+}
+
+export function pluginBundleRemoteObject(row: PluginBundleRow): RemoteObject {
+  return {
+    shape: "blob",
+    objectKey: row.objectKey,
+    sha256: row.digest,
+    sizeBytes: null,
+    named: `The bundle of ${bundleName(row)}`,
+    fix: REMOTE_BUNDLE_FIX,
+  };
 }
 
 async function checkRemoteObjects(
@@ -635,14 +656,7 @@ async function checkRemoteObjects(
       named: `Stored file ${entry.sha256}`,
       fix: OBJECT_FIX,
     })),
-    ...bundles.map((row) => ({
-      shape: "blob" as const,
-      objectKey: row.objectKey,
-      sha256: row.digest,
-      sizeBytes: null,
-      named: `The bundle of ${bundleName(row)}`,
-      fix: REMOTE_BUNDLE_FIX,
-    })),
+    ...bundles.map(pluginBundleRemoteObject),
   ];
   const client = (context.options.openRemoteClient ?? openSkillStorageClient)(
     target,

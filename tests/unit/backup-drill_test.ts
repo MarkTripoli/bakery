@@ -3,14 +3,17 @@ import { join } from "node:path";
 import {
   ensureCoherent,
   imageOf,
+  pluginBundleRemoteObject,
   safeMemberName,
 } from "../../scripts/deploy/backup-runner/drill.ts";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
   DRILL_CHECKS,
   drillProblems,
 } from "../../apps/server/src/modules/backups/drill-rules.ts";
 import {
   REMOTE_READ_LIMIT,
+  remoteReadProblem,
   remoteReadSelection,
 } from "../../scripts/deploy/backup-runner/remote-objects.ts";
 import {
@@ -605,4 +608,33 @@ Deno.test("the cutoff time reaches psql as a variable on stdin, never inside the
     assert(call.includes(`-v at=${CUTOFF_AT}`), call);
     assert(call.includes("-f -"), call);
   });
+});
+
+Deno.test("a remote bundle problem with the longest plugin name and version still fits the drill report", () => {
+  const object = pluginBundleRemoteObject({
+    package: "p".repeat(200),
+    version: "1".repeat(200),
+    organizationId: crypto.randomUUID(),
+    objectKey: BUNDLE_KEY,
+    digest: BUNDLE_SHA256,
+  });
+  for (const result of ["missing", "mismatch", "unreadable"] as const) {
+    const detail = remoteReadProblem(object, result);
+    assert(detail !== null);
+    const parsed = contractSchemas.BackupDrillReport.safeParse({
+      drillId: crypto.randomUUID(),
+      backupName: "20261129T000000Z-x",
+      startedAt: new Date().toISOString(),
+      outcome: "failed",
+      failureCode: "references_missing",
+      detail,
+      cutoffAt: null,
+      rpoSeconds: null,
+      rtoSeconds: 1,
+      checksPassed: ["manifest"],
+      checksFailed: ["references"],
+    });
+    assert(parsed.success, `${result}: ${detail.length} characters`);
+    assert(detail.includes(`Plugin ${"p".repeat(59)}…`));
+  }
 });
