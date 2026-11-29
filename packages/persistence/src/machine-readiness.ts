@@ -257,6 +257,45 @@ async function cancelOpenAttempts(
   );
 }
 
+async function markPlacementSignedOut(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    workerHostId: string;
+    bindingId: string;
+    traceId: string;
+    now: Date;
+  },
+): Promise<void> {
+  const { organizationId, workerHostId, bindingId, traceId, now } = options;
+  await transaction.query(
+    `update bakery.worker_provider_bindings
+     set safe_problem = $3, last_checked_at = $4,
+         auth_generation = auth_generation + 1,
+         updated_at = current_timestamp, version = version + 1
+     where organization_id = $1 and id = $2`,
+    [
+      organizationId,
+      bindingId,
+      PLACEMENT_SIGNED_OUT_ON_REQUEST,
+      now.toISOString(),
+    ],
+  );
+  await appendDomainEvent(transaction, {
+    organizationId,
+    eventType: "worker.provider_binding_changed",
+    aggregateId: bindingId,
+    aggregateVersion: await bindingEventVersion(
+      transaction,
+      organizationId,
+      bindingId,
+    ),
+    workerHostId,
+    payload: { resourceId: bindingId, resourceVersion: 1 },
+    traceId,
+  });
+}
+
 async function refuseRetiredMachine(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -2452,6 +2491,7 @@ export function createMachineReadinessWorkflows(
         `select max(attempt.created_at) as requested_at
          from bakery.worker_provider_auth_attempts attempt
          where attempt.worker_provider_binding_id = $2
+           and attempt.state <> 'canceled'
            and attempt.created_at > coalesce((
              select max(audit.created_at) from bakery.audit_events audit
              where audit.organization_id = $1
@@ -2529,35 +2569,17 @@ export function createMachineReadinessWorkflows(
       if (!ownAccount && !mayManageMachines) refuseAccountNotYours();
       await refuseRetiredMachine(transaction, organizationId, workerHostId);
       await cancelOpenAttempts(transaction, bindingId);
-      if (binding.safe_problem === PLACEMENT_SIGNED_OUT_ON_REQUEST) {
-        return { response: { bindingId }, replayed: false };
+      const alreadySignedOut =
+        binding.safe_problem === PLACEMENT_SIGNED_OUT_ON_REQUEST;
+      if (!alreadySignedOut) {
+        await markPlacementSignedOut(transaction, {
+          organizationId,
+          workerHostId,
+          bindingId,
+          traceId: metadata.traceId,
+          now,
+        });
       }
-      await transaction.query(
-        `update bakery.worker_provider_bindings
-         set safe_problem = $3, last_checked_at = $4,
-             auth_generation = auth_generation + 1,
-             updated_at = current_timestamp, version = version + 1
-         where organization_id = $1 and id = $2`,
-        [
-          organizationId,
-          bindingId,
-          PLACEMENT_SIGNED_OUT_ON_REQUEST,
-          now.toISOString(),
-        ],
-      );
-      await appendDomainEvent(transaction, {
-        organizationId,
-        eventType: "worker.provider_binding_changed",
-        aggregateId: bindingId,
-        aggregateVersion: await bindingEventVersion(
-          transaction,
-          organizationId,
-          bindingId,
-        ),
-        workerHostId,
-        payload: { resourceId: bindingId, resourceVersion: 1 },
-        traceId: metadata.traceId,
-      });
       await appendAudit(transaction, {
         organizationId,
         principalId,
@@ -2570,11 +2592,11 @@ export function createMachineReadinessWorkflows(
           accountId: binding.model_provider_account_id,
           accountOwnerPrincipalId: binding.account_owner_principal_id,
           ownAccount,
+          alreadySignedOut,
         },
       });
       return { response: { bindingId }, replayed: false };
     },
-
     async chooseProviderBindingAccount({
       organizationId,
       principalId,

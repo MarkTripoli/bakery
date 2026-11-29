@@ -2127,3 +2127,92 @@ Deno.test("after a sign-out or account choice, only a report observed after a ne
       assertEquals(await act("checks"), null);
     })
   ));
+
+Deno.test("a repeat sign-out still undoes a sign-in request made before it", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1137-repeat-sign-out",
+        developer,
+      );
+      const act = async (verb: "checks" | "sign-outs") => {
+        const response = await placementRequest(
+          fixture,
+          placement.hostId,
+          placement.binding.id,
+          verb,
+          developer,
+        );
+        assertEquals(response.status, 200, await response.clone().text());
+        await response.body?.cancel();
+        return (await placementState(fixture, placement.binding.id))
+          ?.safeProblem;
+      };
+      await act("sign-outs");
+      await createAttempt(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        developer,
+      );
+      assertEquals(await act("sign-outs"), "signed_out_on_request");
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        new Date(Date.now() + 60_000).toISOString(),
+      );
+      assertEquals(await act("checks"), "signed_out_on_request");
+    })
+  ));
+
+Deno.test("a sign-in request the person cancels does not count as asked", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1137-canceled-request",
+        developer,
+      );
+      const act = async (verb: "checks" | "sign-outs") => {
+        const response = await placementRequest(
+          fixture,
+          placement.hostId,
+          placement.binding.id,
+          verb,
+          developer,
+        );
+        assertEquals(response.status, 200, await response.clone().text());
+        await response.body?.cancel();
+        return (await placementState(fixture, placement.binding.id))
+          ?.safeProblem;
+      };
+      await act("sign-outs");
+      const attempt = await createAttempt(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        developer,
+      );
+      const cancel = await adminRequest(
+        fixture,
+        `/v1/workers/${placement.hostId}/provider-bindings/${placement.binding.id}/auth-attempts/${attempt.authAttemptId}`,
+        {},
+        {
+          method: "PATCH",
+          idempotencyKey: crypto.randomUUID(),
+          scope: developer,
+        },
+      );
+      assertEquals(cancel.status, 200, await cancel.clone().text());
+      await cancel.body?.cancel();
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        new Date(Date.now() + 60_000).toISOString(),
+      );
+      assertEquals(await act("checks"), "signed_out_on_request");
+    })
+  ));
