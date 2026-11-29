@@ -1,10 +1,9 @@
 import { useState } from "react";
 import type { Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
-import type { CodingAgent } from "./machine-state.ts";
 import {
+  AGENT_WORKSPACE_SETTING,
   type EnrollmentInput,
-  harnessRepositorySetting,
   minutesLeft,
   saveSetupCodeCommand,
   startWorkerCommand,
@@ -75,10 +74,8 @@ function Copyable(
 }
 
 export function SetupInstructions(
-  { input, agent, code, expiresAt, now, serverUrl, translate }: {
+  { input, code, expiresAt, now, serverUrl, translate }: {
     input: EnrollmentInput;
-    /** The coding agent the machine runs, or null when none is known. */
-    agent: CodingAgent | null;
     code: string;
     expiresAt: string;
     now: number;
@@ -87,7 +84,7 @@ export function SetupInstructions(
   },
 ) {
   const startCommand = startWorkerCommand(input.os);
-  const settings = workerEnvironment({ serverUrl, input, agent });
+  const settings = workerEnvironment({ serverUrl, input });
   let n = 0;
   return (
     <>
@@ -128,16 +125,11 @@ export function SetupInstructions(
         label={translate("machines.wizard.install.settings.linux" as never)}
         translate={translate}
       />
-      {agent
-        ? (
-          <UI.Text variant="muted">
-            {translate("machines.wizard.install.change" as never, {
-              setting: harnessRepositorySetting(agent),
-              agent: translate(`machines.agent.${agent}` as never),
-            })}
-          </UI.Text>
-        )
-        : null}
+      <UI.Text variant="muted">
+        {translate("machines.wizard.install.workspace" as never, {
+          setting: AGENT_WORKSPACE_SETTING,
+        })}
+      </UI.Text>
       <Numbered
         n={++n}
         text={translate("machines.wizard.install.start.linux" as never)}

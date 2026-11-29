@@ -1,13 +1,20 @@
 import { join } from "node:path";
 import {
+  ACP_KNOWN_AGENTS,
+  type AcpKnownAgent,
+  agentComponentKey,
   type AgentDetectionTrigger,
+  type AgentFeatures,
   type AgentSignInState,
+  type AgentSource,
   agentVersionFrom,
-  CODING_AGENT_COMPONENT_KEYS,
   type CodingAgentKey,
   isCodingAgentKey,
+  type MachineAgentKey,
   UNREADABLE_AGENT_VERSION,
 } from "@bakery/contracts/coding-agents";
+import { type AcpHandshake, runAcpHandshake } from "./acp-handshake.ts";
+import { installedPath } from "./config.ts";
 import { jobHarnessOf } from "./harness-dispatch.ts";
 import {
   type HarnessChildEnvironment,
@@ -42,7 +49,7 @@ const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
 ]);
 
 export type AgentProbeTarget = Readonly<{
-  agentKey: CodingAgentKey;
+  agentKey: MachineAgentKey;
   executable: string;
   cwd: string;
   environment: HarnessChildEnvironment;
@@ -64,9 +71,17 @@ export type PlacementSignInTargets = (
   agentKey: CodingAgentKey,
 ) => readonly AgentProbeTarget[] | null;
 
+export type AcpAgentLocations = Readonly<{
+  home: string;
+  findProgram: (program: string) => string | undefined;
+}>;
+
 export type AgentDetectorOptions = {
   targets: readonly AgentProbeTarget[];
   placementTargets?: PlacementSignInTargets;
+  acpAgents?: readonly AcpKnownAgent[];
+  acpLocations?: AcpAgentLocations;
+  handshake?: AcpHandshake;
   run?: AgentProgramRunner;
   now?: () => Date;
   monotonicNow?: () => number;
@@ -74,7 +89,9 @@ export type AgentDetectorOptions = {
 };
 
 type DetectedAgent = Readonly<{
-  agentKey: CodingAgentKey;
+  agentKey: MachineAgentKey;
+  source: AgentSource;
+  features: AgentFeatures | null;
   version: string;
   signIn: AgentSignInState;
   trigger: AgentDetectionTrigger;
@@ -108,6 +125,10 @@ function agentEnvironment(
   return locations.piAgentDir === undefined
     ? { HOME: home }
     : { HOME: home, PI_CODING_AGENT_DIR: locations.piAgentDir };
+}
+
+export function programOnPath(program: string): string | undefined {
+  return installedPath(Deno.env.get("PATH"), program);
 }
 
 export function agentProbeTargets(
@@ -184,6 +205,9 @@ export class AgentDetector {
   readonly #now: () => Date;
   readonly #monotonicNow: () => number;
   readonly #random: () => number;
+  readonly #acpAgents: readonly AcpKnownAgent[];
+  readonly #acpLocations: AcpAgentLocations | undefined;
+  readonly #handshake: AcpHandshake;
   #detected: readonly DetectedAgent[] = [];
   #tail: Promise<void> = Promise.resolve();
   #firstRun: Promise<void> | null = null;
@@ -198,6 +222,9 @@ export class AgentDetector {
     this.#now = options.now ?? (() => new Date());
     this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
     this.#random = options.random ?? Math.random;
+    this.#acpAgents = options.acpAgents ?? ACP_KNOWN_AGENTS;
+    this.#acpLocations = options.acpLocations;
+    this.#handshake = options.handshake ?? runAcpHandshake;
   }
 
   detect(trigger: AgentDetectionTrigger): Promise<void> {
@@ -229,7 +256,7 @@ export class AgentDetector {
 
   inventoryComponents(): WorkerInventoryComponent[] {
     return this.#detected.map((agent) => ({
-      componentKey: CODING_AGENT_COMPONENT_KEYS[agent.agentKey],
+      componentKey: agentComponentKey(agent.agentKey),
       kind: "harness",
       actualVersion: agent.version,
       installOwner: "external",
@@ -240,16 +267,25 @@ export class AgentDetector {
       agentKey: agent.agentKey,
       signIn: agent.signIn,
       detectionTrigger: agent.trigger,
+      source: agent.source,
+      ...(agent.features === null ? {} : {
+        featureSteering: agent.features.steering,
+        featureToolGateway: agent.features.toolGateway,
+        featureUsage: agent.features.usage,
+      }),
     }));
   }
 
   async #detectAll(trigger: AgentDetectionTrigger): Promise<void> {
     const observedAt = this.#now().toISOString();
-    const found = await Promise.all(
-      this.#targets.map((target) =>
+    const found = await Promise.all([
+      ...this.#targets.map((target) =>
         this.#detectOne(target, trigger, observedAt).catch(() => null)
       ),
-    );
+      ...this.#acpAgents.map((agent) =>
+        this.#detectAcp(agent, trigger, observedAt).catch(() => null)
+      ),
+    ]);
     if (this.#stopped.signal.aborted) return;
     this.#detected = found.filter((agent): agent is DetectedAgent =>
       agent !== null
@@ -272,6 +308,8 @@ export class AgentDetector {
     if (version.kind === "missing") return null;
     return {
       agentKey: target.agentKey,
+      source: "builtin",
+      features: null,
       version: readVersion(version),
       signIn: await this.#signIn(target),
       trigger,
@@ -279,7 +317,47 @@ export class AgentDetector {
     };
   }
 
+  async #detectAcp(
+    agent: AcpKnownAgent,
+    trigger: AgentDetectionTrigger,
+    observedAt: string,
+  ): Promise<DetectedAgent | null> {
+    const locations = this.#acpLocations;
+    if (locations === undefined) return null;
+    const executable = locations.findProgram(agent.program);
+    if (executable === undefined) return null;
+    const target: AgentProbeTarget = {
+      agentKey: agent.agentKey,
+      executable,
+      cwd: locations.home,
+      environment: { HOME: locations.home },
+    };
+    const version = await this.#run(
+      target,
+      agent.versionArgs,
+      true,
+      this.#stopped.signal,
+    );
+    if (version.kind === "missing") return null;
+    const answered = await this.#handshake(
+      target,
+      agent.launchArgs,
+      this.#stopped.signal,
+    );
+    if (!answered) return null;
+    return {
+      agentKey: agent.agentKey,
+      source: "acp_known",
+      features: agent.features,
+      version: readVersion(version),
+      signIn: "unknown",
+      trigger,
+      observedAt,
+    };
+  }
+
   async #signIn(target: AgentProbeTarget): Promise<AgentSignInState> {
+    if (!isCodingAgentKey(target.agentKey)) return "unknown";
     const args = SIGN_IN_STATUS_ARGS[target.agentKey];
     if (args === null) return "unknown";
     const placements = this.#placementTargets(target.agentKey);

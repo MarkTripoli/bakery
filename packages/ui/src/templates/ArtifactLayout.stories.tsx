@@ -11,6 +11,7 @@ import {
   ArtifactDiscussionExample,
   artifactMarkdown,
 } from "../fixtures/artifact.tsx";
+import { markdownLabels } from "../fixtures/markdown.ts";
 const meta = {
   title: "Bakery/Templates/ArtifactLayout",
   parameters: { catalogId: "ui.artifactLayout", requiredCases: ["contract"] },
@@ -60,7 +61,11 @@ export const Contract: StoryObj = {
       >
         <ArtifactViewer
           label="Preview · Markdown"
-          content={{ kind: "markdown", text: artifactMarkdown }}
+          content={{
+            kind: "markdown",
+            text: artifactMarkdown,
+            labels: markdownLabels,
+          }}
         />
       </ArtifactLayout>
       <ArtifactLayout

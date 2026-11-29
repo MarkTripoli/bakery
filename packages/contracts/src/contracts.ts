@@ -1,4 +1,5 @@
 import { FAULTS, isFaultCode } from "./faults.ts";
+import { RunnableAgentKeySchema } from "./coding-agents.ts";
 import {
   CoordinatorTurnJobInputSchema,
   CoordinatorTurnJobOutputSchema,
@@ -535,8 +536,8 @@ const AgentAllowedCapabilitiesSchema = z.array(AgentCapabilitySchema).max(100)
   );
 
 export const AgentVersionCreateConfigSchema = z.object({
-  harness: z.enum(["pi", "claude_code", "codex", "mastra"]).describe(
-    "Execution harness selected for this agent version.",
+  harness: RunnableAgentKeySchema.describe(
+    "Execution harness selected for this agent version: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs.",
   ),
   billing: BillingConfigSchema.optional().describe(
     "Optional model billing policy for this agent version.",

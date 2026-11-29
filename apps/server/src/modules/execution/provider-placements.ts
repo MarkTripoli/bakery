@@ -9,7 +9,7 @@ import type { ExecutionRouteOptions } from "./shared.ts";
 import { workerTransaction } from "./shared.ts";
 
 export const WORKER_PLACEMENTS_MAX = 500;
-export const SIGNED_OUT_PROBLEM = "signed_out";
+export const SIGNED_OUT_PROBLEM = "signed_out_on_request";
 
 const AGENT_BY_COMPONENT: ReadonlyMap<string, CodingAgentKey> = new Map(
   Object.entries(CODING_AGENT_COMPONENT_KEYS).map(([agentKey, component]) => [
@@ -37,8 +37,12 @@ export async function listWorkerProviderPlacements(
       (await transaction.query<PlacementRow>(
         `select id, component_key as "componentKey",
                 auth_generation as "authGeneration", enabled,
-                coalesce(safe_problem = $4, false) as "signedOut"
-         from bakery.worker_provider_bindings
+                coalesce(safe_problem = $4, false) and not exists (
+                  select 1 from bakery.worker_provider_auth_attempts attempt
+                  where attempt.worker_provider_binding_id = binding.id
+                    and attempt.state in ('pending', 'challenge_issued')
+                ) as "signedOut"
+         from bakery.worker_provider_bindings binding
          where organization_id = $1 and worker_host_id = $2
            and component_key = any($3::text[])
          order by id asc

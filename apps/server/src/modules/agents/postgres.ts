@@ -263,7 +263,7 @@ export async function createAgentDefinition(
          id, organization_id, slug, name, description
        ) values ($1, $2, $3, $4, $5)
        returning ${DEFINITION_COLUMNS}`,
-      [id, organizationId, value.slug, value.name, value.description],
+      [id, organizationId, value.slug, value.name.trim(), value.description],
     )
   );
   const row = inserted.rows[0];
@@ -311,7 +311,7 @@ export async function updateAgentDefinition(
         agentId,
         expectedVersion,
         value.name !== undefined,
-        value.name ?? null,
+        value.name?.trim() ?? null,
         value.description !== undefined,
         value.description ?? null,
         value.enabled !== undefined,

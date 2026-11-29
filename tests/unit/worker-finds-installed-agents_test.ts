@@ -5,6 +5,7 @@ import {
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../../apps/worker/src/config.ts";
+import { denoCacheDirectory } from "../helpers/deno-cache-directory.ts";
 
 const WORKSPACE = "/var/lib/bakery-worker/workspace";
 
@@ -108,6 +109,49 @@ Deno.test("a file that cannot run is not an installed agent", () => {
   try {
     const config = readWorkerConfig(linkedWorker(bin));
     assertEquals(config.codingHarnesses, undefined);
+  } finally {
+    Deno.removeSync(bin, { recursive: true });
+  }
+});
+
+Deno.test("a worker reading its own process environment finds installed agents", async () => {
+  const bin = binDirectoryWith(["claude", "codex"]);
+  const script = join(bin, "read-own-environment.ts");
+  const module = new URL("../../apps/worker/src/config.ts", import.meta.url);
+  Deno.writeTextFileSync(
+    script,
+    `import { readWorkerConfig } from "${module.href}";
+console.log(JSON.stringify(
+  readWorkerConfig().codingHarnesses?.map((harness) => harness.name) ?? [],
+));
+`,
+  );
+  const environment = linkedWorker(bin);
+  environment.DENO_DIR = await denoCacheDirectory();
+  try {
+    const output = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "--no-prompt",
+        "--no-lock",
+        "--allow-env",
+        "--allow-read",
+        "--config",
+        new URL("../../deno.json", import.meta.url).pathname,
+        script,
+      ],
+      clearEnv: true,
+      env: environment,
+    }).output();
+    assertEquals(
+      output.code,
+      0,
+      new TextDecoder().decode(output.stderr),
+    );
+    assertEquals(JSON.parse(new TextDecoder().decode(output.stdout)), [
+      "claude",
+      "codex",
+    ]);
   } finally {
     Deno.removeSync(bin, { recursive: true });
   }

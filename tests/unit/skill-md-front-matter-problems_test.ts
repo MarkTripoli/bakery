@@ -174,3 +174,56 @@ Deno.test("a complete front matter has no problems, and the built-in skill passe
   );
   assertEquals(codes(builtIn), []);
 });
+
+Deno.test("a value that opens a list or group and never closes says so at the bracket", () => {
+  const list = found("---\nname: notes\ndescription: [Writes notes\n---\n");
+  assertEquals(list.length, 1);
+  assertEquals(list[0].line, 3);
+  assertEquals(
+    list[0].message,
+    'Column 14: The description starts with "[", so YAML reads it as a list, and the list never closes. If the description is text, put all of it in quotes.',
+  );
+  const [group] = found("---\nname: {notes\ndescription: b\n---\n");
+  assertEquals(group.line, 2);
+  assertEquals(
+    group.message,
+    'Column 7: The name starts with "{", so YAML reads it as a group of fields, and the group never closes. If the name is text, put all of it in quotes.',
+  );
+});
+
+Deno.test("a list or group that does close is never reported as unclosed", () => {
+  for (
+    const front of [
+      'tags: [\n  "one"\n  "two"\n]',
+      "tools: [\n  Read,\n  Write: x: y,\n]",
+      'meta: {\n  a: "1"\n  b: "2"\n}',
+    ]
+  ) {
+    const problems = found(`---\nname: a\ndescription: b\n${front}\n---\n`);
+    assertEquals(problems.length, 1, front);
+    assert(!problems[0].message.includes("never closes. If"), front);
+  }
+  const [later] = found("---\nname: a\ndescription: [Writes\ntags: [x]\n---\n");
+  assertEquals(later.line, 3);
+  assert(later.message.includes("the list never closes"), later.message);
+});
+
+Deno.test("a front matter over the size limit is refused before it is parsed", () => {
+  const keys = Array.from({ length: 24_000 }, (_, index) => `k${index}: v`);
+  const text = `---\nname: a\ndescription: b\n${keys.join("\n")}\n---\n`;
+  const [problem] = found(text);
+  assertEquals(problem.code, "front_matter_too_long");
+  assertEquals(problem.line, 2);
+  assert(
+    problem.message.endsWith(
+      "Use 16000 or fewer, and put longer text below the closing --- line.",
+    ),
+  );
+  assertThrows(() => parseSkillMdFrontMatter(text), SkillMdManifestInvalid);
+});
+
+Deno.test("a front matter at the size limit is still read", () => {
+  const head = "name: a\ndescription: ";
+  const description = "b".repeat(16_000 - head.length - 1);
+  assertEquals(found(`---\n${head}${description}\n---\n`), []);
+});

@@ -867,6 +867,90 @@ function detectedAgent(
   };
 }
 
+Deno.test("a known ACP agent is stored with its source and features and reads back with its supported range", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-known-agent",
+      capabilities: ["git"],
+    });
+    const gemini = {
+      ...detectedAgent(
+        "harness.acp:gemini",
+        "acp:gemini",
+        "0.62.0",
+        "unknown",
+        "schedule",
+      ),
+      source: "acp_known",
+      featureSteering: null,
+      featureToolGateway: false,
+      featureUsage: true,
+    };
+    const report = (components: unknown[]) =>
+      workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision: 1,
+          components,
+          checks: [],
+        },
+        {
+          headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+    const unlisted = await report([{
+      ...gemini,
+      componentKey: "harness.acp:not-listed",
+      agentKey: "acp:not-listed",
+    }]);
+    assertEquals(await problemCode(unlisted), "UNPROCESSABLE");
+    const accepted = await report([gemini]);
+    assertEquals(accepted.status, 200);
+    await accepted.body?.cancel();
+    const response = await adminRequest(
+      fixture,
+      `/v1/workers/${worker.registration.workerHostId}/components?limit=25`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(response.status, 200);
+    const page = contractSchemas["Page<WorkerComponent>"].parse(
+      await response.json(),
+    ) as unknown as { items: Record<string, unknown>[] };
+    const item = page.items.find((entry) =>
+      entry.componentKey === "harness.acp:gemini"
+    );
+    assertEquals(
+      [
+        item?.agentKey,
+        item?.source,
+        item?.support,
+        item?.supportedRange,
+        item?.signIn,
+        item?.featureSteering,
+        item?.featureToolGateway,
+        item?.featureUsage,
+        item?.paymentMethods,
+      ],
+      [
+        "acp:gemini",
+        "acp_known",
+        "supported",
+        ">=0.2.0",
+        "unknown",
+        null,
+        null,
+        null,
+        [],
+      ],
+    );
+  }));
+
 Deno.test("a detected coding agent reads back with its sign-in state and whether its version is supported", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
@@ -1038,4 +1122,409 @@ Deno.test("a detected coding agent reads back with its sign-in state and whether
       (await read())["harness.claude"]?.detectionTrigger,
       "schedule",
     );
+  }));
+
+Deno.test("detected agents get settings an Admin can turn off, reorder and make default", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-settings",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const agents = [
+      detectedAgent(
+        "harness.claude",
+        "claude_code",
+        "2.1.50",
+        "signed_in",
+        "start",
+      ),
+      detectedAgent("harness.codex", "codex", "0.50.0", "signed_out", "start"),
+    ];
+    const report = async (
+      expectedInventoryRevision: number,
+      components: unknown[],
+    ) => {
+      const response = await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision,
+          components,
+          checks: [],
+        },
+        {
+          headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      return (await response.json() as { inventoryRevision: number })
+        .inventoryRevision;
+    };
+    type Agent = {
+      agentKey: string;
+      status: string;
+      enabled: boolean;
+      position: number;
+      isDefault: boolean;
+      autoUpdate: boolean;
+      autoUpdateSetBy: string | null;
+      settingsVersion: number;
+    };
+    const list = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents?limit=25`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200);
+      return (contractSchemas["Page<WorkerAgent>"].parse(
+        await response.json(),
+      ) as unknown as { items: Agent[] }).items;
+    };
+    const order = async () =>
+      (await list()).map((agent) =>
+        `${agent.position}:${agent.agentKey}:${agent.enabled ? "on" : "off"}${
+          agent.isDefault ? ":default" : ""
+        }`
+      );
+    const patch = async (
+      agentKey: string,
+      body: Record<string, unknown>,
+      ifMatch?: string,
+    ) => {
+      const current = (await list()).find((agent) =>
+        agent.agentKey === agentKey
+      );
+      return await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents/${agentKey}`,
+        body,
+        {
+          method: "PATCH",
+          idempotencyKey: crypto.randomUUID(),
+          headers: {
+            "If-Match": ifMatch ?? `"${current?.settingsVersion ?? 0}"`,
+          },
+        },
+      );
+    };
+
+    const revision = await report(1, agents);
+    assertEquals(await order(), ["1:claude_code:on:default", "2:codex:on"]);
+    assertEquals(
+      (await list()).map((agent) => agent.status),
+      ["ready", "sign_in"],
+    );
+    await report(revision, [
+      ...agents,
+      detectedAgent("harness.pi", "pi", "0.31.0", "unknown", "schedule"),
+    ]);
+    assertEquals(await order(), [
+      "1:claude_code:on:default",
+      "2:codex:on",
+      "3:pi:on",
+    ]);
+
+    const made = await patch("codex", { isDefault: true });
+    assertEquals(made.status, 200, await made.clone().text());
+    contractSchemas.WorkerAgent.parse(await made.json());
+    assertEquals(await order(), [
+      "1:claude_code:on",
+      "2:codex:on:default",
+      "3:pi:on",
+    ]);
+
+    const moved = await patch("pi", { position: 1 });
+    assertEquals(moved.status, 200, await moved.clone().text());
+    const off = await patch("codex", { enabled: false });
+    assertEquals(off.status, 200, await off.clone().text());
+    assertEquals(await order(), [
+      "1:pi:on:default",
+      "2:claude_code:on",
+      "3:codex:off",
+    ]);
+
+    const disabledDefault = await patch("codex", { isDefault: true });
+    assertEquals(disabledDefault.status, 422);
+    assertEquals(await problemCode(disabledDefault), "UNPROCESSABLE");
+    const stale = await patch("pi", { enabled: false }, '"999"');
+    assertEquals(stale.status, 412);
+    assertEquals(await problemCode(stale), "PRECONDITION_FAILED");
+    const unknown = await patch("acp:missing", { enabled: false }, '"1"');
+    assertEquals(unknown.status, 404);
+
+    const autoUpdate = await patch("claude_code", { autoUpdate: true });
+    assertEquals(autoUpdate.status, 200, await autoUpdate.clone().text());
+    const claude = (await list()).find((agent) =>
+      agent.agentKey === "claude_code"
+    );
+    assertEquals(claude?.autoUpdate, true);
+    assertEquals(claude?.autoUpdateSetBy, fixture.principalId);
+    const audits = await fixture.pgDatabase.query<{ count: string }>(
+      `select count(*)::text as count from bakery.audit_events
+       where organization_id = $1 and operation = 'workerAgents.update'
+         and details->>'agentKey' = 'claude_code'
+         and details->>'autoUpdateChanged' = 'true'`,
+      [fixture.organizationId],
+    );
+    assertEquals(audits.rows[0]?.count, "1");
+
+    await patch("pi", { enabled: false });
+    await patch("claude_code", { enabled: false });
+    assertEquals(await order(), [
+      "1:pi:off",
+      "2:claude_code:off",
+      "3:codex:off",
+    ]);
+  }));
+
+async function reportAgents(
+  fixture: Parameters<typeof registeredWorker>[0],
+  worker: Awaited<ReturnType<typeof registeredWorker>>,
+  expectedInventoryRevision: number,
+  components: unknown[],
+): Promise<number> {
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/inventory",
+    {
+      reportId: crypto.randomUUID(),
+      hostGeneration: worker.registration.registrationGeneration,
+      expectedInventoryRevision,
+      components,
+      checks: [],
+    },
+    {
+      headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+  return (await response.json() as { inventoryRevision: number })
+    .inventoryRevision;
+}
+
+const threeAgents = [
+  detectedAgent(
+    "harness.claude",
+    "claude_code",
+    "2.1.50",
+    "signed_in",
+    "start",
+  ),
+  detectedAgent("harness.codex", "codex", "0.50.0", "signed_in", "start"),
+  detectedAgent("harness.pi", "pi", "0.31.0", "signed_in", "start"),
+];
+
+async function getJson(
+  fixture: Parameters<typeof adminRequest>[0],
+  path: string,
+) {
+  return await adminRequest(fixture, path, undefined, { method: "GET" });
+}
+
+Deno.test("the agent list pages one agent at a time and refuses a cursor it did not issue", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-paging",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportAgents(fixture, worker, 1, threeAgents);
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 4; page++) {
+      const response = await getJson(
+        fixture,
+        `/v1/workers/${hostId}/agents?limit=1${
+          cursor === null ? "" : `&cursor=${encodeURIComponent(cursor)}`
+        }`,
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      const body = contractSchemas["Page<WorkerAgent>"].parse(
+        await response.json(),
+      ) as { items: { agentKey: string }[]; nextCursor: string | null };
+      assertEquals(body.items.length, 1);
+      seen.push(body.items[0].agentKey);
+      cursor = body.nextCursor;
+      if (cursor === null) break;
+    }
+    assertEquals(seen, ["claude_code", "codex", "pi"]);
+    assertEquals(cursor, null);
+    const twoPage = await getJson(
+      fixture,
+      `/v1/workers/${hostId}/agents?limit=2`,
+    );
+    assertEquals(twoPage.status, 200, await twoPage.clone().text());
+    const garbage = await getJson(
+      fixture,
+      `/v1/workers/${hostId}/agents?cursor=garbage`,
+    );
+    assertEquals(garbage.status, 400);
+    assertEquals(await problemCode(garbage), "INVALID_CURSOR");
+  }));
+
+Deno.test("a page limit that is not a whole number from 1 to 100 is refused on every machine list", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-limit-parsing",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    for (const limit of ["abc", "1.5", "0", "-1", "101"]) {
+      const response = await getJson(
+        fixture,
+        `/v1/workers/${hostId}/agents?limit=${limit}`,
+      );
+      assertEquals(response.status, 400, `agents limit=${limit}`);
+      assertEquals(await problemCode(response), "MALFORMED_REQUEST");
+    }
+    for (
+      const path of [
+        "/v1/workers?limit=abc",
+        `/v1/workers/${hostId}/components?limit=abc`,
+        `/v1/workers/${hostId}/provider-bindings?limit=abc`,
+      ]
+    ) {
+      const response = await getJson(fixture, path);
+      assertEquals(response.status, 400, path);
+      assertEquals(await problemCode(response), "MALFORMED_REQUEST");
+    }
+  }));
+
+Deno.test("a default agent the latest report leaves out moves to the next agent that is on and detected", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-default-removed",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const revision = await reportAgents(fixture, worker, 1, threeAgents);
+    const codex = await getJson(fixture, `/v1/workers/${hostId}/agents`);
+    const codexVersion = (await codex.json() as {
+      items: { agentKey: string; settingsVersion: number }[];
+    }).items.find((agent) => agent.agentKey === "codex")?.settingsVersion;
+    const made = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/agents/codex`,
+      { isDefault: true },
+      {
+        method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
+        headers: { "If-Match": `"${codexVersion}"` },
+      },
+    );
+    assertEquals(made.status, 200, await made.clone().text());
+    await reportAgents(fixture, worker, revision, [
+      threeAgents[0],
+      threeAgents[2],
+    ]);
+    const listed = await getJson(fixture, `/v1/workers/${hostId}/agents`);
+    const items = (await listed.json() as {
+      items: { agentKey: string; isDefault: boolean; status: string }[];
+    }).items;
+    assertEquals(
+      items.map((agent) => [agent.agentKey, agent.isDefault, agent.status]),
+      [
+        ["claude_code", false, "ready"],
+        ["codex", false, "not_detected"],
+        ["pi", true, "ready"],
+      ],
+    );
+  }));
+
+Deno.test("changing an agent or a machine honours Idempotency-Key", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-idempotency",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportAgents(fixture, worker, 1, threeAgents);
+    const agentPath = `/v1/workers/${hostId}/agents/codex`;
+    const missing = await adminRequest(fixture, agentPath, { enabled: false }, {
+      method: "PATCH",
+      headers: { "If-Match": '"1"' },
+    });
+    assertEquals(await problemCode(missing), "PRECONDITION_REQUIRED");
+    const key = crypto.randomUUID();
+    const send = (body: Record<string, unknown>) =>
+      adminRequest(fixture, agentPath, body, {
+        method: "PATCH",
+        idempotencyKey: key,
+        headers: { "If-Match": '"1"' },
+      });
+    const first = await send({ enabled: false });
+    assertEquals(first.status, 200, await first.clone().text());
+    const firstBody = await first.json();
+    const replay = await send({ enabled: false });
+    assertEquals(replay.status, 200, await replay.clone().text());
+    assertEquals(replay.headers.get("Idempotent-Replayed"), "true");
+    assertEquals(await replay.json(), firstBody);
+    const mismatch = await send({ enabled: true });
+    assertEquals(await problemCode(mismatch), "IDEMPOTENCY_PAYLOAD_MISMATCH");
+
+    const workerPath = `/v1/workers/${hostId}`;
+    const workerMissing = await adminRequest(
+      fixture,
+      workerPath,
+      { slots: 2 },
+      {
+        method: "PATCH",
+      },
+    );
+    assertEquals(await problemCode(workerMissing), "PRECONDITION_REQUIRED");
+    const workerKey = crypto.randomUUID();
+    const sendWorker = (body: Record<string, unknown>) =>
+      adminRequest(fixture, workerPath, body, {
+        method: "PATCH",
+        idempotencyKey: workerKey,
+      });
+    const updated = await sendWorker({ slots: 2 });
+    assertEquals(updated.status, 200, await updated.clone().text());
+    const updatedBody = await updated.json();
+    const workerReplay = await sendWorker({ slots: 2 });
+    assertEquals(workerReplay.status, 200);
+    assertEquals(workerReplay.headers.get("Idempotent-Replayed"), "true");
+    assertEquals(await workerReplay.json(), updatedBody);
+    const workerMismatch = await sendWorker({ slots: 3 });
+    assertEquals(
+      await problemCode(workerMismatch),
+      "IDEMPOTENCY_PAYLOAD_MISMATCH",
+    );
+  }));
+
+Deno.test("repeating a report whose ACP feature flags differ from the catalog is no inventory change", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-repeat-report",
+      capabilities: ["git"],
+    });
+    const gemini = {
+      ...detectedAgent(
+        "harness.acp:gemini",
+        "acp:gemini",
+        "0.62.0",
+        "unknown",
+        "start",
+      ),
+      source: "acp_known",
+      featureSteering: null,
+      featureToolGateway: null,
+      featureUsage: true,
+    };
+    const revisions: number[] = [];
+    let revision = 1;
+    for (let report = 0; report < 3; report++) {
+      revision = await reportAgents(fixture, worker, revision, [gemini]);
+      revisions.push(revision);
+    }
+    assertEquals(revisions, [2, 2, 2]);
   }));

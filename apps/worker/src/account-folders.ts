@@ -41,6 +41,8 @@ const FOLDER_VARIABLE: Readonly<Record<CodingAgentKey, string>> = Object
     pi: "PI_CODING_AGENT_DIR",
   });
 
+type CodingAgentTarget = AgentProbeTarget & { agentKey: CodingAgentKey };
+
 export type AccountFolderFs = Readonly<{
   ensurePrivateDir(path: string): Promise<void>;
   childDirs(path: string): Promise<string[]>;
@@ -90,7 +92,7 @@ export function isPlacementId(value: string): boolean {
 
 export class AccountFolders {
   readonly #root: string;
-  readonly #agents: ReadonlyMap<CodingAgentKey, AgentProbeTarget>;
+  readonly #agents: ReadonlyMap<CodingAgentKey, CodingAgentTarget>;
   readonly #fs: AccountFolderFs;
   readonly #run: AgentProgramRunner;
   readonly #placements:
@@ -101,7 +103,11 @@ export class AccountFolders {
   constructor(options: AccountFoldersOptions) {
     this.#root = resolve(options.stateDir, "accounts");
     this.#agents = new Map(
-      options.agents.map((agent) => [agent.agentKey, agent]),
+      options.agents.flatMap((agent) =>
+        isCodingAgentKey(agent.agentKey)
+          ? [[agent.agentKey, { ...agent, agentKey: agent.agentKey }] as const]
+          : []
+      ),
     );
     this.#fs = options.fs ?? nodeAccountFolderFs;
     this.#run = options.run ?? runAgentProgram;
@@ -171,7 +177,7 @@ export class AccountFolders {
     ) => this.#targetIn(agent, this.folderOf(agentKey, placement.id)));
   }
 
-  #targetIn(agent: AgentProbeTarget, folder: string): AgentProbeTarget {
+  #targetIn(agent: CodingAgentTarget, folder: string): AgentProbeTarget {
     const environment: HarnessChildEnvironment = {
       HOME: agent.environment.HOME,
       [FOLDER_VARIABLE[agent.agentKey]]: folder,

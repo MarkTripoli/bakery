@@ -15,6 +15,8 @@ import {
   type SentryConfig,
 } from "@bakery/config/sentry";
 
+export const AGENTS_CHANGED_EXIT_CODE = 75;
+
 export type CodingHarnessConfig = {
   /** Stable adapter identifier selected by the enabled environment prefix. */
   name: string;
@@ -59,6 +61,7 @@ const WORKER_ENVIRONMENTS: Record<WorkerConfig["environment"], true> = {
 
 export type WorkerConfig = {
   sentry?: SentryConfig;
+  agentInstallation?: AgentInstallation;
   environment: "development" | "test" | "production";
   serverUrl: string;
   version: string;
@@ -222,23 +225,62 @@ function isRunnableFile(path: string): boolean {
   }
 }
 
-function installedPath(
+function programCandidates(
+  searchPath: string | undefined,
+  program: string,
+): string[] {
+  return (searchPath ?? "").split(":")
+    .filter((directory) =>
+      directory.startsWith("/") && !directory.includes(",")
+    )
+    .map((directory) => join(directory, program));
+}
+
+export function installedPath(
   searchPath: string | undefined,
   program: string,
 ): string | undefined {
-  return (searchPath ?? "").split(":")
-    .filter((directory) => directory.startsWith("/"))
-    .map((directory) => join(directory, program))
-    .find(isRunnableFile);
+  return programCandidates(searchPath, program).find(isRunnableFile);
+}
+
+function autodetectableAgents(env: Record<string, string | undefined>) {
+  if (!env.BAKERY_WORKER_AGENT_WORKSPACE?.trim()) return [];
+  return INSTALLABLE_AGENTS.filter((agent) =>
+    env[`BAKERY_${agent.prefix}_HARNESS`] === undefined
+  );
 }
 
 function installedAgents(env: Record<string, string | undefined>) {
-  if (!env.BAKERY_WORKER_AGENT_WORKSPACE?.trim()) return [];
-  return INSTALLABLE_AGENTS.flatMap((agent) => {
-    if (env[`BAKERY_${agent.prefix}_HARNESS`] !== undefined) return [];
-    const path = installedPath(env.PATH, agent.program);
-    return path === undefined ? [] : [{ ...agent, path }];
-  });
+  return autodetectableAgents(env).filter((agent) =>
+    installedPath(env.PATH, agent.program) !== undefined
+  );
+}
+
+export type AgentInstallation = Readonly<{
+  searchPath: string | undefined;
+  programs: readonly string[];
+  found: string;
+}>;
+
+export function installationOf(
+  searchPath: string | undefined,
+  programs: readonly string[],
+): string {
+  return programs
+    .map((program) => installedPath(searchPath, program) ?? "")
+    .join("\n");
+}
+
+function agentInstallation(
+  env: Record<string, string | undefined>,
+): AgentInstallation | undefined {
+  const programs = autodetectableAgents(env).map((agent) => agent.program);
+  if (programs.length === 0) return undefined;
+  return {
+    searchPath: env.PATH,
+    programs,
+    found: installationOf(env.PATH, programs),
+  };
 }
 
 function withInstalledAgents(
@@ -255,7 +297,9 @@ function withInstalledAgents(
     ],
     [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`, agent.program],
   ]);
-  return { ...Object.fromEntries(detected), ...env };
+  const merged = { ...env };
+  for (const [name, value] of detected) merged[name] ??= value;
+  return merged;
 }
 
 function readCodingHarness(
@@ -733,7 +777,9 @@ export function readWorkerLaunchPermissions(
     }),
     stateDir,
     ...harnessRepositories,
-    ...installedAgents(env).map((agent) => agent.path),
+    ...autodetectableAgents(env).flatMap((agent) =>
+      programCandidates(env.PATH, agent.program)
+    ),
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),
     ...(codexAuthSource ? [codexAuthSource] : []),
@@ -939,8 +985,10 @@ export function readWorkerConfig(
     )
     : undefined;
   const maintenanceRelease = readMaintenanceRelease(env);
+  const installation = agentInstallation(env);
   return {
     ...(maintenanceRelease ? { maintenanceRelease } : {}),
+    ...(installation ? { agentInstallation: installation } : {}),
     sentry: readSentryConfig(env, "worker", environment),
     environment,
     serverUrl,

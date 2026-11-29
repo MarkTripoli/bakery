@@ -38,14 +38,18 @@ import {
   listWorkerMaintenance,
 } from "./maintenance.ts";
 import { reportMaintenance } from "./maintenance-delivery.ts";
+import { listWorkerAgents, updateWorkerAgent } from "./worker-agents.ts";
 import {
   cancelProviderAuthAttempt,
+  checkProviderBinding,
+  chooseProviderBindingAccount,
   createProviderAuthAttempt,
   createProviderBinding,
   getProviderAuthAttempt,
   listModelProviderAccounts,
   listProviderBindings,
   reportProviderAuth,
+  signOutProviderBinding,
   updateProviderBinding,
 } from "./provider-bindings.ts";
 import {
@@ -411,6 +415,14 @@ export function createExecutionRoutes(
     routeHandler(options, (context) => listWorkerComponents(context, options)),
   );
   app.get(
+    "/v1/workers/:id/agents",
+    routeHandler(options, (context) => listWorkerAgents(context, options)),
+  );
+  app.patch(
+    "/v1/workers/:id/agents/:agentKey",
+    routeHandler(options, (context) => updateWorkerAgent(context, options)),
+  );
+  app.get(
     "/v1/model-provider-accounts",
     routeHandler(
       options,
@@ -428,6 +440,24 @@ export function createExecutionRoutes(
   app.patch(
     "/v1/workers/:id/provider-bindings/:bindingId",
     routeHandler(options, (context) => updateProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/checks",
+    routeHandler(options, (context) => checkProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/sign-outs",
+    routeHandler(
+      options,
+      (context) => signOutProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/account-choices",
+    routeHandler(
+      options,
+      (context) => chooseProviderBindingAccount(context, options),
+    ),
   );
   app.post(
     "/v1/workers/:id/provider-bindings/:bindingId/auth-attempts",

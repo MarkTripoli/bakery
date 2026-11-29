@@ -1,10 +1,13 @@
 import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import {
+  acpKnownAgent,
   AGENT_DETECTION_TRIGGERS,
   AGENT_SIGN_IN_STATES,
+  agentComponentKey,
+  type AgentSource,
+  agentSourceOf,
   agentVersionSupport,
-  CODING_AGENT_COMPONENT_KEYS,
-  isCodingAgentKey,
+  isMachineAgentKey,
   supportedAgentRange,
 } from "@bakery/contracts/coding-agents";
 import { ACCOUNT_NOT_YOURS, StandardError } from "@bakery/contracts/http";
@@ -21,6 +24,11 @@ import {
   WORKER_STALE_AFTER_SECONDS,
 } from "./constants.ts";
 import type { RequestMetadata } from "./types.ts";
+import { recordDetectedAgentSettings } from "./worker-agent-settings.ts";
+export {
+  type AgentSettingChange,
+  updateWorkerAgentSetting,
+} from "./worker-agent-settings.ts";
 
 /** Check IDs that gate every capability of a machine when they fail. */
 export const GLOBAL_CHECK_IDS = Object.freeze(
@@ -182,6 +190,132 @@ async function supersedeAnotherPersonsAttempt(
   });
 }
 
+const PLACEMENT_SIGNED_OUT = "signed_out";
+const PLACEMENT_SIGNED_OUT_ON_REQUEST = "signed_out_on_request";
+
+const PLACEMENT_NOT_SIGNED_IN = "not_signed_in";
+
+function problemAfterCheck(
+  problem: string | null,
+  observed: string,
+  signedInSinceRequest: boolean,
+): string | null {
+  if (
+    problem === PLACEMENT_NOT_SIGNED_IN ||
+    problem === PLACEMENT_SIGNED_OUT_ON_REQUEST
+  ) {
+    return observed === "signed_in" && signedInSinceRequest ? null : problem;
+  }
+  if (observed === "signed_out") return PLACEMENT_SIGNED_OUT;
+  if (observed === "signed_in") return null;
+  return problem;
+}
+
+type LockedPlacement = {
+  component_key: string;
+  provider: string;
+  model_provider_account_id: string | null;
+  account_owner_principal_id: string | null;
+  safe_problem: string | null;
+  last_checked_at: Date | string | null;
+};
+
+async function lockOwnPlacement(
+  transaction: PgTransactionClient,
+  options: { organizationId: string; workerHostId: string; bindingId: string },
+): Promise<LockedPlacement> {
+  const rows = await transaction.query<LockedPlacement>(
+    `select binding.component_key, binding.provider,
+            binding.model_provider_account_id,
+            account.owner_principal_id as account_owner_principal_id,
+            binding.safe_problem, binding.last_checked_at
+     from bakery.worker_provider_bindings as binding
+     left join bakery.model_provider_accounts as account
+       on account.organization_id = binding.organization_id
+      and account.id = binding.model_provider_account_id
+     where binding.organization_id = $1 and binding.worker_host_id = $2
+       and binding.id = $3
+     for update of binding`,
+    [options.organizationId, options.workerHostId, options.bindingId],
+  );
+  const binding = rows.rows[0];
+  if (!binding) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return binding;
+}
+
+async function cancelOpenAttempts(
+  transaction: PgTransactionClient,
+  bindingId: string,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'canceled', updated_at = current_timestamp,
+         version = version + 1
+     where worker_provider_binding_id = $1
+       and state in ('pending', 'challenge_issued')`,
+    [bindingId],
+  );
+}
+
+async function markPlacementSignedOut(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    workerHostId: string;
+    bindingId: string;
+    traceId: string;
+    now: Date;
+  },
+): Promise<void> {
+  const { organizationId, workerHostId, bindingId, traceId, now } = options;
+  await transaction.query(
+    `update bakery.worker_provider_bindings
+     set safe_problem = $3, last_checked_at = $4,
+         auth_generation = auth_generation + 1,
+         updated_at = current_timestamp, version = version + 1
+     where organization_id = $1 and id = $2`,
+    [
+      organizationId,
+      bindingId,
+      PLACEMENT_SIGNED_OUT_ON_REQUEST,
+      now.toISOString(),
+    ],
+  );
+  await appendDomainEvent(transaction, {
+    organizationId,
+    eventType: "worker.provider_binding_changed",
+    aggregateId: bindingId,
+    aggregateVersion: await bindingEventVersion(
+      transaction,
+      organizationId,
+      bindingId,
+    ),
+    workerHostId,
+    payload: { resourceId: bindingId, resourceVersion: 1 },
+    traceId,
+  });
+}
+
+async function refuseRetiredMachine(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workerHostId: string,
+): Promise<void> {
+  const hosts = await transaction.query<{
+    status: string;
+    archived_at: Date | null;
+  }>(
+    `select status, archived_at from bakery.worker_hosts
+     where organization_id = $1 and id = $2`,
+    [organizationId, workerHostId],
+  );
+  const host = hosts.rows[0];
+  if (!host) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  if (host.status === "revoked" || host.archived_at !== null) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+}
+
 function refuseAccountNotYours(): never {
   throw new StandardError({
     code: "AUTH_FORBIDDEN",
@@ -257,6 +391,10 @@ export type InventoryComponentInput = {
   agentKey?: string | null;
   signIn?: string | null;
   detectionTrigger?: string | null;
+  source?: string | null;
+  featureSteering?: boolean | null;
+  featureToolGateway?: boolean | null;
+  featureUsage?: boolean | null;
 };
 
 type AgentDetectionColumns = {
@@ -265,6 +403,10 @@ type AgentDetectionColumns = {
   support: string | null;
   supportedRange: string | null;
   detectionTrigger: string | null;
+  source: AgentSource | null;
+  featureSteering: boolean | null;
+  featureToolGateway: boolean | null;
+  featureUsage: boolean | null;
 };
 
 const NOT_A_DETECTED_AGENT: AgentDetectionColumns = Object.freeze({
@@ -273,23 +415,54 @@ const NOT_A_DETECTED_AGENT: AgentDetectionColumns = Object.freeze({
   support: null,
   supportedRange: null,
   detectionTrigger: null,
+  source: null,
+  featureSteering: null,
+  featureToolGateway: null,
+  featureUsage: null,
 });
 
-function agentDetectionColumns(
+function reportedAgentDetails(component: InventoryComponentInput): boolean {
+  return (component.source ?? null) !== null ||
+    (component.featureSteering ?? null) !== null ||
+    (component.featureToolGateway ?? null) !== null ||
+    (component.featureUsage ?? null) !== null;
+}
+
+function agentSource(
+  agentKey: string,
+  reported: string | null,
+): AgentSource | null {
+  if (!isMachineAgentKey(agentKey)) return null;
+  const expected = agentSourceOf(agentKey);
+  if (expected === "acp_registry") return null;
+  if (expected === "builtin") {
+    return reported === null || reported === "builtin" ? "builtin" : null;
+  }
+  return reported === expected && acpKnownAgent(agentKey) !== undefined
+    ? expected
+    : null;
+}
+
+export function agentDetectionColumns(
   component: InventoryComponentInput,
 ): AgentDetectionColumns {
   const agentKey = component.agentKey ?? null;
   const signIn = component.signIn ?? null;
   const detectionTrigger = component.detectionTrigger ?? null;
   if (agentKey === null) {
-    if (signIn !== null || detectionTrigger !== null) {
+    if (
+      signIn !== null || detectionTrigger !== null ||
+      reportedAgentDetails(component)
+    ) {
       throw new StandardError({ code: "UNPROCESSABLE" });
     }
     return NOT_A_DETECTED_AGENT;
   }
+  const source = agentSource(agentKey, component.source ?? null);
   if (
-    !isCodingAgentKey(agentKey) || component.kind !== "harness" ||
-    component.componentKey !== CODING_AGENT_COMPONENT_KEYS[agentKey] ||
+    !isMachineAgentKey(agentKey) || source === null ||
+    component.kind !== "harness" ||
+    component.componentKey !== agentComponentKey(agentKey) ||
     signIn === null || detectionTrigger === null
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
@@ -302,6 +475,24 @@ function agentDetectionColumns(
     support: agentVersionSupport(agentKey, component.actualVersion),
     supportedRange: supportedAgentRange(agentKey),
     detectionTrigger,
+    source,
+    ...agentFeatures(agentKey, component),
+  };
+}
+
+function agentFeatures(agentKey: string, component: InventoryComponentInput) {
+  const known = acpKnownAgent(agentKey)?.features;
+  if (known) {
+    return {
+      featureSteering: known.steering,
+      featureToolGateway: known.toolGateway,
+      featureUsage: known.usage,
+    };
+  }
+  return {
+    featureSteering: component.featureSteering ?? null,
+    featureToolGateway: component.featureToolGateway ?? null,
+    featureUsage: component.featureUsage ?? null,
   };
 }
 
@@ -715,7 +906,6 @@ export type MachineReadinessWorkflows = {
     input: {
       enabled?: boolean;
       billingRoute?: string;
-      modelProviderAccountId?: string | null;
     };
     metadata: RequestMetadata;
     now: Date;
@@ -725,6 +915,32 @@ export type MachineReadinessWorkflows = {
     principalId: string;
     workerHostId: string;
     bindingId: string;
+    metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  checkProviderBinding(options: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    bindingId: string;
+    metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  signOutProviderBinding(options: {
+    organizationId: string;
+    principalId: string;
+    mayManageMachines: boolean;
+    workerHostId: string;
+    bindingId: string;
+    metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  chooseProviderBindingAccount(options: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    bindingId: string;
+    modelProviderAccountId: string;
     metadata: RequestMetadata;
     now: Date;
   }): Promise<MutationWorkflowResult>;
@@ -798,6 +1014,10 @@ function componentFingerprint(
     maintenanceSupport: unknown;
     agentKey?: string | null;
     signIn?: string | null;
+    source?: string | null;
+    featureSteering?: boolean | null;
+    featureToolGateway?: boolean | null;
+    featureUsage?: boolean | null;
   }[],
 ): string {
   return canonicalJson(
@@ -809,6 +1029,10 @@ function componentFingerprint(
       support: component.maintenanceSupport ?? {},
       agent: component.agentKey ?? null,
       signIn: component.signIn ?? null,
+      source: component.source ?? null,
+      steering: component.featureSteering ?? null,
+      toolGateway: component.featureToolGateway ?? null,
+      usage: component.featureUsage ?? null,
     })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   );
 }
@@ -1581,9 +1805,14 @@ export function createMachineReadinessWorkflows(
         maintenance_support: unknown;
         agent_key: string | null;
         sign_in_state: string | null;
+        source: string | null;
+        feature_steering: boolean | null;
+        feature_tool_gateway: boolean | null;
+        feature_usage: boolean | null;
       }>(
         `select component_key, actual_version, actual_digest, install_owner,
-                maintenance_support, agent_key, sign_in_state
+                maintenance_support, agent_key, sign_in_state, source,
+                feature_steering, feature_tool_gateway, feature_usage
          from bakery.worker_components
          where worker_host_id = $1`,
         [hostRow.id],
@@ -1597,7 +1826,27 @@ export function createMachineReadinessWorkflows(
           maintenanceSupport: row.maintenance_support,
           agentKey: row.agent_key,
           signIn: row.sign_in_state,
-        }))) !== componentFingerprint(input.components);
+          source: row.source,
+          featureSteering: row.feature_steering,
+          featureToolGateway: row.feature_tool_gateway,
+          featureUsage: row.feature_usage,
+        }))) !== componentFingerprint(
+          input.components.map((component) => {
+            const {
+              source,
+              featureSteering,
+              featureToolGateway,
+              featureUsage,
+            } = agentDetectionColumns(component);
+            return {
+              ...component,
+              source,
+              featureSteering,
+              featureToolGateway,
+              featureUsage,
+            };
+          }),
+        );
 
       await transaction.query(
         `delete from bakery.worker_components where worker_host_id = $1`,
@@ -1613,9 +1862,10 @@ export function createMachineReadinessWorkflows(
              actual_version, actual_digest, install_owner, adapter_version,
              available_version, channel, observed_at, capabilities,
              maintenance_support, agent_key, sign_in_state, support,
-             supported_range, detection_trigger
+             supported_range, detection_trigger, source, feature_steering,
+             feature_tool_gateway, feature_usage
            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-             $13::jsonb, $14, $15, $16, $17, $18)`,
+             $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
           [
             hostRow.organizationId,
             hostRow.id,
@@ -1635,9 +1885,21 @@ export function createMachineReadinessWorkflows(
             agent.support,
             agent.supportedRange,
             agent.detectionTrigger,
+            agent.source,
+            agent.featureSteering,
+            agent.featureToolGateway,
+            agent.featureUsage,
           ],
         );
       }
+      await recordDetectedAgentSettings(transaction, {
+        organizationId: hostRow.organizationId,
+        workerHostId: hostRow.id,
+        agentKeys: input.components.flatMap((component) => {
+          const agentKey = agentDetectionColumns(component).agentKey;
+          return agentKey === null ? [] : [agentKey];
+        }),
+      });
       for (const check of input.checks) {
         assertVocabulary(check.status, CHECK_STATUSES);
         await transaction.query(
@@ -1900,31 +2162,6 @@ export function createMachineReadinessWorkflows(
       if (!binding) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       if (binding.version !== expectedVersion) {
         throw new StandardError({ code: "PRECONDITION_FAILED" });
-      }
-      if (input.modelProviderAccountId !== undefined) {
-        if (input.modelProviderAccountId !== null) {
-          const account = await transaction.query<{
-            owner_principal_id: string | null;
-          }>(
-            `select owner_principal_id from bakery.model_provider_accounts
-             where organization_id = $1 and id = $2`,
-            [organizationId, input.modelProviderAccountId],
-          );
-          const target = account.rows[0];
-          if (!target) {
-            throw new StandardError({ code: "UNPROCESSABLE" });
-          }
-          if (target.owner_principal_id !== principalId) {
-            refuseAccountNotYours();
-          }
-        }
-        await transaction.query(
-          `update bakery.worker_provider_bindings
-           set model_provider_account_id = $3, updated_at = current_timestamp,
-               version = version + 1
-           where organization_id = $1 and id = $2`,
-          [organizationId, bindingId, input.modelProviderAccountId],
-        );
       }
       // An unchanged route is no change (#68): no version bump, so a full-body
       // save does not make another editor's If-Match stale.
@@ -2220,6 +2457,249 @@ export function createMachineReadinessWorkflows(
       };
     },
 
+    async checkProviderBinding({
+      organizationId,
+      principalId,
+      workerHostId,
+      bindingId,
+      metadata,
+      now,
+    }) {
+      const binding = await lockOwnPlacement(transaction, {
+        organizationId,
+        workerHostId,
+        bindingId,
+      });
+      if (binding.model_provider_account_id === null) {
+        throw new StandardError({ code: "UNPROCESSABLE" });
+      }
+      if (binding.account_owner_principal_id !== principalId) {
+        refuseAccountNotYours();
+      }
+      await refuseRetiredMachine(transaction, organizationId, workerHostId);
+      const probes = await transaction.query<{
+        sign_in_state: string | null;
+        observed_at: Date | string;
+      }>(
+        `select sign_in_state, observed_at from bakery.worker_components
+         where worker_host_id = $1 and component_key = $2`,
+        [workerHostId, binding.component_key],
+      );
+      const probe = probes.rows[0];
+      const observed = probe?.sign_in_state ?? "unknown";
+      const requested = await transaction.query<{ requested_at: Date | null }>(
+        `select max(attempt.created_at) as requested_at
+         from bakery.worker_provider_auth_attempts attempt
+         where attempt.worker_provider_binding_id = $2
+           and attempt.state <> 'canceled'
+           and attempt.created_at > coalesce((
+             select max(audit.created_at) from bakery.audit_events audit
+             where audit.organization_id = $1
+               and audit.resource_id::text = $2::text
+               and audit.operation in (
+                 'workerProviderBindings.signOut',
+                 'workerProviderBindings.chooseAccount'
+               )
+           ), '-infinity'::timestamptz)`,
+        [organizationId, bindingId],
+      );
+      const requestedAt = requested.rows[0]?.requested_at ?? null;
+      const signedInSinceRequest = probe !== undefined &&
+        requestedAt !== null &&
+        new Date(probe.observed_at).getTime() >
+          new Date(requestedAt).getTime();
+      const nextProblem = problemAfterCheck(
+        binding.safe_problem,
+        observed,
+        signedInSinceRequest,
+      );
+      if (observed !== "unknown") {
+        await transaction.query(
+          `update bakery.worker_provider_bindings
+           set safe_problem = $3, last_checked_at = $4,
+               updated_at = current_timestamp, version = version + 1
+           where organization_id = $1 and id = $2`,
+          [organizationId, bindingId, nextProblem, now.toISOString()],
+        );
+        await appendDomainEvent(transaction, {
+          organizationId,
+          eventType: "worker.provider_binding_changed",
+          aggregateId: bindingId,
+          aggregateVersion: await bindingEventVersion(
+            transaction,
+            organizationId,
+            bindingId,
+          ),
+          workerHostId,
+          payload: { resourceId: bindingId, resourceVersion: 1 },
+          traceId: metadata.traceId,
+        });
+      }
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: "workerProviderBindings.check",
+        resourceType: "worker_provider_binding",
+        resourceId: bindingId,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+        details: { observed },
+      });
+      return { response: { bindingId }, replayed: false };
+    },
+
+    async signOutProviderBinding({
+      organizationId,
+      principalId,
+      mayManageMachines,
+      workerHostId,
+      bindingId,
+      metadata,
+      now,
+    }) {
+      const binding = await lockOwnPlacement(transaction, {
+        organizationId,
+        workerHostId,
+        bindingId,
+      });
+      if (binding.model_provider_account_id === null) {
+        throw new StandardError({ code: "UNPROCESSABLE" });
+      }
+      const ownAccount = binding.account_owner_principal_id === principalId;
+      if (!ownAccount && !mayManageMachines) refuseAccountNotYours();
+      await refuseRetiredMachine(transaction, organizationId, workerHostId);
+      await cancelOpenAttempts(transaction, bindingId);
+      const alreadySignedOut =
+        binding.safe_problem === PLACEMENT_SIGNED_OUT_ON_REQUEST;
+      if (!alreadySignedOut) {
+        await markPlacementSignedOut(transaction, {
+          organizationId,
+          workerHostId,
+          bindingId,
+          traceId: metadata.traceId,
+          now,
+        });
+      }
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: "workerProviderBindings.signOut",
+        resourceType: "worker_provider_binding",
+        resourceId: bindingId,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+        details: {
+          accountId: binding.model_provider_account_id,
+          accountOwnerPrincipalId: binding.account_owner_principal_id,
+          ownAccount,
+          alreadySignedOut,
+        },
+      });
+      return { response: { bindingId }, replayed: false };
+    },
+    async chooseProviderBindingAccount({
+      organizationId,
+      principalId,
+      workerHostId,
+      bindingId,
+      modelProviderAccountId,
+      metadata,
+    }) {
+      const binding = await lockOwnPlacement(transaction, {
+        organizationId,
+        workerHostId,
+        bindingId,
+      });
+      if (
+        binding.model_provider_account_id !== null &&
+        binding.account_owner_principal_id !== principalId
+      ) {
+        refuseAccountNotYours();
+      }
+      const accounts = await transaction.query<{
+        owner_principal_id: string | null;
+        provider: string;
+      }>(
+        `select owner_principal_id, provider from bakery.model_provider_accounts
+         where organization_id = $1 and id = $2`,
+        [organizationId, modelProviderAccountId],
+      );
+      const target = accounts.rows[0];
+      if (!target || target.owner_principal_id !== principalId) {
+        refuseAccountNotYours();
+      }
+      if (target.provider !== binding.provider) {
+        throw new StandardError({ code: "UNPROCESSABLE" });
+      }
+      await refuseRetiredMachine(transaction, organizationId, workerHostId);
+      if (binding.model_provider_account_id === modelProviderAccountId) {
+        return { response: { bindingId }, replayed: false };
+      }
+      const open = await transaction.query<{
+        id: string;
+        requesting_principal_id: string;
+      }>(
+        `select id, requesting_principal_id
+         from bakery.worker_provider_auth_attempts
+         where worker_provider_binding_id = $1
+           and state in ('pending', 'challenge_issued')
+         for update`,
+        [bindingId],
+      );
+      for (const other of open.rows) {
+        if (other.requesting_principal_id === principalId) continue;
+        await supersedeAnotherPersonsAttempt(transaction, {
+          organizationId,
+          principalId,
+          workerHostId,
+          bindingId,
+          attemptId: other.id,
+          metadata,
+        });
+      }
+      await cancelOpenAttempts(transaction, bindingId);
+      await transaction.query(
+        `update bakery.worker_provider_bindings
+         set model_provider_account_id = $3, safe_problem = $4,
+             last_checked_at = null, updated_at = current_timestamp,
+             version = version + 1
+         where organization_id = $1 and id = $2`,
+        [
+          organizationId,
+          bindingId,
+          modelProviderAccountId,
+          PLACEMENT_NOT_SIGNED_IN,
+        ],
+      );
+      await appendDomainEvent(transaction, {
+        organizationId,
+        eventType: "worker.provider_binding_changed",
+        aggregateId: bindingId,
+        aggregateVersion: await bindingEventVersion(
+          transaction,
+          organizationId,
+          bindingId,
+        ),
+        workerHostId,
+        payload: { resourceId: bindingId, resourceVersion: 1 },
+        traceId: metadata.traceId,
+      });
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: "workerProviderBindings.chooseAccount",
+        resourceType: "worker_provider_binding",
+        resourceId: bindingId,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+        details: {
+          accountId: modelProviderAccountId,
+          previousAccountId: binding.model_provider_account_id,
+        },
+      });
+      return { response: { bindingId }, replayed: false };
+    },
+
     async getProviderAuthAttempt({
       organizationId,
       principalId,
@@ -2370,19 +2850,17 @@ export function createMachineReadinessWorkflows(
                 host_generation, requesting_principal_id, state, flow,
                 expires_at, result, protected_state
          from bakery.worker_provider_auth_attempts
-         where organization_id = $1 and id = $2
-         for update`,
+         where organization_id = $1 and id = $2`,
         [hostRow.organizationId, authAttemptId],
       );
-      const attempt = attempts.rows[0];
-      if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      // The attempt must belong to the authenticated host and its binding;
-      // cross-binding completion is refused.
-      if (attempt.worker_host_id !== hostRow.id) {
+      const unlockedAttempt = attempts.rows[0];
+      if (!unlockedAttempt) {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      if (unlockedAttempt.worker_host_id !== hostRow.id) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
-      assertHostGeneration(hostRow, attempt.host_generation);
-      const expired = new Date(attempt.expires_at).getTime() <= now.getTime();
+      assertHostGeneration(hostRow, unlockedAttempt.host_generation);
       const bindings = await transaction.query<{
         id: string;
         provider: string;
@@ -2392,11 +2870,25 @@ export function createMachineReadinessWorkflows(
       }>(
         `select id, provider, billing_route, auth_mode, auth_generation
          from bakery.worker_provider_bindings
-         where organization_id = $1 and id = $2`,
-        [hostRow.organizationId, attempt.worker_provider_binding_id],
+         where organization_id = $1 and id = $2
+         for update`,
+        [hostRow.organizationId, unlockedAttempt.worker_provider_binding_id],
       );
       const binding = bindings.rows[0];
       if (!binding) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      const locked = await transaction.query<{
+        state: string;
+        result: unknown;
+        protected_state: string | null;
+      }>(
+        `select state, result, protected_state
+         from bakery.worker_provider_auth_attempts
+         where id = $1
+         for update`,
+        [unlockedAttempt.id],
+      );
+      const attempt = { ...unlockedAttempt, ...locked.rows[0] };
+      const expired = new Date(attempt.expires_at).getTime() <= now.getTime();
 
       if (input.phase === "challenge_requested") {
         const replay = await transaction.query<{ response: unknown }>(
@@ -2670,7 +3162,8 @@ export function createMachineReadinessWorkflows(
       >(
         `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, auth_generation = auth_generation + 1,
-             last_checked_at = clock_timestamp(), updated_at = current_timestamp,
+             last_checked_at = clock_timestamp(), safe_problem = null,
+             updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2
          returning auth_generation`,

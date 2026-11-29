@@ -9294,7 +9294,7 @@
         },
         {
           "name": "agent_key",
-          "type": "enum(claude_code,codex,pi)?",
+          "type": "text?",
           "nullable": true,
           "references": null
         },
@@ -9321,9 +9321,33 @@
           "type": "enum(start,schedule,refresh)?",
           "nullable": true,
           "references": null
+        },
+        {
+          "name": "source",
+          "type": "enum(builtin,acp_known,acp_registry)?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "feature_steering",
+          "type": "boolean?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "feature_tool_gateway",
+          "type": "boolean?",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "feature_usage",
+          "type": "boolean?",
+          "nullable": true,
+          "references": null
         }
       ],
-      "constraints": "UNIQUE(worker_host_id,component_key); one row per host component from the latest accepted inventory report; changing inventory increments the host inventory revision. Paths stay host-local unless a scoped diagnostic explicitly needs one; no secret values. Externally managed installations stay read-only until an Admin explicitly adopts a supported install. agent_key, sign_in_state and detection_trigger are set together, only on a detected coding agent's own harness component; sign_in_state is the state word alone, never account or token content; support and supported_range are judged by the server from the shared per-agent minimum version. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "UNIQUE(worker_host_id,component_key); one row per host component from the latest accepted inventory report; changing inventory increments the host inventory revision. Paths stay host-local unless a scoped diagnostic explicitly needs one; no secret values. Externally managed installations stay read-only until an Admin explicitly adopts a supported install. agent_key, sign_in_state and detection_trigger are set together, only on a detected coding agent's own harness component; sign_in_state is the state word alone, never account or token content; agent_key is claude_code, codex, pi or acp:<slug>; source, feature_steering, feature_tool_gateway and feature_usage are set only with agent_key, the features null when unknown; support and supported_range are judged by the server from the shared per-agent minimum version. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": []
     },
     {
@@ -9597,6 +9621,69 @@
         }
       ],
       "constraints": "UNIQUE(worker_host_id,component_key,provider); provider identity is not mutable freeform config. Native credentials remain local; secret references never imply unrestricted access, and credentials never inherit the supervisor's worker credential or privileged integration secrets. Reconnect and disconnect affect the named binding; disconnect blocks new use immediately, fences affected active authorization and requests best-effort local cleanup that an offline machine cannot acknowledge. auth_generation increments on each winning authentication so stale host reports are fenced. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "scopedReferences": []
+    },
+    {
+      "group": "Execution",
+      "name": "worker_agent_settings",
+      "purpose": "Per-machine settings for each detected coding agent: on or off, order, default and auto-update",
+      "fields": [
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations"
+        },
+        {
+          "name": "worker_host_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "worker_hosts"
+        },
+        {
+          "name": "agent_key",
+          "type": "enum(claude_code,codex,pi)",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "is_default",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "auto_update",
+          "type": "boolean",
+          "nullable": false,
+          "references": null
+        },
+        {
+          "name": "auto_update_set_by",
+          "type": "uuid?",
+          "nullable": true,
+          "references": "principals"
+        },
+        {
+          "name": "auto_update_set_at",
+          "type": "timestamp?",
+          "nullable": true,
+          "references": null
+        }
+      ],
+      "constraints": "UNIQUE(worker_host_id,agent_key); a row is created enabled, last in the order, the first time inventory reports that agent, and the first agent on a machine becomes its default. Exactly one enabled default per machine (none when no agent is enabled) and dense positions from 1 are kept by the service under the worker_hosts row lock, not by a trigger. auto_update defaults to false; changing it records auto_update_set_by and auto_update_set_at and is audited. A disabled agent's jobs are not claimed on that machine. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": []
     },
     {

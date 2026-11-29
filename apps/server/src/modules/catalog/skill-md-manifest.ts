@@ -39,6 +39,7 @@ export class SkillMdManifestInvalid extends Error {
 
 const SKILL_MD = "SKILL.md";
 const MAX_NAME_LENGTH = 200;
+const MAX_FRONT_MATTER_LENGTH = 16_000;
 const FRONT_MATTER_FENCE = "---";
 
 const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -73,6 +74,62 @@ function quotedValueWord(text: string, colon: number): string {
   return before.trim().split(/\s+/).slice(-2).join(" ");
 }
 
+function bracketCloses(
+  lines: readonly string[],
+  first: number,
+  column: number,
+): boolean {
+  let depth = 0;
+  let quote = "";
+  let previous = "";
+  for (let index = first; index < lines.length; index++) {
+    const line = lines[index];
+    for (let at = index === first ? column : 0; at < line.length; at++) {
+      const char = line[at];
+      if (quote) {
+        if (char === "\\" && quote === '"') at++;
+        else if (char === quote) quote = "";
+        continue;
+      }
+      if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
+        quote = char;
+      } else if (char === "[" || char === "{") {
+        depth++;
+      } else if ((char === "]" || char === "}") && --depth === 0) {
+        return true;
+      }
+      if (char.trim()) previous = char;
+    }
+  }
+  return false;
+}
+
+function unclosedBracketField(
+  frontMatter: readonly string[],
+  lastLine: number,
+): { index: number; column: number; key: string; bracket: string } | undefined {
+  for (
+    let index = Math.min(lastLine, frontMatter.length) - 1;
+    index >= 0;
+    index--
+  ) {
+    const field = /^([A-Za-z0-9_-]+)\s*:\s*([[{])(.*)$/.exec(
+      frontMatter[index],
+    );
+    if (!field) continue;
+    const bracket = field[2];
+    const opening = frontMatter[index].indexOf(bracket);
+    if (bracketCloses(frontMatter, index, opening)) continue;
+    return {
+      index,
+      column: opening + 1,
+      key: field[1],
+      bracket,
+    };
+  }
+  return undefined;
+}
+
 function yamlFault(
   error: unknown,
   frontMatter: readonly string[],
@@ -91,6 +148,18 @@ function yamlFault(
     column: faultColumn,
     message: `Column ${faultColumn}: ${message}`,
   });
+  const unclosed = unclosedBracketField(frontMatter, yamlLine);
+  if (unclosed) {
+    const kind = unclosed.bracket === "["
+      ? "a list, and the list"
+      : "a group of fields, and the group";
+    return {
+      line: unclosed.index + 2,
+      column: unclosed.column,
+      message:
+        `Column ${unclosed.column}: The ${unclosed.key} starts with "${unclosed.bracket}", so YAML reads it as ${kind} never closes. If the ${unclosed.key} is text, put all of it in quotes.`,
+    };
+  }
   if (code === "TAB_AS_INDENT" || /^\s*\t/.test(text)) {
     return at(
       `Line ${line} starts with a tab. YAML only allows spaces for indenting.`,
@@ -197,6 +266,18 @@ function readFrontMatter(text: string, fileName: string): FrontMatterRead {
     });
   }
   const frontMatter = lines.slice(1, end);
+  const frontMatterLength = frontMatter.reduce(
+    (total, line) => total + line.length + 1,
+    0,
+  );
+  if (frontMatterLength > MAX_FRONT_MATTER_LENGTH) {
+    return refused({
+      line: 2,
+      code: "front_matter_too_long",
+      message:
+        `The front matter is ${frontMatterLength} characters. Use ${MAX_FRONT_MATTER_LENGTH} or fewer, and put longer text below the closing --- line.`,
+    });
+  }
   const crowded = frontMatter.findIndex((line) =>
     /^[A-Za-z0-9_-]+:[^\s:]/.test(line)
   );

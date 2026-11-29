@@ -4,7 +4,6 @@ import * as UI from "@bakery/ui";
 import { STILL_WAITING_AFTER_MS } from "./machine-add.ts";
 import { MachineStatusLine } from "./machine-arrival.tsx";
 import { MachineCommand } from "./MachineCommand.tsx";
-import { codingAgents } from "./machine-state.ts";
 import type { EnrollmentInput } from "./machine-wizard.ts";
 import type { MachineSystem } from "./machine-systems.ts";
 import { SetupInstructions } from "./SetupInstructions.tsx";
@@ -105,7 +104,6 @@ export function MachineRepair(
               ? (
                 <SetupInstructions
                   input={input}
-                  agent={codingAgents(input.capabilities)[0] ?? null}
                   code={issued.enrollmentToken}
                   expiresAt={issued.expiresAt}
                   now={now}

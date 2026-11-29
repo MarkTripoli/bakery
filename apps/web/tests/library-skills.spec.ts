@@ -42,6 +42,22 @@ for (
       }
     };
 
+    test("a long code line scrolls inside its box and widens nothing", async ({ page }) => {
+      await skillsFixture(page, {
+        instructions: "# Wide\n\n```\n" + "pnpm-test-".repeat(40) + "\n```\n",
+      });
+      await page.goto(skillPage(IDS.houseStyle));
+      const code = page.locator('[data-ui-component="markdownPreview"] pre');
+      await expect(code).toBeVisible();
+      const box = (await code.boundingBox())!;
+      const card = (await page.getByTestId("skill-files").boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+      expect(card.x + card.width).toBeLessThanOrEqual(viewport.width);
+      expect(
+        await code.evaluate((node) => node.scrollWidth > node.clientWidth),
+      ).toBe(true);
+    });
+
     test("All lists every skill with who it belongs to, its version and its badges", async ({ page }) => {
       const { seen } = await skillsFixture(page);
       await page.goto(LIST);

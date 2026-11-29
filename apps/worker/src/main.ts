@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
-import { AgentDetector, agentProbeTargets } from "./agent-detection.ts";
+import {
+  AgentDetector,
+  agentProbeTargets,
+  programOnPath,
+} from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { type AttemptProof, WorkerApiClient } from "./client.ts";
@@ -10,6 +14,7 @@ import {
   type RuntimeMonitoring,
 } from "@bakery/config/sentry-deno";
 import {
+  AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
   readWorkerConfig,
   type WorkerConfig,
@@ -91,7 +96,10 @@ function optionalEnvironmentValue(name: string): string | undefined {
   }
 }
 
-export async function main(options: WorkerMainOptions = {}): Promise<void> {
+export async function main(
+  options: WorkerMainOptions = {},
+): Promise<{ restartForAgentChange: boolean }> {
+  let restartForAgentChange = false;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -537,17 +545,21 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     const agentDetection = new AgentDetector({
       targets: probeTargets,
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
+      acpLocations: {
+        home: home ?? config.stateDir,
+        findProgram: programOnPath,
+      },
     });
     void agentDetection.detect("start");
     const maintenance = new MaintenanceExecutor({
       journal: await MaintenanceJournalStore.open(config.stateDir),
       adapters: maintenanceAdapters,
-      refreshInventory: () => agentDetection.detect("refresh"),
+      refreshInventory: () => supervisor.refreshInventory(),
       report: async (operationId, body, idempotencyKey) => {
         await client.reportMaintenance(operationId, body, idempotencyKey);
       },
     });
-    const supervisor = new WorkerSupervisor({
+    const supervisor: WorkerSupervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
       maintenance,
       agentDetection,
@@ -585,6 +597,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
       }
+      restartForAgentChange = supervisor.restartRequested;
       if (config.shutdownReceiptLaunchId && shutdownSignal === "SIGTERM") {
         shutdownReceiptIdentity = supervisor.shutdownIdentity ?? undefined;
         if (!shutdownReceiptIdentity) {
@@ -616,6 +629,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       identity: shutdownReceiptIdentity,
     });
   }
+  return { restartForAgentChange };
 }
 
 function startLocalMcpDiscovery(
@@ -654,6 +668,7 @@ function startLocalMcpDiscovery(
 if (import.meta.main) {
   let monitoring = disabledMonitoring;
   let failed = false;
+  let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
     monitoring = await initializeDenoMonitoring(
@@ -661,7 +676,7 @@ if (import.meta.main) {
       "worker",
       config.serverUrl,
     );
-    await main({ config, monitoring });
+    ({ restartForAgentChange } = await main({ config, monitoring }));
   } catch (error) {
     failed = true;
     monitoring.capture(error);
@@ -677,4 +692,8 @@ if (import.meta.main) {
     await monitoring.close();
   }
   if (failed) Deno.exit(1);
+  if (restartForAgentChange) {
+    console.log("worker restarting: installed coding agents changed");
+    Deno.exit(AGENTS_CHANGED_EXIT_CODE);
+  }
 }

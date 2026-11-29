@@ -665,10 +665,6 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
     });
     await hostRow.check({ force: true });
     await expect(hostRow).toBeChecked();
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Claude Code/ }).check({
-      force: true,
-    });
     const created = page.waitForResponse((response) =>
       new URL(response.url()).pathname === "/v1/worker-enrollments" &&
       response.request().method() === "POST"
@@ -684,7 +680,7 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
       name: "m1-claude-worker",
       os: "linux",
       architecture: hostProcessor,
-      capabilities: ["git", "shell", "web", "model", "claude"],
+      capabilities: ["git", "shell", "web", "model"],
       slots: 1,
     });
     const first = String(made.enrollmentId);
@@ -729,11 +725,8 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   }
 
   await startWorker();
-  // The page polls the enrollment and says so when the machine registers.
   await expect(
-    page.getByText(
-      "m1-claude-worker is connected. One thing left: sign in to Claude Code.",
-    ),
+    page.getByText("m1-claude-worker is connected. It found Claude Code."),
   ).toBeVisible({
     timeout: 5 * MINUTE,
   });

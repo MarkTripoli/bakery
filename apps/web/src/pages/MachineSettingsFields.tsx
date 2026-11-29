@@ -1,7 +1,6 @@
 import type { Translator } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { ADD_NAME_MAX, type AddAnswers, addProblems } from "./machine-add.ts";
-import { CODING_AGENTS } from "./machine-systems.ts";
 
 export function MachineSettingsFields(
   { answers, onChange, showProblems, translate }: {
@@ -56,34 +55,9 @@ export function MachineSettingsFields(
           onChange={(slots) => onChange({ ...answers, slots })}
         />
       </UI.Field>
-      <UI.Stack gap="compact">
-        <UI.Text variant="strong">
-          {translate("machines.wizard.agent.question" as never)}
-        </UI.Text>
-        <UI.Stack
-          gap="compact"
-          role="radiogroup"
-          aria-label={translate("machines.wizard.agent.question" as never)}
-        >
-          {CODING_AGENTS.map((agent) => (
-            <UI.PresetOption
-              key={agent}
-              name="machine-add-agent"
-              value={agent}
-              checked={answers.agent === agent}
-              onChange={() => onChange({ ...answers, agent })}
-              title={translate(`machines.agent.${agent}` as never)}
-            />
-          ))}
-        </UI.Stack>
-        {problems.includes("agentRequired")
-          ? (
-            <UI.Text variant="error" role="alert">
-              {translate("machines.wizard.agent.required" as never)}
-            </UI.Text>
-          )
-          : null}
-      </UI.Stack>
+      <UI.Text variant="muted">
+        {translate("machines.add.finds" as never)}
+      </UI.Text>
     </UI.Stack>
   );
 }
