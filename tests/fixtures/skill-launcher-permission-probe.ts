@@ -13,7 +13,7 @@ const digest = Array.from(
   (byte) => byte.toString(16).padStart(2, "0"),
 ).join("");
 const objectKey =
-  `organizations/launcher/skill-versions/probe/sha256/${digest}`;
+  `organizations/${crypto.randomUUID()}/skill-versions/${crypto.randomUUID()}/sha256/${digest}`;
 const store = new SkillFileStore(root);
 await store.putIfAbsent(objectKey, content, digest);
 assertEquals(await store.read(objectKey, digest, content.byteLength), content);
