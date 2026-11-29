@@ -8,7 +8,11 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
-import type { BakeryApiClient } from "../api/client.ts";
+import {
+  ACCOUNT_NOT_YOURS_REASON,
+  type BakeryApiClient,
+  isAccountNotYours,
+} from "../api/client.ts";
 import { workerProviderAuthQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -70,6 +74,7 @@ type Session = Readonly<{
   created: AttemptFacts | null;
   /** Creating the setup or the attempt did not work. */
   failedToStart: boolean;
+  accountNotYours: boolean;
   dialogOpen: boolean;
 }>;
 
@@ -80,8 +85,21 @@ export type AgentSignIn = Readonly<{
   check: (row: AgentRow) => void;
   checking: CodingAgent | null;
   checkFailed: ReadonlySet<CodingAgent>;
+  checkRefusedNotYours: ReadonlySet<CodingAgent>;
   dialog: ReactNode;
 }>;
+
+const SUPERSEDED_BY_ACCOUNT_OWNER_REASON = "superseded_by_account_owner";
+
+function resultReason(result: unknown): unknown {
+  return typeof result === "object" && result !== null
+    ? (result as { reason?: unknown }).reason
+    : undefined;
+}
+
+function refusedAsNotYours(result: unknown): boolean {
+  return resultReason(result) === ACCOUNT_NOT_YOURS_REASON;
+}
 
 export function useAgentSignIn(options: {
   api: BakeryApiClient;
@@ -101,6 +119,9 @@ export function useAgentSignIn(options: {
   const [checkFailed, setCheckFailed] = useState<ReadonlySet<CodingAgent>>(
     new Set(),
   );
+  const [checkRefusedNotYours, setCheckRefusedNotYours] = useState<
+    ReadonlySet<CodingAgent>
+  >(new Set());
   const settled = useRef<string | null>(null);
   // The sign-in being started: closing the dialog (or starting another) ends it, so a late answer knows nobody is waiting.
   const started = useRef(0);
@@ -126,6 +147,10 @@ export function useAgentSignIn(options: {
         : {}),
     }
     : null;
+  const completionRefusedNotYours = polled.data?.state === "failed" &&
+    refusedAsNotYours(polled.data.result);
+  const supersededByAnother = polled.data?.state === "canceled" &&
+    resultReason(polled.data.result) === SUPERSEDED_BY_ACCOUNT_OWNER_REASON;
 
   const refocus = useCallback((agent: CodingAgent) => {
     // The row's own button takes focus back once the row has settled.
@@ -164,6 +189,11 @@ export function useAgentSignIn(options: {
         next.delete(row.agent);
         return next;
       });
+      setCheckRefusedNotYours((previous) => {
+        const next = new Set(previous);
+        next.delete(row.agent);
+        return next;
+      });
       setSession({
         row,
         mode,
@@ -171,13 +201,14 @@ export function useAgentSignIn(options: {
         attemptId: null,
         created: null,
         failedToStart: false,
+        accountNotYours: false,
         dialogOpen: mode === "signIn",
       });
-      const failed = () => {
+      const failed = (accountNotYours = false) => {
         if (!mine()) return;
         setSession((current) =>
           current && current.row.agent === row.agent
-            ? { ...current, failedToStart: true }
+            ? { ...current, failedToStart: true, accountNotYours }
             : current
         );
       };
@@ -217,7 +248,7 @@ export function useAgentSignIn(options: {
         bindingId,
         idempotencyKey: crypto.randomUUID(),
       });
-      if (!created.ok) return failed();
+      if (!created.ok) return failed(isAccountNotYours(created.error));
       if (!mine()) {
         // The dialog was closed (or another sign-in began) while this one was starting: nobody is waiting for it.
         if (!attemptEnded(created.data.state)) {
@@ -284,6 +315,13 @@ export function useAgentSignIn(options: {
       }
       return;
     }
+    if (state === "canceled" && supersededByAnother) {
+      settled.current = `${attemptId}:${state}`;
+      setSession((current) =>
+        current ? { ...current, dialogOpen: true } : current
+      );
+      return;
+    }
     if (mode === "check") {
       if (state === "challenge_issued" || state === "terminal") {
         // The person is needed: the check becomes a sign-in.
@@ -293,7 +331,10 @@ export function useAgentSignIn(options: {
         );
       } else if (attemptEnded(state)) {
         settled.current = `${attemptId}:${state}`;
-        setCheckFailed((previous) => new Set(previous).add(agent));
+        const mark = completionRefusedNotYours
+          ? setCheckRefusedNotYours
+          : setCheckFailed;
+        mark((previous) => new Set(previous).add(agent));
         setSession(null);
         refocus(agent);
       }
@@ -302,7 +343,16 @@ export function useAgentSignIn(options: {
       setSession(null);
       refocus(agent);
     }
-  }, [agent, attemptId, mode, onChanged, refocus, state]);
+  }, [
+    agent,
+    attemptId,
+    completionRefusedNotYours,
+    mode,
+    onChanged,
+    refocus,
+    state,
+    supersededByAnother,
+  ]);
   // A challenge the page cannot show safely ends this attempt: it is cancelled and the dialog says it did not start.
   const unusable = Boolean(
     session && !session.failedToStart && session.attemptId && facts &&
@@ -323,7 +373,10 @@ export function useAgentSignIn(options: {
   // A check that could not even start says so under the row.
   useEffect(() => {
     if (session?.mode === "check" && session.failedToStart) {
-      setCheckFailed((previous) => new Set(previous).add(session.row.agent));
+      const mark = session.accountNotYours
+        ? setCheckRefusedNotYours
+        : setCheckFailed;
+      mark((previous) => new Set(previous).add(session.row.agent));
       setSession(null);
       refocus(session.row.agent);
     }
@@ -475,7 +528,19 @@ export function useAgentSignIn(options: {
               {view.kind === "failed"
                 ? (
                   <UI.Text>
-                    {message(translate, "machines.signIn.failed")}
+                    {message(
+                      translate,
+                      session.accountNotYours || completionRefusedNotYours
+                        ? "machines.signIn.accountNotYours"
+                        : "machines.signIn.failed",
+                    )}
+                  </UI.Text>
+                )
+                : null}
+              {view.kind === "canceled" && supersededByAnother
+                ? (
+                  <UI.Text>
+                    {message(translate, "machines.signIn.superseded")}
                   </UI.Text>
                 )
                 : null}
@@ -499,7 +564,8 @@ export function useAgentSignIn(options: {
                 </UI.Button>
               )
               : null}
-            {view.kind === "failed" || view.kind === "expired"
+            {view.kind === "failed" || view.kind === "expired" ||
+                view.kind === "canceled" && supersededByAnother
               ? (
                 <UI.Button
                   variant="primary"
@@ -546,6 +612,7 @@ export function useAgentSignIn(options: {
       ? session.row.agent
       : null,
     checkFailed,
+    checkRefusedNotYours,
     dialog,
   };
 }
@@ -671,6 +738,13 @@ export function CodingAgentRow(
             ? (
               <span role="status">
                 {message(translate, "machines.agents.checkFailed")}
+              </span>
+            )
+            : null}
+          {signIn.checkRefusedNotYours.has(row.agent)
+            ? (
+              <span role="status">
+                {message(translate, "machines.signIn.accountNotYours")}
               </span>
             )
             : null}

@@ -1,13 +1,53 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "ee715e968e03772d4402e566effe7ca7901d9db5"
+    "5c875f58729135016aabea8dfffbd9123f371dd4"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf",
-  "reason": "Rebound onto main ee715e96: BackupMaintenance gains livePluginRuns and liveMachineOperations, the plugin authoring runs and machine maintenance operations a backup drain now waits for (#64).",
+  "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+  "reason": "Rebound onto main 5c875f58: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "23c35c6d1fdb82094623ded541b459929951bc76"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 23c35c6d: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f203f3d2c503d20de9fee300b0c86462474ae3bb"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main f203f3d2: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "14e8c02f18dae66ed6df61c2caaf8cb6b5b2a28f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 14e8c02f: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ee715e968e03772d4402e566effe7ca7901d9db5"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf",
+      "reason": "Rebound onto main ee715e96: BackupMaintenance gains livePluginRuns and liveMachineOperations, the plugin authoring runs and machine maintenance operations a backup drain now waits for (#64)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

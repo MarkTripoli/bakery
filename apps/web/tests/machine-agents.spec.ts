@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -37,6 +38,8 @@ type Script = {
   /** What each read of the attempt returns, in order; the last one repeats. */
   reads: string[];
   expiresAt: string | null;
+  failedResult?: Record<string, unknown>;
+  canceledResult?: Record<string, unknown>;
 };
 
 type World = {
@@ -306,7 +309,11 @@ function attempt(w: World, state: string, id: string) {
     state,
     expiresAt: w.script.expiresAt ?? inMinutes(10),
     challenge: null,
-    result: null,
+    result: state === "failed"
+      ? w.script.failedResult ?? null
+      : state === "canceled"
+      ? w.script.canceledResult ?? null
+      : null,
   };
 }
 
@@ -1121,6 +1128,9 @@ test("a signed-in agent names the account it is signed in as", async ({ page }) 
         items: [{
           id: accountId,
           provider: "anthropic",
+          ownerPrincipalId: "00000000-0000-4000-8000-0000000000d2",
+          kind: "subscription",
+          plan: "Max",
           billingRoute: "subscription",
           displayIdentity: "a***@example.com",
           verifiedAt: "2026-11-14T00:00:00.000Z",
@@ -1256,6 +1266,125 @@ test.describe("Check", () => {
       "Bakery could not check this. Try again in a moment.",
     );
     await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
+test.describe("an account that belongs to another person", () => {
+  async function refuseAsNotYours(page: Page) {
+    await page.route("**/auth-attempts", async (route) => {
+      if (route.request().method() !== "POST") return await route.fallback();
+      await route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/forbidden",
+          title: "Forbidden",
+          status: 403,
+          code: "AUTH_FORBIDDEN",
+          reason: "account_not_yours",
+          retryable: false,
+          detail: "You do not have access.",
+          requestId: "00000000-0000-4000-8000-00000000f003",
+          traceId: "00000000000000000000000000000003",
+        }),
+      });
+    });
+  }
+
+  test("signing in names the refusal in plain words", async ({ page }) => {
+    const w = world({});
+    await open(page, w);
+    await refuseAsNotYours(page);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+  });
+
+  test("a sign-in the machine finished with another person's account names it", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["failed"],
+        failedResult: { reason: "account_not_yours" },
+      }),
+    });
+    await open(page, w);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+    await expect(dialog(page).getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await still(page, "signin-refused");
+  });
+
+  test("a check the machine finished with another person's account names it under the row", async ({ page }) => {
+    const w = world({
+      bindings: [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })],
+      script: script({
+        reads: ["failed"],
+        failedResult: { reason: "account_not_yours" },
+      }),
+    });
+    await open(page, w);
+    await row(page, "claude").getByRole("button", { name: "Check" }).click();
+    await expect(row(page, "claude")).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(row(page, "claude")).not.toContainText(
+      "Bakery could not check this. Try again in a moment.",
+    );
+    await expect(dialog(page)).toHaveCount(0);
+    await still(page, "check-refused");
+  });
+
+  test("a check names the refusal under the row", async ({ page }) => {
+    const w = world({
+      bindings: [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })],
+    });
+    await open(page, w);
+    await refuseAsNotYours(page);
+    await row(page, "claude").getByRole("button", { name: "Check" }).click();
+    await expect(row(page, "claude")).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(row(page, "claude")).not.toContainText(
+      "Bakery could not check this. Try again in a moment.",
+    );
+    await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a sign-in another person superseded", () => {
+  test("the dialog says why mine stopped and offers to start again", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["challenge_issued"],
+      }),
+    });
+    await open(page, w);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    w.script = script({
+      reads: ["canceled"],
+      canceledResult: { reason: "superseded_by_account_owner" },
+    });
+    await expect(dialog(page)).toContainText(
+      "Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.",
+      { timeout: 15_000 },
+    );
+    await expect(dialog(page).getByRole("button", { name: "Start again" }))
+      .toBeVisible();
+    await still(page, "signin-superseded");
   });
 });
 

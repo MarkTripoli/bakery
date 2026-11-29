@@ -8012,5 +8012,7 @@
   "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "tasks.run.step.pass": "⟦{step}, þàšš {pass, number} ŧëšŧ çô⟧",
-  "tasks.run.given.openPass": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step}, {time} ŧëšŧ çôþÿ⟧"
+  "tasks.run.given.openPass": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step}, {time} ŧëšŧ çôþÿ⟧",
+  "machines.signIn.accountNotYours": "⟦Ŧĥïš àççôûñŧ ƀëļôñĝš ŧô àñôŧĥëŕ þëŕšôñ. Šïĝñ ïñ ŵïŧĥ àñ àççôûñŧ ôƒ ÿôûŕ ôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "machines.signIn.superseded": "⟦Àñôŧĥëŕ þëŕšôñ šŧàŕŧëð à šïĝñ-ïñ ƒôŕ ŧĥïš àççôûñŧ, šô ÿôûŕš ŵàš šŧôþþëð. Šŧàŕŧ àĝàïñ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

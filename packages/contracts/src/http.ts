@@ -232,6 +232,8 @@ function safeUnavailableReason(value: unknown): string | undefined {
     ? value
     : undefined;
 }
+export const ACCOUNT_NOT_YOURS = "account_not_yours";
+
 /**
  * The only reasons a refused draft edit may name (#71): a 412
  * PRECONDITION_FAILED says the anchored text changed or the draft moved on; a
@@ -310,6 +312,7 @@ export const DRAFT_EDIT_REFUSAL_REASONS = Object.freeze(
       // A session asked for an operation only a person may call (O51): it is
       // registered, never offered to a session (#448).
       "session_operation_people_only",
+      ACCOUNT_NOT_YOURS,
     ]),
   } as const,
 );
