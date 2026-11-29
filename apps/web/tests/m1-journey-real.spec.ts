@@ -725,9 +725,8 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   }
 
   await startWorker();
-  // The page polls the enrollment and says so when the machine registers.
   await expect(
-    page.getByText("Claude Code needs you to sign in before it takes work."),
+    page.getByText("m1-claude-worker is connected. It found Claude Code."),
   ).toBeVisible({
     timeout: 5 * MINUTE,
   });
