@@ -61,6 +61,7 @@ import {
   normalizeSkillSourcePath,
   normalizeSkillSourceRevision,
   SkillSourceAdapterError,
+  type SkillSourceLocatorNormalizer,
 } from "./source-adapters.ts";
 
 const PAGE_ORDERING = "createdAt:desc,id:desc";
@@ -787,7 +788,7 @@ async function visibleSkillVersion(
 export function createCatalogHandlers(
   secret: string,
   options: Readonly<{
-    normalizeSourceLocator?: typeof normalizeSkillSourceLocator;
+    normalizeSourceLocator?: SkillSourceLocatorNormalizer;
     /** Where a published version's files are read back from, to start a draft. */
     skillFileStore?: SkillFileStoreOperations;
   }> = {},
@@ -831,8 +832,17 @@ export function createCatalogHandlers(
       if (!parsed.success) invalidSourceInput(parsed.error);
       let locator: string;
       try {
-        locator = normalizeSourceLocator(parsed.data.url);
+        locator = await normalizeSourceLocator(parsed.data.url);
       } catch (error) {
+        if (
+          error instanceof SkillSourceAdapterError &&
+          error.code === "SOURCE_HOST_NOT_FOUND"
+        ) {
+          throw new StandardError({
+            code: "DEPENDENCY_UNAVAILABLE",
+            params: { reason: error.code },
+          });
+        }
         if (error instanceof SkillSourceAdapterError) invalidSourceInput(error);
         throw error;
       }
