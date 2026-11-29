@@ -1,7 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { WorkerFixture } from "../helpers/worker-execution.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
+import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
+import { StandardError } from "../../packages/contracts/src/http.ts";
 import { blobKeyLock } from "../../apps/server/src/platform/blob-key-lock.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import { collectBlob } from "../../apps/server/src/modules/knowledge/collect-blob.ts";
@@ -159,6 +162,143 @@ Deno.test("publishing refuses when the bundle bytes went while it waited for the
         [fixture.organizationId, packageId],
       );
       assertEquals(versions.rows.length, 0, "no version names missing bytes");
+    }, { skillFileStore: store });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+async function seedArtifact(fixture: WorkerFixture) {
+  const applicationId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.applications (id, organization_id, slug, name)
+     values ($1::uuid, $2, $1::text, 'Artifact race')`,
+    [applicationId, fixture.organizationId],
+  );
+  const conversation = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.conversations
+       (organization_id, application_id, title, created_by)
+     values ($1, $2, 'artifact race', $3) returning id`,
+    [fixture.organizationId, applicationId, fixture.principalId],
+  );
+  const task = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.tasks
+       (organization_id, application_id, conversation_id, title, task_type,
+        status, created_by)
+     values ($1, $2, $3, 'artifact race', 'feature', 'completed', $4)
+     returning id`,
+    [
+      fixture.organizationId,
+      applicationId,
+      conversation.rows[0].id,
+      fixture.principalId,
+    ],
+  );
+  const taskId = task.rows[0].id;
+  const artifact = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifacts
+       (organization_id, task_id, artifact_type, name)
+     values ($1, $2, 'plan', 'Artifact race') returning id`,
+    [fixture.organizationId, taskId],
+  );
+  const artifactId = artifact.rows[0].id;
+  const first = new TextEncoder().encode("first version");
+  const version = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.artifact_versions
+       (organization_id, artifact_id, task_id, revision, author_id, metadata,
+        content, sha256, size_bytes, media_type, retention_class)
+     values ($1, $2, $3, 1, $4, '{}'::jsonb, $5, $6, $7, 'text/plain',
+             'transient')
+     returning id`,
+    [
+      fixture.organizationId,
+      artifactId,
+      taskId,
+      fixture.principalId,
+      first,
+      await sha256Bytes(first),
+      first.byteLength,
+    ],
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.artifacts
+        set current_version_id = $1, revision = 2
+      where organization_id = $2 and id = $3`,
+    [version.rows[0].id, fixture.organizationId, artifactId],
+  );
+  return { taskId, artifactId, versionId: version.rows[0].id };
+}
+
+Deno.test("publishing an artifact version refuses when its bytes went while it waited for the lock", async () => {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(async (fixture) => {
+      const seeded = await seedArtifact(fixture);
+      const content = new TextEncoder().encode("bytes the sweep takes");
+      const digest = await sha256Bytes(content);
+      const objectKey = blobObjectKey(fixture.organizationId, digest);
+      const parent = await fixture.pgDatabase.query<{
+        revision: number;
+        version: number;
+      }>(
+        `select revision, version from bakery.artifacts
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, seeded.artifactId],
+      );
+      let publishing: Promise<unknown> | undefined;
+      await holdObjectLock(fixture, objectKey, async () => {
+        publishing = withPgTransaction(
+          fixture.pgDatabase,
+          (transaction) =>
+            commitArtifactVersion(transaction, {
+              blobStore: new ScopedOrganizationBlobStore(store),
+              scope: {
+                organizationId: fixture.organizationId,
+                taskId: seeded.taskId,
+                applicationId: crypto.randomUUID(),
+                repositoryId: null,
+                conversationId: null,
+              },
+              parent: {
+                id: seeded.artifactId,
+                revision: parent.rows[0].revision,
+                version: parent.rows[0].version,
+                currentVersionId: seeded.versionId,
+              },
+              version: {
+                parentVersionId: `"${seeded.versionId}"`,
+                runStepId: null,
+                authorId: fixture.principalId,
+                subjectHeadSha: null,
+                subjectBaseSha: null,
+                stepKey: null,
+                metadata: {},
+                content,
+                sha256: digest,
+                mediaType: "text/plain",
+              },
+              promotion: { kind: "human" },
+            }),
+        );
+        publishing.catch(() => {});
+        await waitForAdvisoryWaiter(fixture);
+        assertEquals(await store.delete(objectKey), true);
+      });
+      const refused = await assertRejects(() => publishing!, StandardError);
+      assertEquals(refused.code, "PRECONDITION_FAILED");
+      const blobs = await fixture.pgDatabase.query(
+        `select 1 from bakery.blobs where organization_id = $1 and sha256 = $2`,
+        [fixture.organizationId, digest],
+      );
+      assertEquals(blobs.rows.length, 0, "no blob row names missing bytes");
+      const versions = await fixture.pgDatabase.query(
+        `select 1 from bakery.artifact_versions
+          where organization_id = $1 and artifact_id = $2`,
+        [fixture.organizationId, seeded.artifactId],
+      );
+      assertEquals(versions.rows.length, 1, "no version names missing bytes");
     }, { skillFileStore: store });
   } finally {
     await Deno.remove(root, { recursive: true });

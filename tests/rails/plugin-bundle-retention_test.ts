@@ -177,6 +177,10 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
         "the blob collector",
         "apps/server/src/modules/knowledge/collect-blob.ts",
       ],
+      [
+        "the artifact version writer",
+        "apps/server/src/modules/knowledge/persistence.ts",
+      ],
     ] as const
   ) {
     const source = await reader(path);
@@ -213,5 +217,15 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     recorder.indexOf("pg_advisory_xact_lock") <
       recorder.indexOf("insert into bakery.blobs"),
     "the blob recorder holds the lock while it records the claim",
+  );
+  const artifactWriter = await reader(
+    "apps/server/src/modules/knowledge/persistence.ts",
+  );
+  const artifactLock = artifactWriter.indexOf("pg_advisory_xact_lock");
+  assert(
+    artifactLock < artifactWriter.indexOf("blobStore.stat(") &&
+      artifactWriter.indexOf("blobStore.stat(") <
+        artifactWriter.indexOf("insert into bakery.blobs"),
+    "the artifact version writer checks the bytes under the lock before it records the claim",
   );
 });
