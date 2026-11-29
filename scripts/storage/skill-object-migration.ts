@@ -5,27 +5,30 @@ import type {
   SkillObjectStore,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import {
-  assertSkillObjectKey,
+  blobObjectKey,
+  parseStoredObjectKey,
   SkillFileStoreError,
 } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { pluginBundleStillWanted } from "../../apps/server/src/modules/catalog/retention/bundle-references.ts";
+import { MAX_BLOB_BYTES } from "../../apps/server/src/modules/knowledge/blobs.ts";
 import { z } from "zod";
 
 export const SkillInventorySchema = z.array(
   z.object({
     objectKey: z.string().describe(
-      "Exact logical immutable object key shared by both storage adapters.",
+      "Exact logical immutable object key shared by both storage adapters: a skill-version file or an organisation blob, which includes plugin bundles.",
     ),
     sha256: z.string().regex(/^[0-9a-f]{64}$/).describe(
       "SHA-256 of the bytes recovered from this key.",
     ),
-    sizeBytes: z.number().int().min(0).max(10 * 1024 * 1024).describe(
-      "Exact byte length verified before this inventory was written.",
+    sizeBytes: z.number().int().min(0).max(MAX_BLOB_BYTES).describe(
+      "Exact byte length verified before this inventory was written, at most the largest blob the server accepts.",
     ),
   }).strict().describe(
-    "One immutable skill object verified for a storage migration.",
+    "One immutable stored object verified for a storage migration.",
   ),
 ).describe(
-  "Complete immutable skill object inventory, including unpublished objects retained for retry.",
+  "Complete immutable object inventory of one store: skill files, blobs and plugin bundles, including unpublished objects retained for retry.",
 );
 
 export async function verifySkillInventory(
@@ -34,11 +37,10 @@ export async function verifySkillInventory(
 ): Promise<void> {
   const keys = new Set<string>();
   for (const object of inventory) {
-    assertSkillObjectKey(object.objectKey);
-    if (
-      keys.has(object.objectKey) ||
-      object.objectKey.slice(-64) !== object.sha256
-    ) throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
+    const { sha256 } = parseStoredObjectKey(object.objectKey);
+    if (keys.has(object.objectKey) || sha256 !== object.sha256) {
+      throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
+    }
     keys.add(object.objectKey);
     await store.read(object.objectKey, object.sha256, object.sizeBytes);
   }
@@ -86,17 +88,48 @@ export async function assertReferencedInventory(
   database: Database,
   inventory: readonly SkillObject[],
 ): Promise<void> {
-  const references = await database<
-    { object_key: string; sha256: string; size_bytes: number }[]
-  >`select distinct object_key, sha256, size_bytes from bakery.skill_files`;
   const objects = new Map(
     inventory.map((object) => [object.objectKey, object]),
   );
-  for (const reference of references) {
-    const object = objects.get(reference.object_key);
+  const requireObject = (
+    objectKey: string,
+    sha256: string,
+    sizeBytes?: number,
+  ) => {
+    const object = objects.get(objectKey);
     if (
-      !object || object.sha256 !== reference.sha256 ||
-      object.sizeBytes !== Number(reference.size_bytes)
+      !object || object.sha256 !== sha256 ||
+      (sizeBytes !== undefined && object.sizeBytes !== sizeBytes)
     ) throw new Error("SKILL_STORAGE_INVENTORY_INCOMPLETE");
+  };
+  const skillFiles = await database<
+    { object_key: string; sha256: string; size_bytes: number }[]
+  >`select distinct object_key, sha256, size_bytes from bakery.skill_files`;
+  for (const reference of skillFiles) {
+    requireObject(
+      reference.object_key,
+      reference.sha256,
+      Number(reference.size_bytes),
+    );
+  }
+  const blobs = await database<
+    { organization_id: string; sha256: string; size_bytes: number }[]
+  >`select organization_id, sha256, size_bytes from bakery.blobs`;
+  for (const blob of blobs) {
+    requireObject(
+      blobObjectKey(blob.organization_id, blob.sha256),
+      blob.sha256,
+      Number(blob.size_bytes),
+    );
+  }
+  const bundles = await database.unsafe<
+    { bundle_object_ref: string; bundle_digest: string }[]
+  >(
+    `select version.bundle_object_ref, version.bundle_digest
+       from bakery.plugin_versions version
+      where ${pluginBundleStillWanted("version")}`,
+  );
+  for (const bundle of bundles) {
+    requireObject(bundle.bundle_object_ref, bundle.bundle_digest);
   }
 }
