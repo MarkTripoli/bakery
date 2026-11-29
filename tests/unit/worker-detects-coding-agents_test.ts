@@ -254,6 +254,30 @@ Deno.test("a run already under way is not started twice", async () => {
   assertEquals(versionProbes, 1);
 });
 
+Deno.test("first detection stays pending until the start run finishes, then the agents are there", async () => {
+  const release = Promise.withResolvers<void>();
+  const agents = new AgentDetector({
+    targets: [target("pi")],
+    run: async () => {
+      await release.promise;
+      return exited(0, "1.0.0");
+    },
+    monotonicNow: () => 0,
+  });
+  void agents.detect("start");
+  let settled = false;
+  const first = agents.firstDetection().then(() => {
+    settled = true;
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assertFalse(settled);
+  assertEquals(agents.inventoryComponents(), []);
+  release.resolve();
+  await first;
+  assertEquals(agents.inventoryComponents()[0]?.agentKey, "pi");
+  assertEquals(agents.inventoryComponents()[0]?.detectionTrigger, "start");
+});
+
 function refreshAssignment(): WorkerMaintenanceAssignment {
   return {
     operationId: crypto.randomUUID(),
