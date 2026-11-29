@@ -45,10 +45,11 @@ const INTEGRATIONS_PATH = "/settings/organization/integrations";
 
 /** One connection's own page. */
 export function ConnectionPage(
-  { connectionId, outcome, outcomeProvider }: {
+  { connectionId, outcome, outcomeProvider, repositoriesAdded = null }: {
     readonly connectionId: string;
     readonly outcome: ConnectionOutcome | null;
     readonly outcomeProvider: string;
+    readonly repositoriesAdded?: number | null;
   },
 ) {
   const api = useBakeryApi();
@@ -88,6 +89,7 @@ export function ConnectionPage(
             organizationId={organizationId}
             outcome={outcome}
             outcomeProvider={outcomeProvider}
+            repositoriesAdded={repositoriesAdded}
             scope={scoped}
           />
         )
@@ -194,8 +196,10 @@ function Loaded(
     organizationId,
     outcome,
     outcomeProvider,
+    repositoriesAdded,
     scope,
   }: {
+    readonly repositoriesAdded: number | null;
     readonly connection: IntegrationConnection;
     readonly canManage: boolean;
     readonly organizationId: string;
@@ -298,6 +302,7 @@ function Loaded(
         onTurnOn={() => void actions.setEnabled(true)}
         outcome={outcome}
         outcomeProvider={outcomeProvider}
+        repositoriesAdded={repositoriesAdded}
         permissions={permissionsOf(connection.grantedScopes)}
         repositories={{
           state: repositories.isError
@@ -327,6 +332,9 @@ function Loaded(
             actions.paging.ask(repositories.data ? "more" : "first");
             void repositories.refetch();
           },
+          ...(guided && canManage && status !== "revoked"
+            ? { onAddOnGitHub: reconnect }
+            : {}),
         }}
         state="ready"
         status={status}

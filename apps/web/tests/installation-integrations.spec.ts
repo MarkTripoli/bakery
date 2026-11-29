@@ -21,6 +21,7 @@ const unregistered = {
   ownerLogin: null,
   ownerId: null,
   ownerType: null,
+  public: null,
   htmlUrl: null,
   permissions: null,
   events: null,
@@ -246,7 +247,7 @@ test("AC2 Create GitHub App submits the manifest and state to GitHub", async ({ 
   expect(post?.body.get("manifest")).toBe(MANIFEST);
   expect(post?.body.get("state")).toBe("state-from-bakery");
   // The prefilled name is Bakery plus this deployment's host.
-  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1" }]);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: false }]);
   // The single-use state never reaches storage. The click navigates the page to
   // GitHub, so evaluating in the page races that navigation ("Execution context
   // was destroyed") and, when it wins, reads GitHub's storage instead of
@@ -276,7 +277,7 @@ test("the App name the administrator types is the name the manifest asks GitHub 
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await createButton(page).click();
   await expect.poll(() => f.githubPosts.length).toBe(1);
-  expect(f.begins).toEqual([{ name: "Acme Bakery Staging" }]);
+  expect(f.begins).toEqual([{ name: "Acme Bakery Staging", public: false }]);
 });
 
 test("AC3 an unknown or expired state is a recoverable error that changes nothing", async ({ page }) => {
@@ -964,4 +965,108 @@ test("Verify and save is single-flight", async ({ page }) => {
   });
   await expect(page.getByText("Bakery Test 912345")).toBeVisible();
   expect(f.puts).toHaveLength(1);
+});
+
+test("the App's owner is the account by default, and an organization needs its name before anything is sent", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const owner = page.getByRole("radiogroup", { name: "Who owns the app" });
+  await expect(owner.getByRole("radio", { name: "Your GitHub account" }))
+    .toBeChecked();
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await expect(install.getByRole("radio", { name: "Only your account" }))
+    .toBeChecked();
+  await expect(
+    install.getByText("Other accounts and organizations can't install it."),
+  )
+    .toBeVisible();
+  await owner.getByRole("radio", { name: "An organization" }).check();
+  const organization = page.getByRole("textbox", { name: "Organization" });
+  await expect(
+    page.getByText(
+      "Its name on GitHub, as in github.com/name. You need to be an owner.",
+    ),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect(page.getByText("Enter the organization's name on GitHub."))
+    .toBeVisible();
+  await expect(organization).toBeFocused();
+  expect(f.begins).toHaveLength(0);
+  await organization.fill(" acme-org ");
+  await expect(install.getByRole("radio", { name: "Only acme-org" }))
+    .toBeChecked();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{
+    name: "Bakery 127-0-0-1",
+    public: false,
+    organizationLogin: "acme-org",
+  }]);
+});
+
+test("an App any GitHub account can install says what that means and sends it as public", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await install.getByRole("radio", { name: "Any GitHub account" }).check();
+  await expect(
+    install.getByText(
+      "Bakery uses an installation only after someone in a Bakery organization connects it.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: true }]);
+});
+
+for (
+  const [label, value, text, link] of [
+    ["any account", true, "Any GitHub account", null],
+    [
+      "its owner only",
+      false,
+      "Only bakery-owner. Other organizations can't install it.",
+      "https://github.com/organizations/bakery-owner/settings/apps/bakery-test-912345/advanced",
+    ],
+    [
+      "an unknown audience",
+      null,
+      "Not known",
+      "https://github.com/organizations/bakery-owner/settings/apps/bakery-test-912345/advanced",
+    ],
+  ] as const
+) {
+  test(`a registered App for ${label} says who can install it`, async ({ page }) => {
+    await integrationsFixture(page, { ...registered, public: value });
+    await page.goto(PAGE_PATH);
+    const main = page.getByTestId("installation-integrations");
+    await expect(main.getByText("Who can install", { exact: true }))
+      .toBeVisible();
+    await expect(main.getByText(text, { exact: true })).toBeVisible();
+    const change = main.getByRole("link", { name: /Change on GitHub/ });
+    if (link === null) await expect(change).toHaveCount(0);
+    else {
+      await expect(change).toHaveAttribute("href", link);
+      await expect(change).toHaveAttribute("target", "_blank");
+    }
+  });
+}
+
+test("a registered App its user owns links to the account's App settings", async ({ page }) => {
+  await integrationsFixture(page, {
+    ...registered,
+    ownerType: "User",
+    public: false,
+  });
+  await page.goto(PAGE_PATH);
+  const main = page.getByTestId("installation-integrations");
+  await expect(
+    main.getByText("Only your account. Other organizations can't install it."),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: /Change on GitHub/ }))
+    .toHaveAttribute(
+      "href",
+      "https://github.com/settings/apps/bakery-test-912345/advanced",
+    );
 });

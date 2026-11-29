@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+    "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
-  "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced.",
+  "targetCompatibilityDigest": "sha256:ea843a46d86435b2af51fad1d665d0f1c98ec43c1e7d1026f9a3f6c8b859d2d0",
+  "reason": "Rebound onto main 7937063c: the GitHub App registration read gains public (who can install the App) and each integration connection read gains installationSettingsUrl. The earlier approval for 6bd9003a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+      "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

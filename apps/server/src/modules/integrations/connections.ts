@@ -27,6 +27,15 @@ const TIMESTAMP = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 // internal. The creating principal is shown (#68: "who connected").
 const connectionColumns = `connection.id, connection.provider,
   connection.label, connection.external_account_id as "externalAccountId",
+  case when connection.provider = 'github' then (
+    select case when installation.account_type = 'Organization'
+      then 'https://github.com/organizations/' || installation.account_login
+        || '/settings/installations/' || installation.external_authorization_id
+      else 'https://github.com/settings/installations/'
+        || installation.external_authorization_id end
+      from bakery.integration_installations as installation
+     where installation.id = connection.installation_id
+  ) end as "installationSettingsUrl",
   connection.config, connection.secret_id as "secretId",
   connection.granted_permissions as "grantedScopes",
   connection.granted_scope_names as "grantedScopeNames",

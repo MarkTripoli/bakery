@@ -271,6 +271,9 @@ async function settingsFixture(page: Page, options: SettingsOptions = {}) {
           provider: "github",
           label: "acme-org",
           externalAccountId: "7000001",
+          removedBy: null,
+          installationSettingsUrl:
+            "https://github.com/organizations/acme-org/settings/installations/7000001",
           config: {},
           secretId: null,
           health: "healthy",
