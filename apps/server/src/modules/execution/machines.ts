@@ -91,21 +91,36 @@ export type MachineTransactionClient = Parameters<
   Parameters<typeof withPgTransaction>[1]
 >[0];
 
-/**
- * Organization-scoped transaction with an explicit permission key. Machine
- * routes mix Admin maintenance (worker:manage) and Developer safe reads
- * (worker:read) over the same resources, so the permission is a parameter
- * instead of a hardcoded admin key.
- */
+type MachinePermission =
+  | "worker:read"
+  | "worker:manage"
+  | "providerAccount:manageOwn";
+
+type OrganizationActor = Awaited<ReturnType<typeof resolveOrganizationActor>>;
+
+export function actorAllows(
+  actor: OrganizationActor,
+  permission: MachinePermission,
+): boolean {
+  try {
+    authorize(actor, permission);
+    return true;
+  } catch (cause) {
+    if (cause instanceof StandardError) return false;
+    throw cause;
+  }
+}
+
 export async function machineTransaction<T>(
   context: Context<{ Variables: AuthVariables }>,
   options: ExecutionRouteOptions,
-  permission: "worker:read" | "worker:manage",
+  permission: MachinePermission,
   action: CatalogActionName,
   work: (
     transaction: MachineTransactionClient,
     organization: OrganizationId,
     principal: AuthenticatedSubject,
+    actor: OrganizationActor,
   ) => Promise<T>,
 ): Promise<T> {
   const principal = context.get("principal");
@@ -125,7 +140,7 @@ export async function machineTransaction<T>(
       organization,
     );
     authorize(actor, permission, { action });
-    return await work(transaction, organization, principal);
+    return await work(transaction, organization, principal, actor);
   }, context.req.raw.signal);
 }
 
