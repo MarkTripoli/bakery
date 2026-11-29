@@ -89,7 +89,9 @@ import { RepositoryExecutionContextSchema } from "../../../packages/contracts/sr
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import {
   type AccountHomeFor,
+  type AccountHomes,
   accountSourceDir,
+  anyAccountHomeReady,
   type HarnessCredentials,
   harnessCredentials,
   meteredModelKey,
@@ -216,6 +218,7 @@ export type ClaudeHarnessOptions = {
    */
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
+  readonly accountHomes?: AccountHomes;
   readonly eventRecorder?: ClaudeHarnessEventRecorder;
   readonly inner?: WorkerExecutor;
 };
@@ -2078,9 +2081,13 @@ function claudeCredentials(
 }
 
 async function claudeModelCheck(
-  authSourceDir: string,
+  options: ClaudeHarnessOptions,
 ): Promise<WorkerInventoryCheck> {
-  const available = await claudeAuthSourceAvailable(authSourceDir);
+  const available = await anyAccountHomeReady(
+    options.accountHomes,
+    options.authSourceDir,
+    claudeAuthSourceAvailable,
+  );
   return {
     checkId: CLAUDE_MODEL_CHECK_ID,
     checkVersion: CLAUDE_MODEL_CHECK_VERSION,
@@ -2170,7 +2177,7 @@ export function createClaudeHarnessExecutor(
       const delegated = await inner?.readinessChecks?.() ?? [];
       const checks = [
         ...delegated.filter((check) => check.checkId !== CLAUDE_MODEL_CHECK_ID),
-        await claudeModelCheck(options.authSourceDir),
+        await claudeModelCheck(options),
       ];
       return await harnessReadinessChecks(checks, guard, harnessBusy);
     },

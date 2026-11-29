@@ -191,6 +191,16 @@ export class AccountFolders {
     return this.folderOf(agentKey, chosen.id);
   }
 
+  readinessHomes(agentKey: CodingAgentKey): string[] | null {
+    const placements =
+      this.#synced?.filter((placement) => placement.agentKey === agentKey) ??
+        [];
+    if (placements.length === 0) return null;
+    return placements.filter((placement) =>
+      placement.enabled && !placement.signedOut
+    ).map((placement) => this.folderOf(agentKey, placement.id));
+  }
+
   signInTargets(agentKey: CodingAgentKey): AgentProbeTarget[] | null {
     const placements =
       this.#synced?.filter((placement) => placement.agentKey === agentKey) ??

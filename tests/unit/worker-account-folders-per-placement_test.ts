@@ -20,6 +20,7 @@ import {
 } from "../../apps/worker/src/agent-detection.ts";
 import { accountSourceDir } from "../../apps/worker/src/model-key.ts";
 import { createReviewerExecutor } from "../../apps/worker/src/reviewer.ts";
+import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { createClaudeJudgeTransport } from "../../apps/worker/src/bounded-judge.ts";
 import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
@@ -464,5 +465,77 @@ Deno.test("an agent's default home is never read, written or logged out by a job
     chosen = null;
     assertEquals(await reviewer.credentialRedactionSecrets?.(review), []);
     assertEquals(await judge(judgeCall), credentialsUnavailable);
+  });
+});
+
+Deno.test("the model and reviewer readiness checks read the placement folders, never a signed-in default home", async () => {
+  await withStateDir(async (stateDir) => {
+    const claudeHome = join(stateDir, "default-claude-home");
+    await mkdir(claudeHome);
+    await writeFile(join(claudeHome, ".credentials.json"), "{}");
+    const before = (await stat(join(claudeHome, ".credentials.json"))).mtimeMs;
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code")],
+      run: recorder().run,
+    });
+    const accountHomes = () => folders.readinessHomes("claude_code");
+    const harness = createClaudeHarnessExecutor(
+      {
+        publishFor: () => {
+          throw new Error("UNUSED");
+        },
+        repositoryFor: () => stateDir,
+        authSourceDir: claudeHome,
+        accountHomes,
+      } as Parameters<typeof createClaudeHarnessExecutor>[0],
+    );
+    const reviewer = createReviewerExecutor(
+      {
+        inner: {
+          supportedActions: [],
+          execute: () => Promise.reject(new Error("not delegated")),
+        } as unknown as WorkerExecutor,
+        repository: "/nonexistent-repository",
+        stateDir: "/nonexistent-state",
+        claude: {
+          authSourceDir: claudeHome,
+          accountHomes,
+          claudeExecutable: join(stateDir, "no-claude-here"),
+        },
+      } as Parameters<typeof createReviewerExecutor>[0],
+    );
+    const modelCheck = async () =>
+      (await harness.readinessChecks!()).find((check) =>
+        check.checkId === "capability:model"
+      )?.status;
+    const reviewerReason = async () =>
+      (await reviewer.readinessChecks!()).find((check) =>
+        check.checkId === "capability:reviewer"
+      )?.reason;
+    const credentialsMissing =
+      "Claude Code credentials are unavailable to the worker.";
+
+    await folders.apply([]);
+    assertEquals(await modelCheck(), "pass");
+    assertNotEquals(await reviewerReason(), credentialsMissing);
+
+    await folders.apply([
+      placement(CLAUDE_A, "claude_code"),
+      placement(CLAUDE_B, "claude_code", true),
+    ]);
+    assertEquals(await modelCheck(), "fail");
+    assertEquals(await reviewerReason(), credentialsMissing);
+
+    await writeFile(
+      join(stateDir, "accounts", "claude_code", CLAUDE_A, ".credentials.json"),
+      "{}",
+    );
+    assertEquals(await modelCheck(), "pass");
+    assertNotEquals(await reviewerReason(), credentialsMissing);
+    assertEquals(
+      (await stat(join(claudeHome, ".credentials.json"))).mtimeMs,
+      before,
+    );
   });
 });

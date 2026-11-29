@@ -95,6 +95,19 @@ export type AccountHomeFor = (
   assignment: JobAssignment,
 ) => Promise<string | null>;
 
+export type AccountHomes = () => readonly string[] | null;
+
+export async function anyAccountHomeReady(
+  accountHomes: AccountHomes | undefined,
+  defaultHome: string,
+  ready: (home: string) => Promise<boolean>,
+): Promise<boolean> {
+  for (const home of accountHomes?.() ?? [defaultHome]) {
+    if (await ready(home)) return true;
+  }
+  return false;
+}
+
 export function accountSourceDir(
   accountHomeFor: AccountHomeFor | undefined,
   assignment: JobAssignment,

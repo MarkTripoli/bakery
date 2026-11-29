@@ -434,6 +434,7 @@ export async function main(
         authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
         accountHomeFor: (assignment) =>
           accountFolders.accountHomeFor("claude_code", assignment),
+        accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
         // The design tool is a capability binding (#436): a Paper connection
@@ -512,6 +513,7 @@ export async function main(
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
           accountHomeFor: (assignment) =>
             accountFolders.accountHomeFor("claude_code", assignment),
+          accountHomes: () => accountFolders.readinessHomes("claude_code"),
           claudeExecutable: claudeHarness.executable,
           model: claudeHarness.model,
           effort: claudeHarness.effort,

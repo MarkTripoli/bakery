@@ -57,7 +57,9 @@ import type {
 } from "./types.ts";
 import {
   type AccountHomeFor,
+  type AccountHomes,
   accountSourceDir,
+  anyAccountHomeReady,
   type MeteredModelKey,
   meteredModelKey,
   type ReadModelKey,
@@ -165,6 +167,7 @@ export type ReviewerClaudeOptions = {
   /** Directory holding the Claude Code credentials file; required. */
   readonly authSourceDir: string;
   readonly accountHomeFor?: AccountHomeFor;
+  readonly accountHomes?: AccountHomes;
   /** Pinned `claude` executable; defaults to the operator's PATH. */
   readonly claudeExecutable?: string;
   /** Model selector passed as `--model`. */
@@ -960,7 +963,13 @@ export function createReviewerExecutor(
   let probe: { readonly runnable: boolean; readonly at: number } | undefined;
   const readinessCheck = async (): Promise<WorkerInventoryCheck> => {
     let result: Readiness = { ok: true };
-    if (!await claudeAuthSourceAvailable(options.claude.authSourceDir)) {
+    if (
+      !await anyAccountHomeReady(
+        options.claude.accountHomes,
+        options.claude.authSourceDir,
+        claudeAuthSourceAvailable,
+      )
+    ) {
       result = { ok: false, reason: CLI_CREDENTIAL_REASON };
     } else {
       const now = Date.now();
