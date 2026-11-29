@@ -1039,3 +1039,163 @@ Deno.test("a detected coding agent reads back with its sign-in state and whether
       "schedule",
     );
   }));
+
+Deno.test("detected agents get settings an Admin can turn off, reorder and make default", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-settings",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const agents = [
+      detectedAgent(
+        "harness.claude",
+        "claude_code",
+        "2.1.50",
+        "signed_in",
+        "start",
+      ),
+      detectedAgent("harness.codex", "codex", "0.50.0", "signed_out", "start"),
+    ];
+    const report = async (
+      expectedInventoryRevision: number,
+      components: unknown[],
+    ) => {
+      const response = await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision,
+          components,
+          checks: [],
+        },
+        {
+          headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      return (await response.json() as { inventoryRevision: number })
+        .inventoryRevision;
+    };
+    type Agent = {
+      agentKey: string;
+      status: string;
+      enabled: boolean;
+      position: number;
+      isDefault: boolean;
+      autoUpdate: boolean;
+      autoUpdateSetBy: string | null;
+      settingsVersion: number;
+    };
+    const list = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents?limit=25`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200);
+      return (contractSchemas["Page<WorkerAgent>"].parse(
+        await response.json(),
+      ) as unknown as { items: Agent[] }).items;
+    };
+    const order = async () =>
+      (await list()).map((agent) =>
+        `${agent.position}:${agent.agentKey}:${agent.enabled ? "on" : "off"}${
+          agent.isDefault ? ":default" : ""
+        }`
+      );
+    const patch = async (
+      agentKey: string,
+      body: Record<string, unknown>,
+      ifMatch?: string,
+    ) => {
+      const current = (await list()).find((agent) =>
+        agent.agentKey === agentKey
+      );
+      return await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents/${agentKey}`,
+        body,
+        {
+          method: "PATCH",
+          idempotencyKey: crypto.randomUUID(),
+          headers: {
+            "If-Match": ifMatch ?? `"${current?.settingsVersion ?? 0}"`,
+          },
+        },
+      );
+    };
+
+    const revision = await report(1, agents);
+    assertEquals(await order(), ["1:claude_code:on:default", "2:codex:on"]);
+    assertEquals(
+      (await list()).map((agent) => agent.status),
+      ["ready", "sign_in"],
+    );
+    await report(revision, [
+      ...agents,
+      detectedAgent("harness.pi", "pi", "0.31.0", "unknown", "schedule"),
+    ]);
+    assertEquals(await order(), [
+      "1:claude_code:on:default",
+      "2:codex:on",
+      "3:pi:on",
+    ]);
+
+    const made = await patch("codex", { isDefault: true });
+    assertEquals(made.status, 200, await made.clone().text());
+    contractSchemas.WorkerAgent.parse(await made.json());
+    assertEquals(await order(), [
+      "1:claude_code:on",
+      "2:codex:on:default",
+      "3:pi:on",
+    ]);
+
+    const moved = await patch("pi", { position: 1 });
+    assertEquals(moved.status, 200, await moved.clone().text());
+    const off = await patch("codex", { enabled: false });
+    assertEquals(off.status, 200, await off.clone().text());
+    assertEquals(await order(), [
+      "1:pi:on:default",
+      "2:claude_code:on",
+      "3:codex:off",
+    ]);
+
+    const disabledDefault = await patch("codex", { isDefault: true });
+    assertEquals(disabledDefault.status, 422);
+    assertEquals(await problemCode(disabledDefault), "UNPROCESSABLE");
+    const stale = await patch("pi", { enabled: false }, '"999"');
+    assertEquals(stale.status, 412);
+    assertEquals(await problemCode(stale), "PRECONDITION_FAILED");
+    const unknown = await patch("acp:missing", { enabled: false }, '"1"');
+    assertEquals(unknown.status, 404);
+
+    const autoUpdate = await patch("claude_code", { autoUpdate: true });
+    assertEquals(autoUpdate.status, 200, await autoUpdate.clone().text());
+    const claude = (await list()).find((agent) =>
+      agent.agentKey === "claude_code"
+    );
+    assertEquals(claude?.autoUpdate, true);
+    assertEquals(claude?.autoUpdateSetBy, fixture.principalId);
+    const audits = await fixture.pgDatabase.query<{ count: string }>(
+      `select count(*)::text as count from bakery.audit_events
+       where organization_id = $1 and operation = 'workerAgents.update'
+         and details->>'agentKey' = 'claude_code'
+         and details->>'autoUpdateChanged' = 'true'`,
+      [fixture.organizationId],
+    );
+    assertEquals(audits.rows[0]?.count, "1");
+
+    await patch("pi", { enabled: false });
+    await patch("claude_code", { enabled: false });
+    assertEquals(await order(), [
+      "1:pi:off",
+      "2:claude_code:off",
+      "3:codex:off",
+    ]);
+  }));

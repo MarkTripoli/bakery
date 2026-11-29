@@ -414,7 +414,7 @@ export async function reportProviderAuth(
   return noStoreJsonResponse(response, 200);
 }
 
-function requireIfMatchVersion(
+export function requireIfMatchVersion(
   context: Context<{ Variables: AuthVariables }>,
 ): number {
   const version = parseStrongIfMatch(context.req.header("If-Match"));
@@ -424,7 +424,9 @@ function requireIfMatchVersion(
   return version;
 }
 
-function requestMetadataLocal(context: Context<{ Variables: AuthVariables }>) {
+export function requestMetadataLocal(
+  context: Context<{ Variables: AuthVariables }>,
+) {
   return {
     requestId: context.req.header("X-Bakery-Request-Id") ??
       crypto.randomUUID(),

@@ -16251,6 +16251,43 @@ const transportSchemas = {
         }
       ],
       "description": "Chooses which pass of a workflow step to describe; a step that repeats has one pass per iteration, each with its own start time, remembered facts and session."
+    },
+    "WorkerAgentUpdate": {
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "Turn this agent on or off on this machine. Turning off the default moves the default to the enabled agent highest in the order, or leaves none when no agent is on; turning off the last enabled agent is allowed and leaves the machine with no agent to run jobs."
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100
+          },
+          "description": "Where this agent goes in the machine's order, counted from 1. The other agents shift to keep the order 1, 2, 3 with no gaps; a number past the end puts the agent last."
+        },
+        {
+          "name": "isDefault",
+          "type": "boolean",
+          "required": false,
+          "description": "True makes this agent the machine's one default, used when a run names no agent; a disabled agent cannot be the default (UNPROCESSABLE). False on the current enabled default is UNPROCESSABLE: choose another default instead."
+        },
+        {
+          "name": "autoUpdate",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether Bakery may update this agent on this machine by itself when a newer supported version appears; off by default. Changing it records who changed it and when, and is audited."
+        }
+      ],
+      "rules": [
+        "The If-Match header carries the agent row's settingsVersion; a stale value returns PRECONDITION_FAILED and nothing changes.",
+        "Every rule is checked under the machine's row lock: a machine has exactly one default among its enabled agents, or none when no agent is enabled."
+      ],
+      "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
     }
   },
   "projections": {
@@ -40468,6 +40505,106 @@ const transportSchemas = {
         "name": "Their display name, or null when it is not known.",
         "at": "UTC time the machine was retired."
       }
+    },
+    "WorkerAgentFeatures": {
+      "fields": [
+        "steering",
+        "toolGateway",
+        "usage"
+      ],
+      "fieldTypes": {
+        "steering": "boolean",
+        "toolGateway": "boolean",
+        "usage": "boolean"
+      },
+      "nullableFields": [
+        "steering",
+        "toolGateway",
+        "usage"
+      ],
+      "description": "Which Bakery features this agent supports on a machine; null means Bakery does not know yet and the page reads Unknown.",
+      "fieldDescriptions": {
+        "steering": "Whether a person can steer the agent while it runs; null when not known.",
+        "toolGateway": "Whether the agent can use Bakery tools through the tool gateway; null when not known.",
+        "usage": "Whether the agent reports token usage; null when not known, never read as zero."
+      }
+    },
+    "WorkerAgent": {
+      "fields": [
+        "agentKey",
+        "displayName",
+        "source",
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "status",
+        "features",
+        "enabled",
+        "position",
+        "isDefault",
+        "autoUpdate",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt",
+        "settingsVersion"
+      ],
+      "nullableFields": [
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt"
+      ],
+      "fieldTypes": {
+        "agentKey": "enum(claude_code|codex|pi)",
+        "displayName": "string",
+        "source": "enum(builtin)",
+        "version": "string",
+        "latestVersion": "string",
+        "support": "enum(supported|unsupported)",
+        "supportedRange": "string",
+        "signIn": "enum(signed_in|signed_out|unknown)",
+        "status": "enum(ready|sign_in|update_available|unsupported_version|not_detected)",
+        "features": "WorkerAgentFeatures",
+        "enabled": "boolean",
+        "position": "integer",
+        "isDefault": "boolean",
+        "autoUpdate": "boolean",
+        "autoUpdateSetBy": "uuid",
+        "autoUpdateSetAt": "timestamp",
+        "lastDetectedAt": "timestamp",
+        "settingsVersion": "integer"
+      },
+      "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content.",
+      "fieldDescriptions": {
+        "agentKey": "Built-in coding agent this row is about.",
+        "displayName": "Plain name of the agent as people know it, such as Claude Code.",
+        "source": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi.",
+        "version": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected.",
+        "latestVersion": "Newest version the release check offers for this agent; null when unknown.",
+        "support": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected.",
+        "supportedRange": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected.",
+        "signIn": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected.",
+        "status": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it).",
+        "features": "Which Bakery features this agent supports.",
+        "enabled": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here.",
+        "position": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off.",
+        "isDefault": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one.",
+        "autoUpdate": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on.",
+        "autoUpdateSetBy": "The person who last changed autoUpdate; null when nobody has.",
+        "autoUpdateSetAt": "UTC time autoUpdate was last changed; null when it never was.",
+        "lastDetectedAt": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected.",
+        "settingsVersion": "Version of this agent's settings, sent back as If-Match when changing them."
+      }
+    },
+    "Page<WorkerAgent>": {
+      "pageOf": "WorkerAgent",
+      "description": "Cursor page of one machine's coding agents in the machine's order, with detection results and settings; readable by Developers and carrying no paths or credential content."
     }
   },
   "pageEnvelope": {

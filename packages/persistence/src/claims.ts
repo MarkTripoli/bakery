@@ -552,6 +552,15 @@ export function createClaimsRepository(
            or agent_config->>'harness' is null
            or ('harness:' || (agent_config->>'harness')) = any($5::text[])
          )
+         and not exists (
+           select 1
+             from bakery.worker_agent_settings turned_off_agent
+            where turned_off_agent.organization_id = jobs.organization_id
+              and turned_off_agent.worker_host_id = $6::uuid
+              and turned_off_agent.enabled = false
+              and jsonb_typeof(jobs.agent_config) = 'object'
+              and turned_off_agent.agent_key = jobs.agent_config->>'harness'
+         )
        order by priority desc, available_at asc, id asc
        for update skip locked`,
         [
@@ -562,6 +571,7 @@ export function createClaimsRepository(
           supportedActions,
           identity.host.os,
           advertisedHarnesses,
+          identity.host.id,
         ],
       );
       // Bound durable writes and retained locks without starving valid work

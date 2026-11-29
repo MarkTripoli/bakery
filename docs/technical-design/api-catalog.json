@@ -5952,6 +5952,51 @@
     },
     {
       "group": "Workers",
+      "method": "GET",
+      "path": "/v1/workers/{id}/agents",
+      "action": "workerAgents.list",
+      "access": "Developer",
+      "permission": "worker:read",
+      "input": "CursorQuery",
+      "output": "Page<WorkerAgent>",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Read; opaque cursor pagination",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context"
+    },
+    {
+      "group": "Workers",
+      "method": "PATCH",
+      "path": "/v1/workers/{id}/agents/{agentKey}",
+      "action": "workerAgents.update",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "WorkerAgentUpdate",
+      "output": "WorkerAgent",
+      "event": "",
+      "mcp": null,
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context"
+    },
+    {
+      "group": "Workers",
       "method": "POST",
       "path": "/v1/workers/{id}/maintenance",
       "action": "workerMaintenance.create",

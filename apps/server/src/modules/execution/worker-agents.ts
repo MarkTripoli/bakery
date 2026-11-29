@@ -1,0 +1,222 @@
+import { type Context } from "hono";
+import type { AuthVariables } from "../auth/middleware.ts";
+import { StandardError } from "@bakery/contracts/http";
+import {
+  CODING_AGENT_DISPLAY_NAMES,
+  CODING_AGENT_FEATURES,
+  isCodingAgentKey,
+  readableAgentVersion,
+  workerAgentStatus,
+} from "@bakery/contracts/coding-agents";
+import { updateWorkerAgentSetting } from "@bakery/persistence/machine-readiness";
+import {
+  type CursorBinding,
+  decodeCursor,
+  encodeCursor,
+} from "../../platform/cursor.ts";
+import {
+  contractSchemas,
+  type OrganizationId,
+} from "@bakery/contracts/contracts";
+import { iso } from "./shared.ts";
+import { jsonResponse, parseContract } from "./http.ts";
+import {
+  machineTransaction,
+  type MachineTransactionClient,
+} from "./machines.ts";
+import {
+  requestMetadataLocal,
+  requireIfMatchVersion,
+} from "./provider-bindings.ts";
+import type { ExecutionRouteOptions } from "./shared.ts";
+
+export type WorkerAgentRow = {
+  id: string;
+  agentKey: string;
+  enabled: boolean;
+  position: number;
+  isDefault: boolean;
+  autoUpdate: boolean;
+  autoUpdateSetBy: string | null;
+  autoUpdateSetAt: Date | null;
+  settingsVersion: number;
+  componentId: string | null;
+  actualVersion: string | null;
+  latestVersion: string | null;
+  support: string | null;
+  supportedRange: string | null;
+  signIn: string | null;
+  lastDetectedAt: Date | null;
+};
+
+const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
+  setting.enabled, setting.position, setting.is_default as "isDefault",
+  setting.auto_update as "autoUpdate",
+  setting.auto_update_set_by as "autoUpdateSetBy",
+  setting.auto_update_set_at as "autoUpdateSetAt",
+  setting.version as "settingsVersion",
+  component.id as "componentId", component.actual_version as "actualVersion",
+  component.available_version as "latestVersion", component.support,
+  component.supported_range as "supportedRange",
+  component.sign_in_state as "signIn",
+  component.observed_at as "lastDetectedAt"
+  from bakery.worker_agent_settings as setting
+  left join bakery.worker_components as component
+    on component.organization_id = setting.organization_id
+   and component.worker_host_id = setting.worker_host_id
+   and component.agent_key = setting.agent_key`;
+
+export function workerAgentProjection(row: WorkerAgentRow) {
+  const detected = row.componentId !== null;
+  const version = detected ? readableAgentVersion(row.actualVersion) : null;
+  const latestVersion = detected ? row.latestVersion : null;
+  const known = isCodingAgentKey(row.agentKey) ? row.agentKey : null;
+  return contractSchemas.WorkerAgent.parse({
+    agentKey: row.agentKey,
+    displayName: known === null
+      ? row.agentKey
+      : CODING_AGENT_DISPLAY_NAMES[known],
+    source: "builtin",
+    version,
+    latestVersion,
+    support: detected ? row.support : null,
+    supportedRange: detected ? row.supportedRange : null,
+    signIn: detected ? row.signIn : null,
+    status: workerAgentStatus({
+      detected,
+      support: row.support,
+      signIn: row.signIn,
+      version,
+      latestVersion,
+    }),
+    features: known === null
+      ? { steering: null, toolGateway: null, usage: null }
+      : { ...CODING_AGENT_FEATURES[known] },
+    enabled: row.enabled,
+    position: row.position,
+    isDefault: row.isDefault,
+    autoUpdate: row.autoUpdate,
+    autoUpdateSetBy: row.autoUpdateSetBy,
+    autoUpdateSetAt: row.autoUpdateSetAt ? iso(row.autoUpdateSetAt) : null,
+    lastDetectedAt: detected && row.lastDetectedAt
+      ? iso(row.lastDetectedAt)
+      : null,
+    settingsVersion: row.settingsVersion,
+  });
+}
+
+export async function listWorkerAgents(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  return await machineTransaction(
+    context,
+    options,
+    "worker:read",
+    "workerAgents.list",
+    async (transaction, organization, principal) => {
+      const binding: CursorBinding = {
+        action: "workerAgents.list",
+        organizationId: organization,
+        principalId: principal.principalId,
+        ordering: "position:asc,id:asc",
+        filters: JSON.stringify({ workerHostId }),
+        schemaVersion: 1,
+      };
+      const cursor = context.req.query("cursor") ?? undefined;
+      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const hosts = await transaction.query<{ id: string }>(
+        `select id from bakery.worker_hosts
+         where organization_id = $1 and id = $2`,
+        [organization, workerHostId],
+      );
+      if (hosts.rows.length === 0) {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      const position = await decodeCursor(options.secret, cursor, binding);
+      const rows = await transaction.query<WorkerAgentRow>(
+        `select ${WORKER_AGENT_COLUMNS}
+         where setting.organization_id = $1 and setting.worker_host_id = $2
+           and ($3::integer is null
+             or (setting.position, setting.id) > ($3, $4::uuid))
+         order by setting.position asc, setting.id asc
+         limit $5`,
+        [
+          organization,
+          workerHostId,
+          position?.position ?? null,
+          position?.id ?? null,
+          limit + 1,
+        ],
+      );
+      const visible = rows.rows.slice(0, limit);
+      const last = visible.at(-1);
+      const nextCursor = rows.rows.length > limit && last
+        ? await encodeCursor(options.secret, binding, {
+          position: last.position,
+          id: last.id,
+        })
+        : null;
+      const page = contractSchemas["Page<WorkerAgent>"].parse({
+        items: visible.map(workerAgentProjection),
+        nextCursor,
+      });
+      return jsonResponse(page, 200, false);
+    },
+  );
+}
+
+async function workerAgent(
+  transaction: MachineTransactionClient,
+  organizationId: OrganizationId,
+  workerHostId: string,
+  agentKey: string,
+) {
+  const rows = await transaction.query<WorkerAgentRow>(
+    `select ${WORKER_AGENT_COLUMNS}
+     where setting.organization_id = $1 and setting.worker_host_id = $2
+       and setting.agent_key = $3`,
+    [organizationId, workerHostId, agentKey],
+  );
+  const row = rows.rows[0];
+  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  return workerAgentProjection(row);
+}
+
+export async function updateWorkerAgent(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  const agentKey = context.req.param("agentKey") ?? "";
+  const change = await parseContract(
+    context,
+    contractSchemas.WorkerAgentUpdate,
+  );
+  const metadata = requestMetadataLocal(context);
+  const expectedVersion = requireIfMatchVersion(context);
+  return await machineTransaction(
+    context,
+    options,
+    "worker:manage",
+    "workerAgents.update",
+    async (transaction, organization, principal) => {
+      await updateWorkerAgentSetting(transaction, {
+        organizationId: organization,
+        principalId: principal.principalId,
+        workerHostId,
+        agentKey,
+        expectedVersion,
+        change,
+        metadata,
+        now: new Date(),
+      });
+      return jsonResponse(
+        await workerAgent(transaction, organization, workerHostId, agentKey),
+        200,
+        false,
+      );
+    },
+  );
+}
