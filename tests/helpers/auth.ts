@@ -346,10 +346,11 @@ export async function openAuthFixture(options: {
         }
         openAuthFixtureCount -= 1;
         try {
-          if (openAuthFixtureCount === 0) {
+          const resetOptions = readTestDatabaseResetOptions();
+          if (openAuthFixtureCount === 0 && resetOptions.confirmation) {
             await resetToMigratedBaseline(database, pgDatabase, {
               targetUrl: url,
-              ...readTestDatabaseResetOptions(),
+              ...resetOptions,
             });
           }
         } finally {
