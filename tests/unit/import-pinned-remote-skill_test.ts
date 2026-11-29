@@ -160,6 +160,8 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
     "http.followRedirects=false",
     "-c",
     "protocol.version=2",
+    "-c",
+    "http.curloptResolve=127.0.0.1:43127:127.0.0.1",
     "fetch",
     "--no-tags",
     "--depth=1",

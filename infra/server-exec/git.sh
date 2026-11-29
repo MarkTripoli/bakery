@@ -60,10 +60,26 @@ file_limit=unlimited:unlimited
 check_url() {
   case "$1" in *[[:space:][:cntrl:]]*) exit 64 ;; esac
   case "$1" in
-    https://[A-Za-z0-9]*) protocols=https ;;
+    https://[A-Za-z0-9]* | https://\[[0-9A-Fa-f:.]*\]/*) protocols=https ;;
     http://127.0.0.1:[0-9]*/*) protocols=https:http ;;
     *) exit 64 ;;
   esac
+}
+
+check_pin() {
+  authority=${1#*://}
+  authority=${authority%%/*}
+  case "$authority" in *[!]A-Za-z0-9._:[-]*) exit 64 ;; esac
+  case "$authority" in
+    *\]) authority="$authority:443" ;;
+    \[*\]:* | [!\[]*:*) ;;
+    \[*) exit 64 ;;
+    *) authority="$authority:443" ;;
+  esac
+  case "$2" in "$authority":*) ;; *) exit 64 ;; esac
+  address=${2#"$authority":}
+  case "$address" in "" | *[!0-9A-Fa-f.:\[\]]*) exit 64 ;; esac
+  pin=$2
 }
 
 remote_git() {
@@ -76,6 +92,7 @@ remote_git() {
     -c core.hooksPath=/dev/null -c core.fsmonitor=false \
     -c credential.helper= -c core.askPass= -c http.followRedirects=false \
     -c protocol.version=2 -c maintenance.auto=false -c gc.auto=0 \
+    -c "http.curloptResolve=$pin" \
     "$@"
 }
 
@@ -123,36 +140,40 @@ case "$op" in
     local_git ls-tree -r -z --full-tree FETCH_HEAD --
     ;;
   fetch)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
+    revision=$3
     check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
     remote_git fetch --no-tags --depth=1 --filter=blob:none -- "$url" "$revision"
     ;;
   fetch-snapshot)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
+    revision=$3
     check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in refs/heads/*) ;; *) exit 64 ;; esac
     case "$revision" in *[!A-Za-z0-9._/-]* | *..* | */ | *//*) exit 64 ;; esac
     file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"
     remote_git fetch --no-tags --depth=1 --filter=blob:limit="$snapshot_blob_bytes" -- "$url" "$revision"
     ;;
   ls-remote)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
+    revision=$3
     check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
     remote_git ls-remote -- "$url" "$revision"
     ;;
   fetch-blobs)
-    [ "$#" -ge 2 ] && [ "$#" -le $((max_fetch_blobs + 1)) ] || exit 64
+    [ "$#" -ge 3 ] && [ "$#" -le $((max_fetch_blobs + 2)) ] || exit 64
     url=$1
-    shift
     check_url "$url"
+    check_pin "$url" "$2"
+    shift 2
     for object in "$@"; do
       is_oid "$object" || exit 64
     done

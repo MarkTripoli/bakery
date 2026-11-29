@@ -7,6 +7,8 @@ import {
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
 import type { TrustedRepositorySource } from "../knowledge/import.ts";
+import { approveAddress } from "../catalog/source-adapters.ts";
+import { nodeResolver } from "../../platform/telemetry-destinations/address-policy.ts";
 
 export const CONNECTED_MAPPING_PREFIX = "connection:";
 const FETCH_DEADLINE_MS = 60_000;
@@ -169,6 +171,10 @@ export async function fetchConnectedRepositorySnapshot(
   const url = `${origin}/${encodeURIComponent(row.owner)}/${
     encodeURIComponent(row.name)
   }.git`;
+  const approved = await approveAddress(
+    { resolveHost: nodeResolver, publicAddressesOnly: false },
+    url,
+  ).catch(() => sourceUnreadable());
   const directory = await makeRepositoryCheckDirectory();
   const cleanup = () => Deno.remove(directory, { recursive: true });
   try {
@@ -184,6 +190,8 @@ export async function fetchConnectedRepositorySnapshot(
     try {
       await runLauncher(directory, [
         ...FETCH_CONFIG,
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
         "fetch",
         "--no-tags",
         "--depth=1",

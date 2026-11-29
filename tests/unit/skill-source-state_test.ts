@@ -66,6 +66,10 @@ Deno.test("each server code has its own words and unknown ones do not guess", ()
     "timeout",
   );
   assertEquals(
+    importFailureKind("SOURCE_HOST_NOT_FOUND", "", "main", false),
+    "hostNotFound",
+  );
+  assertEquals(
     importFailureKind("SOURCE_REVISION_NOT_FOUND", "", "main", false),
     "missingRevision",
   );
