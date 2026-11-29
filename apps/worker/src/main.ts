@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
+import { AgentDetector, agentProbeTargets } from "./agent-detection.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { type AttemptProof, WorkerApiClient } from "./client.ts";
 import {
@@ -521,9 +522,19 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         event: "maintenance_no_managed_components",
       }));
     }
+    const agentDetection = new AgentDetector({
+      targets: agentProbeTargets(codingHarnesses, {
+        home,
+        claudeConfigDir: config.claudeAuthSourceDir,
+        codexHome: config.codexAuthSourceDir,
+        piAgentDir: piAgentSourceDir,
+      }),
+    });
+    void agentDetection.detect("start");
     const maintenance = new MaintenanceExecutor({
       journal: await MaintenanceJournalStore.open(config.stateDir),
       adapters: maintenanceAdapters,
+      refreshInventory: () => agentDetection.detect("refresh"),
       report: async (operationId, body, idempotencyKey) => {
         await client.reportMaintenance(operationId, body, idempotencyKey);
       },
@@ -531,6 +542,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     const supervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
       maintenance,
+      agentDetection,
       config,
       client,
       registrationStore,
@@ -572,6 +584,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       }
     } finally {
       localDiscovery?.stop();
+      await agentDetection.stop();
       Deno.removeSignalListener("SIGTERM", drainForSigterm);
       Deno.removeSignalListener("SIGINT", drainForSigint);
     }

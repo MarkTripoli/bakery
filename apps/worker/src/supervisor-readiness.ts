@@ -63,6 +63,13 @@ function statusesOf(
   return new Map(checks.map((check) => [check.checkId, check.status]));
 }
 
+function componentStatus(component: WorkerInventoryComponent): string {
+  const release = `${component.actualDigest ?? ""}@${component.actualVersion}`;
+  return component.agentKey === undefined
+    ? release
+    : `${release}|${component.signIn}|${component.detectionTrigger}|${component.observedAt}`;
+}
+
 function sameStatuses(
   left: ReadonlyMap<string, string> | null,
   right: ReadonlyMap<string, string>,
@@ -141,6 +148,8 @@ export async function refreshReadiness(
 ): Promise<void> {
   const readinessChecks = state.executor?.readinessChecks;
   if (!readinessChecks || !state.executor) return;
+  void state.agentDetection?.detectWhenDue();
+  await state.agentDetection?.firstDetection();
   const readiness = state.readiness;
   if (!heartbeat.replayed) {
     readiness.inventoryRevision = heartbeat.inventoryRevision;
@@ -152,11 +161,12 @@ export async function refreshReadiness(
   let checks: WorkerInventoryCheck[];
   let components: WorkerInventoryComponent[];
   try {
-    // Managed components travel with every report so an Admin can target
-    // them for maintenance.
-    components = await state.maintenance?.inventoryComponents?.(
-      new Date().toISOString(),
-    ) ?? [];
+    components = [
+      ...await state.maintenance?.inventoryComponents?.(
+        new Date().toISOString(),
+      ) ?? [],
+      ...state.agentDetection?.inventoryComponents() ?? [],
+    ];
     capabilityChecks = configuredCapabilityChecks(
       state,
       await readinessChecks.call(state.executor),
@@ -188,7 +198,7 @@ export async function refreshReadiness(
   for (const component of components) {
     statuses.set(
       `component:${component.componentKey}`,
-      `${component.actualDigest ?? ""}@${component.actualVersion}`,
+      componentStatus(component),
     );
   }
   const now = state.monotonicNow();
