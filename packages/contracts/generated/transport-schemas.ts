@@ -1921,7 +1921,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": false,
           "bounds": {
             "maxLength": 200
@@ -3055,7 +3055,7 @@ const transportSchemas = {
         },
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": true,
           "bounds": {
             "maxLength": 200

@@ -397,6 +397,53 @@ Deno.test("manage immutable agent definitions through the mounted PostgreSQL API
       );
     });
 
+    await test.step("an agent name must hold text and stay within 200 characters", async () => {
+      for (const name of ["", "   ", "B".repeat(201)]) {
+        const refused = await expectNoFacts(
+          () =>
+            send(
+              "POST",
+              "/v1/agents",
+              command({
+                body: {
+                  slug: `probe-name-${name.length}`,
+                  name,
+                  description: "",
+                },
+              }),
+            ),
+          400,
+        );
+        const problem = await refused.json() as {
+          errors?: { field?: string; path?: string }[];
+        };
+        assert(
+          JSON.stringify(problem).includes("name"),
+          JSON.stringify(problem),
+        );
+      }
+      for (const name of ["", "   ", "B".repeat(2000)]) {
+        await expectNoFacts(
+          () =>
+            send(
+              "PATCH",
+              `/v1/agents/${agentAId}`,
+              command({ body: { name }, ifMatch: '"2"' }),
+            ),
+          400,
+        );
+      }
+      const trimmed = await send(
+        "POST",
+        "/v1/agents",
+        command({
+          body: { slug: "probe-trimmed", name: "  Trimmed  ", description: "" },
+        }),
+      );
+      assertEquals(trimmed.status, 201);
+      assertEquals((await trimmed.json() as { name: string }).name, "Trimmed");
+    });
+
     const config1 = {
       skillBindings: {},
       allowedCapabilities: ["shell", "git"],
