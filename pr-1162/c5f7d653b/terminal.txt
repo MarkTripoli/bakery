@@ -1,0 +1,10 @@
+0.1s $ bakery-worker link  (no coding agent on this computer)
+6.7s approved in the browser
+22.0s browser: connected, found no coding agents
+28.6s browser: machine page, No coding agents found
+31.6s $ install claude codex pi  (stand-in programs placed on the worker's PATH)
+45.6s worker restarted itself (NRestarts 1) and reported 3 agents
+50.2s browser: three rows, Claude Code not signed in
+54.2s $ claude auth login  (stand-in: now reports signed in)
+54.2s browser: Check now
+66.1s browser: build-box-01 Linux · x86_64 · Last seen Nov 29, 2026, 8:41 AM Ready What this machine does Taking work Paused Finish and stop Overview Models Work Checks and software Coding agents Chec
