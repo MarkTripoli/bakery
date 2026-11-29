@@ -7130,7 +7130,6 @@
   "tasks.stepApproval.refusal.unknown": "⟦Ÿôûŕ ðëçïšïôñ ɱàÿ ñôŧ ĥàṽë ƀëëñ ŕëçôŕðëð. Ŕëŧŕÿ šëñðš ŧĥë šàɱë ðëçïšïôñ ôñçë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.composer.approval": "⟦Ŵàïŧ ƒôŕ ɱÿ àþþŕôṽàļ ƀëƒôŕë ƀûïļðïñĝ ŧëšŧ çôþÿŧ⟧",
   "tasks.composer.approvalHint": "⟦Ŧĥïš ŵôŕķƒļôŵ ĥàš àþþŕôṽàļ šŧëþš ƀëƒôŕë ïŧ ƀûïļðš. Ŧïçķëð: ŧĥë ŕûñ ŵàïŧš àŧ ëàçĥ ôñë ûñŧïļ ÿôû àþþŕôṽë ïŧ. Çļëàŕëð: ïŧ šķïþš ŧĥëɱ àñð ƀûïļðš šŧŕàïĝĥŧ àŵàÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "delivery.period.reversed": "⟦Çĥôôšë àñ ëñð ðàŧë àƒŧëŕ ŧĥë šŧàŕŧ ðàŧë. ŧëšŧ çôþÿ ŧ⟧",
   "delivery.chart.show": "⟦Šĥôŵ⟧",
   "delivery.chart.heading": "⟦Ôṽëŕ ŧïɱë ŧ⟧",
   "delivery.chart.asTable": "⟦Šĥôŵ àš ŧàƀļë ŧë⟧",
@@ -8025,5 +8024,6 @@
   "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧",
   "delivery.period.missingFrom": "⟦Çĥôôšë à šŧàŕŧ ðàŧë. ŧëšŧ⟧",
   "delivery.period.missingTo": "⟦Çĥôôšë àñ ëñð ðàŧë. ŧëšŧ⟧",
-  "delivery.period.missingBoth": "⟦Çĥôôšë à šŧàŕŧ ðàŧë àñð àñ ëñð ðàŧë. ŧëšŧ çôþÿŧ⟧"
+  "delivery.period.missingBoth": "⟦Çĥôôšë à šŧàŕŧ ðàŧë àñð àñ ëñð ðàŧë. ŧëšŧ çôþÿŧ⟧",
+  "delivery.period.reversed": "⟦Çĥôôšë àñ ëñð ðàŧë ôñ ôŕ àƒŧëŕ ŧĥë šŧàŕŧ ðàŧë. ŧëšŧ çôþÿ ŧëšŧ⟧"
 }
