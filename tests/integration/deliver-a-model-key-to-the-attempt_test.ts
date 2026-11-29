@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
   adminRequest,
@@ -977,6 +977,104 @@ Deno.test("a machine with no placements for the agent still takes the job in its
       status: 200,
       jobId,
     });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("with two placements for the same starter on one machine, the lower id wins until a per-person default exists", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-lowest-placement",
+    });
+    const { assignment } = await claimMeteredJob(
+      fixture,
+      worker,
+      "subscription",
+    );
+    await reportHarnesses(fixture, worker);
+    const first = await subscriptionPlacement(fixture, worker, f.principalId);
+    const second = await subscriptionPlacement(fixture, worker, f.principalId);
+    assertNotEquals(first.bindingId, second.bindingId);
+    const lowest = await fixture.pgDatabase.query<{ id: string }>(
+      `select min(id::text) as id from bakery.worker_provider_bindings
+        where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      lowest.rows[0]!.id,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("a second unassigned placement or a repeated key binding for one agent is a 409, never a 500", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-duplicate-placement",
+    });
+    await reportHarnesses(fixture, worker);
+    const unassigned = () =>
+      adminRequest(
+        fixture,
+        `/v1/workers/${worker.registration.workerHostId}/provider-bindings`,
+        {
+          componentKey: "harness.claude",
+          provider: "anthropic",
+          billingRoute: "subscription",
+          authMode: "host_native",
+          credentialLocation: "harness_host",
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    const created = await unassigned();
+    assertEquals(created.status, 201, await created.clone().text());
+    await created.body?.cancel();
+    assertEquals(await refusal(await unassigned()), [
+      409,
+      "placement_already_exists",
+    ]);
+
+    const job = await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const secretId = await saveKey(
+      f,
+      job.applicationId,
+      "openai",
+      `sk-${crypto.randomUUID()}`,
+    );
+    const bound = await bindKey(
+      fixture,
+      worker,
+      secretId,
+      "openai",
+      "harness.pi",
+    );
+    assertEquals(bound.status, 201, await bound.clone().text());
+    await bound.body?.cancel();
+    assertEquals(
+      await refusal(
+        await bindKey(fixture, worker, secretId, "openai", "harness.pi"),
+      ),
+      [409, "placement_already_exists"],
+    );
+    const rows = await fixture.pgDatabase.query<{ count: number }>(
+      `select count(*)::int as count from bakery.worker_provider_bindings
+        where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(rows.rows[0]!.count, 2);
   } finally {
     await f.cleanup();
   }
