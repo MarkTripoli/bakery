@@ -132,6 +132,7 @@ type Options = {
   readonly needsAttention?: readonly Attempt[];
   readonly workerStatus?: number;
   readonly failedChecks?: readonly string[];
+  readonly attentionGate?: Promise<void>;
 };
 
 async function fixture(page: Page, options: Options = {}) {
@@ -175,7 +176,7 @@ async function fixture(page: Page, options: Options = {}) {
     now: options.now ?? NOW_ROWS,
     failNow: false,
   };
-  await page.route(`**/v1/workers/${MACHINE}/**`, (route) => {
+  await page.route(`**/v1/workers/${MACHINE}/**`, async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/attempts")) {
       const state = url.searchParams.get("state");
@@ -199,6 +200,7 @@ async function fixture(page: Page, options: Options = {}) {
           nextCursor: options.nowSecond === undefined ? null : "second",
         }));
       }
+      if (state === "needs_attention") await options.attentionGate;
       return route.fulfill(json({
         items: state === "needs_attention"
           ? options.needsAttention ?? ATTENTION_ROWS
@@ -519,5 +521,64 @@ test.describe("machine page: Work", () => {
     expect(apart).toBe(true);
     await page.mouse.move(700, 700);
     await still(page, "machine-work-long-title");
+  });
+});
+
+test.describe("machine page: the tab strip on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const strip = (page: Page) =>
+    page.getByRole("tab", { name: /Checks and software/ }).locator("xpath=..");
+  const selectedInView = (page: Page) =>
+    strip(page).evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const tab = element.querySelector('[role="tab"][aria-selected="true"]')!
+        .getBoundingClientRect();
+      return tab.left >= box.left - 1 && tab.right <= box.right + 1;
+    });
+  const late = () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => release = resolve);
+    return { gate, release };
+  };
+  const workBadge = (page: Page) =>
+    page.getByRole("tab", { name: /Work.*look/ });
+
+  test("keeps the tab its address names in view when another tab's count arrives late", async ({ page }) => {
+    const { gate, release } = late();
+    await fixture(page, {
+      attentionGate: gate,
+      failedChecks: ["tool:git", "capability:model"],
+    });
+    await page.goto(`/machines/${MACHINE}/checks`);
+    await expect.poll(() => selectedInView(page)).toBe(true);
+    release();
+    await expect(workBadge(page)).toBeAttached();
+    await expect.poll(() => selectedInView(page)).toBe(true);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expect.poll(() => selectedInView(page)).toBe(true);
+    expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
+  });
+
+  test("leaves the strip where the person scrolled it", async ({ page }) => {
+    const { gate, release } = late();
+    await fixture(page, {
+      attentionGate: gate,
+      failedChecks: ["tool:git", "capability:model"],
+    });
+    await page.goto(`/machines/${MACHINE}/checks`);
+    await expect.poll(() => selectedInView(page)).toBe(true);
+    await strip(page).hover();
+    await page.mouse.wheel(-2000, 0);
+    await expect.poll(() => strip(page).evaluate((list) => list.scrollLeft))
+      .toBe(0);
+    release();
+    await expect(workBadge(page)).toBeAttached();
+    await page.evaluate(() =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+    );
+    expect(await strip(page).evaluate((list) => list.scrollLeft)).toBe(0);
   });
 });
