@@ -865,10 +865,11 @@ Deno.test("an administrator reads a signed-in account through the real route", (
     await fixture.pgDatabase.query(
       `insert into bakery.model_provider_accounts (
          id, organization_id, provider, billing_identity, identity_hash,
-         billing_route, display_identity, verified_at, auth_state
+         billing_route, display_identity, verified_at, auth_state,
+         owner_principal_id, kind, plan
        ) values ($1, $2, 'anthropic', 'account-70', $3, 'subscription',
-         'a***@example.com', now(), 'signed_in')`,
-      [id, fixture.organizationId, `h-${id}`],
+         'a***@example.com', now(), 'signed_in', $4, 'subscription', 'Max')`,
+      [id, fixture.organizationId, `h-${id}`, fixture.principalId],
     );
     const response = await adminRequest(
       fixture,
@@ -877,14 +878,35 @@ Deno.test("an administrator reads a signed-in account through the real route", (
       { method: "GET" },
     );
     assertEquals(response.status, 200, await response.clone().text());
-    const page = await response.json() as {
-      items: { id: string; displayIdentity: string }[];
+    const body = await response.text();
+    const page = JSON.parse(body) as {
+      items: {
+        id: string;
+        displayIdentity: string;
+        ownerPrincipalId: string;
+        kind: string;
+        plan: string | null;
+      }[];
     };
     contractSchemas["Page<ModelProviderAccount>"].parse(page);
     assertEquals(
-      page.items.map((account) => [account.id, account.displayIdentity]),
-      [[id, "a***@example.com"]],
+      page.items.map((account) => ({
+        id: account.id,
+        displayIdentity: account.displayIdentity,
+        ownerPrincipalId: account.ownerPrincipalId,
+        kind: account.kind,
+        plan: account.plan,
+      })),
+      [{
+        id,
+        displayIdentity: "a***@example.com",
+        ownerPrincipalId: fixture.principalId,
+        kind: "subscription",
+        plan: "Max",
+      }],
     );
+    assert(!body.includes("account-70"));
+    assert(!body.includes(`h-${id}`));
   }));
 
 Deno.test("an expired repair code no longer blocks Set up again", () =>

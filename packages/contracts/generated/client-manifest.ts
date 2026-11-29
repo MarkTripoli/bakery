@@ -24825,7 +24825,7 @@ export const clientManifest = {
           "description": "Protocol phase the worker reports for the attempt."
         },
         "result": {
-          "description": "Strictly redacted protocol result: completion carries the verified billing identity and optional quota observation; credentials are never accepted or stored. WorkerProviderAuthAttemptReport.result must contain at most 32000 UTF-8 bytes.",
+          "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored. WorkerProviderAuthAttemptReport.result must contain at most 32000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -56315,6 +56315,34 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Provider key the account belongs to."
               },
+              "ownerPrincipalId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the one person who owns the account. Only that person may start its sign-in, and no other person's job may use it, Admins included."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "subscription",
+                  "api_key"
+                ],
+                "description": "How the account signs in: subscription for a sign-in kept on a machine, which the server never receives; api_key for a key held once in Bakery's secrets store."
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Safe display label of the provider plan reported at the last completed sign-in, such as Max or Pro, at most 64 characters on one line; null when none was reported. Never a credential."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "ModelProviderAccount.plan may be null in the safe projection."
+              },
               "billingRoute": {
                 "type": "string",
                 "enum": [
@@ -56416,6 +56444,9 @@ export const clientManifest = {
             "required": [
               "id",
               "provider",
+              "ownerPrincipalId",
+              "kind",
+              "plan",
               "billingRoute",
               "displayIdentity",
               "verifiedAt",
@@ -56426,7 +56457,7 @@ export const clientManifest = {
               "quotaObservedAt"
             ],
             "additionalProperties": false,
-            "description": "One organization-owned provider account with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication."
+            "description": "One provider account, billed to its organization and owned by exactly one person, with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication."
           },
           "description": "ModelProviderAccount items in this cursor page. Page<ModelProviderAccount>.items must contain at most 100 items."
         },

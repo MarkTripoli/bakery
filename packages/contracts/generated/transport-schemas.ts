@@ -5953,7 +5953,7 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 32000
           },
-          "description": "Strictly redacted protocol result: completion carries the verified billing identity and optional quota observation; credentials are never accepted or stored."
+          "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored."
         }
       ],
       "rules": [
@@ -28005,6 +28005,9 @@ const transportSchemas = {
       "fields": [
         "id",
         "provider",
+        "ownerPrincipalId",
+        "kind",
+        "plan",
         "billingRoute",
         "displayIdentity",
         "verifiedAt",
@@ -28015,6 +28018,7 @@ const transportSchemas = {
         "quotaObservedAt"
       ],
       "nullableFields": [
+        "plan",
         "verifiedAt",
         "lastCheckedAt",
         "quotaSource",
@@ -28024,6 +28028,9 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "provider": "string",
+        "ownerPrincipalId": "uuid",
+        "kind": "enum(subscription|api_key)",
+        "plan": "string",
         "billingRoute": "enum(subscription|api_metered|local)",
         "displayIdentity": "string",
         "verifiedAt": "timestamp",
@@ -28033,10 +28040,13 @@ const transportSchemas = {
         "quotaRemaining": "decimalString",
         "quotaObservedAt": "timestamp"
       },
-      "description": "One organization-owned provider account with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
+      "description": "One provider account, billed to its organization and owned by exactly one person, with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the provider account record.",
         "provider": "Provider key the account belongs to.",
+        "ownerPrincipalId": "Stable UUID of the one person who owns the account. Only that person may start its sign-in, and no other person's job may use it, Admins included.",
+        "kind": "How the account signs in: subscription for a sign-in kept on a machine, which the server never receives; api_key for a key held once in Bakery's secrets store.",
+        "plan": "Safe display label of the provider plan reported at the last completed sign-in, such as Max or Pro, at most 64 characters on one line; null when none was reported. Never a credential.",
         "billingRoute": "Billing route the account follows: subscription, api_metered or local.",
         "displayIdentity": "Safe display identity such as a masked email or account label.",
         "verifiedAt": "UTC timestamp when the billing identity was verified by a completed authentication; null while unverified.",

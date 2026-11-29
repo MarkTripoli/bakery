@@ -9410,7 +9410,7 @@
     {
       "group": "Execution",
       "name": "model_provider_accounts",
-      "purpose": "Organization-owned provider account identity with account-level quota observation",
+      "purpose": "Provider account identity billed to its organization and owned by one person, with account-level quota observation",
       "fields": [
         {
           "name": "organization_id",
@@ -9422,6 +9422,24 @@
           "name": "provider",
           "type": "text",
           "nullable": false,
+          "references": null
+        },
+        {
+          "name": "owner_principal_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "principals"
+        },
+        {
+          "name": "kind",
+          "type": "enum(subscription,api_key)",
+          "nullable": true,
+          "references": null
+        },
+        {
+          "name": "plan",
+          "type": "text?",
+          "nullable": true,
           "references": null
         },
         {
@@ -9491,7 +9509,7 @@
           "references": null
         }
       ],
-      "constraints": "UNIQUE(organization_id,provider,identity_hash): account health and quota are keyed to verified provider/billing account identity, so multiple machines using the same account share one observation and remaining usage is never multiplied. Unverified identities are never merged; a display email alone does not prove the same billing account. Unknown or unverifiable quota stays null with its source and observation time, never coerced to zero. Different organizations never discover each other's account identity through deduplication. Raw billing identity values are never returned. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "UNIQUE(organization_id,provider,identity_hash): account health and quota are keyed to verified provider/billing account identity, so multiple machines using the same account share one observation and remaining usage is never multiplied. Unverified identities are never merged; a display email alone does not prove the same billing account. Unknown or unverifiable quota stays null with its source and observation time, never coerced to zero. Different organizations never discover each other's account identity through deduplication. Raw billing identity values are never returned. Every account has exactly one owner, the person whose sign-in created it: the server sets owner_principal_id and kind on every insert and never changes the owner, and the 0385 data migration gives existing rows the requester of their earliest completed sign-in, else the organization's longest-standing Admin. Both columns stay nullable in the schema until a later contract migration, so the release before 0385 keeps working. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": []
     },
     {

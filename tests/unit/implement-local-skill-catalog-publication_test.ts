@@ -336,6 +336,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0383_connection_granted_scope_names",
       "0384_slack_installations_connected_at",
       "0386_job_attempt_claim_capabilities",
+      "0387_model_provider_account_owner",
       "0388_worker_component_agent_detection",
     ],
   );

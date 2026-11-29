@@ -30,19 +30,13 @@ import {
 } from "./skill-object-migration.ts";
 
 const USAGE =
-  "Usage: inventory manifest.json | copy|verify|switch filesystem|r2 manifest.json";
+  "Usage: inventory manifest.json | copy|verify|switch filesystem|r2 manifest.json | copy filesystem|r2 manifest.json --from filesystem|r2";
 
-/**
- * Copy, verify and switch skill objects between the filesystem and the R2
- * bucket the installation administrator saved in the UI. The active backend
- * is the source; the target is named on the command line. All settings and
- * the encrypted credentials come from the database through DATABASE_URL (the
- * database owner) and the mounted secrets key; no storage credential is read
- * from the environment or from a file. `switch` writes the new backend to the
- * database only after the target inventory verified.
- */
 async function main(): Promise<void> {
-  const [command, ...rest] = Deno.args;
+  const [command, ...args] = Deno.args;
+  const fromAt = args.indexOf("--from");
+  const fromName = fromAt === -1 ? undefined : args[fromAt + 1];
+  const rest = fromAt === -1 ? args : args.toSpliced(fromAt, 2);
   if (
     command === undefined ||
     !["inventory", "copy", "verify", "switch"].includes(command)
@@ -50,8 +44,11 @@ async function main(): Promise<void> {
   const targetName = command === "inventory" ? undefined : rest[0];
   const manifestPath = command === "inventory" ? rest[0] : rest[1];
   if (
-    !manifestPath ||
-    (command !== "inventory" && !isSkillStorageBackend(targetName))
+    !manifestPath || rest.length !== (command === "inventory" ? 1 : 2) ||
+    (command !== "inventory" && !isSkillStorageBackend(targetName)) ||
+    (fromAt !== -1 &&
+      (command !== "copy" || !isSkillStorageBackend(fromName) ||
+        fromName === targetName))
   ) throw new Error(USAGE);
   const env = Deno.env.toObject();
   const url = env.DATABASE_URL;
@@ -91,9 +88,11 @@ async function main(): Promise<void> {
         );
         return;
       }
-      const source = await open(active, settings);
+      const sourceName = isSkillStorageBackend(fromName) ? fromName : active;
+      const source = await open(sourceName, settings);
       const inventory = await collectSkillInventory(source);
-      await assertReferencedInventory(database, inventory);
+      const filling = fromAt !== -1;
+      if (!filling) await assertReferencedInventory(database, inventory);
       if (command === "inventory") {
         await Deno.writeTextFile(
           manifestPath,
@@ -102,16 +101,18 @@ async function main(): Promise<void> {
         );
         return;
       }
-      if (targetName === active) {
+      if (targetName === sourceName) {
         throw new Error("SKILL_STORAGE_TARGET_IS_ACTIVE");
       }
       const target = await open(targetName as SkillStorageBackend, settings);
       if (command === "copy") {
         await copySkillInventory(source, target, inventory);
       } else await verifySkillInventory(target, inventory);
+      const written = filling ? await collectSkillInventory(target) : inventory;
+      if (filling) await assertReferencedInventory(database, written);
       await Deno.writeTextFile(
         manifestPath,
-        JSON.stringify(inventory, null, 2) + "\n",
+        JSON.stringify(written, null, 2) + "\n",
         { mode: 0o600, createNew: true },
       );
       if (command === "switch") {
@@ -145,9 +146,11 @@ async function main(): Promise<void> {
 if (import.meta.main) {
   try {
     await main();
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const cause = /^SKILL_[A-Z_]+$/.test(message) ? ` (${message})` : "";
     console.error(
-      "SKILL_STORAGE_OPERATION_FAILED: keep writers stopped; verify configuration, pause and inventory.",
+      `SKILL_STORAGE_OPERATION_FAILED${cause}: keep writers stopped; verify configuration, pause and inventory.`,
     );
     Deno.exit(1);
   }

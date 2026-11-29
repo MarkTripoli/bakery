@@ -426,17 +426,17 @@ never writes to a production store. It is **not** a restore in place.
 
 **What it checks, in this order.** It stops at the first check that fails.
 
-| check        | what it proves                                                                                                                                                                                                                                      | failure code            |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `manifest`   | the set declares itself complete and every required store is captured                                                                                                                                                                               | `set_incomplete`        |
-| `checksums`  | every file is present with the recorded size and hash, and `SHA256SUMS` agrees                                                                                                                                                                      | `set_incomplete`        |
-| `key`        | the secrets key file is the one the backup was taken with                                                                                                                                                                                           | `key_mismatch`          |
-| `postgres`   | both databases restore into an isolated Postgres of the image production runs                                                                                                                                                                       | `restore_failed`        |
-| `redis`      | the Redis snapshot is a readable RDB file                                                                                                                                                                                                           | `restore_failed`        |
-| `files`      | the files archive extracts, stays inside its directory, and holds the skills and worker trees                                                                                                                                                       | `restore_failed`        |
-| `references` | the references list matches the manifest's counts; every collaborative draft loads and matches its saved text and digests; and on a filesystem store each skill file, stored file (blob) and plugin bundle it names is there with its recorded hash | `references_missing`    |
-| `migrations` | every migration the restored database has applied is one this release knows                                                                                                                                                                         | `migration_unsupported` |
-| `cutoff`     | the restored database holds the cutoff record of the manifest, and its live effects match the recorded census                                                                                                                                       | `cutoff_mismatch`       |
+| check        | what it proves                                                                                                                                                                                                                                                                                                                                                                                         | failure code            |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| `manifest`   | the set declares itself complete and every required store is captured                                                                                                                                                                                                                                                                                                                                  | `set_incomplete`        |
+| `checksums`  | every file is present with the recorded size and hash, and `SHA256SUMS` agrees                                                                                                                                                                                                                                                                                                                         | `set_incomplete`        |
+| `key`        | the secrets key file is the one the backup was taken with                                                                                                                                                                                                                                                                                                                                              | `key_mismatch`          |
+| `postgres`   | both databases restore into an isolated Postgres of the image production runs                                                                                                                                                                                                                                                                                                                          | `restore_failed`        |
+| `redis`      | the Redis snapshot is a readable RDB file                                                                                                                                                                                                                                                                                                                                                              | `restore_failed`        |
+| `files`      | the files archive extracts, stays inside its directory, and holds the skills and worker trees                                                                                                                                                                                                                                                                                                          | `restore_failed`        |
+| `references` | the references list matches the manifest's counts; every collaborative draft loads and matches its saved text and digests; every plugin bundle's path matches its digest; and each skill file, stored file (blob) and plugin bundle is read back with its recorded size (bundles: hash only) and SHA-256, from the restored files on a filesystem store or from the bucket on a remote one (see below) | `references_missing`    |
+| `migrations` | every migration the restored database has applied is one this release knows                                                                                                                                                                                                                                                                                                                            | `migration_unsupported` |
+| `cutoff`     | the restored database holds the cutoff record of the manifest, and its live effects match the recorded census                                                                                                                                                                                                                                                                                          | `cutoff_mismatch`       |
 
 A set whose cutoff is only the host clock (a backup the timer took, not the
 runner) passes every restore-side check and then fails `cutoff`: a restore that
@@ -451,10 +451,43 @@ this host for a set of this size: it measures the restore, not a failover to
 another machine. Both clocks are the host's clock and the database's clock, so a
 skew between them shows up in the age.
 
-**What it does not cover.** Objects kept in a remote store (R2) are recorded by
-key and hash and are counted, not read: their bytes are not in the set. The
-drill cannot say what any unsettled effect did at its provider; that is what the
-cutoff records and what a restore must treat as unknown (slice E).
+**Remote stores.** When files are kept in R2, their bytes are not in the set, so
+the drill reads them from the bucket. It opens the bucket settings and the
+encrypted credential pair from the restored database with the secrets key file
+(read-only: it only sends GET requests) and reads each referenced object in
+full. Up to 1,000 distinct objects are all read. Above that it reads a fixed
+sample of 1,000: the objects whose key has the lowest SHA-256, so every drill of
+the same set reads the same ones. A missing object, one with another size or
+hash, or a bucket it cannot reach fails `references` with a message that names
+the object by its digest (or the plugin and version) and what to do. The drill
+host needs outbound HTTPS to `*.r2.cloudflarestorage.com`; `restore-drill.sh`
+allows only that host besides the reporting API.
+
+When the drill names an object missing from the bucket because the installation
+switched to R2 before its files moved (a switch made by hand, or with the tool
+before #1154), copy them from the old file root into the active bucket. With
+writers stopped, `DATABASE_URL` set to the database owner,
+`BAKERY_SKILL_FILE_ROOT` set to the old root, and `BAKERY_SECRETS_KEY_FILE` and
+`BAKERY_SECRETS_KEY_ID` set as for the server (they decrypt the bucket
+credentials; without them the copy fails with `SKILL_FILE_CREDENTIAL_INVALID`),
+run:
+
+```sh
+deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
+deno run -A scripts/storage/skill-objects.ts verify r2 copied.json
+```
+
+`--from` names the source instead of the active backend. The copy uses the same
+drain and owner checks, reads back every object and leaves the backend
+unchanged. Files written to R2 since the switch are kept: every object the
+database refers to must be in the bucket once the copy finishes, and
+`copied.json` lists the whole bucket, so `verify` accepts it too. A failure
+prints its cause in brackets after `SKILL_STORAGE_OPERATION_FAILED`. Then take a
+new backup and drill it.
+
+**What it does not cover.** The drill cannot say what any unsettled effect did
+at its provider; that is what the cutoff records and what a restore must treat
+as unknown (slice E).
 
 **Where to read the result.** The administrator's
 `GET

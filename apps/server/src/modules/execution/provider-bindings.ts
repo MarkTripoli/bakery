@@ -52,7 +52,8 @@ export async function listModelProviderAccounts(
           id: string;
         }
       >(
-        `select id, provider, billing_route as "billingRoute",
+        `select id, provider, owner_principal_id as "ownerPrincipalId", kind,
+                plan, billing_route as "billingRoute",
                 display_identity as "displayIdentity", verified_at as "verifiedAt",
                 auth_state as "authState", last_checked_at as "lastCheckedAt",
                 quota_source as "quotaSource", quota_remaining as "quotaRemaining",
@@ -318,10 +319,11 @@ export async function getProviderAuthAttempt(
     options,
     "worker:manage",
     "workerProviderAuth.get",
-    async (transaction, organization) => {
+    async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
       const result = await workflows.getProviderAuthAttempt({
         organizationId: organization,
+        principalId: principal.principalId,
         workerHostId,
         bindingId,
         authAttemptId,
@@ -400,6 +402,12 @@ export async function reportProviderAuth(
       });
     },
   );
+  if (result.refusedReason) {
+    throw new StandardError({
+      code: "AUTH_FORBIDDEN",
+      params: { reason: result.refusedReason },
+    });
+  }
   const response = contractSchemas.WorkerProviderAuthAttempt.parse(
     result.response,
   );

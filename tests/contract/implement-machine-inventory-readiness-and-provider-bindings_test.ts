@@ -608,6 +608,132 @@ Deno.test("provider auth attempt entries round-trip create, read, report and can
     );
   }));
 
+Deno.test("a signed-in provider account reads back with its owner, kind and plan and no credential", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-contract-account",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const inventory = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/inventory",
+      {
+        reportId: crypto.randomUUID(),
+        hostGeneration: worker.registration.registrationGeneration,
+        expectedInventoryRevision: 1,
+        components: [{
+          componentKey: "harness.claude",
+          kind: "harness",
+          actualVersion: "1.0",
+          installOwner: "bakery",
+          adapterVersion: "1.0",
+          observedAt: OBSERVED,
+          capabilities: ["git"],
+          maintenanceSupport: { remoteLogin: "device" },
+        }],
+        checks: [{
+          checkId: "capability:git",
+          checkVersion: "1",
+          status: "pass",
+          observedAt: OBSERVED,
+        }],
+      },
+      {
+        headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    assertEquals(inventory.status, 200);
+    const created = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/provider-bindings`,
+      {
+        componentKey: "harness.claude",
+        provider: "anthropic",
+        billingRoute: "subscription",
+        authMode: "host_native",
+        credentialLocation: "harness_host",
+      },
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(created.status, 201);
+    const binding = (await created.json()) as { id: string };
+    const attempt = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/provider-bindings/${binding.id}/auth-attempts`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(attempt.status, 201);
+    const attemptCreated = contractSchemas.WorkerProviderAuthAttemptCreated
+      .parse(await attempt.json());
+    const completion = await workerRequest(
+      fixture,
+      worker.credential,
+      `/v1/worker/provider-auth-attempts/${attemptCreated.authAttemptId}/reports`,
+      {
+        reportId: crypto.randomUUID(),
+        phase: "completion",
+        result: {
+          billingIdentity: "acct_issue1137_contract",
+          displayIdentity: "c***@example.com",
+          plan: "Max 20x",
+        },
+      },
+      {
+        headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    assertEquals(completion.status, 200, await completion.clone().text());
+
+    const listed = await adminRequest(
+      fixture,
+      "/v1/model-provider-accounts",
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(listed.status, 200);
+    const body = await listed.text();
+    const page = JSON.parse(body) as {
+      items: {
+        id: string;
+        displayIdentity: string;
+        ownerPrincipalId: string;
+        kind: string;
+        plan: string | null;
+      }[];
+    };
+    contractSchemas["Page<ModelProviderAccount>"].parse(page);
+    assertEquals(
+      page.items.map((account) => ({
+        ownerPrincipalId: account.ownerPrincipalId,
+        kind: account.kind,
+        plan: account.plan,
+        displayIdentity: account.displayIdentity,
+      })),
+      [{
+        ownerPrincipalId: fixture.principalId,
+        kind: "subscription",
+        plan: "Max 20x",
+        displayIdentity: "c***@example.com",
+      }],
+    );
+    assertEquals(body.includes("acct_issue1137_contract"), false);
+    assertEquals(
+      Object.keys(
+        (contractSchemas.ModelProviderAccount as unknown as {
+          shape: Record<string, unknown>;
+        }).shape,
+      ).filter((key) =>
+        /identityHash|billingIdentity|token|secret|credential/i.test(key)
+      ),
+      [],
+    );
+  }));
+
 Deno.test("revocation and re-pair enrollment entries round-trip through registered workers", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
