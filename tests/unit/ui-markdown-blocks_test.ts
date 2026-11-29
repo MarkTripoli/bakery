@@ -2,7 +2,9 @@ import { assert, assertEquals } from "@std/assert";
 import {
   type MarkdownBlock,
   markdownBlocks,
+  type MarkdownInline,
   MOST_NESTING,
+  MOST_TABLE_CELLS,
 } from "../../packages/ui/src/markdown-blocks.ts";
 
 function outline(blocks: readonly MarkdownBlock[]): unknown[] {
@@ -169,4 +171,310 @@ Deno.test("a wrapped line that starts with a placeholder stays in its paragraph"
     "Text",
     "html: <div>",
   ]);
+});
+
+function spoken(nodes: readonly MarkdownInline[]): string {
+  return nodes.map((node) => {
+    switch (node.kind) {
+      case "text":
+        return node.text;
+      case "code":
+        return `<code>${node.text}</code>`;
+      case "break":
+        return "<br>";
+      case "strong":
+        return `<strong>${spoken(node.content)}</strong>`;
+      case "emphasis":
+        return `<em>${spoken(node.content)}</em>`;
+      case "struck":
+        return `<s>${spoken(node.content)}</s>`;
+      case "link":
+        return `<a ${node.href}>${spoken(node.content)}</a>`;
+      case "image":
+        return `<img ${node.alt}|${node.address}|${node.href ?? ""}>`;
+    }
+  }).join("");
+}
+
+function show(blocks: readonly MarkdownBlock[]): string {
+  return blocks.map((block): string => {
+    switch (block.kind) {
+      case "paragraph":
+        return `<p>${spoken(block.content)}</p>`;
+      case "heading": {
+        const level = Math.max(2, block.level);
+        return `<h${level}>${spoken(block.content)}</h${level}>`;
+      }
+      case "rule":
+        return "<hr>";
+      case "code":
+      case "overflow":
+        return `<pre>${block.text}</pre>`;
+      case "html":
+        return `<html>${block.text}</html>`;
+      case "table":
+        return "<table>";
+      case "list":
+        return block.items.map((item) => `<li>${show(item)}</li>`).join("");
+      case "quote":
+        return `<quote>${show(block.blocks)}</quote>`;
+    }
+  }).join("");
+}
+
+const reads = (source: string) => show(markdownBlocks(source));
+
+function marks(cases: readonly (readonly [string, string])[]) {
+  for (const [source, expected] of cases) {
+    assertEquals(reads(source), expected, JSON.stringify(source));
+  }
+}
+
+Deno.test("emphasis opens after a slash, a dot, code or a link", () => {
+  marks([
+    [
+      "**read**/**write** access",
+      "<p><strong>read</strong>/<strong>write</strong> access</p>",
+    ],
+    ["**Yes**/**No**", "<p><strong>Yes</strong>/<strong>No</strong></p>"],
+    ["*GET*/*POST*", "<p><em>GET</em>/<em>POST</em></p>"],
+    ["and/**or** pick", "<p>and/<strong>or</strong> pick</p>"],
+    ["`a`/**b** x", "<p><code>a</code>/<strong>b</strong> x</p>"],
+    [
+      "[x](https://a.test)/**y**",
+      "<p><a https://a.test>x</a>/<strong>y</strong></p>",
+    ],
+    ["**one**.**two**", "<p><strong>one</strong>.<strong>two</strong></p>"],
+    ["***both***", "<p><em><strong>both</strong></em></p>"],
+    ["two *file*s", "<p>two <em>file</em>s</p>"],
+  ]);
+});
+
+Deno.test("marks nest inside marks and links", () => {
+  marks([
+    [
+      "**Run `pnpm test` first**",
+      "<p><strong>Run <code>pnpm test</code> first</strong></p>",
+    ],
+    ["*see `x` here*", "<p><em>see <code>x</code> here</em></p>"],
+    [
+      "**see [docs](https://a.test)**",
+      "<p><strong>see <a https://a.test>docs</a></strong></p>",
+    ],
+    [
+      "[`code` link](https://a.test)",
+      "<p><a https://a.test><code>code</code> link</a></p>",
+    ],
+    [
+      "[**bold link**](https://a.test)",
+      "<p><a https://a.test><strong>bold link</strong></a></p>",
+    ],
+    [
+      "_underscore_ and __strong__",
+      "<p><em>underscore</em> and <strong>strong</strong></p>",
+    ],
+    [
+      "keep snake_case_name and __init__.py as typed",
+      "<p>keep snake_case_name and __init__.py as typed</p>",
+    ],
+  ]);
+});
+
+Deno.test("escapes, code, addresses, entities and line breaks are read", () => {
+  marks([
+    ["[x](https://a.test/A_(b))", "<p><a https://a.test/A_(b)>x</a></p>"],
+    [
+      "\\*not em\\* and \\`not code\\`",
+      "<p>*not em* and `not code`</p>",
+    ],
+    ["\\# not a heading", "<p># not a heading</p>"],
+    ["`` a ` b ``", "<p><code>a ` b</code></p>"],
+    ['[x](https://a.test "Title")', "<p><a https://a.test>x</a></p>"],
+    [
+      "<https://a.test/x>",
+      "<p><a https://a.test/x>https://a.test/x</a></p>",
+    ],
+    ["[ref][r]\n\n[r]: https://a.test", "<p><a https://a.test>ref</a></p>"],
+    ["one  \ntwo", "<p>one<br>two</p>"],
+    ["one\\\ntwo", "<p>one<br>two</p>"],
+    ["a &amp; b &lt; c", "<p>a & b < c</p>"],
+    ["~~gone~~", "<p><s>gone</s></p>"],
+  ]);
+});
+
+Deno.test("indented code, other heading forms and spaced rules are blocks", () => {
+  marks([
+    ["    indented code\n    more", "<pre>indented code\nmore</pre>"],
+    [
+      "text\n\n    npm run x\n\ntext",
+      "<p>text</p><pre>npm run x</pre><p>text</p>",
+    ],
+    ["Title\n===\n\nbody", "<h2>Title</h2><p>body</p>"],
+    ["Sub\n---\n\nbody", "<h2>Sub</h2><p>body</p>"],
+    ["## Title ##", "<h2>Title</h2>"],
+    ["  ## spaced", "<h2>spaced</h2>"],
+    ["- - -", "<hr>"],
+    ["* * *", "<hr>"],
+    ["_ _ _", "<hr>"],
+  ]);
+});
+
+Deno.test("asterisks in file patterns and sums stay as written", () => {
+  for (
+    const text of [
+      "src/*.ts and tests/*.ts",
+      "*.md and *.ts",
+      "**/*.ts then dist/**",
+      "**/*.md and 2*3*4",
+      "2 * 3 * 4",
+      "**/node_modules/**",
+      "*path/*",
+      "use *path/* here",
+      "*.ts under src/*",
+      "**.ts under src/**",
+      "src/*_test.go and pkg/*_test.go",
+      "run src/**/ and lib/**/",
+      "dist/**/*.js and src/**/*.ts",
+    ]
+  ) {
+    assertEquals(reads(text), `<p>${text}</p>`, text);
+  }
+});
+
+Deno.test("emphasis may still end in a slash or start like a path", () => {
+  for (
+    const word of [
+      "scripts/",
+      "references/",
+      ".github/",
+      "the scripts/",
+      "/clear",
+      ".env",
+    ]
+  ) {
+    assertEquals(
+      reads(`in **${word}** here`),
+      `<p>in <strong>${word}</strong> here</p>`,
+      word,
+    );
+  }
+});
+
+Deno.test("an address that could run code is never a link", () => {
+  for (
+    const source of [
+      "[x](javascript:alert(1))",
+      "[x](JavaScript:alert(1))",
+      "[x](javascript&#58;alert(1))",
+      "[x](data:text/html;base64,PHNjcmlwdD4=)",
+      "[x](data:image/png;base64,iVBOR)",
+      "[x](vbscript:run)",
+      "[x](file:///etc/passwd)",
+      "<javascript:alert(1)>",
+      "[x][r]\n\n[r]: javascript:alert(1)",
+      "[![b](https://a.test/b.svg)](javascript:alert(1))",
+      "[![b](data:image/png;base64,iVBOR)](data:text/html,x)",
+      "![b](data:image/png;base64,iVBOR)",
+    ]
+  ) {
+    const [first] = markdownBlocks(source);
+    assert(first?.kind === "paragraph", source);
+    const linked = JSON.stringify(first.content).match(/"href":"([^"]*)"/g);
+    for (const href of linked ?? []) {
+      assert(href.startsWith('"href":"https://'), `${source} -> ${href}`);
+    }
+  }
+});
+
+Deno.test("other addresses show as source and images are only named", () => {
+  marks([
+    ["[docs](./a.md)", "<p>[docs](./a.md)</p>"],
+    ["<ftp://a.test>", "<p><ftp://a.test></p>"],
+    ["![Chart](./chart.png)", "<p><img Chart|./chart.png|></p>"],
+    [
+      "[![Build](https://ci.test/b.svg)](https://ci.test/run)",
+      "<p><img Build|https://ci.test/b.svg|https://ci.test/run></p>",
+    ],
+    [
+      "[![Build](https://ci.test/b.svg)](./run)",
+      "<p><img Build|https://ci.test/b.svg|></p>",
+    ],
+    ["an <b>inline</b> tag", "<p>an <b>inline</b> tag</p>"],
+  ]);
+});
+
+Deno.test("an address with square brackets still links", () => {
+  for (
+    const address of [
+      "https://api.test/items?page[size]=2",
+      "https://[::1]/path",
+    ]
+  ) {
+    assertEquals(
+      reads(`see [docs](${address}) now`),
+      `<p>see <a ${address}>docs</a> now</p>`,
+    );
+  }
+});
+
+const bomb = (columns: number, rows: number) =>
+  [
+    "a|".repeat(columns),
+    "-|".repeat(columns),
+    ...Array.from({ length: rows }, () => "|"),
+  ].join("\n");
+
+Deno.test("a table never renders more cells than the limit", () => {
+  const wide = markdownBlocks(bomb(800, 800));
+  assertEquals(wide.map((block) => block.kind), ["overflow", "paragraph"]);
+  const lines = wide.flatMap((block) =>
+    "text" in block ? block.text.split("\n") : []
+  );
+  assertEquals(lines.length, 802);
+  const [tall, rest] = markdownBlocks(bomb(40, 400));
+  assert(tall?.kind === "table" && rest?.kind === "overflow");
+  assertEquals(tall.rows.length, MOST_TABLE_CELLS / 40 - 1);
+  assertEquals(tall.rows.length + rest.text.split("\n").length, 400);
+  const two = markdownBlocks(`${bomb(40, 124)}\n\n${bomb(40, 3)}`);
+  assertEquals(two.map((block) => block.kind), ["table", "overflow"]);
+});
+
+Deno.test("long hostile lines are read in time", () => {
+  for (
+    const source of [
+      "[".repeat(120_000),
+      "[a](".repeat(40_000),
+      "*".repeat(120_001),
+      " **a/".repeat(20_000),
+      " *a".concat("/".repeat(120_000)),
+      "*a ".repeat(20_000).concat("b* ".repeat(20_000)),
+      "*.a ".repeat(10_000).concat("a/* ".repeat(10_000)),
+      "**x *".repeat(20_000),
+      "a**b".repeat(20_000),
+      "__a".repeat(20_000),
+      "~~a ".repeat(20_000),
+      "`".concat("a".repeat(120_000)),
+      "[a](".concat("]".repeat(120_000)),
+      "![".repeat(60_000),
+      "![](".repeat(30_000),
+      "[![a](b)](".repeat(10_000),
+      "<a ".repeat(40_000),
+      "&#".repeat(60_000),
+      `#${" ".repeat(120_000)}\u2028`,
+      `a | b\n|${" ".repeat(120_000)}x`,
+      `a | b\n|${"- ".repeat(60_000)}x`,
+      "[a]: b\n".repeat(20_000),
+    ]
+  ) {
+    const at = performance.now();
+    markdownBlocks(source);
+    const took = performance.now() - at;
+    assert(took < 750, `${source.slice(0, 20)} took ${Math.round(took)} ms`);
+  }
+});
+
+Deno.test("marks nested too deep are shown as typed", () => {
+  const shown = reads(`${"*a **b ".repeat(200)}x${" b** a*".repeat(200)}`);
+  assert(shown.includes("x"), shown.slice(0, 200));
+  assert(shown.split("<strong>").length + shown.split("<em>").length <= 34);
 });

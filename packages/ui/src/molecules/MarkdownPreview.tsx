@@ -1,17 +1,15 @@
 import { createElement, type ReactNode, useRef } from "react";
 import "../controls.css";
 import "../artifacts.css";
-import { type MarkdownBlock, markdownBlocks } from "../markdown-blocks.ts";
+import {
+  type MarkdownBlock,
+  markdownBlocks,
+  type MarkdownInline,
+} from "../markdown-blocks.ts";
 import {
   type FrontMatterField,
   splitFrontMatter,
 } from "../markdown-front-matter.ts";
-import {
-  INLINE_IMAGE,
-  INLINE_LINK,
-  INLINE_LINKED_IMAGE,
-  INLINE_TOKEN,
-} from "../markdown-lines.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
 
 export type MarkdownLabels = {
@@ -28,56 +26,61 @@ export type MarkdownPreviewProps = {
   readonly cut?: boolean;
 };
 
-const LINK_TARGET = /^(https?:\/\/|mailto:|#)/i;
-
 type Shown = {
   readonly labels: MarkdownLabels;
   readonly still: boolean;
 };
 
-function inline(text: string, { labels, still }: Shown): ReactNode[] {
-  return text.split(INLINE_TOKEN)
-    .map((part, index) => {
-      if (index % 2 === 0) return part;
-      if (part.startsWith("`")) {
-        return <code key={index}>{part.replace(/^`+|`+$/g, "")}</code>;
+function inline(
+  nodes: readonly MarkdownInline[],
+  shown: Shown,
+  linked = false,
+): ReactNode[] {
+  const { labels, still } = shown;
+  const anchor = (key: number, href: string, text: ReactNode) => (
+    <a
+      href={href}
+      key={key}
+      rel="noopener noreferrer"
+      tabIndex={still ? -1 : undefined}
+    >
+      {text}
+    </a>
+  );
+  return nodes.map((node, index) => {
+    switch (node.kind) {
+      case "text":
+        return node.text;
+      case "code":
+        return <code key={index}>{node.text}</code>;
+      case "break":
+        return <br key={index} />;
+      case "strong":
+        return (
+          <strong key={index}>{inline(node.content, shown, linked)}</strong>
+        );
+      case "emphasis":
+        return <em key={index}>{inline(node.content, shown, linked)}</em>;
+      case "struck":
+        return <s key={index}>{inline(node.content, shown, linked)}</s>;
+      case "link":
+        return anchor(index, node.href, inline(node.content, shown, true));
+      case "image":
+        if (node.href) {
+          return anchor(index, node.href, labels.image(node.alt));
+        }
+        if (linked) return labels.image(node.alt);
+        return (
+          <span className="ui-markdown__image" key={index}>
+            {labels.image(node.alt)} <bdi dir="ltr">{node.address}</bdi>
+          </span>
+        );
+      default: {
+        const unreachable: never = node;
+        return unreachable;
       }
-      if (part.startsWith("**")) {
-        return <strong key={index}>{part.slice(2, -2)}</strong>;
-      }
-      if (part.startsWith("*")) {
-        return <em key={index}>{part.slice(1, -1)}</em>;
-      }
-      const link = (href: string, text: ReactNode) => (
-        <a
-          href={href}
-          key={index}
-          rel="noopener noreferrer"
-          tabIndex={still ? -1 : undefined}
-        >
-          {text}
-        </a>
-      );
-      const picture = (alt: string, address: string) => (
-        <span className="ui-markdown__image" key={index}>
-          {labels.image(alt)} <bdi dir="ltr">{address}</bdi>
-        </span>
-      );
-      const linked = INLINE_LINKED_IMAGE.exec(part);
-      if (linked) {
-        const [, alt = "", source = "", href = ""] = linked;
-        return LINK_TARGET.test(href)
-          ? link(href, labels.image(alt))
-          : picture(alt, source);
-      }
-      const image = INLINE_IMAGE.exec(part);
-      if (image) return picture(image[1] ?? "", image[2] ?? "");
-      const named = INLINE_LINK.exec(part);
-      if (named?.[1] && named[2] && LINK_TARGET.test(named[2])) {
-        return link(named[2], named[1]);
-      }
-      return part;
-    });
+    }
+  });
 }
 
 function CodeBox(
@@ -140,13 +143,13 @@ function blocks(
     switch (block.kind) {
       case "paragraph":
         return tight
-          ? <span key={index}>{inline(block.text, shown)}</span>
-          : <p key={index}>{inline(block.text, shown)}</p>;
+          ? <span key={index}>{inline(block.content, shown)}</span>
+          : <p key={index}>{inline(block.content, shown)}</p>;
       case "heading":
         return createElement(
           `h${Math.max(2, block.level)}`,
           { key: index },
-          inline(block.text, shown),
+          inline(block.content, shown),
         );
       case "rule":
         return <hr key={index} />;
@@ -170,7 +173,7 @@ function blocks(
       case "table":
         return (
           <div
-            aria-label={block.header.join(", ")}
+            aria-label={block.header.map((head) => head.text).join(", ")}
             className="ui-markdown__table"
             key={index}
             role="group"
@@ -180,7 +183,9 @@ function blocks(
               <thead>
                 <tr>
                   {block.header.map((cell, column) => (
-                    <th key={column} scope="col">{inline(cell, shown)}</th>
+                    <th key={column} scope="col">
+                      {inline(cell.content, shown)}
+                    </th>
                   ))}
                 </tr>
               </thead>
@@ -188,7 +193,9 @@ function blocks(
                 {block.rows.map((row, at) => (
                   <tr key={at}>
                     {block.header.map((_, column) => (
-                      <td key={column}>{inline(row[column] ?? "", shown)}</td>
+                      <td key={column}>
+                        {inline(row[column]?.content ?? [], shown)}
+                      </td>
                     ))}
                   </tr>
                 ))}

@@ -1,21 +1,44 @@
-import {
-  HEADING,
-  MOST_TABLE_CELLS,
-  readTable,
-  startsTable,
-} from "./markdown-lines.ts";
+import type { Token } from "markdown-it";
+import { markdownParser } from "./markdown-parser.ts";
+
+export { MOST_NESTING } from "./markdown-parser.ts";
+
+export type MarkdownInline =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "code"; readonly text: string }
+  | { readonly kind: "break" }
+  | {
+    readonly kind: "strong" | "emphasis" | "struck";
+    readonly content: readonly MarkdownInline[];
+  }
+  | {
+    readonly kind: "link";
+    readonly href: string;
+    readonly content: readonly MarkdownInline[];
+  }
+  | {
+    readonly kind: "image";
+    readonly alt: string;
+    readonly address: string;
+    readonly href?: string;
+  };
+
+export type MarkdownCell = {
+  readonly text: string;
+  readonly content: readonly MarkdownInline[];
+};
 
 export type MarkdownBlock =
-  | { readonly kind: "paragraph"; readonly text: string }
-  | { readonly kind: "heading"; readonly level: number; readonly text: string }
+  | ({ readonly kind: "paragraph" } & MarkdownCell)
+  | ({ readonly kind: "heading"; readonly level: number } & MarkdownCell)
   | { readonly kind: "rule" }
   | { readonly kind: "code"; readonly language: string; readonly text: string }
   | { readonly kind: "html"; readonly text: string }
   | { readonly kind: "overflow"; readonly text: string }
   | {
     readonly kind: "table";
-    readonly header: readonly string[];
-    readonly rows: readonly (readonly string[])[];
+    readonly header: readonly MarkdownCell[];
+    readonly rows: readonly (readonly MarkdownCell[])[];
   }
   | {
     readonly kind: "list";
@@ -25,237 +48,201 @@ export type MarkdownBlock =
   }
   | { readonly kind: "quote"; readonly blocks: readonly MarkdownBlock[] };
 
-export const MOST_NESTING = 8;
+export const MOST_TABLE_CELLS = 5_000;
 
-const RULE_LINE = /^(-{3,}|\*{3,}|_{3,})\s*$/;
-const FENCE = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})[ \t]*([A-Za-z0-9_+#.-]*)/;
-const QUOTE = /^ {0,3}> ?/;
-const MARKER = /^( *)([-*+]|[0-9]{1,9}[.)])(?: +([^]*))?$/;
-const HTML_BLOCK =
-  /^ {0,3}<(?:!--|\/?(?:address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|pre|script|search|section|style|summary|table|tbody|td|textarea|tfoot|th|thead|title|tr|track|ul)(?:[\s/>]|$))/i;
-const HTML_TAG_LINE = /^ {0,3}<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?\/?>\s*$/;
+const MOST_COLUMNS = 50;
+const LINK_TARGET = /^(https?:\/\/|mailto:|#)/i;
 
-type TableBudget = { cells: number };
+const parser = markdownParser();
 
-function indentOf(line: string): number {
-  let spaces = 0;
-  while (line[spaces] === " ") spaces++;
-  return spaces;
+type Branch = { readonly token: Token; readonly branches: Branch[] };
+
+const MARK = /^(em|strong|s)_(open|close)$/;
+const MOST_MARKS = 32;
+
+function asTyped(token: Token): Token {
+  token.type = "text";
+  token.content = token.markup;
+  token.nesting = 0;
+  return token;
 }
 
-function opensList(line: string) {
-  const marker = MARKER.exec(line);
-  if (!marker || marker[3] === undefined) return false;
-  return !/[0-9]/.test(marker[2] ?? "") || /^1[.)]$/.test(marker[2] ?? "");
-}
-
-function interrupts(lines: readonly string[], index: number): boolean {
-  const line = lines[index] ?? "";
-  return HEADING.test(line) || FENCE.test(line) || RULE_LINE.test(line) ||
-    QUOTE.test(line) || HTML_BLOCK.test(line) || opensList(line) ||
-    startsTable(lines, index);
-}
-
-function startsHtml(line: string) {
-  return HTML_BLOCK.test(line) || HTML_TAG_LINE.test(line);
-}
-
-function closesFence(line: string, fence: string) {
-  const run = line.trim();
-  return indentOf(line) <= 3 && run.length >= fence.length &&
-    [...run].every((mark) => mark === fence[0]);
-}
-
-function readQuote(lines: readonly string[], index: number) {
-  const quoted: string[] = [];
-  let fence: string | undefined;
-  let open = false;
-  let end = index;
-  while (end < lines.length) {
-    const line = lines[end] ?? "";
-    const marked = QUOTE.test(line);
-    const wraps = open && line.trim() && !interrupts(lines, end) &&
-      !MARKER.test(line);
-    if (!marked && !wraps) break;
-    const text = marked ? line.replace(QUOTE, "") : line;
-    if (fence) {
-      if (closesFence(text, fence)) fence = undefined;
-      open = false;
-    } else {
-      fence = FENCE.exec(text)?.[1];
-      open = !fence && Boolean(text.trim()) && !HEADING.test(text) &&
-        !RULE_LINE.test(text);
+function tree(tokens: readonly Token[]): Branch[] {
+  const root: Branch[] = [];
+  const open = [root];
+  let flattened = 0;
+  for (const raw of tokens) {
+    const mark = MARK.test(raw.type);
+    const deep = mark && raw.nesting > 0 && open.length > MOST_MARKS;
+    const matched = mark && raw.nesting < 0 && flattened > 0;
+    if (deep) flattened++;
+    if (matched) flattened--;
+    const token = deep || matched ? asTyped(raw) : raw;
+    if (token.nesting < 0) {
+      open.pop();
+      continue;
     }
-    quoted.push(text);
-    end++;
+    const branch: Branch = { token, branches: [] };
+    open.at(-1)!.push(branch);
+    if (token.nesting > 0) open.push(branch.branches);
   }
-  return { quoted, end };
+  return root;
 }
 
-function readFence(lines: readonly string[], index: number) {
-  const [, fence = "", language = ""] = FENCE.exec(lines[index] ?? "") ?? [];
-  const indent = indentOf(lines[index] ?? "");
-  const body: string[] = [];
-  let end = index + 1;
-  while (end < lines.length) {
-    const line = lines[end] ?? "";
-    if (closesFence(line, fence)) break;
-    body.push(line.slice(Math.min(indent, indentOf(line))));
-    end++;
+const words = (text: string): MarkdownInline => ({ kind: "text", text });
+
+function joined(nodes: readonly MarkdownInline[]): MarkdownInline[] {
+  const merged: MarkdownInline[] = [];
+  for (const node of nodes) {
+    const last = merged.at(-1);
+    if (node.kind === "text" && last?.kind === "text") {
+      merged[merged.length - 1] = words(last.text + node.text);
+    } else if (node.kind !== "text" || node.text) merged.push(node);
   }
-  const block: MarkdownBlock = {
-    kind: "code",
-    language: language.toLowerCase(),
-    text: body.join("\n"),
+  return merged;
+}
+
+function link({ token, branches }: Branch): MarkdownInline[] {
+  const href = String(token.attrGet("href") ?? "");
+  const content = inlines(branches);
+  const [only] = content;
+  const picture = content.length === 1 && only?.kind === "image" ? only : null;
+  if (LINK_TARGET.test(href)) {
+    return [
+      picture ? { ...picture, href } : { kind: "link", href, content },
+    ];
+  }
+  if (picture) return [picture];
+  if (token.markup === "autolink") {
+    return [words("<"), ...content, words(">")];
+  }
+  return [
+    words("["),
+    ...content,
+    words(`](${parser.normalizeLinkText(href)})`),
+  ];
+}
+
+function inline(branch: Branch): MarkdownInline[] {
+  const { token, branches } = branch;
+  switch (token.type) {
+    case "softbreak":
+      return [words("\n")];
+    case "hardbreak":
+      return [{ kind: "break" }];
+    case "code_inline":
+      return [{ kind: "code", text: token.content }];
+    case "strong_open":
+      return [{ kind: "strong", content: inlines(branches) }];
+    case "em_open":
+      return [{ kind: "emphasis", content: inlines(branches) }];
+    case "s_open":
+      return [{ kind: "struck", content: inlines(branches) }];
+    case "link_open":
+      return link(branch);
+    case "image":
+      return [{
+        kind: "image",
+        alt: parser.renderer.renderInlineAsText(
+          token.children ?? [],
+          parser.options,
+          {},
+        ),
+        address: parser.normalizeLinkText(String(token.attrGet("src") ?? "")),
+      }];
+    default:
+      return [words(token.content)];
+  }
+}
+
+function inlines(branches: readonly Branch[]): MarkdownInline[] {
+  return joined(branches.flatMap(inline));
+}
+
+function cell(branches: readonly Branch[]): MarkdownCell {
+  const token = branches[0]?.token;
+  return {
+    text: token?.content ?? "",
+    content: inlines(tree(token?.children ?? [])),
   };
-  return { block, end: end + 1 };
 }
 
-function readList(
-  lines: readonly string[],
-  index: number,
-  depth: number,
-  budget: TableBudget,
-) {
-  const first = MARKER.exec(lines[index] ?? "");
-  const baseIndent = first?.[1]?.length ?? 0;
-  const ordered = /[0-9]/.test(first?.[2] ?? "");
-  const items: MarkdownBlock[][] = [];
-  let end = index;
-  while (end < lines.length) {
-    const marker = MARKER.exec(lines[end] ?? "");
-    if (
-      !marker || (marker[1]?.length ?? 0) > baseIndent + 1 ||
-      /[0-9]/.test(marker[2] ?? "") !== ordered ||
-      RULE_LINE.test(lines[end] ?? "")
-    ) break;
-    const markerIndent = marker[1]?.length ?? 0;
-    const contentIndent = markerIndent + (marker[2]?.length ?? 0) + 1;
-    const body = [marker[3] ?? ""];
-    end++;
-    while (end < lines.length) {
-      const line = lines[end] ?? "";
-      if (!line.trim()) {
-        let after = end + 1;
-        while (after < lines.length && !lines[after]?.trim()) after++;
-        if (indentOf(lines[after] ?? "") <= markerIndent + 1) {
-          if (MARKER.test(lines[after] ?? "")) end = after;
-          break;
-        }
-        while (end < after) {
-          body.push("");
-          end++;
-        }
-        continue;
-      }
-      const indent = indentOf(line);
-      if (indent > markerIndent + 1) {
-        body.push(line.slice(Math.min(indent, contentIndent)));
-      } else if (interrupts(lines, end) || MARKER.test(line)) {
-        break;
-      } else {
-        body.push(line);
-      }
-      end++;
-    }
-    items.push(readBlocks(body, depth + 1, budget));
+type Reading = { readonly lines: readonly string[]; cells: number };
+
+function table({ token, branches }: Branch, reading: Reading) {
+  const [head, body] = branches;
+  const header = head?.branches[0]?.branches.map((one) => cell(one.branches)) ??
+    [];
+  const [from, to] = token.map ?? [0, 0];
+  const written = (start: number): MarkdownBlock => ({
+    kind: "overflow",
+    text: reading.lines.slice(start, to).join("\n"),
+  });
+  if (header.length > MOST_COLUMNS || header.length > reading.cells) {
+    return [written(from)];
   }
-  const block: MarkdownBlock = {
-    kind: "list",
-    ordered,
-    start: ordered ? Number.parseInt(first?.[2] ?? "1", 10) : 1,
-    items,
-  };
-  return { block, end };
+  const all = body?.branches ?? [];
+  const room = Math.floor(reading.cells / header.length) - 1;
+  const rows = all.slice(0, room).map((row) =>
+    row.branches.map((one) => cell(one.branches))
+  );
+  reading.cells -= header.length * (rows.length + 1);
+  const shown: MarkdownBlock = { kind: "table", header, rows };
+  const cut = all[rows.length]?.token.map?.[0];
+  return cut === undefined ? [shown] : [shown, written(cut)];
 }
 
-function readBlocks(
-  lines: readonly string[],
-  depth: number,
-  budget: TableBudget,
-): MarkdownBlock[] {
-  const blocks: MarkdownBlock[] = [];
-  const nests = depth < MOST_NESTING;
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index] ?? "";
-    if (!line.trim()) {
-      index++;
-      continue;
-    }
-    if (FENCE.test(line)) {
-      const { block, end } = readFence(lines, index);
-      blocks.push(block);
-      index = end;
-      continue;
-    }
-    if (RULE_LINE.test(line)) {
-      blocks.push({ kind: "rule" });
-      index++;
-      continue;
-    }
-    if (startsTable(lines, index)) {
-      const { header, rows, overflow, cells, end } = readTable(
-        lines,
-        index,
-        budget.cells,
-      );
-      budget.cells -= cells;
-      index = end;
-      if (header.length > 0) blocks.push({ kind: "table", header, rows });
-      if (overflow.length > 0) {
-        blocks.push({ kind: "overflow", text: overflow.join("\n") });
-      }
-      continue;
-    }
-    const heading = HEADING.exec(line);
-    if (heading?.[1] && heading[2]) {
-      blocks.push({
+function block(branch: Branch, reading: Reading): MarkdownBlock[] {
+  const { token, branches } = branch;
+  const text = token.content.replace(/\n$/, "");
+  switch (token.type) {
+    case "paragraph_open":
+      return [{ kind: "paragraph", ...cell(branches) }];
+    case "heading_open":
+      return [{
         kind: "heading",
-        level: heading[1].length,
-        text: heading[2],
-      });
-      index++;
-      continue;
-    }
-    if (nests && QUOTE.test(line)) {
-      const { quoted, end } = readQuote(lines, index);
-      index = end;
-      blocks.push({
-        kind: "quote",
-        blocks: readBlocks(quoted, depth + 1, budget),
-      });
-      continue;
-    }
-    if (nests && MARKER.exec(line)?.[3] !== undefined) {
-      const { block, end } = readList(lines, index, depth, budget);
-      blocks.push(block);
-      index = end;
-      continue;
-    }
-    if (startsHtml(line)) {
-      const html: string[] = [];
-      while (index < lines.length && lines[index]?.trim()) {
-        html.push(lines[index++] ?? "");
-      }
-      blocks.push({ kind: "html", text: html.join("\n") });
-      continue;
-    }
-    const paragraph = [line];
-    index++;
-    while (
-      index < lines.length && lines[index]?.trim() &&
-      !(nests ? interrupts(lines, index) : FENCE.test(lines[index] ?? ""))
-    ) paragraph.push(lines[index++] ?? "");
-    blocks.push({ kind: "paragraph", text: paragraph.join("\n") });
+        level: Number(token.tag.slice(1)),
+        ...cell(branches),
+      }];
+    case "hr":
+      return [{ kind: "rule" }];
+    case "fence":
+    case "code_block":
+      return [{
+        kind: "code",
+        language: token.info.trim().split(/\s+/)[0]!.toLowerCase(),
+        text,
+      }];
+    case "html_text":
+      return [{ kind: "html", text }];
+    case "blockquote_open":
+      return [{ kind: "quote", blocks: blocks(branches, reading) }];
+    case "bullet_list_open":
+    case "ordered_list_open":
+      return [{
+        kind: "list",
+        ordered: token.type === "ordered_list_open",
+        start: Number(token.attrGet("start") ?? 1),
+        items: branches.map((item) => blocks(item.branches, reading)),
+      }];
+    case "table_open":
+      return table(branch, reading);
+    default:
+      return text ? [{ kind: "paragraph", text, content: [words(text)] }] : [];
   }
-  return blocks;
+}
+
+function blocks(
+  branches: readonly Branch[],
+  reading: Reading,
+): MarkdownBlock[] {
+  return branches.flatMap((branch) => block(branch, reading));
 }
 
 export function markdownBlocks(text: string): MarkdownBlock[] {
-  const lines = text.replace(/\r\n?/g, "\n").replace(
-    /^[ \t]+/gm,
-    (indent) => indent.replaceAll("\t", "    "),
-  ).split("\n");
-  return readBlocks(lines, 0, { cells: MOST_TABLE_CELLS });
+  const source = text.replace(/\r\n?/g, "\n");
+  return blocks(tree(parser.parse(source, {})), {
+    lines: source.split("\n"),
+    cells: MOST_TABLE_CELLS,
+  });
 }
