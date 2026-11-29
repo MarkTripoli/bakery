@@ -1054,6 +1054,7 @@
   "tasks.run.step.skipped": "Skipped",
   "tasks.run.step.canceled": "Canceled",
   "tasks.run.step.needs_human": "Needs input",
+  "tasks.run.step.pass": "{step}, pass {pass, number}",
   "tasks.waiting.badge": "Waiting on a model",
   "tasks.waiting.title": "Waiting: {agent} cannot reach its model",
   "tasks.waiting.runsOn": "The step \"{step}\" runs on {agent} with {model}, using {payment}.",

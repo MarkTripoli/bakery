@@ -252,8 +252,8 @@ async function open(page: Page, w: World) {
               stepKey: "implement",
               iteration: 0,
               status: "completed",
-              startedAt: "2025-12-31T20:00:00.000Z",
-              finishedAt: "2025-12-31T20:30:00.000Z",
+              startedAt: "2026-01-01T00:00:00.000Z",
+              finishedAt: "2026-01-01T00:00:02.000Z",
               handoffManifest: null,
             }]
             : []
@@ -1278,11 +1278,22 @@ test.describe("what a step was given", () => {
       name: /^What it was given: Implement, /,
     });
     await expect(passes).toHaveCount(2);
+    await expect(passes.first()).toHaveAccessibleName(/Implement, pass 2, /);
+    await expect(passes.last()).toHaveAccessibleName(/Implement, pass 1, /);
+    const steps = page.getByRole("list", { name: "Run steps" });
+    for (const name of ["Implement, pass 1", "Implement, pass 2"]) {
+      await expect(steps.getByText(name, { exact: true })).toBeVisible();
+      await expect(page.getByRole("option", { name, exact: true }))
+        .toHaveCount(1);
+    }
     await expect.poll(() => new Set(w.asked)).toEqual(
       new Set([stepId, earlierStepId]),
     );
     await passes.last().click();
     const panel = givenPanel(page);
+    await expect(panel).toHaveAccessibleName(
+      "Given to the agent · Implement, pass 1",
+    );
     await expect(panel).toContainText("Refunds over 900 euros");
     await expect(panel).not.toContainText("Documents ·");
     await still(page, "step-given-earlier-pass", false);

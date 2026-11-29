@@ -36,6 +36,8 @@ import {
   useRunRules,
 } from "./RunRules.tsx";
 import {
+  repeatedStepKeys,
+  stepLabels,
   stepTimelineEvents,
   stepTitle,
   type TimelineRow,
@@ -549,10 +551,8 @@ export function TaskRunSection(
       document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
     );
   };
-  const stepKeys = (steps.data?.items ?? []).map((step) => step.stepKey);
-  const repeated = new Set(
-    stepKeys.filter((key, index) => stepKeys.indexOf(key) !== index),
-  );
+  const repeated = repeatedStepKeys(steps.data?.items ?? []);
+  const labels = stepLabels(t, steps.data?.items ?? []);
   const withGiven = (row: TimelineRow): UI.RunTimelineEvent => {
     const offer = given.get(row.id);
     if (offer === undefined) return row;
@@ -870,7 +870,8 @@ export function TaskRunSection(
               key={givenOffer.step.id}
               offer={givenOffer}
               onClose={closeGiven}
-              stepName={stepTitle(t, givenOffer.step.stepKey)}
+              stepName={labels.get(givenOffer.step.id) ??
+                stepTitle(t, givenOffer.step.stepKey)}
             />
           )}
         </>
@@ -953,7 +954,7 @@ export function TaskRunSection(
                           value={selectedStepId}
                           options={steps.data.items.map((step) => ({
                             value: step.id,
-                            label: stepTitle(t, step.stepKey),
+                            label: labels.get(step.id)!,
                           }))}
                           onChange={(event) =>
                             setOutputStepId(event.target.value)}
