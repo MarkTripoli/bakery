@@ -26,6 +26,7 @@ export type DraftProblem = {
   readonly line: number | null;
   readonly code: string;
   readonly message: string;
+  readonly missingPath: string | null;
 };
 export type TypedDraft = Omit<SkillDraftResponse, "files"> & {
   readonly files: readonly DraftFile[];
@@ -50,13 +51,14 @@ function asFile(value: unknown): DraftFile | null {
 
 function asProblem(value: unknown): DraftProblem | null {
   if (!isRecord(value)) return null;
-  const { file, line, code, message } = value;
+  const { file, line, code, message, missingPath } = value;
   return typeof message === "string" && typeof code === "string"
     ? {
       file: typeof file === "string" ? file : null,
       line: typeof line === "number" ? line : null,
       code,
       message,
+      missingPath: typeof missingPath === "string" ? missingPath : null,
     }
     : null;
 }

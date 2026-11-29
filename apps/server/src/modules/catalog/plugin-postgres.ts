@@ -413,6 +413,10 @@ export async function createPluginVersion(
     `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
     [blobKeyLock(organizationId, input.bundleObjectRef)],
   );
+  await assertBundleStillHeld(dependencies.bundles, {
+    organizationId,
+    bundleDigest: input.bundleDigest,
+  });
 
   try {
     const rows = await transaction.query<VersionRow>(
@@ -469,6 +473,21 @@ function assertSdkRangeReadable(range: string): void {
       });
     }
     throw error;
+  }
+}
+
+async function assertBundleStillHeld(
+  bundles: Pick<ScopedOrganizationBlobStore, "stat"> | undefined,
+  input: { organizationId: string; bundleDigest: string },
+): Promise<void> {
+  if (
+    bundles === undefined ||
+    await bundles.stat(input.organizationId, input.bundleDigest) === null
+  ) {
+    throw new StandardError({
+      code: "RESOURCE_NOT_FOUND",
+      params: { reason: "plugin_bundle_missing" },
+    });
   }
 }
 

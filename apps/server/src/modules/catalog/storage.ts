@@ -1,5 +1,5 @@
 import {
-  assertSkillObjectKey,
+  parseStoredObjectKey,
   SkillFileStoreError,
   type SkillObject,
   type SkillObjectStore,
@@ -82,6 +82,7 @@ function sameIdentity(left: Identity, right: Identity): boolean {
   return left.dev === right.dev && left.ino === right.ino;
 }
 function fileNameFromKey(root: string, key: string): string {
+  parseStoredObjectKey(key);
   if (
     key.includes("\\") || key.includes("\0") || key.startsWith("/") ||
     key.split("/").some((part) => part === "" || part === "." || part === "..")
@@ -291,9 +292,8 @@ export class SkillFileStore implements SkillObjectStore {
           continue;
         } else {
           const key = relative(this.#root, path);
-          assertSkillObjectKey(key);
+          const { sha256 } = parseStoredObjectKey(key);
           const stat = await nodeLstat(path);
-          const sha256 = key.slice(-64);
           await this.read(key, sha256, stat.size);
           yield { objectKey: key, sha256, sizeBytes: stat.size };
         }
