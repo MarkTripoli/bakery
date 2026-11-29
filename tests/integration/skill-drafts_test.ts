@@ -890,3 +890,42 @@ Deno.test("a SKILL.md whose front matter has no description is a problem the che
     await Deno.remove(root, { recursive: true });
   }
 });
+
+Deno.test("a server with no skill file folder refuses a publish and says why", async () => {
+  const f = await openPersonalSkillFixture();
+  try {
+    const owner = api(f, f.ownerCookie);
+    const created = await f.post(f.ownerCookie, "/v1/skills", {
+      slug: "unstored",
+      name: "Unstored",
+    }, "skill-unstored");
+    assertEquals(created.status, 201, await created.clone().text());
+    const skill = await created.json() as { id: string };
+    const draftPath = `/v1/skills/${skill.id}/draft`;
+    const opened = await (await owner.call("POST", draftPath)).json() as Draft;
+    const saved = await owner.call("POST", `${draftPath}/files`, {
+      version: opened.version,
+      body: {
+        path: "SKILL.md",
+        mediaType: "text/markdown",
+        contentBase64: b64(withFrontMatter("# Unstored\n")),
+      },
+    });
+    assertEquals(saved.status, 200, await saved.clone().text());
+    const licensed = await owner.call("PATCH", draftPath, {
+      version: (await saved.json() as Draft).version,
+      body: { license: "MIT" },
+    });
+    assertEquals(licensed.status, 200, await licensed.clone().text());
+    const draft = await licensed.json() as Draft;
+    const refused = await owner.call("POST", `${draftPath}/publish`, {
+      version: draft.version,
+    });
+    assertEquals(refused.status, 503, await refused.clone().text());
+    const problem = await refused.json() as { code: string; reason?: string };
+    assertEquals(problem.code, "DEPENDENCY_UNAVAILABLE");
+    assertEquals(problem.reason, "skill_file_storage_unconfigured");
+  } finally {
+    await f.close();
+  }
+});

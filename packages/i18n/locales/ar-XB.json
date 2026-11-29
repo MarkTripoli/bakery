@@ -8022,5 +8022,6 @@
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
   "artifact.markdown.image": "⟪Image: {name}⟫",
   "artifact.markdown.name": "⟪Name⟫",
-  "artifact.markdown.imageUnnamed": "⟪Image⟫"
+  "artifact.markdown.imageUnnamed": "⟪Image⟫",
+  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫"
 }

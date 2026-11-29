@@ -264,10 +264,11 @@ services:
           # server may run: it takes one UUID and execs Deno on the fixed
           # worker module with pinned flags. Granting Deno itself would allow
           # anything through `deno eval`.
-          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid --allow-run=/workspace/infra/draft-worker/launch.sh apps/server/src/main.ts
+          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=$$BAKERY_SKILL_FILE_ROOT" "--allow-write=$$BAKERY_SKILL_FILE_ROOT" --allow-run=/workspace/infra/draft-worker/launch.sh apps/server/src/main.ts
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_SERVER_HOST: 0.0.0.0
+      BAKERY_SKILL_FILE_ROOT: /var/lib/bakery/skills
       BAKERY_DRAFT_ISOLATION: process
       # Isolated draft workers at once (#243, #297); empty = the default (4).
       BAKERY_DRAFT_WORKER_POOL_SIZE: ${BAKERY_DRAFT_WORKER_POOL_SIZE:-}
@@ -305,6 +306,7 @@ services:
       BAKERY_INNGEST_LOCAL_COMPOSE: "1"
     volumes:
       - ..:/workspace:ro
+      - skill-files:/var/lib/bakery
     depends_on:
       postgres:
         condition: service_healthy
@@ -413,6 +415,7 @@ volumes:
   postgres-data:
   redis-data:
   worker-state:
+  skill-files:
 
 networks:
   app:

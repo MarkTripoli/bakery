@@ -3,7 +3,12 @@ import type {
   SkillDraftCheckResponse,
   SkillDraftResponse,
 } from "../../api/client.ts";
-import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
+import {
+  asyncKindForError,
+  failureStatus,
+  problemReason,
+} from "../../app/async-state.ts";
 import type { Words } from "./skills-state.ts";
 
 export const SKILL_BYTES_LIMIT = 10 * 1024 * 1024;
@@ -279,10 +284,14 @@ export type DraftFailure =
   | "rejected"
   | "nameTaken"
   | "offline"
+  | "storageUnconfigured"
   | "failed";
 
 export function draftFailure(error: unknown): DraftFailure {
   if (asyncKindForError(error) === "offline") return "offline";
+  if (problemReason(error) === SKILL_FILE_STORAGE_UNCONFIGURED) {
+    return "storageUnconfigured";
+  }
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";
