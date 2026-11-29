@@ -127,11 +127,16 @@ export function AddSkillPage() {
         });
         if (!made.ok) {
           const status = failureStatus(made.error);
+          const reason = made.error.kind === "problem"
+            ? made.error.problem.reason ?? null
+            : null;
           throw new AddFailed(
             status === 409
               ? archive ? "savedArchive" : "saved"
               : status === 422
               ? "origin"
+              : reason === "SOURCE_HOST_NOT_FOUND"
+              ? "hostNotFound"
               : "other",
             null,
           );

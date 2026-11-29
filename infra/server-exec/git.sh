@@ -63,6 +63,16 @@ check_url() {
   esac
 }
 
+check_pin() {
+  authority=${1#*://}
+  authority=${authority%%/*}
+  case "$authority" in *:*) ;; *) authority="$authority:443" ;; esac
+  case "$2" in "$authority":*) ;; *) exit 64 ;; esac
+  address=${2#"$authority":}
+  case "$address" in "" | *[!0-9A-Fa-f.:\[\]]*) exit 64 ;; esac
+  pin=$2
+}
+
 remote_git() {
   set_environment "$protocols"
   # shellcheck disable=SC2086 # ENVIRONMENT is a fixed list of NAME=value words.
@@ -71,7 +81,7 @@ remote_git() {
     /usr/bin/git --git-dir="$dir" \
     -c core.hooksPath=/dev/null -c core.fsmonitor=false \
     -c credential.helper= -c core.askPass= -c http.followRedirects=false \
-    -c protocol.version=2 \
+    -c protocol.version=2 -c "http.curloptResolve=$pin" \
     "$@"
 }
 
@@ -119,26 +129,29 @@ case "$op" in
     local_git ls-tree -r -z --full-tree FETCH_HEAD --
     ;;
   fetch)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
+    revision=$3
     check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
     remote_git fetch --no-tags --depth=1 --filter=blob:none -- "$url" "$revision"
     ;;
   ls-remote)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
+    revision=$3
     check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
     remote_git ls-remote -- "$url" "$revision"
     ;;
   fetch-blobs)
-    [ "$#" -ge 2 ] && [ "$#" -le $((max_fetch_blobs + 1)) ] || exit 64
+    [ "$#" -ge 3 ] && [ "$#" -le $((max_fetch_blobs + 2)) ] || exit 64
     url=$1
-    shift
     check_url "$url"
+    check_pin "$url" "$2"
+    shift 2
     for object in "$@"; do
       is_oid "$object" || exit 64
     done

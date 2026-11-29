@@ -7505,7 +7505,6 @@
   "library.skills.add.failure.invalidAtTop": "⟪What is at the top of the repository at {revision} is not a skill Bakery can use. A skill needs an instructions file, usually SKILL.md.⟫",
   "library.skills.add.failure.unavailable": "⟪Bakery could not read {revision} from {address}. Check the address, the branch, tag or commit, and that this installation can read it.⟫",
   "library.skills.add.failure.timeout": "⟪{address} did not answer in time.⟫",
-  "library.skills.add.failure.origin": "⟪This installation is not allowed to read from {host}. An installation administrator decides which addresses are allowed.⟫",
   "library.skills.add.failure.limit": "⟪The skill is larger than 10 MB or has more than 256 files.⟫",
   "library.skills.add.failure.moved": "⟪The source changed while Bakery was reading it.⟫",
   "library.skills.add.failure.removed": "⟪This source was removed or turned off.⟫",
@@ -8038,5 +8037,7 @@
   "machines.agents.empty.title": "⟪No coding agents found⟫",
   "machines.agents.empty.body": "⟪Install Claude Code, Codex or Pi on {machine}. Bakery looks for them every 15 minutes.⟫",
   "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫",
-  "machines.check.fix.capability.modelNoAgent": "⟪Install Claude Code, Codex or Pi on this machine.⟫"
+  "machines.check.fix.capability.modelNoAgent": "⟪Install Claude Code, Codex or Pi on this machine.⟫",
+  "library.skills.add.failure.origin": "⟪{host} leads to a private or local address. Bakery only reads skills from public addresses.⟫",
+  "library.skills.add.failure.hostNotFound": "⟪Bakery could not find {host}. Check the address for a typo. If it is right, try again in a few minutes.⟫"
 }

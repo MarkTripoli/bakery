@@ -99,6 +99,7 @@ import {
 } from "./modules/catalog/index.ts";
 import {
   createSkillSourceAdapter,
+  normalizeSkillSourceLocatorWithoutLookup,
   type SkillSourceAdapter,
   type SkillSourceLocatorNormalizer,
 } from "./modules/catalog/source-adapters.ts";
@@ -352,6 +353,10 @@ export function createApp(options: {
   };
   const skillFileStore = options.skillFileStore ??
     createSkillObjectStore(options.pgDatabase, skillStorage);
+  const skillSourceLocatorNormalizer = options.skillSourceLocatorNormalizer ??
+    (options.config.environment === "test"
+      ? normalizeSkillSourceLocatorWithoutLookup
+      : undefined);
   const skillSourceAdapter = options.skillSourceAdapter ??
     createSkillSourceAdapter(options.config.skillFileRoot?.root);
   const auth = options.auth ?? createAuthProvider({
@@ -511,7 +516,7 @@ export function createApp(options: {
   const catalogRegistry = createCatalogActionRegistry(
     withGlobalSkillInstall(
       createCatalogHandlers(options.config.auth.secret, {
-        normalizeSourceLocator: options.skillSourceLocatorNormalizer,
+        normalizeSourceLocator: skillSourceLocatorNormalizer,
         // A draft is started from a published version's files, read from here.
         skillFileStore,
       }),
@@ -1371,7 +1376,7 @@ export function createApp(options: {
       skillFileRoot: options.config.skillFileRoot?.root,
       skillFileStore,
       sourceAdapter: skillSourceAdapter,
-      normalizeSourceLocator: options.skillSourceLocatorNormalizer,
+      normalizeSourceLocator: skillSourceLocatorNormalizer,
       registry: catalogRegistry,
     }),
   );

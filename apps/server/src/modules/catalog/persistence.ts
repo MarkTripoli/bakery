@@ -834,6 +834,15 @@ export function createCatalogHandlers(
       try {
         locator = await normalizeSourceLocator(parsed.data.url);
       } catch (error) {
+        if (
+          error instanceof SkillSourceAdapterError &&
+          error.code === "SOURCE_HOST_NOT_FOUND"
+        ) {
+          throw new StandardError({
+            code: "DEPENDENCY_UNAVAILABLE",
+            params: { reason: error.code },
+          });
+        }
         if (error instanceof SkillSourceAdapterError) invalidSourceInput(error);
         throw error;
       }

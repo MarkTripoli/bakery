@@ -12,7 +12,7 @@ export type HostResolver = (host: string) => Promise<readonly string[]>;
 /** Decides whether an address is acceptable. Injected so a test can allow loopback. */
 export type AddressPolicy = (address: string) => Promise<AddressVerdict>;
 
-const nodeResolver: HostResolver = async (host) =>
+export const nodeResolver: HostResolver = async (host) =>
   (await lookup(host, { all: true })).map((entry) => entry.address);
 
 function ipv4Octets(address: string): number[] | undefined {
