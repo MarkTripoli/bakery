@@ -149,6 +149,9 @@ const AGENT_BY_KEY: Readonly<Record<string, CodingAgent>> = {
   "claude-code": "claude",
   codex: "codex",
   pi: "pi",
+  "harness:claude_code": "claude",
+  "harness:codex": "codex",
+  "harness:pi": "pi",
 };
 
 export function codingAgents(

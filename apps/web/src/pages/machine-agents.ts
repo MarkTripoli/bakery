@@ -1,3 +1,8 @@
+import type {
+  AgentSignInState,
+  AgentSupportState,
+  CodingAgentKey,
+} from "@bakery/contracts/coding-agents";
 import type { RouteBilling } from "./machine-models.ts";
 import type { CodingAgent, MachineBadge } from "./machine-state.ts";
 
@@ -28,7 +33,31 @@ export type BindingFacts = Readonly<{
 export type ComponentFacts = Readonly<{
   componentKey: string;
   paymentMethods: readonly RouteBilling[];
+  agentKey?: CodingAgentKey | null;
+  actualVersion?: string;
+  availableVersion?: string | null;
+  signIn?: AgentSignInState | null;
+  support?: AgentSupportState | null;
+  supportedRange?: string | null;
+  observedAt?: string;
 }>;
+
+export type AgentDetection = Readonly<{
+  version: string | null;
+  latest: string | null;
+  supported: boolean;
+  minimumVersion: string | null;
+  signInUnknown: boolean;
+  observedAt: string;
+}>;
+
+const AGENT_OF_DETECTED_KEY: Readonly<Record<CodingAgentKey, CodingAgent>> = {
+  claude_code: "claude",
+  codex: "codex",
+  pi: "pi",
+};
+
+const UNREADABLE_VERSION = "unknown";
 
 function newSignInRoute(component: ComponentFacts): RouteBilling | undefined {
   return component.paymentMethods.includes("subscription")
@@ -83,21 +112,64 @@ export type AgentRow = Readonly<{
   agent: CodingAgent;
   binding: BindingFacts | null;
   state: AgentState;
-  /** The component the machine reported for this agent: what a sign-in is attached to. Null when it has not reported one. */
   componentKey: string | null;
   billingRoute: RouteBilling | undefined;
+  detected: AgentDetection | null;
 }>;
 
-/**
- * One row per coding agent the machine reported (its capabilities first, in
- * the order it lists them), then any agent only its components or bindings
- * name. An enabled binding wins over a disabled one.
- */
+function checkedSince(binding: BindingFacts | null, since: string): boolean {
+  return Boolean(
+    binding?.enabled && binding.lastCheckedAt &&
+      Date.parse(binding.lastCheckedAt) >= Date.parse(since),
+  );
+}
+
+function detectedState(
+  binding: BindingFacts | null,
+  component: ComponentFacts,
+  modelCheckFailed: boolean,
+): AgentState {
+  if (agentState(binding) === "signedOut") return "signedOut";
+  if (checkedSince(binding, component.observedAt ?? "")) return "ready";
+  const needsSignIn = binding?.enabled ? "signedOut" : "notSignedIn";
+  if (component.signIn === "signed_out") return needsSignIn;
+  return component.signIn !== "signed_in" && modelCheckFailed
+    ? needsSignIn
+    : "ready";
+}
+
+function detectionOf(
+  component: ComponentFacts,
+  binding: BindingFacts | null,
+): AgentDetection {
+  const version = component.actualVersion === UNREADABLE_VERSION
+    ? null
+    : component.actualVersion ?? null;
+  const latest = component.availableVersion || null;
+  return {
+    version,
+    latest: latest === version ? null : latest,
+    supported: component.support !== "unsupported",
+    minimumVersion: component.supportedRange?.replace(/^>=\s*/, "") ?? null,
+    signInUnknown: component.signIn === "unknown" &&
+      !(binding?.enabled && binding.lastCheckedAt),
+    observedAt: component.observedAt ?? "",
+  };
+}
+
 export function agentRows(
   advertised: readonly CodingAgent[],
   bindings: readonly BindingFacts[],
   components: readonly ComponentFacts[],
+  failedModelAgents: ReadonlySet<CodingAgent> = new Set(),
 ): AgentRow[] {
+  const detected = new Map(
+    components.flatMap((component) =>
+      component.agentKey
+        ? [[AGENT_OF_DETECTED_KEY[component.agentKey], component] as const]
+        : []
+    ),
+  );
   const agents: CodingAgent[] = [...advertised];
   const named = [
     ...bindings.map((binding) => agentOfBinding(binding)),
@@ -106,21 +178,40 @@ export function agentRows(
   for (const agent of named) {
     if (agent !== null && !agents.includes(agent)) agents.push(agent);
   }
-  return agents.map((agent) => {
+  const installed = detected.size === 0
+    ? agents
+    : agents.filter((agent) => detected.has(agent));
+  return installed.map((agent) => {
     const own = bindings.filter((binding) => agentOfBinding(binding) === agent);
     const binding = own.find((entry) => entry.enabled) ?? own[0] ?? null;
     const component = components.find((entry) =>
       agentOfKey(entry.componentKey) === agent &&
       newSignInRoute(entry) !== undefined
     );
+    const report = detected.get(agent);
     return {
       agent,
       binding,
-      state: agentState(binding),
+      state: report
+        ? detectedState(binding, report, failedModelAgents.has(agent))
+        : agentState(binding),
       componentKey: binding?.componentKey ?? component?.componentKey ?? null,
       billingRoute: component && newSignInRoute(component),
+      detected: report ? detectionOf(report, binding) : null,
     };
   });
+}
+
+export function failedModelCheckAgents(
+  failedCheckIds: unknown,
+): ReadonlySet<CodingAgent> {
+  const ids = Array.isArray(failedCheckIds) ? failedCheckIds : [];
+  return new Set(ids.flatMap((id) => {
+    const agent = typeof id === "string"
+      ? /^capability:model:(claude|codex|pi)$/.exec(id)?.[1]
+      : undefined;
+    return agent ? [agent as CodingAgent] : [];
+  }));
 }
 
 export function paidPerUse(row: AgentRow): boolean {
