@@ -37,6 +37,7 @@ type Script = {
   /** What each read of the attempt returns, in order; the last one repeats. */
   reads: string[];
   expiresAt: string | null;
+  failedResult?: Record<string, unknown>;
 };
 
 type World = {
@@ -306,7 +307,7 @@ function attempt(w: World, state: string, id: string) {
     state,
     expiresAt: w.script.expiresAt ?? inMinutes(10),
     challenge: null,
-    result: null,
+    result: state === "failed" ? w.script.failedResult ?? null : null,
   };
 }
 
@@ -1296,6 +1297,26 @@ test.describe("an account that belongs to another person", () => {
     await expect(dialog(page)).not.toContainText(
       "Sign-in did not work. Try again.",
     );
+  });
+
+  test("a sign-in the machine finished with another person's account names it", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["failed"],
+        failedResult: { reason: "account_not_yours" },
+      }),
+    });
+    await open(page, w);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Pick one of your own accounts.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+    await expect(dialog(page).getByRole("button", { name: "Try again" }))
+      .toBeVisible();
   });
 
   test("a check names the refusal under the row", async ({ page }) => {

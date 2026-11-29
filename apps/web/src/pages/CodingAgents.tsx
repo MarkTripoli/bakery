@@ -8,7 +8,11 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
-import { type BakeryApiClient, isAccountNotYours } from "../api/client.ts";
+import {
+  ACCOUNT_NOT_YOURS_REASON,
+  type BakeryApiClient,
+  isAccountNotYours,
+} from "../api/client.ts";
 import { workerProviderAuthQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -85,6 +89,11 @@ export type AgentSignIn = Readonly<{
   dialog: ReactNode;
 }>;
 
+function refusedAsNotYours(result: unknown): boolean {
+  return typeof result === "object" && result !== null &&
+    (result as { reason?: unknown }).reason === ACCOUNT_NOT_YOURS_REASON;
+}
+
 export function useAgentSignIn(options: {
   api: BakeryApiClient;
   organizationId: string;
@@ -131,6 +140,8 @@ export function useAgentSignIn(options: {
         : {}),
     }
     : null;
+  const completionRefusedNotYours = polled.data?.state === "failed" &&
+    refusedAsNotYours(polled.data.result);
 
   const refocus = useCallback((agent: CodingAgent) => {
     // The row's own button takes focus back once the row has settled.
@@ -491,7 +502,7 @@ export function useAgentSignIn(options: {
                   <UI.Text>
                     {message(
                       translate,
-                      session.accountNotYours
+                      session.accountNotYours || completionRefusedNotYours
                         ? "machines.signIn.accountNotYours"
                         : "machines.signIn.failed",
                     )}
