@@ -6185,6 +6185,7 @@
         "AUTH_FORBIDDEN",
         "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
@@ -6209,6 +6210,7 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -6904,6 +6906,7 @@
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -32781,6 +32784,9 @@
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
             },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
             "500": {
               "description": "Internal server error."
             }
@@ -33601,7 +33607,7 @@
               }
             },
             "400": {
-              "description": "Malformed request (MALFORMED_REQUEST)."
+              "description": "Malformed request (INVALID_CURSOR, MALFORMED_REQUEST)."
             },
             "401": {
               "description": "Authentication required (AUTH_REQUIRED)."
@@ -33685,6 +33691,9 @@
             },
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
             },
             "500": {
               "description": "Internal server error."

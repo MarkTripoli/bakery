@@ -976,6 +976,15 @@ Deno.test("a turn whose agent is turned off on every machine says why it waits",
        values ($1, $2, 'claude_code', false, 1)`,
       [fixture.organizationId, worker.registration.workerHostId],
     );
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_components (
+         organization_id, worker_host_id, component_key, kind,
+         actual_version, install_owner, adapter_version, observed_at,
+         agent_key
+       ) values ($1, $2, 'harness.claude', 'harness', '2.1.50', 'external',
+         'agent-detection-1', now(), 'claude_code')`,
+      [fixture.organizationId, worker.registration.workerHostId],
+    );
     const readTurn = async () => {
       const response = await adminRequest(
         fixture,

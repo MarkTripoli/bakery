@@ -1,7 +1,7 @@
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { type Context } from "hono";
 import type { AuthVariables } from "../auth/middleware.ts";
-import { StandardError } from "@bakery/contracts/http";
+import { parseIdempotencyKey, StandardError } from "@bakery/contracts/http";
 import {
   CODING_AGENT_DISPLAY_NAMES,
   CODING_AGENT_FEATURES,
@@ -21,9 +21,11 @@ import {
 } from "@bakery/contracts/contracts";
 import { iso } from "./shared.ts";
 import { jsonResponse, parseContract } from "./http.ts";
+import { replayedJsonCommand } from "./replayed-command.ts";
 import {
   machineTransaction,
   type MachineTransactionClient,
+  parseCursorQuery,
 } from "./machines.ts";
 import {
   requestMetadataLocal,
@@ -125,8 +127,7 @@ export async function listWorkerAgents(
         filters: JSON.stringify({ workerHostId }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const hosts = await transaction.query<{ id: string }>(
         `select id from bakery.worker_hosts
          where organization_id = $1 and id = $2`,
@@ -195,6 +196,9 @@ export async function updateWorkerAgent(
     context,
     contractSchemas.WorkerAgentUpdate,
   );
+  const idempotencyKey = parseIdempotencyKey(
+    context.req.header("Idempotency-Key"),
+  );
   const metadata = requestMetadataLocal(context);
   const expectedVersion = requireIfMatchVersion(context);
   return await machineTransaction(
@@ -202,23 +206,36 @@ export async function updateWorkerAgent(
     options,
     "worker:manage",
     "workerAgents.update",
-    async (transaction, organization, principal) => {
-      await updateWorkerAgentSetting(transaction, {
+    async (transaction, organization, principal) =>
+      await replayedJsonCommand(context, {
+        transaction,
         organizationId: organization,
         principalId: principal.principalId,
-        workerHostId,
-        agentKey,
+        operation: "workerAgents.update",
+        target: `${workerHostId}/${agentKey}`,
+        idempotencyKey,
         expectedVersion,
-        change,
-        metadata,
-        now: new Date(),
-      });
-      return jsonResponse(
-        await workerAgent(transaction, organization, workerHostId, agentKey),
-        200,
-        false,
-      );
-    },
+        input: change,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+      }, async () => {
+        await updateWorkerAgentSetting(transaction, {
+          organizationId: organization,
+          principalId: principal.principalId,
+          workerHostId,
+          agentKey,
+          expectedVersion,
+          change,
+          metadata,
+          now: new Date(),
+        });
+        return await workerAgent(
+          transaction,
+          organization,
+          workerHostId,
+          agentKey,
+        );
+      }),
   );
 }
 
@@ -233,8 +250,13 @@ const JOB_AGENT_TURNED_OFF_EVERYWHERE = `job.status = 'queued'
               on host.organization_id = setting.organization_id
              and host.id = setting.worker_host_id
              and host.status <> 'revoked'
+            join bakery.worker_components as component
+              on component.organization_id = setting.organization_id
+             and component.worker_host_id = setting.worker_host_id
+             and component.agent_key = setting.agent_key
            where setting.organization_id = job.organization_id
              and setting.agent_key = job.agent_config->>'harness'
+             and not setting.enabled
         )
         and not exists (
           select 1
@@ -243,6 +265,10 @@ const JOB_AGENT_TURNED_OFF_EVERYWHERE = `job.status = 'queued'
               on host.organization_id = setting.organization_id
              and host.id = setting.worker_host_id
              and host.status <> 'revoked'
+            join bakery.worker_components as component
+              on component.organization_id = setting.organization_id
+             and component.worker_host_id = setting.worker_host_id
+             and component.agent_key = setting.agent_key
            where setting.organization_id = job.organization_id
              and setting.agent_key = job.agent_config->>'harness'
              and setting.enabled
@@ -284,8 +310,13 @@ async function readAgentWaits(
                       on host.organization_id = setting.organization_id
                      and host.id = setting.worker_host_id
                      and host.status <> 'revoked'
+                    join bakery.worker_components as component
+                      on component.organization_id = setting.organization_id
+                     and component.worker_host_id = setting.worker_host_id
+                     and component.agent_key = setting.agent_key
                    where setting.organization_id = job.organization_id
                      and setting.agent_key = job.agent_config->>'harness'
+                     and not setting.enabled
                    order by host.name, host.id
                    limit ${AGENT_WAIT_MACHINE_LIMIT}
                 ) as machine

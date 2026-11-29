@@ -123,7 +123,11 @@ function assertBinding(binding: CursorBinding): void {
   }
 }
 
-type RowCursorKind = "timestamp" | "ordinal" | "timestamp-position";
+type RowCursorKind =
+  | "timestamp"
+  | "ordinal"
+  | "timestamp-position"
+  | "position";
 
 function bindingRowCursorKind(binding: CursorBinding): RowCursorKind {
   // Every descending-time ordering reads the same way: the newest first, keyed
@@ -155,6 +159,7 @@ function bindingRowCursorKind(binding: CursorBinding): RowCursorKind {
     binding.ordering === "createdAt:asc,id:asc,position:asc" ||
     binding.ordering === "openRequest:desc,createdAt:desc,id:desc"
   ) return "timestamp-position";
+  if (binding.ordering === "position:asc,id:asc") return "position";
   throw new Error("CURSOR_BINDING_INVALID");
 }
 
@@ -173,6 +178,11 @@ function positionKind(position: CursorPosition): RowCursorKind | null {
   if (timestampPositionValid && UUID.test(position.id)) {
     return "timestamp-position";
   }
+  const positionOnlyValid = position.createdAt === undefined &&
+    position.iteration === undefined &&
+    Number.isSafeInteger(position.position) &&
+    (position.position as number) >= 0;
+  if (positionOnlyValid && UUID.test(position.id)) return "position";
   const ordinalValid = position.createdAt === undefined &&
     Number.isSafeInteger(position.position) &&
     Number.isSafeInteger(position.iteration) &&
@@ -285,6 +295,8 @@ export async function encodeCursor(
       ? { c: position.createdAt }
       : kind === "timestamp-position"
       ? { c: position.createdAt, n: position.position }
+      : kind === "position"
+      ? { n: position.position }
       : { n: position.position, t: position.iteration }),
     i: position.id,
   };
@@ -312,6 +324,9 @@ export async function decodeCursor(
     typeof record.c === "string" &&
     typeof record.n === "number" &&
     typeof record.i === "string";
+  const positionPayload = keys === "a,f,i,k,n,o,p,r,s,v" &&
+    typeof record.n === "number" &&
+    typeof record.i === "string";
   const position = expectedKind === "timestamp" && timestampPayload
     ? { createdAt: record.c as string, id: record.i as string }
     : expectedKind === "timestamp-position" && timestampPositionPayload
@@ -320,6 +335,8 @@ export async function decodeCursor(
       position: record.n as number,
       id: record.i as string,
     }
+    : expectedKind === "position" && positionPayload
+    ? { position: record.n as number, id: record.i as string }
     : expectedKind === "ordinal" && ordinalPayload
     ? {
       position: record.n as number,

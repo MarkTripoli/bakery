@@ -561,6 +561,21 @@ export function createClaimsRepository(
               and jsonb_typeof(jobs.agent_config) = 'object'
               and turned_off_agent.agent_key = jobs.agent_config->>'harness'
          )
+         and (
+           not exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+           )
+           or exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+                and host_agent.enabled
+           )
+         )
        order by priority desc, available_at asc, id asc
        for update skip locked`,
         [

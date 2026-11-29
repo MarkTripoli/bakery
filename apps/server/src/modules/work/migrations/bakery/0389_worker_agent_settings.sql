@@ -36,3 +36,7 @@ grant update (
   )
   on bakery.worker_agent_settings
   to bakery_app;
+
+grant update (slots)
+  on bakery.worker_hosts
+  to bakery_app;

@@ -9,6 +9,7 @@ export type AgentSetting = {
   position: number;
   isDefault: boolean;
   autoUpdate: boolean;
+  detected: boolean;
 };
 
 export type AgentSettingChange = {
@@ -27,10 +28,28 @@ function inListOrder(settings: readonly AgentSetting[]): AgentSetting[] {
     .map((setting) => ({ ...setting }));
 }
 
-function withOneEnabledDefault(ordered: AgentSetting[]): AgentSetting[] {
-  const kept =
-    ordered.find((setting) => setting.isDefault && setting.enabled) ??
-      ordered.find((setting) => setting.enabled);
+function canBeDefault(setting: AgentSetting): boolean {
+  return setting.enabled && setting.detected;
+}
+
+function nextDefaultAfter(
+  ordered: readonly AgentSetting[],
+  previous: AgentSetting | undefined,
+): AgentSetting | undefined {
+  if (previous === undefined) return ordered.find(canBeDefault);
+  const start = ordered.indexOf(previous);
+  for (let step = 0; step < ordered.length; step++) {
+    const candidate = ordered[(start + step) % ordered.length];
+    if (canBeDefault(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function withOneUsableDefault(ordered: AgentSetting[]): AgentSetting[] {
+  const kept = nextDefaultAfter(
+    ordered,
+    ordered.find((setting) => setting.isDefault),
+  );
   for (const setting of ordered) setting.isDefault = setting === kept;
   return ordered;
 }
@@ -63,14 +82,46 @@ export function applyAgentSettingChange(
     setting.position = at + 1;
   });
   if (change.isDefault === true) {
-    if (!target.enabled) throw new StandardError({ code: "UNPROCESSABLE" });
+    if (!canBeDefault(target)) {
+      throw new StandardError({ code: "UNPROCESSABLE" });
+    }
     for (const setting of ordered) setting.isDefault = setting === target;
   } else if (
     change.isDefault === false && target.isDefault && target.enabled
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
   }
-  return withOneEnabledDefault(ordered);
+  return withOneUsableDefault(ordered);
+}
+
+export function reconcileDetectedAgentSettings(
+  settings: readonly AgentSetting[],
+  detectedAgentKeys: readonly string[],
+): AgentSetting[] {
+  const detected = new Set(detectedAgentKeys);
+  const ordered = inListOrder(settings);
+  for (const setting of ordered) {
+    setting.detected = detected.has(setting.agentKey);
+  }
+  const known = new Set(ordered.map((setting) => setting.agentKey));
+  let lastPosition = ordered.reduce(
+    (highest, setting) => Math.max(highest, setting.position),
+    0,
+  );
+  for (const agentKey of detectedAgentKeys) {
+    if (known.has(agentKey)) continue;
+    known.add(agentKey);
+    lastPosition += 1;
+    ordered.push({
+      agentKey,
+      enabled: true,
+      position: lastPosition,
+      isDefault: false,
+      autoUpdate: false,
+      detected: true,
+    });
+  }
+  return withOneUsableDefault(ordered);
 }
 
 export function newlyDetectedAgentSettings(
@@ -78,28 +129,9 @@ export function newlyDetectedAgentSettings(
   detectedAgentKeys: readonly string[],
 ): AgentSetting[] {
   const known = new Set(settings.map((setting) => setting.agentKey));
-  let lastPosition = settings.reduce(
-    (highest, setting) => Math.max(highest, setting.position),
-    0,
+  return reconcileDetectedAgentSettings(settings, detectedAgentKeys).filter(
+    (setting) => !known.has(setting.agentKey),
   );
-  let hasDefault = settings.some((setting) =>
-    setting.isDefault && setting.enabled
-  );
-  const added: AgentSetting[] = [];
-  for (const agentKey of detectedAgentKeys) {
-    if (known.has(agentKey)) continue;
-    known.add(agentKey);
-    lastPosition += 1;
-    added.push({
-      agentKey,
-      enabled: true,
-      position: lastPosition,
-      isDefault: !hasDefault,
-      autoUpdate: false,
-    });
-    hasDefault = true;
-  }
-  return added;
 }
 
 type StoredAgentSetting = AgentSetting & { id: string; version: number };
@@ -118,11 +150,17 @@ async function lockHostAgentSettings(
   if (host.rows.length === 0) return null;
   const rows = await transaction.query<StoredAgentSetting>(
     `select id, agent_key as "agentKey", enabled, position,
-            is_default as "isDefault", auto_update as "autoUpdate", version
-     from bakery.worker_agent_settings
+            is_default as "isDefault", auto_update as "autoUpdate", version,
+            exists (
+              select 1 from bakery.worker_components as component
+               where component.organization_id = setting.organization_id
+                 and component.worker_host_id = setting.worker_host_id
+                 and component.agent_key = setting.agent_key
+            ) as detected
+     from bakery.worker_agent_settings as setting
      where organization_id = $1 and worker_host_id = $2
      order by position asc, agent_key asc
-     for update`,
+     for update of setting`,
     [organizationId, workerHostId],
   );
   return rows.rows;
@@ -136,14 +174,27 @@ export async function recordDetectedAgentSettings(
     agentKeys: readonly string[];
   },
 ): Promise<void> {
-  if (options.agentKeys.length === 0) return;
   const stored = await lockHostAgentSettings(
     transaction,
     options.organizationId,
     options.workerHostId,
   );
   if (stored === null) return;
-  for (const setting of newlyDetectedAgentSettings(stored, options.agentKeys)) {
+  for (
+    const setting of reconcileDetectedAgentSettings(stored, options.agentKeys)
+  ) {
+    const before = stored.find((row) => row.agentKey === setting.agentKey);
+    if (before !== undefined) {
+      if (before.isDefault === setting.isDefault) continue;
+      await transaction.query(
+        `update bakery.worker_agent_settings
+         set is_default = $3, updated_at = current_timestamp,
+             version = version + 1
+         where organization_id = $1 and id = $2`,
+        [options.organizationId, before.id, setting.isDefault],
+      );
+      continue;
+    }
     await transaction.query(
       `insert into bakery.worker_agent_settings (
          organization_id, worker_host_id, agent_key, enabled, position,

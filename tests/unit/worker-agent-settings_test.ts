@@ -4,6 +4,7 @@ import {
   type AgentSetting,
   applyAgentSettingChange,
   newlyDetectedAgentSettings,
+  reconcileDetectedAgentSettings,
 } from "../../packages/persistence/src/worker-agent-settings.ts";
 import {
   agentVersionIsNewer,
@@ -21,6 +22,7 @@ function setting(
     position,
     isDefault: false,
     autoUpdate: false,
+    detected: true,
     ...options,
   };
 }
@@ -109,13 +111,77 @@ Deno.test("clearing the current default without choosing another is refused", ()
   );
 });
 
-Deno.test("turning off the default moves it to the enabled agent highest in the order", () => {
+Deno.test("turning off the default moves it to the next agent that is on, after the old default", () => {
   const reordered = applyAgentSettingChange(machine, "pi", { position: 1 });
   assertEquals(
     summary(applyAgentSettingChange(reordered, "claude_code", {
       enabled: false,
     })),
-    ["1:pi:on:default", "2:claude_code:off", "3:codex:on"],
+    ["1:pi:on", "2:claude_code:off", "3:codex:on:default"],
+  );
+  const codexDefault = [
+    setting("claude_code", 1),
+    setting("codex", 2, { isDefault: true }),
+    setting("pi", 3),
+  ];
+  assertEquals(
+    summary(applyAgentSettingChange(codexDefault, "codex", { enabled: false })),
+    ["1:claude_code:on", "2:codex:off", "3:pi:on:default"],
+  );
+  const lastDefault = [
+    setting("claude_code", 1),
+    setting("codex", 2),
+    setting("pi", 3, { isDefault: true }),
+  ];
+  assertEquals(
+    summary(applyAgentSettingChange(lastDefault, "pi", { enabled: false })),
+    ["1:claude_code:on:default", "2:codex:on", "3:pi:off"],
+  );
+});
+
+Deno.test("a default the latest report leaves out moves to the next agent that is on and detected", () => {
+  const settings = [
+    setting("claude_code", 1),
+    setting("codex", 2, { isDefault: true }),
+    setting("pi", 3, { enabled: false }),
+    setting("gemini", 4),
+  ];
+  assertEquals(
+    summary(
+      reconcileDetectedAgentSettings(settings, ["claude_code", "pi", "gemini"]),
+    ),
+    [
+      "1:claude_code:on",
+      "2:codex:on",
+      "3:pi:off",
+      "4:gemini:on:default",
+    ],
+  );
+  assertEquals(
+    summary(reconcileDetectedAgentSettings(settings, [])),
+    ["1:claude_code:on", "2:codex:on", "3:pi:off", "4:gemini:on"],
+  );
+  assertEquals(
+    summary(reconcileDetectedAgentSettings(settings, ["codex", "claude_code"])),
+    ["1:claude_code:on", "2:codex:on:default", "3:pi:off", "4:gemini:on"],
+  );
+});
+
+Deno.test("an agent the machine no longer detects cannot be made the default and is skipped when it moves", () => {
+  const codexGone = [
+    setting("claude_code", 1, { isDefault: true }),
+    setting("codex", 2, { detected: false }),
+    setting("pi", 3),
+  ];
+  refusedWith(
+    "UNPROCESSABLE",
+    () => applyAgentSettingChange(codexGone, "codex", { isDefault: true }),
+  );
+  assertEquals(
+    summary(applyAgentSettingChange(codexGone, "claude_code", {
+      enabled: false,
+    })),
+    ["1:claude_code:off", "2:codex:on", "3:pi:on:default"],
   );
 });
 
