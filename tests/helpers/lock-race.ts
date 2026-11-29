@@ -107,26 +107,31 @@ export async function raceInOrder<A, B>(
   assert(hold.pid > 0, "the hold must report its backend pid");
   const a = first();
   const aDone = settled(a);
-  let aQueued = false;
-  await waitFor("first racer queued", async () => {
-    aQueued = await lockWaiters(side, hold.pid) >= 1;
-    return aQueued || aDone();
-  });
-  assert(aQueued, "the first racer finished without waiting on the hold");
-  const b = second();
-  const bDone = settled(b);
-  let bQueued = false;
-  await waitFor("second racer queued", async () => {
-    bQueued = await lockWaiters(side, hold.pid) >= 2;
-    return bQueued || bDone();
-  });
-  assert(bQueued, "the second racer finished without waiting on the hold");
-  hold.release();
-  await hold.done;
-  return await Promise.all([
-    Promise.allSettled([a]).then(([r]) => r),
-    Promise.allSettled([b]).then(([r]) => r),
-  ]);
+  let outcomes!: Promise<[PromiseSettledResult<A>, PromiseSettledResult<B>]>;
+  try {
+    let aQueued = false;
+    await waitFor("first racer queued", async () => {
+      aQueued = await lockWaiters(side, hold.pid) >= 1;
+      return aQueued || aDone();
+    });
+    assert(aQueued, "the first racer finished without waiting on the hold");
+    const b = second();
+    const bDone = settled(b);
+    let bQueued = false;
+    await waitFor("second racer queued", async () => {
+      bQueued = await lockWaiters(side, hold.pid) >= 2;
+      return bQueued || bDone();
+    });
+    assert(bQueued, "the second racer finished without waiting on the hold");
+    outcomes = Promise.all([
+      Promise.allSettled([a]).then(([r]) => r),
+      Promise.allSettled([b]).then(([r]) => r),
+    ]);
+  } finally {
+    hold.release();
+    await hold.done;
+  }
+  return await outcomes;
 }
 
 /** Runs `claim` and `other` in the given order and returns their outcomes as [claim, other]. */
