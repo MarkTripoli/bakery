@@ -2703,6 +2703,7 @@
   "machines.software.entry": "⟪{name} {version}⟫",
   "machines.agents.checking": "⟪Checking…⟫",
   "machines.agents.signIn": "⟪Sign in⟫",
+  "machines.agents.signInAgain": "⟪Sign in again⟫",
   "machines.agents.checkFailed": "⟪Bakery could not check this. Try again in a moment.⟫",
   "machines.agents.adminOnly": "⟪Only administrators can sign coding agents in.⟫",
   "machines.agents.apiKeyLater": "⟪Paying with an API key is not available yet.⟫",
@@ -7996,6 +7997,8 @@
   "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
   "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
   "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
+  "settings.roles.thing.providerAccount": "⟪coding agent accounts⟫",
+  "settings.roles.verb.manageOwn": "⟪Sign in, check and sign out your own {things}⟫",
   "machines.add.finds": "⟪Bakery finds the coding agents installed on the machine by itself.⟫",
   "machines.add.found.ready": "⟪{name} is ready. It found {agents}.⟫",
   "machines.add.found.connected": "⟪{name} is connected. It found {agents}.⟫",
@@ -8003,7 +8006,6 @@
   "machines.add.found.none": "⟪{name} is connected, but it found no coding agents.⟫",
   "machines.add.found.noneHelp": "⟪Install Claude Code, Codex or Pi on it. Bakery looks again every 15 minutes.⟫",
   "machines.wizard.install.workspace": "⟪Change {setting} to the folder of the Git repository the coding agents work in on this machine.⟫",
-  "machines.add.line.checking": "⟪Connected. Looking for coding agents…⟫",
   "machines.agents.help.label": "⟪About coding agents⟫",
   "machines.agents.help.text": "⟪Bakery looks for coding agents on this machine every 15 minutes. Work that doesn't name a coding agent goes to the default. If the default is turned off, the next agent that is on, in this order, takes its place.⟫",
   "machines.agents.checked": "⟪Checked {time}⟫",
@@ -8029,5 +8031,5 @@
   "machines.agents.empty.title": "⟪No coding agents found⟫",
   "machines.agents.empty.body": "⟪Install Claude Code, Codex or Pi on {machine}. Bakery looks for them every 15 minutes.⟫",
   "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫",
-  "machines.agents.signInAgain": "⟪Sign in again⟫"
+  "machines.add.line.checking": "⟪Connected. Looking for coding agents…⟫"
 }
