@@ -1564,8 +1564,19 @@ const restoreFence = (fixture: WorkerFixture) =>
       }),
   );
 
-Deno.test("restore: a prepared effect the provider already received is confirmed by its marker and never sent again", () =>
+const withFencedFixture = <T>(work: (fixture: WorkerFixture) => Promise<T>) =>
   withWorkerFixture(async (fixture) => {
+    try {
+      return await work(fixture);
+    } finally {
+      await fixture.pgDatabase.query(
+        `delete from bakery.installation_restores`,
+      );
+    }
+  });
+
+Deno.test("restore: a prepared effect the provider already received is confirmed by its marker and never sent again", () =>
+  withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-prepared-sent");
     // At the backup the ledger said only `prepared`; since then it was sent.
     d.github.comments.push({
@@ -1599,7 +1610,7 @@ Deno.test("restore: a prepared effect the provider already received is confirmed
   }));
 
 Deno.test("restore: a prepared effect the provider never received stays blocked, not sent", () =>
-  withWorkerFixture(async (fixture) => {
+  withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-prepared-unsent");
     await restoreFence(fixture);
     for (let round = 0; round < 3; round++) {
@@ -1620,7 +1631,7 @@ Deno.test("restore: a prepared effect the provider never received stays blocked,
   }));
 
 Deno.test("restore: a submitted effect is held the same way and its lease no longer lets it run", () =>
-  withWorkerFixture(async (fixture) => {
+  withFencedFixture(async (fixture) => {
     const d = await dispatchStage(fixture, "restore-submitted");
     const claim = await d.s.claim(d.effectId);
     assertEquals(claim.outcome, "claimed");
