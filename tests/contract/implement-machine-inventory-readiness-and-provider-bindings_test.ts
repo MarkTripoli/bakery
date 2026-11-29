@@ -608,6 +608,132 @@ Deno.test("provider auth attempt entries round-trip create, read, report and can
     );
   }));
 
+Deno.test("a signed-in provider account reads back with its owner, kind and plan and no credential", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-contract-account",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const inventory = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/inventory",
+      {
+        reportId: crypto.randomUUID(),
+        hostGeneration: worker.registration.registrationGeneration,
+        expectedInventoryRevision: 1,
+        components: [{
+          componentKey: "harness.claude",
+          kind: "harness",
+          actualVersion: "1.0",
+          installOwner: "bakery",
+          adapterVersion: "1.0",
+          observedAt: OBSERVED,
+          capabilities: ["git"],
+          maintenanceSupport: { remoteLogin: "device" },
+        }],
+        checks: [{
+          checkId: "capability:git",
+          checkVersion: "1",
+          status: "pass",
+          observedAt: OBSERVED,
+        }],
+      },
+      {
+        headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    assertEquals(inventory.status, 200);
+    const created = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/provider-bindings`,
+      {
+        componentKey: "harness.claude",
+        provider: "anthropic",
+        billingRoute: "subscription",
+        authMode: "host_native",
+        credentialLocation: "harness_host",
+      },
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(created.status, 201);
+    const binding = (await created.json()) as { id: string };
+    const attempt = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/provider-bindings/${binding.id}/auth-attempts`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(attempt.status, 201);
+    const attemptCreated = contractSchemas.WorkerProviderAuthAttemptCreated
+      .parse(await attempt.json());
+    const completion = await workerRequest(
+      fixture,
+      worker.credential,
+      `/v1/worker/provider-auth-attempts/${attemptCreated.authAttemptId}/reports`,
+      {
+        reportId: crypto.randomUUID(),
+        phase: "completion",
+        result: {
+          billingIdentity: "acct_issue1137_contract",
+          displayIdentity: "c***@example.com",
+          plan: "Max 20x",
+        },
+      },
+      {
+        headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    assertEquals(completion.status, 200, await completion.clone().text());
+
+    const listed = await adminRequest(
+      fixture,
+      "/v1/model-provider-accounts",
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(listed.status, 200);
+    const body = await listed.text();
+    const page = JSON.parse(body) as {
+      items: {
+        id: string;
+        displayIdentity: string;
+        ownerPrincipalId: string;
+        kind: string;
+        plan: string | null;
+      }[];
+    };
+    contractSchemas["Page<ModelProviderAccount>"].parse(page);
+    assertEquals(
+      page.items.map((account) => ({
+        ownerPrincipalId: account.ownerPrincipalId,
+        kind: account.kind,
+        plan: account.plan,
+        displayIdentity: account.displayIdentity,
+      })),
+      [{
+        ownerPrincipalId: fixture.principalId,
+        kind: "subscription",
+        plan: "Max 20x",
+        displayIdentity: "c***@example.com",
+      }],
+    );
+    assertEquals(body.includes("acct_issue1137_contract"), false);
+    assertEquals(
+      Object.keys(
+        (contractSchemas.ModelProviderAccount as unknown as {
+          shape: Record<string, unknown>;
+        }).shape,
+      ).filter((key) =>
+        /identityHash|billingIdentity|token|secret|credential/i.test(key)
+      ),
+      [],
+    );
+  }));
+
 Deno.test("revocation and re-pair enrollment entries round-trip through registered workers", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
@@ -716,4 +842,200 @@ Deno.test("malformed machine entries carry the contract problem codes", () =>
       { method: "PATCH", idempotencyKey: crypto.randomUUID() },
     );
     assertEquals(await problemCode(missingIfMatch), "PRECONDITION_FAILED");
+  }));
+
+function detectedAgent(
+  componentKey: string,
+  agentKey: string,
+  actualVersion: string,
+  signIn: string,
+  detectionTrigger: string,
+  observedAt = OBSERVED,
+) {
+  return {
+    componentKey,
+    kind: "harness",
+    actualVersion,
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt,
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    agentKey,
+    signIn,
+    detectionTrigger,
+  };
+}
+
+Deno.test("a detected coding agent reads back with its sign-in state and whether its version is supported", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-detected-agents",
+      capabilities: ["git"],
+    });
+    const hostId = worker.registration.workerHostId;
+    const report = async (
+      expectedInventoryRevision: number,
+      components: unknown[],
+    ) => {
+      const response = await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision,
+          components,
+          checks: [],
+        },
+        {
+          headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+      assertEquals(response.status, 200);
+      return contractSchemas.WorkerInventoryReceipt.parse(
+        await response.json(),
+      ) as unknown as { inventoryRevision: number };
+    };
+    const read = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/components?limit=25`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200);
+      const page = contractSchemas["Page<WorkerComponent>"].parse(
+        await response.json(),
+      ) as unknown as { items: Record<string, unknown>[] };
+      return Object.fromEntries(
+        page.items.map((item) => [String(item.componentKey), item]),
+      );
+    };
+    const agentFields = (item: Record<string, unknown> | undefined) => [
+      item?.agentKey,
+      item?.actualVersion,
+      item?.signIn,
+      item?.support,
+      item?.supportedRange,
+      item?.detectionTrigger,
+    ];
+
+    const workerRelease = {
+      componentKey: "worker.bakery",
+      kind: "worker",
+      actualVersion: "1.0.0",
+      installOwner: "bakery",
+      adapterVersion: "1",
+      observedAt: OBSERVED,
+      capabilities: [],
+      maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    };
+    const others = (trigger: string, observedAt: string) => [
+      detectedAgent(
+        "harness.codex",
+        "codex",
+        "0.43.0",
+        "signed_out",
+        trigger,
+        observedAt,
+      ),
+      detectedAgent(
+        "harness.pi",
+        "pi",
+        "unknown",
+        "unknown",
+        trigger,
+        observedAt,
+      ),
+      workerRelease,
+    ];
+    const first = await report(1, [
+      detectedAgent(
+        "harness.claude",
+        "claude_code",
+        "2.1.331",
+        "signed_in",
+        "start",
+      ),
+      ...others("start", OBSERVED),
+    ]);
+    const stored = await read();
+    assertEquals(agentFields(stored["harness.claude"]), [
+      "claude_code",
+      "2.1.331",
+      "signed_in",
+      "supported",
+      ">=2.1.41",
+      "start",
+    ]);
+    assertEquals(agentFields(stored["harness.codex"]), [
+      "codex",
+      "0.43.0",
+      "signed_out",
+      "unsupported",
+      ">=0.44.0",
+      "start",
+    ]);
+    assertEquals(agentFields(stored["harness.pi"]), [
+      "pi",
+      "unknown",
+      "unknown",
+      "unsupported",
+      ">=0.30.0",
+      "start",
+    ]);
+    assertEquals(agentFields(stored["worker.bakery"]), [
+      null,
+      "1.0.0",
+      null,
+      null,
+      null,
+      null,
+    ]);
+
+    const signedOut = await report(first.inventoryRevision, [
+      detectedAgent(
+        "harness.claude",
+        "claude_code",
+        "2.1.331",
+        "signed_out",
+        "refresh",
+        "2026-09-20T00:15:00.000Z",
+      ),
+      ...others("refresh", "2026-09-20T00:15:00.000Z"),
+    ]);
+    assertEquals(signedOut.inventoryRevision, first.inventoryRevision + 1);
+    const afterRefresh = await read();
+    assertEquals(agentFields(afterRefresh["harness.claude"]), [
+      "claude_code",
+      "2.1.331",
+      "signed_out",
+      "supported",
+      ">=2.1.41",
+      "refresh",
+    ]);
+    assertEquals(
+      afterRefresh["harness.claude"]?.observedAt,
+      "2026-09-20T00:15:00.000Z",
+    );
+
+    const unchanged = await report(signedOut.inventoryRevision, [
+      detectedAgent(
+        "harness.claude",
+        "claude_code",
+        "2.1.331",
+        "signed_out",
+        "schedule",
+        "2026-09-20T00:30:00.000Z",
+      ),
+      ...others("schedule", "2026-09-20T00:30:00.000Z"),
+    ]);
+    assertEquals(unchanged.inventoryRevision, signedOut.inventoryRevision);
+    assertEquals(
+      (await read())["harness.claude"]?.detectionTrigger,
+      "schedule",
+    );
   }));

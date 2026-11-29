@@ -884,11 +884,16 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "ee715e968e03772d4402e566effe7ca7901d9db5",
+    "5c875f58729135016aabea8dfffbd9123f371dd4",
   ];
+  const displacedBase = "23c35c6d1fdb82094623ded541b459929951bc76";
   const approvedDigest =
-    "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf";
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37";
   const rejectedPriorDigests = [
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf",
     "sha256:4f68ecf91b8b89950636437ce16000b33214b2331811e4c64122e551119c3390",
     "sha256:494e60e9587aa9c34654b1934db426431ce76def297af370a4ab564ff3fcb56c",
     "sha256:430f74a08ee14e5b73d8dfd8f59f1f6225b351f58d13fa86ddd92fccb2df91c6",
@@ -1345,7 +1350,19 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
     }),
     false,
   );
-  for (const compatibilityDigest of new Set(rejectedPriorDigests)) {
+  assertEquals(
+    isApprovedCompatibilityMigration(migration, {
+      baseRef: displacedBase,
+      resolvedBaseRef: displacedBase,
+      compatibilityDigest: approvedDigest,
+    }),
+    false,
+  );
+  for (
+    const compatibilityDigest of new Set(
+      rejectedPriorDigests.filter((digest) => digest !== approvedDigest),
+    )
+  ) {
     assertEquals(
       isApprovedCompatibilityMigration(migration, {
         ...options,

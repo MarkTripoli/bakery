@@ -8013,9 +8013,11 @@
   "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫",
   "tasks.run.step.pass": "⟪{step}, pass {pass, number}⟫",
   "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
+  "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
+  "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
   "artifact.markdown.code": "⟪Code⟫",
+  "artifact.markdown.description": "⟪Description⟫",
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
   "artifact.markdown.image": "⟪Image: {name}⟫",
-  "artifact.markdown.description": "⟪Description⟫",
   "artifact.markdown.name": "⟪Name⟫"
 }

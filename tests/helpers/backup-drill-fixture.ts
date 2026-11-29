@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3";
 import {
   type Exec,
   type ExecResult,
@@ -19,6 +21,11 @@ import {
   censusOf,
   type EffectRow,
 } from "../../apps/server/src/modules/backups/cutoff-rules.ts";
+import {
+  encryptInstallationSecret,
+  loadSecretKey,
+} from "../../apps/server/src/modules/secrets/crypto.ts";
+import type { RemoteObjectClient } from "../../scripts/deploy/backup-runner/remote-objects.ts";
 
 /**
  * The restore drill's fixture (#64 slice D, #49): a real backup set and
@@ -28,12 +35,19 @@ import {
  */
 
 export const CUTOFF_AT = "2026-11-21T03:00:05.000Z";
-export const KEY_BYTES = new TextEncoder().encode("test-secrets-key-material");
+export const KEY_BYTES = new TextEncoder().encode(
+  "test-secrets-key-material-32-byt",
+);
+export const KEY_ID = "key-2026";
+export const REMOTE_ACCESS_KEY_ID = "drill-fixture-access-key";
 export const POSTGRES = "postgres:18-alpine@sha256:" + "a".repeat(64);
 export const REDIS = "redis:7.4-alpine@sha256:" + "b".repeat(64);
-export const SKILL_KEY =
-  "organizations/11111111-1111-4111-8111-111111111111/skill-versions/22222222-2222-4222-8222-222222222222/sha256/abc";
 export const SKILL_BYTES = "skill file bytes";
+export const SKILL_SHA256 = createHash("sha256").update(SKILL_BYTES).digest(
+  "hex",
+);
+export const SKILL_KEY =
+  `organizations/11111111-1111-4111-8111-111111111111/skill-versions/22222222-2222-4222-8222-222222222222/sha256/${SKILL_SHA256}`;
 export const BLOB_BYTES = "artifact blob bytes";
 export const BLOB_SHA256 = "4f".repeat(32);
 export const BLOB_KEY =
@@ -118,6 +132,79 @@ async function sha256Hex(text: string): Promise<string> {
     .join("");
 }
 
+function remoteObjects(script: Script): Map<string, string> {
+  const objects = new Map<string, string>();
+  if (!script["skip-skill-file"]) objects.set(SKILL_KEY, SKILL_BYTES);
+  if (!script["skip-blob"]) {
+    objects.set(
+      BLOB_KEY,
+      script["corrupt-blob"] ? BLOB_BYTES.toUpperCase() : BLOB_BYTES,
+    );
+  }
+  if (!script["skip-bundle"]) {
+    objects.set(
+      BUNDLE_KEY,
+      script["corrupt-bundle"] ? BUNDLE_BYTES.toUpperCase() : BUNDLE_BYTES,
+    );
+  }
+  return objects;
+}
+
+function remoteClient(
+  objects: Map<string, string>,
+  reads: string[],
+  down: boolean,
+): RemoteObjectClient {
+  const send = (command: unknown) => {
+    if (!(command instanceof GetObjectCommand)) {
+      return Promise.reject(new Error("only reads are allowed"));
+    }
+    if (down) return Promise.reject(new Error("connect ECONNREFUSED"));
+    const key = command.input.Key ?? "";
+    reads.push(key);
+    const text = objects.get(key);
+    if (text === undefined) {
+      return Promise.reject(
+        new NoSuchKey({
+          message: "missing",
+          $metadata: { httpStatusCode: 404 },
+        }),
+      );
+    }
+    const bytes = new TextEncoder().encode(text);
+    return Promise.resolve({
+      Body: (async function* () {
+        yield bytes.subarray(0, 3);
+        yield bytes.subarray(3);
+      })(),
+    });
+  };
+  return { send, destroy: () => {} } as unknown as RemoteObjectClient;
+}
+
+async function remoteSettingsRow(keyFile: string): Promise<string> {
+  const secretId = "55555555-5555-4555-8555-555555555555";
+  const key = await loadSecretKey({ file: keyFile, keyId: KEY_ID });
+  const cipher = await encryptInstallationSecret(
+    key,
+    { secretId, revision: 2, keyId: KEY_ID },
+    JSON.stringify({
+      accessKeyId: REMOTE_ACCESS_KEY_ID,
+      secretAccessKey: "drill-fixture-secret",
+    }),
+  );
+  return JSON.stringify({
+    accountId: "a".repeat(32),
+    bucket: "bakery-skills",
+    endpointOverride: null,
+    secretId,
+    revision: 2,
+    keyId: KEY_ID,
+    ciphertext: base64(cipher.ciphertext),
+    nonce: base64(cipher.nonce),
+  });
+}
+
 export type Script = Record<
   string,
   ExecResult | ((command: string) => ExecResult)
@@ -132,6 +219,8 @@ export type DrillFixture = {
   readonly calls: string[];
   /** What each call wrote to a process's stdin, in order. */
   readonly stdins: string[];
+  readonly remoteReads: string[];
+  readonly remoteOpened: string[];
   readonly run: (
     overrides?: { script?: Script; keyFile?: string | null; now?: () => Date },
   ) => ReturnType<typeof runDrill>;
@@ -181,7 +270,7 @@ export async function withDrillFixture(
       finishedAt: new Date("2026-11-21T03:01:00.000Z"),
       key: {
         state: "configured",
-        id: "key-2026",
+        id: KEY_ID,
         fingerprint: keyFingerprint(KEY_BYTES),
       },
       references: { skillFiles, blobs },
@@ -221,6 +310,8 @@ export async function withDrillFixture(
       "-- sql",
     );
     const calls: string[] = [];
+    const remoteReads: string[] = [];
+    const remoteOpened: string[] = [];
     const stdins: string[] = [];
     const references = JSON.stringify({
       format: 1,
@@ -244,6 +335,7 @@ export async function withDrillFixture(
       objectKey: BUNDLE_KEY,
       digest: BUNDLE_SHA256,
     }]);
+    const remoteRow = await remoteSettingsRow(keyFile);
     const rows = EFFECTS.map((e) => `${e.id}|${e.status}|${e.operation}`).join(
       "\n",
     );
@@ -261,6 +353,7 @@ export async function withDrillFixture(
       "checkpointSequence": ok(draftList()),
       "update_bytes": ok(JSON.stringify(draft)),
       "plugin_versions": ok(plugins),
+      "skill_storage_settings": ok(remoteRow),
       "schema_migrations": ok("0001_start\n0002_next\n0003_last"),
       "backup_cutoffs": ok(census.digest),
       "external_effects": ok(rows),
@@ -273,6 +366,8 @@ export async function withDrillFixture(
       keyFile,
       calls,
       stdins,
+      remoteReads,
+      remoteOpened,
       run: (overrides = {}) => {
         const script = { ...base, ...(overrides.script ?? {}) };
         const exec: Exec = (command, execOptions) => {
@@ -341,6 +436,14 @@ export async function withDrillFixture(
               ? {}
               : { keyFile: overrides.keyFile ?? keyFile }),
             exec: wrapped,
+            openRemoteClient: (target) => {
+              remoteOpened.push(target.credentials.accessKeyId);
+              return remoteClient(
+                remoteObjects(overrides.script ?? {}),
+                remoteReads,
+                Boolean(overrides.script?.["remote-down"]),
+              );
+            },
             now: overrides.now ?? (() => new Date()),
             sleep: () => Promise.resolve(),
           });

@@ -5494,6 +5494,7 @@ const transportSchemas = {
       "rules": [
         "components[i].capabilities must stay within the host's granted capability set: a component or check advertising capacity beyond the enrollment ceiling returns UNPROCESSABLE and the report is not applied.",
         "checkId either names a global readiness check (credential_isolation, supervisor_health, spool_access, disk_threshold, protocol_compatible) or gates one granted capability as capability:<capability>.",
+        "components[i].agentKey, signIn and detectionTrigger come together and only on a harness component whose componentKey is that agent's own (harness.claude, harness.codex, harness.pi); any other combination returns UNPROCESSABLE and the report is not applied.",
         "Unsafe host reports (failing credential isolation or a fresh failed required check) block scheduling; the server never trusts worker liveness or clock values."
       ],
       "description": "Authenticated worker inventory/check report: bounded allowlisted component and check entries carrying the report ID, boot context, expected inventory revision and current host generation; the server assigns receipt time and rejects stale generations."
@@ -5595,6 +5596,39 @@ const transportSchemas = {
             "maxBytes": 8000
           },
           "description": "Structured adapter support flags, including the remoteLogin capability (device, browser or none) used to decide remote provider-login support."
+        },
+        {
+          "name": "agentKey",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "claude_code",
+            "codex",
+            "pi"
+          ],
+          "description": "Built-in coding agent this harness component is, set only by agent detection and only on that agent's own component key (harness.claude, harness.codex or harness.pi); omitted for every other component. The server derives whether its actualVersion is supported from this key."
+        },
+        {
+          "name": "signIn",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "unknown"
+          ],
+          "description": "Whether the agent's own sign-in status command said it is signed in (exit 0), signed out (exit 1), or neither (unknown, also for an agent with no such command). Only this state word is sent: never the command's output, an account name, a token or any credential content. Required with agentKey, omitted otherwise."
+        },
+        {
+          "name": "detectionTrigger",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "start",
+            "schedule",
+            "refresh"
+          ],
+          "description": "What started the detection run that produced this entry: the worker starting, the fifteen-minute schedule, or a refresh_inventory maintenance request. Required with agentKey, omitted otherwise."
         }
       ],
       "description": "One bounded inventory component entry reported by a versioned host adapter; every field is allowlisted and no path, secret or raw tool output is accepted."
@@ -5919,7 +5953,7 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 32000
           },
-          "description": "Strictly redacted protocol result: completion carries the verified billing identity and optional quota observation; credentials are never accepted or stored."
+          "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored."
         }
       ],
       "rules": [
@@ -27903,12 +27937,29 @@ const transportSchemas = {
         "availableVersion",
         "channel",
         "observedAt",
-        "maintenanceSupport"
+        "maintenanceSupport",
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger"
       ],
       "nullableFields": [
         "actualDigest",
         "availableVersion",
-        "channel"
+        "channel",
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger"
+      ],
+      "optionalFields": [
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -27922,7 +27973,12 @@ const transportSchemas = {
         "availableVersion": "string",
         "channel": "string",
         "observedAt": "timestamp",
-        "maintenanceSupport": "json"
+        "maintenanceSupport": "json",
+        "agentKey": "enum(claude_code|codex|pi)",
+        "signIn": "enum(signed_in|signed_out|unknown)",
+        "support": "enum(supported|unsupported)",
+        "supportedRange": "string",
+        "detectionTrigger": "enum(start|schedule|refresh)"
       },
       "description": "One installed/known component on a machine, projected from the worker's latest inventory report: discovered installs, versions, install owner and structured adapter support. Externally managed installations are read-only until an Admin explicitly adopts them; paths stay host-local.",
       "fieldDescriptions": {
@@ -27937,13 +27993,21 @@ const transportSchemas = {
         "availableVersion": "Compatible available version from the last release check, when known.",
         "channel": "Update channel of the component, when managed.",
         "observedAt": "UTC timestamp when the component state was observed.",
-        "maintenanceSupport": "Structured adapter support flags, including remote-login support."
+        "maintenanceSupport": "Structured adapter support flags, including remote-login support.",
+        "agentKey": "Built-in coding agent this component is when the worker's agent detection reported it; null for the worker binary, toolchains and any component detection did not report.",
+        "signIn": "The agent's own sign-in status as the worker last read it: signed_in, signed_out, or unknown when the agent has no status command or its answer was neither. Only this state is stored, never account names, tokens or command output; null when agentKey is null.",
+        "support": "Whether actualVersion meets Bakery's minimum supported version for this agent, judged by the server from the shared per-agent table; a version the worker could not read is unsupported. Null when agentKey is null.",
+        "supportedRange": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null.",
+        "detectionTrigger": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null."
       }
     },
     "ModelProviderAccount": {
       "fields": [
         "id",
         "provider",
+        "ownerPrincipalId",
+        "kind",
+        "plan",
         "billingRoute",
         "displayIdentity",
         "verifiedAt",
@@ -27954,6 +28018,7 @@ const transportSchemas = {
         "quotaObservedAt"
       ],
       "nullableFields": [
+        "plan",
         "verifiedAt",
         "lastCheckedAt",
         "quotaSource",
@@ -27963,6 +28028,9 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "provider": "string",
+        "ownerPrincipalId": "uuid",
+        "kind": "enum(subscription|api_key)",
+        "plan": "string",
         "billingRoute": "enum(subscription|api_metered|local)",
         "displayIdentity": "string",
         "verifiedAt": "timestamp",
@@ -27972,10 +28040,13 @@ const transportSchemas = {
         "quotaRemaining": "decimalString",
         "quotaObservedAt": "timestamp"
       },
-      "description": "One organization-owned provider account with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
+      "description": "One provider account, billed to its organization and owned by exactly one person, with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the provider account record.",
         "provider": "Provider key the account belongs to.",
+        "ownerPrincipalId": "Stable UUID of the one person who owns the account. Only that person may start its sign-in, and no other person's job may use it, Admins included.",
+        "kind": "How the account signs in: subscription for a sign-in kept on a machine, which the server never receives; api_key for a key held once in Bakery's secrets store.",
+        "plan": "Safe display label of the provider plan reported at the last completed sign-in, such as Max or Pro, at most 64 characters on one line; null when none was reported. Never a credential.",
         "billingRoute": "Billing route the account follows: subscription, api_metered or local.",
         "displayIdentity": "Safe display identity such as a masked email or account label.",
         "verifiedAt": "UTC timestamp when the billing identity was verified by a completed authentication; null while unverified.",
