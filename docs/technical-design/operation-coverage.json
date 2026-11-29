@@ -207,6 +207,17 @@
         "contains": "worker/claims"
       }
     },
+    "worker.providerPlacements": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/provider-placements"
+      },
+      "test": {
+        "file": "tests/security/worker-syncs-its-own-provider-placements_test.ts",
+        "contains": "/v1/worker/provider-placements"
+      }
+    },
     "worker.modelKey": {
       "state": "served-outside-registry",
       "route": {

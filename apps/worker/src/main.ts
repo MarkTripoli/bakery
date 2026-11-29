@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
 import { AgentDetector, agentProbeTargets } from "./agent-detection.ts";
+import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { type AttemptProof, WorkerApiClient } from "./client.ts";
 import {
@@ -522,13 +523,20 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         event: "maintenance_no_managed_components",
       }));
     }
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+    });
     const agentDetection = new AgentDetector({
-      targets: agentProbeTargets(codingHarnesses, {
-        home,
-        claudeConfigDir: config.claudeAuthSourceDir,
-        codexHome: config.codexAuthSourceDir,
-        piAgentDir: piAgentSourceDir,
-      }),
+      targets: probeTargets,
+      placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
     });
     void agentDetection.detect("start");
     const maintenance = new MaintenanceExecutor({
@@ -543,6 +551,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       monitoring: options.monitoring,
       maintenance,
       agentDetection,
+      accountFolders,
       config,
       client,
       registrationStore,

@@ -148,6 +148,7 @@ export async function refreshReadiness(
 ): Promise<void> {
   const readinessChecks = state.executor?.readinessChecks;
   if (!readinessChecks || !state.executor) return;
+  await syncAccountFolders(state, signal);
   void state.agentDetection?.detectWhenDue();
   await state.agentDetection?.firstDetection();
   const readiness = state.readiness;
@@ -228,5 +229,23 @@ export async function refreshReadiness(
       ? error.code
       : "READINESS_REPORT_FAILED";
     logReadiness("readiness_report_failed", { code });
+  }
+}
+
+async function syncAccountFolders(
+  state: SupervisorState,
+  signal: AbortSignal,
+): Promise<void> {
+  if (state.accountFolders === null) return;
+  try {
+    if (await state.accountFolders.sync(signal)) {
+      await state.agentDetection?.detect("refresh");
+    }
+  } catch (error) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "account_folders_sync_failed",
+      reason: error instanceof Error ? error.message : String(error),
+    }));
   }
 }

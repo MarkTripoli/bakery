@@ -12,6 +12,7 @@ import { ensureRegistration, RegistrationStore } from "./registration.ts";
 import { EventSpool } from "./spool.ts";
 import {
   createSupervisorState,
+  type SupervisorAccountFolders,
   type SupervisorAgentDetection,
   type SupervisorMaintenance,
   type SupervisorState,
@@ -84,6 +85,7 @@ export class WorkerSupervisor {
     skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
     maintenance?: SupervisorMaintenance;
     agentDetection?: SupervisorAgentDetection;
+    accountFolders?: SupervisorAccountFolders;
     sleep?: Sleep;
     monotonicNow?: () => number;
     monitoring?: RuntimeMonitoring;

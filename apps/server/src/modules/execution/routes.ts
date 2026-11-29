@@ -74,6 +74,7 @@ import {
 } from "./local-mcp-discovery.ts";
 import { inputReadRoute } from "./input-read.ts";
 import { heartbeat } from "./heartbeat.ts";
+import { listWorkerProviderPlacements } from "./provider-placements.ts";
 import { enrollWorker, registerWorker } from "./registration.ts";
 import {
   approveLinkRequest,
@@ -466,6 +467,13 @@ export function createExecutionRoutes(
   app.post(
     "/v1/worker/registration",
     workerRouteHandler(options, (context) => registerWorker(context, options)),
+  );
+  app.get(
+    "/v1/worker/provider-placements",
+    workerRouteHandler(
+      options,
+      (context) => listWorkerProviderPlacements(context, options),
+    ),
   );
   app.post(
     "/v1/worker/heartbeat",

@@ -6791,6 +6791,25 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-placements",
+      "action": "worker.providerPlacements",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderPlacementList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
       "action": "worker.reportProviderAuth",
@@ -15748,6 +15767,7 @@
     "workerProviderAuth.get",
     "workerProviderAuth.cancel",
     "worker.reportProviderAuth",
+    "worker.providerPlacements",
     "worker.reportMaintenance",
     "workers.update",
     "messages.list",
@@ -35415,6 +35435,36 @@
                   "$ref": "#/components/schemas/Empty"
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/worker/provider-placements": {
+        "get": {
+          "operationId": "worker.providerPlacements",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerProviderPlacementList"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "500": {
+              "description": "Internal server error."
             }
           }
         }
@@ -67484,6 +67534,7 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -121413,6 +121464,7 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -122142,6 +122194,7 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -122871,6 +122924,7 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -154374,6 +154428,109 @@
           "additionalProperties": false,
           "description": "The pinned input context of the attempt that asked for it, fenced by the lease it presented: every declared input with its bytes and the server-computed digest, so a worker materializes exactly what admission pinned without re-fetching an artifact."
         },
+        "WorkerProviderPlacement": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+            },
+            "agentKey": {
+              "type": "string",
+              "enum": [
+                "claude_code",
+                "codex",
+                "pi"
+              ],
+              "description": "The coding agent this placement signs in to."
+            },
+            "authGeneration": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+            },
+            "signedOut": {
+              "type": "boolean",
+              "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+            }
+          },
+          "required": [
+            "id",
+            "agentKey",
+            "authGeneration",
+            "enabled",
+            "signedOut"
+          ],
+          "additionalProperties": false,
+          "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner."
+        },
+        "WorkerProviderPlacementList": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "placements": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+                  },
+                  "agentKey": {
+                    "type": "string",
+                    "enum": [
+                      "claude_code",
+                      "codex",
+                      "pi"
+                    ],
+                    "description": "The coding agent this placement signs in to."
+                  },
+                  "authGeneration": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+                  },
+                  "signedOut": {
+                    "type": "boolean",
+                    "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+                  }
+                },
+                "required": [
+                  "id",
+                  "agentKey",
+                  "authGeneration",
+                  "enabled",
+                  "signedOut"
+                ],
+                "additionalProperties": false,
+                "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+              },
+              "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+            }
+          },
+          "required": [
+            "placements"
+          ],
+          "additionalProperties": false,
+          "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+        },
         "WorkerModelKey": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -170720,6 +170877,7 @@
                       "workerProviderAuth.create",
                       "workerProviderAuth.get",
                       "workerProviderAuth.cancel",
+                      "worker.providerPlacements",
                       "worker.reportProviderAuth",
                       "worker.reportMaintenance",
                       "workers.update",
@@ -313237,6 +313395,7 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -367350,6 +367509,7 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -368079,6 +368239,7 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -368808,6 +368969,7 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -400425,6 +400587,109 @@
       "additionalProperties": false,
       "description": "The pinned input context of the attempt that asked for it, fenced by the lease it presented: every declared input with its bytes and the server-computed digest, so a worker materializes exactly what admission pinned without re-fetching an artifact."
     },
+    "WorkerProviderPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+        },
+        "agentKey": {
+          "type": "string",
+          "enum": [
+            "claude_code",
+            "codex",
+            "pi"
+          ],
+          "description": "The coding agent this placement signs in to."
+        },
+        "authGeneration": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+        },
+        "signedOut": {
+          "type": "boolean",
+          "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+        }
+      },
+      "required": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "additionalProperties": false,
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner."
+    },
+    "WorkerProviderPlacementList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placements": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+              },
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ],
+                "description": "The coding agent this placement signs in to."
+              },
+              "authGeneration": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+              },
+              "signedOut": {
+                "type": "boolean",
+                "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+              }
+            },
+            "required": [
+              "id",
+              "agentKey",
+              "authGeneration",
+              "enabled",
+              "signedOut"
+            ],
+            "additionalProperties": false,
+            "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+          },
+          "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+        }
+      },
+      "required": [
+        "placements"
+      ],
+      "additionalProperties": false,
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+    },
     "WorkerModelKey": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -416807,6 +417072,7 @@
                   "workerProviderAuth.create",
                   "workerProviderAuth.get",
                   "workerProviderAuth.cancel",
+                  "worker.providerPlacements",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",
