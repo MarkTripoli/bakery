@@ -264,6 +264,18 @@ Deno.test("inspection of a large repository reads only manifests and the files t
         check.template === "node.syntax.v1" && check.paths[0] === "main.js"
       ),
     );
+    assertEquals(
+      observed.checkPolicy.checks.find((check) =>
+        check.id === "manifest.unreadable"
+      ),
+      {
+        id: "manifest.unreadable",
+        template: "unsupported.v1",
+        tool: null,
+        paths: ["nested/package.json"],
+        required: true,
+      },
+    );
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -656,5 +668,52 @@ Deno.test("owned neutral scope preserves repository root and nearest nested pack
     }
   } finally {
     await removeRepositoryInspectionDirectory(host);
+  }
+});
+
+Deno.test("an oversized package file is named and blocks even after eight other skipped entries", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-skipped-manifest-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const target = await object(directory, "blob", encoder.encode("main.js"));
+    const huge = await object(
+      directory,
+      "blob",
+      new Uint8Array(LIMITS.fileBytes + 1),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries([
+        ...Array.from(
+          { length: 10 },
+          (_, index) => modeEntry("120000", `link-${index}.js`, target),
+        ),
+        treeEntry("package.json", huge),
+      ]),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    const envelope = await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+    );
+    assertEquals(envelope.source.skipped.count, 11);
+    assertEquals(envelope.source.skipped.entries.length, 8);
+    assert(
+      envelope.source.skipped.entries.some((entry) =>
+        entry.path === "package.json" && entry.reason === "too_large"
+      ),
+    );
+    const observed = deriveRepositoryInspectionConfig(baseline, envelope);
+    assertEquals(
+      observed.checkPolicy.checks.filter((check) => check.required)
+        .map((check) => check.id),
+      ["source.integrity", "tool.git", "manifest.unreadable"],
+    );
+  } finally {
+    await Deno.remove(directory, { recursive: true });
   }
 });

@@ -54,6 +54,8 @@ export type Options = {
     | "ready"
     | "blocked"
     | "optional"
+    | "grouped"
+    | "scriptsOnly"
     | "failed"
     | "canceled"
     | "stuck"
@@ -142,8 +144,38 @@ const PASSING: CheckRow[] = [
     reason: "verified",
   },
 ];
+const unsupportedRow = (id: string, required: boolean): CheckRow => ({
+  id,
+  template: "unsupported.v1",
+  required,
+  status: "unsupported",
+  reason: "unsupported_command",
+});
+const SCRIPT_FILES = Array.from(
+  { length: 5 },
+  (_, index) => `packages/app-${index + 1}/package.json`,
+);
+const UNREADABLE_FILES = ["vendor/huge/package.json"];
+const filesFor = (mode: string) =>
+  mode === "grouped"
+    ? [
+      { id: "manifest.unreadable", paths: UNREADABLE_FILES },
+      { id: "manifest.unsupported", paths: SCRIPT_FILES },
+    ]
+    : mode === "scriptsOnly"
+    ? [{ id: "manifest.unsupported", paths: SCRIPT_FILES.slice(0, 2) }]
+    : [];
 const rowsFor = (mode: string): CheckRow[] =>
-  mode === "blocked"
+  mode === "grouped"
+    ? [
+      ...PASSING,
+      unsupportedRow("manifest.unsupported", false),
+      unsupportedRow("manifest.unreadable", true),
+      unsupportedRow("manifest.overflow", true),
+    ]
+    : mode === "scriptsOnly"
+    ? [...PASSING, unsupportedRow("manifest.unsupported", false)]
+    : mode === "blocked"
     ? [
       PASSING[0],
       { ...PASSING[1], status: "missing", reason: "tool_missing" },
@@ -687,7 +719,10 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
             outputDigest: null,
             durationMs: 12,
           })),
-          readiness: mode === "blocked" ? "blocked" : "eligible",
+          checkFiles: filesFor(mode),
+          readiness: mode === "blocked" || mode === "grouped"
+            ? "blocked"
+            : "eligible",
           observedAt: "2026-01-02T10:05:00.000Z",
         },
       }));

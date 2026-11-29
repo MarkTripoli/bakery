@@ -6,7 +6,7 @@ const serverExec =
 
 async function removedWithin(path: string, milliseconds: number) {
   const deadline = Date.now() + milliseconds;
-  while (Date.now() < deadline) {
+  do {
     try {
       await Deno.lstat(path);
     } catch (error) {
@@ -14,9 +14,75 @@ async function removedWithin(path: string, milliseconds: number) {
       throw error;
     }
     await new Promise((resolve) => setTimeout(resolve, 200));
-  }
+  } while (Date.now() < deadline);
   return false;
 }
+
+async function runMain(layout: string, temporary: string) {
+  return await new Deno.Command("bash", {
+    args: ["scripts/run-main.sh"],
+    cwd: `${layout}/apps/server`,
+    clearEnv: true,
+    env: {
+      PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
+      HOME: Deno.env.get("HOME") ?? "/nonexistent",
+      TMPDIR: temporary,
+      ...(Deno.env.get("DENO_DIR")
+        ? { DENO_DIR: Deno.env.get("DENO_DIR")! }
+        : {}),
+    },
+    stdout: "piped",
+    stderr: "piped",
+  }).output();
+}
+
+async function deadPid(): Promise<number> {
+  const child = new Deno.Command("true").spawn();
+  await child.status;
+  return child.pid;
+}
+
+Deno.test("run-main.sh removes a check folder left by a server that was killed with its watcher, and keeps one whose server still runs", async () => {
+  const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
+  const temporary = await Deno.makeTempDir({ prefix: "bakery-run-main-tmp-" });
+  try {
+    await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
+    await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
+    await Deno.copyFile(
+      new URL("apps/server/scripts/run-main.sh", root),
+      `${layout}/apps/server/scripts/run-main.sh`,
+    );
+    await Deno.writeTextFile(
+      `${layout}/apps/server/src/main.ts`,
+      'console.log(Deno.env.get("TMPDIR"));\n',
+    );
+    const base = `${temporary}/bakery-repository-checks-${Deno.uid()}`;
+    await Deno.mkdir(base, { mode: 0o700 });
+    const killed = `${base}/run-${await deadPid()}.leftover`;
+    const live = `${base}/run-${Deno.pid}.running`;
+    await Deno.mkdir(`${killed}/bakery-repository-check-x`, {
+      recursive: true,
+    });
+    await Deno.writeTextFile(
+      `${killed}/bakery-repository-check-x/config`,
+      "probe",
+    );
+    await Deno.mkdir(live);
+    const output = await runMain(layout, temporary);
+    const parent = new TextDecoder().decode(output.stdout).trim();
+    assertEquals(
+      [output.code, parent.startsWith(`${base}/run-`)],
+      [0, true],
+      new TextDecoder().decode(output.stderr),
+    );
+    assertEquals(await removedWithin(killed, 0), true);
+    assertEquals((await Deno.lstat(live)).isDirectory, true);
+    assertEquals(await removedWithin(parent, 10_000), true);
+  } finally {
+    await Deno.remove(layout, { recursive: true });
+    await Deno.remove(temporary, { recursive: true });
+  }
+});
 
 Deno.test("the server started by run-main.sh gets a private, unique repository check folder each run and it is removed when the server stops", async () => {
   const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
@@ -62,5 +128,56 @@ console.log(first !== second && mode === 0o700 ? "private and unique" : "shared 
     assertEquals(await removedWithin(parent, 10_000), true);
   } finally {
     await Deno.remove(layout, { recursive: true });
+  }
+});
+
+Deno.test("the check folder is removed when every process of the server's group is told to stop, as systemctl stop does", async () => {
+  const layout = await Deno.makeTempDir({ prefix: "bakery-run-main-" });
+  const temporary = await Deno.makeTempDir({ prefix: "bakery-run-main-tmp-" });
+  try {
+    await Deno.mkdir(`${layout}/apps/server/scripts`, { recursive: true });
+    await Deno.mkdir(`${layout}/apps/server/src`, { recursive: true });
+    await Deno.copyFile(
+      new URL("apps/server/scripts/run-main.sh", root),
+      `${layout}/apps/server/scripts/run-main.sh`,
+    );
+    await Deno.writeTextFile(
+      `${layout}/apps/server/src/main.ts`,
+      'console.log(Deno.env.get("TMPDIR"));\nawait new Promise(() => setInterval(() => {}, 1000));\n',
+    );
+    const server = new Deno.Command("setsid", {
+      args: ["bash", "scripts/run-main.sh"],
+      cwd: `${layout}/apps/server`,
+      clearEnv: true,
+      env: {
+        PATH: Deno.env.get("PATH") ?? "/usr/bin:/bin",
+        HOME: Deno.env.get("HOME") ?? "/nonexistent",
+        TMPDIR: temporary,
+        ...(Deno.env.get("DENO_DIR")
+          ? { DENO_DIR: Deno.env.get("DENO_DIR")! }
+          : {}),
+      },
+      stdout: "piped",
+      stderr: "null",
+    }).spawn();
+    const reader = server.stdout.getReader();
+    let printed = "";
+    while (!printed.includes("\n")) {
+      const next = await reader.read();
+      if (next.done) break;
+      printed += new TextDecoder().decode(next.value);
+    }
+    reader.releaseLock();
+    const parent = printed.trim();
+    assertEquals((await Deno.lstat(parent)).isDirectory, true);
+    await new Deno.Command("kill", {
+      args: ["-TERM", "--", `-${server.pid}`],
+    }).output();
+    await server.status;
+    await server.stdout.cancel();
+    assertEquals(await removedWithin(parent, 10_000), true);
+  } finally {
+    await Deno.remove(layout, { recursive: true });
+    await Deno.remove(temporary, { recursive: true });
   }
 });

@@ -52,6 +52,16 @@ type InspectionRow = {
   observation_id: string | null;
 };
 
+function checkFilesOf(
+  checks:
+    RepositoryInspectionJobInput["profile"]["config"]["checkPolicy"]["checks"],
+) {
+  const checkFiles = checks.filter((check) =>
+    check.template === "unsupported.v1" && check.paths.length > 0
+  ).map(({ id, paths }) => ({ id, paths }));
+  return checkFiles.length === 0 ? {} : { checkFiles };
+}
+
 export async function loadInspection(
   transaction: PgTransactionClient,
   attempt: AttemptRow,
@@ -264,6 +274,7 @@ export async function publishInspection(
     receipt,
     host: report.host,
     checks: report.checks,
+    ...checkFilesOf(input.profile.config.checkPolicy.checks),
     readiness,
     observedAt: report.completedAt,
   });

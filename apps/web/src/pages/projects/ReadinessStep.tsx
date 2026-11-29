@@ -13,12 +13,16 @@ import {
   CHECK_REASON_KEYS,
   type CheckOutcome,
   type CheckResult,
+  GROUPED_CHECK,
   isBlocking,
   missingTools,
+  resultOrder,
 } from "./check-state.ts";
 import { isCheckMade } from "./repository-state.ts";
 import type { CheckInfo } from "./use-check-view.ts";
 import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
+
+const SHOWN_FILES = 3;
 
 const START_FAILURE_ACTIONS: Partial<
   Record<StartFailureKind, Readonly<{ to: string; label: string }>>
@@ -151,9 +155,76 @@ export function ReadinessStep(
         translate("projects.repository.check.reason.optionalSuffix" as never)
       }`;
   };
+  const fileList = (paths: readonly string[]) =>
+    paths.length <= SHOWN_FILES
+      ? paths.join(", ")
+      : translate("projects.repository.check.group.filesMore" as never, {
+        shown: paths.slice(0, SHOWN_FILES).join(", "),
+        count: paths.length - SHOWN_FILES,
+      });
+  const groupedRow = (
+    result: CheckResult,
+    outcome: CheckOutcome,
+  ):
+    | Readonly<{ name: string; text: string; paths: readonly string[] }>
+    | null => {
+    const paths = outcome.files.get(result.id) ?? [];
+    if (result.id === GROUPED_CHECK.overflow) {
+      return {
+        name: translate(
+          "projects.repository.check.group.overflow.name" as never,
+        ),
+        text: translate(
+          "projects.repository.check.group.overflow.text" as never,
+        ),
+        paths: [],
+      };
+    }
+    if (paths.length === 0) return null;
+    const key = result.id === GROUPED_CHECK.unreadable
+      ? "unreadable"
+      : result.id === GROUPED_CHECK.scripts
+      ? "scripts"
+      : null;
+    if (key === null) return null;
+    return {
+      name: translate(
+        `projects.repository.check.group.${key}.name` as never,
+        { count: paths.length },
+      ),
+      text: translate(
+        `projects.repository.check.group.${key}.text` as never,
+        { files: fileList(paths) },
+      ),
+      paths,
+    };
+  };
+  const badges = (result: CheckResult) =>
+    result.id === GROUPED_CHECK.scripts && !result.required
+      ? (
+        <UI.Badge tone="neutral">
+          {translate("projects.repository.check.group.notRunYet" as never)}
+        </UI.Badge>
+      )
+      : (
+        <>
+          <UI.Badge tone="neutral">
+            {translate(
+              (result.required
+                ? "projects.repository.check.required"
+                : "projects.repository.check.optional") as never,
+            )}
+          </UI.Badge>
+          <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
+            {translate(
+              `projects.repository.check.outcome.${result.status}` as never,
+            )}
+          </UI.Badge>
+        </>
+      );
   const failedList = (outcome: CheckOutcome): ReactNode => {
     const rows = outcome.checks.filter((result) => result.status !== "passed")
-      .sort((a, b) => Number(isBlocking(b)) - Number(isBlocking(a)));
+      .sort((a, b) => resultOrder(a) - resultOrder(b));
     if (rows.length === 0) return undefined;
     return (
       <UI.Stack
@@ -164,28 +235,41 @@ export function ReadinessStep(
         )}
         data-testid="check-results"
       >
-        {rows.map((result) => (
-          <div key={result.id} role="listitem" data-check-id={result.id}>
-            <UI.Stack gap="compact">
-              <UI.Inline gap="compact">
-                <UI.Text variant="strong">{nameOf(result)}</UI.Text>
-                <UI.Badge tone="neutral">
-                  {translate(
-                    (result.required
-                      ? "projects.repository.check.required"
-                      : "projects.repository.check.optional") as never,
-                  )}
-                </UI.Badge>
-                <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
-                  {translate(
-                    `projects.repository.check.outcome.${result.status}` as never,
-                  )}
-                </UI.Badge>
-              </UI.Inline>
-              <UI.Text variant="muted">{reasonOf(result, outcome)}</UI.Text>
-            </UI.Stack>
-          </div>
-        ))}
+        {rows.map((result) => {
+          const grouped = groupedRow(result, outcome);
+          return (
+            <div key={result.id} role="listitem" data-check-id={result.id}>
+              <UI.Stack gap="compact">
+                <UI.Inline gap="compact">
+                  <UI.Text variant="strong">
+                    {grouped?.name ?? nameOf(result)}
+                  </UI.Text>
+                  {badges(result)}
+                </UI.Inline>
+                <UI.Text variant="muted">
+                  {grouped?.text ?? reasonOf(result, outcome)}
+                </UI.Text>
+                {grouped !== null && grouped.paths.length > SHOWN_FILES
+                  ? (
+                    <UI.Disclosure
+                      summary={translate(
+                        "projects.repository.check.group.showAll" as never,
+                      )}
+                    >
+                      <UI.Stack gap="compact" role="list">
+                        {grouped.paths.map((path) => (
+                          <div key={path} role="listitem">
+                            <UI.Text variant="muted">{path}</UI.Text>
+                          </div>
+                        ))}
+                      </UI.Stack>
+                    </UI.Disclosure>
+                  )
+                  : null}
+              </UI.Stack>
+            </div>
+          );
+        })}
       </UI.Stack>
     );
   };

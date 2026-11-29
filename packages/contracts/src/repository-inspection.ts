@@ -50,7 +50,7 @@ export const RepositoryInspectionCheckSchema = z.object({
     ),
   ]).describe("Tool required by this check, or no executable."),
   paths: z.array(RepositoryInspectionPathSchema).max(64).describe(
-    "Exact manifest-derived file arguments admitted by the finite template.",
+    "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names.",
   ),
   required: z.boolean().describe(
     "Server-owned blocking requirement; the worker cannot downgrade it.",
@@ -434,6 +434,18 @@ export const RepositoryProfileObservationPayloadSchema = z.object({
   receipt: RepositoryInspectionReceiptSchema,
   host: RepositoryInspectionHostSchema,
   checks: RepositoryInspectionReportSchema.shape.checks,
+  checkFiles: z.array(
+    z.object({
+      id: RepositoryInspectionCheckSchema.shape.id,
+      paths: RepositoryInspectionCheckSchema.shape.paths,
+    }).strict().describe(
+      "The package files one unsupported check names, from its policy.",
+    ),
+  ).max(64).describe(
+    "Package files each unsupported check names, so a reader can list them.",
+  ).optional().describe(
+    "Absent on observations made before unsupported checks named their files.",
+  ),
   readiness: z.enum(["eligible", "blocked"]).describe(
     "Server-derived required-check and platform readiness, not worker authority.",
   ),

@@ -839,6 +839,79 @@ test.describe("the readiness check", () => {
     );
   });
 
+  test("checks past the limit, unreadable package files and scripts Bakery can't run are one row each, the limit first and the scripts last", async ({ page }) => {
+    await open(page, { ...WORLD, check: "grouped" });
+    await run(page).click();
+    await expect(step(page)).toContainText(
+      "2 of 5 required checks did not pass · checked",
+      { timeout: 15_000 },
+    );
+    const rows = page.getByTestId("check-results").getByRole("listitem");
+    await expect(
+      page.getByTestId("check-results").locator(":scope > [data-check-id]"),
+    ).toHaveCount(3);
+    const ids = await page.getByTestId("check-results").locator(
+      ":scope > [data-check-id]",
+    ).evaluateAll((items) =>
+      items.map((item) => item.getAttribute("data-check-id"))
+    );
+    expect(ids).toEqual([
+      "manifest.overflow",
+      "manifest.unreadable",
+      "manifest.unsupported",
+    ]);
+    const overflow = page.locator('[data-check-id="manifest.overflow"]');
+    await expect(overflow).toContainText("Too many checks for one run");
+    await expect(overflow).toContainText(
+      "Bakery runs up to 64 checks in a repository, and this one has more. It can't confirm the rest, so the repository can't read ready yet.",
+    );
+    await expect(overflow).toContainText("Required");
+    await expect(overflow).toContainText("Not supported");
+    const unreadable = page.locator('[data-check-id="manifest.unreadable"]');
+    await expect(unreadable).toContainText(
+      "Package files Bakery can't read (1)",
+    );
+    await expect(unreadable).toContainText(
+      "Each is too large or isn't valid JSON, so Bakery can't see its scripts: vendor/huge/package.json.",
+    );
+    await expect(unreadable).toContainText("Required");
+    await expect(unreadable.getByText("Show all")).toHaveCount(0);
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 5 package files",
+    );
+    await expect(scripts).toContainText(
+      "so it hasn't run these: packages/app-1/package.json, packages/app-2/package.json, packages/app-3/package.json and 2 more. They don't stop the repository from reading ready.",
+    );
+    await expect(scripts).toContainText("Not run yet");
+    await expect(scripts).not.toContainText("Optional");
+    await expect(scripts).not.toContainText("Not supported");
+    await expect(scripts.getByText("packages/app-5/package.json")).toBeHidden();
+    await scripts.getByText("Show all").click();
+    await expect(scripts.getByText("packages/app-5/package.json"))
+      .toBeVisible();
+    await expect(rows).toHaveCount(3 + 5);
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-grouped");
+  });
+
+  test("scripts Bakery can't run yet are listed and the repository still reads ready", async ({ page }) => {
+    await open(page, { ...WORLD, check: "scriptsOnly" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    await expect(step(page)).toHaveAttribute("data-state", "done");
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 2 package files",
+    );
+    await expect(scripts).toContainText(
+      "so it hasn't run these: packages/app-1/package.json, packages/app-2/package.json. They don't stop the repository from reading ready.",
+    );
+    await expect(scripts.getByText("Show all")).toHaveCount(0);
+  });
+
   test("a check that failed or was cancelled says nothing was recorded", async ({ page }) => {
     await open(page, { ...WORLD, check: "failed" });
     await run(page).click();

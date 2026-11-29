@@ -83,8 +83,24 @@ for name in "${allowed_names[@]}"; do
   fi
 done
 
-repository_check_parent="$(mktemp -d)"
-env -i PATH=/usr/bin:/bin /bin/sh -c 'while kill -0 "$1" 2>/dev/null; do sleep 1; done; rm -rf -- "$2"' \
+repository_check_base="${TMPDIR:-/tmp}/bakery-repository-checks-$(id -u)"
+mkdir -p -m 700 -- "$repository_check_base"
+if [[ -L "$repository_check_base" || ! -O "$repository_check_base" ]]; then
+  printf '%s\n' 'REPOSITORY_CHECK_BASE_UNSAFE' >&2
+  exit 1
+fi
+chmod 700 -- "$repository_check_base"
+for stale_parent in "$repository_check_base"/run-*; do
+  [[ -d "$stale_parent" && ! -L "$stale_parent" ]] || continue
+  stale_owner="${stale_parent##*/run-}"
+  stale_owner="${stale_owner%%.*}"
+  if [[ "$stale_owner" =~ ^[0-9]+$ ]] && kill -0 "$stale_owner" 2>/dev/null; then
+    continue
+  fi
+  rm -rf -- "$stale_parent"
+done
+repository_check_parent="$(mktemp -d "$repository_check_base/run-$$.XXXXXXXX")"
+env -i PATH=/usr/bin:/bin /bin/sh -c 'trap "" TERM INT HUP; while kill -0 "$1" 2>/dev/null; do sleep 1; done; rm -rf -- "$2"' \
   remove-repository-check-folder "$$" "$repository_check_parent" </dev/null >/dev/null 2>&1 &
 sanitized_environment+=("TMPDIR=$repository_check_parent")
 read_permissions=("--allow-read=src/modules/catalog/bundled-skills" "--allow-read=$repository_check_parent")

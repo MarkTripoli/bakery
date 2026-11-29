@@ -310,6 +310,7 @@ async function bytesSha256Hex(bytes: Uint8Array): Promise<string> {
 }
 
 const INSPECTION_CHECK_LIMIT = 64;
+const GROUP_PATH_LIMIT = 64;
 
 type TreeFile = {
   path: string;
@@ -319,6 +320,8 @@ type TreeFile = {
 
 type SkipReason = "symlink" | "submodule" | "too_large" | "over_limit";
 
+const NAMED_SKIP_LIMIT = 8;
+
 class SkippedEntries {
   #count = 0;
   #named: { path: string; reason: SkipReason }[] = [];
@@ -326,9 +329,24 @@ class SkippedEntries {
   add(path: string, reason: SkipReason) {
     this.#count++;
     if (
-      this.#named.length < 8 &&
+      this.#named.length < NAMED_SKIP_LIMIT &&
       RepositoryInspectionPathSchema.safeParse(path).success
     ) this.#named.push({ path, reason });
+  }
+
+  addManifest(path: string, reason: SkipReason) {
+    if (!RepositoryInspectionPathSchema.safeParse(path).success) {
+      fail("source_limit");
+    }
+    this.#count++;
+    if (this.#named.length >= NAMED_SKIP_LIMIT) {
+      const displaced = this.#named.findLastIndex((entry) =>
+        !isManifestPath(entry.path)
+      );
+      if (displaced < 0) fail("source_limit");
+      this.#named.splice(displaced, 1);
+    }
+    this.#named.push({ path, reason });
   }
 
   #unread = 0;
@@ -493,15 +511,18 @@ export async function inspectTrustedRepositorySource(
         Number.MAX_SAFE_INTEGER,
         controller.signal,
       );
+      const skip = isManifestPath(record.path)
+        ? (reason: SkipReason) => skipped.addManifest(record.path, reason)
+        : (reason: SkipReason) => skipped.add(record.path, reason);
       if (size > LIMITS.fileBytes) {
-        skipped.add(record.path, "too_large");
+        skip("too_large");
         unreadable++;
         return null;
       }
       if (
         entries.length >= LIMITS.entries || total + size > LIMITS.decodedBytes
       ) {
-        skipped.add(record.path, "over_limit");
+        skip("over_limit");
         unreadable++;
         return null;
       }
@@ -685,6 +706,9 @@ export function deriveRepositoryInspectionConfig(
         : null,
     );
   }
+  const unreadablePaths: string[] = [];
+  const unsupportedPaths: string[] = [];
+  const supportedChecks: RepositoryInspectionCheck[] = [];
   for (let index = 0; index < manifests.length; index++) {
     const manifest = manifests[index];
     const object = objects.get(manifest.path);
@@ -696,13 +720,7 @@ export function deriveRepositoryInspectionConfig(
         (scripts === null || typeof scripts !== "object" ||
           Array.isArray(scripts)))
     ) {
-      checks.push({
-        id: `manifest.${index}`,
-        template: "unsupported.v1",
-        tool: null,
-        paths: [],
-        required: true,
-      });
+      unreadablePaths.push(manifest.path);
       continue;
     }
     const commands = Object.entries((scripts ?? {}) as Record<string, unknown>)
@@ -736,8 +754,6 @@ export function deriveRepositoryInspectionConfig(
             !entry || !RepositoryInspectionPathSchema.safeParse(path).success
           ) return false;
           if (tool === "node") return /\.(?:js|cjs|mjs)$/.test(path);
-          // No import graph is admitted without a path-confined module loader.
-          // Even local imports can otherwise read files outside the private source.
           try {
             const content = decoder.decode(
               Uint8Array.from(
@@ -752,28 +768,57 @@ export function deriveRepositoryInspectionConfig(
             return false;
           }
         });
-      if (!valid && unsupportedRecorded) continue;
-      unsupportedRecorded ||= !valid;
-      checks.push({
+      if (!valid) {
+        if (!unsupportedRecorded) unsupportedPaths.push(manifest.path);
+        unsupportedRecorded = true;
+        continue;
+      }
+      supportedChecks.push({
         id: `manifest.${index}.check.${ordinal}`,
-        template: valid
-          ? tool === "node" ? "node.syntax.v1" : "deno.check.v1"
-          : "unsupported.v1",
-        tool: valid ? tool : null,
-        paths: valid ? paths : [],
+        template: tool === "node" ? "node.syntax.v1" : "deno.check.v1",
+        tool,
+        paths,
         required: true,
       });
     }
   }
-  const boundedChecks = checks.length > INSPECTION_CHECK_LIMIT
-    ? [...checks.slice(0, INSPECTION_CHECK_LIMIT - 1), {
-      id: "manifest.overflow",
+  for (const entry of envelope.source.skipped.entries) {
+    if (
+      isManifestPath(entry.path) &&
+      (entry.reason === "too_large" || entry.reason === "over_limit")
+    ) unreadablePaths.push(entry.path);
+  }
+  unreadablePaths.sort();
+  const groupChecks: RepositoryInspectionCheck[] = [
+    ...(unreadablePaths.length === 0 ? [] : [{
+      id: "manifest.unreadable",
       template: "unsupported.v1" as const,
       tool: null,
-      paths: [],
+      paths: unreadablePaths.slice(0, GROUP_PATH_LIMIT),
       required: true,
-    }]
-    : checks;
+    }]),
+    ...(unsupportedPaths.length === 0 ? [] : [{
+      id: "manifest.unsupported",
+      template: "unsupported.v1" as const,
+      tool: null,
+      paths: unsupportedPaths.slice(0, GROUP_PATH_LIMIT),
+      required: false,
+    }]),
+  ];
+  const room = INSPECTION_CHECK_LIMIT - checks.length - groupChecks.length;
+  const boundedChecks = [
+    ...checks,
+    ...(supportedChecks.length > room
+      ? [...supportedChecks.slice(0, room - 1), {
+        id: "manifest.overflow",
+        template: "unsupported.v1" as const,
+        tool: null,
+        paths: [],
+        required: true,
+      }]
+      : supportedChecks),
+    ...groupChecks,
+  ];
   for (const check of boundedChecks) {
     if (
       check.tool !== null &&

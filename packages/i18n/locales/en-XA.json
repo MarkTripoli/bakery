@@ -8049,5 +8049,14 @@
   "projects.repository.check.startFailure.other": "⟦Ɓàķëŕÿ çôûļð ñôŧ šŧàŕŧ ŧĥë çĥëçķ. Ÿôûŕ šëŕṽëŕ'š ļôĝ ĥàš ŧĥë ŕëàšôñ ûñðëŕ ŕëǫûëšŧ {requestId}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "projects.repository.check.startFailure.action.addMachine": "⟦Àðð ɱàçĥïñë ŧ⟧",
   "projects.repository.check.startFailure.action.openMachines": "⟦Ôþëñ Ṁàçĥïñëš ŧë⟧",
-  "projects.repository.check.startFailure.action.openIntegrations": "⟦Ôþëñ Ïñŧëĝŕàŧïôñš ŧëš⟧"
+  "projects.repository.check.startFailure.action.openIntegrations": "⟦Ôþëñ Ïñŧëĝŕàŧïôñš ŧëš⟧",
+  "projects.repository.check.group.overflow.name": "⟦Ŧôô ɱàñÿ çĥëçķš ƒôŕ ôñë ŕûñ ŧëšŧ çô⟧",
+  "projects.repository.check.group.overflow.text": "⟦Ɓàķëŕÿ ŕûñš ûþ ŧô 64 çĥëçķš ïñ à ŕëþôšïŧôŕÿ, àñð ŧĥïš ôñë ĥàš ɱôŕë. Ïŧ çàñ'ŧ çôñƒïŕɱ ŧĥë ŕëšŧ, šô ŧĥë ŕëþôšïŧôŕÿ çàñ'ŧ ŕëàð ŕëàðÿ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.group.scripts.name": "⟦Šçŕïþŧš Ɓàķëŕÿ çàñ'ŧ ŕûñ ÿëŧ ïñ {count, plural, one {# package file} other {# package files}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "projects.repository.check.group.scripts.text": "⟦Ɓàķëŕÿ ŕûñš ôñļÿ ñôðë --çĥëçķ àñð ðëñô çĥëçķ šçŕïþŧš ƒôŕ ñôŵ, šô ïŧ ĥàšñ'ŧ ŕûñ ŧĥëšë: {files}. Ŧĥëÿ ðôñ'ŧ šŧôþ ŧĥë ŕëþôšïŧôŕÿ ƒŕôɱ ŕëàðïñĝ ŕëàðÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "projects.repository.check.group.unreadable.name": "⟦Þàçķàĝë ƒïļëš Ɓàķëŕÿ çàñ'ŧ ŕëàð ({count}) ŧëšŧ çôþÿ ŧë⟧",
+  "projects.repository.check.group.unreadable.text": "⟦Ëàçĥ ïš ŧôô ļàŕĝë ôŕ ïšñ'ŧ ṽàļïð ĴŠÔÑ, šô Ɓàķëŕÿ çàñ'ŧ šëë ïŧš šçŕïþŧš: {files}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "projects.repository.check.group.filesMore": "⟦{shown} àñð {count} ɱôŕë ŧëšŧ ç⟧",
+  "projects.repository.check.group.showAll": "⟦Šĥôŵ àļļ…⟧",
+  "projects.repository.check.group.notRunYet": "⟦Ñôŧ ŕûñ ÿëŧ ŧ⟧"
 }
