@@ -1,0 +1,67 @@
+diff --git i/apps/server/src/modules/catalog/skill-md-manifest.ts w/apps/server/src/modules/catalog/skill-md-manifest.ts
+index 4087aafa0..5f9f18011 100644
+--- i/apps/server/src/modules/catalog/skill-md-manifest.ts
++++ w/apps/server/src/modules/catalog/skill-md-manifest.ts
+@@ -73,25 +73,32 @@ function quotedValueWord(text: string, colon: number): string {
+   return before.trim().split(/\s+/).slice(-2).join(" ");
+ }
+ 
+-function bracketCloses(flow: string): boolean {
++function bracketCloses(
++  lines: readonly string[],
++  first: number,
++  column: number,
++): boolean {
+   let depth = 0;
+   let quote = "";
+   let previous = "";
+-  for (let at = 0; at < flow.length; at++) {
+-    const char = flow[at];
+-    if (quote) {
+-      if (char === "\\" && quote === '"') at++;
+-      else if (char === quote) quote = "";
+-      continue;
++  for (let index = first; index < lines.length; index++) {
++    const line = lines[index];
++    for (let at = index === first ? column : 0; at < line.length; at++) {
++      const char = line[at];
++      if (quote) {
++        if (char === "\\" && quote === '"') at++;
++        else if (char === quote) quote = "";
++        continue;
++      }
++      if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
++        quote = char;
++      } else if (char === "[" || char === "{") {
++        depth++;
++      } else if ((char === "]" || char === "}") && --depth === 0) {
++        return true;
++      }
++      if (char.trim()) previous = char;
+     }
+-    if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
+-      quote = char;
+-    } else if (char === "[" || char === "{") {
+-      depth++;
+-    } else if ((char === "]" || char === "}") && --depth === 0) {
+-      return true;
+-    }
+-    if (char.trim()) previous = char;
+   }
+   return false;
+ }
+@@ -110,11 +117,11 @@ function unclosedBracketField(
+     );
+     if (!field) continue;
+     const bracket = field[2];
+-    const flow = [bracket + field[3], ...frontMatter.slice(index + 1)];
+-    if (bracketCloses(flow.join("\n"))) continue;
++    const opening = frontMatter[index].indexOf(bracket);
++    if (bracketCloses(frontMatter, index, opening)) continue;
+     return {
+       index,
+-      column: frontMatter[index].indexOf(bracket) + 1,
++      column: opening + 1,
+       key: field[1],
+       bracket,
+     };
