@@ -417,12 +417,13 @@ export function createClaimsRepository(
       principalId,
       meteredModelOnly,
     }) {
+      const enrolmentCeiling = Array.isArray(identity.host.capabilities)
+        ? identity.host.capabilities.filter((value): value is string =>
+          typeof value === "string"
+        )
+        : [];
       const enrolled = hostAllowedCapabilities(
-        Array.isArray(identity.host.capabilities)
-          ? identity.host.capabilities.filter((value): value is string =>
-            typeof value === "string"
-          )
-          : [],
+        enrolmentCeiling,
         requestedCapabilities,
       );
       const authenticatedCapabilities = requestedCapabilities.filter((
@@ -430,6 +431,12 @@ export function createClaimsRepository(
       ) => enrolled.includes(capability));
       const advertisedHarnesses = authenticatedCapabilities.filter(
         isHarnessCapability,
+      );
+      const requirementCapabilities = authenticatedCapabilities.filter((
+        capability,
+      ) =>
+        !isHarnessCapability(capability) ||
+        enrolmentCeiling.includes(capability)
       );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
@@ -592,7 +599,7 @@ export function createClaimsRepository(
           organizationId,
           // The SQL subset test sees the same capabilities the recheck below
           // does: a substitute (tool-gateway) meets what it stands for (paper).
-          JSON.stringify(hostSatisfiedCapabilities(authenticatedCapabilities)),
+          JSON.stringify(hostSatisfiedCapabilities(requirementCapabilities)),
           supportedActions,
           identity.host.os,
           advertisedHarnesses,
@@ -657,7 +664,7 @@ export function createClaimsRepository(
             if (
               !hostMeetsJobRequirements(requirements, {
                 os: identity.host.os,
-                capabilities: authenticatedCapabilities,
+                capabilities: requirementCapabilities,
               })
             ) {
               await transaction.query("rollback to savepoint claim_candidate");
