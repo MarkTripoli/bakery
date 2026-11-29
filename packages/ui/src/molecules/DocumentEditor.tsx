@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
+  Decoration,
   EditorView,
   placeholder as placeholderExtension,
 } from "@codemirror/view";
@@ -20,6 +21,7 @@ export type DocumentEditorProps = {
    * at mount; remount (change `key`) to change them.
    */
   extensions?: readonly Extension[];
+  markedLines?: readonly number[];
   /** Gives the page the view once it exists, and null when it is gone. */
   onViewChange?: (view: EditorView | null) => void;
   "data-testid"?: string;
@@ -35,6 +37,7 @@ export function DocumentEditor(
     "aria-label": ariaLabel,
     extensions,
     initialText = "",
+    markedLines = [],
     onViewChange,
     placeholder,
     readOnly = false,
@@ -44,6 +47,8 @@ export function DocumentEditor(
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const access = useRef(new Compartment());
+  const marks = useRef(new Compartment());
+  const marked = markedLines.join(",");
   // Read once at mount; the latest values are kept for that moment only.
   const mount = useRef({ extensions, initialText, onViewChange, placeholder });
   mount.current = { extensions, initialText, onViewChange, placeholder };
@@ -63,6 +68,7 @@ export function DocumentEditor(
             "aria-multiline": "true",
           }),
           access.current.of(accessExtension(initialReadOnly.current)),
+          marks.current.of([]),
           placeholder ? placeholderExtension(placeholder) : [],
           ...(extensions ?? []),
         ],
@@ -84,6 +90,14 @@ export function DocumentEditor(
       effects: access.current.reconfigure(accessExtension(readOnly)),
     });
   }, [readOnly]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: marks.current.reconfigure(
+        markedExtension(marked === "" ? [] : marked.split(",").map(Number)),
+      ),
+    });
+  }, [marked]);
 
   return (
     <div
@@ -109,4 +123,17 @@ function accessExtension(readOnly: boolean): Extension {
       readOnly ? { "aria-readonly": "true" } : {},
     ),
   ];
+}
+
+function markedExtension(lines: readonly number[]): Extension {
+  return EditorView.decorations.compute(["doc"], (state) =>
+    Decoration.set(
+      [...new Set(lines)]
+        .filter((line) => line >= 1 && line <= state.doc.lines)
+        .sort((a, b) => a - b)
+        .map((line) =>
+          Decoration.line({ class: "ui-document-editor__marked" })
+            .range(state.doc.line(line).from)
+        ),
+    ));
 }

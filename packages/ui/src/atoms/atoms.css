@@ -146,6 +146,9 @@
   flex: 1 1 0%;
   min-inline-size: 0;
 }
+.ui-inline[data-line="row-action"] {
+  padding-block-end: var(--space-3);
+}
 .ui-inline[data-line="help"] {
   align-items: flex-start;
   flex-wrap: nowrap;
