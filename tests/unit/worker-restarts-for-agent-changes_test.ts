@@ -8,6 +8,7 @@ import {
 } from "../../apps/worker/src/config.ts";
 import { awaitAgentInstallationChange } from "../../apps/worker/src/supervisor-installation.ts";
 import {
+  installedGitCheck,
   refreshDetectedAgents,
   refreshReadiness,
 } from "../../apps/worker/src/supervisor-readiness.ts";
@@ -201,7 +202,37 @@ Deno.test("a linked worker with no agent says its model work cannot start", asyn
   const { checks } = await reportsFrom(afterHeartbeat, {
     agentInstallation: watched,
   });
-  assertEquals(checks, ["capability:model fail"]);
+  assertEquals(checks, ["capability:model fail", "capability:git pass"]);
+});
+
+Deno.test("git is reported as installed, missing or unreadable by what the file says", async () => {
+  const directory = emptyDirectory();
+  try {
+    install(directory, "git");
+    const present = await installedGitCheck(join(directory, "git"));
+    const absent = await installedGitCheck(join(directory, "missing"));
+    const unreadable = await installedGitCheck(join(directory, "git", "git"));
+    assertEquals(
+      [present.status, absent.status, unreadable.status],
+      ["pass", "fail", "unknown"],
+    );
+    assertEquals(absent.reason, "Git is not installed on this machine.");
+  } finally {
+    Deno.removeSync(directory, { recursive: true });
+  }
+});
+
+Deno.test("a worker with no agent installed may read the git it reports on", () => {
+  const bin = emptyDirectory();
+  try {
+    const permissions = readWorkerLaunchPermissions(
+      linkedWorker(bin),
+      Deno.cwd(),
+    );
+    assert(permissions.read.includes("/usr/bin/git"));
+  } finally {
+    Deno.removeSync(bin, { recursive: true });
+  }
 });
 
 Deno.test("a worker that does not look for agents claims nothing about them", async () => {
