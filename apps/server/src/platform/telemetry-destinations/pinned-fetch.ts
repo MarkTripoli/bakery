@@ -20,6 +20,12 @@ function refusal(): Error & { code: string } {
   });
 }
 
+export const BODY_INCOMPLETE = "BODY_INCOMPLETE";
+
+export function isIncompleteBody(error: unknown): boolean {
+  return (error as { code?: string } | null)?.code === BODY_INCOMPLETE;
+}
+
 /** Whether a failed send was refused because its address is not public. */
 export function isAddressRefusal(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === ADDRESS_REFUSED;
@@ -83,10 +89,20 @@ export function createPinnedFetch(options: {
       }, (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
+        let capped = false;
+        let ended = false;
         let settled = false;
         const finish = () => {
           if (settled) return;
           settled = true;
+          if (!ended && !res.complete && !capped) {
+            reject(
+              Object.assign(new Error("The answer ended before its end."), {
+                code: BODY_INCOMPLETE,
+              }),
+            );
+            return;
+          }
           const status = res.statusCode ?? 0;
           const answer = new Headers();
           for (const [name, value] of Object.entries(res.headers)) {
@@ -107,9 +123,15 @@ export function createPinnedFetch(options: {
           chunks.push(chunk.subarray(0, maxBody - size));
           size += chunk.length;
           // Enough: drop the connection instead of reading a stream.
-          if (size >= maxBody) res.destroy();
+          if (size >= maxBody) {
+            capped = true;
+            res.destroy();
+          }
         });
-        res.on("end", finish);
+        res.on("end", () => {
+          ended = true;
+          finish();
+        });
         res.on("close", finish);
         res.on("error", finish);
       });
