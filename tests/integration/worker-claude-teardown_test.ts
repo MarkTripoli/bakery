@@ -71,6 +71,18 @@ async function runTeardownScenario(
           repositoryId,
           planArtifact: crypto.randomUUID(),
         },
+        agentConfig: {
+          harness: "claude_code",
+          billing: {
+            provider: "anthropic",
+            billingAccountId: "claude-teardown-subscription",
+            model: "claude-teardown-fixture",
+            billingRoute: "subscription",
+            maxTokens: 1_000,
+            maxUsdReservation: 0.1,
+            pricingMetadataSnapshot: "claude-teardown-price-v1",
+          },
+        },
       },
     );
     const fake = await fakeClaude(scratch.dir, job.sessionId);
