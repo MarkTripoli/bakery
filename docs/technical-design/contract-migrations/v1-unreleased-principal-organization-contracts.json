@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "42d251b5e79a8dc847b07d7eda548331ac352225"
+    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b6228f266b700ca93746e6a461c32f43d08e53543dfddf2ca312e49485729741",
-  "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1164 provider account routes change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced.",
+  "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+  "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
+      "reason": "Rebound onto main 42d251b5: WorkerAgent now accepts acp:<slug> agent keys and the acp_known and acp_registry sources, so machines with an ACP agent list and update. The earlier approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
+      "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1163 agent source and display name fields change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
@@ -15,18 +35,8 @@
       ],
       "status": "displaced",
       "allowBreaking": true,
-      "targetCompatibilityDigest": "sha256:42b6cc3333753ea67aa712584d00e39adfdabf4ca2049c47837418b85d7578c9",
-      "reason": "Rebound onto main 09b4dd3a: merging main after #1161 changed the generated contract, so the #1164 provider account routes need an approval for the new digest. The earlier approval for abe55cba is displaced."
-    },
-    {
-      "id": "v1-unreleased-principal-organization-contracts",
-      "fromBaseRefs": [
-        "abe55cba06840078048c96f3147a088fa90ba008"
-      ],
-      "status": "displaced",
-      "allowBreaking": true,
-      "targetCompatibilityDigest": "sha256:9a2d9e8f7faf528cd1b6ea1fbce64598bca35725aa666a9823bea1528fd6ce85",
-      "reason": "Rebound onto main abe55cba: WorkerProviderBindingUpdate drops modelProviderAccountId, because a placement's owner now chooses its account on workerProviderBindings.chooseAccount (#1137)."
+      "targetCompatibilityDigest": "sha256:ff37898da6b565f7b9d7c76450e0ac3d01ba17491225142d850d032247de1d40",
+      "reason": "Rebound onto main 09b4dd3a: the agent key becomes open, a built-in name or acp:<slug>, so AgentVersionCreate config.harness changes from an enum to a pattern-checked union that refuses acp: keys until ACP agents can run jobs (#1136 slice c)."
     },
     {
       "id": "v1-unreleased-principal-organization-contracts",

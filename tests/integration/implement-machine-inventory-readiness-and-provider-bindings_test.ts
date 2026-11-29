@@ -1354,3 +1354,98 @@ Deno.test("a machine's components page past the first page", () =>
     } while (cursor !== null);
     assertEquals(seen.sort(), all.rows.map((row) => row.id).sort());
   }));
+
+function geminiComponent() {
+  return {
+    componentKey: "harness.acp:gemini",
+    kind: "harness",
+    actualVersion: "0.59.0",
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt: OBSERVED,
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    agentKey: "acp:gemini",
+    signIn: "unknown",
+    detectionTrigger: "start",
+    source: "acp_known",
+    featureSteering: null,
+    featureToolGateway: null,
+    featureUsage: null,
+  };
+}
+
+Deno.test("an ACP agent on a machine lists with its known name and can be turned off", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-list",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [
+      codexComponent(),
+      geminiComponent(),
+    ]);
+    const list = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/agents`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(list.status, 200, await list.clone().text());
+    const items = (await list.json() as {
+      items: {
+        agentKey: string;
+        displayName: string;
+        source: string;
+        isDefault: boolean;
+      }[];
+    }).items;
+    assertEquals(
+      items.map((item) => [item.agentKey, item.displayName, item.source]),
+      [["codex", "Codex", "builtin"], [
+        "acp:gemini",
+        "Gemini CLI",
+        "acp_known",
+      ]],
+    );
+    await turnAgentOff(fixture, hostId, "acp:gemini");
+    await turnAgentOff(fixture, hostId, "codex");
+    const defaults = await fixture.pgDatabase.query<{ agent_key: string }>(
+      `select agent_key from bakery.worker_agent_settings
+        where worker_host_id = $1 and is_default`,
+      [hostId],
+    );
+    assertEquals(defaults.rows, []);
+  }));
+
+Deno.test("an ACP agent left on does not keep a machine with its built-in agents off claiming", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-all-off",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [
+      codexComponent(),
+      geminiComponent(),
+    ]);
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    await turnAgentOff(fixture, hostId, "codex");
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204, await refused.clone().text());
+  }));

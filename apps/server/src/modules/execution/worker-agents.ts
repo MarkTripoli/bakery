@@ -3,9 +3,12 @@ import { type Context } from "hono";
 import type { AuthVariables } from "../auth/middleware.ts";
 import { parseIdempotencyKey, StandardError } from "@bakery/contracts/http";
 import {
+  acpKnownAgent,
+  agentSourceOf,
   CODING_AGENT_DISPLAY_NAMES,
   CODING_AGENT_FEATURES,
   isCodingAgentKey,
+  isMachineAgentKey,
   readableAgentVersion,
   workerAgentStatus,
 } from "@bakery/contracts/coding-agents";
@@ -69,17 +72,39 @@ const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
    and component.worker_host_id = setting.worker_host_id
    and component.agent_key = setting.agent_key`;
 
+const UNKNOWN_FEATURES = Object.freeze({
+  steering: null,
+  toolGateway: null,
+  usage: null,
+});
+
+function agentIdentity(agentKey: string) {
+  if (isCodingAgentKey(agentKey)) {
+    return {
+      displayName: CODING_AGENT_DISPLAY_NAMES[agentKey],
+      source: "builtin" as const,
+      features: { ...CODING_AGENT_FEATURES[agentKey] },
+    };
+  }
+  const known = acpKnownAgent(agentKey);
+  return {
+    displayName: known?.displayName ?? agentKey,
+    source: isMachineAgentKey(agentKey)
+      ? agentSourceOf(agentKey)
+      : "acp_registry" as const,
+    features: { ...(known?.features ?? UNKNOWN_FEATURES) },
+  };
+}
+
 export function workerAgentProjection(row: WorkerAgentRow) {
   const detected = row.componentId !== null;
   const version = detected ? readableAgentVersion(row.actualVersion) : null;
   const latestVersion = detected ? row.latestVersion : null;
-  const known = isCodingAgentKey(row.agentKey) ? row.agentKey : null;
+  const identity = agentIdentity(row.agentKey);
   return contractSchemas.WorkerAgent.parse({
     agentKey: row.agentKey,
-    displayName: known === null
-      ? row.agentKey
-      : CODING_AGENT_DISPLAY_NAMES[known],
-    source: "builtin",
+    displayName: identity.displayName,
+    source: identity.source,
     version,
     latestVersion,
     support: detected ? row.support : null,
@@ -92,9 +117,7 @@ export function workerAgentProjection(row: WorkerAgentRow) {
       version,
       latestVersion,
     }),
-    features: known === null
-      ? { steering: null, toolGateway: null, usage: null }
-      : { ...CODING_AGENT_FEATURES[known] },
+    features: identity.features,
     enabled: row.enabled,
     position: row.position,
     isDefault: row.isDefault,
