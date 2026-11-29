@@ -1,5 +1,6 @@
 import { assert, assertEquals } from "@std/assert";
 import { createHash } from "node:crypto";
+import { DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
 import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
@@ -203,8 +204,31 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
       } finally {
         facade.close();
       }
-      // The credentials never left the encrypted row.
       assertEquals(fixtureAccountId, active?.accountId);
+      await s3.client.send(
+        new DeleteObjectCommand({ Bucket: s3.bucket, Key: blobKey }),
+      );
+      assertEquals((await run("copy", "r2", `${root}/refused.json`)).code, 1);
+      assertEquals(
+        (await run("copy", "r2", `${root}/same.json`, "--from", "r2")).code,
+        1,
+      );
+      assertEquals(
+        (await run("switch", "filesystem", `${root}/s.json`, "--from", "r2"))
+          .code,
+        1,
+      );
+      const beforeFill = await readSkillStorageSettings(owner);
+      await ok("copy", "r2", `${root}/filled.json`, "--from", "filesystem");
+      await ok("verify", "r2", `${root}/filled.json`);
+      await s3.client.send(
+        new HeadObjectCommand({ Bucket: s3.bucket, Key: blobKey }),
+      );
+      assertEquals(
+        await Deno.readTextFile(`${root}/before.json`),
+        await Deno.readTextFile(`${root}/filled.json`),
+      );
+      assertEquals(await readSkillStorageSettings(owner), beforeFill);
     } finally {
       await closePgDatabase(owner);
     }

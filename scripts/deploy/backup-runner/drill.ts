@@ -546,8 +546,14 @@ function expectedBlobKey(
 const BUNDLE_FIX =
   "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
 
+const COPY_FROM_FILESYSTEM_FIX =
+  "If this installation switched to R2 before its stored files moved, stop writers and, with BAKERY_SKILL_FILE_ROOT set to the old file root, run scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem, then scripts/storage/skill-objects.ts verify r2 copied.json.";
+
 const OBJECT_FIX =
-  "If this installation switched to R2 before its stored files moved, copy them with scripts/storage/skill-objects.ts copy r2, then verify r2; otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.";
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.`;
+
+const REMOTE_BUNDLE_FIX =
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.`;
 
 async function readPluginBundles(
   context: Context,
@@ -635,7 +641,7 @@ async function checkRemoteObjects(
       sha256: row.digest,
       sizeBytes: null,
       named: `The bundle of ${bundleName(row)}`,
-      fix: BUNDLE_FIX,
+      fix: REMOTE_BUNDLE_FIX,
     })),
   ];
   const client = (context.options.openRemoteClient ?? openSkillStorageClient)(

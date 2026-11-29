@@ -463,6 +463,21 @@ the object by its digest (or the plugin and version) and what to do. The drill
 host needs outbound HTTPS to `*.r2.cloudflarestorage.com`; `restore-drill.sh`
 allows only that host besides the reporting API.
 
+When the drill names an object missing from the bucket because the installation
+switched to R2 before its files moved (a switch made by hand, or with the tool
+before #1154), copy them from the old file root into the active bucket. With
+writers stopped, `DATABASE_URL` set to the database owner and
+`BAKERY_SKILL_FILE_ROOT` set to the old root, run:
+
+```sh
+deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem
+deno run -A scripts/storage/skill-objects.ts verify r2 copied.json
+```
+
+`--from` names the source instead of the active backend. The copy uses the
+same drain and owner checks, reads back every object and leaves the backend
+unchanged. Then take a new backup and drill it.
+
 **What it does not cover.** The
 drill cannot say what any unsettled effect did at its provider; that is what the
 cutoff records and what a restore must treat as unknown (slice E).
