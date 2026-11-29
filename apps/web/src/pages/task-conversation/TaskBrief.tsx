@@ -11,6 +11,8 @@ const BRIEF_LIMIT = 20_000;
 type TaskBriefProps = {
   readonly editable: boolean;
   readonly online: boolean;
+  readonly canMoveToMessage: boolean;
+  readonly onMoveToMessage: (text: string) => void;
   readonly onSaved: () => Promise<unknown>;
   readonly task: TaskResponse;
 };
@@ -19,8 +21,15 @@ export function TaskBrief(props: TaskBriefProps) {
   const { editable, task } = props;
   const { translate: t } = useI18n();
   const [editing, setEditing] = useState(false);
-  if (editing && editable) {
-    return <TaskBriefForm {...props} onClose={() => setEditing(false)} />;
+  const runStarted = task.status !== "draft" && task.currentRunId !== null;
+  if (editing && (editable || runStarted)) {
+    return (
+      <TaskBriefForm
+        {...props}
+        locked={runStarted}
+        onClose={() => setEditing(false)}
+      />
+    );
   }
   if (!editable && !task.description) return null;
   return (
@@ -44,7 +53,16 @@ export function TaskBrief(props: TaskBriefProps) {
 }
 
 function TaskBriefForm(
-  { onClose, online, onSaved, task }: TaskBriefProps & {
+  {
+    canMoveToMessage,
+    locked,
+    onClose,
+    onMoveToMessage,
+    online,
+    onSaved,
+    task,
+  }: TaskBriefProps & {
+    readonly locked: boolean;
     readonly onClose: () => void;
   },
 ) {
@@ -59,6 +77,7 @@ function TaskBriefForm(
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
   const [replacing, setReplacing] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     globalThis.document.getElementById(`${id}-title`)?.focus();
@@ -67,6 +86,19 @@ function TaskBriefForm(
   useEffect(() => {
     if (problem !== null) form.current?.scrollIntoView({ block: "end" });
   }, [problem]);
+  useEffect(() => {
+    if (refusals === 0) return;
+    globalThis.document.getElementById(`${id}-title`)?.focus({
+      preventScroll: true,
+    });
+    form.current?.scrollIntoView({ block: "end" });
+    globalThis.document.querySelector(`label[for="${id}-title"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [id, refusals]);
+  useEffect(() => {
+    if (locked) form.current?.scrollIntoView({ block: "start" });
+  }, [locked]);
+  const unsavedBrief = brief.trim() !== "" && brief !== task.description;
   const titleMissing = submitted && title.trim() === "";
   const sameWords = task.title === opened.title &&
     task.description === opened.description;
@@ -74,6 +106,8 @@ function TaskBriefForm(
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
+    if (locked) return;
+    if (title.trim() === "") setRefusals((count) => count + 1);
     if (title.trim() === "" || saving || !online) return;
     if (organizationId === null) return;
     setSaving(true);
@@ -108,6 +142,34 @@ function TaskBriefForm(
       onSubmit={(event) => void save(event)}
     >
       <UI.Stack gap="standard">
+        {locked && (
+          <UI.InlineNotice
+            action={
+              <UI.Inline gap="compact">
+                {unsavedBrief && (
+                  <UI.Button
+                    disabled={!canMoveToMessage}
+                    onClick={() => {
+                      onClose();
+                      onMoveToMessage(brief);
+                    }}
+                    variant="secondary"
+                  >
+                    {t("tasks.conversation.brief.move")}
+                  </UI.Button>
+                )}
+                <UI.Button onClick={onClose} variant="text">
+                  {t("tasks.conversation.brief.discard")}
+                </UI.Button>
+              </UI.Inline>
+            }
+            actionLayout="below"
+            role="alert"
+            tone="warning"
+          >
+            {t("tasks.conversation.brief.runStarted")}
+          </UI.InlineNotice>
+        )}
         <UI.Field
           error={titleMissing
             ? t("tasks.conversation.brief.titleRequired")
@@ -122,6 +184,7 @@ function TaskBriefForm(
             invalid={titleMissing || undefined}
             name="title"
             onChange={(value) => setTitle(value.slice(0, TITLE_LIMIT))}
+            readOnly={locked}
             type="text"
             value={title}
           />
@@ -136,11 +199,12 @@ function TaskBriefForm(
             id={`${id}-brief`}
             maxLength={BRIEF_LIMIT}
             onChange={(event) => setBrief(event.target.value)}
+            readOnly={locked}
             rows={4}
             value={brief}
           />
         </UI.Field>
-        {problem !== null && (
+        {!locked && problem !== null && (
           <UI.InlineNotice tone={problem === "changed" ? "warning" : "error"}>
             {t(
               problem === "changed"
@@ -149,14 +213,16 @@ function TaskBriefForm(
             )}
           </UI.InlineNotice>
         )}
-        <UI.Inline gap="compact">
-          <UI.Button disabled={!online} loading={saving} type="submit">
-            {t("tasks.conversation.brief.save")}
-          </UI.Button>
-          <UI.Button disabled={saving} onClick={onClose} variant="secondary">
-            {t("core.actions.cancel")}
-          </UI.Button>
-        </UI.Inline>
+        {!locked && (
+          <UI.Inline gap="compact">
+            <UI.Button disabled={!online} loading={saving} type="submit">
+              {t("tasks.conversation.brief.save")}
+            </UI.Button>
+            <UI.Button disabled={saving} onClick={onClose} variant="secondary">
+              {t("core.actions.cancel")}
+            </UI.Button>
+          </UI.Inline>
+        )}
       </UI.Stack>
     </form>
   );

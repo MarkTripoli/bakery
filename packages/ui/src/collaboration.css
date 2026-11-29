@@ -362,9 +362,12 @@
   padding-inline: var(--space-5);
 }
 .ui-task-inbox--sheet .ui-task-inbox__filters > .ui-popover {
-  flex: 0 1 auto;
+  flex: 1 1 0;
 }
-.ui-task-inbox--sheet .ui-task-inbox__filters:has(> .ui-inline) > .ui-popover {
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-popover > .ui-popover__trigger {
+  inline-size: 100%;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters:has(> .ui-inline > .ui-icon-button) > .ui-popover {
   flex: 0 0 auto;
   max-inline-size: 55%;
 }

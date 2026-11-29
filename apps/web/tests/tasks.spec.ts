@@ -1467,6 +1467,11 @@ test("a long repository name stays on one line inside the filter bar", async ({ 
     const box = (await button.boundingBox())!;
     expect(box.height).toBeLessThan(60);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const search = (await page.getByRole("button", {
+      name: "Search",
+      exact: true,
+    }).boundingBox())!;
+    expect(search.x - (box.x + box.width)).toBeLessThanOrEqual(16);
     expect(
       await page.evaluate(() =>
         document.documentElement.scrollWidth <= globalThis.innerWidth

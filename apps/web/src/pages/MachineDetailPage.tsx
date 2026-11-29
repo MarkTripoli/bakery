@@ -572,6 +572,7 @@ export function MachineDetailPage(
           : missing
           ? (
             <UI.ErrorState
+              headingLevel={1}
               title={message(translate, "machines.missing.title")}
               description={message(translate, "machines.missing.description")}
               action={

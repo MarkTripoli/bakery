@@ -43,7 +43,7 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
 import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
-import { Composer } from "./Composer.tsx";
+import { Composer, MESSAGE_FIELD_ID } from "./Composer.tsx";
 import { PeopleAddedDialog } from "../../mentions/PeopleAddedDialog.tsx";
 import {
   browserDraftStore,
@@ -79,7 +79,7 @@ import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
 
 import { TASK_READS, useQuestionAnswers } from "./useQuestionAnswers.ts";
-import { StageStrip } from "./StageStrip.tsx";
+import { planningOnlyHintKey, StageStrip } from "./StageStrip.tsx";
 import { TurnStatus } from "./TurnStatus.tsx";
 
 const POLL_MS = 3_000;
@@ -212,6 +212,17 @@ export function TaskConversation(
   const [sendPhase, setSendPhase] = useState<
     "idle" | "sending" | "unknown" | "forbidden" | "error"
   >(draft.sendId === null ? "idle" : "unknown");
+  const moveToMessage = (text: string) => {
+    setDraft({
+      ...draft,
+      body: draft.body.trim() === "" ? text : `${draft.body}\n\n${text}`,
+      intent: "ask",
+    });
+    if (sendPhase === "error" || sendPhase === "forbidden") {
+      setSendPhase("idle");
+    }
+    globalThis.document.getElementById(MESSAGE_FIELD_ID)?.focus();
+  };
   const mentionField = useMentionField({
     source: { kind: "conversation", id: conversationId },
     value: draft.body,
@@ -783,7 +794,10 @@ export function TaskConversation(
                 {t("tasks.conversation.stage.planningOnly")}
               </UI.Switch>
               <UI.Text id="stage-planning-only-hint-phone" variant="hint">
-                {t("tasks.conversation.stage.planningOnlyHint")}
+                {t(planningOnlyHintKey(
+                  planningPending ?? task.planningOnly ?? false,
+                  runActive || runBlocked,
+                ))}
               </UI.Text>
             </UI.Stack>
           </UI.PaneSection>
@@ -837,6 +851,7 @@ export function TaskConversation(
               planningOnly={planningPending ?? task.planningOnly ?? false}
               planningOnlyDisabled={planningPending !== null || !online}
               planningOnlyFailed={planningFailed}
+              runCurrent={runActive || runBlocked}
               onPlanningOnly={(value) => void setPlanningOnly(value)}
             />
             {banner}
@@ -957,6 +972,8 @@ export function TaskConversation(
           key={task.id}
           editable={canWrite && task.status === "draft"}
           online={online}
+          canMoveToMessage={sendPhase !== "sending" && sendPhase !== "unknown"}
+          onMoveToMessage={moveToMessage}
           onSaved={refresh}
           task={task}
         />

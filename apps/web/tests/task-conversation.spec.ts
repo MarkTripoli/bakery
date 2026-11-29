@@ -883,6 +883,76 @@ test("a draft with no brief offers to write one", async ({ page }) => {
   await expect(brief(page).getByLabel("Brief")).toHaveValue("");
 });
 
+async function startRunElsewhere(page: Page, state: World) {
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  state.task = { ...state.task, status: "active", currentRunId: runId };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+}
+
+test("a run starting while editing keeps the typed brief and can move it to the message box", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  const message = page.getByRole("textbox", { name: "Message this task" });
+  await message.fill("Already here.");
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Retry twice.");
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toContainText(
+    "A run started, so the title and brief can't change now. This run uses the saved brief.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("Retry twice.");
+  await expect(brief(page).getByLabel("Brief")).not.toBeEditable();
+  await expect(brief(page).getByLabel("Title")).not.toBeEditable();
+  await expect(saveBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-run-started");
+  await brief(page).getByRole("button", { name: "Move to message box" })
+    .click();
+  await expect(message).toHaveValue("Already here.\n\nRetry twice.");
+  await expect(message).toBeFocused();
+  await expect(page.getByLabel("Ask agent", { exact: true })).toBeChecked();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+  expect(state.sent).toHaveLength(0);
+});
+
+test("a run starting under an untouched brief offers only Discard", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toBeVisible();
+  await expect(
+    brief(page).getByRole("button", { name: "Move to message box" }),
+  ).toHaveCount(0);
+  await brief(page).getByRole("button", { name: "Discard" }).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("");
+  await brief(page).getByLabel("Brief").focus();
+  await saveBrief(page).click();
+  await expect(brief(page).getByLabel("Title")).toBeFocused();
+  await expect(brief(page).getByText("Enter a title.")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-title-required");
+});
+
 test("editing goes once a run starts, and for a reader", async ({ page }) => {
   await open(
     page,
@@ -3028,9 +3098,41 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
     await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
   }
   await expect(
-    page.getByText("Stop after the plan. No run starts from this task."),
+    page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
 });
+
+test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
+  await open(page, world({ task: { ...baseTask, planningOnly: true } }));
+  await showPlan(page);
+  await expect(
+    page.getByRole("switch", { name: "Planning only" }),
+  ).toHaveAccessibleDescription(
+    "This task stops after the plan. No run starts from it.",
+  );
+});
+
+for (
+  const [planningOnly, hint] of [
+    [false, "Turn on so no new run starts after the current one."],
+    [true, "The current run finishes. No new run starts after it."],
+  ] as const
+) {
+  test(`with a run current and Planning only ${planningOnly ? "on" : "off"} the hint speaks of that run`, async ({ page }) => {
+    await openRun(page, "running", {
+      task: {
+        ...baseTask,
+        status: "active",
+        currentRunId: runId,
+        planningOnly,
+      },
+    });
+    await showPlan(page);
+    await expect(
+      page.getByRole("switch", { name: "Planning only" }),
+    ).toHaveAccessibleDescription(hint);
+  });
+}
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
@@ -3043,7 +3145,7 @@ test("the Planning only switch never points at a description that is not there",
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
-    "Stop after the plan. No run starts from this task.",
+    "Turn on to stop after the plan, so no run starts.",
   );
 });
 

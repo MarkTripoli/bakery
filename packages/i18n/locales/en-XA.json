@@ -1671,7 +1671,6 @@
   "tasks.conversation.stage.current": "⟦Çûŕŕëñŧ šŧàĝë ŧë⟧",
   "tasks.conversation.stage.automatic": "⟦Àûŧôɱàŧïç ŧ⟧",
   "tasks.conversation.stage.planningOnly": "⟦Þļàññïñĝ ôñļÿ ŧë⟧",
-  "tasks.conversation.stage.planningOnlyHint": "⟦Šŧôþ àƒŧëŕ ŧĥë þļàñ. Ñô ŕûñ šŧàŕŧš ƒŕôɱ ŧĥïš ŧàšķ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "tasks.conversation.stage.planningOnlyFailed": "⟦Ŧĥë þļàññïñĝ-ôñļÿ šëŧŧïñĝ ŵàš ñôŧ šàṽëð. Ŧĥë ŧàšķ çĥàñĝëð; ŧĥë çûŕŕëñŧ ṽàļûë ïš šĥôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "tasks.conversation.plan.heading": "⟦Þļàñ⟧",
   "tasks.conversation.plan.revision": "⟦Þļàñ, ṽëŕšïôñ {revision} ŧëšŧ ç⟧",
@@ -8050,5 +8049,12 @@
   "library.import.checkFirst": "⟦Ÿôû çàñ ïɱþôŕŧ ŧĥïš. Çĥëçķ ŧĥëšë ƒïŕšŧ. ŧëšŧ çôþÿ ŧ⟧",
   "library.import.checkFirstSteps": "⟦Ÿôû çàñ ïɱþôŕŧ ŧĥïš: {count, plural, one {# step} other {# steps}}. Çĥëçķ ŧĥëšë ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.import.warningStep": "⟦Šŧëþ {number}: {sentence} ŧëšŧ ç⟧",
-  "library.agent.unnamed": "⟦Ûññàɱëð àĝëñŧ ŧë⟧"
+  "library.agent.unnamed": "⟦Ûññàɱëð àĝëñŧ ŧë⟧",
+  "tasks.conversation.brief.runStarted": "⟦À ŕûñ šŧàŕŧëð, šô ŧĥë ŧïŧļë àñð ƀŕïëƒ çàñ'ŧ çĥàñĝë ñôŵ. Ŧĥïš ŕûñ ûšëš ŧĥë šàṽëð ƀŕïëƒ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.conversation.brief.move": "⟦Ṁôṽë ŧô ɱëššàĝë ƀôẋ ŧëšŧ⟧",
+  "tasks.conversation.brief.discard": "⟦Ðïšçàŕð…⟧",
+  "tasks.conversation.stage.planningOnlyHint.off": "⟦Ŧûŕñ ôñ ŧô šŧôþ àƒŧëŕ ŧĥë þļàñ, šô ñô ŕûñ šŧàŕŧš. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.conversation.stage.planningOnlyHint.offRunning": "⟦Ŧûŕñ ôñ šô ñô ñëŵ ŕûñ šŧàŕŧš àƒŧëŕ ŧĥë çûŕŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.conversation.stage.planningOnlyHint.on": "⟦Ŧĥïš ŧàšķ šŧôþš àƒŧëŕ ŧĥë þļàñ. Ñô ŕûñ šŧàŕŧš ƒŕôɱ ïŧ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.conversation.stage.planningOnlyHint.onRunning": "⟦Ŧĥë çûŕŕëñŧ ŕûñ ƒïñïšĥëš. Ñô ñëŵ ŕûñ šŧàŕŧš àƒŧëŕ ïŧ. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }
