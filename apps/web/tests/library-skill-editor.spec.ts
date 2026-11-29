@@ -249,6 +249,36 @@ for (
       await expect(page.getByText("No problems found.")).toBeVisible();
     });
 
+    test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
+      const { calls } = await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
+      await page.getByRole("button", { name: "Publish" }).click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Publish version 3?",
+      );
+      expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+      await still(page, "skill-editor-licence-publish");
+    });
+
+    test("typing the licence then pressing Check once shows the result", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await expect(page.getByText("No problems found.")).toBeVisible();
+    });
+
+    test("typing the licence then pressing Discard changes once asks", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
+      await page.getByRole("button", { name: "Discard changes" }).click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Discard this draft?",
+      );
+    });
+
     test("a file that is not text is replaced with a chosen one", async ({ page }) => {
       const { calls } = await skillEditorFixture(page);
       await page.goto(EDITOR);

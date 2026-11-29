@@ -133,6 +133,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     }
     | null
   >(null);
+  const pendingSave = useRef<Promise<unknown> | null>(null);
   const queryClient = useQueryClient();
   useEffect(() => {
     const held = editorView.current;
@@ -248,6 +249,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const run = async (task: () => Promise<unknown>) => {
     setWorking(true);
     try {
+      await pendingSave.current;
       await task();
     } finally {
       setWorking(false);
@@ -563,7 +565,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           onChange={(value) => setLicense(value.slice(0, 200))}
           onBlur={() => {
             if (license === null || license === (draft.license ?? "")) return;
-            void run(() => state.changeSettings({ license }));
+            const saving = state.changeSettings({ license });
+            pendingSave.current = saving;
+            void saving.finally(() => {
+              if (pendingSave.current === saving) pendingSave.current = null;
+            });
           }}
         />
       </UI.Field>
