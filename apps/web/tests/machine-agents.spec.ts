@@ -780,12 +780,6 @@ test.describe("the Coding agents rows", () => {
       }),
     );
     await expect(page.getByTestId("machine-problem-banner")).toHaveCount(0);
-    await expect(page.getByTestId("machine-checks")).toContainText(
-      "Install Claude Code, Codex or Pi on this machine.",
-    );
-    await expect(page.getByTestId("machine-checks")).not.toContainText(
-      "Sign in again",
-    );
     const section = page.getByTestId("machine-agents");
     await expect(section).toContainText("No coding agents found");
     await expect(section).not.toContainText("Checking its version");
@@ -794,6 +788,12 @@ test.describe("the Coding agents rows", () => {
       .toBeVisible();
     await expect(banner(page)).toHaveCount(0);
     await shot(page, "machine-agents-none-found");
+    await page.getByRole("tab", { name: "Checks and software" }).click();
+    const checks = page.getByTestId("machine-checks");
+    await expect(checks).toContainText(
+      "Install Claude Code, Codex or Pi on this machine.",
+    );
+    await expect(checks).not.toContainText("Sign in again");
   });
 
   test(
