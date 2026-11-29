@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -1292,7 +1293,7 @@ test.describe("an account that belongs to another person", () => {
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
     await expect(dialog(page)).toContainText(
-      "This account belongs to another person. Pick one of your own accounts.",
+      "This account belongs to another person. Sign in with an account of your own.",
     );
     await expect(dialog(page)).not.toContainText(
       "Sign-in did not work. Try again.",
@@ -1310,13 +1311,34 @@ test.describe("an account that belongs to another person", () => {
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
     await expect(dialog(page)).toContainText(
-      "This account belongs to another person. Pick one of your own accounts.",
+      "This account belongs to another person. Sign in with an account of your own.",
     );
     await expect(dialog(page)).not.toContainText(
       "Sign-in did not work. Try again.",
     );
     await expect(dialog(page).getByRole("button", { name: "Try again" }))
       .toBeVisible();
+    await still(page, "signin-refused");
+  });
+
+  test("a check the machine finished with another person's account names it under the row", async ({ page }) => {
+    const w = world({
+      bindings: [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })],
+      script: script({
+        reads: ["failed"],
+        failedResult: { reason: "account_not_yours" },
+      }),
+    });
+    await open(page, w);
+    await row(page, "claude").getByRole("button", { name: "Check" }).click();
+    await expect(row(page, "claude")).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(row(page, "claude")).not.toContainText(
+      "Bakery could not check this. Try again in a moment.",
+    );
+    await expect(dialog(page)).toHaveCount(0);
+    await still(page, "check-refused");
   });
 
   test("a check names the refusal under the row", async ({ page }) => {
@@ -1327,7 +1349,7 @@ test.describe("an account that belongs to another person", () => {
     await refuseAsNotYours(page);
     await row(page, "claude").getByRole("button", { name: "Check" }).click();
     await expect(row(page, "claude")).toContainText(
-      "This account belongs to another person. Pick one of your own accounts.",
+      "This account belongs to another person. Sign in with an account of your own.",
     );
     await expect(row(page, "claude")).not.toContainText(
       "Bakery could not check this. Try again in a moment.",

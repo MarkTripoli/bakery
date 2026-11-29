@@ -315,7 +315,10 @@ export function useAgentSignIn(options: {
         );
       } else if (attemptEnded(state)) {
         settled.current = `${attemptId}:${state}`;
-        setCheckFailed((previous) => new Set(previous).add(agent));
+        const mark = completionRefusedNotYours
+          ? setCheckRefusedNotYours
+          : setCheckFailed;
+        mark((previous) => new Set(previous).add(agent));
         setSession(null);
         refocus(agent);
       }
@@ -324,7 +327,15 @@ export function useAgentSignIn(options: {
       setSession(null);
       refocus(agent);
     }
-  }, [agent, attemptId, mode, onChanged, refocus, state]);
+  }, [
+    agent,
+    attemptId,
+    completionRefusedNotYours,
+    mode,
+    onChanged,
+    refocus,
+    state,
+  ]);
   // A challenge the page cannot show safely ends this attempt: it is cancelled and the dialog says it did not start.
   const unusable = Boolean(
     session && !session.failedToStart && session.attemptId && facts &&

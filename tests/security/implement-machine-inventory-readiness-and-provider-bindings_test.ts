@@ -594,16 +594,17 @@ async function readAttempt(
   hostId: string,
   bindingId: string,
   authAttemptId: string,
-  scope: WorkerScope,
+  scope?: WorkerScope,
 ) {
   return await fixture.app.fetch(
     new Request(
       `${authTestOrigin}/v1/workers/${hostId}/provider-bindings/${bindingId}/auth-attempts/${authAttemptId}`,
       {
         headers: {
-          cookie: scope.adminCookie,
+          cookie: scope?.adminCookie ?? fixture.adminCookie,
           origin: fixture.config.publicBaseUrl,
-          "Bakery-Organization-Id": scope.organizationId,
+          "Bakery-Organization-Id": scope?.organizationId ??
+            fixture.organizationId,
         },
       },
     ),
@@ -745,6 +746,69 @@ Deno.test("a second sign-in waits for the open one and an expired one makes room
     );
     assertEquals(states.rows.map((row) => row.state), ["expired", "pending"]);
   }));
+
+Deno.test("my sign-in ends another person's open one on a placement with no owner, and theirs stays hidden", () =>
+  withWorkerFixture((fixture) =>
+    withSecondAdmin(fixture, async (other) => {
+      const mine = await signInReadyWorker(fixture, "issue1137-sec-supersede");
+      const theirs = await createAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        other,
+      );
+
+      const started = await requestAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+      );
+      assertEquals(started.status, 201, await started.clone().text());
+      const myAttempt = await started.json() as { authAttemptId: string };
+      assert(myAttempt.authAttemptId !== theirs.authAttemptId);
+
+      const rows = await fixture.pgDatabase.query<{
+        state: string;
+        result: { reason?: string } | null;
+        protectedState: string | null;
+      }>(
+        `select state, result, protected_state as "protectedState"
+           from bakery.worker_provider_auth_attempts where id = $1`,
+        [theirs.authAttemptId],
+      );
+      assertEquals(rows.rows[0]?.state, "canceled");
+      assertEquals(rows.rows[0]?.result, {
+        reason: "superseded_by_account_owner",
+      });
+      assertEquals(rows.rows[0]?.protectedState, null);
+
+      const audit = await fixture.pgDatabase.query<{ principalId: string }>(
+        `select principal_id as "principalId" from bakery.audit_events
+          where resource_id = $1 and operation = 'workerProviderAuth.create'
+            and details ->> 'reason' = 'superseded_by_account_owner'`,
+        [theirs.authAttemptId],
+      );
+      assertEquals(audit.rows.length, 1);
+      assert(audit.rows[0]?.principalId !== other.principalId);
+
+      const peek = await readAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        theirs.authAttemptId,
+      );
+      assertEquals(peek.status, 404, await peek.clone().text());
+      await peek.body?.cancel();
+
+      const repeat = await requestAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+      );
+      assertEquals(repeat.status, 409, await repeat.clone().text());
+      assertEquals(await problemCode(repeat), "STATE_CONFLICT");
+    })
+  ));
 
 // Re-pair rotation (credential_hash/credential_generation UPDATE grant, 0124)
 // must refuse hosts that are not revoked and stale credential generations.

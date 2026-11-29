@@ -121,6 +121,59 @@ async function refuseCompletionForAnotherOwner(
   };
 }
 
+export const SUPERSEDED_BY_ACCOUNT_OWNER = "superseded_by_account_owner";
+
+async function supersedeAnotherPersonsAttempt(
+  transaction: PgTransactionClient,
+  {
+    organizationId,
+    principalId,
+    workerHostId,
+    bindingId,
+    attemptId,
+    metadata,
+  }: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    bindingId: string;
+    attemptId: string;
+    metadata: RequestMetadata;
+  },
+): Promise<void> {
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'canceled', result = $2::jsonb, protected_state = null,
+         completed_at = clock_timestamp(), updated_at = current_timestamp,
+         version = version + 1
+     where id = $1`,
+    [attemptId, JSON.stringify({ reason: SUPERSEDED_BY_ACCOUNT_OWNER })],
+  );
+  await appendDomainEvent(transaction, {
+    organizationId,
+    eventType: "worker.provider_binding_changed",
+    aggregateId: bindingId,
+    aggregateVersion: await bindingEventVersion(
+      transaction,
+      organizationId,
+      bindingId,
+    ),
+    workerHostId,
+    payload: { resourceId: attemptId, resourceVersion: 1 },
+    traceId: metadata.traceId,
+  });
+  await appendAudit(transaction, {
+    organizationId,
+    principalId,
+    operation: "workerProviderAuth.create",
+    resourceType: "worker_provider_auth_attempt",
+    resourceId: attemptId,
+    requestId: metadata.requestId,
+    traceId: metadata.traceId,
+    details: { reason: SUPERSEDED_BY_ACCOUNT_OWNER },
+  });
+}
+
 function refuseAccountNotYours(): never {
   throw new StandardError({
     code: "AUTH_FORBIDDEN",
@@ -1922,14 +1975,29 @@ export function createMachineReadinessWorkflows(
            and expires_at <= $2`,
         [bindingId, now.toISOString()],
       );
-      const open = await transaction.query<{ id: string }>(
-        `select id from bakery.worker_provider_auth_attempts
+      const open = await transaction.query<{
+        id: string;
+        requesting_principal_id: string;
+      }>(
+        `select id, requesting_principal_id
+         from bakery.worker_provider_auth_attempts
          where worker_provider_binding_id = $1
-           and state in ('pending', 'challenge_issued')`,
+           and state in ('pending', 'challenge_issued')
+         for update`,
         [bindingId],
       );
-      if (open.rows.length > 0) {
-        throw new StandardError({ code: "STATE_CONFLICT" });
+      for (const other of open.rows) {
+        if (other.requesting_principal_id === principalId) {
+          throw new StandardError({ code: "STATE_CONFLICT" });
+        }
+        await supersedeAnotherPersonsAttempt(transaction, {
+          organizationId,
+          principalId,
+          workerHostId,
+          bindingId,
+          attemptId: other.id,
+          metadata,
+        });
       }
       const support = await transaction.query<{ maintenance_support: unknown }>(
         `select maintenance_support from bakery.worker_components
