@@ -2521,20 +2521,20 @@ export function createMachineReadinessWorkflows(
            where organization_id = $1 and id = $2`,
           [organizationId, bindingId, nextProblem, now.toISOString()],
         );
-      }
-      await appendDomainEvent(transaction, {
-        organizationId,
-        eventType: "worker.provider_binding_changed",
-        aggregateId: bindingId,
-        aggregateVersion: await bindingEventVersion(
-          transaction,
+        await appendDomainEvent(transaction, {
           organizationId,
-          bindingId,
-        ),
-        workerHostId,
-        payload: { resourceId: bindingId, resourceVersion: 1 },
-        traceId: metadata.traceId,
-      });
+          eventType: "worker.provider_binding_changed",
+          aggregateId: bindingId,
+          aggregateVersion: await bindingEventVersion(
+            transaction,
+            organizationId,
+            bindingId,
+          ),
+          workerHostId,
+          payload: { resourceId: bindingId, resourceVersion: 1 },
+          traceId: metadata.traceId,
+        });
+      }
       await appendAudit(transaction, {
         organizationId,
         principalId,

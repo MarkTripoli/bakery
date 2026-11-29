@@ -2216,3 +2216,41 @@ Deno.test("a sign-in request the person cancels does not count as asked", () =>
       assertEquals(await act("checks"), "signed_out_on_request");
     })
   ));
+
+Deno.test("a check with no sign-in report from the machine changes nothing and announces nothing", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1164-check-without-report",
+        developer,
+      );
+      await fixture.pgDatabase.query(
+        `delete from bakery.worker_components where worker_host_id = $1`,
+        [placement.hostId],
+      );
+      const changes = async () =>
+        (await fixture.pgDatabase.query<{ rows: number }>(
+          `select count(*)::int as rows from bakery.domain_events
+           where aggregate_id::text = $1
+             and event_type = 'worker.provider_binding_changed'`,
+          [placement.binding.id],
+        )).rows[0]?.rows;
+      const before = await changes();
+      const stateBefore = await placementState(fixture, placement.binding.id);
+      const check = await placementRequest(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        "checks",
+        developer,
+      );
+      assertEquals(check.status, 200, await check.clone().text());
+      await check.body?.cancel();
+      assertEquals(await changes(), before);
+      assertEquals(
+        await placementState(fixture, placement.binding.id),
+        stateBefore,
+      );
+    })
+  ));

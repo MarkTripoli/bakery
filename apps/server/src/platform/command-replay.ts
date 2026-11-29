@@ -220,12 +220,6 @@ export async function storeScopedCommandReplay(options: {
   }
 }
 
-/**
- * One injected command runner owns the transaction-scoped advisory lock, the
- * fingerprint comparison, and the stored-response lifecycle. It reuses the
- * authority transaction so replay, mutation, audit, event, outbox, and the
- * completed idempotency row commit together.
- */
 export async function runWithCommandReplay(
   request: Omit<CommandRunnerRequest, "action">,
 ): Promise<EncodedSuccessResponse> {
