@@ -8014,5 +8014,7 @@
   "tasks.run.step.pass": "⟪{step}, pass {pass, number}⟫",
   "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
   "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
-  "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫"
+  "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
+  "settings.roles.verb.manageOwn": "⟪Add, sign in and remove your own {things}⟫",
+  "settings.roles.thing.providerAccount": "⟪coding agent accounts⟫"
 }
