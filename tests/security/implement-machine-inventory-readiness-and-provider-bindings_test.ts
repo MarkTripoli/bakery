@@ -1286,12 +1286,13 @@ async function placementRequest(
   verb: "checks" | "sign-outs" | "account-choices",
   scope?: WorkerScope,
   body: Record<string, unknown> = {},
+  idempotencyKey: string | null = crypto.randomUUID(),
 ) {
   return await adminRequest(
     fixture,
     `/v1/workers/${hostId}/provider-bindings/${bindingId}/${verb}`,
     body,
-    { method: "POST", idempotencyKey: crypto.randomUUID(), scope },
+    { method: "POST", idempotencyKey: idempotencyKey ?? undefined, scope },
   );
 }
 
@@ -1777,3 +1778,189 @@ Deno.test("a revoked or archived machine refuses a check, a sign-out and an acco
       assertEquals(await placementState(fixture, mine.binding.id), before);
     })
   ));
+
+Deno.test("a second sign-out still ends a sign-in started after the first", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const mine = await signedInPlacement(
+        fixture,
+        "issue1137-signout-twice",
+        developer,
+      );
+      const first = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "sign-outs",
+        developer,
+      );
+      assertEquals(first.status, 200, await first.clone().text());
+      await first.body?.cancel();
+      const pending = await createAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        developer,
+      );
+      const second = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "sign-outs",
+      );
+      assertEquals(second.status, 200, await second.clone().text());
+      await second.body?.cancel();
+      const attempt = await fixture.pgDatabase.query<{ state: string }>(
+        "select state from bakery.worker_provider_auth_attempts where id = $1",
+        [pending.authAttemptId],
+      );
+      assertEquals(attempt.rows[0]?.state, "canceled");
+      const late = await completeSignIn(
+        fixture,
+        mine.worker,
+        pending.authAttemptId,
+        {
+          billingIdentity: "acct_issue1137-signout-twice",
+          displayIdentity: "late",
+        },
+      );
+      assert(late.status !== 200, await late.clone().text());
+      await late.body?.cancel();
+      assertEquals(
+        (await placementState(fixture, mine.binding.id))?.safeProblem,
+        "signed_out_on_request",
+      );
+    })
+  ));
+
+Deno.test("choosing an account ends open sign-ins and drops the old account's sign-in state", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const first = await signedInPlacement(fixture, "issue1137-choose-first");
+      const second = await signedInPlacement(
+        fixture,
+        "issue1137-choose-second",
+      );
+      const unowned = await signInReadyWorker(
+        fixture,
+        "issue1137-choose-unowned",
+      );
+      const theirs = await createAttempt(
+        fixture,
+        unowned.hostId,
+        unowned.binding.id,
+        developer,
+      );
+      const chosen = await placementRequest(
+        fixture,
+        unowned.hostId,
+        unowned.binding.id,
+        "account-choices",
+        undefined,
+        { modelProviderAccountId: first.accountId },
+      );
+      assertEquals(chosen.status, 200, await chosen.clone().text());
+      await chosen.body?.cancel();
+      const superseded = await fixture.pgDatabase.query<{ state: string }>(
+        "select state from bakery.worker_provider_auth_attempts where id = $1",
+        [theirs.authAttemptId],
+      );
+      assertEquals(superseded.rows[0]?.state, "canceled");
+      const late = await completeSignIn(
+        fixture,
+        unowned.worker,
+        theirs.authAttemptId,
+        { billingIdentity: "acct_issue1137_dev", displayIdentity: "dev" },
+      );
+      assert(late.status !== 200, await late.clone().text());
+      await late.body?.cancel();
+      assertEquals(
+        await bindingAccount(fixture, unowned.binding.id),
+        first.accountId,
+      );
+
+      const signOut = await placementRequest(
+        fixture,
+        first.hostId,
+        first.binding.id,
+        "sign-outs",
+      );
+      assertEquals(signOut.status, 200, await signOut.clone().text());
+      await signOut.body?.cancel();
+      const before = await placementState(fixture, first.binding.id);
+      const switched = await placementRequest(
+        fixture,
+        first.hostId,
+        first.binding.id,
+        "account-choices",
+        undefined,
+        { modelProviderAccountId: second.accountId },
+      );
+      assertEquals(switched.status, 200, await switched.clone().text());
+      await switched.body?.cancel();
+      const after = await placementState(fixture, first.binding.id);
+      assertEquals(after?.accountId, second.accountId);
+      assertEquals(after?.safeProblem, null);
+      assertEquals(after?.lastCheckedAt, null);
+      assertEquals(after?.authGeneration, before?.authGeneration);
+    })
+  ));
+
+Deno.test("placement actions need an Idempotency-Key and replay it instead of acting twice", () =>
+  withWorkerFixture(async (fixture) => {
+    const first = await signedInPlacement(fixture, "issue1137-idem-first");
+    const second = await signedInPlacement(fixture, "issue1137-idem-second");
+    const keyless = await placementRequest(
+      fixture,
+      first.hostId,
+      first.binding.id,
+      "sign-outs",
+      undefined,
+      {},
+      null,
+    );
+    assertEquals(keyless.status, 428, await keyless.clone().text());
+    assertEquals(await problemCode(keyless), "PRECONDITION_REQUIRED");
+
+    const key = crypto.randomUUID();
+    const choose = (accountId: string) =>
+      placementRequest(
+        fixture,
+        first.hostId,
+        first.binding.id,
+        "account-choices",
+        undefined,
+        { modelProviderAccountId: accountId },
+        key,
+      );
+    const applied = await choose(second.accountId);
+    assertEquals(applied.status, 200, await applied.clone().text());
+    assertEquals(applied.headers.get("Idempotent-Replayed"), null);
+    await applied.body?.cancel();
+
+    const mismatch = await choose(first.accountId);
+    assertEquals(await problemCode(mismatch), "IDEMPOTENCY_PAYLOAD_MISMATCH");
+    assertEquals(
+      await bindingAccount(fixture, first.binding.id),
+      second.accountId,
+    );
+
+    const back = await placementRequest(
+      fixture,
+      first.hostId,
+      first.binding.id,
+      "account-choices",
+      undefined,
+      { modelProviderAccountId: first.accountId },
+    );
+    assertEquals(back.status, 200, await back.clone().text());
+    await back.body?.cancel();
+    const replayed = await choose(second.accountId);
+    assertEquals(replayed.status, 200, await replayed.clone().text());
+    assertEquals(replayed.headers.get("Idempotent-Replayed"), "true");
+    await replayed.body?.cancel();
+    assertEquals(
+      await bindingAccount(fixture, first.binding.id),
+      first.accountId,
+    );
+  }));

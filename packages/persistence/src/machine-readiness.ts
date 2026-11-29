@@ -217,6 +217,20 @@ async function lockOwnPlacement(
   return binding;
 }
 
+async function cancelOpenAttempts(
+  transaction: PgTransactionClient,
+  bindingId: string,
+): Promise<void> {
+  await transaction.query(
+    `update bakery.worker_provider_auth_attempts
+     set state = 'canceled', updated_at = current_timestamp,
+         version = version + 1
+     where worker_provider_binding_id = $1
+       and state in ('pending', 'challenge_issued')`,
+    [bindingId],
+  );
+}
+
 async function refuseRetiredMachine(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -2371,17 +2385,10 @@ export function createMachineReadinessWorkflows(
       const ownAccount = binding.account_owner_principal_id === principalId;
       if (!ownAccount && !mayManageMachines) refuseAccountNotYours();
       await refuseRetiredMachine(transaction, organizationId, workerHostId);
+      await cancelOpenAttempts(transaction, bindingId);
       if (binding.safe_problem === PLACEMENT_SIGNED_OUT_ON_REQUEST) {
         return { response: { bindingId }, replayed: false };
       }
-      await transaction.query(
-        `update bakery.worker_provider_auth_attempts
-         set state = 'canceled', updated_at = current_timestamp,
-             version = version + 1
-         where worker_provider_binding_id = $1
-           and state in ('pending', 'challenge_issued')`,
-        [bindingId],
-      );
       await transaction.query(
         `update bakery.worker_provider_bindings
          set safe_problem = $3, last_checked_at = $4,
@@ -2463,10 +2470,33 @@ export function createMachineReadinessWorkflows(
       if (binding.model_provider_account_id === modelProviderAccountId) {
         return { response: { bindingId }, replayed: false };
       }
+      const open = await transaction.query<{
+        id: string;
+        requesting_principal_id: string;
+      }>(
+        `select id, requesting_principal_id
+         from bakery.worker_provider_auth_attempts
+         where worker_provider_binding_id = $1
+           and state in ('pending', 'challenge_issued')
+         for update`,
+        [bindingId],
+      );
+      for (const other of open.rows) {
+        if (other.requesting_principal_id === principalId) continue;
+        await supersedeAnotherPersonsAttempt(transaction, {
+          organizationId,
+          principalId,
+          workerHostId,
+          bindingId,
+          attemptId: other.id,
+          metadata,
+        });
+      }
+      await cancelOpenAttempts(transaction, bindingId);
       await transaction.query(
         `update bakery.worker_provider_bindings
-         set model_provider_account_id = $3, updated_at = current_timestamp,
-             version = version + 1
+         set model_provider_account_id = $3, safe_problem = null,
+             last_checked_at = null, updated_at = current_timestamp, version = version + 1
          where organization_id = $1 and id = $2`,
         [organizationId, bindingId, modelProviderAccountId],
       );
@@ -2649,19 +2679,17 @@ export function createMachineReadinessWorkflows(
                 host_generation, requesting_principal_id, state, flow,
                 expires_at, result, protected_state
          from bakery.worker_provider_auth_attempts
-         where organization_id = $1 and id = $2
-         for update`,
+         where organization_id = $1 and id = $2`,
         [hostRow.organizationId, authAttemptId],
       );
-      const attempt = attempts.rows[0];
-      if (!attempt) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      // The attempt must belong to the authenticated host and its binding;
-      // cross-binding completion is refused.
-      if (attempt.worker_host_id !== hostRow.id) {
+      const unlockedAttempt = attempts.rows[0];
+      if (!unlockedAttempt) {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      if (unlockedAttempt.worker_host_id !== hostRow.id) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
-      assertHostGeneration(hostRow, attempt.host_generation);
-      const expired = new Date(attempt.expires_at).getTime() <= now.getTime();
+      assertHostGeneration(hostRow, unlockedAttempt.host_generation);
       const bindings = await transaction.query<{
         id: string;
         provider: string;
@@ -2671,11 +2699,25 @@ export function createMachineReadinessWorkflows(
       }>(
         `select id, provider, billing_route, auth_mode, auth_generation
          from bakery.worker_provider_bindings
-         where organization_id = $1 and id = $2`,
-        [hostRow.organizationId, attempt.worker_provider_binding_id],
+         where organization_id = $1 and id = $2
+         for update`,
+        [hostRow.organizationId, unlockedAttempt.worker_provider_binding_id],
       );
       const binding = bindings.rows[0];
       if (!binding) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      const locked = await transaction.query<{
+        state: string;
+        result: unknown;
+        protected_state: string | null;
+      }>(
+        `select state, result, protected_state
+         from bakery.worker_provider_auth_attempts
+         where id = $1
+         for update`,
+        [unlockedAttempt.id],
+      );
+      const attempt = { ...unlockedAttempt, ...locked.rows[0] };
+      const expired = new Date(attempt.expires_at).getTime() <= now.getTime();
 
       if (input.phase === "challenge_requested") {
         const replay = await transaction.query<{ response: unknown }>(

@@ -54,7 +54,7 @@ type IdempotencyRow = {
   response_headers: unknown;
 };
 
-type ReplayScope = {
+export type ReplayScope = {
   transaction: PgTransactionClient;
   scope: "organization" | "installation";
   organizationId: string | null;
@@ -111,15 +111,26 @@ function decodeEnvelope(row: IdempotencyRow): EncodedSuccessResponse {
   };
 }
 
-/** Short transaction-owned completed receipt probe; uses the normal command semantics. */
 export async function readCompletedCommandReplay(options: {
   context: ActionContext;
   input: unknown;
   metadata: NormalizedCommandMetadata;
 }): Promise<EncodedSuccessResponse | undefined> {
-  const { context, input, metadata } = options;
+  return await readScopedCommandReplay({
+    replay: requireReplayScope(options.context),
+    input: options.input,
+    metadata: options.metadata,
+  });
+}
+
+export async function readScopedCommandReplay(options: {
+  replay: ReplayScope;
+  input: unknown;
+  metadata: NormalizedCommandMetadata;
+}): Promise<EncodedSuccessResponse | undefined> {
+  const { replay, input, metadata } = options;
   const { transaction, scope: replayScope, organizationId, principalId } =
-    requireReplayScope(context);
+    replay;
   const scope = {
     scope: replayScope,
     organizationId,
@@ -160,6 +171,54 @@ export async function readCompletedCommandReplay(options: {
   return undefined;
 }
 
+export async function storeScopedCommandReplay(options: {
+  replay: ReplayScope;
+  input: unknown;
+  metadata: NormalizedCommandMetadata;
+  encoded: EncodedSuccessResponse;
+}): Promise<void> {
+  const { replay, input, metadata, encoded } = options;
+  const { transaction, scope: replayScope, organizationId, principalId } =
+    replay;
+  const digest = await commandFingerprint({ metadata, input });
+  const body = new TextDecoder().decode(encoded.body);
+  const refreshed = await transaction.query<{ id: string }>(
+    `insert into bakery.idempotency_records as record (
+       scope, organization_id, principal_id, operation, key,
+       request_digest, status, response_status, response_body,
+       response_headers, expires_at
+     ) values (
+       $1, $2, $3, $4, $5, $6, 'completed', $7, $8, $9::jsonb,
+       now() + ${IDEMPOTENCY_TTL_SQL}
+     )
+     on conflict on constraint idempotency_records_scope_unique
+     do update set
+       request_digest = excluded.request_digest,
+       status = excluded.status,
+       response_status = excluded.response_status,
+       response_body = excluded.response_body,
+       response_headers = excluded.response_headers,
+       updated_at = current_timestamp,
+       expires_at = excluded.expires_at
+     where record.expires_at <= current_timestamp
+     returning record.id`,
+    [
+      replayScope,
+      organizationId,
+      principalId,
+      metadata.operation,
+      metadata.idempotencyKey,
+      digest,
+      encoded.status,
+      body,
+      JSON.stringify(encoded.headers),
+    ],
+  );
+  if (refreshed.rows.length !== 1) {
+    throw new Error("IDEMPOTENCY_RECORD_REFRESH_FAILED");
+  }
+}
+
 /**
  * One injected command runner owns the transaction-scoped advisory lock, the
  * fingerprint comparison, and the stored-response lifecycle. It reuses the
@@ -182,47 +241,21 @@ export function createPostgresCommandRunner(): CommandRunner {
         metadata,
       });
       if (replay) return replay;
-      const digest = await commandFingerprint({ metadata, input });
       const handlerContext = Object.assign({}, context, {
         commandMetadata: metadata,
       }) as ActionContext;
       const encoded = await invokeAndEncode(handlerContext);
-      const body = new TextDecoder().decode(encoded.body);
-      const refreshed = await transaction.query<{ id: string }>(
-        `insert into bakery.idempotency_records as record (
-           scope, organization_id, principal_id, operation, key,
-           request_digest, status, response_status, response_body,
-           response_headers, expires_at
-         ) values (
-           $1, $2, $3, $4, $5, $6, 'completed', $7, $8, $9::jsonb,
-           now() + ${IDEMPOTENCY_TTL_SQL}
-         )
-         on conflict on constraint idempotency_records_scope_unique
-         do update set
-           request_digest = excluded.request_digest,
-           status = excluded.status,
-           response_status = excluded.response_status,
-           response_body = excluded.response_body,
-           response_headers = excluded.response_headers,
-           updated_at = current_timestamp,
-           expires_at = excluded.expires_at
-         where record.expires_at <= current_timestamp
-         returning record.id`,
-        [
-          replayScope,
+      await storeScopedCommandReplay({
+        replay: {
+          transaction,
+          scope: replayScope,
           organizationId,
           principalId,
-          metadata.operation,
-          metadata.idempotencyKey,
-          digest,
-          encoded.status,
-          body,
-          JSON.stringify(encoded.headers),
-        ],
-      );
-      if (refreshed.rows.length !== 1) {
-        throw new Error("IDEMPOTENCY_RECORD_REFRESH_FAILED");
-      }
+        },
+        input,
+        metadata,
+        encoded,
+      });
       return encoded;
     },
   };

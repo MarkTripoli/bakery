@@ -6808,6 +6808,8 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -6833,6 +6835,8 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -6858,6 +6862,8 @@
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
         "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -35560,10 +35566,13 @@
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
             },
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
             },
             "500": {
               "description": "Internal server error."
@@ -35644,10 +35653,13 @@
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
             },
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
             },
             "500": {
               "description": "Internal server error."
@@ -35728,10 +35740,13 @@
               "description": "Resource not found (RESOURCE_NOT_FOUND)."
             },
             "409": {
-              "description": "Conflict (STATE_CONFLICT)."
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
             },
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
             },
             "500": {
               "description": "Internal server error."

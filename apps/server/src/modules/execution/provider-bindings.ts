@@ -1,7 +1,15 @@
 import { type Context } from "hono";
 import type { z } from "zod";
 import type { AuthVariables } from "../auth/middleware.ts";
-import { parseStrongIfMatch, StandardError } from "@bakery/contracts/http";
+import {
+  parseIdempotencyKey,
+  parseStrongIfMatch,
+  StandardError,
+} from "@bakery/contracts/http";
+import {
+  readScopedCommandReplay,
+  storeScopedCommandReplay,
+} from "../../platform/command-replay.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -387,6 +395,9 @@ async function placementAction<Input>(
 ): Promise<Response> {
   const workerHostId = context.req.param("id") ?? "";
   const bindingId = context.req.param("bindingId") ?? "";
+  const idempotencyKey = parseIdempotencyKey(
+    context.req.header("Idempotency-Key"),
+  );
   const input = await parseContract(context, schema);
   const metadata = requestMetadataLocal(context);
   return await machineTransaction(
@@ -395,6 +406,29 @@ async function placementAction<Input>(
     "providerAccount:manageOwn",
     action,
     async (transaction, organization, principal, actor) => {
+      const replay = {
+        transaction,
+        scope: "organization" as const,
+        organizationId: organization,
+        principalId: principal.principalId,
+      };
+      const command = {
+        operation: action,
+        idempotencyKey,
+        target: `${workerHostId}/${bindingId}`,
+      };
+      const stored = await readScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+      });
+      if (stored) {
+        return jsonResponse(
+          JSON.parse(new TextDecoder().decode(stored.body)),
+          200,
+          true,
+        );
+      }
       const workflows = readinessWorkflows(transaction, options);
       await run(
         workflows,
@@ -415,6 +449,16 @@ async function placementAction<Input>(
         workerHostId,
         bindingId,
       );
+      await storeScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+        encoded: {
+          status: 200,
+          body: new TextEncoder().encode(JSON.stringify(projection)),
+          headers: { "content-type": "application/json" },
+        },
+      });
       return jsonResponse(projection, 200, false);
     },
   );
