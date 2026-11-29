@@ -173,6 +173,10 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
         "apps/server/src/modules/catalog/plugin-postgres.ts",
       ],
       ["the blob recorder", "apps/server/src/modules/knowledge/blobs.ts"],
+      [
+        "the blob collector",
+        "apps/server/src/modules/knowledge/collect-blob.ts",
+      ],
     ] as const
   ) {
     const source = await reader(path);
@@ -181,6 +185,10 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     assert(
       source.slice(at, at + 200).includes("blobKeyLock("),
       `${label} names the key the one way`,
+    );
+    assert(
+      !/blobKeyLock\([^)]*sha256\)/.test(source.slice(at, at + 200)),
+      `${label} locks the object key, not the digest`,
     );
   }
 

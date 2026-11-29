@@ -61,9 +61,10 @@ export async function collectBlob(
       const row = found.rows[0];
       if (!row) return null;
 
+      const objectKey = blobObjectKey(input.organizationId, row.sha256);
       await transaction.query(
         `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
-        [blobKeyLock(input.organizationId, row.sha256)],
+        [blobKeyLock(input.organizationId, objectKey)],
       );
 
       // Re-asked under the lock. The check before the lock would be a guess
@@ -84,7 +85,6 @@ export async function collectBlob(
         [input.organizationId, input.blobId],
       );
 
-      const objectKey = blobObjectKey(input.organizationId, row.sha256);
       const held = await store.stat(objectKey);
       const removed = held === null ? false : await store.delete(objectKey);
       await appendAudit(transaction, {
