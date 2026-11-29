@@ -133,7 +133,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     }
     | null
   >(null);
-  const pendingSave = useRef<Promise<unknown> | null>(null);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
   const queryClient = useQueryClient();
   useEffect(() => {
     const held = editorView.current;
@@ -249,7 +249,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const run = async (task: () => Promise<unknown>) => {
     setWorking(true);
     try {
-      await pendingSave.current;
+      if (await pendingSave.current === false) return;
       await task();
     } finally {
       setWorking(false);

@@ -269,6 +269,23 @@ for (
       await expect(page.getByText("No problems found.")).toBeVisible();
     });
 
+    for (const action of ["Publish", "Check"]) {
+      test(`a refused licence keeps its alert and ${action} does nothing more`, async ({ page }) => {
+        const { calls } = await skillEditorFixture(page, {
+          settingsStatus: 422,
+        });
+        await page.goto(EDITOR);
+        await page.getByRole("textbox", { name: "Licence" }).fill(
+          "Acme © 2026",
+        );
+        await page.getByRole("button", { name: action, exact: true }).click();
+        await expect(page.getByRole("alert")).toBeVisible();
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        expect(calls.some((call) => call.method === "PATCH")).toBe(true);
+        expect(calls.some((call) => call.path.endsWith("/check"))).toBe(false);
+      });
+    }
+
     test("typing the licence then pressing Discard changes once asks", async ({ page }) => {
       await skillEditorFixture(page);
       await page.goto(EDITOR);

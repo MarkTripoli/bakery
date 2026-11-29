@@ -41,6 +41,7 @@ export type EditOptions = {
   readonly draftStatus?: number;
   readonly createStatus?: number;
   readonly saveStatus?: number;
+  readonly settingsStatus?: number;
   readonly sourceId?: string;
 };
 
@@ -231,6 +232,9 @@ export async function skillEditorFixture(
       return json(route, draft());
     }
     if (path === draftBase && method === "PATCH") {
+      if (options.settingsStatus !== undefined) {
+        return problem(route, options.settingsStatus);
+      }
       const body = request.postDataJSON() as {
         entryPath?: string;
         license?: string;
