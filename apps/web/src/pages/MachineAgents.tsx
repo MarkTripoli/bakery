@@ -210,6 +210,12 @@ export function MachineAgents(
       />
     );
 
+  const listed = read === "ready" && rows.length > 0;
+  const checkedAt = listed && checked
+    ? say("machines.agents.checked", { time: formatTime(checked) })
+    : null;
+  const headerCheck = listed && canCheck ? checkButton : null;
+
   const body = read === "loading"
     ? <MachineLoading label={say("machines.loading")} />
     : read === "forbidden"
@@ -257,22 +263,13 @@ export function MachineAgents(
           </UI.HelpTip>
         </>
       }
-      actions={read === "ready" && rows.length > 0
-        ? (
-          <UI.Inline gap="compact">
-            {checked
-              ? (
-                <UI.Text variant="muted">
-                  {say("machines.agents.checked", {
-                    time: formatTime(checked),
-                  })}
-                </UI.Text>
-              )
-              : null}
-            {canCheck ? checkButton : null}
-          </UI.Inline>
-        )
-        : undefined}
+      description={phone ? checkedAt : null}
+      actions={phone ? headerCheck : (
+        <UI.Inline gap="compact">
+          {checkedAt ? <UI.Text variant="muted">{checkedAt}</UI.Text> : null}
+          {headerCheck}
+        </UI.Inline>
+      )}
     >
       <UI.Stack gap="compact">
         {offline && lastReportedAt

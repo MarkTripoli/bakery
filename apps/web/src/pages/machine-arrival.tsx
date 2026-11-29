@@ -174,7 +174,7 @@ export function MachineArrived(
       <UI.Stack gap="standard">
         <UI.AlertBanner tone="success" role="status">
           <UI.Stack gap="compact">
-            <UI.Text>
+            <UI.Text variant="strong">
               {say(agents.ready ? "found.ready" : "found.connected", {
                 name,
                 agents: names(agents.agents),

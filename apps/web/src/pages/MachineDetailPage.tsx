@@ -799,7 +799,30 @@ export function MachineDetailPage(
                     label: message(translate, "machines.tabs.overview"),
                     content: tab === "overview"
                       ? (
-                        <>
+                        <UI.Stack gap="spacious">
+                          {!isRetired
+                            ? (
+                              <MachineAgents
+                                rows={agents}
+                                read={agentsRead}
+                                onRetry={() => {
+                                  void components.refetch();
+                                  if (isAdmin) void providers.refetch();
+                                }}
+                                machineName={machineTitle}
+                                isAdmin={isAdmin}
+                                offline={offline ||
+                                  machineBadge(workerData) === "offline"}
+                                lastReportedAt={workerData.lastHeartbeatAt ??
+                                  null}
+                                bannerAgent={agentBannerRow?.agent ?? null}
+                                signIn={signIn}
+                                checkNow={checkNow}
+                                formatTime={formatDate}
+                                translate={translate}
+                              />
+                            )
+                            : null}
                           <UI.SettingsSection
                             title={message(translate, "machines.about.title")}
                             variant="stack"
@@ -835,29 +858,6 @@ export function MachineDetailPage(
                               />
                             </UI.DescriptionList>
                           </UI.SettingsSection>
-                          {!isRetired
-                            ? (
-                              <MachineAgents
-                                rows={agents}
-                                read={agentsRead}
-                                onRetry={() => {
-                                  void components.refetch();
-                                  if (isAdmin) void providers.refetch();
-                                }}
-                                machineName={machineTitle}
-                                isAdmin={isAdmin}
-                                offline={offline ||
-                                  machineBadge(workerData) === "offline"}
-                                lastReportedAt={workerData.lastHeartbeatAt ??
-                                  null}
-                                bannerAgent={agentBannerRow?.agent ?? null}
-                                signIn={signIn}
-                                checkNow={checkNow}
-                                formatTime={formatDate}
-                                translate={translate}
-                              />
-                            )
-                            : null}
                           {isAdmin && workerData.status !== "revoked"
                             ? (
                               <UI.SettingsSection
@@ -992,7 +992,7 @@ export function MachineDetailPage(
                               </UI.SettingsSection>
                             )
                             : null}
-                        </>
+                        </UI.Stack>
                       )
                       : null,
                   },
