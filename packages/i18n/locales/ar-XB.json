@@ -8010,5 +8010,7 @@
   "library.skills.editor.noDraft.private": "⟪Start a draft to change this skill. Nothing changes for workflows until you publish.⟫",
   "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
   "library.skill.files.versionsKeptPrivate": "⟪A version never changes after it is published.⟫",
-  "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫"
+  "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫",
+  "tasks.run.step.pass": "⟪{step}, pass {pass, number}⟫",
+  "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫"
 }

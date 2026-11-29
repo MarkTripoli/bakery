@@ -8010,5 +8010,7 @@
   "library.skills.editor.noDraft.private": "⟦Šŧàŕŧ à ðŕàƒŧ ŧô çĥàñĝë ŧĥïš šķïļļ. Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skills.editor.untilPublishPrivate": "⟦Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.run.step.pass": "⟦{step}, þàšš {pass, number} ŧëšŧ çô⟧",
+  "tasks.run.given.openPass": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step}, {time} ŧëšŧ çôþÿ⟧"
 }
