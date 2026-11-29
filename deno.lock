@@ -3803,7 +3803,8 @@
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0",
             "npm:storybook@10.6.0",
-            "npm:typescript@7.0.2"
+            "npm:typescript@7.0.2",
+            "npm:yaml@2.8.1"
           ]
         }
       }

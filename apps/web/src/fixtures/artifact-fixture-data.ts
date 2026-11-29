@@ -138,6 +138,8 @@ export function contentFor(
         text: markdown,
         labels: {
           htmlAsText: "HTML is shown as text. It never runs.",
+          name: "Name",
+          description: "Description",
           image: (name) => `Image: ${name}`,
           code: "Code",
         },

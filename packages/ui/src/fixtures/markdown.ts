@@ -2,9 +2,16 @@ export const markdownLabels = {
   htmlAsText: "HTML is shown as text. It never runs.",
   image: (name: string) => `Image: ${name}`,
   code: "Code",
+  name: "Name",
+  description: "Description",
 };
 
 export const markdownGuide = [
+  "---",
+  "name: review-a-change",
+  "description: Read the diff, then run the checks. Use when asked to review a pull request.",
+  "---",
+  "",
   "## Review a change",
   "1. Read the diff",
   "   - every new file",

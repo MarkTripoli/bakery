@@ -2,6 +2,10 @@ import { createElement, type ReactNode, useRef } from "react";
 import "../controls.css";
 import "../artifacts.css";
 import { type MarkdownBlock, markdownBlocks } from "../markdown-blocks.ts";
+import {
+  type FrontMatterField,
+  splitFrontMatter,
+} from "../markdown-front-matter.ts";
 import { INLINE_IMAGE, INLINE_LINK, INLINE_TOKEN } from "../markdown-lines.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
 
@@ -9,6 +13,8 @@ export type MarkdownLabels = {
   readonly htmlAsText: string;
   readonly image: (alt: string) => string;
   readonly code: string;
+  readonly name: string;
+  readonly description: string;
 };
 
 export type MarkdownPreviewProps = {
@@ -71,6 +77,28 @@ function CodeBox(
         <code>{text}</code>
       </pre>
     </div>
+  );
+}
+
+function Summary(
+  { fields, labels }: {
+    readonly fields: readonly FrontMatterField[];
+    readonly labels: MarkdownLabels;
+  },
+) {
+  const names = new Map([
+    ["name", labels.name],
+    ["description", labels.description],
+  ]);
+  return (
+    <dl className="ui-markdown__fields">
+      {fields.map(({ key, value }) => (
+        <div data-field={key} key={key}>
+          <dt>{names.get(key) ?? <bdi dir="ltr">{key}</bdi>}</dt>
+          <dd dir="auto">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -156,13 +184,20 @@ function blocks(
 export function MarkdownPreview(
   { text, labels, cut = false }: MarkdownPreviewProps,
 ) {
+  const split = splitFrontMatter(text);
   return (
     <div
       className="ui-markdown"
       data-cut={cut ? "panel" : undefined}
       data-ui-component="markdownPreview"
     >
-      {blocks(markdownBlocks(text), labels)}
+      {split.kind === "unread"
+        ? <CodeBox label={labels.code} text={split.source} />
+        : null}
+      {split.kind === "fields" && split.fields.length > 0
+        ? <Summary fields={split.fields} labels={labels} />
+        : null}
+      {blocks(markdownBlocks(split.body), labels)}
     </div>
   );
 }

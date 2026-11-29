@@ -1,5 +1,5 @@
 {
-  "revision": "18957311164732d718eef1f22c4ff2efab044dd087560773d6b4ee8d63f41b76",
+  "revision": "e097e85d3794a625996b09799f0228f334ad92109fa93f2218a52456e50cf116",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -20753,6 +20753,7 @@
         "--color-fg",
         "--color-fg-muted",
         "--color-selection",
+        "--color-surface-subtle",
         "--font-mono",
         "--radius-control",
         "--space-2",

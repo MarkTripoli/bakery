@@ -7,6 +7,8 @@ export function useMarkdownLabels(): UI.MarkdownLabels {
     htmlAsText: translate("artifact.markdown.htmlAsText"),
     image: (name) => translate("artifact.markdown.image", { name }),
     code: translate("artifact.markdown.code"),
+    name: translate("artifact.markdown.name"),
+    description: translate("artifact.markdown.description"),
   };
 }
 

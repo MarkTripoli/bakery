@@ -255,6 +255,31 @@
   color: var(--color-fg-muted);
   font: var(--type-meta);
 }
+.ui-markdown__fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  font: var(--type-caption);
+}
+.ui-markdown__fields > div {
+  display: contents;
+}
+.ui-markdown__fields dt {
+  color: var(--color-fg-muted);
+}
+.ui-markdown__fields dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-markdown__fields [data-field="name"] dd {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
 .ui-markdown__table {
   inline-size: var(--space-0);
   min-inline-size: 100%;

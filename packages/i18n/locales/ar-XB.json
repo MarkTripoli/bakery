@@ -8015,5 +8015,7 @@
   "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
   "artifact.markdown.code": "⟪Code⟫",
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
-  "artifact.markdown.image": "⟪Image: {name}⟫"
+  "artifact.markdown.image": "⟪Image: {name}⟫",
+  "artifact.markdown.description": "⟪Description⟫",
+  "artifact.markdown.name": "⟪Name⟫"
 }

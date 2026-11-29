@@ -50,6 +50,8 @@ test("keeps steps, levels and quotes and runs nothing in a preview", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(story("markdownpreview", "molecules"));
   const preview = page.locator('[data-ui-component="markdownPreview"]').first();
+  await expect(preview.locator("dt")).toHaveText(["Name", "Description"]);
+  await expect(preview.locator("dd").first()).toHaveText("review-a-change");
   await expect(preview.locator("ol > li")).toHaveCount(2);
   await expect(preview.locator("ol > li > ul > li")).toHaveCount(2);
   await expect(preview.locator("blockquote")).toContainText(
