@@ -2,6 +2,15 @@ import { assertEquals } from "@std/assert";
 import { authRequest, cleanupAuthFixture, openAuthFixture } from "./auth.ts";
 import { call, seed, signIn } from "./account-settings.ts";
 import { createSuperuser } from "../../apps/server/src/modules/auth/index.ts";
+import {
+  readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
+} from "../../packages/config/src/env.ts";
+import {
+  closeDatabase,
+  openDatabase,
+} from "../../apps/server/src/platform/database.ts";
+import { resetToMigratedBaseline } from "./migrated-database.ts";
 
 export { authRequest, call, createSuperuser, signIn };
 export const policy = {
@@ -14,6 +23,7 @@ export async function openInstallationFixture(
   options: Parameters<typeof openAuthFixture>[0] = {},
 ) {
   const fixture = await openAuthFixture(options);
+  await clearLeftoverUsers(fixture.pgDatabase);
   const prior = (await fixture.pgDatabase.query<
     {
       registration: string;
@@ -78,6 +88,25 @@ export async function openInstallationFixture(
     ]);
     await fixture.close();
     throw error;
+  }
+}
+
+async function clearLeftoverUsers(
+  pgDatabase: Awaited<ReturnType<typeof openAuthFixture>>["pgDatabase"],
+) {
+  const leftover = (await pgDatabase.query(
+    'select 1 from public."user" limit 1',
+  )).rows.length > 0;
+  if (!leftover) return;
+  const { databaseUrl } = readTestDatabaseConfig();
+  const owner = openDatabase(databaseUrl);
+  try {
+    await resetToMigratedBaseline(owner, pgDatabase, {
+      targetUrl: databaseUrl,
+      ...readTestDatabaseResetOptions(),
+    });
+  } finally {
+    await closeDatabase(owner);
   }
 }
 
