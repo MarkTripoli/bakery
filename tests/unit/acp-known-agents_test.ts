@@ -124,7 +124,7 @@ Deno.test("each known ACP agent has a fixed argv, a version probe and a supporte
       "supported",
     );
     assertEquals(agentVersionSupport(agent.agentKey, "0.0.1"), "unsupported");
-    for (const arg of [...agent.launchArgs, ...(agent.updateArgv ?? [])]) {
+    for (const arg of agent.launchArgs) {
       assertFalse(/[;&|$`<>\s]/.test(arg), arg);
     }
   }
@@ -169,9 +169,11 @@ Deno.test("the inventory contract accepts an acp: agent entry and refuses a malf
   );
 });
 
-Deno.test("the inventory stores an acp_known agent with its source, features and supported range", () => {
+Deno.test("the inventory stores an acp_known agent with its source, catalog features and supported range", () => {
   assertEquals(
-    agentDetectionColumns(acpComponent({ featureUsage: true })),
+    agentDetectionColumns(
+      acpComponent({ featureUsage: true, featureToolGateway: false }),
+    ),
     {
       agentKey: "acp:gemini",
       signIn: "unknown",
@@ -181,7 +183,7 @@ Deno.test("the inventory stores an acp_known agent with its source, features and
       source: "acp_known",
       featureSteering: null,
       featureToolGateway: null,
-      featureUsage: true,
+      featureUsage: null,
     },
   );
   assertEquals(

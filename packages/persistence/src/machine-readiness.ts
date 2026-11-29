@@ -350,6 +350,20 @@ export function agentDetectionColumns(
     supportedRange: supportedAgentRange(agentKey),
     detectionTrigger,
     source,
+    ...agentFeatures(agentKey, component),
+  };
+}
+
+function agentFeatures(agentKey: string, component: InventoryComponentInput) {
+  const known = acpKnownAgent(agentKey)?.features;
+  if (known) {
+    return {
+      featureSteering: known.steering,
+      featureToolGateway: known.toolGateway,
+      featureUsage: known.usage,
+    };
+  }
+  return {
     featureSteering: component.featureSteering ?? null,
     featureToolGateway: component.featureToolGateway ?? null,
     featureUsage: component.featureUsage ?? null,

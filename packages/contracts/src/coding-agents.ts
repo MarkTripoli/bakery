@@ -99,7 +99,6 @@ export type AcpKnownAgent = Readonly<{
   launchArgs: readonly string[];
   versionArgs: readonly string[];
   minimumVersion: string;
-  updateArgv: readonly string[] | null;
   features: AgentFeatures;
 }>;
 
@@ -111,12 +110,6 @@ export const ACP_KNOWN_AGENTS: readonly AcpKnownAgent[] = Object.freeze([
     launchArgs: Object.freeze(["--experimental-acp"]),
     versionArgs: Object.freeze(["--version"]),
     minimumVersion: "0.2.0",
-    updateArgv: Object.freeze([
-      "npm",
-      "install",
-      "--global",
-      "@google/gemini-cli@latest",
-    ]),
     features: Object.freeze({ steering: null, toolGateway: null, usage: null }),
   }),
   Object.freeze({
@@ -126,7 +119,6 @@ export const ACP_KNOWN_AGENTS: readonly AcpKnownAgent[] = Object.freeze([
     launchArgs: Object.freeze(["acp"]),
     versionArgs: Object.freeze(["--version"]),
     minimumVersion: "1.8.0",
-    updateArgv: Object.freeze(["goose", "update"]),
     features: Object.freeze({ steering: null, toolGateway: null, usage: null }),
   }),
   Object.freeze({
@@ -136,7 +128,6 @@ export const ACP_KNOWN_AGENTS: readonly AcpKnownAgent[] = Object.freeze([
     launchArgs: Object.freeze(["acp"]),
     versionArgs: Object.freeze(["--version"]),
     minimumVersion: "0.6.0",
-    updateArgv: null,
     features: Object.freeze({
       steering: false,
       toolGateway: null,

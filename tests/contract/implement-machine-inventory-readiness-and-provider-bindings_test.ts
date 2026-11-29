@@ -944,8 +944,8 @@ Deno.test("a known ACP agent is stored with its source and features and reads ba
         ">=0.2.0",
         "unknown",
         null,
-        false,
-        true,
+        null,
+        null,
         [],
       ],
     );
