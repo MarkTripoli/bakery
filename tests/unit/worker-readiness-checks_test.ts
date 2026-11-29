@@ -10,7 +10,10 @@ import {
   workerMaintenanceAdapters,
 } from "../../apps/worker/src/maintenance-release.ts";
 import { readMaintenanceRelease } from "../../apps/worker/src/config.ts";
-import type { SupervisorMaintenance } from "../../apps/worker/src/supervisor-state.ts";
+import type {
+  SupervisorAgentDetection,
+  SupervisorMaintenance,
+} from "../../apps/worker/src/supervisor-state.ts";
 import { syntheticAuthSource } from "../helpers/harness-auth.ts";
 import {
   claudeAuthSourceAvailable,
@@ -38,7 +41,10 @@ import {
 import { WorkerSupervisor } from "../../apps/worker/src/supervisor.ts";
 import { READINESS_REFRESH_MS } from "../../apps/worker/src/supervisor-readiness.ts";
 import { MACHINE_CHECK_IDS } from "../../apps/worker/src/machine-checks.ts";
-import type { WorkerInventoryCheck } from "../../apps/worker/src/types.ts";
+import type {
+  WorkerInventoryCheck,
+  WorkerInventoryComponent,
+} from "../../apps/worker/src/types.ts";
 import {
   fastSleep,
   openRecoveryState,
@@ -221,6 +227,7 @@ async function startHarness(
     stopWhen: (harness: Harness) => boolean;
     capabilities?: string[];
     maintenance?: SupervisorMaintenance;
+    agentDetection?: SupervisorAgentDetection;
   },
 ): Promise<Harness> {
   const { registrationStore, spool } = await openRecoveryState(directory);
@@ -293,6 +300,9 @@ async function startHarness(
     spool,
     executor,
     ...(options.maintenance ? { maintenance: options.maintenance } : {}),
+    ...(options.agentDetection
+      ? { agentDetection: options.agentDetection }
+      : {}),
     sleep: fastSleep,
     monotonicNow: () => clock.value,
   });
@@ -665,5 +675,115 @@ Deno.test({
           .includes("update_component"),
         true,
       );
+    }),
+});
+
+function detectedClaude(
+  observedAt: string,
+  signIn: "signed_in" | "signed_out",
+): WorkerInventoryComponent {
+  return {
+    componentKey: "harness.claude",
+    kind: "harness",
+    actualVersion: "2.1.331",
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt,
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    agentKey: "claude_code",
+    signIn,
+    detectionTrigger: "start",
+  };
+}
+
+Deno.test({
+  name:
+    "the inventory report carries each detected coding agent, and asks for a detection run on every accepted heartbeat",
+  ...NO_SANITIZE,
+  fn: () =>
+    withDirectory(async (directory) => {
+      let asked = 0;
+      const harness = await startHarness(directory, {
+        checks: () => [check("capability:model", "pass")],
+        revision: () => 3,
+        inventory: () => receipt(3),
+        stopWhen: (state) => state.reports.length >= 1,
+        agentDetection: {
+          inventoryComponents: () => [
+            detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+          ],
+          detectWhenDue: () => {
+            asked += 1;
+            return null;
+          },
+          firstDetection: () => Promise.resolve(),
+        },
+      });
+      assertEquals(harness.reports[0]?.components, [
+        detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+      ]);
+      assert(asked >= 1, "detection was asked to run when due");
+    }),
+});
+
+Deno.test({
+  name:
+    "a new detection result is reported on the next heartbeat even when no check changed",
+  ...NO_SANITIZE,
+  fn: () =>
+    withDirectory(async (directory) => {
+      let current = detectedClaude("2026-11-28T12:00:00.000Z", "signed_in");
+      const harness = await startHarness(directory, {
+        checks: () => [check("capability:model", "pass")],
+        revision: () => 3,
+        inventory: (_body, attempt) => {
+          if (attempt === 1) {
+            current = detectedClaude("2026-11-28T12:15:00.000Z", "signed_out");
+          }
+          return receipt(3);
+        },
+        stopWhen: (state) =>
+          state.reports.length >= 2 || state.heartbeats() > 12,
+        agentDetection: {
+          inventoryComponents: () => [current],
+          detectWhenDue: () => null,
+          firstDetection: () => Promise.resolve(),
+        },
+      });
+      assertEquals(harness.reports.length, 2);
+      const second = harness.reports[1]
+        ?.components as WorkerInventoryComponent[];
+      assertEquals(second[0]?.signIn, "signed_out");
+      assertEquals(second[0]?.observedAt, "2026-11-28T12:15:00.000Z");
+    }),
+});
+
+Deno.test({
+  name:
+    "the first inventory report waits for the start detection, so a restart never reports the agents missing",
+  ...NO_SANITIZE,
+  fn: () =>
+    withDirectory(async (directory) => {
+      let detected: WorkerInventoryComponent[] = [];
+      const harness = await startHarness(directory, {
+        checks: () => [check("capability:model", "pass")],
+        revision: () => 3,
+        inventory: () => receipt(3),
+        stopWhen: (state) => state.reports.length >= 1,
+        agentDetection: {
+          inventoryComponents: () => detected,
+          detectWhenDue: () => null,
+          firstDetection: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            detected = [
+              detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+            ];
+          },
+        },
+      });
+      assertEquals(harness.reports[0]?.components, [
+        detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+      ]);
     }),
 });

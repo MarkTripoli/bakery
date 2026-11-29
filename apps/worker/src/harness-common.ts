@@ -400,28 +400,31 @@ export async function pumpHarnessOutput(
   }
 }
 
-/**
- * Probes `<executable> --version` under the shared harness boundary: cleared
- * environment, own process group, 2 KiB stdout cap, first line only, at most
- * 128 characters. Teardown is awaited so callers can report it truthfully.
- */
-export async function probeHarnessVersion(
-  executable: string,
-  cwd: string,
-  environment: HarnessChildEnvironment,
-  signal: AbortSignal,
-  waitMs = 2_000,
-): Promise<{
-  version?: string;
+export type HarnessCommandProbe = {
+  code: number | null;
+  firstLine?: string;
   timedOut: boolean;
   teardown: HarnessGroupTeardown | "not-needed";
-}> {
-  if (signal.aborted) return { timedOut: false, teardown: "not-needed" };
+};
+
+export async function probeHarnessCommand(options: {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly environment: HarnessChildEnvironment;
+  readonly signal: AbortSignal;
+  readonly waitMs: number;
+  readonly keepFirstLine: boolean;
+}): Promise<HarnessCommandProbe> {
+  const { signal } = options;
+  if (signal.aborted) {
+    return { code: null, timedOut: false, teardown: "not-needed" };
+  }
   const child = await spawnHarnessProcess({
-    executable,
-    args: ["--version"],
-    cwd,
-    environment,
+    executable: options.executable,
+    args: options.args,
+    cwd: options.cwd,
+    environment: options.environment,
   });
   const kills = new HarnessKillTracker();
   void child.status.then(() => kills.markExited(), () => undefined);
@@ -443,9 +446,11 @@ export async function probeHarnessVersion(
     "stdout",
     undefined,
     kills.cutLiveLeader,
-    (channel, chunk) => {
-      if (channel === "stdout") append(chunk);
-    },
+    options.keepFirstLine
+      ? (channel, chunk) => {
+        if (channel === "stdout") append(chunk);
+      }
+      : undefined,
   );
   const stderr = pumpHarnessOutput(
     child.stderr,
@@ -460,26 +465,59 @@ export async function probeHarnessVersion(
     timedOut = true;
     kills.markKilled();
     teardownPromise ??= killHarnessProcessGroup(child);
-  }, waitMs);
+  }, options.waitMs);
   const abort = () => {
     kills.markKilled();
     teardownPromise ??= killHarnessProcessGroup(child);
   };
   signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
   const status = await child.status;
   clearTimeout(timer);
   signal.removeEventListener("abort", abort);
   await Promise.allSettled([output, stderr]);
   const teardown = teardownPromise ? await teardownPromise : "not-needed";
-  if (timedOut) return { timedOut: true, teardown };
-  if (signal.aborted || !status.success) return { timedOut: false, teardown };
-  const value = new TextDecoder().decode(stdout).trim().split(/\r?\n/, 1)[0]
-    ?.trim();
+  if (timedOut) return { code: null, timedOut: true, teardown };
+  if (signal.aborted) return { code: null, timedOut: false, teardown };
+  const firstLine = new TextDecoder().decode(stdout).trim().split(
+    /\r?\n/,
+    1,
+  )[0]?.trim();
   return {
+    code: status.code,
     timedOut: false,
     teardown,
-    ...(value && value.length <= HARNESS_VERSION_MAX_LENGTH
-      ? { version: value }
+    ...(firstLine && firstLine.length <= HARNESS_VERSION_MAX_LENGTH
+      ? { firstLine }
+      : {}),
+  };
+}
+
+export async function probeHarnessVersion(
+  executable: string,
+  cwd: string,
+  environment: HarnessChildEnvironment,
+  signal: AbortSignal,
+  waitMs = 2_000,
+): Promise<{
+  version?: string;
+  timedOut: boolean;
+  teardown: HarnessGroupTeardown | "not-needed";
+}> {
+  const probe = await probeHarnessCommand({
+    executable,
+    args: ["--version"],
+    cwd,
+    environment,
+    signal,
+    waitMs,
+    keepFirstLine: true,
+  });
+  return {
+    timedOut: probe.timedOut,
+    teardown: probe.teardown,
+    ...(probe.code === 0 && probe.firstLine !== undefined
+      ? { version: probe.firstLine }
       : {}),
   };
 }
