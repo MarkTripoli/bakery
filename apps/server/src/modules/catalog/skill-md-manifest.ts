@@ -39,6 +39,7 @@ export class SkillMdManifestInvalid extends Error {
 
 const SKILL_MD = "SKILL.md";
 const MAX_NAME_LENGTH = 200;
+const MAX_FRONT_MATTER_LENGTH = 16_000;
 const FRONT_MATTER_FENCE = "---";
 
 const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
@@ -73,25 +74,32 @@ function quotedValueWord(text: string, colon: number): string {
   return before.trim().split(/\s+/).slice(-2).join(" ");
 }
 
-function bracketCloses(flow: string): boolean {
+function bracketCloses(
+  lines: readonly string[],
+  first: number,
+  column: number,
+): boolean {
   let depth = 0;
   let quote = "";
   let previous = "";
-  for (let at = 0; at < flow.length; at++) {
-    const char = flow[at];
-    if (quote) {
-      if (char === "\\" && quote === '"') at++;
-      else if (char === quote) quote = "";
-      continue;
+  for (let index = first; index < lines.length; index++) {
+    const line = lines[index];
+    for (let at = index === first ? column : 0; at < line.length; at++) {
+      const char = line[at];
+      if (quote) {
+        if (char === "\\" && quote === '"') at++;
+        else if (char === quote) quote = "";
+        continue;
+      }
+      if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
+        quote = char;
+      } else if (char === "[" || char === "{") {
+        depth++;
+      } else if ((char === "]" || char === "}") && --depth === 0) {
+        return true;
+      }
+      if (char.trim()) previous = char;
     }
-    if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
-      quote = char;
-    } else if (char === "[" || char === "{") {
-      depth++;
-    } else if ((char === "]" || char === "}") && --depth === 0) {
-      return true;
-    }
-    if (char.trim()) previous = char;
   }
   return false;
 }
@@ -110,11 +118,11 @@ function unclosedBracketField(
     );
     if (!field) continue;
     const bracket = field[2];
-    const flow = [bracket + field[3], ...frontMatter.slice(index + 1)];
-    if (bracketCloses(flow.join("\n"))) continue;
+    const opening = frontMatter[index].indexOf(bracket);
+    if (bracketCloses(frontMatter, index, opening)) continue;
     return {
       index,
-      column: frontMatter[index].indexOf(bracket) + 1,
+      column: opening + 1,
       key: field[1],
       bracket,
     };
@@ -258,6 +266,18 @@ function readFrontMatter(text: string, fileName: string): FrontMatterRead {
     });
   }
   const frontMatter = lines.slice(1, end);
+  const frontMatterLength = frontMatter.reduce(
+    (total, line) => total + line.length + 1,
+    0,
+  );
+  if (frontMatterLength > MAX_FRONT_MATTER_LENGTH) {
+    return refused({
+      line: 2,
+      code: "front_matter_too_long",
+      message:
+        `The front matter is ${frontMatterLength} characters. Use ${MAX_FRONT_MATTER_LENGTH} or fewer, and put longer text below the closing --- line.`,
+    });
+  }
   const crowded = frontMatter.findIndex((line) =>
     /^[A-Za-z0-9_-]+:[^\s:]/.test(line)
   );

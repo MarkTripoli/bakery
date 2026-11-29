@@ -207,3 +207,26 @@ Deno.test("a list or group that does close is never reported as unclosed", () =>
   assertEquals(later.line, 3);
   assert(later.message.includes("the list never closes"), later.message);
 });
+
+Deno.test("a front matter over the size limit is refused before it is parsed", () => {
+  const keys = Array.from({ length: 24_000 }, (_, index) => `k${index}: v`);
+  const text = `---\nname: a\ndescription: b\n${keys.join("\n")}\n---\n`;
+  const started = performance.now();
+  const [problem] = found(text);
+  const elapsed = performance.now() - started;
+  assertEquals(problem.code, "front_matter_too_long");
+  assertEquals(problem.line, 2);
+  assert(
+    problem.message.endsWith(
+      "Use 16000 or fewer, and put longer text below the closing --- line.",
+    ),
+  );
+  assertThrows(() => parseSkillMdFrontMatter(text), SkillMdManifestInvalid);
+  assert(elapsed < 500, `took ${elapsed} ms`);
+});
+
+Deno.test("a front matter at the size limit is still read", () => {
+  const head = "name: a\ndescription: ";
+  const description = "b".repeat(16_000 - head.length - 1);
+  assertEquals(found(`---\n${head}${description}\n---\n`), []);
+});
