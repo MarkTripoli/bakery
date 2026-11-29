@@ -7040,6 +7040,89 @@ Deno.test("new runs reject stale task policy selections atomically", async () =>
   }
 });
 
+Deno.test("a connected repository the size of Bakery finishes its readiness check and names the links and too-large manifests it skipped", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "connected-large-git-" });
+  const token = "ghs_connected_large_token";
+  const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
+  const served = serveGitRepositories(gitRoot, authorization);
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve(token),
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const snapshotSha = await repository.commitTree(async (work) => {
+        for (let directory = 0; directory < 70; directory++) {
+          await Deno.mkdir(`${work}/src/area-${directory}`, {
+            recursive: true,
+          });
+          for (let index = 0; index < 100; index++) {
+            await Deno.writeTextFile(
+              `${work}/src/area-${directory}/file-${index}.ts`,
+              `export const value${index} = ${directory * 100 + index};\n`,
+            );
+          }
+        }
+        await Deno.mkdir(`${work}/assets`);
+        await Deno.writeFile(
+          `${work}/assets/recording.bin`,
+          new Uint8Array(5 * 1024 * 1024),
+        );
+        await Deno.writeTextFile(
+          `${work}/assets/package.json`,
+          JSON.stringify({ description: "x".repeat(2 * 1024 * 1024) }),
+        );
+        await Deno.writeTextFile(`${work}/check.js`, "const ready = true;\n");
+        await Deno.writeTextFile(
+          `${work}/package.json`,
+          JSON.stringify({ scripts: { check: "node --check check.js" } }),
+        );
+      }, { "docs-link.md": "README.md" });
+      const onboarding = await harness.onboard(repository.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, onboarding.jobId);
+      assertEquals(assignment.input.source.baseSha, snapshotSha);
+      assertEquals(assignment.input.source.entryCount, 2);
+      assertEquals(assignment.input.source.skipped.count, 7004);
+      assertEquals(
+        assignment.input.source.skipped.entries.map(({ path, reason }) =>
+          `${reason}:${path}`
+        ).sort(),
+        ["symlink:docs-link.md", "too_large:assets/package.json"],
+      );
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+    } finally {
+      if (priorMapping === undefined) {
+        Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+      } else Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      await harness.close();
+    }
+  } finally {
+    await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
 Deno.test("a repository connected through GitHub runs the readiness check on its default branch with no operator mapping", async () => {
   const fixture = await migrateTestDatabase();
   const gitRoot = await Deno.makeTempDir({ prefix: "connected-check-git-" });

@@ -430,6 +430,30 @@ export async function openRepositoryInspectionHarness(
       return {
         repositoryId: repository.id,
         snapshotSha: await git(["rev-parse", "HEAD"], work),
+        async commitTree(
+          write: (work: string) => Promise<void>,
+          links: Record<string, string> = {},
+        ) {
+          await write(work);
+          await git(["add", "-A"], work);
+          for (const [path, target] of Object.entries(links)) {
+            await Deno.writeTextFile(`${work}/.link-target`, target);
+            const blob = await git(["hash-object", "-w", ".link-target"], work);
+            await Deno.remove(`${work}/.link-target`);
+            await git(
+              [
+                "update-index",
+                "--add",
+                "--cacheinfo",
+                `120000,${blob},${path}`,
+              ],
+              work,
+            );
+          }
+          await git(["commit", "-m", "replace the tree"], work);
+          await git(["push", bare, "main"], work);
+          return await git(["rev-parse", "HEAD"], work);
+        },
         async commit(path: string, content: string) {
           await Deno.writeTextFile(`${work}/${path}`, content);
           await git(["add", "."], work);
