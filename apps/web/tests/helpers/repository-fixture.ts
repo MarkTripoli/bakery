@@ -375,6 +375,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         secretId: null,
         health: "healthy",
         grantedScopeNames: null,
+        removedBy: null,
         grantedScopes: { metadata: "read", contents: "write" },
         createdBy: uuid(1),
         status: options.connection ?? "enabled",
