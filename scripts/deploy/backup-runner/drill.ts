@@ -22,6 +22,16 @@ import {
   readKeyFingerprint,
   verifyBackupDirectory,
 } from "./manifest.ts";
+import {
+  type OpenRemoteClient,
+  openRemoteTarget,
+  openSkillStorageClient,
+  readRemoteObject,
+  REMOTE_SETTINGS_SQL,
+  type RemoteObject,
+  remoteReadProblem,
+  remoteReadSelection,
+} from "./remote-objects.ts";
 
 /**
  * A restore drill (issue #64 slice D, also #49): restore a backup set into an
@@ -64,6 +74,8 @@ export type DrillOptions = {
   readonly releaseRoot: string;
   /** Where the drill makes its scratch directory. */
   readonly scratchRoot?: string;
+  readonly allowLoopbackEndpoint?: boolean;
+  readonly openRemoteClient?: OpenRemoteClient;
   readonly exec?: Exec;
   readonly now?: () => Date;
   readonly sleep?: (milliseconds: number) => Promise<void>;
@@ -89,12 +101,6 @@ type Failure = {
   readonly detail: string;
 };
 
-/**
- * The environment a drill's child processes get: only what `bash`, `docker`,
- * `age` and `tar` need to find themselves and the Docker daemon. The drill is
- * run with `--allow-env` for exactly these names, so it cannot pass anything
- * else on, and nothing of the runner's credential reaches a child.
- */
 export const CHILD_ENV_NAMES = [
   "PATH",
   "HOME",
@@ -421,6 +427,7 @@ async function restoreFiles(context: Context): Promise<Failure | null> {
 }
 
 type SkillReference = {
+  readonly skillVersionId?: string;
   readonly objectKey: string;
   readonly sizeBytes: number;
   readonly sha256: string;
@@ -498,12 +505,18 @@ async function checkReferences(
     }
     const bundles = await checkPluginBundles(context, container, stored);
     if (bundles !== null) return fail(bundles);
+  } else {
+    const remote = await checkRemoteObjects(context, container, {
+      skillFiles: references.skillFiles as SkillReference[],
+      blobs: references.blobs as SkillReference[],
+    });
+    if (remote !== null) return fail(remote);
   }
   const drafts = await checkDrafts(context, container);
   return drafts === null ? null : fail(drafts);
 }
 
-type PluginBundleRow = {
+export type PluginBundleRow = {
   readonly package: string;
   readonly version: string;
   readonly organizationId: string;
@@ -530,11 +543,22 @@ function expectedBlobKey(
   }
 }
 
-async function checkPluginBundles(
+const BUNDLE_FIX =
+  "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
+
+const COPY_FROM_FILESYSTEM_FIX =
+  "If this installation switched to R2 before its stored files moved, stop writers and, with DATABASE_URL set to the database owner, BAKERY_SKILL_FILE_ROOT set to the old file root and BAKERY_SECRETS_KEY_FILE and BAKERY_SECRETS_KEY_ID set as for the server, run deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem, then deno run -A scripts/storage/skill-objects.ts verify r2 copied.json. Files written to R2 since the switch stay where they are.";
+
+const OBJECT_FIX =
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.`;
+
+const REMOTE_BUNDLE_FIX =
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.`;
+
+async function readPluginBundles(
   context: Context,
   container: string,
-  stored: string,
-): Promise<string | null> {
+): Promise<PluginBundleRow[] | string> {
   const listed = await psql(
     context,
     container,
@@ -555,12 +579,112 @@ async function checkPluginBundles(
     return "The restored database's plugin versions could not be read. Check that the backup restored the plugin tables, then run the drill again.";
   }
   for (const row of rows) {
-    const named = `Plugin ${row.package} version ${row.version}`;
-    const fix =
-      "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
     if (expectedBlobKey(row.organizationId, row.digest) !== row.objectKey) {
-      return `${named} points at a bundle path that does not match its digest ${row.digest}. ${fix}`;
+      return `${
+        bundleName(row)
+      } points at a bundle path that does not match its digest ${row.digest}. ${BUNDLE_FIX}`;
     }
+  }
+  return rows;
+}
+
+const BUNDLE_NAME_PART_LIMIT = 60;
+
+function boundedPart(value: string): string {
+  return value.length <= BUNDLE_NAME_PART_LIMIT
+    ? value
+    : `${value.slice(0, BUNDLE_NAME_PART_LIMIT - 1)}…`;
+}
+
+function bundleName(row: PluginBundleRow): string {
+  return `Plugin ${boundedPart(row.package)} version ${
+    boundedPart(row.version)
+  }`;
+}
+
+export function pluginBundleRemoteObject(row: PluginBundleRow): RemoteObject {
+  return {
+    shape: "blob",
+    objectKey: row.objectKey,
+    sha256: row.digest,
+    sizeBytes: null,
+    named: `The bundle of ${bundleName(row)}`,
+    fix: REMOTE_BUNDLE_FIX,
+  };
+}
+
+async function checkRemoteObjects(
+  context: Context,
+  container: string,
+  references: {
+    readonly skillFiles: readonly SkillReference[];
+    readonly blobs: readonly SkillReference[];
+  },
+): Promise<string | null> {
+  const bundles = await readPluginBundles(context, container);
+  if (typeof bundles === "string") return bundles;
+  const settings = await psql(
+    context,
+    container,
+    "bakery",
+    REMOTE_SETTINGS_SQL,
+  );
+  const target = await openRemoteTarget(
+    settings.code === 0 ? settings.stdout.trim() : "",
+    context.options.keyFile,
+    context.options.allowLoopbackEndpoint ?? false,
+  );
+  if (typeof target === "string") return target;
+  const objects: RemoteObject[] = [
+    ...references.skillFiles.map((entry) => ({
+      shape: "skill-version" as const,
+      objectKey: entry.objectKey,
+      sha256: entry.sha256,
+      sizeBytes: entry.sizeBytes,
+      named: `Skill file ${entry.sha256}${
+        entry.skillVersionId === undefined
+          ? ""
+          : ` of skill version ${entry.skillVersionId}`
+      }`,
+      fix: OBJECT_FIX,
+    })),
+    ...references.blobs.map((entry) => ({
+      shape: "blob" as const,
+      objectKey: entry.objectKey,
+      sha256: entry.sha256,
+      sizeBytes: entry.sizeBytes,
+      named: `Stored file ${entry.sha256}`,
+      fix: OBJECT_FIX,
+    })),
+    ...bundles.map(pluginBundleRemoteObject),
+  ];
+  const client = (context.options.openRemoteClient ?? openSkillStorageClient)(
+    target,
+  );
+  try {
+    for (const object of remoteReadSelection(objects)) {
+      const problem = remoteReadProblem(
+        object,
+        await readRemoteObject(client, target.connection.bucket, object),
+      );
+      if (problem !== null) return problem;
+    }
+    return null;
+  } finally {
+    client.destroy();
+  }
+}
+
+async function checkPluginBundles(
+  context: Context,
+  container: string,
+  stored: string,
+): Promise<string | null> {
+  const rows = await readPluginBundles(context, container);
+  if (typeof rows === "string") return rows;
+  for (const row of rows) {
+    const named = bundleName(row);
+    const fix = BUNDLE_FIX;
     const path = join(stored, row.objectKey);
     let present = false;
     try {
