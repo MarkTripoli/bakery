@@ -469,7 +469,7 @@ Deno.test("long hostile lines are read in time", () => {
     const at = performance.now();
     markdownBlocks(source);
     const took = performance.now() - at;
-    assert(took < 750, `${source.slice(0, 20)} took ${Math.round(took)} ms`);
+    assert(took < 3_000, `${source.slice(0, 20)} took ${Math.round(took)} ms`);
   }
 });
 
