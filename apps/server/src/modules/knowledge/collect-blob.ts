@@ -49,23 +49,30 @@ export async function collectBlob(
   const collected = await withPgTransaction(
     ownerDatabase,
     async (transaction) => {
+      const named = await transaction.query<{ sha256: string }>(
+        `select sha256 from bakery.blobs
+          where organization_id = $1 and id = $2`,
+        [input.organizationId, input.blobId],
+      );
+      const digest = named.rows[0]?.sha256;
+      if (!digest) return null;
+
+      const objectKey = blobObjectKey(input.organizationId, digest);
+      await transaction.query(
+        `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
+        [blobKeyLock(input.organizationId, objectKey)],
+      );
       const found = await transaction.query<
         { sha256: string; size_bytes: string | number }
       >(
         `select sha256, size_bytes
            from bakery.blobs
-          where organization_id = $1 and id = $2
+          where organization_id = $1 and id = $2 and sha256 = $3
           for update`,
-        [input.organizationId, input.blobId],
+        [input.organizationId, input.blobId, digest],
       );
       const row = found.rows[0];
       if (!row) return null;
-
-      const objectKey = blobObjectKey(input.organizationId, row.sha256);
-      await transaction.query(
-        `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
-        [blobKeyLock(input.organizationId, objectKey)],
-      );
 
       // Re-asked under the lock. The check before the lock would be a guess
       // about a moment that has already passed: a version can be published

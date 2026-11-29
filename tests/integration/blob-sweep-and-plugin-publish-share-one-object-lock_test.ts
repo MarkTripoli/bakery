@@ -304,3 +304,133 @@ Deno.test("publishing an artifact version refuses when its bytes went while it w
     await Deno.remove(root, { recursive: true });
   }
 });
+
+Deno.test("a blob sweep that arrives while a publish holds the object lock waits and keeps the bytes", async () => {
+  const root = await Deno.makeTempDir();
+  const store = new SkillFileStore(root);
+  await store.initialize();
+  try {
+    await withWorkerFixture(async (fixture) => {
+      const seeded = await seedArtifact(fixture);
+      const content = new TextEncoder().encode(
+        "bytes published before the sweep",
+      );
+      const digest = await sha256Bytes(content);
+      const objectKey = blobObjectKey(fixture.organizationId, digest);
+      const real = new ScopedOrganizationBlobStore(store);
+      await real.putIfAbsent(fixture.organizationId, digest, content);
+      const inserted = await fixture.pgDatabase.query<{ id: string }>(
+        `insert into bakery.blobs
+           (organization_id, sha256, size_bytes, media_type, created_by_id)
+         values ($1, $2, $3, 'text/plain', $4)
+         returning id`,
+        [
+          fixture.organizationId,
+          digest,
+          content.byteLength,
+          fixture.principalId,
+        ],
+      );
+      const blobId = inserted.rows[0].id;
+      const parent = await fixture.pgDatabase.query<{
+        revision: number;
+        version: number;
+      }>(
+        `select revision, version from bakery.artifacts
+          where organization_id = $1 and id = $2`,
+        [fixture.organizationId, seeded.artifactId],
+      );
+      let statReached!: () => void;
+      let releaseStat!: () => void;
+      const inStat = new Promise<void>((resolve) => statReached = resolve);
+      const statGate = new Promise<void>((resolve) => releaseStat = resolve);
+      const heldStore = {
+        putIfAbsent: real.putIfAbsent.bind(real),
+        read: real.read.bind(real),
+        recover: real.recover.bind(real),
+        stat: async (organizationId: string, sha256: string) => {
+          statReached();
+          await statGate;
+          return await real.stat(organizationId, sha256);
+        },
+      };
+      const publishing = withPgTransaction(
+        fixture.pgDatabase,
+        (transaction) =>
+          commitArtifactVersion(transaction, {
+            blobStore: heldStore,
+            scope: {
+              organizationId: fixture.organizationId,
+              taskId: seeded.taskId,
+              applicationId: crypto.randomUUID(),
+              repositoryId: null,
+              conversationId: null,
+            },
+            parent: {
+              id: seeded.artifactId,
+              revision: parent.rows[0].revision,
+              version: parent.rows[0].version,
+              currentVersionId: seeded.versionId,
+            },
+            version: {
+              parentVersionId: `"${seeded.versionId}"`,
+              runStepId: null,
+              authorId: fixture.principalId,
+              subjectHeadSha: null,
+              subjectBaseSha: null,
+              stepKey: null,
+              metadata: {},
+              content,
+              sha256: digest,
+              mediaType: "text/plain",
+            },
+            promotion: { kind: "human" },
+          }),
+      );
+      const published = publishing.then(
+        (version) => ({ version, error: null }),
+        (error: unknown) => ({ version: null, error }),
+      );
+      await inStat;
+      const collecting = collectBlob(fixture.pgDatabase, store, {
+        organizationId: fixture.organizationId,
+        blobId,
+      }).then(
+        (collected) => ({ collected, error: null }),
+        (error: unknown) => ({ collected: null, error }),
+      );
+      await waitForAdvisoryWaiter(fixture);
+      releaseStat();
+      const publish = await published;
+      const sweep = await collecting;
+      assertEquals(
+        publish.error,
+        null,
+        "the publish is not chosen as a deadlock victim",
+      );
+      assertEquals(
+        sweep.error,
+        null,
+        "the sweep is not chosen as a deadlock victim",
+      );
+      assertEquals(
+        sweep.collected,
+        false,
+        "the sweep keeps the blob the publish now names",
+      );
+      const named = await fixture.pgDatabase.query<{ blob_id: string | null }>(
+        `select blob_id from bakery.artifact_versions
+          where organization_id = $1 and artifact_id = $2 and blob_id is not null`,
+        [fixture.organizationId, seeded.artifactId],
+      );
+      assertEquals(named.rows.map((row) => row.blob_id), [blobId]);
+      assertEquals(
+        await store.stat(objectKey),
+        { sizeBytes: content.byteLength },
+        "the bytes the version names are still held",
+      );
+    }, { skillFileStore: store });
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+});

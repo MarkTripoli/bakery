@@ -204,6 +204,20 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     collect.indexOf("pg_advisory_xact_lock") < collect.indexOf("store.delete("),
     "the collector holds the lock while it deletes bytes",
   );
+  for (
+    const [label, source] of [
+      ["the bundle collector", collect],
+      [
+        "the blob collector",
+        await reader("apps/server/src/modules/knowledge/collect-blob.ts"),
+      ],
+    ] as const
+  ) {
+    assert(
+      source.indexOf("pg_advisory_xact_lock") < source.indexOf("for update"),
+      `${label} takes the object lock before any row lock`,
+    );
+  }
   const writer = await reader(
     "apps/server/src/modules/catalog/plugin-postgres.ts",
   );

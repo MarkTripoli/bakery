@@ -46,6 +46,21 @@ export async function collectPluginBundle(
   const collected = await withPgTransaction(
     ownerDatabase,
     async (transaction) => {
+      const named = await transaction.query<
+        { organization_id: string; bundle_object_ref: string }
+      >(
+        `select version.organization_id, version.bundle_object_ref
+         from bakery.plugin_versions version
+        where version.id = $1`,
+        [versionId],
+      );
+      const key = named.rows[0];
+      if (!key) return null;
+      await transaction.query(
+        `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
+        [blobKeyLock(key.organization_id, key.bundle_object_ref)],
+      );
+
       const version = await transaction.query<
         {
           organization_id: string;
@@ -57,20 +72,12 @@ export async function collectPluginBundle(
         `select version.organization_id, version.bundle_object_ref,
               version.bundle_digest, version.bundle_purged_at
          from bakery.plugin_versions version
-        where version.id = $1
+        where version.id = $1 and version.bundle_object_ref = $2
         for update of version`,
-        [versionId],
+        [versionId, key.bundle_object_ref],
       );
       const row = version.rows[0];
       if (!row || row.bundle_purged_at !== null) return null;
-
-      // Nothing else that writes a version or an artifact blob takes this lock
-      // yet, but taking it here means the day one does, the window is closed by
-      // that change and not by this one.
-      await transaction.query(
-        `select pg_advisory_xact_lock(hashtextextended($1, 0))`,
-        [blobKeyLock(row.organization_id, row.bundle_object_ref)],
-      );
 
       const wanted = await transaction.query(
         `select 1
