@@ -5929,15 +5929,20 @@
             "local"
           ],
           "description": "Updated billing route for the binding."
-        },
+        }
+      ],
+      "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+    },
+    "WorkerProviderBindingAccountChoice": {
+      "fields": [
         {
           "name": "modelProviderAccountId",
           "type": "uuid",
-          "required": false,
-          "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account."
+          "required": true,
+          "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
         }
       ],
-      "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+      "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
     "WorkerProviderAuthAttemptCreate": {
       "fields": [],
