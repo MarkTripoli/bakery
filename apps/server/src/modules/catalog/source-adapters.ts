@@ -309,7 +309,6 @@ export const normalizeSkillSourceLocatorWithoutLookup =
     Promise.resolve([TEST_ENVIRONMENT_ADDRESS])
   );
 
-/** Normalizes the explicit loopback origin injected by a local test fixture. */
 export const normalizeSkillSourceLocatorForTest: SkillSourceLocatorNormalizer =
   (value) => Promise.resolve(normalizeLocator(value, true));
 

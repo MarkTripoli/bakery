@@ -134,6 +134,23 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
   }
 });
 
+Deno.test("a remote written as a bracketed address reaches git with its pin", async () => {
+  const repo = await bareRepository();
+  try {
+    const pinned = await launchForErrors([
+      "ls-remote",
+      repo.dir,
+      "https://[::1]/r.git",
+      "[::1]:443:[::1]",
+      "main",
+    ]);
+    assert(pinned.code !== 0 && pinned.code !== 64);
+    assert(pinned.stderr.includes("::1"));
+  } finally {
+    await Deno.remove(repo.root, { recursive: true });
+  }
+});
+
 Deno.test("every git command the server issues maps onto a launcher operation", () => {
   const dir = "/srv/r.git";
   const oid = "a".repeat(40);
@@ -393,6 +410,41 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
           "example.test:443:93.184.216.34",
         ],
         ["ls-remote", dir, "ext::sh -c id", "x:443:93.184.216.34", "main"],
+        [
+          "ls-remote",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://a:b@example.test/r.git",
+          "a:b@example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          blob,
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://[2606:4700::1]/r.git",
+          "[2606:4700::1]:93.184.216.34",
+          "main",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://[2606:4700::1/r.git",
+          "[2606:4700::1:443:93.184.216.34",
+          "main",
+        ],
         ["ls-remote", dir, "file:///etc", "x:443:93.184.216.34", "main"],
         [
           "ls-remote",

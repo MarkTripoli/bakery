@@ -57,7 +57,7 @@ remote_deadline_seconds=120
 check_url() {
   case "$1" in *[[:space:][:cntrl:]]*) exit 64 ;; esac
   case "$1" in
-    https://[A-Za-z0-9]*) protocols=https ;;
+    https://[A-Za-z0-9]* | https://\[[0-9A-Fa-f:.]*\]/*) protocols=https ;;
     http://127.0.0.1:[0-9]*/*) protocols=https:http ;;
     *) exit 64 ;;
   esac
@@ -66,7 +66,13 @@ check_url() {
 check_pin() {
   authority=${1#*://}
   authority=${authority%%/*}
-  case "$authority" in *:*) ;; *) authority="$authority:443" ;; esac
+  case "$authority" in *@*) exit 64 ;; esac
+  case "$authority" in
+    *\]) authority="$authority:443" ;;
+    \[*\]:* | [!\[]*:*) ;;
+    \[*) exit 64 ;;
+    *) authority="$authority:443" ;;
+  esac
   case "$2" in "$authority":*) ;; *) exit 64 ;; esac
   address=${2#"$authority":}
   case "$address" in "" | *[!0-9A-Fa-f.:\[\]]*) exit 64 ;; esac
