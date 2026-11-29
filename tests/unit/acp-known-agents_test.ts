@@ -460,3 +460,41 @@ Deno.test("the real handshake speaks initialize over stdio to a fake agent proce
     await Deno.remove(dir, { recursive: true });
   }
 });
+
+Deno.test("a handshake ends when the agent answers even if a detached child keeps stderr open", async () => {
+  const dir = await Deno.makeTempDir();
+  const pidFile = join(dir, "detached.pid");
+  try {
+    const daemon = await fakeAgent(
+      dir,
+      "daemon",
+      [
+        "read -r request",
+        "setsid sleep 20 &",
+        `echo $! > ${pidFile}`,
+        "sleep 0.3",
+        'printf \'{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}\\n\'',
+        "sleep 30",
+      ].join("\n"),
+    );
+    const started = performance.now();
+    assert(
+      await runAcpHandshake(
+        fakeTarget(daemon, dir),
+        [],
+        new AbortController().signal,
+      ),
+    );
+    assert(performance.now() - started < 10_000);
+  } finally {
+    const pid = Number(await Deno.readTextFile(pidFile).catch(() => ""));
+    if (pid > 0) {
+      try {
+        Deno.kill(pid, "SIGKILL");
+      } catch {
+        undefined;
+      }
+    }
+    await Deno.remove(dir, { recursive: true });
+  }
+});

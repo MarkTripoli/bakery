@@ -40631,9 +40631,9 @@
         "lastDetectedAt"
       ],
       "fieldTypes": {
-        "agentKey": "enum(claude_code|codex|pi)",
+        "agentKey": "string",
         "displayName": "string",
-        "source": "enum(builtin)",
+        "source": "enum(builtin|acp_known|acp_registry)",
         "version": "string",
         "latestVersion": "string",
         "support": "enum(supported|unsupported)",
@@ -40652,9 +40652,9 @@
       },
       "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content.",
       "fieldDescriptions": {
-        "agentKey": "Built-in coding agent this row is about.",
+        "agentKey": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent.",
         "displayName": "Plain name of the agent as people know it, such as Claude Code.",
-        "source": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi.",
+        "source": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent.",
         "version": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected.",
         "latestVersion": "Newest version the release check offers for this agent; null when unknown.",
         "support": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected.",

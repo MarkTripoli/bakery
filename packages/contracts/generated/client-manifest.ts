@@ -131196,12 +131196,8 @@ export const clientManifest = {
       "properties": {
         "agentKey": {
           "type": "string",
-          "enum": [
-            "claude_code",
-            "codex",
-            "pi"
-          ],
-          "description": "Built-in coding agent this row is about."
+          "maxLength": 65536,
+          "description": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent."
         },
         "displayName": {
           "type": "string",
@@ -131211,9 +131207,11 @@ export const clientManifest = {
         "source": {
           "type": "string",
           "enum": [
-            "builtin"
+            "builtin",
+            "acp_known",
+            "acp_registry"
           ],
-          "description": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi."
+          "description": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent."
         },
         "version": {
           "anyOf": [
@@ -131459,12 +131457,8 @@ export const clientManifest = {
             "properties": {
               "agentKey": {
                 "type": "string",
-                "enum": [
-                  "claude_code",
-                  "codex",
-                  "pi"
-                ],
-                "description": "Built-in coding agent this row is about."
+                "maxLength": 65536,
+                "description": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent."
               },
               "displayName": {
                 "type": "string",
@@ -131474,9 +131468,11 @@ export const clientManifest = {
               "source": {
                 "type": "string",
                 "enum": [
-                  "builtin"
+                  "builtin",
+                  "acp_known",
+                  "acp_registry"
                 ],
-                "description": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi."
+                "description": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent."
               },
               "version": {
                 "anyOf": [

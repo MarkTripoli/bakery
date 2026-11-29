@@ -93,9 +93,10 @@ export async function runAcpHandshake(
   } catch {
     return false;
   }
-  const stderr = child.stderr.pipeTo(new WritableStream()).catch(() =>
-    undefined
-  );
+  const drain = new AbortController();
+  const stderr = child.stderr.pipeTo(new WritableStream(), {
+    signal: drain.signal,
+  }).catch(() => undefined);
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), timeoutMs);
   const abort = () => stop.abort();
@@ -121,6 +122,7 @@ export async function runAcpHandshake(
     await killHarnessProcessGroup(child).catch(() => undefined);
     await child.stdin.close().catch(() => undefined);
     await child.status.catch(() => undefined);
+    drain.abort();
     await stderr;
   }
 }

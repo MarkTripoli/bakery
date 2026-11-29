@@ -5,9 +5,19 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
-  "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1163 agent source and display name fields change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced.",
+  "targetCompatibilityDigest": "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
+  "reason": "Rebound onto main 42d251b5: WorkerAgent now accepts acp:<slug> agent keys and the acp_known and acp_registry sources, so machines with an ACP agent list and update. The earlier approval is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
+      "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1163 agent source and display name fields change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
