@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "09b4dd3a3bb22a09bd85c23f0dc1bbbfbea8e2c4"
+    "42d251b5e79a8dc847b07d7eda548331ac352225"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:42b6cc3333753ea67aa712584d00e39adfdabf4ca2049c47837418b85d7578c9",
-  "reason": "Rebound onto main 09b4dd3a: merging main after #1161 changed the generated contract, so the #1164 provider account routes need an approval for the new digest. The earlier approval for abe55cba is displaced.",
+  "targetCompatibilityDigest": "sha256:b6228f266b700ca93746e6a461c32f43d08e53543dfddf2ca312e49485729741",
+  "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1164 provider account routes change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "09b4dd3a3bb22a09bd85c23f0dc1bbbfbea8e2c4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:42b6cc3333753ea67aa712584d00e39adfdabf4ca2049c47837418b85d7578c9",
+      "reason": "Rebound onto main 09b4dd3a: merging main after #1161 changed the generated contract, so the #1164 provider account routes need an approval for the new digest. The earlier approval for abe55cba is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
