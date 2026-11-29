@@ -785,6 +785,7 @@ export type CatalogPermissionKey =
   | "profile:write"
   | "projectRole:manage"
   | "projectRole:read"
+  | "providerAccount:manageOwn"
   | "providerIncident:read"
   | "providerRoute:manage"
   | "providerRoute:read"
