@@ -1307,6 +1307,18 @@ export function createMachineReadinessWorkflows(
       if (input.expectedInventoryRevision !== hostRow.inventoryRevision) {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
+      const declaredByComponent = input.components.map((component) =>
+        Array.isArray(component.capabilities) &&
+          component.capabilities.every((entry) => typeof entry === "string")
+          ? (component.capabilities as string[]).map((entry) =>
+            entry.toLowerCase()
+          )
+          : []
+      );
+      const checkedCapabilities = input.checks.flatMap((check) => {
+        const capability = capabilityOfCheck(check.checkId);
+        return capability === null ? [] : [capability];
+      });
       const hostCapabilities = hostAllowedCapabilities(
         Array.isArray(hostRow.capabilities) &&
           hostRow.capabilities.every((entry) => typeof entry === "string")
@@ -1314,19 +1326,15 @@ export function createMachineReadinessWorkflows(
             entry.toLowerCase()
           )
           : [],
+        [...declaredByComponent.flat(), ...checkedCapabilities],
       );
       const componentKeys = new Set<string>();
-      for (const component of input.components) {
+      for (const [index, component] of input.components.entries()) {
         if (componentKeys.has(component.componentKey)) {
           throw new StandardError({ code: "UNPROCESSABLE" });
         }
         componentKeys.add(component.componentKey);
-        const declared = Array.isArray(component.capabilities) &&
-            component.capabilities.every((entry) => typeof entry === "string")
-          ? (component.capabilities as string[]).map((entry) =>
-            entry.toLowerCase()
-          )
-          : [];
+        const declared = declaredByComponent[index] ?? [];
         if (!declared.every((entry) => hostCapabilities.includes(entry))) {
           throw new StandardError({ code: "UNPROCESSABLE" });
         }

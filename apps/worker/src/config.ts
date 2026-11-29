@@ -205,13 +205,67 @@ function rejectUnenabledHarnessRepositories(
   }
 }
 
-function readCodingHarness(
+const INSTALLABLE_AGENTS = [
+  { prefix: "CLAUDE", program: "claude" },
+  { prefix: "CODEX", program: "codex" },
+  { prefix: "PI", program: "pi" },
+] as const;
+
+const DETECTED_AGENT_TIME_LIMIT_MS = "120000";
+
+function isRunnableFile(path: string): boolean {
+  try {
+    const info = Deno.statSync(path);
+    return info.isFile && (info.mode === null || (info.mode & 0o111) !== 0);
+  } catch {
+    return false;
+  }
+}
+
+function installedPath(
+  searchPath: string | undefined,
+  program: string,
+): string | undefined {
+  return (searchPath ?? "").split(":")
+    .filter((directory) => directory.startsWith("/"))
+    .map((directory) => join(directory, program))
+    .find(isRunnableFile);
+}
+
+function installedAgents(env: Record<string, string | undefined>) {
+  if (!env.BAKERY_WORKER_AGENT_WORKSPACE?.trim()) return [];
+  return INSTALLABLE_AGENTS.flatMap((agent) => {
+    if (env[`BAKERY_${agent.prefix}_HARNESS`] !== undefined) return [];
+    const path = installedPath(env.PATH, agent.program);
+    return path === undefined ? [] : [{ ...agent, path }];
+  });
+}
+
+function withInstalledAgents(
   env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const workspace = env.BAKERY_WORKER_AGENT_WORKSPACE?.trim();
+  if (!workspace) return env;
+  const detected = installedAgents(env).flatMap((agent) => [
+    [`BAKERY_${agent.prefix}_HARNESS`, "1"],
+    [`BAKERY_${agent.prefix}_HARNESS_REPOSITORY`, workspace],
+    [
+      `BAKERY_${agent.prefix}_HARNESS_TIME_LIMIT_MS`,
+      DETECTED_AGENT_TIME_LIMIT_MS,
+    ],
+    [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`, agent.program],
+  ]);
+  return { ...Object.fromEntries(detected), ...env };
+}
+
+function readCodingHarness(
+  configuredEnv: Record<string, string | undefined>,
 ): {
   codingHarness?: CodingHarnessConfig;
   codingHarnesses: readonly CodingHarnessConfig[];
   codexHarness?: HarnessSettings;
 } {
+  const env = withInstalledAgents(configuredEnv);
   const enabled = enabledHarnessPrefixes(env);
   rejectUnenabledHarnessRepositories(env);
   const codingHarnesses = enabled.map((prefix) => ({
@@ -472,6 +526,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE",
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FD",
   "BAKERY_WORKER_STATE_DIR",
+  "BAKERY_WORKER_AGENT_WORKSPACE",
   "BAKERY_WORKER_NAME",
   "BAKERY_WORKER_CAPABILITIES",
   "BAKERY_WORKER_ADAPTER_CAPABILITIES",
@@ -678,6 +733,7 @@ export function readWorkerLaunchPermissions(
     }),
     stateDir,
     ...harnessRepositories,
+    ...installedAgents(env).map((agent) => agent.path),
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),
     ...(codexAuthSource ? [codexAuthSource] : []),

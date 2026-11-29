@@ -313,6 +313,7 @@ export async function executeClaim(
         asStringArray(identity.host.capabilities).map((entry) =>
           entry.toLowerCase()
         ),
+        requestedCapabilities,
       );
       if (!isSubset(requestedCapabilities, hostCapabilities)) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
@@ -391,6 +392,7 @@ export async function executeClaim(
           attemptNo,
           fence,
           leaseToken,
+          claimCapabilities: requestedCapabilities,
           metadata,
         },
       );

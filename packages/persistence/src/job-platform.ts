@@ -24,7 +24,7 @@ export function hostMeetsJobRequirements(
   host: { readonly os: string; readonly capabilities: readonly string[] },
 ): boolean {
   const satisfied = hostSatisfiedCapabilities(
-    hostAllowedCapabilities(host.capabilities),
+    hostAllowedCapabilities(host.capabilities, host.capabilities),
   );
   if (
     requirements.capabilities.some((capability) =>
