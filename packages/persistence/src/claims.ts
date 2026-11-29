@@ -565,12 +565,20 @@ export function createClaimsRepository(
            not exists (
              select 1
                from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
               where host_agent.organization_id = jobs.organization_id
                 and host_agent.worker_host_id = $6::uuid
            )
            or exists (
              select 1
                from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
               where host_agent.organization_id = jobs.organization_id
                 and host_agent.worker_host_id = $6::uuid
                 and host_agent.enabled

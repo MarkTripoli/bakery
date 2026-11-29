@@ -1243,3 +1243,114 @@ Deno.test("a machine with every agent turned off claims no work at all", () =>
       job.jobId,
     );
   }));
+
+Deno.test("an agent turned on but not installed does not keep an all-off machine claiming", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-off-plus-undetected",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [codexComponent()]);
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'claude_code', true, 2)`,
+      [fixture.organizationId, hostId],
+    );
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    await turnAgentOff(fixture, hostId, "codex");
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204, await refused.clone().text());
+  }));
+
+Deno.test("a machine whose agent rows are all undetected claims as before", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-only-undetected",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'codex', false, 1)`,
+      [fixture.organizationId, hostId],
+    );
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimed = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    assertEquals(
+      (await claimed.json() as { jobId: string }).jobId,
+      job.jobId,
+    );
+  }));
+
+Deno.test("a machine's components page past the first page", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-components-paging",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [codexComponent(), {
+      ...codexComponent(),
+      componentKey: "harness.claude",
+      agentKey: "claude_code",
+      actualVersion: "2.1.331",
+    }]);
+    const all = await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.worker_components where worker_host_id = $1`,
+      [hostId],
+    );
+    assert(all.rows.length >= 2, "the fixture reports at least two components");
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor === null
+        ? "?limit=1"
+        : `?limit=1&cursor=${encodeURIComponent(cursor)}`;
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/components${query}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      const page = await response.json() as {
+        items: { id: string }[];
+        nextCursor: string | null;
+      };
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    assertEquals(seen.sort(), all.rows.map((row) => row.id).sort());
+  }));
