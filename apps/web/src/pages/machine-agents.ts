@@ -1,7 +1,8 @@
-import type {
-  AgentSignInState,
-  AgentSupportState,
-  CodingAgentKey,
+import {
+  type AgentSignInState,
+  type AgentSupportState,
+  type CodingAgentKey,
+  isCodingAgentKey,
 } from "@bakery/contracts/coding-agents";
 import type { RouteBilling } from "./machine-models.ts";
 import type { CodingAgent, MachineBadge } from "./machine-state.ts";
@@ -33,7 +34,7 @@ export type BindingFacts = Readonly<{
 export type ComponentFacts = Readonly<{
   componentKey: string;
   paymentMethods: readonly RouteBilling[];
-  agentKey?: CodingAgentKey | null;
+  agentKey?: string | null;
   actualVersion?: string;
   availableVersion?: string | null;
   signIn?: AgentSignInState | null;
@@ -167,7 +168,7 @@ export function agentRows(
 ): AgentRow[] {
   const detected = new Map(
     components.flatMap((component) =>
-      component.agentKey
+      component.agentKey && isCodingAgentKey(component.agentKey)
         ? [[AGENT_OF_DETECTED_KEY[component.agentKey], component] as const]
         : []
     ),

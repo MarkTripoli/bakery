@@ -195,3 +195,20 @@ Deno.test("a machine held back only by sign-ins says so instead of needing atten
   assertEquals(arrivalAgents("attention", [], null).kind, "looking");
   assertEquals(arrivalAgents("ready", [], []).kind, "none");
 });
+
+Deno.test("an ACP agent, which cannot run jobs yet, gets no row", () => {
+  const acp: ComponentFacts = {
+    componentKey: "harness.acp:gemini",
+    paymentMethods: [],
+    agentKey: "acp:gemini",
+    actualVersion: "0.2.0",
+    signIn: "unknown",
+    support: "supported",
+    observedAt: SEEN,
+  };
+  assertEquals(
+    agentRows([], [], [detected("codex"), acp]).map((row) => row.agent),
+    ["codex"],
+  );
+  assertEquals(agentRows([], [], [acp]), []);
+});
