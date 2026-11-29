@@ -1,6 +1,7 @@
 import {
   type ActionContext,
   type CommandRunner,
+  type CommandRunnerRequest,
   type EncodedSuccessResponse,
   type NormalizedCommandMetadata,
   type StableResponseHeaders,
@@ -225,38 +226,25 @@ export async function storeScopedCommandReplay(options: {
  * authority transaction so replay, mutation, audit, event, outbox, and the
  * completed idempotency row commit together.
  */
+export async function runWithCommandReplay(
+  request: Omit<CommandRunnerRequest, "action">,
+): Promise<EncodedSuccessResponse> {
+  const { context, input, metadata, invokeAndEncode } = request;
+  const replay = requireReplayScope(context);
+  const stored = await readCompletedCommandReplay({
+    context,
+    input,
+    metadata,
+  });
+  if (stored) return stored;
+  const handlerContext = Object.assign({}, context, {
+    commandMetadata: metadata,
+  }) as ActionContext;
+  const encoded = await invokeAndEncode(handlerContext);
+  await storeScopedCommandReplay({ replay, input, metadata, encoded });
+  return encoded;
+}
+
 export function createPostgresCommandRunner(): CommandRunner {
-  return {
-    async run(request) {
-      const { context, input, metadata, invokeAndEncode } = request;
-      const {
-        transaction,
-        scope: replayScope,
-        organizationId,
-        principalId,
-      } = requireReplayScope(context);
-      const replay = await readCompletedCommandReplay({
-        context,
-        input,
-        metadata,
-      });
-      if (replay) return replay;
-      const handlerContext = Object.assign({}, context, {
-        commandMetadata: metadata,
-      }) as ActionContext;
-      const encoded = await invokeAndEncode(handlerContext);
-      await storeScopedCommandReplay({
-        replay: {
-          transaction,
-          scope: replayScope,
-          organizationId,
-          principalId,
-        },
-        input,
-        metadata,
-        encoded,
-      });
-      return encoded;
-    },
-  };
+  return { run: runWithCommandReplay };
 }

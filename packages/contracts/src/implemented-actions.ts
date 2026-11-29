@@ -149,6 +149,8 @@ export const MachineImplementedAction = Object.freeze(
     WorkerInspectEnrollment: "worker.inspectEnrollment",
     WorkerReportInventory: "worker.reportInventory",
     WorkerComponentsList: "workerComponents.list",
+    WorkerAgentsList: "workerAgents.list",
+    WorkerAgentsUpdate: "workerAgents.update",
     WorkersRepairEnrollment: "workers.repairEnrollment",
     WorkerLinkPackage: "worker.linkPackage",
     WorkerInspectLinkCode: "worker.inspectLinkCode",

@@ -38,6 +38,7 @@ import {
   listWorkerMaintenance,
 } from "./maintenance.ts";
 import { reportMaintenance } from "./maintenance-delivery.ts";
+import { listWorkerAgents, updateWorkerAgent } from "./worker-agents.ts";
 import {
   cancelProviderAuthAttempt,
   checkProviderBinding,
@@ -411,6 +412,14 @@ export function createExecutionRoutes(
   app.get(
     "/v1/workers/:id/components",
     routeHandler(options, (context) => listWorkerComponents(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/agents",
+    routeHandler(options, (context) => listWorkerAgents(context, options)),
+  );
+  app.patch(
+    "/v1/workers/:id/agents/:agentKey",
+    routeHandler(options, (context) => updateWorkerAgent(context, options)),
   );
   app.get(
     "/v1/model-provider-accounts",

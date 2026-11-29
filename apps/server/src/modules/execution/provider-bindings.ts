@@ -30,6 +30,7 @@ import {
   machineTransaction,
   type MachineTransactionClient,
   noStoreJsonResponse,
+  parseCursorQuery,
   readinessWorkflows,
 } from "./machines.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
@@ -56,8 +57,7 @@ export async function listModelProviderAccounts(
         filters: JSON.stringify({ ownerPrincipalId: ownerFilter }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const position = await decodeCursor(options.secret, cursor, binding);
       const rows = await transaction.query<
         Record<string, unknown> & {
@@ -133,8 +133,7 @@ export async function listProviderBindings(
         filters: JSON.stringify({ workerHostId }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const position = await decodeCursor(options.secret, cursor, binding);
       const rows = await transaction.query<
         Record<string, unknown> & {
@@ -571,7 +570,7 @@ export async function reportProviderAuth(
   return noStoreJsonResponse(response, 200);
 }
 
-function requireIfMatchVersion(
+export function requireIfMatchVersion(
   context: Context<{ Variables: AuthVariables }>,
 ): number {
   const version = parseStrongIfMatch(context.req.header("If-Match"));
@@ -581,7 +580,9 @@ function requireIfMatchVersion(
   return version;
 }
 
-function requestMetadataLocal(context: Context<{ Variables: AuthVariables }>) {
+export function requestMetadataLocal(
+  context: Context<{ Variables: AuthVariables }>,
+) {
   return {
     requestId: context.req.header("X-Bakery-Request-Id") ??
       crypto.randomUUID(),
