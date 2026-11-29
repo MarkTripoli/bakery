@@ -40,12 +40,15 @@ import {
 import { reportMaintenance } from "./maintenance-delivery.ts";
 import {
   cancelProviderAuthAttempt,
+  checkProviderBinding,
+  chooseProviderBindingAccount,
   createProviderAuthAttempt,
   createProviderBinding,
   getProviderAuthAttempt,
   listModelProviderAccounts,
   listProviderBindings,
   reportProviderAuth,
+  signOutProviderBinding,
   updateProviderBinding,
 } from "./provider-bindings.ts";
 import {
@@ -427,6 +430,24 @@ export function createExecutionRoutes(
   app.patch(
     "/v1/workers/:id/provider-bindings/:bindingId",
     routeHandler(options, (context) => updateProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/checks",
+    routeHandler(options, (context) => checkProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/sign-outs",
+    routeHandler(
+      options,
+      (context) => signOutProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/account-choices",
+    routeHandler(
+      options,
+      (context) => chooseProviderBindingAccount(context, options),
+    ),
   );
   app.post(
     "/v1/workers/:id/provider-bindings/:bindingId/auth-attempts",

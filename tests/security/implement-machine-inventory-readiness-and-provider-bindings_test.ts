@@ -660,12 +660,13 @@ Deno.test("a placement can be pointed only at an account its editor owns", () =>
         fixture,
         "issue1137-sec-attach-theirs",
       );
-      const attach = await patchBinding(
+      const attach = await placementRequest(
         fixture,
         theirs.hostId,
         theirs.binding.id,
-        { modelProviderAccountId: myAccount!.id },
+        "account-choices",
         other,
+        { modelProviderAccountId: myAccount!.id },
       );
       assertEquals(attach.status, 403, await attach.clone().text());
       const problem = await attach.json() as { code: string; reason?: string };
@@ -1275,5 +1276,504 @@ Deno.test("a revoked or archived machine refuses a new sign-in", () =>
       assertEquals(onArchived.status, 422, await onArchived.clone().text());
       assertEquals(await problemCode(onArchived), "UNPROCESSABLE");
       assertEquals(await attemptCount(fixture, binding.id), attemptsBefore);
+    })
+  ));
+
+async function placementRequest(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  hostId: string,
+  bindingId: string,
+  verb: "checks" | "sign-outs" | "account-choices",
+  scope?: WorkerScope,
+  body: Record<string, unknown> = {},
+) {
+  return await adminRequest(
+    fixture,
+    `/v1/workers/${hostId}/provider-bindings/${bindingId}/${verb}`,
+    body,
+    { method: "POST", idempotencyKey: crypto.randomUUID(), scope },
+  );
+}
+
+async function refusedNotYours(response: Response) {
+  assertEquals(response.status, 403, await response.clone().text());
+  const problem = await response.json() as { code: string; reason?: string };
+  assertEquals(problem.code, "AUTH_FORBIDDEN");
+  assertEquals(problem.reason, "account_not_yours");
+}
+
+async function reportSignInState(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  worker: {
+    credential: string;
+    registration: { workerHostId: string; registrationGeneration: number };
+  },
+  signIn: "signed_in" | "signed_out",
+  observedAt: string,
+) {
+  const host = await fixture.pgDatabase.query<{ revision: number }>(
+    `select inventory_revision as revision from bakery.worker_hosts
+      where id = $1`,
+    [worker.registration.workerHostId],
+  );
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/inventory",
+    {
+      reportId: crypto.randomUUID(),
+      hostGeneration: worker.registration.registrationGeneration,
+      expectedInventoryRevision: host.rows[0]?.revision,
+      components: [{
+        componentKey: "harness.claude",
+        kind: "harness",
+        actualVersion: "2.1.331",
+        installOwner: "bakery",
+        adapterVersion: "1.0",
+        observedAt,
+        capabilities: [...workerFixtureCapabilities],
+        maintenanceSupport: { remoteLogin: "device" },
+        agentKey: "claude_code",
+        signIn,
+        detectionTrigger: "start",
+      }],
+      checks: [],
+    },
+    { headers: { ...PROTOCOL }, idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+  await response.body?.cancel();
+}
+
+async function placementState(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  bindingId: string,
+) {
+  return (await fixture.pgDatabase.query<{
+    safeProblem: string | null;
+    lastCheckedAt: Date | null;
+    authGeneration: number;
+    enabled: boolean;
+    billingRoute: string;
+    accountId: string | null;
+  }>(
+    `select safe_problem as "safeProblem", last_checked_at as "lastCheckedAt",
+            auth_generation as "authGeneration", enabled,
+            billing_route as "billingRoute",
+            model_provider_account_id as "accountId"
+       from bakery.worker_provider_bindings where id = $1`,
+    [bindingId],
+  )).rows[0];
+}
+
+async function auditOf(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  operation: string,
+  bindingId: string,
+) {
+  return (await fixture.pgDatabase.query<{
+    principalId: string;
+    details: Record<string, unknown>;
+  }>(
+    `select principal_id as "principalId", details from bakery.audit_events
+      where operation = $1 and resource_id = $2 order by created_at`,
+    [operation, bindingId],
+  )).rows;
+}
+
+async function signedInPlacement(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  name: string,
+  scope?: WorkerScope,
+) {
+  const ready = await signInReadyWorker(fixture, name);
+  const attempt = await createAttempt(
+    fixture,
+    ready.hostId,
+    ready.binding.id,
+    scope,
+  );
+  const completion = await completeSignIn(
+    fixture,
+    ready.worker,
+    attempt.authAttemptId,
+    { billingIdentity: `acct_${name}`, displayIdentity: name },
+  );
+  assertEquals(completion.status, 200, await completion.clone().text());
+  const accountId = await bindingAccount(fixture, ready.binding.id);
+  assert(accountId !== null);
+  return { ...ready, accountId };
+}
+
+Deno.test("an owner checks their own placement from the machine's sign-in report; nobody else can", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const mine = await signedInPlacement(
+        fixture,
+        "issue1137-check-mine",
+        developer,
+      );
+      const admins = await signedInPlacement(fixture, "issue1137-check-admin");
+
+      await reportSignInState(
+        fixture,
+        mine.worker,
+        "signed_out",
+        "2026-09-21T00:00:00.000Z",
+      );
+      const out = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "checks",
+        developer,
+      );
+      assertEquals(out.status, 200, await out.clone().text());
+      const outBody = await out.text();
+      assertEquals(JSON.parse(outBody).safeProblem, "signed_out");
+      assertEquals(outBody.includes("acct_issue1137"), false);
+
+      await reportSignInState(
+        fixture,
+        mine.worker,
+        "signed_in",
+        "2026-09-22T00:00:00.000Z",
+      );
+      const back = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "checks",
+        developer,
+      );
+      assertEquals(back.status, 200, await back.clone().text());
+      assertEquals((await back.json()).safeProblem, null);
+      assertEquals(
+        (await auditOf(
+          fixture,
+          "workerProviderBindings.check",
+          mine.binding.id,
+        ))
+          .map((row) => row.principalId),
+        [developer.principalId, developer.principalId],
+      );
+
+      const before = await placementState(fixture, mine.binding.id);
+      await refusedNotYours(
+        await placementRequest(fixture, mine.hostId, mine.binding.id, "checks"),
+      );
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          admins.hostId,
+          admins.binding.id,
+          "checks",
+          developer,
+        ),
+      );
+      assertEquals(await placementState(fixture, mine.binding.id), before);
+    })
+  ));
+
+Deno.test("an owner signs out their own placement; an Admin may sign out anyone's, another member may not", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const mine = await signedInPlacement(
+        fixture,
+        "issue1137-signout-mine",
+        developer,
+      );
+      const theirs = await signedInPlacement(
+        fixture,
+        "issue1137-signout-theirs",
+        developer,
+      );
+      const admins = await signedInPlacement(
+        fixture,
+        "issue1137-signout-admin",
+      );
+
+      const adminsBefore = await placementState(fixture, admins.binding.id);
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          admins.hostId,
+          admins.binding.id,
+          "sign-outs",
+          developer,
+        ),
+      );
+      assertEquals(
+        await placementState(fixture, admins.binding.id),
+        adminsBefore,
+      );
+
+      const mineBefore = await placementState(fixture, mine.binding.id);
+      const own = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "sign-outs",
+        developer,
+      );
+      assertEquals(own.status, 200, await own.clone().text());
+      assertEquals((await own.json()).safeProblem, "signed_out_on_request");
+      const signedOut = await placementState(fixture, mine.binding.id);
+      assertEquals(
+        signedOut?.authGeneration,
+        (mineBefore?.authGeneration ?? 0) + 1,
+      );
+      assertEquals(signedOut?.accountId, mine.accountId);
+
+      await reportSignInState(
+        fixture,
+        mine.worker,
+        "signed_in",
+        "2026-09-01T00:00:00.000Z",
+      );
+      const stale = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "checks",
+        developer,
+      );
+      assertEquals(stale.status, 200, await stale.clone().text());
+      assertEquals((await stale.json()).safeProblem, "signed_out_on_request");
+
+      const pending = await createAttempt(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+        developer,
+      );
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          theirs.hostId,
+          theirs.binding.id,
+          "checks",
+        ),
+      );
+      const byAdmin = await placementRequest(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+        "sign-outs",
+      );
+      assertEquals(byAdmin.status, 200, await byAdmin.clone().text());
+      await byAdmin.body?.cancel();
+      const attempt = await fixture.pgDatabase.query<{ state: string }>(
+        "select state from bakery.worker_provider_auth_attempts where id = $1",
+        [pending.authAttemptId],
+      );
+      assertEquals(attempt.rows[0]?.state, "canceled");
+      const audit = await auditOf(
+        fixture,
+        "workerProviderBindings.signOut",
+        theirs.binding.id,
+      );
+      assertEquals(audit.map((row) => row.principalId), [fixture.principalId]);
+      assertEquals(
+        audit[0]?.details.accountOwnerPrincipalId,
+        developer.principalId,
+      );
+      assertEquals(audit[0]?.details.ownAccount, false);
+
+      const adminAttempt = await requestAttempt(
+        fixture,
+        theirs.hostId,
+        theirs.binding.id,
+      );
+      await refusedNotYours(adminAttempt);
+
+      const again = await createAttempt(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        developer,
+      );
+      const signedInAgain = await completeSignIn(
+        fixture,
+        mine.worker,
+        again.authAttemptId,
+        {
+          billingIdentity: "acct_issue1137-signout-mine",
+          displayIdentity: "again",
+        },
+      );
+      assertEquals(signedInAgain.status, 200, await signedInAgain.text());
+      assertEquals(
+        (await placementState(fixture, mine.binding.id))?.safeProblem,
+        null,
+      );
+    })
+  ));
+
+Deno.test("an owner points their placement only at their own account, and the machine does not change", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const mine = await signedInPlacement(
+        fixture,
+        "issue1137-choose-mine",
+        developer,
+      );
+      const admins = await signedInPlacement(fixture, "issue1137-choose-admin");
+      const empty = await signInReadyWorker(fixture, "issue1137-choose-empty");
+
+      const hostBefore = await fixture.pgDatabase.query(
+        `select name, status, desired_mode, credential_generation,
+                inventory_revision, readiness_revision
+           from bakery.worker_hosts where id = $1`,
+        [empty.hostId],
+      );
+      const before = await placementState(fixture, empty.binding.id);
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          empty.hostId,
+          empty.binding.id,
+          "account-choices",
+          developer,
+          { modelProviderAccountId: admins.accountId },
+        ),
+      );
+      assertEquals(await bindingAccount(fixture, empty.binding.id), null);
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          admins.hostId,
+          admins.binding.id,
+          "account-choices",
+          developer,
+          { modelProviderAccountId: mine.accountId },
+        ),
+      );
+      assertEquals(
+        await bindingAccount(fixture, admins.binding.id),
+        admins.accountId,
+      );
+      await refusedNotYours(
+        await placementRequest(
+          fixture,
+          empty.hostId,
+          empty.binding.id,
+          "account-choices",
+          undefined,
+          { modelProviderAccountId: mine.accountId },
+        ),
+      );
+
+      const chosen = await placementRequest(
+        fixture,
+        empty.hostId,
+        empty.binding.id,
+        "account-choices",
+        developer,
+        { modelProviderAccountId: mine.accountId },
+      );
+      assertEquals(chosen.status, 200, await chosen.clone().text());
+      assertEquals(
+        (await chosen.json()).modelProviderAccountId,
+        mine.accountId,
+      );
+      const after = await placementState(fixture, empty.binding.id);
+      assertEquals(after?.accountId, mine.accountId);
+      assertEquals(after?.enabled, before?.enabled);
+      assertEquals(after?.billingRoute, before?.billingRoute);
+      assertEquals(after?.authGeneration, before?.authGeneration);
+      const hostAfter = await fixture.pgDatabase.query(
+        `select name, status, desired_mode, credential_generation,
+                inventory_revision, readiness_revision
+           from bakery.worker_hosts where id = $1`,
+        [empty.hostId],
+      );
+      assertEquals(hostAfter.rows, hostBefore.rows);
+      assertEquals(
+        (await auditOf(
+          fixture,
+          "workerProviderBindings.chooseAccount",
+          empty.binding.id,
+        )).map((row) => row.details.accountId),
+        [mine.accountId],
+      );
+
+      const viaUpdate = await patchBinding(
+        fixture,
+        admins.hostId,
+        admins.binding.id,
+        { modelProviderAccountId: admins.accountId },
+        {
+          email: "",
+          principalId: fixture.principalId,
+          adminCookie: fixture.adminCookie,
+          organizationId: fixture.organizationId,
+          ownsAuthIdentity: true,
+        },
+      );
+      assert(
+        viaUpdate.status === 400 || viaUpdate.status === 422,
+        await viaUpdate.clone().text(),
+      );
+      await viaUpdate.body?.cancel();
+    })
+  ));
+
+Deno.test("a revoked or archived machine refuses a check, a sign-out and an account choice", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const mine = await signedInPlacement(
+        fixture,
+        "issue1137-retired",
+        developer,
+      );
+      const revoked = await adminRequest(
+        fixture,
+        `/v1/workers/${mine.hostId}/revocations`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(revoked.status, 200, await revoked.clone().text());
+      await revoked.body?.cancel();
+      const before = await placementState(fixture, mine.binding.id);
+      const tryAll = async () => {
+        for (
+          const [verb, body] of [
+            ["checks", {}],
+            ["sign-outs", {}],
+            ["account-choices", { modelProviderAccountId: mine.accountId }],
+          ] as const
+        ) {
+          const response = await placementRequest(
+            fixture,
+            mine.hostId,
+            mine.binding.id,
+            verb,
+            developer,
+            body,
+          );
+          assertEquals(response.status, 422, await response.clone().text());
+          assertEquals(await problemCode(response), "UNPROCESSABLE");
+        }
+      };
+      await tryAll();
+      const archived = await adminRequest(
+        fixture,
+        `/v1/workers/${mine.hostId}/archives`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(archived.status, 200, await archived.clone().text());
+      await archived.body?.cancel();
+      await tryAll();
+      const adminSignOut = await placementRequest(
+        fixture,
+        mine.hostId,
+        mine.binding.id,
+        "sign-outs",
+      );
+      assertEquals(adminSignOut.status, 422, await adminSignOut.clone().text());
+      await adminSignOut.body?.cancel();
+      assertEquals(await placementState(fixture, mine.binding.id), before);
     })
   ));
