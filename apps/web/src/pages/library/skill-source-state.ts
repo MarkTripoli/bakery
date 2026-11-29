@@ -84,6 +84,7 @@ export type ImportFailure =
   | "unavailableArchive"
   | "timeout"
   | "origin"
+  | "hostNotFound"
   | "limit"
   | "moved"
   | "missingRevision"
@@ -96,6 +97,7 @@ const FAILURE_KINDS: Readonly<Record<string, ImportFailure>> = {
   SOURCE_UNAVAILABLE: "unavailable",
   SOURCE_TIMEOUT: "timeout",
   SOURCE_ORIGIN_REJECTED: "origin",
+  SOURCE_HOST_NOT_FOUND: "hostNotFound",
   SOURCE_LIMIT_EXCEEDED: "limit",
   SOURCE_REVISION_MISMATCH: "moved",
   SOURCE_REVISION_NOT_FOUND: "missingRevision",

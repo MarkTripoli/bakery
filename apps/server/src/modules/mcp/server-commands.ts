@@ -1,4 +1,9 @@
+import { isIP } from "node:net";
 import { z } from "zod";
+import {
+  isNeverPublicHostName,
+  normalizeHost,
+} from "../../platform/telemetry-destinations/address-policy.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { McpServerImplementedAction } from "@bakery/contracts/implemented-actions";
@@ -113,10 +118,10 @@ export function endpointTemplateProblem(template: string): string | null {
   if (labels.slice(-2).some((label) => label.includes("{"))) {
     return "endpoint_placeholder_in_domain";
   }
-  const host = url.hostname.toLowerCase();
+  const host = normalizeHost(url.hostname);
   if (
-    host === "" || host === "localhost" || host.endsWith(".localhost") ||
-    host.startsWith("[") || /^[0-9.]+$/.test(host) || !host.includes(".")
+    url.hostname.startsWith("[") || isIP(host) !== 0 ||
+    /^[0-9.]+$/.test(host) || isNeverPublicHostName(host)
   ) return "endpoint_host_not_public";
   return null;
 }

@@ -46,8 +46,8 @@ import {
 } from "./publication.ts";
 import { SkillFileStore, type SkillFileStoreOperations } from "./storage.ts";
 import type {
-  normalizeSkillSourceLocator,
   SkillSourceAdapter,
+  SkillSourceLocatorNormalizer,
 } from "./source-adapters.ts";
 import type { LocalSkillVersionInput } from "./validation.ts";
 import {
@@ -163,7 +163,7 @@ export function createCatalogRoutes(options: {
   skillFileRoot?: string;
   skillFileStore?: SkillFileStoreOperations;
   sourceAdapter?: SkillSourceAdapter;
-  normalizeSourceLocator?: typeof normalizeSkillSourceLocator;
+  normalizeSourceLocator?: SkillSourceLocatorNormalizer;
   /**
    * A registry built by the caller, so the same catalog operations can be
    * composed into another surface (the worker tool gateway) without a second

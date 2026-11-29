@@ -1,5 +1,9 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP, type LookupFunction } from "node:net";
+import {
+  isNeverPublicHostName,
+  normalizeHost,
+} from "../../platform/telemetry-destinations/address-policy.ts";
 
 /**
  * Which addresses the server may call on behalf of a provider route.
@@ -166,7 +170,11 @@ export function guardedLookup(resolver: Resolver = resolveAll): LookupFunction {
     const wantsAll = options.all === true;
     // An error still has to hand the callback an address-shaped value.
     const fail = (error: Error) => callback(error, "", 0);
-    resolver(hostname).then((addresses) => {
+    const name = normalizeHost(hostname);
+    const answer = isNeverPublicHostName(name)
+      ? Promise.resolve([])
+      : resolver(name);
+    answer.then((addresses) => {
       if (addresses.length === 0) {
         fail(refusal("no address"));
         return;
@@ -194,7 +202,7 @@ export function endpointHostIsRefused(endpoint: string): boolean {
   } catch {
     return true;
   }
-  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const host = normalizeHost(url.hostname);
   return url.protocol !== "https:" || url.username !== "" ||
     url.password !== "" || (isIP(host) !== 0 && isNonPublicAddress(host));
 }

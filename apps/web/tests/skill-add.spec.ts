@@ -98,6 +98,7 @@ type Setup = {
   readonly unreadable?: string;
   readonly hold?: boolean;
   readonly createStatus?: number;
+  readonly createReason?: string;
   readonly madeVersionId?: string;
   readonly inUseBefore?: number;
   readonly nameless?: boolean;
@@ -179,6 +180,19 @@ async function addPage(page: Page, setup: Setup = {}) {
         sourceType: "git" | "url";
       };
       record("/v1/skill-sources", body);
+      if (setup.createReason !== undefined) {
+        return route.fulfill(json({
+          type: "about:blank",
+          title: "x",
+          status: 503,
+          code: "DEPENDENCY_UNAVAILABLE",
+          detail: "x",
+          requestId: uuid(110),
+          traceId: uuid(111),
+          retryable: true,
+          reason: setup.createReason,
+        }, 503));
+      }
       if (setup.createStatus !== undefined) {
         return route.fulfill(
           json({
@@ -534,6 +548,30 @@ test.describe("add a skill from a source", () => {
     await expect(page.getByRole("alert")).toContainText(
       "This repository is already saved. Choose it under A source added before.",
     );
+    expect(sent.map((one) => one.path)).toEqual(["/v1/skill-sources"]);
+  });
+
+  test("an address whose host cannot be found asks to check it and try again", async ({ page }) => {
+    const { sent } = await addPage(page, {
+      createReason: "SOURCE_HOST_NOT_FOUND",
+    });
+    await fillRepository(page);
+    await submit(page).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Bakery could not find example.test. Check the address for a typo. If it is right, try again in a few minutes.",
+    );
+    await still(page, "skill-add-host-not-found");
+    expect(sent.map((one) => one.path)).toEqual(["/v1/skill-sources"]);
+  });
+
+  test("an address that is not public is refused in plain words", async ({ page }) => {
+    const { sent } = await addPage(page, { createStatus: 422 });
+    await fillRepository(page);
+    await submit(page).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "example.test leads to a private or local address. Bakery only reads skills from public addresses.",
+    );
+    await still(page, "skill-add-not-a-public-address");
     expect(sent.map((one) => one.path)).toEqual(["/v1/skill-sources"]);
   });
 
