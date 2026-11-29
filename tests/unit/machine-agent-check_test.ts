@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import {
   CHECK_POLLS,
   checkAgentsNow,
+  checkSettled,
   NOTHING_FOUND_POLLS,
 } from "../../apps/web/src/pages/machine-agent-check.ts";
 
@@ -104,4 +105,18 @@ Deno.test("a machine with no coding agent before or after was still checked", as
     true,
   );
   assertEquals(none.count(), NOTHING_FOUND_POLLS + 1);
+});
+
+Deno.test("a check that throws, or a page that cannot refresh after it, settles as failed", async () => {
+  const refused = () => Promise.reject(new Error("OFFLINE"));
+  const done = () => Promise.resolve(true);
+  assertEquals(
+    [
+      await checkSettled(done, () => Promise.resolve()),
+      await checkSettled(() => Promise.resolve(false), done),
+      await checkSettled(refused, done),
+      await checkSettled(done, refused),
+    ],
+    [true, false, false, false],
+  );
 });

@@ -16,7 +16,6 @@ import type { CodingAgent, MachineBadge } from "./machine-state.ts";
  */
 
 export type AgentState = "ready" | "signedOut" | "notChecked" | "notSignedIn";
-export type PaymentKind = "subscription" | "apiKey" | "localModel";
 
 /** What the page needs of one provider binding. */
 export type BindingFacts = Readonly<{
@@ -99,14 +98,6 @@ export function agentState(binding: BindingFacts | null): AgentState {
     return "signedOut";
   }
   return binding.lastCheckedAt ? "ready" : "notChecked";
-}
-
-export function paymentKind(binding: BindingFacts): PaymentKind {
-  return binding.billingRoute === "api_metered"
-    ? "apiKey"
-    : binding.billingRoute === "local"
-    ? "localModel"
-    : "subscription";
 }
 
 export type AgentRow = Readonly<{

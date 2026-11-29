@@ -27,6 +27,19 @@ export async function checkAgentsNow(
   return await newReportRead(before, detectedAt, wait);
 }
 
+export async function checkSettled(
+  check: () => Promise<boolean>,
+  refresh: () => Promise<unknown>,
+): Promise<boolean> {
+  try {
+    const checked = await check();
+    await refresh();
+    return checked;
+  } catch {
+    return false;
+  }
+}
+
 async function newReportRead(
   before: string | null,
   detectedAt: () => Promise<string | null>,

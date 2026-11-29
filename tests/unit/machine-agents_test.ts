@@ -15,7 +15,6 @@ import {
   minutesLeft,
   pageBadge,
   parseChallenge,
-  paymentKind,
   safeCommand,
 } from "../../apps/web/src/pages/machine-agents.ts";
 
@@ -121,16 +120,6 @@ Deno.test("a row is signed out when the server recorded a problem, ready once ch
     "notChecked",
   );
   assertEquals(agentState(binding({ lastCheckedAt: "" })), "notChecked");
-});
-
-Deno.test("what a binding pays with is the subscription unless it says otherwise", () => {
-  assertEquals(paymentKind(binding()), "subscription");
-  assertEquals(paymentKind(binding({ billingRoute: "api_metered" })), "apiKey");
-  assertEquals(paymentKind(binding({ billingRoute: "local" })), "localModel");
-  assertEquals(
-    paymentKind(binding({ billingRoute: "something-new" })),
-    "subscription",
-  );
 });
 
 Deno.test("one row per agent the machine reported, in its order, then any agent only a binding or component names", () => {

@@ -1,4 +1,4 @@
-import { checkAgentsNow } from "./machine-agent-check.ts";
+import { checkAgentsNow, checkSettled } from "./machine-agent-check.ts";
 import {
   canTakeWork,
   lastDetectedAt,
@@ -331,17 +331,18 @@ export function MachineDetailPage(
       if (!organizationId || checking) return;
       setChecking(true);
       setCheckFailed(false);
-      void checkAgentsNow(
-        api,
-        { organizationId, id: machineId },
-        readDetectedAt,
-      ).then(
-        async (checked) => {
-          await refreshMachine();
-          setCheckFailed(!checked);
-          setChecking(false);
-        },
-      );
+      void checkSettled(
+        () =>
+          checkAgentsNow(
+            api,
+            { organizationId, id: machineId },
+            readDetectedAt,
+          ),
+        refreshMachine,
+      ).then((checked) => {
+        setCheckFailed(!checked);
+        setChecking(false);
+      });
     },
   };
   const agentAccess = workerData?.status === "revoked"
