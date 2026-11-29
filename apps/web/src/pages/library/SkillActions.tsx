@@ -1,12 +1,19 @@
 import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
-import type { SkillResponse } from "../../api/client.ts";
+import type { ApiFailure, SkillResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
   skillDraftQueryOptions,
+  skillUsedByQueryOptions,
+  skillUseGrantsQueryOptions,
 } from "../../api/query.ts";
 import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
@@ -15,6 +22,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { clip, copyName, NAME_LIMIT } from "./copy-workflow.ts";
+import { stoppedUsersPhase } from "./stopped-users.ts";
 import { useCanChangeSkill } from "./useCanChangeSkill.ts";
 import {
   useOrganizationInSentence,
@@ -62,10 +70,16 @@ type Failure =
   | "nameRejected"
   | "conflict"
   | "offline"
+  | "unpublished"
   | "failed";
 
 function failureOf(error: unknown): Failure {
   if (asyncKindForError(error) === "offline") return "offline";
+  const refusal = error as Partial<ApiFailure>;
+  if (
+    refusal.kind === "problem" &&
+    refusal.problem?.reason === "skill_has_no_published_version"
+  ) return "unpublished";
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";
@@ -82,7 +96,11 @@ function failureOf(error: unknown): Failure {
 
 export function useSkillActions(
   skill: SkillResponse,
-): { readonly actions: ReactNode; readonly below: ReactNode } {
+): {
+  readonly actions: ReactNode;
+  readonly below: ReactNode;
+  readonly shareCopy: (() => void) | null;
+} {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -154,7 +172,12 @@ export function useSkillActions(
   });
   const pending = copy.isPending || update.isPending;
 
-  const open = (next: Exclude<Dialog, null>) => {
+  const open = (
+    next: Exclude<Dialog, null>,
+    preferred: "organization" | "personal" = admin
+      ? "organization"
+      : "personal",
+  ) => {
     opener.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -162,10 +185,9 @@ export function useSkillActions(
     setFailure(null);
     setTried(false);
     if (next === "copy") {
-      const scope = admin ? "organization" : "personal";
-      setName(suggestedName(scope));
+      setName(suggestedName(preferred));
       setNameTyped(false);
-      setCopyScope(scope);
+      setCopyScope(preferred);
     }
     if (next === "rename") setName(skill.name);
     setDialog(next);
@@ -545,6 +567,7 @@ export function useSkillActions(
           >
             <UI.Stack gap="compact">
               <UI.Text>{translate("library.skill.turnOff.body")}</UI.Text>
+              <StoppedUsers skill={skill} />
               {failureLine}
             </UI.Stack>
           </UI.AlertDialog>
@@ -552,5 +575,81 @@ export function useSkillActions(
         : null}
     </>
   );
-  return { actions: bar, below };
+  const shareCopy = admin && !offline && skill.activeVersionId !== null
+    ? () => open("copy", "organization")
+    : null;
+  return { actions: bar, below, shareCopy };
+}
+
+function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const usedBy = useInfiniteQuery(
+    skillUsedByQueryOptions(api, scope, skill.id, 100),
+  );
+  const grants = useInfiniteQuery({
+    ...skillUseGrantsQueryOptions(api, scope, skill.id, 100),
+    enabled: skill.scope === "personal" && scope.organizationId !== null,
+  });
+  const reads = skill.scope === "personal" ? [usedBy, grants] : [usedBy];
+  const phase = stoppedUsersPhase(scope.organizationId, reads);
+  if (phase === "unknown") {
+    return (
+      <UI.Text variant="muted">
+        {translate("library.skill.turnOff.unknown")}
+      </UI.Text>
+    );
+  }
+  if (phase === "loading") return <UI.Skeleton shape="row" />;
+  const used = usedBy.data!.pages.flatMap((page) => page.items);
+  const named = (kind: "agent" | "workflow") =>
+    used.filter((item) => item.kind === kind).map((item) =>
+      [item.definitionId, item.definitionName] as const
+    );
+  const agents = new Map(named("agent"));
+  const workflows = new Map([
+    ...named("workflow"),
+    ...(grants.data?.pages.flatMap((page) => page.items) ?? [])
+      .map((grant) => [grant.workflowId, grant.workflowName] as const),
+  ]);
+  const more = reads.some((read) => read.hasNextPage);
+  if (agents.size === 0 && workflows.size === 0 && !more) {
+    return (
+      <UI.Text variant="muted">
+        {translate(
+          skill.scope === "personal"
+            ? "library.skill.turnOff.nonePrivate"
+            : "library.skill.turnOff.none",
+        )}
+      </UI.Text>
+    );
+  }
+  const group = (label: string, names: ReadonlyMap<string, string>) =>
+    names.size === 0 ? null : (
+      <UI.Stack gap="none">
+        <UI.Text variant="muted">{label}</UI.Text>
+        <UI.Stack gap="none" role="list" aria-label={label}>
+          {[...names].map(([id, name]) => (
+            <div key={id} role="listitem">
+              <UI.Text variant="strong">{name}</UI.Text>
+            </div>
+          ))}
+        </UI.Stack>
+      </UI.Stack>
+    );
+  return (
+    <UI.Stack gap="compact">
+      <UI.Text>{translate("library.skill.turnOff.users")}</UI.Text>
+      {group(translate("library.skill.usedBy.agents"), agents)}
+      {group(translate("library.skill.usedBy.workflows"), workflows)}
+      {more
+        ? (
+          <UI.Text variant="muted">
+            {translate("library.skill.turnOff.more")}
+          </UI.Text>
+        )
+        : null}
+    </UI.Stack>
+  );
 }

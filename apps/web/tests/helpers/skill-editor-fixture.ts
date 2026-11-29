@@ -28,6 +28,7 @@ export type EditProblem = {
   readonly line: number | null;
   readonly code: string;
   readonly message: string;
+  readonly missingPath?: string;
 };
 
 export type EditOptions = {
@@ -111,7 +112,7 @@ export async function skillEditorFixture(
     version: 1,
     entryPath: "SKILL.md",
     license: null as string | null,
-    activeRevision: 2,
+    activeRevision: options.baseRevision === null ? 0 : 2,
     files: (options.files ?? DEFAULT_FILES).map((file, index) => ({
       id: EDIT.file(index),
       path: file.path,
