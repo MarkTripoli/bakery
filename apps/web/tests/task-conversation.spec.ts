@@ -270,6 +270,8 @@ type World = {
   candidatesStatus: number;
   /** The reader may share the conversation (the People added link). */
   canShare: boolean;
+  canWrite: boolean;
+  taskPatchStatus: number;
   /** People a mention opened the conversation to. */
   grants: Record<string, unknown>[];
   /** Taking a grant back answers this status (412 is the version conflict). */
@@ -340,6 +342,8 @@ function world(overrides: Partial<World> = {}): World {
     ],
     candidatesStatus: 200,
     canShare: false,
+    canWrite: false,
+    taskPatchStatus: 200,
     grants: [],
     revokeStatus: 200,
     revokes: [],
@@ -369,7 +373,10 @@ async function mockWorld(page: Page, state: World) {
         json: {
           organizationId,
           role: "developer",
-          capabilities: state.canShare ? ["conversation:share"] : [],
+          capabilities: [
+            ...state.canShare ? ["conversation:share"] : [],
+            ...state.canWrite ? ["task:write"] : [],
+          ],
         },
       }),
   );
@@ -454,6 +461,16 @@ async function mockWorld(page: Page, state: World) {
         ifMatch: request.headers()["if-match"],
         body: request.postDataJSON(),
       });
+      if (state.taskPatchStatus !== 200) {
+        return route.fulfill({
+          status: state.taskPatchStatus,
+          contentType: "application/problem+json",
+          json: problem(
+            state.taskPatchStatus,
+            state.taskPatchStatus === 412 ? "PRECONDITION_FAILED" : "INTERNAL",
+          ),
+        });
+      }
       state.task = {
         ...state.task,
         ...request.postDataJSON(),
@@ -775,6 +792,174 @@ test("the brief is not a synthetic transcript message", async ({ page }) => {
   await expect(
     page.getByRole("log").locator("article", { hasText: "Task brief" }),
   ).toHaveCount(0);
+});
+
+const brief = (page: Page) => page.locator('[data-ui-region="task-brief"]');
+const editBrief = (page: Page) =>
+  page.getByRole("button", { name: "Edit title and brief" });
+const saveBrief = (page: Page) =>
+  brief(page).getByRole("button", { name: "Save", exact: true });
+
+test("a writer renames a draft task and rewrites its brief", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const title = brief(page).getByLabel("Title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Add repository onboarding");
+  await expect(brief(page)).toContainText(
+    "What you want done. The agent reads this when a run starts.",
+  );
+  await expect(brief(page).getByText("Task brief")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await still(page, "task-brief-editing");
+  await title.fill("  Repository onboarding  ");
+  await brief(page).getByLabel("Brief").fill("Show every missing check.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Show every missing check.");
+  await expect(
+    conversation(page).getByRole("heading", { level: 1 }),
+  ).toHaveText("Repository onboarding");
+  expect(state.patches).toEqual([{
+    ifMatch: '"v3"',
+    body: {
+      title: "Repository onboarding",
+      description: "Show every missing check.",
+    },
+  }]);
+});
+
+test("an empty title is said under Title and nothing is sent", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("   ");
+  await saveBrief(page).click();
+  await expect(brief(page).getByText("Enter a title.")).toBeVisible();
+  expect(state.patches).toHaveLength(0);
+  await brief(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(brief(page)).toContainText(
+    "Choose a repository and check the worker toolchain.",
+  );
+});
+
+test("a draft with no brief offers to write one", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, description: "" } }),
+  );
+  await expect(brief(page)).toContainText("No brief yet.");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("");
+});
+
+test("editing goes once a run starts, and for a reader", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, status: "active" } }),
+  );
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("a reader is offered no edit", async ({ page }) => {
+  await open(page);
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("someone else's change keeps your text and asks before replacing", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.task = { ...state.task, description: "Their words.", version: 4 };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Someone changed this task while you were editing. Your text is still here. Save to replace their version, or Cancel to see it.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+  state.taskPatchStatus = 200;
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  expect(state.patches.at(-1)?.ifMatch).toBe('"v4"');
+  await expect(brief(page)).toContainText("My words.");
+});
+
+test("a failed save says so and keeps the form", async ({ page }) => {
+  await open(page, world({ canWrite: true, taskPatchStatus: 500 }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Bakery could not save your changes. Try again.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+});
+
+test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title =
+    "Add repository onboarding for every team that imports a repository from GitHub";
+  const dates = {
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: 1,
+  };
+  await page.route(
+    `**/v1/applications/${applicationId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: applicationId,
+          slug: "storefront",
+          name: "Storefront and checkout services",
+          description: "",
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: repositoryId,
+          applicationId,
+          slug: "web",
+          integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+          providerRepoId: "1",
+          owner: "example-organization-with-a-long-name",
+          name: "onboarding-web-application",
+          defaultBranch: "main",
+          activeProfileId: profileId,
+        },
+      }),
+  );
+  await open(page, world({ task: { ...baseTask, title } }));
+  const heading = page.locator(".ui-task-detail__main > header h1");
+  await expect(heading).toHaveText(title);
+  expect(
+    await heading.evaluate((element) =>
+      element.scrollWidth <= element.clientWidth + 1 &&
+      element.scrollHeight <= element.clientHeight + 1 &&
+      element.getBoundingClientRect().bottom <=
+        element.closest("header")!.getBoundingClientRect().bottom + 1
+    ),
+  ).toBe(true);
+  const where = page.locator(".ui-task-detail__subtitle");
+  const line = await where.evaluate((element) => ({
+    oneLine: element.getBoundingClientRect().height <
+      2 * parseFloat(getComputedStyle(element).lineHeight),
+    overflow: getComputedStyle(element).textOverflow,
+    title: element.querySelector("span")?.getAttribute("title"),
+    text: element.textContent,
+  }));
+  expect(line.oneLine).toBe(true);
+  expect(line.overflow).toBe("ellipsis");
+  expect(line.title).toBe(line.text);
+  await still(page, "task-header-phone");
 });
 
 test("the draft persists across reload and is never sent until Send", async ({ page }) => {

@@ -1,5 +1,5 @@
-import { useState } from "react";
 import * as UI from "@bakery/ui";
+import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
 import { useShellViewport } from "../app/responsive.ts";
@@ -260,45 +260,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         )
         : <Ready {...props} />}
     </UI.Stack>
-  );
-}
-
-function MenuPicker(
-  { align = "end", items, label, onSelect, word }: {
-    readonly align?: "start" | "end";
-    readonly items: UI.MenuItem[];
-    readonly label: string;
-    readonly onSelect: (id: string) => void;
-    readonly word: string;
-  },
-) {
-  const [open, setOpen] = useState(false);
-  return (
-    <UI.Popover
-      align={align}
-      label={word}
-      onOpenChange={setOpen}
-      open={open}
-      trigger={
-        <>
-          {label}
-          <UI.IconGlyph name="chevron-down" size="small" />
-        </>
-      }
-      triggerAppearance="toolbar"
-      triggerLabel={label}
-      variant="interactive"
-    >
-      <UI.Menu
-        aria-label={word}
-        items={items}
-        onSelect={(id) => {
-          setOpen(false);
-          onSelect(id);
-        }}
-        variant="selection"
-      />
-    </UI.Popover>
   );
 }
 

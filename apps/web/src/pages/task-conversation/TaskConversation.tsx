@@ -41,6 +41,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useSession } from "../../app/session-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { TaskFromIssue } from "../TaskFromIssue.tsx";
+import { TaskBrief } from "./TaskBrief.tsx";
 import { useMentionField } from "../../mentions/useMentionField.tsx";
 import { Composer } from "./Composer.tsx";
 import { PeopleAddedDialog } from "../../mentions/PeopleAddedDialog.tsx";
@@ -227,6 +228,7 @@ export function TaskConversation(
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canShare = access.data?.capabilities.includes("conversation:share") ===
     true;
+  const canWrite = access.data?.capabilities.includes("task:write") === true;
   const added = useQuery({
     ...conversationAccessQueryOptions(api, scope, conversationId),
     enabled: canShare && Boolean(scope.organizationId),
@@ -807,7 +809,7 @@ export function TaskConversation(
         layout="conversation"
         variant={phone ? "sheet" : "rail"}
         title={task.title}
-        subtitle={subtitle}
+        subtitle={subtitle && <span title={subtitle}>{subtitle}</span>}
         leading={phone
           ? (
             <RouterLink
@@ -951,14 +953,13 @@ export function TaskConversation(
           onShowQuestion={showQuestion}
           taskId={task.id}
         />
-        {task.description && (
-          <UI.Stack gap="compact" data-ui-region="task-brief">
-            <UI.Text variant="caption">
-              {t("tasks.conversation.brief")}
-            </UI.Text>
-            <UI.Text>{task.description}</UI.Text>
-          </UI.Stack>
-        )}
+        <TaskBrief
+          key={task.id}
+          editable={canWrite && task.status === "draft"}
+          online={online}
+          onSaved={refresh}
+          task={task}
+        />
         {loading
           ? <UI.Text role="status">{t("tasks.conversation.loading")}</UI.Text>
           : failed
