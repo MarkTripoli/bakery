@@ -13,6 +13,7 @@ import {
   type RuntimeMonitoring,
 } from "@bakery/config/sentry-deno";
 import {
+  AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
   readWorkerConfig,
   type WorkerConfig,
@@ -93,8 +94,6 @@ function optionalEnvironmentValue(name: string): string | undefined {
     throw error;
   }
 }
-
-export const AGENTS_CHANGED_EXIT_CODE = 75;
 
 export async function main(
   options: WorkerMainOptions = {},

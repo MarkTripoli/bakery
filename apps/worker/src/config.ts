@@ -15,6 +15,8 @@ import {
   type SentryConfig,
 } from "@bakery/config/sentry";
 
+export const AGENTS_CHANGED_EXIT_CODE = 75;
+
 export type CodingHarnessConfig = {
   /** Stable adapter identifier selected by the enabled environment prefix. */
   name: string;
