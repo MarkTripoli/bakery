@@ -829,6 +829,37 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
   }]);
 });
 
+test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const box = await saveBrief(page).boundingBox();
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  expect(
+    await saveBrief(page).evaluate((save) => {
+      const at = save.getBoundingClientRect();
+      return save.contains(
+        document.elementFromPoint(at.x + at.width / 2, at.bottom - 4),
+      );
+    }),
+    JSON.stringify(box),
+  ).toBe(true);
+});
+
+test("on a short window a refused save keeps its reason and Save in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(
+    brief(page).getByText("Someone changed this task", { exact: false }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+});
+
 test("an empty title is said under Title and nothing is sent", async ({ page }) => {
   const state = await open(page, world({ canWrite: true }));
   await editBrief(page).click();

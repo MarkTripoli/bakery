@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -59,9 +59,14 @@ function TaskBriefForm(
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<"changed" | "failed" | null>(null);
   const [replacing, setReplacing] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     globalThis.document.getElementById(`${id}-title`)?.focus();
+    form.current?.scrollIntoView({ block: "nearest" });
   }, [id]);
+  useEffect(() => {
+    if (problem !== null) form.current?.scrollIntoView({ block: "end" });
+  }, [problem]);
   const titleMissing = submitted && title.trim() === "";
   const sameWords = task.title === opened.title &&
     task.description === opened.description;
@@ -97,6 +102,7 @@ function TaskBriefForm(
 
   return (
     <form
+      ref={form}
       data-ui-region="task-brief"
       noValidate
       onSubmit={(event) => void save(event)}
@@ -130,7 +136,7 @@ function TaskBriefForm(
             id={`${id}-brief`}
             maxLength={BRIEF_LIMIT}
             onChange={(event) => setBrief(event.target.value)}
-            rows={6}
+            rows={4}
             value={brief}
           />
         </UI.Field>
