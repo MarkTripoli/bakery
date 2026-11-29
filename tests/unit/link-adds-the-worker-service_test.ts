@@ -95,7 +95,12 @@ Deno.test("the Linux service is one sudo script: account, root, worker, settings
   assert(
     script.includes("BAKERY_WORKER_STATE_DIR=/var/lib/bakery-worker/state"),
   );
-  assert(script.includes("BAKERY_CLAUDE_HARNESS=1"));
+  assert(
+    script.includes(
+      "BAKERY_WORKER_AGENT_WORKSPACE=/var/lib/bakery-worker/workspace",
+    ),
+  );
+  assert(!script.includes("BAKERY_CLAUDE_HARNESS"));
   assert(script.includes("User=bakery-worker"));
   assertEquals(lines.slice(-4), [
     "systemctl daemon-reload",
@@ -119,16 +124,22 @@ Deno.test("a path with a quote stays one shell word", () => {
   assert(script.includes("'/home/o'\\''neil/root'/releases"));
 });
 
-Deno.test("a machine with no coding agent gets no harness settings", () => {
-  const spec = linkServiceSpec(
-    { ...BINDING, capabilities: ["git"] },
-    LINK_LINUX_ROOT,
-    "bakery-worker",
-  );
-  assertEquals(
-    Object.keys(spec.settings).filter((name) => name.includes("HARNESS")),
-    [],
-  );
+Deno.test("a link names no coding agent, with or without an agent in its capabilities", () => {
+  for (const capabilities of [["git"], ["git", "claude"], ["git", "codex"]]) {
+    const spec = linkServiceSpec(
+      { ...BINDING, capabilities },
+      LINK_LINUX_ROOT,
+      "bakery-worker",
+    );
+    assertEquals(
+      Object.keys(spec.settings).filter((name) => name.includes("HARNESS")),
+      [],
+    );
+    assertEquals(
+      spec.settings.BAKERY_WORKER_AGENT_WORKSPACE,
+      "/var/lib/bakery-worker/workspace",
+    );
+  }
 });
 
 Deno.test("on Linux, link runs the script once under sudo and stops on a failure", async () => {

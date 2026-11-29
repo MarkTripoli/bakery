@@ -489,14 +489,18 @@ const CLAUDE_HOST_CAPABILITIES: ReadonlySet<string> = new Set([
 ]);
 
 export function hostAllowedCapabilities(
-  allowed: readonly string[],
+  ceiling: readonly string[],
+  advertised: readonly string[],
 ): readonly string[] {
-  return allowed.some((capability) =>
-      CLAUDE_HOST_CAPABILITIES.has(capability)
-    ) &&
-      !allowed.includes(TOOL_GATEWAY_CAPABILITY)
-    ? [...allowed, TOOL_GATEWAY_CAPABILITY]
-    : allowed;
+  const allowed = new Set([
+    ...ceiling,
+    ...advertised.filter(isHarnessCapability),
+  ]);
+  const runsClaude =
+    ceiling.some((capability) => CLAUDE_HOST_CAPABILITIES.has(capability)) ||
+    advertised.includes(harnessCapability("claude_code"));
+  if (runsClaude) allowed.add(TOOL_GATEWAY_CAPABILITY);
+  return [...allowed];
 }
 
 /**

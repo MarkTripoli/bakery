@@ -10,6 +10,7 @@ import {
   adminRequest,
   createWorkerScope,
   workerCredential,
+  workerRequest,
   type WorkerScope,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
@@ -129,6 +130,29 @@ async function poll(fixture: Fixture, requestId: string, deviceSecret: string) {
 async function problem(response: Response) {
   return await response.json() as { code?: string; reason?: string };
 }
+
+async function claim(
+  fixture: Fixture,
+  credential: string,
+  workerHostId: string,
+  capabilities: string[],
+): Promise<Response> {
+  const claimKey = crypto.randomUUID();
+  return await workerRequest(
+    fixture,
+    credential,
+    "/v1/worker/claims",
+    { claimKey, workerHostId, capabilities },
+    { idempotencyKey: claimKey },
+  );
+}
+
+const CODEX_AGENT = ["git", "model", "harness:codex"];
+const CODEX_AND_CLAUDE = [
+  ...CODEX_AGENT,
+  "harness:claude_code",
+  "tool-gateway",
+];
 
 Deno.test("a link code cannot register a second machine after the first", () =>
   withWorkerFixture(async (fixture) => {
@@ -283,6 +307,139 @@ Deno.test("registration cannot raise the slots or capabilities a link code binds
       [enrollmentId],
     );
     assertEquals(row.rows[0]!.consumed, false);
+  }));
+
+Deno.test("a machine linked without naming an agent registers every agent it runs", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model"],
+    });
+    const registered = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      workerCredential(),
+      {
+        slots: 1,
+        capabilities: [
+          "git",
+          "model",
+          "harness:claude_code",
+          "harness:codex",
+          "tool-gateway",
+        ],
+      },
+    );
+    assertEquals(registered.status, 200, await registered.clone().text());
+  }));
+
+Deno.test("a machine that runs no Claude Code cannot claim the tool gateway", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model"],
+    });
+    const refused = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      workerCredential(),
+      {
+        slots: 1,
+        capabilities: ["git", "harness:codex", "tool-gateway"],
+      },
+    );
+    assertEquals(refused.status, 422);
+  }));
+
+Deno.test("a machine linked with Codex claims with Claude Code once it is installed", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model"],
+    });
+    const credential = workerCredential();
+    const registered = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      credential,
+      { slots: 1, capabilities: CODEX_AGENT },
+    );
+    assertEquals(registered.status, 200, await registered.clone().text());
+    const { workerHostId } = await registered.json();
+    fixture.workerHostIds.push(workerHostId);
+    const withClaude = await claim(
+      fixture,
+      credential,
+      workerHostId,
+      CODEX_AND_CLAUDE,
+    );
+    assertEquals(withClaude.status, 204, await withClaude.clone().text());
+    const outsideTheLink = await claim(fixture, credential, workerHostId, [
+      ...CODEX_AND_CLAUDE,
+      "ios",
+    ]);
+    assertEquals(outsideTheLink.status, 403);
+    assertEquals((await problem(outsideTheLink)).code, "AUTH_FORBIDDEN");
+    const gatewayWithoutClaude = await claim(
+      fixture,
+      credential,
+      workerHostId,
+      [...CODEX_AGENT, "tool-gateway"],
+    );
+    assertEquals(gatewayWithoutClaude.status, 403);
+    assertEquals((await problem(gatewayWithoutClaude)).code, "AUTH_FORBIDDEN");
+  }));
+
+Deno.test("a repaired machine claims with every agent it registers", () =>
+  withWorkerFixture(async (fixture) => {
+    await clearLinkRateLimits(fixture);
+    const { linkCode } = await enrollForLink(fixture, {
+      slots: 1,
+      capabilities: ["git", "model", "codex"],
+    });
+    const first = await registerWithLinkCode(
+      fixture,
+      linkCode,
+      workerCredential(),
+      { slots: 1, capabilities: ["git", "model", "codex", "harness:codex"] },
+    );
+    assertEquals(first.status, 200, await first.clone().text());
+    const { workerHostId } = await first.json();
+    fixture.workerHostIds.push(workerHostId);
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${workerHostId}/revocations`,
+      {},
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200, await revoked.clone().text());
+    const repair = await adminRequest(
+      fixture,
+      `/v1/workers/${workerHostId}/enrollments`,
+      {},
+      { idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(repair.status, 201, await repair.clone().text());
+    const withClaude = ["codex", ...CODEX_AND_CLAUDE];
+    const credential = workerCredential();
+    const repaired = await registerWithLinkCode(
+      fixture,
+      (await repair.json()).linkCode,
+      credential,
+      { slots: 1, capabilities: withClaude },
+    );
+    assertEquals(repaired.status, 200, await repaired.clone().text());
+    const claimed = await claim(fixture, credential, workerHostId, withClaude);
+    assertEquals(claimed.status, 204, await claimed.clone().text());
+    const outsideTheHost = await claim(fixture, credential, workerHostId, [
+      ...withClaude,
+      "ios",
+    ]);
+    assertEquals(outsideTheHost.status, 403);
+    assertEquals((await problem(outsideTheHost)).code, "AUTH_FORBIDDEN");
   }));
 
 Deno.test("guessing codes hits RATE_LIMITED", () =>

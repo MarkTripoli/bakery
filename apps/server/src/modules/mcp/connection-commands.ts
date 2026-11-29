@@ -3,6 +3,7 @@ import type { SecretsKeyConfig } from "@bakery/config";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { contractSchemas } from "@bakery/contracts/contracts";
 import { McpConnectionImplementedAction } from "@bakery/contracts/implemented-actions";
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import {
   requireCommandMetadata,
   StandardError,
@@ -301,21 +302,45 @@ export async function requirePlacement(
   if (workerHostId === null) {
     throw unprocessable(["workerHostId"], "worker_host_required");
   }
-  const host = (await transaction.query<{ capabilities: unknown }>(
-    `select capabilities from bakery.worker_hosts
-      where organization_id = $1 and id = $2`,
+  const host = (await transaction.query<
+    { capabilities: unknown; installed: unknown }
+  >(
+    `select host.capabilities,
+            coalesce((
+              select jsonb_agg(capability)
+                from bakery.worker_components component,
+                     jsonb_array_elements_text(
+                       case jsonb_typeof(component.capabilities)
+                         when 'array' then component.capabilities
+                         else '[]'::jsonb
+                       end
+                     ) capability
+               where component.organization_id = host.organization_id
+                 and component.worker_host_id = host.id
+            ), '[]'::jsonb) as installed
+       from bakery.worker_hosts host
+      where host.organization_id = $1 and host.id = $2`,
     [organizationId, workerHostId],
   )).rows[0];
   if (host === undefined) {
     throw unprocessable(["workerHostId"], "worker_host_unknown");
   }
   const offered = new Set(
-    Array.isArray(host.capabilities) ? host.capabilities : [],
+    hostAllowedCapabilities(
+      stringEntries(host.capabilities),
+      stringEntries(host.installed),
+    ),
   );
   if (!server.requiredCapabilities.every((name) => offered.has(name))) {
     throw unprocessable(["workerHostId"], "worker_host_lacks_capabilities");
   }
   return workerHostId;
+}
+
+function stringEntries(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
 }
 
 /** Refuses a config the server's schema does not accept, naming the path. */

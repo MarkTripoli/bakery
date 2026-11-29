@@ -210,6 +210,7 @@ export type ClaimsRepository = {
     attemptNo: number;
     fence: bigint;
     leaseToken: string;
+    claimCapabilities: readonly string[];
     metadata: RequestMetadata;
   }): Promise<ClaimLease>;
   prepareIdentityOperation(
@@ -422,11 +423,12 @@ export function createClaimsRepository(
             typeof value === "string"
           )
           : [],
+        requestedCapabilities,
       );
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
       ) => enrolled.includes(capability));
-      const advertisedHarnesses = requestedCapabilities.filter(
+      const advertisedHarnesses = authenticatedCapabilities.filter(
         isHarnessCapability,
       );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
@@ -792,8 +794,9 @@ export function createClaimsRepository(
         `insert into bakery.job_attempts (
          organization_id, job_id, worker_host_id,
          worker_session_id, worker_session_generation,
-         attempt_no, fence, lease_token_hash, lease_expires_at, status
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased')
+         attempt_no, fence, lease_token_hash, lease_expires_at, status,
+         claim_capabilities
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased', $10::jsonb)
        returning id`,
         [
           options.organizationId,
@@ -805,6 +808,7 @@ export function createClaimsRepository(
           options.fence.toString(),
           await sha256Hex(options.leaseToken),
           timingRow.expires_at,
+          JSON.stringify(options.claimCapabilities),
         ],
       );
       const jobUpdate = await transaction.query<{ version: number }>(
