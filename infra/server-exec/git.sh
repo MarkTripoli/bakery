@@ -66,7 +66,7 @@ check_url() {
 check_pin() {
   authority=${1#*://}
   authority=${authority%%/*}
-  case "$authority" in *@*) exit 64 ;; esac
+  case "$authority" in *[!]A-Za-z0-9._:[-]*) exit 64 ;; esac
   case "$authority" in
     *\]) authority="$authority:443" ;;
     \[*\]:* | [!\[]*:*) ;;

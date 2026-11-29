@@ -425,6 +425,20 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
           "main",
         ],
         [
+          "ls-remote",
+          dir,
+          "https://ex%61mple.test/r.git",
+          "ex%61mple.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test%2F/r.git",
+          "example.test%2F:443:93.184.216.34",
+          "main",
+        ],
+        [
           "fetch-blobs",
           dir,
           "https://a@example.test/r.git",
