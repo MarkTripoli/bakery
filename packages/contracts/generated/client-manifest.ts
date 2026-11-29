@@ -14854,14 +14854,24 @@ export const clientManifest = {
           "type": "object",
           "properties": {
             "harness": {
-              "type": "string",
-              "enum": [
-                "pi",
-                "claude_code",
-                "codex",
-                "mastra"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pi",
+                    "claude_code",
+                    "codex",
+                    "mastra"
+                  ],
+                  "description": "A built-in agent: pi, claude_code or codex, or mastra for library packages."
+                },
+                {
+                  "type": "string",
+                  "pattern": "^acp:[a-z0-9-]{1,64}$",
+                  "description": "An Agent Client Protocol agent, written acp:<slug> with a slug of 1 to 64 lowercase letters, digits or dashes."
+                }
               ],
-              "description": "Execution harness selected for this agent version."
+              "description": "Execution harness selected for this agent version: a built-in agent or acp:<slug>."
             },
             "billing": {
               "description": "Optional model billing policy for this agent version.",
@@ -24279,12 +24289,57 @@ export const clientManifest = {
                 "x-utf8-max-bytes": 8000
               },
               "agentKey": {
-                "description": "Built-in coding agent this harness component is, set only by agent detection and only on that agent's own component key (harness.claude, harness.codex or harness.pi); omitted for every other component. The server derives whether its actualVersion is supported from this key.",
+                "description": "Coding agent this harness component is, set only by agent detection and only on that agent's own component key: claude_code, codex or pi on harness.claude, harness.codex or harness.pi, or acp:<slug> (1 to 64 lowercase letters, digits or dashes) for an Agent Client Protocol agent on harness.acp:<slug>. Omitted for every other component. The server derives whether its actualVersion is supported from this key. WorkerInventoryComponent.agentKey must contain at most 68 characters. WorkerInventoryComponent.agentKey must match the pattern ^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$.",
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$"
+              },
+              "source": {
+                "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key.",
                 "type": "string",
                 "enum": [
-                  "claude_code",
-                  "codex",
-                  "pi"
+                  "builtin",
+                  "acp_known",
+                  "acp_registry"
+                ]
+              },
+              "featureSteering": {
+                "description": "WorkerInventoryComponent.featureSteering may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent can be steered while a job runs; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "featureToolGateway": {
+                "description": "WorkerInventoryComponent.featureToolGateway may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent can use the Bakery tool gateway; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "featureUsage": {
+                "description": "WorkerInventoryComponent.featureUsage may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent reports token usage; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
                 ]
               },
               "signIn": {
@@ -55311,13 +55366,9 @@ export const clientManifest = {
               "agentKey": {
                 "anyOf": [
                   {
-                    "description": "Built-in coding agent this component is when the worker's agent detection reported it; null for the worker binary, toolchains and any component detection did not report.",
+                    "description": "Coding agent this component is when the worker's agent detection reported it: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent; null for the worker binary, toolchains and any component detection did not report.",
                     "type": "string",
-                    "enum": [
-                      "claude_code",
-                      "codex",
-                      "pi"
-                    ]
+                    "maxLength": 65536
                   },
                   {
                     "type": "null",
@@ -55364,7 +55415,7 @@ export const clientManifest = {
               "supportedRange": {
                 "anyOf": [
                   {
-                    "description": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null.",
+                    "description": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null or Bakery knows no range for that agent.",
                     "type": "string",
                     "maxLength": 65536
                   },
@@ -55392,6 +55443,63 @@ export const clientManifest = {
                   }
                 ],
                 "description": "WorkerComponent.detectionTrigger may be null in the safe projection."
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "description": "Which list the agent came from: builtin, acp_known (the ACP list shipped with the worker) or acp_registry; null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "builtin",
+                      "acp_known",
+                      "acp_registry"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.source may be null in the safe projection."
+              },
+              "featureSteering": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent can be steered while a job runs, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureSteering may be null in the safe projection."
+              },
+              "featureToolGateway": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent can use the Bakery tool gateway, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureToolGateway may be null in the safe projection."
+              },
+              "featureUsage": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent reports token usage, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureUsage may be null in the safe projection."
               }
             },
             "required": [

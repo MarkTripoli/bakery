@@ -1095,7 +1095,10 @@ export async function listWorkerComponents(
                 maintenance_support as "maintenanceSupport",
                 agent_key as "agentKey", sign_in_state as "signIn", support,
                 supported_range as "supportedRange",
-                detection_trigger as "detectionTrigger"
+                detection_trigger as "detectionTrigger", source,
+                feature_steering as "featureSteering",
+                feature_tool_gateway as "featureToolGateway",
+                feature_usage as "featureUsage"
          from bakery.worker_components
          where organization_id = $1 and worker_host_id = $2
            and ($3::timestamptz is null or (observed_at, id) > ($3, $4::uuid))

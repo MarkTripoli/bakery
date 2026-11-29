@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
-import { AgentDetector, agentProbeTargets } from "./agent-detection.ts";
+import {
+  AgentDetector,
+  agentProbeTargets,
+  programOnPath,
+} from "./agent-detection.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
 import { type AttemptProof, WorkerApiClient } from "./client.ts";
 import {
@@ -529,6 +533,10 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         codexHome: config.codexAuthSourceDir,
         piAgentDir: piAgentSourceDir,
       }),
+      acpLocations: {
+        home: home ?? config.stateDir,
+        findProgram: programOnPath,
+      },
     });
     void agentDetection.detect("start");
     const maintenance = new MaintenanceExecutor({

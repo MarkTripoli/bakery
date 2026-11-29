@@ -5483,7 +5483,7 @@
       "rules": [
         "components[i].capabilities must stay within the host's granted capability set: a component or check advertising capacity beyond the enrollment ceiling returns UNPROCESSABLE and the report is not applied.",
         "checkId either names a global readiness check (credential_isolation, supervisor_health, spool_access, disk_threshold, protocol_compatible) or gates one granted capability as capability:<capability>.",
-        "components[i].agentKey, signIn and detectionTrigger come together and only on a harness component whose componentKey is that agent's own (harness.claude, harness.codex, harness.pi); any other combination returns UNPROCESSABLE and the report is not applied.",
+        "components[i].agentKey, signIn and detectionTrigger come together and only on a harness component whose componentKey is that agent's own (harness.claude, harness.codex, harness.pi, or harness.acp:<slug> for acp:<slug>); source and the feature flags only come with agentKey, a built-in key takes only source builtin, and an acp: key needs source acp_known and a key on the shipped known list; any other combination returns UNPROCESSABLE and the report is not applied.",
         "Unsafe host reports (failing credential isolation or a fresh failed required check) block scheduling; the server never trusts worker liveness or clock values."
       ],
       "description": "Authenticated worker inventory/check report: bounded allowlisted component and check entries carrying the report ID, boot context, expected inventory revision and current host generation; the server assigns receipt time and rejects stale generations."
@@ -5588,14 +5588,45 @@
         },
         {
           "name": "agentKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 68,
+            "pattern": "^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$"
+          },
+          "description": "Coding agent this harness component is, set only by agent detection and only on that agent's own component key: claude_code, codex or pi on harness.claude, harness.codex or harness.pi, or acp:<slug> (1 to 64 lowercase letters, digits or dashes) for an Agent Client Protocol agent on harness.acp:<slug>. Omitted for every other component. The server derives whether its actualVersion is supported from this key."
+        },
+        {
+          "name": "source",
           "type": "enum",
           "required": false,
           "enum": [
-            "claude_code",
-            "codex",
-            "pi"
+            "builtin",
+            "acp_known",
+            "acp_registry"
           ],
-          "description": "Built-in coding agent this harness component is, set only by agent detection and only on that agent's own component key (harness.claude, harness.codex or harness.pi); omitted for every other component. The server derives whether its actualVersion is supported from this key."
+          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
+        },
+        {
+          "name": "featureSteering",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent can be steered while a job runs; null or omitted when unknown. Only with agentKey."
+        },
+        {
+          "name": "featureToolGateway",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent can use the Bakery tool gateway; null or omitted when unknown. Only with agentKey."
+        },
+        {
+          "name": "featureUsage",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent reports token usage; null or omitted when unknown. Only with agentKey."
         },
         {
           "name": "signIn",
@@ -27931,7 +27962,11 @@
         "signIn",
         "support",
         "supportedRange",
-        "detectionTrigger"
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
       ],
       "nullableFields": [
         "actualDigest",
@@ -27941,14 +27976,22 @@
         "signIn",
         "support",
         "supportedRange",
-        "detectionTrigger"
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
       ],
       "optionalFields": [
         "agentKey",
         "signIn",
         "support",
         "supportedRange",
-        "detectionTrigger"
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -27963,11 +28006,15 @@
         "channel": "string",
         "observedAt": "timestamp",
         "maintenanceSupport": "json",
-        "agentKey": "enum(claude_code|codex|pi)",
+        "agentKey": "string",
         "signIn": "enum(signed_in|signed_out|unknown)",
         "support": "enum(supported|unsupported)",
         "supportedRange": "string",
-        "detectionTrigger": "enum(start|schedule|refresh)"
+        "detectionTrigger": "enum(start|schedule|refresh)",
+        "source": "enum(builtin|acp_known|acp_registry)",
+        "featureSteering": "boolean",
+        "featureToolGateway": "boolean",
+        "featureUsage": "boolean"
       },
       "description": "One installed/known component on a machine, projected from the worker's latest inventory report: discovered installs, versions, install owner and structured adapter support. Externally managed installations are read-only until an Admin explicitly adopts them; paths stay host-local.",
       "fieldDescriptions": {
@@ -27983,11 +28030,15 @@
         "channel": "Update channel of the component, when managed.",
         "observedAt": "UTC timestamp when the component state was observed.",
         "maintenanceSupport": "Structured adapter support flags, including remote-login support.",
-        "agentKey": "Built-in coding agent this component is when the worker's agent detection reported it; null for the worker binary, toolchains and any component detection did not report.",
+        "agentKey": "Coding agent this component is when the worker's agent detection reported it: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent; null for the worker binary, toolchains and any component detection did not report.",
         "signIn": "The agent's own sign-in status as the worker last read it: signed_in, signed_out, or unknown when the agent has no status command or its answer was neither. Only this state is stored, never account names, tokens or command output; null when agentKey is null.",
         "support": "Whether actualVersion meets Bakery's minimum supported version for this agent, judged by the server from the shared per-agent table; a version the worker could not read is unsupported. Null when agentKey is null.",
-        "supportedRange": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null.",
-        "detectionTrigger": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null."
+        "supportedRange": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null or Bakery knows no range for that agent.",
+        "detectionTrigger": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null.",
+        "source": "Which list the agent came from: builtin, acp_known (the ACP list shipped with the worker) or acp_registry; null when agentKey is null.",
+        "featureSteering": "Whether the agent can be steered while a job runs, as its detection reported; null when unknown or agentKey is null.",
+        "featureToolGateway": "Whether the agent can use the Bakery tool gateway, as its detection reported; null when unknown or agentKey is null.",
+        "featureUsage": "Whether the agent reports token usage, as its detection reported; null when unknown or agentKey is null."
       }
     },
     "ModelProviderAccount": {

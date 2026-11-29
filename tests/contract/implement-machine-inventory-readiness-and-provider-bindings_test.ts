@@ -867,6 +867,90 @@ function detectedAgent(
   };
 }
 
+Deno.test("a known ACP agent is stored with its source and features and reads back with its supported range", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-known-agent",
+      capabilities: ["git"],
+    });
+    const gemini = {
+      ...detectedAgent(
+        "harness.acp:gemini",
+        "acp:gemini",
+        "0.62.0",
+        "unknown",
+        "schedule",
+      ),
+      source: "acp_known",
+      featureSteering: null,
+      featureToolGateway: false,
+      featureUsage: true,
+    };
+    const report = (components: unknown[]) =>
+      workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/inventory",
+        {
+          reportId: crypto.randomUUID(),
+          hostGeneration: worker.registration.registrationGeneration,
+          expectedInventoryRevision: 1,
+          components,
+          checks: [],
+        },
+        {
+          headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+          idempotencyKey: crypto.randomUUID(),
+        },
+      );
+    const unlisted = await report([{
+      ...gemini,
+      componentKey: "harness.acp:not-listed",
+      agentKey: "acp:not-listed",
+    }]);
+    assertEquals(await problemCode(unlisted), "UNPROCESSABLE");
+    const accepted = await report([gemini]);
+    assertEquals(accepted.status, 200);
+    await accepted.body?.cancel();
+    const response = await adminRequest(
+      fixture,
+      `/v1/workers/${worker.registration.workerHostId}/components?limit=25`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(response.status, 200);
+    const page = contractSchemas["Page<WorkerComponent>"].parse(
+      await response.json(),
+    ) as unknown as { items: Record<string, unknown>[] };
+    const item = page.items.find((entry) =>
+      entry.componentKey === "harness.acp:gemini"
+    );
+    assertEquals(
+      [
+        item?.agentKey,
+        item?.source,
+        item?.support,
+        item?.supportedRange,
+        item?.signIn,
+        item?.featureSteering,
+        item?.featureToolGateway,
+        item?.featureUsage,
+        item?.paymentMethods,
+      ],
+      [
+        "acp:gemini",
+        "acp_known",
+        "supported",
+        ">=0.2.0",
+        "unknown",
+        null,
+        false,
+        true,
+        [],
+      ],
+    );
+  }));
+
 Deno.test("a detected coding agent reads back with its sign-in state and whether its version is supported", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {

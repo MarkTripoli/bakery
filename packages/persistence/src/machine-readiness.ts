@@ -1,10 +1,13 @@
 import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import {
+  acpKnownAgent,
   AGENT_DETECTION_TRIGGERS,
   AGENT_SIGN_IN_STATES,
+  agentComponentKey,
+  type AgentSource,
+  agentSourceOf,
   agentVersionSupport,
-  CODING_AGENT_COMPONENT_KEYS,
-  isCodingAgentKey,
+  isMachineAgentKey,
   supportedAgentRange,
 } from "@bakery/contracts/coding-agents";
 import { ACCOUNT_NOT_YOURS, StandardError } from "@bakery/contracts/http";
@@ -257,6 +260,10 @@ export type InventoryComponentInput = {
   agentKey?: string | null;
   signIn?: string | null;
   detectionTrigger?: string | null;
+  source?: string | null;
+  featureSteering?: boolean | null;
+  featureToolGateway?: boolean | null;
+  featureUsage?: boolean | null;
 };
 
 type AgentDetectionColumns = {
@@ -265,6 +272,10 @@ type AgentDetectionColumns = {
   support: string | null;
   supportedRange: string | null;
   detectionTrigger: string | null;
+  source: AgentSource | null;
+  featureSteering: boolean | null;
+  featureToolGateway: boolean | null;
+  featureUsage: boolean | null;
 };
 
 const NOT_A_DETECTED_AGENT: AgentDetectionColumns = Object.freeze({
@@ -273,23 +284,54 @@ const NOT_A_DETECTED_AGENT: AgentDetectionColumns = Object.freeze({
   support: null,
   supportedRange: null,
   detectionTrigger: null,
+  source: null,
+  featureSteering: null,
+  featureToolGateway: null,
+  featureUsage: null,
 });
 
-function agentDetectionColumns(
+function reportedAgentDetails(component: InventoryComponentInput): boolean {
+  return (component.source ?? null) !== null ||
+    (component.featureSteering ?? null) !== null ||
+    (component.featureToolGateway ?? null) !== null ||
+    (component.featureUsage ?? null) !== null;
+}
+
+function agentSource(
+  agentKey: string,
+  reported: string | null,
+): AgentSource | null {
+  if (!isMachineAgentKey(agentKey)) return null;
+  const expected = agentSourceOf(agentKey);
+  if (expected === "acp_registry") return null;
+  if (expected === "builtin") {
+    return reported === null || reported === "builtin" ? "builtin" : null;
+  }
+  return reported === expected && acpKnownAgent(agentKey) !== undefined
+    ? expected
+    : null;
+}
+
+export function agentDetectionColumns(
   component: InventoryComponentInput,
 ): AgentDetectionColumns {
   const agentKey = component.agentKey ?? null;
   const signIn = component.signIn ?? null;
   const detectionTrigger = component.detectionTrigger ?? null;
   if (agentKey === null) {
-    if (signIn !== null || detectionTrigger !== null) {
+    if (
+      signIn !== null || detectionTrigger !== null ||
+      reportedAgentDetails(component)
+    ) {
       throw new StandardError({ code: "UNPROCESSABLE" });
     }
     return NOT_A_DETECTED_AGENT;
   }
+  const source = agentSource(agentKey, component.source ?? null);
   if (
-    !isCodingAgentKey(agentKey) || component.kind !== "harness" ||
-    component.componentKey !== CODING_AGENT_COMPONENT_KEYS[agentKey] ||
+    !isMachineAgentKey(agentKey) || source === null ||
+    component.kind !== "harness" ||
+    component.componentKey !== agentComponentKey(agentKey) ||
     signIn === null || detectionTrigger === null
   ) {
     throw new StandardError({ code: "UNPROCESSABLE" });
@@ -302,6 +344,10 @@ function agentDetectionColumns(
     support: agentVersionSupport(agentKey, component.actualVersion),
     supportedRange: supportedAgentRange(agentKey),
     detectionTrigger,
+    source,
+    featureSteering: component.featureSteering ?? null,
+    featureToolGateway: component.featureToolGateway ?? null,
+    featureUsage: component.featureUsage ?? null,
   };
 }
 
@@ -798,6 +844,10 @@ function componentFingerprint(
     maintenanceSupport: unknown;
     agentKey?: string | null;
     signIn?: string | null;
+    source?: string | null;
+    featureSteering?: boolean | null;
+    featureToolGateway?: boolean | null;
+    featureUsage?: boolean | null;
   }[],
 ): string {
   return canonicalJson(
@@ -809,6 +859,10 @@ function componentFingerprint(
       support: component.maintenanceSupport ?? {},
       agent: component.agentKey ?? null,
       signIn: component.signIn ?? null,
+      source: component.source ?? null,
+      steering: component.featureSteering ?? null,
+      toolGateway: component.featureToolGateway ?? null,
+      usage: component.featureUsage ?? null,
     })).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
   );
 }
@@ -1581,9 +1635,14 @@ export function createMachineReadinessWorkflows(
         maintenance_support: unknown;
         agent_key: string | null;
         sign_in_state: string | null;
+        source: string | null;
+        feature_steering: boolean | null;
+        feature_tool_gateway: boolean | null;
+        feature_usage: boolean | null;
       }>(
         `select component_key, actual_version, actual_digest, install_owner,
-                maintenance_support, agent_key, sign_in_state
+                maintenance_support, agent_key, sign_in_state, source,
+                feature_steering, feature_tool_gateway, feature_usage
          from bakery.worker_components
          where worker_host_id = $1`,
         [hostRow.id],
@@ -1597,7 +1656,16 @@ export function createMachineReadinessWorkflows(
           maintenanceSupport: row.maintenance_support,
           agentKey: row.agent_key,
           signIn: row.sign_in_state,
-        }))) !== componentFingerprint(input.components);
+          source: row.source,
+          featureSteering: row.feature_steering,
+          featureToolGateway: row.feature_tool_gateway,
+          featureUsage: row.feature_usage,
+        }))) !== componentFingerprint(
+          input.components.map((component) => ({
+            ...component,
+            source: agentDetectionColumns(component).source,
+          })),
+        );
 
       await transaction.query(
         `delete from bakery.worker_components where worker_host_id = $1`,
@@ -1613,9 +1681,10 @@ export function createMachineReadinessWorkflows(
              actual_version, actual_digest, install_owner, adapter_version,
              available_version, channel, observed_at, capabilities,
              maintenance_support, agent_key, sign_in_state, support,
-             supported_range, detection_trigger
+             supported_range, detection_trigger, source, feature_steering,
+             feature_tool_gateway, feature_usage
            ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-             $13::jsonb, $14, $15, $16, $17, $18)`,
+             $13::jsonb, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
           [
             hostRow.organizationId,
             hostRow.id,
@@ -1635,6 +1704,10 @@ export function createMachineReadinessWorkflows(
             agent.support,
             agent.supportedRange,
             agent.detectionTrigger,
+            agent.source,
+            agent.featureSteering,
+            agent.featureToolGateway,
+            agent.featureUsage,
           ],
         );
       }
