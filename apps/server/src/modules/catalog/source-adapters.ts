@@ -5,6 +5,21 @@ import {
 } from "../../platform/server-exec.ts";
 import type { JsonValue } from "@bakery/contracts/contracts";
 import { canonicalJson } from "../../platform/canonical-json.ts";
+import type { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+import {
+  createGuardedLookup,
+  type HostResolver,
+  isNeverPublicHostName,
+  isNonPublicIp,
+  nodeResolver,
+  normalizeHost,
+} from "../../platform/telemetry-destinations/address-policy.ts";
+import {
+  createPinnedFetch,
+  isAddressRefusal,
+  isIncompleteBody,
+} from "../../platform/telemetry-destinations/pinned-fetch.ts";
 import {
   parseGzipUstarArchive,
   type SkillArchiveFile,
@@ -28,6 +43,7 @@ import {
 export const SKILL_SOURCE_TIMEOUT_MS = 30_000;
 const MAX_GIT_TEXT_BYTES = 256 * 1024;
 const MAX_GIT_HASH_BYTES = 129;
+const MAX_ARCHIVE_BYTES = 12 * 1024 * 1024;
 const GIT_OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 export const MAX_GIT_ERROR_BYTES = 16 * 1024;
@@ -106,6 +122,7 @@ export interface SkillSourceAdapter {
 }
 
 export type SkillSourceAdapterErrorCode =
+  | "SOURCE_HOST_NOT_FOUND"
   | "SOURCE_INVALID"
   | "SOURCE_LIMIT_EXCEEDED"
   | "SOURCE_ORIGIN_REJECTED"
@@ -171,6 +188,8 @@ type SkillSourceAdapterDependencies = Readonly<{
   makeTempDirectory: () => Promise<string>;
   removeDirectory: (path: string) => Promise<void>;
   allowInsecureLoopback: boolean;
+  resolveHost: HostResolver;
+  publicAddressesOnly: boolean;
   timeoutMs: number;
 }>;
 
@@ -219,6 +238,7 @@ function normalizeLocator(
   if (
     (!secure && !injectedLoopback) || url.username !== "" ||
     url.password !== "" || url.search !== "" || url.hash !== "" ||
+    url.hostname.endsWith(".") ||
     /%(?:00|2f|5c)/i.test(url.pathname)
   ) {
     fail("SOURCE_ORIGIN_REJECTED");
@@ -226,14 +246,71 @@ function normalizeLocator(
   return url.href;
 }
 
-export function normalizeSkillSourceLocator(value: string): string {
-  return normalizeLocator(value, false);
+type AddressRules = Readonly<{
+  resolveHost: HostResolver;
+  publicAddressesOnly: boolean;
+}>;
+
+type ApprovedAddress = Readonly<{ curlResolve: string }>;
+
+async function approveAddress(
+  rules: AddressRules,
+  locator: string,
+): Promise<ApprovedAddress> {
+  const url = new URL(locator);
+  const host = normalizeHost(url.hostname);
+  if (rules.publicAddressesOnly && isNeverPublicHostName(host)) {
+    fail("SOURCE_ORIGIN_REJECTED");
+  }
+  let addresses: readonly string[];
+  if (isIP(host) !== 0) {
+    addresses = [host];
+  } else {
+    try {
+      addresses = await rules.resolveHost(host);
+    } catch {
+      return fail("SOURCE_HOST_NOT_FOUND");
+    }
+  }
+  const [first] = addresses;
+  if (first === undefined) fail("SOURCE_HOST_NOT_FOUND");
+  if (rules.publicAddressesOnly && addresses.some(isNonPublicIp)) {
+    fail("SOURCE_ORIGIN_REJECTED");
+  }
+  const port = url.port !== ""
+    ? url.port
+    : url.protocol === "http:"
+    ? "80"
+    : "443";
+  const address = isIP(first) === 6 ? `[${first}]` : first;
+  return Object.freeze({ curlResolve: `${url.hostname}:${port}:${address}` });
 }
 
-/** Normalizes the explicit loopback origin injected by a local test fixture. */
-export function normalizeSkillSourceLocatorForTest(value: string): string {
-  return normalizeLocator(value, true);
+export type SkillSourceLocatorNormalizer = (value: string) => Promise<string>;
+
+export function createSkillSourceLocatorNormalizer(
+  resolveHost: HostResolver,
+): SkillSourceLocatorNormalizer {
+  return async (value) => {
+    const locator = normalizeLocator(value, false);
+    await approveAddress({ resolveHost, publicAddressesOnly: true }, locator);
+    return locator;
+  };
 }
+
+export const normalizeSkillSourceLocator = createSkillSourceLocatorNormalizer(
+  nodeResolver,
+);
+
+const TEST_ENVIRONMENT_ADDRESS = "93.184.216.34";
+
+export const normalizeSkillSourceLocatorWithoutLookup =
+  createSkillSourceLocatorNormalizer(() =>
+    Promise.resolve([TEST_ENVIRONMENT_ADDRESS])
+  );
+
+export const normalizeSkillSourceLocatorForTest: SkillSourceLocatorNormalizer =
+  (value) => Promise.resolve(normalizeLocator(value, true));
 
 export function normalizeSkillSourcePath(raw: string | undefined): string {
   return normalizeSourcePath(raw);
@@ -390,7 +467,7 @@ function createBudget(parent: AbortSignal | undefined, timeoutMs: number): {
   };
 }
 
-const productionHttpFetch: HttpSourceFetch = async (url, init) => {
+const loopbackHttpFetch: HttpSourceFetch = async (url, init) => {
   const response = await fetch(url, init);
   return {
     status: response.status,
@@ -399,6 +476,37 @@ const productionHttpFetch: HttpSourceFetch = async (url, init) => {
     body: response.body,
   };
 };
+
+export function createPinnedHttpSourceFetch(
+  resolveHost: HostResolver,
+  request?: typeof httpsRequest,
+): HttpSourceFetch {
+  const pinnedArchiveFetch = createPinnedFetch({
+    lookup: createGuardedLookup(resolveHost),
+    ...(request === undefined ? {} : { request }),
+    maxBodyBytes: MAX_ARCHIVE_BYTES + 1,
+  });
+  return async (url, init) => {
+    let response: Response;
+    try {
+      response = await pinnedArchiveFetch(url, {
+        method: init.method,
+        headers: init.headers,
+        signal: init.signal,
+      });
+    } catch (error) {
+      if (isAddressRefusal(error)) fail("SOURCE_ORIGIN_REJECTED");
+      if (isIncompleteBody(error)) fail("SOURCE_UNAVAILABLE");
+      throw error;
+    }
+    return {
+      status: response.status,
+      url,
+      headers: response.headers,
+      body: response.body,
+    };
+  };
+}
 
 const GIT_STOP_GRACE_MS = 2_000;
 
@@ -686,6 +794,7 @@ async function fetchMissingBlobs(
   dependencies: SkillSourceAdapterDependencies,
   directory: string,
   normalizedLocator: string,
+  approved: ApprovedAddress,
   entries: readonly GitTreeEntry[],
   signal?: AbortSignal,
 ): Promise<void> {
@@ -710,6 +819,8 @@ async function fetchMissingBlobs(
       "-c",
       "protocol.version=2",
       "-c",
+      `http.curloptResolve=${approved.curlResolve}`,
+      "-c",
       "fetch.negotiationAlgorithm=noop",
       "fetch",
       "--no-tags",
@@ -733,6 +844,7 @@ async function requireAdvertisedRevision(
   dependencies: SkillSourceAdapterDependencies,
   directory: string,
   normalizedLocator: string,
+  approved: ApprovedAddress,
   revision: string,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -748,6 +860,8 @@ async function requireAdvertisedRevision(
       "http.followRedirects=false",
       "-c",
       "protocol.version=2",
+      "-c",
+      `http.curloptResolve=${approved.curlResolve}`,
       "ls-remote",
       "--",
       normalizedLocator,
@@ -767,6 +881,7 @@ async function fetchGitSource(
     request.locator,
     dependencies.allowInsecureLoopback,
   );
+  const approved = await approveAddress(dependencies, normalizedLocator);
   const requestedRevision = requireGitRevision(request.requestedRevision);
   const expectedRevision = request.expectedSourceRevision;
   if (expectedRevision !== undefined && !GIT_OBJECT_ID.test(expectedRevision)) {
@@ -788,6 +903,7 @@ async function fetchGitSource(
         dependencies,
         directory,
         normalizedLocator,
+        approved,
         fetchRevision,
         request.signal,
       );
@@ -804,6 +920,8 @@ async function fetchGitSource(
         "http.followRedirects=false",
         "-c",
         "protocol.version=2",
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
         "fetch",
         "--no-tags",
         "--depth=1",
@@ -851,6 +969,7 @@ async function fetchGitSource(
       dependencies,
       directory,
       normalizedLocator,
+      approved,
       entries,
       request.signal,
     );
@@ -898,9 +1017,7 @@ async function fetchUrlSource(
     request.locator,
     dependencies.allowInsecureLoopback,
   );
-  // An empty revision asks for whatever the address serves now (an import that
-  // names no version); a sha256: revision pins the archive's bytes; anything
-  // else is a strong ETag the server must still answer with.
+  await approveAddress(dependencies, normalizedLocator);
   const unpinned = request.requestedRevision === "";
   const requestedRevision = unpinned
     ? ""
@@ -928,8 +1045,9 @@ async function fetchUrlSource(
         referrerPolicy: "no-referrer",
         signal: budget.signal,
       });
-    } catch {
+    } catch (error) {
       if (budget.signal.aborted || budget.timedOut()) fail("SOURCE_TIMEOUT");
+      if (error instanceof SkillSourceAdapterError) throw error;
       return fail("SOURCE_UNAVAILABLE");
     }
     if (response.url !== normalizedLocator) fail("SOURCE_ORIGIN_REJECTED");
@@ -948,7 +1066,7 @@ async function fetchUrlSource(
     }
     const compressed = await readBoundedBody(
       response.body,
-      12 * 1024 * 1024,
+      MAX_ARCHIVE_BYTES,
       budget.signal,
     );
     const sourceProofDigest = await sha256(compressed);
@@ -1007,11 +1125,13 @@ class DefaultSkillSourceAdapter implements SkillSourceAdapter {
 }
 
 const productionDependencies: SkillSourceAdapterDependencies = Object.freeze({
-  httpFetch: productionHttpFetch,
+  httpFetch: createPinnedHttpSourceFetch(nodeResolver),
   gitRunner: productionGitRunner,
   makeTempDirectory: () => Deno.makeTempDir({ prefix: "bakery-skill-source-" }),
   removeDirectory: (path) => Deno.remove(path, { recursive: true }),
   allowInsecureLoopback: false,
+  resolveHost: nodeResolver,
+  publicAddressesOnly: true,
   timeoutMs: SKILL_SOURCE_TIMEOUT_MS,
 });
 
@@ -1052,8 +1172,12 @@ export function createSkillSourceAdapter(
 export function createSkillSourceAdapterForTest(
   overrides: Partial<SkillSourceAdapterDependencies>,
 ): SkillSourceAdapter {
+  const resolveHost = overrides.resolveHost ?? nodeResolver;
   return new DefaultSkillSourceAdapter({
     ...productionDependencies,
+    ...(overrides.allowInsecureLoopback
+      ? { publicAddressesOnly: false, httpFetch: loopbackHttpFetch }
+      : { httpFetch: createPinnedHttpSourceFetch(resolveHost) }),
     ...overrides,
   });
 }
