@@ -241,7 +241,10 @@ export async function executeClaim(
               input.workerSessionGeneration,
             );
           }
-          await persistence.rebindLiveAttempt(replay.attemptId);
+          await persistence.rebindLiveAttempt(
+            replay.attemptId,
+            requestedCapabilities,
+          );
           return { status: 204 as const, replayed: true };
         }
         if (replay.responseStatus === 200) {
@@ -258,7 +261,10 @@ export async function executeClaim(
               input.workerSessionGeneration,
             );
           }
-          await persistence.rebindLiveAttempt(replay.attemptId);
+          await persistence.rebindLiveAttempt(
+            replay.attemptId,
+            requestedCapabilities,
+          );
           await persistence.rebindPreparedIdentityOperation(replay.attemptId);
           const replayed = contractSchemas.JobAssignment.parse(
             await unprotect(options.secret, replay.responseCiphertext),

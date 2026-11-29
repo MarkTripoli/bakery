@@ -10,6 +10,7 @@ import {
   problemCode,
   registeredWorker,
   registerWorker,
+  seedEligibleJob,
   workerCredential,
   workerRequest,
 } from "../helpers/worker-execution.ts";
@@ -687,6 +688,57 @@ Deno.test("a machine that installs Claude Code after linking reports its checks"
       422,
       await gatewayWithoutClaude.clone().text(),
     );
+  }));
+
+Deno.test("a lost claim replayed after Claude Code appears still gets its assignment", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-claim-replay",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        capabilities: [...workerFixtureCapabilities, "paper"],
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const body = {
+      claimKey,
+      workerHostId: worker.registration.workerHostId,
+      capabilities: [
+        ...workerFixtureCapabilities,
+        "harness:claude_code",
+        "tool-gateway",
+      ],
+      supportedActions: ["quality.check"],
+    };
+    const first = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      body,
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(first.status, 200, await first.clone().text());
+    await first.body?.cancel();
+    const replayed = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      body,
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(replayed.status, 200, await replayed.clone().text());
+    await replayed.body?.cancel();
   }));
 
 Deno.test("a machine read lists every check with its result and when, and who retired it", () =>

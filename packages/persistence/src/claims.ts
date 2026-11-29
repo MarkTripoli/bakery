@@ -181,7 +181,10 @@ export type ClaimsRepository = {
     workerHostId: string,
     claimKey: string,
   ): Promise<ClaimReplay | null>;
-  rebindLiveAttempt(attemptId: string | null | undefined): Promise<boolean>;
+  rebindLiveAttempt(
+    attemptId: string | null | undefined,
+    advertised?: readonly string[],
+  ): Promise<boolean>;
   rebindPreparedIdentityOperation(
     attemptId: string,
     authorityTime?: Date,
@@ -374,8 +377,14 @@ export function createClaimsRepository(
         attemptId: row.attempt_id,
       };
     },
-    async rebindLiveAttempt(attemptId) {
-      return await rebindLiveClaimAttempt(transaction, identity, attemptId);
+    async rebindLiveAttempt(attemptId, advertised) {
+      return await rebindLiveClaimAttempt(
+        transaction,
+        identity,
+        attemptId,
+        undefined,
+        advertised,
+      );
     },
     async rebindPreparedIdentityOperation(attemptId, authorityTime) {
       await rebindPreparedIdentityOperationInternal(

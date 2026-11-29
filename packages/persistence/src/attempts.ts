@@ -1,4 +1,5 @@
 import { StandardError } from "@bakery/contracts/http";
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
@@ -924,6 +925,7 @@ export async function rebindLiveClaimAttempt(
   identity: WorkerIdentity,
   attemptId: string | null | undefined,
   authorityTime?: Date,
+  advertised?: readonly string[],
 ): Promise<boolean> {
   if (attemptId) {
     const attempt = await transaction.query<
@@ -951,15 +953,20 @@ export async function rebindLiveClaimAttempt(
         identity.host.organizationId,
         row.job_id,
       );
-      const capabilities = Array.isArray(identity.host.capabilities)
+      const stored = (Array.isArray(identity.host.capabilities)
         ? identity.host.capabilities
-        : [];
+        : []).filter((value): value is string =>
+          typeof value === "string"
+        );
+      const allowed = advertised === undefined
+        ? stored
+        : hostAllowedCapabilities(stored, advertised);
       if (
         !hostMeetsJobRequirements(requirements, {
           os: identity.host.os,
-          capabilities: capabilities.filter((value): value is string =>
-            typeof value === "string"
-          ),
+          capabilities: advertised === undefined
+            ? allowed
+            : advertised.filter((capability) => allowed.includes(capability)),
         })
       ) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
