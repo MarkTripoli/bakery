@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryProfileResponse,
@@ -17,7 +18,24 @@ import {
 } from "./check-state.ts";
 import { isCheckMade } from "./repository-state.ts";
 import type { CheckInfo } from "./use-check-view.ts";
-import { useStartCheck } from "./use-readiness-check.ts";
+import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
+
+const START_FAILURE_ACTIONS: Partial<
+  Record<StartFailureKind, Readonly<{ to: string; label: string }>>
+> = {
+  noMachineLinked: {
+    to: "/machines/new",
+    label: "projects.repository.check.startFailure.action.addMachine",
+  },
+  noMachineReady: {
+    to: "/machines",
+    label: "projects.repository.check.startFailure.action.openMachines",
+  },
+  sourceUnreadable: {
+    to: "/settings/organization/integrations",
+    label: "projects.repository.check.startFailure.action.openIntegrations",
+  },
+};
 
 /**
  * The readiness check, step 3 of a repository's setup (design-ux, #65): run
@@ -45,6 +63,18 @@ export function ReadinessStep(
   const offline = useConnectivity() === "offline";
   const archived = repository.archivedAt !== null;
   const starter = useStartCheck(repository, onStarted);
+  const navigate = useNavigate();
+  const startFailureAction = (kind: StartFailureKind) => {
+    const target = START_FAILURE_ACTIONS[kind];
+    return target === undefined ? undefined : (
+      <UI.Button
+        variant="secondary"
+        onClick={() => void navigate({ to: target.to as never })}
+      >
+        {translate(target.label as never)}
+      </UI.Button>
+    );
+  };
   const { view } = info;
   // A version created after the check began was saved by it (the server saves
   // the next version when a check runs, and puts it in use if the check passes).
@@ -168,15 +198,18 @@ export function ReadinessStep(
   let detail: ReactNode;
   let next: ReactNode; // the primary action, placed by `phone`
   let quiet: ReactNode; // a text action at the end of the line
-  const notice = starter.failure === null
-    ? null
-    : (
-      <UI.InlineNotice role="alert" tone="error">
-        {translate(
-          `projects.repository.check.startFailure.${starter.failure}` as never,
-        )}
-      </UI.InlineNotice>
-    );
+  const notice = starter.failure === null ? null : (
+    <UI.InlineNotice
+      role="alert"
+      tone="error"
+      action={startFailureAction(starter.failure.kind)}
+    >
+      {translate(
+        `projects.repository.check.startFailure.${starter.failure.kind}` as never,
+        { requestId: starter.failure.requestId ?? "" },
+      )}
+    </UI.InlineNotice>
+  );
 
   if (active === null) {
     summary = translate("projects.repository.step.check.blocked" as never);

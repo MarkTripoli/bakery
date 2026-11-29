@@ -8022,5 +8022,16 @@
   "artifact.markdown.htmlAsText": "⟦ĤŦṀĻ ïš šĥôŵñ àš ŧëẋŧ. Ïŧ ñëṽëŕ ŕûñš. ŧëšŧ çôþÿŧ⟧",
   "artifact.markdown.image": "⟦Ïɱàĝë: {name} ŧë⟧",
   "artifact.markdown.name": "⟦Ñàɱë⟧",
-  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧"
+  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧",
+  "projects.repository.check.startFailure.noMachineLinked": "⟦Ɓàķëŕÿ ŕûñš ŧĥïš çĥëçķ ôñ ôñë ôƒ ÿôûŕ ɱàçĥïñëš, àñð ñôñë ïš ļïñķëð ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "projects.repository.check.startFailure.noMachineReady": "⟦Ñôñë ôƒ ÿôûŕ ɱàçĥïñëš çàñ ŕûñ ŧĥïš çĥëçķ ñôŵ. Ïŧ ñëëðš ôñë ŧĥàŧ ïš ôñļïñë àñð ĥàš Ĝïŧ ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "projects.repository.check.startFailure.sourceUnreadable": "⟦Ɓàķëŕÿ çàññôŧ ŕëàð ŧĥïš ŕëþôšïŧôŕÿ ƒŕôɱ ĜïŧĤûƀ. Çĥëçķ ŧĥàŧ ÿôûŕ ĜïŧĤûƀ çôññëçŧïôñ šŧïļļ ïñçļûðëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "projects.repository.check.startFailure.inspectionInFlight": "⟦À çĥëçķ ïš àļŕëàðÿ ŕûññïñĝ. Ïŧš ŕëšûļŧ šĥôŵš ĥëŕë ŵĥëñ ïŧ ƒïñïšĥëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "projects.repository.check.startFailure.baselineRequired": "⟦Šàṽë ŧĥë Ŵôŕķïñĝ šëŧŧïñĝš, ŧĥëñ ŕûñ ŧĥë çĥëçķ. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.startFailure.baselineStale": "⟦Ŧĥë Ŵôŕķïñĝ šëŧŧïñĝš ŵëŕë šàṽëð ƒôŕ à ðïƒƒëŕëñŧ ðëƒàûļŧ ƀŕàñçĥ. Šàṽë ŧĥëɱ àĝàïñ, ŧĥëñ ŕûñ ŧĥë çĥëçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "projects.repository.check.startFailure.repositoryUnavailable": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš àŕçĥïṽëð. Ŕëšŧôŕë ïŧ ŧô ŕûñ ŧĥë çĥëçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "projects.repository.check.startFailure.other": "⟦Ɓàķëŕÿ çôûļð ñôŧ šŧàŕŧ ŧĥë çĥëçķ. Ÿôûŕ šëŕṽëŕ'š ļôĝ ĥàš ŧĥë ŕëàšôñ ûñðëŕ ŕëǫûëšŧ {requestId}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "projects.repository.check.startFailure.action.addMachine": "⟦Àðð ɱàçĥïñë ŧ⟧",
+  "projects.repository.check.startFailure.action.openMachines": "⟦Ôþëñ Ṁàçĥïñëš ŧë⟧",
+  "projects.repository.check.startFailure.action.openIntegrations": "⟦Ôþëñ Ïñŧëĝŕàŧïôñš ŧëš⟧"
 }

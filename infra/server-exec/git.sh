@@ -126,6 +126,15 @@ case "$op" in
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
     remote_git fetch --no-tags --depth=1 --filter=blob:none -- "$url" "$revision"
     ;;
+  fetch-snapshot)
+    [ "$#" -eq 2 ] || exit 64
+    url=$1
+    revision=$2
+    check_url "$url"
+    case "$revision" in refs/heads/*) ;; *) exit 64 ;; esac
+    case "$revision" in *[!A-Za-z0-9._/-]* | *..* | */ | *//*) exit 64 ;; esac
+    remote_git fetch --no-tags --depth=1 -- "$url" "$revision"
+    ;;
   ls-remote)
     [ "$#" -eq 2 ] || exit 64
     url=$1

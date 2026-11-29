@@ -925,7 +925,7 @@ test.describe("the readiness check", () => {
     expect(refused.seen.starts).toHaveLength(1);
   });
 
-  test("a start refused as a conflict says the repository changed, not that a check is running", async ({ page }) => {
+  test("a start refused by a stale precondition says the repository changed, not that a check is running", async ({ page }) => {
     await open(page, { ...WORLD, start: "conflict" });
     await run(page).click();
     await expect(
@@ -939,11 +939,58 @@ test.describe("the readiness check", () => {
   test("a start that gets no answer is retried with the same key", async ({ page }) => {
     const { seen } = await open(page, { ...WORLD, start: "down" });
     await run(page).click();
-    await expect(page.getByText("The check could not be started. Try again."))
-      .toBeVisible();
+    await expect(
+      page.getByText(
+        "Bakery could not start the check. Try again in a minute.",
+      ),
+    ).toBeVisible();
     await run(page).click();
     await expect.poll(() => seen.starts.length).toBe(2);
     expect(seen.starts[1]).toBe(seen.starts[0]);
+  });
+
+  for (
+    const [answer, words, action, target] of [
+      [
+        "no_machine_linked",
+        "Bakery runs this check on one of your machines, and none is linked yet.",
+        "Add machine",
+        "/machines/new",
+      ],
+      [
+        "no_machine_ready",
+        "None of your machines can run this check now. It needs one that is online and has Git installed.",
+        "Open Machines",
+        "/machines",
+      ],
+      [
+        "source_unreadable",
+        "Bakery cannot read this repository from GitHub. Check that your GitHub connection still includes it.",
+        "Open Integrations",
+        "/settings/organization/integrations",
+      ],
+    ] as const
+  ) {
+    test(`a start refused as ${answer} says why and links where to fix it`, async ({ page }) => {
+      await open(page, { ...WORLD, start: answer });
+      await run(page).click();
+      const notice = page.getByRole("alert").filter({ hasText: words });
+      await expect(notice).toBeVisible();
+      await expect(run(page)).toBeEnabled();
+      await notice.getByRole("button", { name: action }).click();
+      await expect(page).toHaveURL(new RegExp(`${target}$`));
+    });
+  }
+
+  test("a start refused for a reason the page does not know names the request", async ({ page }) => {
+    await open(page, { ...WORLD, start: "unknown_refusal" });
+    await run(page).click();
+    await expect(
+      page.getByText(
+        "Bakery could not start the check. Your server's log has the reason under request 00000000-0000-4000-8000-000000001166.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("mystery_reason")).toHaveCount(0);
   });
 });
 

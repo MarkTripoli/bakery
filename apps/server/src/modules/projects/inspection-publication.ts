@@ -28,6 +28,11 @@ import type {
 import { lockInspectionRepository } from "./onboarding.ts";
 import { profileDigest } from "./postgres.ts";
 import { createTrustedRepositoryResolver } from "../knowledge/import.ts";
+import {
+  CONNECTED_MAPPING_PREFIX,
+  connectedMappingDigest,
+  connectedMappingRevision,
+} from "./connected-source.ts";
 
 type InspectionRow = {
   id: string;
@@ -125,6 +130,35 @@ export async function inspectionReceipt(
   });
 }
 
+async function sourceStillTrusted(
+  transaction: PgTransactionClient,
+  input: RepositoryInspectionJobInput,
+): Promise<boolean> {
+  if (input.source.mappingRevision.startsWith(CONNECTED_MAPPING_PREFIX)) {
+    const repository = (await transaction.query<{ providerRepoId: string }>(
+      `select provider_repo_id as "providerRepoId" from bakery.repositories
+        where organization_id = $1 and id = $2`,
+      [input.organizationId, input.repositoryId],
+    )).rows[0];
+    return repository !== undefined &&
+      connectedMappingRevision(repository.providerRepoId) ===
+        input.source.mappingRevision &&
+      await connectedMappingDigest(
+          input,
+          input.source.mappingRevision,
+          input.source.baseSha,
+        ) === input.source.mappingDigest;
+  }
+  const mapping = await createTrustedRepositoryResolver().resolve({
+    organizationId: input.organizationId,
+    applicationId: input.applicationId,
+    repositoryUuid: input.repositoryId,
+  });
+  return mapping.mappingRevision === input.source.mappingRevision &&
+    mapping.mappingDigest === input.source.mappingDigest &&
+    mapping.snapshotSha === input.source.baseSha;
+}
+
 function invalidReport(): never {
   throw new StandardError({ code: "VALIDATION_FAILED" });
 }
@@ -177,16 +211,7 @@ export async function publishInspection(
   ) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
-  const mapping = await createTrustedRepositoryResolver().resolve({
-    organizationId: input.organizationId,
-    applicationId: input.applicationId,
-    repositoryUuid: input.repositoryId,
-  });
-  if (
-    mapping.mappingRevision !== input.source.mappingRevision ||
-    mapping.mappingDigest !== input.source.mappingDigest ||
-    mapping.snapshotSha !== input.source.baseSha
-  ) {
+  if (!await sourceStillTrusted(transaction, input)) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
   const baseline = await transaction.query<

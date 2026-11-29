@@ -309,6 +309,7 @@ export async function inspectTrustedRepositorySource(
   },
   mapping: TrustedRepositorySource,
   signal?: AbortSignal,
+  history: "full" | "snapshot" = "full",
 ): Promise<RepositoryInspectionSourceEnvelope> {
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -325,7 +326,8 @@ export async function inspectTrustedRepositorySource(
       decoder.decode(await git(path, args, 256, controller.signal)).trim();
     if (
       await text(["rev-parse", "--is-bare-repository"]) !== "true" ||
-      await text(["rev-parse", "--is-shallow-repository"]) !== "false"
+      await text(["rev-parse", "--is-shallow-repository"]) !==
+        (history === "snapshot" ? "true" : "false")
     ) fail("source_invalid");
     const commit = await readObject(
       path,

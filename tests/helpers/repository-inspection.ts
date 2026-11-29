@@ -32,6 +32,7 @@ import {
   sha256Hex,
 } from "../../apps/server/src/platform/canonical-json.ts";
 import { workerCredential } from "./worker-execution.ts";
+import type { ConnectedRepositoryDependencies } from "../../apps/server/src/modules/projects/connected-source.ts";
 
 type InspectionScope = { organizationId: string; principalId: string };
 type Assignment = {
@@ -67,7 +68,10 @@ async function git(args: string[], cwd?: string): Promise<string> {
 export async function openRepositoryInspectionHarness(
   databases: { authDb: PgDatabase; appPg: PgDatabase },
   scope: InspectionScope,
-  options: { os?: "linux" | "macos" } = {},
+  options: {
+    os?: "linux" | "macos";
+    connected?: ConnectedRepositoryDependencies;
+  } = {},
 ) {
   const os = options.os ?? "linux";
   const principal = {
@@ -96,7 +100,10 @@ export async function openRepositoryInspectionHarness(
     "/",
     createApiRouter({
       registry: createProjectsActionRegistry(
-        createProjectsHandlers("issue46-inspection-regression-secret"),
+        createProjectsHandlers(
+          "issue46-inspection-regression-secret",
+          options.connected,
+        ),
         actionOptions,
       ),
       createContext: () => ({ principal }),
@@ -312,6 +319,124 @@ export async function openRepositoryInspectionHarness(
         baselineProfileId: profile.id,
         snapshotSha,
         config,
+      };
+    },
+    async createConnectedRepository(gitRoot: string) {
+      const slug = `connected-${crypto.randomUUID()}`;
+      const providerRepoId = String(1e9 + Math.floor(Math.random() * 9e9));
+      const installationExternalId = String(
+        1e12 + Math.floor(Math.random() * 9e12),
+      );
+      const installationId = crypto.randomUUID();
+      const connectionId = crypto.randomUUID();
+      const registration = await databases.authDb.query<{ id: string }>(
+        "select id from bakery.integration_app_registrations where provider = 'github'",
+      );
+      let registrationId = registration.rows[0]?.id;
+      if (registrationId === undefined) {
+        registrationId = crypto.randomUUID();
+        const [clientSecretId, privateKeyId] = [
+          crypto.randomUUID(),
+          crypto.randomUUID(),
+        ];
+        await databases.authDb.query(
+          `insert into bakery.secrets (id, name) values
+             ($1, 'connected-check-client-secret'),
+             ($2, 'connected-check-private-key')`,
+          [clientSecretId, privateKeyId],
+        );
+        await databases.authDb.query(
+          `insert into bakery.integration_app_registrations (
+             id, provider, external_app_id, slug, name, client_id, owner_login,
+             owner_id, owner_type, html_url, permissions, events,
+             client_secret_id, private_key_secret_id, status, registered_by
+           ) values ($1, 'github', 1, 'bakery-connected-check',
+             'Bakery connected check', 'Iv1.connectedcheck', 'bakery-owner', 1,
+             'Organization', 'https://github.com/apps/bakery-connected-check',
+             '{}'::jsonb, '[]'::jsonb, $2, $3, 'registered', $4)`,
+          [registrationId, clientSecretId, privateKeyId, scope.principalId],
+        );
+      }
+      await databases.authDb.query(
+        `insert into bakery.integration_installations (
+           id, provider, registration_id, external_authorization_id,
+           external_account_id, account_login, account_type,
+           repository_selection, granted_permissions, status
+         ) values ($1, 'github', $2, $3, '1', 'bakery-owner', 'Organization',
+           'selected', '{"contents":"read"}'::jsonb, 'enabled')`,
+        [installationId, registrationId, installationExternalId],
+      );
+      await databases.authDb.query(
+        `insert into bakery.integration_connections (
+           id, organization_id, provider, installation_id,
+           external_authorization_id, external_account_id, label,
+           adapter_version, granted_permissions, status, health, created_by
+         ) values ($1, $2, 'github', $3, $4, '1', 'bakery-owner',
+           'github@connected-check', '{"contents":"read"}'::jsonb, 'enabled',
+           'healthy', $5)`,
+        [
+          connectionId,
+          scope.organizationId,
+          installationId,
+          installationExternalId,
+          scope.principalId,
+        ],
+      );
+      const applicationResponse = await memberRequest(
+        "POST",
+        "/v1/applications",
+        { slug, name: slug, description: "" },
+      );
+      assertEquals(applicationResponse.status, 201);
+      const application = await applicationResponse.json() as { id: string };
+      const repositoryResponse = await memberRequest(
+        "POST",
+        "/v1/repositories",
+        {
+          applicationId: application.id,
+          slug,
+          integrationConnectionId: connectionId,
+          providerRepoId,
+          owner: "bakery-owner",
+          name: slug,
+          defaultBranch: "main",
+        },
+      );
+      assertEquals(repositoryResponse.status, 201);
+      const repository = await repositoryResponse.json() as { id: string };
+      const config = {
+        schemaVersion: 1,
+        workflow: { kind: "fixed" },
+        branches: { base: "main", allowedPatterns: ["feature/*"] },
+        worktree: { root: ".bakery/worktrees" },
+      };
+      const profileResponse = await memberRequest(
+        "POST",
+        `/v1/repositories/${repository.id}/profiles`,
+        { revision: 1, config, digest: await sha256Hex(canonicalJson(config)) },
+      );
+      assertEquals(profileResponse.status, 201);
+      const work = `${root}/${repository.id}-work`;
+      const bare = `${gitRoot}/bakery-owner/${slug}.git`;
+      await Deno.mkdir(work);
+      await Deno.mkdir(`${gitRoot}/bakery-owner`, { recursive: true });
+      await git(["init", "--initial-branch=main"], work);
+      await git(["config", "user.name", "Connected Fixture"], work);
+      await git(["config", "user.email", "connected@example.test"], work);
+      await Deno.writeTextFile(`${work}/README.md`, "Connected repository\n");
+      await git(["add", "."], work);
+      await git(["commit", "-m", "first commit"], work);
+      await git(["clone", "--bare", work, bare]);
+      return {
+        repositoryId: repository.id,
+        snapshotSha: await git(["rev-parse", "HEAD"], work),
+        async commit(path: string, content: string) {
+          await Deno.writeTextFile(`${work}/${path}`, content);
+          await git(["add", "."], work);
+          await git(["commit", "-m", `add ${path}`], work);
+          await git(["push", bare, "main"], work);
+          return await git(["rev-parse", "HEAD"], work);
+        },
       };
     },
     async onboard(repositoryId: string) {

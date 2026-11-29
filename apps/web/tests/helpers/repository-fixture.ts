@@ -60,7 +60,14 @@ export type Options = {
     | "unreadable"
     | "stale";
   /** What starting a check answers instead of the check. */
-  start?: "forbidden" | "conflict" | "down";
+  start?:
+    | "forbidden"
+    | "conflict"
+    | "down"
+    | "no_machine_linked"
+    | "no_machine_ready"
+    | "source_unreadable"
+    | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */
   existingCheck?: boolean;
   /**
@@ -164,6 +171,21 @@ const json = (body: unknown, status = 200) => ({
   status,
   contentType: "application/json",
   body: JSON.stringify(body),
+});
+const refusal = (reason: string, requestId = crypto.randomUUID()) => ({
+  status: 409,
+  contentType: "application/problem+json",
+  body: JSON.stringify({
+    type: "https://bakery.example/problems/test",
+    title: "Problem",
+    detail: "Problem.",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason,
+    retryable: false,
+    requestId,
+    traceId: crypto.randomUUID(),
+  }),
 });
 const problem = (status: number, code: string, issueCode?: string) => ({
   status,
@@ -514,7 +536,15 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
       }
       if (options.start === "conflict") {
-        return route.fulfill(problem(409, "STATE_CONFLICT"));
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.start === "unknown_refusal") {
+        return route.fulfill(
+          refusal("mystery_reason", "00000000-0000-4000-8000-000000001166"),
+        );
+      }
+      if (options.start !== undefined && options.start !== "down") {
+        return route.fulfill(refusal(options.start));
       }
       if (options.start === "down") {
         return route.fulfill(problem(500, "INTERNAL"));

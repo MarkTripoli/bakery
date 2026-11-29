@@ -39,6 +39,7 @@ const FETCH_CONFIG = [
   "protocol.version=2",
 ];
 const FETCH_FLAGS = ["fetch", "--no-tags", "--depth=1", "--filter=blob:none"];
+const FETCH_SNAPSHOT_FLAGS = ["fetch", "--no-tags", "--depth=1", "--"];
 const FETCH_BLOBS_FLAGS = [
   "-c",
   "fetch.negotiationAlgorithm=noop",
@@ -127,6 +128,14 @@ export function gitLauncherArgs(
   ) {
     const [url, revision] = args.slice(-2) as [string, string];
     return ["fetch", gitDirectory, url, revision];
+  }
+  if (
+    same(args, 0, FETCH_CONFIG) &&
+    same(args, FETCH_CONFIG.length, FETCH_SNAPSHOT_FLAGS) &&
+    args.length === FETCH_CONFIG.length + FETCH_SNAPSHOT_FLAGS.length + 2
+  ) {
+    const [url, revision] = args.slice(-2) as [string, string];
+    return ["fetch-snapshot", gitDirectory, url, revision];
   }
   if (
     same(args, 0, FETCH_CONFIG) &&

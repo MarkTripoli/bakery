@@ -66,6 +66,7 @@ import {
   RepositoryProfileObservationPayloadSchema,
 } from "../../packages/contracts/src/repository-inspection.ts";
 import { settled } from "../helpers/lock-race.ts";
+import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { recordPgFaults } from "../helpers/pg-faults.ts";
 import {
   openRepositoryInspectionHarness,
@@ -7035,6 +7036,107 @@ Deno.test("new runs reject stale task policy selections atomically", async () =>
       await harness.close();
     }
   } finally {
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a repository connected through GitHub runs the readiness check on its default branch with no operator mapping", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "connected-check-git-" });
+  const token = "ghs_connected_check_token";
+  const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
+  const served = serveGitRepositories(gitRoot, authorization);
+  const tokenRequests: string[] = [];
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: (_transaction, repository) => {
+            tokenRequests.push(repository.providerRepoId);
+            return Promise.resolve(token);
+          },
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const first = await harness.onboard(repository.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, first.jobId);
+      assertEquals(assignment.input.source.baseSha, repository.snapshotSha);
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+      assertEquals(after.published_profile_id, assignment.input.profile.id);
+
+      const nextSha = await repository.commit("CHANGELOG.md", "second\n");
+      const second = await harness.onboard(repository.repositoryId);
+      const nextAssignment = await readInspectionAssignment(
+        await harness.claim(),
+      );
+      assertEquals(nextAssignment.jobId, second.jobId);
+      assertEquals(nextAssignment.input.source.baseSha, nextSha);
+      assert(tokenRequests.length >= 2);
+      assert(served.authorizations.length > 0);
+      assert(served.authorizations.every((value) => value === authorization));
+
+      const unreadable = await harness.createConnectedRepository(gitRoot);
+      await Deno.remove(
+        `${gitRoot}/bakery-owner`,
+        { recursive: true },
+      );
+      const refused = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(refused.status, 409);
+      assertEquals((await refused.json()).reason, "source_unreadable");
+
+      await fixture.authDb.query(
+        "update bakery.worker_hosts set last_heartbeat_at = clock_timestamp() - interval '1 day' where organization_id = $1",
+        [harness.organizationId],
+      );
+      const notReady = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(notReady.status, 409);
+      assertEquals((await notReady.json()).reason, "no_machine_ready");
+
+      await fixture.authDb.query(
+        "update bakery.worker_hosts set archived_at = clock_timestamp() where organization_id = $1",
+        [harness.organizationId],
+      );
+      const noMachine = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(noMachine.status, 409);
+      assertEquals((await noMachine.json()).reason, "no_machine_linked");
+    } finally {
+      if (priorMapping !== undefined) {
+        Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      }
+      await harness.close();
+    }
+  } finally {
+    await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
     await fixture.cleanup();
   }
 });
