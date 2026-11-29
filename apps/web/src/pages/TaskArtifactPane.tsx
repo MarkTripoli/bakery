@@ -23,7 +23,7 @@ import {
 } from "./artifact-media.ts";
 import { ArtifactPreviewBody } from "./ArtifactContentPreview.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
-import { stepTitle } from "./task-timeline.ts";
+import { stepLabels } from "./task-timeline.ts";
 
 /** Preview window: bounded text, far below the 64 KiB extraction cap. */
 const PREVIEW_BYTES = 8_192;
@@ -302,7 +302,7 @@ export function TaskArtifactPane(
   const madeBy = selected === undefined
     ? undefined
     : madeByStep
-    ? stepTitle(t, madeByStep.stepKey)
+    ? stepLabels(t, stepNames.data!.items).get(madeByStep.id)!
     : selected.runStepId ?? t("tasks.artifact.unknown");
   const openHref = artifact
     ? `/tasks/${taskId}/artifacts/${artifact.id}`

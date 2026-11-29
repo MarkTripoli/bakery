@@ -36,6 +36,9 @@ import {
   useRunRules,
 } from "./RunRules.tsx";
 import {
+  passName,
+  repeatedStepKeys,
+  stepLabels,
   stepTimelineEvents,
   stepTitle,
   type TimelineRow,
@@ -250,7 +253,16 @@ export function TaskRunSection(
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
     !waitingOnYou;
-  const approvalStepName = stepName(stepApproval.step?.stepKey ?? null);
+  const repeated = repeatedStepKeys(steps.data?.items ?? []);
+  const labels = stepLabels(t, steps.data?.items ?? []);
+  const approvalStepName = stepApproval.step
+    ? passName(
+      t,
+      stepName(stepApproval.step.stepKey),
+      stepApproval.step,
+      repeated,
+    )
+    : stepName(null);
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const outcomePerson = outcome === null
     ? null
@@ -302,7 +314,12 @@ export function TaskRunSection(
       const latest = changed.at(-1);
       if (latest) {
         setStepUpdate({
-          name: stepName(latest.stepKey),
+          name: passName(
+            t,
+            stepName(latest.stepKey),
+            latest,
+            repeatedStepKeys(steps.data.items),
+          ),
           status: latest.status,
         });
       }
@@ -313,7 +330,7 @@ export function TaskRunSection(
       cursor,
       statuses: new Map(steps.data.items.map((step) => [step.id, step.status])),
     };
-  }, [activeRun, cursor, runId, steps.data, steps.isError]);
+  }, [activeRun, cursor, runId, steps.data, steps.isError, t]);
   const mismatch = !!run.data && run.data.taskId !== taskId;
   const invalidSteps = steps.data?.items.some((step) => step.runId !== runId);
   const selectedStepId = resolveOutputStepId(steps.data?.items, outputStepId);
@@ -336,9 +353,9 @@ export function TaskRunSection(
     : otherRunning
     ? runningThread
     : selectedThread;
-  const runningStepKey = steps.data?.items.find((step) =>
-    step.id === runningStepId
-  )?.stepKey;
+  const runningStepName = runningStepId === null
+    ? undefined
+    : labels.get(runningStepId);
   const threadShown = selectedThread.phase === "ready";
   // The line about the running step lives in the footer above the composer, so
   // it stays in view however far the page has scrolled; where the page has no
@@ -353,14 +370,12 @@ export function TaskRunSection(
         ? (
           <SessionRunNow
             source={runningSource}
-            stepName={otherRunning && runningStepKey !== undefined
-              ? stepTitle(t, runningStepKey)
-              : undefined}
+            stepName={otherRunning ? runningStepName : undefined}
             onSelect={selectRunning}
           />
         )
         : null,
-    [runningSource, otherRunning, runningStepKey, selectRunning, t],
+    [runningSource, otherRunning, runningStepName, selectRunning],
   );
   const nowLinePublished = usePublishNowLine(nowLine);
   const usageAuthority = `${authority}:${selectedStepId}`;
@@ -388,7 +403,7 @@ export function TaskRunSection(
   });
   const stepNames = new Map(
     (steps.data?.items ?? []).map((step) =>
-      [step.id, stepName(step.stepKey)] as const
+      [step.id, passName(t, stepName(step.stepKey), step, repeated)] as const
     ),
   );
   const showRulesDetails = () => {
@@ -560,7 +575,12 @@ export function TaskRunSection(
           <UI.Inline>
             <UI.Button
               aria-haspopup="dialog"
-              aria-label={t("tasks.run.given.openNamed", { step: row.title })}
+              aria-label={repeated.has(offer.step.stepKey)
+                ? t("tasks.run.given.openPass", {
+                  step: row.title,
+                  time: row.timeLabel ?? "",
+                })
+                : t("tasks.run.given.openNamed", { step: row.title })}
               data-given-step={row.id}
               onClick={() => {
                 setGivenStepId(row.id);
@@ -861,7 +881,8 @@ export function TaskRunSection(
               key={givenOffer.step.id}
               offer={givenOffer}
               onClose={closeGiven}
-              stepName={stepTitle(t, givenOffer.step.stepKey)}
+              stepName={labels.get(givenOffer.step.id) ??
+                stepTitle(t, givenOffer.step.stepKey)}
             />
           )}
         </>
@@ -944,7 +965,7 @@ export function TaskRunSection(
                           value={selectedStepId}
                           options={steps.data.items.map((step) => ({
                             value: step.id,
-                            label: stepTitle(t, step.stepKey),
+                            label: labels.get(step.id)!,
                           }))}
                           onChange={(event) =>
                             setOutputStepId(event.target.value)}
