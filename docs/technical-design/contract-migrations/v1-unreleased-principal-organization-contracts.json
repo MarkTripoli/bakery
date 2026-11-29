@@ -5,9 +5,19 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
-  "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. The earlier approval for 6bd9003a is displaced.",
+  "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+  "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 6bd9003a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. The earlier approval for 6bd9003a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
