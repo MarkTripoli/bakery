@@ -1500,3 +1500,31 @@ Deno.test("changing an agent or a machine honours Idempotency-Key", () =>
       "IDEMPOTENCY_PAYLOAD_MISMATCH",
     );
   }));
+
+Deno.test("repeating a report whose ACP feature flags differ from the catalog is no inventory change", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-repeat-report",
+      capabilities: ["git"],
+    });
+    const gemini = {
+      ...detectedAgent(
+        "harness.acp:gemini",
+        "acp:gemini",
+        "0.62.0",
+        "unknown",
+        "start",
+      ),
+      source: "acp_known",
+      featureSteering: null,
+      featureToolGateway: null,
+      featureUsage: true,
+    };
+    const revisions: number[] = [];
+    let revision = 1;
+    for (let report = 0; report < 3; report++) {
+      revision = await reportAgents(fixture, worker, revision, [gemini]);
+      revisions.push(revision);
+    }
+    assertEquals(revisions, [2, 2, 2]);
+  }));

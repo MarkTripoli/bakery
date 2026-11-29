@@ -1680,10 +1680,21 @@ export function createMachineReadinessWorkflows(
           featureToolGateway: row.feature_tool_gateway,
           featureUsage: row.feature_usage,
         }))) !== componentFingerprint(
-          input.components.map((component) => ({
-            ...component,
-            source: agentDetectionColumns(component).source,
-          })),
+          input.components.map((component) => {
+            const {
+              source,
+              featureSteering,
+              featureToolGateway,
+              featureUsage,
+            } = agentDetectionColumns(component);
+            return {
+              ...component,
+              source,
+              featureSteering,
+              featureToolGateway,
+              featureUsage,
+            };
+          }),
         );
 
       await transaction.query(
