@@ -555,6 +555,7 @@ test.describe("machine page: the tab strip on a phone", () => {
     release();
     await expect(workBadge(page)).toBeAttached();
     await expect.poll(() => selectedInView(page)).toBe(true);
+    await still(page, "machine-tabs");
     await page.setViewportSize({ width: 320, height: 844 });
     await expect.poll(() => selectedInView(page)).toBe(true);
     expect(await page.evaluate(() => globalThis.scrollY)).toBe(0);
