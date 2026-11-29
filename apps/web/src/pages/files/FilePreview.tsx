@@ -8,6 +8,7 @@ import type {
 import { useBakeryApi } from "../../api/context.tsx";
 import { protectedQueryKey } from "../../app/query-scope.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   MAX_IMAGE_PREVIEW_BYTES,
@@ -106,6 +107,7 @@ export function FilePreview(
   const mediaType = (version?.mediaType ?? file.mediaType ?? "")
     .split(";", 1)[0]!.trim().toLowerCase();
   const textMode = textModes[mediaType];
+  const markdownLabels = useMarkdownLabels();
   const image = imageTypes.has(mediaType);
   // A video or audio file is played from its address, never read into the page.
   const media = mediaType.startsWith("video/")
@@ -403,11 +405,12 @@ export function FilePreview(
           const all = new TextDecoder().decode(content.data);
           const lines = all.split("\n");
           const cut = !full && lines.length > PANEL_LINES;
-          return {
-            kind: textMode ?? "text",
-            text: cut ? lines.slice(0, PANEL_LINES).join("\n") : all,
+          return textContent(
+            textMode ?? "text",
+            cut ? lines.slice(0, PANEL_LINES).join("\n") : all,
+            markdownLabels,
             cut,
-          };
+          );
         })()}
     />
   );

@@ -177,6 +177,7 @@ function versionsOf(
 
 export type SkillsOptions = {
   readonly extraFiles?: readonly ExtraFile[];
+  readonly instructions?: string;
   /** No skill at all. */
   readonly empty?: boolean;
   /** Scopes that have no skills. */
@@ -588,7 +589,8 @@ export async function skillsFixture(page: Page, options: SkillsOptions = {}) {
       const path = decodeURIComponent(
         new URL(route.request().url()).pathname.split("/files/")[1]!,
       );
-      const body = SKILL_FILE_WORDS[path] ??
+      const body = (path === "SKILL.md" ? options.instructions : undefined) ??
+        SKILL_FILE_WORDS[path] ??
         options.extraFiles?.find((file) => file.path === path)?.words;
       if (body === undefined) return route.fulfill({ status: 500 });
       return route.fulfill({

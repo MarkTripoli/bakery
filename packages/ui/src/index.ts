@@ -162,6 +162,7 @@ export * from "./molecules/CellStack.tsx";
 export * from "./molecules/DetailRow.tsx";
 export * from "./molecules/ListRow.tsx";
 export * from "./molecules/ListSection.tsx";
+export * from "./molecules/MarkdownPreview.tsx";
 export * from "./molecules/Menu.tsx";
 export * from "./molecules/RevisionRow.tsx";
 export * from "./molecules/NotificationBell.tsx";

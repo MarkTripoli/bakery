@@ -3667,6 +3667,7 @@
       "npm:hono@4.13.7",
       "npm:inngest@4.20.0",
       "npm:loro-crdt@1.16.0",
+      "npm:markdown-it@15.0.3",
       "npm:pg@8.23.0",
       "npm:postgres@3.4.7",
       "npm:samlify@2.13.1",
@@ -3800,10 +3801,12 @@
             "npm:esbuild@0.28.2",
             "npm:loro-codemirror@0.3.3",
             "npm:loro-crdt@1.16.0",
+            "npm:markdown-it@15.0.3",
             "npm:react-dom@19.3.0",
             "npm:react@19.3.0",
             "npm:storybook@10.6.0",
-            "npm:typescript@7.0.2"
+            "npm:typescript@7.0.2",
+            "npm:yaml@2.8.1"
           ]
         }
       }

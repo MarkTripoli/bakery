@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "4802f9a03629d794383fe615235b24271c27b335f55020237737cc080044c7f9",
-    "deno.lock": "e277936d75a02557ac10d3a755fec0f204c80f2215f4d3fd6b6ade0a4e5df3d4"
+    "pnpm-lock.yaml": "77ebdd9b4bdc527ba350b3e998b313755b1c17d6287060b28d597a0454310471",
+    "deno.lock": "dd43345da6d75363e05f78278b8941bb17e666966c902d541b1a0437b3b87c52"
   },
   "summary": {
-    "total": 1330,
+    "total": 1336,
     "byEcosystem": {
-      "pnpm": 769,
+      "pnpm": 775,
       "deno-npm": 559,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 1291,
+      "allowed": 1297,
       "exception": 0,
       "pendingOwnerDecision": 39,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 744,
+        "allowed": 750,
         "exception": 0,
         "pendingOwnerDecision": 25,
         "unresolved": 0
@@ -8761,6 +8761,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "entities",
+      "version": "8.1.0",
+      "licence": "BSD-2-Clause",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "es-errors",
       "version": "1.3.0",
       "licence": "MIT",
@@ -9313,6 +9321,14 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "linkify-it",
+      "version": "6.1.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "locate-path",
       "version": "5.0.0",
       "licence": "MIT",
@@ -9411,6 +9427,22 @@
       "ecosystem": "pnpm",
       "name": "magic-string",
       "version": "1.3.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "markdown-it",
+      "version": "15.0.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "mdurl",
+      "version": "2.1.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -9843,6 +9875,14 @@
       "ecosystem": "pnpm",
       "name": "proxy-from-env",
       "version": "1.1.0",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "punycode.js",
+      "version": "2.3.1",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -10372,6 +10412,14 @@
       "name": "typescript",
       "version": "7.0.2",
       "licence": "Apache-2.0",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "uc.micro",
+      "version": "3.0.0",
+      "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
     },

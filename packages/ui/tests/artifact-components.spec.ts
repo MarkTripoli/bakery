@@ -27,6 +27,9 @@ test("renders hostile Markdown as inert text and safe links", async ({ page }) =
     "https://example.test/docs",
   );
   await expect(viewer).toContainText("<script>");
+  await expect(viewer.getByText("HTML is shown as text. It never runs."))
+    .not.toHaveCount(0);
+  await expect(viewer.getByText("Image: Remote")).toBeVisible();
   await expect(page.getByText("Must not render before verification"))
     .toHaveCount(0);
   await expect(page.getByText("Must not render after verification failure"))
@@ -41,6 +44,82 @@ test("renders hostile Markdown as inert text and safe links", async ({ page }) =
   await viewer.screenshot({
     path: resolve(evidenceDir, "hostile-markdown.png"),
   });
+});
+
+test("keeps steps, levels and quotes and runs nothing in a preview", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(story("markdownpreview", "molecules"));
+  const preview = page.locator('[data-ui-component="markdownPreview"]').first();
+  await expect(preview.locator("dt")).toHaveText(["Name", "Description"]);
+  await expect(preview.locator("dd").first()).toHaveText("review-a-change");
+  await expect(preview.locator("ol > li")).toHaveCount(2);
+  await expect(preview.locator("ol > li > ul > li")).toHaveCount(2);
+  await expect(preview.locator("blockquote")).toContainText(
+    "Say what is wrong and show the evidence.",
+  );
+  await expect(preview.locator("script, img")).toHaveCount(0);
+  await expect(preview.locator("a")).toHaveText("Image");
+  await expect(preview.locator("a")).toHaveAttribute(
+    "href",
+    "https://example.com/ci",
+  );
+  await expect(preview).toContainText(
+    "Image: Local https://example.com/local.svg",
+  );
+  await expect(preview).not.toContainText("[!");
+  await expect(preview).not.toContainText("example.com/ci");
+  expect(await page.evaluate(() => "markdownExecuted" in globalThis)).toBe(
+    false,
+  );
+  const code = preview.getByRole("group", { name: "Code" }).first();
+  await expect(code).toHaveAttribute("data-fade-right", "true");
+  await code.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(code).toHaveAttribute("data-fade-left", "true");
+  expect(
+    await code.evaluate((box) => {
+      for (let node = box; node; node = node.parentElement!) {
+        const style = getComputedStyle(node);
+        if (style.outlineStyle === "solid" && style.maskImage === "none") {
+          return true;
+        }
+      }
+      return false;
+    }),
+  ).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth <= globalThis.innerWidth
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    fullPage: true,
+    path: resolve(evidenceDir, "markdown-preview.png"),
+  });
+});
+
+test("a cut preview cannot be scrolled and takes no keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(story("markdownpreview", "molecules"));
+  const cut = page.locator(
+    '[data-ui-component="markdownPreview"][data-cut="panel"]',
+  );
+  await expect(cut.locator("pre").first()).toBeAttached();
+  await expect(cut.locator('[tabindex="0"], [role="group"]')).toHaveCount(0);
+  await expect(cut.locator("a")).toHaveAttribute("tabindex", "-1");
+  await expect(cut.locator("pre").first()).toHaveAttribute(
+    "data-fade-right",
+    "true",
+  );
+  expect(
+    await cut.evaluate((preview) =>
+      [preview, ...preview.querySelectorAll("pre")].map((box) => {
+        box.scrollTop = 100;
+        box.scrollLeft = 100;
+        return box.scrollTop + box.scrollLeft;
+      }).reduce((sum, moved) => sum + moved, 0)
+    ),
+  ).toBe(0);
 });
 
 test("selects immutable versions and excludes unavailable versions", async ({ page }) => {
