@@ -71,3 +71,61 @@ Deno.test("only the worker service is restarted for agent changes", () => {
     undefined,
   ]);
 });
+
+Deno.test("a running stack restarts the worker and stops cleanly on SIGTERM", async () => {
+  const directory = await Deno.makeTempDir({ prefix: "bakery-stack-" });
+  try {
+    const starts = `${directory}/starts`;
+    const runner = new URL("../../scripts/run-stack.ts", import.meta.url).href;
+    const service = (script: string) => ({
+      command: "bash",
+      args: ["-c", script],
+      cwd: directory,
+      clearEnv: false,
+      env: {},
+    });
+    const services = [
+      service("exec sleep 60"),
+      {
+        ...service(
+          `echo >> ${starts}; [ $(wc -l < ${starts}) -ge 3 ] && exec sleep 60; exit 75`,
+        ),
+        restartExitCode: 75,
+      },
+    ];
+    await Deno.writeTextFile(
+      `${directory}/stack.ts`,
+      `import { runStack } from "${runner}";
+await runStack("dev", () => (${JSON.stringify(services)}));
+`,
+    );
+    const stack = new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        "-A",
+        "--config",
+        new URL("../../deno.json", import.meta.url).pathname,
+        "--no-lock",
+        `${directory}/stack.ts`,
+      ],
+      env: { BAKERY_WORKER_PROFILE: "" },
+      stdout: "null",
+      stderr: "piped",
+    }).spawn();
+    const output = stack.output();
+    const started = () =>
+      Deno.readTextFile(starts).then(
+        (text) => text.split("\n").length - 1,
+        () => 0,
+      );
+    for (let attempt = 0; attempt < 200 && await started() < 3; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assertEquals(await started(), 3);
+    stack.kill("SIGTERM");
+    const { code, stderr } = await output;
+    assertEquals([code, new TextDecoder().decode(stderr)], [0, ""]);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});

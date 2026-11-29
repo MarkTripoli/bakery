@@ -160,7 +160,10 @@ export function createStackServices({
   return services;
 }
 
-async function runStack(mode: StackMode): Promise<never> {
+export async function runStack(
+  mode: StackMode,
+  servicesFor: typeof createStackServices = createStackServices,
+): Promise<never> {
   const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
   const inherited = Deno.env.toObject();
   let cgroupLease: CgroupLease | undefined;
@@ -173,7 +176,7 @@ async function runStack(mode: StackMode): Promise<never> {
   }
   let services: readonly Service[];
   try {
-    services = createStackServices({
+    services = servicesFor({
       mode,
       root,
       inherited,
@@ -229,8 +232,11 @@ async function runStack(mode: StackMode): Promise<never> {
     }).catch(() => void stopAll("SIGTERM", 1)).finally(() => probing = false);
   }, 250);
 
-  async function stopAll(signal: Deno.Signal, exitCode: number): Promise<void> {
-    if (stopping) return;
+  let stopped: Promise<void> | undefined;
+  function stopAll(signal: Deno.Signal, exitCode: number): Promise<void> {
+    return stopped ??= stop(signal, exitCode);
+  }
+  async function stop(signal: Deno.Signal, exitCode: number): Promise<void> {
     stopping = true;
     clearInterval(monitor);
     for (const child of children) {
@@ -268,7 +274,7 @@ async function runStack(mode: StackMode): Promise<never> {
         child,
         services[index].restartExitCode,
         () => {
-          const relaunch = createStackServices({
+          const relaunch = servicesFor({
             mode,
             root,
             inherited,
@@ -281,7 +287,7 @@ async function runStack(mode: StackMode): Promise<never> {
       )
     ),
   );
-  if (!stopping) await stopAll("SIGTERM", firstExit.success ? 0 : 1);
+  await stopAll("SIGTERM", firstExit.success ? 0 : 1);
   throw new Error("STACK_STOP_FAILED");
 }
 
