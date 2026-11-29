@@ -32,10 +32,12 @@ import type {
 export type SupervisorMaintenance = {
   accept(assignments: readonly WorkerMaintenanceAssignment[]): Promise<void>;
   claimsClosed(): boolean;
+  busy?(): boolean;
   /** Managed components for the regular inventory report. */
   inventoryComponents?(observedAt: string): Promise<WorkerInventoryComponent[]>;
 };
 export type SupervisorAgentDetection = {
+  detect(trigger: "refresh"): Promise<void>;
   inventoryComponents(): WorkerInventoryComponent[];
   detectWhenDue(): Promise<void> | null;
   firstDetection(): Promise<void>;

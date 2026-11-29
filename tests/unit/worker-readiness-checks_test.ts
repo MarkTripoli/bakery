@@ -710,6 +710,7 @@ Deno.test({
         inventory: () => receipt(3),
         stopWhen: (state) => state.reports.length >= 1,
         agentDetection: {
+          detect: () => Promise.resolve(),
           inventoryComponents: () => [
             detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
           ],
@@ -746,6 +747,7 @@ Deno.test({
         stopWhen: (state) =>
           state.reports.length >= 2 || state.heartbeats() > 12,
         agentDetection: {
+          detect: () => Promise.resolve(),
           inventoryComponents: () => [current],
           detectWhenDue: () => null,
           firstDetection: () => Promise.resolve(),
@@ -772,6 +774,7 @@ Deno.test({
         inventory: () => receipt(3),
         stopWhen: (state) => state.reports.length >= 1,
         agentDetection: {
+          detect: () => Promise.resolve(),
           inventoryComponents: () => detected,
           detectWhenDue: () => null,
           firstDetection: async () => {

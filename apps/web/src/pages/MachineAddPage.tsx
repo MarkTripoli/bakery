@@ -26,7 +26,6 @@ import {
 } from "./machine-arrival.tsx";
 import { MachineCommand } from "./MachineCommand.tsx";
 import { MachineSettingsFields } from "./MachineSettingsFields.tsx";
-import { type CodingAgent, codingAgents } from "./machine-state.ts";
 
 type EnrollmentRow = WorkerEnrollmentListResponse["items"][number];
 
@@ -37,15 +36,12 @@ type Issued = Readonly<{
 }>;
 
 function settingsLine(
-  answers: { name: string; slots: number; agent: CodingAgent | null },
+  answers: { name: string; slots: number },
   translate: Translator,
 ): string {
   return [
     answers.name.length > 0 ? answers.name : null,
     translate("machines.add.tasksAtOnce" as never, { count: answers.slots }),
-    answers.agent === null
-      ? null
-      : translate(`machines.agent.${answers.agent}` as never),
   ].filter((part): part is string => part !== null).join(" · ");
 }
 
@@ -246,18 +242,9 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     );
   }
 
-  const settingsFacts = input
-    ? {
-      name: input.name ?? "",
-      slots: input.slots,
-      agent: answers.agent,
-    }
-    : finishRow
-    ? {
-      name: finishRow.name ?? "",
-      slots: finishRow.slots,
-      agent: codingAgents(finishRow.capabilities)[0] ?? null,
-    }
+  const chosen = finishId ? finishRow : input;
+  const settingsFacts = chosen
+    ? { name: chosen.name ?? "", slots: chosen.slots }
     : null;
   const machineName = worker.data?.name ?? settingsFacts?.name ?? "";
   const hasCommand = issued !== null && progress !== null &&
@@ -272,7 +259,6 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       <MachineArrived
         arrival={arrival}
         name={machineName}
-        agent={settingsFacts?.agent ?? null}
         translate={translate}
         onAnother={() => {
           setAnswers(initialAddAnswers);

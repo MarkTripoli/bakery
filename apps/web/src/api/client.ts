@@ -74,6 +74,8 @@ export type NotificationMarkAllReadResponse =
   ClientOutputMap["NotificationMarkAllReadResult"];
 export type NotificationCursorQuery = ClientInputMap["NotificationCursorQuery"];
 
+export type WorkerMaintenanceResponse =
+  ClientOutputMap["WorkerMaintenanceOperation"];
 export type WorkerLinkRequestResponse = ClientOutputMap["WorkerLinkRequest"];
 export type WorkerLinkRequestApprove =
   ClientInputMap["WorkerLinkRequestApprove"];
@@ -1523,6 +1525,20 @@ export type BakeryApiClient = {
       readonly limit?: number;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerComponentListResponse>>;
+  };
+  readonly workerMaintenance: {
+    readonly refreshInventory: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly operationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
   };
   readonly workerAttempts: {
     readonly list: (options: {
@@ -4185,6 +4201,31 @@ export function createBakeryApiClient({
               id: options.id,
               cursor: options.cursor,
               limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+    },
+    workerMaintenance: {
+      refreshInventory(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.create"]({
+              id: options.id,
+              verb: "refresh_inventory",
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      get(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.get"]({
+              id: options.id,
+              operationId: options.operationId,
             }, { signal: options.signal }),
         );
       },

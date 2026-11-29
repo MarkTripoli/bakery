@@ -256,12 +256,6 @@ Deno.test("P3 waits for the machine's id before it reads it (live run, stage A)"
     source.indexOf("P3 worker"),
     source.indexOf("P4 plan"),
   );
-  // The enrollment flips to Consumed on the worker's registration and names the
-  // machine a moment later, so a single read at the flip is a race. The wizard
-  // shows "<name> is connected." at the flip, enables its last button
-  // ("Sign in to Claude Code") only once the machine is named, and that button
-  // opens the machine's page: the id is read from that address, after the wait
-  // for it.
   const connected = p3.indexOf("m1-claude-worker is connected.");
   const done = p3.indexOf('name: "Sign in to Claude Code"');
   const address = p3.search(/toHaveURL\(\s*\/\\\/machines\\\/\[0-9a-f\]\{8\}-/);
