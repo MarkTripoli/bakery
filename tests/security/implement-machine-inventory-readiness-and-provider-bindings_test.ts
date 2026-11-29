@@ -1900,8 +1900,7 @@ Deno.test("choosing an account ends open sign-ins and drops the old account's si
       await switched.body?.cancel();
       const after = await placementState(fixture, first.binding.id);
       assertEquals(after?.accountId, second.accountId);
-      assertEquals(after?.safeProblem, null);
-      assertEquals(after?.lastCheckedAt, null);
+      assertEquals(after?.safeProblem, "not_signed_in");
       assertEquals(after?.authGeneration, before?.authGeneration);
     })
   ));
@@ -1964,3 +1963,98 @@ Deno.test("placement actions need an Idempotency-Key and replay it instead of ac
       first.accountId,
     );
   }));
+
+Deno.test("a sign-out survives choosing another account and back, and an old report does not undo it", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1137-signout-survives",
+        developer,
+      );
+      const other = await signedInPlacement(
+        fixture,
+        "issue1137-signout-survives-other",
+        developer,
+      );
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        "2026-09-22T00:00:00.000Z",
+      );
+      const send = async (
+        verb: "checks" | "sign-outs" | "account-choices",
+        scope?: WorkerScope,
+        body: Record<string, unknown> = {},
+      ) => {
+        const response = await placementRequest(
+          fixture,
+          placement.hostId,
+          placement.binding.id,
+          verb,
+          scope,
+          body,
+        );
+        assertEquals(response.status, 200, await response.clone().text());
+        await response.body?.cancel();
+      };
+      await send("sign-outs");
+      await send("account-choices", developer, {
+        modelProviderAccountId: other.accountId,
+      });
+      await send("account-choices", developer, {
+        modelProviderAccountId: placement.accountId,
+      });
+      await send("checks", developer);
+      assertEquals(
+        (await placementState(fixture, placement.binding.id))?.safeProblem,
+        "not_signed_in",
+      );
+    })
+  ));
+
+Deno.test("an account never signed in on this machine is not ready after a check", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1137-never-signed-in",
+        developer,
+      );
+      const elsewhere = await signedInPlacement(
+        fixture,
+        "issue1137-never-signed-in-elsewhere",
+        developer,
+      );
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        "2026-09-22T00:00:00.000Z",
+      );
+      const chosen = await placementRequest(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        "account-choices",
+        developer,
+        { modelProviderAccountId: elsewhere.accountId },
+      );
+      assertEquals(chosen.status, 200, await chosen.clone().text());
+      await chosen.body?.cancel();
+      const check = await placementRequest(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        "checks",
+        developer,
+      );
+      assertEquals(check.status, 200, await check.clone().text());
+      await check.body?.cancel();
+      assertEquals(
+        (await placementState(fixture, placement.binding.id))?.safeProblem,
+        "not_signed_in",
+      );
+    })
+  ));

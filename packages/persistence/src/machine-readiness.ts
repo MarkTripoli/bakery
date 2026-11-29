@@ -190,6 +190,25 @@ async function supersedeAnotherPersonsAttempt(
 const PLACEMENT_SIGNED_OUT = "signed_out";
 const PLACEMENT_SIGNED_OUT_ON_REQUEST = "signed_out_on_request";
 
+const PLACEMENT_NOT_SIGNED_IN = "not_signed_in";
+
+function problemAfterCheck(
+  problem: string | null,
+  observed: string,
+  reportIsNewer: boolean,
+): string | null {
+  if (problem === PLACEMENT_NOT_SIGNED_IN) return problem;
+  if (observed === "signed_out") {
+    return problem === PLACEMENT_SIGNED_OUT_ON_REQUEST
+      ? problem
+      : PLACEMENT_SIGNED_OUT;
+  }
+  if (observed !== "signed_in") return problem;
+  return problem === PLACEMENT_SIGNED_OUT_ON_REQUEST && !reportIsNewer
+    ? problem
+    : null;
+}
+
 type LockedPlacement = {
   component_key: string;
   provider: string;
@@ -2336,13 +2355,11 @@ export function createMachineReadinessWorkflows(
         (binding.last_checked_at === null ||
           new Date(probe.observed_at).getTime() >
             new Date(binding.last_checked_at).getTime());
-      const nextProblem = observed === "signed_out"
-        ? PLACEMENT_SIGNED_OUT
-        : observed === "signed_in" &&
-            (binding.safe_problem !== PLACEMENT_SIGNED_OUT_ON_REQUEST ||
-              probeIsNewer)
-        ? null
-        : binding.safe_problem;
+      const nextProblem = problemAfterCheck(
+        binding.safe_problem,
+        observed,
+        probeIsNewer,
+      );
       if (observed !== "unknown") {
         await transaction.query(
           `update bakery.worker_provider_bindings
@@ -2508,10 +2525,16 @@ export function createMachineReadinessWorkflows(
       await cancelOpenAttempts(transaction, bindingId);
       await transaction.query(
         `update bakery.worker_provider_bindings
-         set model_provider_account_id = $3, safe_problem = null,
-             last_checked_at = null, updated_at = current_timestamp, version = version + 1
+         set model_provider_account_id = $3, safe_problem = $4,
+             last_checked_at = clock_timestamp(), updated_at = current_timestamp,
+             version = version + 1
          where organization_id = $1 and id = $2`,
-        [organizationId, bindingId, modelProviderAccountId],
+        [
+          organizationId,
+          bindingId,
+          modelProviderAccountId,
+          PLACEMENT_NOT_SIGNED_IN,
+        ],
       );
       await appendDomainEvent(transaction, {
         organizationId,
