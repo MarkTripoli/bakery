@@ -8022,5 +8022,8 @@
   "artifact.markdown.htmlAsText": "⟦ĤŦṀĻ ïš šĥôŵñ àš ŧëẋŧ. Ïŧ ñëṽëŕ ŕûñš. ŧëšŧ çôþÿŧ⟧",
   "artifact.markdown.image": "⟦Ïɱàĝë: {name} ŧë⟧",
   "artifact.markdown.name": "⟦Ñàɱë⟧",
-  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧"
+  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧",
+  "delivery.period.missingFrom": "⟦Çĥôôšë à šŧàŕŧ ðàŧë. ŧëšŧ⟧",
+  "delivery.period.missingTo": "⟦Çĥôôšë àñ ëñð ðàŧë. ŧëšŧ⟧",
+  "delivery.period.missingBoth": "⟦Çĥôôšë à šŧàŕŧ ðàŧë àñð àñ ëñð ðàŧë. ŧëšŧ çôþÿŧ⟧"
 }

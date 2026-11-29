@@ -20,6 +20,7 @@ import {
 import {
   DELIVERY_PERIODS,
   type DeliveryPeriod,
+  type DeliveryPeriodProblem,
   isDeliveryPeriod,
 } from "./delivery/delivery-window.ts";
 
@@ -53,6 +54,7 @@ export type DeliveryScreenProps = {
     | "ready"
     | "noRepository"
     | "emptyPeriod"
+    | "badPeriod"
     | "notFound";
   readonly figures: Readonly<Record<(typeof FIGURES)[number]["show"], Figure>>;
   readonly freshness: Freshness | null;
@@ -64,8 +66,7 @@ export type DeliveryScreenProps = {
   readonly repositories: readonly DeliveryRepository[];
   readonly repositoryId: string | null;
   readonly period: DeliveryPeriod;
-  readonly periodTooLong: boolean;
-  readonly rangeReversed: boolean;
+  readonly periodProblem: DeliveryPeriodProblem | null;
   readonly custom: { readonly from: string; readonly to: string };
   /** The window the figures were asked for, for the empty-period sentence. */
   readonly window: { readonly from: Date; readonly to: Date };
@@ -106,6 +107,28 @@ const PERIOD_KEYS = {
   thisMonth: "delivery.period.thisMonth",
   custom: "delivery.period.custom",
 } as const satisfies Record<DeliveryPeriod, string>;
+
+const PERIOD_NOTICE_ID = "delivery-period-problem";
+
+const PERIOD_PROBLEMS = {
+  missingFrom: { message: "delivery.period.missingFrom", fields: ["from"] },
+  missingTo: { message: "delivery.period.missingTo", fields: ["to"] },
+  missingBoth: {
+    message: "delivery.period.missingBoth",
+    fields: ["from", "to"],
+  },
+  reversed: { message: "delivery.period.reversed", fields: ["to"] },
+  tooLong: { message: "delivery.period.tooLong", fields: ["from", "to"] },
+} as const satisfies Record<DeliveryPeriodProblem, unknown>;
+
+function periodFieldState(
+  problem: DeliveryPeriodProblem | null,
+  field: "from" | "to",
+) {
+  const faulty = problem !== null &&
+    (PERIOD_PROBLEMS[problem].fields as readonly string[]).includes(field);
+  return faulty ? { invalid: true, describedBy: PERIOD_NOTICE_ID } : {};
+}
 
 const FIGURES = [
   {
@@ -187,20 +210,16 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
             title={translate("delivery.title")}
           />
         )}
-      {props.rangeReversed
+      {props.periodProblem !== null
         ? (
-          <UI.InlineNotice tone="warning">
-            {translate("delivery.period.reversed")}
-          </UI.InlineNotice>
-        )
-        : props.periodTooLong
-        ? (
-          <UI.InlineNotice tone="warning">
-            {translate("delivery.period.tooLong")}
+          <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
+            {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
           </UI.InlineNotice>
         )
         : null}
-      {state === "loading"
+      {state === "badPeriod"
+        ? null
+        : state === "loading"
         ? (
           <UI.Stack gap="standard">
             <UI.Skeleton aria-label={translate("delivery.loading")} />
@@ -346,6 +365,7 @@ function Filters(props: DeliveryScreenProps) {
               label={translate("delivery.period.from")}
             >
               <UI.TextInput
+                {...periodFieldState(props.periodProblem, "from")}
                 autoComplete="off"
                 id="delivery-from"
                 name="from"
@@ -360,6 +380,7 @@ function Filters(props: DeliveryScreenProps) {
               label={translate("delivery.period.to")}
             >
               <UI.TextInput
+                {...periodFieldState(props.periodProblem, "to")}
                 autoComplete="off"
                 id="delivery-to"
                 name="to"

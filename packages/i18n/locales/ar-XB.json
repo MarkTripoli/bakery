@@ -8022,5 +8022,8 @@
   "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
   "artifact.markdown.image": "⟪Image: {name}⟫",
   "artifact.markdown.name": "⟪Name⟫",
-  "artifact.markdown.imageUnnamed": "⟪Image⟫"
+  "artifact.markdown.imageUnnamed": "⟪Image⟫",
+  "delivery.period.missingFrom": "⟪Choose a start date.⟫",
+  "delivery.period.missingTo": "⟪Choose an end date.⟫",
+  "delivery.period.missingBoth": "⟪Choose a start date and an end date.⟫"
 }
