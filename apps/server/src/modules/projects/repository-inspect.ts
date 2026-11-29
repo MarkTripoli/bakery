@@ -301,6 +301,84 @@ async function verifyGitObject(
   if (actual !== objectId) fail("source_invalid");
 }
 
+async function bytesSha256Hex(bytes: Uint8Array): Promise<string> {
+  return [
+    ...new Uint8Array(
+      await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+    ),
+  ].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+type TreeFile = {
+  path: string;
+  mode: "100644" | "100755";
+  blobSha: string;
+};
+
+type SkipReason = "symlink" | "submodule" | "too_large" | "over_limit";
+
+class SkippedEntries {
+  #count = 0;
+  #named: { path: string; reason: SkipReason }[] = [];
+
+  add(path: string, reason: SkipReason) {
+    this.#count++;
+    if (
+      this.#named.length < 8 &&
+      RepositoryInspectionPathSchema.safeParse(path).success
+    ) this.#named.push({ path, reason });
+  }
+
+  #unread = 0;
+
+  countUnread(unread: number) {
+    this.#unread = unread;
+  }
+
+  summary() {
+    return { count: this.#count + this.#unread, entries: this.#named };
+  }
+}
+
+const MANIFEST_PATH = /(?:^|\/)(?:package\.json|deno\.json|deno\.jsonc)$/;
+
+function isManifestPath(path: string): boolean {
+  return MANIFEST_PATH.test(path);
+}
+
+const CHECK_COMMAND =
+  /^(?:node --check|deno check) ([A-Za-z0-9_.@+\/-]+(?: [A-Za-z0-9_.@+\/-]+)*)$/;
+
+function manifestCommandPaths(
+  manifestPath: string,
+  bytes: Uint8Array,
+): string[] {
+  let value: unknown;
+  try {
+    value = JSON.parse(decoder.decode(bytes));
+  } catch {
+    return [];
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return [];
+  }
+  const commands = (value as Record<string, unknown>)[
+    manifestPath.endsWith("package.json") ? "scripts" : "tasks"
+  ];
+  if (commands === null || typeof commands !== "object") return [];
+  const prefix = manifestPath.includes("/")
+    ? manifestPath.slice(0, manifestPath.lastIndexOf("/") + 1)
+    : "";
+  return Object.values(commands as Record<string, unknown>).flatMap(
+    (command) => {
+      const match = typeof command === "string"
+        ? CHECK_COMMAND.exec(command)
+        : null;
+      return match ? match[1].split(" ").map((path) => `${prefix}${path}`) : [];
+    },
+  );
+}
+
 export async function inspectTrustedRepositorySource(
   scope: {
     organizationId: string;
@@ -344,11 +422,8 @@ export async function inspectTrustedRepositorySource(
     if (!treeLine || treeLine[1].length !== mapping.snapshotSha.length) {
       fail("source_invalid");
     }
-    const records: {
-      path: string;
-      mode: "100644" | "100755";
-      blobSha: string;
-    }[] = [];
+    const records: TreeFile[] = [];
+    const skipped = new SkippedEntries();
     let treeCount = 0;
     let treeBytes = 0;
     const visitTree = async (
@@ -357,14 +432,12 @@ export async function inspectTrustedRepositorySource(
       depth: number,
     ): Promise<void> => {
       controller.signal.throwIfAborted();
-      if (++treeCount > LIMITS.entries || depth > LIMITS.pathSegments) {
-        fail("source_limit");
-      }
+      if (++treeCount > LIMITS.trees) fail("source_limit");
       const bytes = await readObject(
         path,
         treeId,
         "tree",
-        LIMITS.entries * 640 - treeBytes,
+        LIMITS.treeBytes - treeBytes,
         controller.signal,
       );
       treeBytes += bytes.length;
@@ -380,50 +453,89 @@ export async function inspectTrustedRepositorySource(
         const mode = decoder.decode(bytes.subarray(offset, space));
         const name = decoder.decode(bytes.subarray(space + 1, nul));
         const filePath = `${prefix}${name}`;
-        if (
-          name.includes("/") || names.has(name) ||
-          !RepositoryInspectionPathSchema.safeParse(filePath).success
-        ) fail("source_invalid");
+        if (name.includes("/") || names.has(name)) fail("source_invalid");
         names.add(name);
         const objectId = [...bytes.subarray(nul + 1, nul + 1 + hashBytes)].map((
           byte,
         ) => byte.toString(16).padStart(2, "0")).join("");
         offset = nul + 1 + hashBytes;
+        const representable =
+          RepositoryInspectionPathSchema.safeParse(filePath).success &&
+          depth <= LIMITS.pathSegments;
         if (mode === "40000") {
-          await visitTree(objectId, `${filePath}/`, depth + 1);
+          if (representable) {
+            await visitTree(objectId, `${filePath}/`, depth + 1);
+          } else skipped.add(filePath, "over_limit");
+        } else if (mode === "120000") {
+          skipped.add(filePath, "symlink");
+        } else if (mode === "160000") {
+          skipped.add(filePath, "submodule");
         } else if (mode === "100644" || mode === "100755") {
-          records.push({ path: filePath, mode, blobSha: objectId });
-          if (records.length > LIMITS.entries) fail("source_limit");
+          if (!representable) skipped.add(filePath, "over_limit");
+          else {
+            records.push({ path: filePath, mode, blobSha: objectId });
+            if (records.length > LIMITS.treeEntries) fail("source_limit");
+          }
         } else fail("source_invalid");
       }
     };
     await visitTree(treeLine[1], "", 1);
     const entries: RepositoryInspectionSourceEnvelope["entries"] = [];
     let total = 0;
-    for (const record of records) {
+    let unreadable = 0;
+    const readEntry = async (record: TreeFile): Promise<Uint8Array | null> => {
+      const size = await objectSize(
+        path,
+        record.blobSha,
+        "blob",
+        Number.MAX_SAFE_INTEGER,
+        controller.signal,
+      );
+      if (size > LIMITS.fileBytes) {
+        skipped.add(record.path, "too_large");
+        unreadable++;
+        return null;
+      }
+      if (
+        entries.length >= LIMITS.entries || total + size > LIMITS.decodedBytes
+      ) {
+        skipped.add(record.path, "over_limit");
+        unreadable++;
+        return null;
+      }
       const bytes = await readObject(
         path,
         record.blobSha,
         "blob",
-        Math.min(LIMITS.fileBytes, LIMITS.decodedBytes - total),
+        size,
         controller.signal,
       );
       total += bytes.length;
-      const hash = [
-        ...new Uint8Array(
-          await crypto.subtle.digest(
-            "SHA-256",
-            bytes as Uint8Array<ArrayBuffer>,
-          ),
-        ),
-      ].map((byte) => byte.toString(16).padStart(2, "0")).join("");
       entries.push({
         path: record.path,
         mode: record.mode,
-        sha256: hash,
+        sha256: await bytesSha256Hex(bytes),
         contentBase64: base64(bytes),
       });
+      return bytes;
+    };
+    const byPath = new Map(records.map((record) => [record.path, record]));
+    const referenced = new Set<string>();
+    for (
+      const record of records.filter((record) => isManifestPath(record.path))
+    ) {
+      const bytes = await readEntry(record);
+      if (bytes) {
+        for (const candidate of manifestCommandPaths(record.path, bytes)) {
+          referenced.add(candidate);
+        }
+      }
     }
+    for (const candidate of [...referenced].sort()) {
+      const record = byPath.get(candidate);
+      if (record && !isManifestPath(candidate)) await readEntry(record);
+    }
+    skipped.countUnread(records.length - entries.length - unreadable);
     entries.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
     const manifestDigest = await sha256Hex(
       canonicalJson(
@@ -442,6 +554,7 @@ export async function inspectTrustedRepositorySource(
         mappingDigest: mapping.mappingDigest,
         baseSha: mapping.snapshotSha,
         manifestDigest,
+        skipped: skipped.summary(),
       },
       entries,
     });

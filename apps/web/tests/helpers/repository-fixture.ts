@@ -105,6 +105,7 @@ const SOURCE = {
   mappingDigest: "e".repeat(64),
   baseSha: "c".repeat(40),
   manifestDigest: "f".repeat(64),
+  skipped: { count: 0, entries: [] },
   envelopeDigest: "9".repeat(64),
   envelopeBytes: 100,
   decodedBytes: 200,

@@ -1,4 +1,4 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { chmod, lstat, readdir } from "node:fs/promises";
 import { REPOSITORY_INSPECTION_LIMITS as LIMITS } from "../../packages/config/src/env.ts";
 import {
@@ -112,7 +112,32 @@ const mapping = (path: string, snapshotSha: string) => ({
   mappingDigest: "a".repeat(64),
 });
 
-Deno.test("inspection rejects oversized commit, tree and blob before content extraction", async () => {
+const modeEntry = (mode: string, name: string, id: string): Uint8Array => {
+  const header = encoder.encode(`${mode} ${name}\0`);
+  const result = new Uint8Array(header.length + 20);
+  result.set(header);
+  result.set(
+    Uint8Array.from(id.match(/../g)!, (byte) => parseInt(byte, 16)),
+    header.length,
+  );
+  return result;
+};
+const joinEntries = (entries: Uint8Array[]): Uint8Array => {
+  const sorted = [...entries].sort((left, right) => {
+    const a = new TextDecoder().decode(left.subarray(left.indexOf(32) + 1));
+    const b = new TextDecoder().decode(right.subarray(right.indexOf(32) + 1));
+    return a < b ? -1 : a > b ? 1 : 0;
+  });
+  const bytes = new Uint8Array(sorted.reduce((size, e) => size + e.length, 0));
+  let offset = 0;
+  for (const entry of sorted) {
+    bytes.set(entry, offset);
+    offset += entry.length;
+  }
+  return bytes;
+};
+
+Deno.test("inspection rejects an oversized commit and a snapshot that is not a commit", async () => {
   const directory = await Deno.makeTempDir({
     prefix: "inspection-object-limits-",
   });
@@ -129,48 +154,116 @@ Deno.test("inspection rejects oversized commit, tree and blob before content ext
       "commit",
       commit(tree, "x".repeat(2 * LIMITS.fileBytes)),
     );
-    const treeEntries = Array.from(
-      { length: 2048 },
-      (_, index) =>
-        treeEntry(`${String(index).padStart(5, "0")}${"x".repeat(400)}`, blob),
-    );
-    const oversizedTree = new Uint8Array(
-      treeEntries.reduce((size, entry) => size + entry.length, 0),
-    );
-    let treeOffset = 0;
-    for (const entry of treeEntries) {
-      oversizedTree.set(entry, treeOffset);
-      treeOffset += entry.length;
-    }
-    const treeId = await object(directory, "tree", oversizedTree);
-    const treeCommit = await object(directory, "commit", commit(treeId));
-    const largeBlob = await object(
-      directory,
-      "blob",
-      new Uint8Array(LIMITS.fileBytes + 1),
-    );
-    const blobTree = await object(
-      directory,
-      "tree",
-      treeEntry("main.js", largeBlob),
-    );
-    const blobCommit = await object(directory, "commit", commit(blobTree));
     await ownerOnlyWritable(directory);
-    for (const snapshot of [oversizedCommit, treeCommit, blobCommit]) {
-      const error = await assertRejects(
-        () =>
-          inspectTrustedRepositorySource(scope, mapping(directory, snapshot)),
-        RepositoryInspectionError,
-        "source_limit",
-      );
-      assertEquals(error.code, "source_limit");
-    }
-    const error = await assertRejects(
+    const limit = await assertRejects(
+      () =>
+        inspectTrustedRepositorySource(
+          scope,
+          mapping(directory, oversizedCommit),
+        ),
+      RepositoryInspectionError,
+      "source_limit",
+    );
+    assertEquals(limit.code, "source_limit");
+    const invalid = await assertRejects(
       () => inspectTrustedRepositorySource(scope, mapping(directory, blob)),
       RepositoryInspectionError,
       "source_invalid",
     );
-    assertEquals(error.code, "source_invalid");
+    assertEquals(invalid.code, "source_invalid");
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+});
+
+Deno.test("inspection of a large repository reads only manifests and the files they check, and names what it skipped", async () => {
+  const directory = await Deno.makeTempDir({
+    prefix: "inspection-selective-read-",
+  });
+  try {
+    await git(directory, ["init", "--bare", "--object-format=sha1"]);
+    const filler = await object(directory, "blob", new Uint8Array(4096));
+    const wide = await object(
+      directory,
+      "tree",
+      joinEntries(
+        Array.from(
+          { length: 2048 },
+          (_, index) =>
+            treeEntry(`file-${String(index).padStart(5, "0")}.txt`, filler),
+        ),
+      ),
+    );
+    const checked = await object(
+      directory,
+      "blob",
+      encoder.encode("const answer = 42;\n"),
+    );
+    const manifest = await object(
+      directory,
+      "blob",
+      encoder.encode(
+        JSON.stringify({ scripts: { check: "node --check main.js" } }),
+      ),
+    );
+    const huge = await object(
+      directory,
+      "blob",
+      new Uint8Array(LIMITS.fileBytes + 1),
+    );
+    const linkTarget = await object(
+      directory,
+      "blob",
+      encoder.encode("main.js"),
+    );
+    const root = await object(
+      directory,
+      "tree",
+      joinEntries([
+        treeEntry("package.json", manifest),
+        treeEntry("main.js", checked),
+        treeEntry("big.bin", huge),
+        modeEntry("40000", "data", wide),
+        modeEntry("120000", "link.js", linkTarget),
+        modeEntry("160000", "vendor", checked),
+        modeEntry(
+          "40000",
+          "nested",
+          await object(
+            directory,
+            "tree",
+            treeEntry("package.json", huge),
+          ),
+        ),
+      ]),
+    );
+    const snapshot = await object(directory, "commit", commit(root));
+    await ownerOnlyWritable(directory);
+    const envelope = await inspectTrustedRepositorySource(
+      scope,
+      mapping(directory, snapshot),
+    );
+    assertEquals(envelope.entries.map((entry) => entry.path), [
+      "main.js",
+      "package.json",
+    ]);
+    assertEquals(envelope.source.skipped.count, 2048 + 4);
+    assertEquals(
+      envelope.source.skipped.entries.map(({ path, reason }) =>
+        `${reason}:${path}`
+      )
+        .sort(),
+      ["submodule:vendor", "symlink:link.js", "too_large:nested/package.json"],
+    );
+    const observed = deriveRepositoryInspectionConfig(
+      baseline,
+      envelope,
+    );
+    assert(
+      observed.checkPolicy.checks.some((check) =>
+        check.template === "node.syntax.v1" && check.paths[0] === "main.js"
+      ),
+    );
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
@@ -201,6 +294,7 @@ async function sourceFixture(
       mappingRevision: "package-scope-regression-1",
       mappingDigest: "a".repeat(64),
       baseSha: "b".repeat(40),
+      skipped: { count: 0, entries: [] },
       manifestDigest: await sha256Hex(
         canonicalJson(
           entries.map((entry) => ({

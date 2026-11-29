@@ -213,8 +213,24 @@ export const RepositoryInspectionSourceIdentitySchema = z.object({
   mappingDigest: digest,
   baseSha: sha,
   manifestDigest: digest,
+  skipped: z.object({
+    count: z.number().int().nonnegative().max(1_000_000).describe(
+      "How many tree entries the check did not read.",
+    ),
+    entries: z.array(
+      z.object({
+        path: RepositoryInspectionPathSchema,
+        reason: z.enum(["symlink", "submodule", "too_large", "over_limit"])
+          .describe("Why the check did not read this entry."),
+      }).strict().describe("One named entry the check did not read."),
+    ).max(8).describe(
+      "The first skipped entries the check needed or could name, in tree order.",
+    ),
+  }).strict().describe(
+    "What the check left unread: links, submodules and files past a limit.",
+  ),
 }).strict().describe(
-  "Exact trusted mapping, commit and regular-file manifest identity.",
+  "Exact trusted mapping, commit, read-file manifest identity and what was skipped.",
 );
 export const RepositoryInspectionJobInputSchema = z.object({
   inspectionId: uuid,

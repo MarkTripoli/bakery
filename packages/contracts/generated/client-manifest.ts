@@ -63526,6 +63526,55 @@ export const clientManifest = {
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "Lowercase SHA-256 canonical digest."
                 },
+                "skipped": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000,
+                      "description": "How many tree entries the check did not read."
+                    },
+                    "entries": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512,
+                            "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "symlink",
+                              "submodule",
+                              "too_large",
+                              "over_limit"
+                            ],
+                            "description": "Why the check did not read this entry."
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One named entry the check did not read."
+                      },
+                      "description": "The first skipped entries the check needed or could name, in tree order."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "entries"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the check left unread: links, submodules and files past a limit."
+                },
                 "envelopeDigest": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
@@ -63555,6 +63604,7 @@ export const clientManifest = {
                 "mappingDigest",
                 "baseSha",
                 "manifestDigest",
+                "skipped",
                 "envelopeDigest",
                 "envelopeBytes",
                 "decodedBytes",
@@ -63625,6 +63675,55 @@ export const clientManifest = {
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "Lowercase SHA-256 canonical digest."
                     },
+                    "skipped": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000,
+                          "description": "How many tree entries the check did not read."
+                        },
+                        "entries": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512,
+                                "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "symlink",
+                                  "submodule",
+                                  "too_large",
+                                  "over_limit"
+                                ],
+                                "description": "Why the check did not read this entry."
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One named entry the check did not read."
+                          },
+                          "description": "The first skipped entries the check needed or could name, in tree order."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "entries"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the check left unread: links, submodules and files past a limit."
+                    },
                     "envelopeDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
@@ -63654,6 +63753,7 @@ export const clientManifest = {
                     "mappingDigest",
                     "baseSha",
                     "manifestDigest",
+                    "skipped",
                     "envelopeDigest",
                     "envelopeBytes",
                     "decodedBytes",

@@ -142,6 +142,13 @@ export const INSPECTION_PUBLISH_OVERHEAD_BYTES = encodedByteLength(
       mappingDigest: HEX64,
       baseSha: HEX64,
       manifestDigest: HEX64,
+      skipped: {
+        count: 1_000_000,
+        entries: Array.from({ length: 8 }, () => ({
+          path: "a".repeat(INSPECTION_MAX_PATH_LENGTH),
+          reason: "over_limit" as const,
+        })),
+      },
       envelopeDigest: HEX64,
       envelopeBytes: 8 * 1024 * 1024,
       decodedBytes: 4 * 1024 * 1024,
