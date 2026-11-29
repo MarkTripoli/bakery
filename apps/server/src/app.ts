@@ -99,8 +99,8 @@ import {
 } from "./modules/catalog/index.ts";
 import {
   createSkillSourceAdapter,
-  type normalizeSkillSourceLocator,
   type SkillSourceAdapter,
+  type SkillSourceLocatorNormalizer,
 } from "./modules/catalog/source-adapters.ts";
 import type { SkillImportProcessHooks } from "./modules/catalog/import-workflow.ts";
 import { type SkillFileStoreOperations } from "./modules/catalog/storage.ts";
@@ -311,7 +311,7 @@ export function createApp(options: {
    */
   mcpToolTransport?: ReturnType<typeof httpsMcpTransport>;
   skillSourceAdapter?: SkillSourceAdapter;
-  skillSourceLocatorNormalizer?: typeof normalizeSkillSourceLocator;
+  skillSourceLocatorNormalizer?: SkillSourceLocatorNormalizer;
   skillImportProcessHooks?: SkillImportProcessHooks;
   eventsSocket?: {
     registry?: EventsSocketRegistry;
