@@ -190,3 +190,20 @@ Deno.test("a value that opens a list or group and never closes says so at the br
     'Column 7: The name starts with "{", so YAML reads it as a group of fields, and the group never closes. If the name is text, put all of it in quotes.',
   );
 });
+
+Deno.test("a list or group that does close is never reported as unclosed", () => {
+  for (
+    const front of [
+      'tags: [\n  "one"\n  "two"\n]',
+      "tools: [\n  Read,\n  Write: x: y,\n]",
+      'meta: {\n  a: "1"\n  b: "2"\n}',
+    ]
+  ) {
+    const problems = found(`---\nname: a\ndescription: b\n${front}\n---\n`);
+    assertEquals(problems.length, 1, front);
+    assert(!problems[0].message.includes("never closes. If"), front);
+  }
+  const [later] = found("---\nname: a\ndescription: [Writes\ntags: [x]\n---\n");
+  assertEquals(later.line, 3);
+  assert(later.message.includes("the list never closes"), later.message);
+});

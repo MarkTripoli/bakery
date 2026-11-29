@@ -441,7 +441,15 @@ Deno.test("manage immutable agent definitions through the mounted PostgreSQL API
         }),
       );
       assertEquals(trimmed.status, 201);
-      assertEquals((await trimmed.json() as { name: string }).name, "Trimmed");
+      const made = await trimmed.json() as { id: string; name: string };
+      assertEquals(made.name, "Trimmed");
+      const renamed = await send(
+        "PATCH",
+        `/v1/agents/${made.id}`,
+        command({ body: { name: "  Renamed  " }, ifMatch: '"1"' }),
+      );
+      assertEquals(renamed.status, 200, await renamed.clone().text());
+      assertEquals((await renamed.json() as { name: string }).name, "Renamed");
     });
 
     const config1 = {

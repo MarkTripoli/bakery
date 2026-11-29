@@ -73,6 +73,29 @@ function quotedValueWord(text: string, colon: number): string {
   return before.trim().split(/\s+/).slice(-2).join(" ");
 }
 
+function bracketCloses(flow: string): boolean {
+  let depth = 0;
+  let quote = "";
+  let previous = "";
+  for (let at = 0; at < flow.length; at++) {
+    const char = flow[at];
+    if (quote) {
+      if (char === "\\" && quote === '"') at++;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
+      quote = char;
+    } else if (char === "[" || char === "{") {
+      depth++;
+    } else if ((char === "]" || char === "}") && --depth === 0) {
+      return true;
+    }
+    if (char.trim()) previous = char;
+  }
+  return false;
+}
+
 function unclosedBracketField(
   frontMatter: readonly string[],
   lastLine: number,
@@ -87,9 +110,8 @@ function unclosedBracketField(
     );
     if (!field) continue;
     const bracket = field[2];
-    const closing = bracket === "[" ? "]" : "}";
-    const rest = frontMatter.slice(index + 1, lastLine).join("\n");
-    if ((field[3] + rest).includes(closing)) return undefined;
+    const flow = [bracket + field[3], ...frontMatter.slice(index + 1)];
+    if (bracketCloses(flow.join("\n"))) continue;
     return {
       index,
       column: frontMatter[index].indexOf(bracket) + 1,
