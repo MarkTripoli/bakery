@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "42d251b5e79a8dc847b07d7eda548331ac352225"
+    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
-  "reason": "Rebound onto main 42d251b5: WorkerAgent now accepts acp:<slug> agent keys and the acp_known and acp_registry sources, so machines with an ACP agent list and update. The earlier approval is displaced.",
+  "targetCompatibilityDigest": "sha256:6ec023a7c0df19dc180684393834bc40c504a4c9842ce454c902a3a76e942d61",
+  "reason": "Rebound onto main 6bd9003a after #1163 merged: refusing blank agent names makes the shared definition name a nonBlankString on top of the new main. The approval for 42d251b5 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
+      "reason": "Rebound onto main 42d251b5: WorkerAgent now accepts acp:<slug> agent keys and the acp_known and acp_registry sources, so machines with an ACP agent list and update. The earlier approval is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
