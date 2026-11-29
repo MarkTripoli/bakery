@@ -57,18 +57,20 @@ function CodeBox(
   const fade = useEdgeFade(ref, text);
   const scrolls = fade.left || fade.right;
   return (
-    <pre
-      aria-label={scrolls ? label : undefined}
-      className="ui-markdown__code"
-      data-fade-left={fade.left ? "true" : undefined}
-      data-fade-right={fade.right ? "true" : undefined}
-      dir="ltr"
-      ref={ref}
-      role={scrolls ? "group" : undefined}
-      tabIndex={scrolls ? 0 : undefined}
-    >
-      <code>{text}</code>
-    </pre>
+    <div className="ui-markdown__code-frame">
+      <pre
+        aria-label={scrolls ? label : undefined}
+        className="ui-markdown__code"
+        data-fade-left={fade.left ? "true" : undefined}
+        data-fade-right={fade.right ? "true" : undefined}
+        dir="ltr"
+        ref={ref}
+        role={scrolls ? "group" : undefined}
+        tabIndex={scrolls ? 0 : undefined}
+      >
+        <code>{text}</code>
+      </pre>
+    </div>
   );
 }
 

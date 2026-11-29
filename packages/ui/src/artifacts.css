@@ -232,6 +232,15 @@
   font-variant-ligatures: none;
   line-height: var(--space-6);
 }
+.ui-markdown__code-frame {
+  inline-size: var(--space-0);
+  min-inline-size: 100%;
+  border-radius: var(--radius-control);
+}
+.ui-markdown__code-frame:has(> :focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
 .ui-markdown__html {
   display: flex;
   flex-direction: column;

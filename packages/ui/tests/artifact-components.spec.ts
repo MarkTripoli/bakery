@@ -66,6 +66,17 @@ test("keeps steps, levels and quotes and runs nothing in a preview", async ({ pa
   await page.keyboard.press("ArrowRight");
   await expect(code).toHaveAttribute("data-fade-left", "true");
   expect(
+    await code.evaluate((box) => {
+      for (let node = box; node; node = node.parentElement!) {
+        const style = getComputedStyle(node);
+        if (style.outlineStyle === "solid" && style.maskImage === "none") {
+          return true;
+        }
+      }
+      return false;
+    }),
+  ).toBe(true);
+  expect(
     await page.evaluate(() =>
       document.documentElement.scrollWidth <= globalThis.innerWidth
     ),
