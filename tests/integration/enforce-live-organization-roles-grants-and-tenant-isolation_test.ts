@@ -598,6 +598,22 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
     const secondInvitation = await secondInvitationResponse.json();
     assertEquals(secondInvitation.email, memberEmail);
     assertEquals(secondInvitation.organizationId, organizationC.id);
+    const alreadyInvited = await createInvitation(
+      organizationB.id,
+      memberEmail,
+    );
+    assertEquals(alreadyInvited.status, 409);
+    const alreadyInvitedProblem = await alreadyInvited.json();
+    assertEquals(alreadyInvitedProblem.code, "STATE_CONFLICT");
+    assertEquals(alreadyInvitedProblem.reason, "already_invited");
+    const alreadyMember = await createInvitation(
+      organizationB.id,
+      founderEmail,
+    );
+    assertEquals(alreadyMember.status, 409);
+    const alreadyMemberProblem = await alreadyMember.json();
+    assertEquals(alreadyMemberProblem.code, "STATE_CONFLICT");
+    assertEquals(alreadyMemberProblem.reason, "already_member");
     const explicitInvitationResponse = await createInvitation(
       organizationD.id,
       memberEmail,
