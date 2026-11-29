@@ -255,7 +255,9 @@ function withInstalledAgents(
     ],
     [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`, agent.program],
   ]);
-  return { ...Object.fromEntries(detected), ...env };
+  const merged = { ...env };
+  for (const [name, value] of detected) merged[name] ??= value;
+  return merged;
 }
 
 function readCodingHarness(
