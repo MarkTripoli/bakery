@@ -152,11 +152,16 @@ function Consequences(
       {used && skill.activeRevision !== null
         ? (
           <UI.Text>
-            {translate("library.skills.update.aside.keep", {
-              agents: groups.agents.length,
-              workflows: groups.workflows.length,
-              number: skill.activeRevision,
-            })}
+            {translate(
+              skill.scope === "personal"
+                ? "library.skills.update.aside.keepPrivate"
+                : "library.skills.update.aside.keep",
+              {
+                agents: groups.agents.length,
+                workflows: groups.workflows.length,
+                number: skill.activeRevision,
+              },
+            )}
           </UI.Text>
         )
         : null}

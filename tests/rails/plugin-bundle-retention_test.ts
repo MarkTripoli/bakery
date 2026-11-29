@@ -173,6 +173,14 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
         "apps/server/src/modules/catalog/plugin-postgres.ts",
       ],
       ["the blob recorder", "apps/server/src/modules/knowledge/blobs.ts"],
+      [
+        "the blob collector",
+        "apps/server/src/modules/knowledge/collect-blob.ts",
+      ],
+      [
+        "the artifact version writer",
+        "apps/server/src/modules/knowledge/persistence.ts",
+      ],
     ] as const
   ) {
     const source = await reader(path);
@@ -181,6 +189,10 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     assert(
       source.slice(at, at + 200).includes("blobKeyLock("),
       `${label} names the key the one way`,
+    );
+    assert(
+      !/blobKeyLock\([^)]*sha256\)/.test(source.slice(at, at + 200)),
+      `${label} locks the object key, not the digest`,
     );
   }
 
@@ -192,6 +204,20 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     collect.indexOf("pg_advisory_xact_lock") < collect.indexOf("store.delete("),
     "the collector holds the lock while it deletes bytes",
   );
+  for (
+    const [label, source] of [
+      ["the bundle collector", collect],
+      [
+        "the blob collector",
+        await reader("apps/server/src/modules/knowledge/collect-blob.ts"),
+      ],
+    ] as const
+  ) {
+    assert(
+      source.indexOf("pg_advisory_xact_lock") < source.indexOf("for update"),
+      `${label} takes the object lock before any row lock`,
+    );
+  }
   const writer = await reader(
     "apps/server/src/modules/catalog/plugin-postgres.ts",
   );
@@ -205,5 +231,15 @@ Deno.test("every writer and deleter of an object locks the same key", async () =
     recorder.indexOf("pg_advisory_xact_lock") <
       recorder.indexOf("insert into bakery.blobs"),
     "the blob recorder holds the lock while it records the claim",
+  );
+  const artifactWriter = await reader(
+    "apps/server/src/modules/knowledge/persistence.ts",
+  );
+  const artifactLock = artifactWriter.indexOf("pg_advisory_xact_lock");
+  assert(
+    artifactLock < artifactWriter.indexOf("blobStore.stat(") &&
+      artifactWriter.indexOf("blobStore.stat(") <
+        artifactWriter.indexOf("insert into bakery.blobs"),
+    "the artifact version writer checks the bytes under the lock before it records the claim",
   );
 });

@@ -2571,6 +2571,9 @@ button.ui-activity-line__row:hover {
   outline: var(--focus-width) solid var(--color-status-warning);
   outline-offset: var(--space-0);
 }
+.ui-document-editor .cm-line.ui-document-editor__marked {
+  background: var(--color-status-warning-surface);
+}
 /* Other people's carets and selections, each in their own presence colour. */
 .ui-document-editor .ui-document-editor__caret {
   border-inline-start: var(--focus-width) solid var(--color-fg);

@@ -1,5 +1,3 @@
-import type { PgTransactionClient } from "@bakery/persistence";
-
 /**
  * Every reference that can keep a plugin bundle's bytes alive, with the
  * protection class collection reads.
@@ -25,54 +23,48 @@ export const pluginBundleReferences = [
     table: "plugin_installs",
     constraint: "plugin_installs_package_version_fk",
     protection: "active",
-    async protects(
-      transaction: PgTransactionClient,
-      organizationId: string,
-      versionId: string,
-    ): Promise<boolean> {
-      // An uninstalled row is finished: reactivating it is refused, so it
-      // cannot want the bytes back and must not pin them. Every other status
-      // can still reach the archive - staged, enabled and disabled all install
-      // or re-enable the same version.
-      const result = await transaction.query(
-        `select 1 from bakery.plugin_installs
-         where organization_id = $1 and plugin_version_id = $2
-           and status <> 'uninstalled'
-         limit 1`,
-        [organizationId, versionId],
-      );
-      return result.rows.length > 0;
-    },
+    holds: (version: string) =>
+      `exists (
+        select 1 from bakery.plugin_installs wanted_install
+         where wanted_install.organization_id = ${version}.organization_id
+           and wanted_install.plugin_version_id = ${version}.id
+           and wanted_install.status <> 'uninstalled'
+      )`,
   },
   {
     kind: "install-snapshot",
     table: "plugin_install_snapshots",
     constraint: "plugin_install_snapshots_version_fk",
     protection: "active",
-    async protects(
-      transaction: PgTransactionClient,
-      organizationId: string,
-      versionId: string,
-    ): Promise<boolean> {
-      // A snapshot is the way back to the version it was taken from: a rollback
-      // restores its state and pins that version again, which needs the bytes.
-      // An uninstalled install cannot be moved, so its snapshot no longer wants
-      // them.
-      const result = await transaction.query(
-        `select 1
-           from bakery.plugin_install_snapshots s
-           join bakery.plugin_installs i
-             on i.organization_id = s.organization_id
-            and i.id = s.plugin_install_id
-          where s.organization_id = $1 and s.from_plugin_version_id = $2
-            and i.status <> 'uninstalled'
-          limit 1`,
-        [organizationId, versionId],
-      );
-      return result.rows.length > 0;
-    },
+    holds: (version: string) =>
+      `exists (
+        select 1
+          from bakery.plugin_install_snapshots wanted_snapshot
+          join bakery.plugin_installs snapshot_install
+            on snapshot_install.organization_id = wanted_snapshot.organization_id
+           and snapshot_install.id = wanted_snapshot.plugin_install_id
+         where wanted_snapshot.organization_id = ${version}.organization_id
+           and wanted_snapshot.from_plugin_version_id = ${version}.id
+           and snapshot_install.status <> 'uninstalled'
+      )`,
   },
 ] as const;
+
+export function pluginBundleStillWanted(version: string): string {
+  const installable = `(
+      ${version}.published_at is not null
+      and exists (
+        select 1 from bakery.plugin_packages wanted_package
+         where wanted_package.organization_id = ${version}.organization_id
+           and wanted_package.id = ${version}.plugin_package_id
+           and wanted_package.listing_status <> 'withdrawn'
+      )
+    )`;
+  const held = pluginBundleReferences.map((entry) => entry.holds(version));
+  return `(${version}.bundle_purged_at is null and (${
+    [installable, ...held].join(" or ")
+  }))`;
+}
 
 /** Tables whose rows can never keep a bundle alive, named so a reader sees them. */
 export const pluginBundleNeutralReferences = [
@@ -117,20 +109,6 @@ export const pluginBundleNeutralReferences = [
       "Snapshot state rows reference their snapshot, which carries the version; they never name a version themselves.",
   },
 ] as const;
-
-/** Whether collection must keep this version's bytes for a reference that names it. */
-export async function hasProtectedPluginBundleReference(
-  transaction: PgTransactionClient,
-  organizationId: string,
-  versionId: string,
-): Promise<boolean> {
-  for (const entry of pluginBundleReferences) {
-    if (await entry.protects(transaction, organizationId, versionId)) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Whether a foreign key to `plugin_versions` is classified, either way. */
 export function isClassifiedPluginVersionForeignKey(

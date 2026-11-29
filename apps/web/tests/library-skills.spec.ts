@@ -7,6 +7,7 @@ import {
   LONG_NAME,
   type Seen,
   skillsFixture,
+  versionId,
 } from "./helpers/skills-fixture.ts";
 
 registerPageHealth(test);
@@ -999,6 +1000,30 @@ for (
       expect(patches[1].ifMatch).toContain("1");
     });
 
+    test("a private skill's page and turn-off dialog do not speak of agents", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.toneOfVoice));
+      const files = page.getByTestId("skill-files");
+      await expect(files).toContainText(
+        "A version never changes after it is published.",
+      );
+      await expect(files).not.toContainText(/agents keep/i);
+      await still(page, "skill-files-private");
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("No workflow uses it.");
+      await expect(dialog).not.toContainText(/agent/i);
+    });
+
+    test("an organization skill's page says agents keep their version", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.releaseNotes));
+      await expect(page.getByTestId("skill-files")).toContainText(
+        "Agents keep the version they were given until someone changes it.",
+      );
+    });
+
     test("turning a skill off asks first, then offers Turn on", async ({ page }) => {
       const { seen } = await skillsFixture(page);
       await page.goto(skillPage(IDS.houseStyle));
@@ -1006,8 +1031,17 @@ for (
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog.getByText("Turn off House style?")).toBeVisible();
-      await expect(dialog.getByText(/keep working with the version they have/))
-        .toBeVisible();
+      await expect(dialog).toContainText(
+        "Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again.",
+      );
+      await expect(dialog).toContainText(
+        "These use this skill. Their new runs will be refused where they need it.",
+      );
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Weekly digest"]);
+      await expect(dialog.getByRole("list", { name: "Agents" })).toHaveCount(0);
+      await expect(dialog).not.toContainText("keep working");
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-dialog");
       await dialog.getByRole("button", { name: "Turn off" }).click();
@@ -1025,6 +1059,130 @@ for (
         0,
       );
       expect(writes(seen).at(-1)?.body).toMatchObject({ enabled: true });
+    });
+
+    test("turning off a skill only an agent uses names the agent", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.releaseNotes}/used-by`,
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                kind: "agent",
+                definitionId: "00000000-0000-4000-8000-000000000621",
+                definitionName: "Writer",
+                versionId: "00000000-0000-4000-8000-000000000622",
+                revision: 1,
+                skillVersionIds: [versionId(IDS.releaseNotes, 1)],
+                createdAt: "2026-11-15T09:00:00.000Z",
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Writer"]);
+      await expect(dialog).not.toContainText("No agent or workflow uses it.");
+    });
+
+    test("turning off an organization skill names every workflow that uses it", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Reviewer"]);
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Release", "Nightly build"]);
+      await page.mouse.move(700, 700);
+      await still(page, "skill-turn-off-organization");
+    });
+
+    test("turning off says when it could not check what uses the skill", async ({ page }) => {
+      await skillsFixture(page, { role: "admin", usedByStatus: 500 });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Bakery could not check what uses it.",
+      );
+    });
+
+    test("an administrator shares a copy of a private skill with the organization", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.houseStyle));
+      const share = page.getByRole("button", {
+        name: "Share a copy with the organization…",
+      });
+      await share.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio", { name: "Organization" }))
+        .toBeChecked();
+      await expect(dialog.getByRole("textbox", { name: /Name/ })).toHaveValue(
+        "House style (Fixture Org)",
+      );
+      await page.keyboard.press("Escape");
+      await expect(share).toBeFocused();
+      await still(page, "skill-share-copy");
+    });
+
+    test("a skill with no published version is not offered to share, and copying it says why", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.scratch}/copy`,
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "x",
+              detail: "x",
+              status: 409,
+              code: "STATE_CONFLICT",
+              reason: "skill_has_no_published_version",
+              requestId: "00000000-0000-4000-8000-000000000110",
+              traceId: "00000000-0000-4000-8000-000000000111",
+              retryable: false,
+            }),
+          }),
+      );
+      await page.goto(skillPage(IDS.scratch));
+      await expect(page.getByTestId("skill-access")).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
+      await more(page).click();
+      await menuItem(page, "Make a copy").click();
+      const dialog = page.getByRole("dialog", { name: "Make a copy" });
+      await dialog.getByRole("button", { name: "Make a copy" }).click();
+      await expect(dialog).toContainText(
+        "Publish Scratch idea first. A skill with no published version has nothing to copy.",
+      );
+    });
+
+    test("someone who cannot add organization skills is not offered to share one", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.houseStyle));
+      await expect(page.getByTestId("skill-access")).toContainText(
+        "Weekly digest",
+      );
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
     });
 
     test("a change the server refuses says nothing changed", async ({ page }) => {

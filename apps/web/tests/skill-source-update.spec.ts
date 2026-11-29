@@ -116,6 +116,7 @@ type Setup = {
   readonly webSource?: true;
   readonly alreadyHeld?: true;
   readonly activatesNothing?: true;
+  readonly privateSkill?: true;
 };
 
 async function open(page: Page, setup: Setup = {}, path = PAGE) {
@@ -139,8 +140,8 @@ async function open(page: Page, setup: Setup = {}, path = PAGE) {
     activeVersionId: versionId(SKILL, state.active),
     activeRevision: state.active,
     enabled: setup.enabled ?? true,
-    scope: "organization",
-    ownerPrincipalId: null,
+    scope: setup.privateSkill ? "personal" : "organization",
+    ownerPrincipalId: setup.privateSkill ? MOCK_PRINCIPAL_ID : null,
     createdAt: AT,
     updatedAt: AT,
     version: 4,
@@ -328,6 +329,15 @@ test("someone who cannot change the skill is offered neither", async ({ page }) 
   await expect(versions(page).getByRole("list").getByRole("button"))
     .toHaveCount(0);
   await expect(origin(page).getByRole("button")).toHaveCount(0);
+});
+
+test("a private skill's update says only workflows keep the old version", async ({ page }) => {
+  await open(page, { privateSkill: true }, `${PAGE}/update`);
+  const review = page.getByTestId("skill-update-page");
+  await expect(review).toContainText(
+    "2 workflows keep version 2 until someone updates them.",
+  );
+  await expect(review).not.toContainText(/\d agents? and/);
 });
 
 test("a check with changes leads to a review, file by file, and takes the update", async ({ page }) => {
