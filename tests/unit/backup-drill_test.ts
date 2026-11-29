@@ -354,6 +354,7 @@ Deno.test("a remote object that is missing or holds other bytes fails the refere
     assert(skill.detail!.includes(SKILL_SHA256), skill.detail!);
     assert(skill.detail!.includes("missing from the remote"), skill.detail!);
     assert(skill.detail!.includes("take a new backup"), skill.detail!);
+    assert(skill.detail!.includes("skill-objects.ts copy r2"), skill.detail!);
     assertEquals(drillProblems(skill), []);
     const blob = await f.run({ script: { "corrupt-blob": ok() } });
     assertEquals(blob.checksFailed, ["references"]);

@@ -547,7 +547,7 @@ const BUNDLE_FIX =
   "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
 
 const OBJECT_FIX =
-  "Put the object back in the bucket from its own versioning or an older copy (it is named by its SHA-256), then take a new backup and drill it.";
+  "If this installation switched to R2 before its stored files moved, copy them with scripts/storage/skill-objects.ts copy r2, then verify r2; otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.";
 
 async function readPluginBundles(
   context: Context,
