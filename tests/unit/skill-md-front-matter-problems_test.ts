@@ -174,3 +174,19 @@ Deno.test("a complete front matter has no problems, and the built-in skill passe
   );
   assertEquals(codes(builtIn), []);
 });
+
+Deno.test("a value that opens a list or group and never closes says so at the bracket", () => {
+  const list = found("---\nname: notes\ndescription: [Writes notes\n---\n");
+  assertEquals(list.length, 1);
+  assertEquals(list[0].line, 3);
+  assertEquals(
+    list[0].message,
+    'Column 14: The description starts with "[", so YAML reads it as a list, and the list never closes. If the description is text, put all of it in quotes.',
+  );
+  const [group] = found("---\nname: {notes\ndescription: b\n---\n");
+  assertEquals(group.line, 2);
+  assertEquals(
+    group.message,
+    'Column 7: The name starts with "{", so YAML reads it as a group of fields, and the group never closes. If the name is text, put all of it in quotes.',
+  );
+});

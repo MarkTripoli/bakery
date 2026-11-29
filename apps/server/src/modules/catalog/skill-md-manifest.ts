@@ -73,6 +73,33 @@ function quotedValueWord(text: string, colon: number): string {
   return before.trim().split(/\s+/).slice(-2).join(" ");
 }
 
+function unclosedBracketField(
+  frontMatter: readonly string[],
+  lastLine: number,
+): { index: number; column: number; key: string; bracket: string } | undefined {
+  for (
+    let index = Math.min(lastLine, frontMatter.length) - 1;
+    index >= 0;
+    index--
+  ) {
+    const field = /^([A-Za-z0-9_-]+)\s*:\s*([[{])(.*)$/.exec(
+      frontMatter[index],
+    );
+    if (!field) continue;
+    const bracket = field[2];
+    const closing = bracket === "[" ? "]" : "}";
+    const rest = frontMatter.slice(index + 1, lastLine).join("\n");
+    if ((field[3] + rest).includes(closing)) return undefined;
+    return {
+      index,
+      column: frontMatter[index].indexOf(bracket) + 1,
+      key: field[1],
+      bracket,
+    };
+  }
+  return undefined;
+}
+
 function yamlFault(
   error: unknown,
   frontMatter: readonly string[],
@@ -91,6 +118,18 @@ function yamlFault(
     column: faultColumn,
     message: `Column ${faultColumn}: ${message}`,
   });
+  const unclosed = unclosedBracketField(frontMatter, yamlLine);
+  if (unclosed) {
+    const kind = unclosed.bracket === "["
+      ? "a list, and the list"
+      : "a group of fields, and the group";
+    return {
+      line: unclosed.index + 2,
+      column: unclosed.column,
+      message:
+        `Column ${unclosed.column}: The ${unclosed.key} starts with "${unclosed.bracket}", so YAML reads it as ${kind} never closes. If the ${unclosed.key} is text, put all of it in quotes.`,
+    };
+  }
   if (code === "TAB_AS_INDENT" || /^\s*\t/.test(text)) {
     return at(
       `Line ${line} starts with a tab. YAML only allows spaces for indenting.`,
