@@ -2052,14 +2052,20 @@ export function createMachineReadinessWorkflows(
       if (!binding.enabled) {
         throw new StandardError({ code: "UNPROCESSABLE" });
       }
-      const hosts = await transaction.query<{ credential_generation: number }>(
-        `select credential_generation from bakery.worker_hosts
+      const hosts = await transaction.query<{
+        credential_generation: number;
+        status: string;
+      }>(
+        `select credential_generation, status from bakery.worker_hosts
          where organization_id = $1 and id = $2`,
         [organizationId, workerHostId],
       );
       const hostGeneration = hosts.rows[0]?.credential_generation;
       if (!hostGeneration) {
         throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      if (hosts.rows[0]?.status === "revoked") {
+        throw new StandardError({ code: "UNPROCESSABLE" });
       }
       await transaction.query(
         `update bakery.worker_provider_auth_attempts

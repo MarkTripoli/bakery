@@ -17,6 +17,7 @@ import {
 } from "./coding-agent-payment.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import {
+  actorAllows,
   machineTransaction,
   type MachineTransactionClient,
   noStoreJsonResponse,
@@ -32,15 +33,18 @@ export async function listModelProviderAccounts(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "modelProviderAccounts.list",
-    async (transaction, organization, principal) => {
+    async (transaction, organization, principal, actor) => {
+      const ownerFilter = actorAllows(actor, "worker:manage")
+        ? null
+        : principal.principalId;
       const binding: CursorBinding = {
         action: "modelProviderAccounts.list",
         organizationId: organization,
         principalId: principal.principalId,
         ordering: "createdAt:asc,id:asc",
-        filters: JSON.stringify({}),
+        filters: JSON.stringify({ ownerPrincipalId: ownerFilter }),
         schemaVersion: 1,
       };
       const cursor = context.req.query("cursor") ?? undefined;
@@ -61,6 +65,7 @@ export async function listModelProviderAccounts(
          from bakery.model_provider_accounts
          where organization_id = $1
            and ($2::timestamptz is null or (created_at, id) > ($2, $3::uuid))
+           and ($5::uuid is null or owner_principal_id = $5)
          order by created_at asc, id asc
          limit $4`,
         [
@@ -68,6 +73,7 @@ export async function listModelProviderAccounts(
           position?.createdAt ?? null,
           position?.id ?? null,
           limit + 1,
+          ownerFilter,
         ],
       );
       const visible = rows.rows.slice(0, limit);
@@ -107,7 +113,7 @@ export async function listProviderBindings(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "worker:read",
     "workerProviderBindings.list",
     async (transaction, organization, principal) => {
       const binding: CursorBinding = {
@@ -285,7 +291,7 @@ export async function createProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.create",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
@@ -317,7 +323,7 @@ export async function getProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.get",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
@@ -349,7 +355,7 @@ export async function cancelProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.cancel",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);

@@ -95,6 +95,7 @@ export const RESOURCE_AREAS = {
   mcpServer: "automation",
   capabilityBinding: "automation",
   worker: "automation",
+  providerAccount: "automation",
   application: "repositories",
   applicationRepositoryRole: "repositories",
   repository: "repositories",
@@ -169,6 +170,7 @@ export const PERMISSION_VERBS = [
   "share",
   "author",
   "register",
+  "manageOwn",
 ] as const;
 export type PermissionVerb = (typeof PERMISSION_VERBS)[number];
 
