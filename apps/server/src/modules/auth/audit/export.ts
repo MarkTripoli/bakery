@@ -1,5 +1,9 @@
 import type { z } from "zod";
-import { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  AUDIT_EXPORT_MAX_BYTES,
+  AUDIT_EXPORT_MAX_ROWS,
+  contractSchemas,
+} from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import {
   AUDIT_COLUMNS,
@@ -10,10 +14,8 @@ import type { PgTransactionClient } from "../../../platform/database.ts";
 
 /** Widest window one export may span. */
 export const MAX_EXPORT_WINDOW_DAYS = 366;
-/** Most events one export returns; a larger match is reported as truncated. */
-export const MAX_EXPORT_ROWS = 10_000;
-/** Most JSON Lines bytes one export returns before it is cut and flagged. */
-export const MAX_EXPORT_BYTES = 8 * 1024 * 1024;
+export const MAX_EXPORT_ROWS = AUDIT_EXPORT_MAX_ROWS;
+export const MAX_EXPORT_BYTES = AUDIT_EXPORT_MAX_BYTES;
 
 const DAY_MS = 86_400_000;
 

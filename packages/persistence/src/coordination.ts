@@ -3,6 +3,7 @@ import {
   ARTIFACT_PREVIEW_RETENTION_GRACE_SECONDS,
   RETENTION_SWEEP_BATCH_SIZE,
   WORKER_COMMAND_TERMINAL_RETENTION_SECONDS,
+  WORKER_ENROLLMENT_ENDED_RETENTION_SECONDS,
 } from "./constants.ts";
 export {
   RETENTION_SWEEP_BATCH_SIZE,
@@ -64,14 +65,22 @@ export async function sweepExecutionRetention(
   );
   await transaction.query(
     `with doomed as materialized (
-       select id from bakery.worker_enrollments
-       where consumed_at is null
-         and (canceled_at is not null or expires_at <= clock_timestamp())
-       order by expires_at, id
+       select ended.id from bakery.worker_enrollments ended
+       where ended.consumed_at is null
+         and least(coalesce(ended.canceled_at, ended.expires_at),
+                   ended.expires_at)
+           <= clock_timestamp() - ($1::integer * interval '1 second')
+         and not exists (
+           select 1 from bakery.worker_enrollments successor
+           where successor.organization_id = ended.organization_id
+             and successor.replacement_of_id = ended.id
+         )
+       order by ended.expires_at, ended.id
        limit ${RETENTION_SWEEP_BATCH_SIZE}
      )
      delete from bakery.worker_enrollments enrollment
      using doomed where enrollment.id = doomed.id`,
+    [WORKER_ENROLLMENT_ENDED_RETENTION_SECONDS],
   );
   await transaction.query(
     `with doomed as materialized (

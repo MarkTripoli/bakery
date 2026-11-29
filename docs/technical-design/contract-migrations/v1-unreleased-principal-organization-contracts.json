@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+    "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
-  "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced.",
+  "targetCompatibilityDigest": "sha256:5d89ded68b711d906315d7e129fc630c3794c5b8859878f2dd5243101b8368d2",
+  "reason": "Rebound onto main 7937063c: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit the server already cuts at, so a normal export no longer fails its own output check. The earlier approval for 6bd9003a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+      "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

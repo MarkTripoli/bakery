@@ -1502,19 +1502,27 @@ export function createMachineReadinessWorkflows(
         enrollmentId,
         now,
       );
-      if (
-        predecessor.state === "consumed" || predecessor.state === "canceled" ||
-        predecessor.state === "expired"
-      ) {
+      if (predecessor.state === "consumed") {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
-      await transaction.query(
-        `update bakery.worker_enrollments
-         set canceled_at = current_timestamp, updated_at = current_timestamp,
-             version = version + 1
-         where organization_id = $1 and id = $2`,
+      const successors = await transaction.query(
+        `select 1 from bakery.worker_enrollments
+         where organization_id = $1 and replacement_of_id = $2
+         limit 1`,
         [organizationId, predecessor.id],
       );
+      if (successors.rows.length > 0) {
+        throw new StandardError({ code: "STATE_CONFLICT" });
+      }
+      if (predecessor.canceledAt === null) {
+        await transaction.query(
+          `update bakery.worker_enrollments
+           set canceled_at = current_timestamp, updated_at = current_timestamp,
+               version = version + 1
+           where organization_id = $1 and id = $2`,
+          [organizationId, predecessor.id],
+        );
+      }
       const successor = await insertEnrollment({
         organizationId,
         principalId,
@@ -1531,13 +1539,15 @@ export function createMachineReadinessWorkflows(
         metadata,
         now,
       });
-      await appendEnrollmentEvent(
-        organizationId,
-        predecessor.id,
-        "canceled",
-        null,
-        metadata,
-      );
+      if (predecessor.state === "pending") {
+        await appendEnrollmentEvent(
+          organizationId,
+          predecessor.id,
+          "canceled",
+          null,
+          metadata,
+        );
+      }
       await appendAudit(transaction, {
         organizationId,
         principalId,

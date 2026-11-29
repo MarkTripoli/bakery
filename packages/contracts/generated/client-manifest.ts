@@ -99530,11 +99530,11 @@ export const clientManifest = {
         },
         "truncated": {
           "type": "boolean",
-          "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+          "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
         },
         "content": {
           "type": "string",
-          "maxLength": 65536,
+          "maxLength": 8388608,
           "description": "The JSON Lines document: one AuditEvent JSON object per line."
         }
       },
