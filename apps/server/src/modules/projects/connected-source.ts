@@ -5,18 +5,10 @@ import {
   gitLauncherArgs,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
-import { readAppCredentials } from "../integrations/callbacks.ts";
-import { GitHubReadFailure } from "../integrations/github-transport.ts";
-import type {
-  InstallationTokenBroker,
-  TokenTarget,
-} from "../integrations/token-broker.ts";
 import type { TrustedRepositorySource } from "../knowledge/import.ts";
 
-export const CONNECTED_MAPPING_PREFIX = "github:";
-const GITHUB_GIT_ORIGIN = "https://github.com";
+export const CONNECTED_MAPPING_PREFIX = "connection:";
 const FETCH_DEADLINE_MS = 60_000;
-const READ_PERMISSIONS = { metadata: "read", contents: "read" } as const;
 const FETCH_CONFIG = [
   "-c",
   "credential.helper=",
@@ -36,7 +28,7 @@ export type ConnectedRepositoryTokenSource = (
 
 export type ConnectedRepositoryDependencies = {
   readToken: ConnectedRepositoryTokenSource | null;
-  gitOrigin?: string;
+  gitOrigin: string;
 };
 
 export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
@@ -55,7 +47,7 @@ export type ConnectedRepositoryRow = {
   registrationId: string;
 };
 
-function sourceUnreadable(): never {
+export function sourceUnreadable(): never {
   throw new StandardError({
     code: "STATE_CONFLICT",
     params: { reason: "source_unreadable" },
@@ -77,7 +69,7 @@ export async function connectedMappingDigest(
     organizationId: scope.organizationId.toLowerCase(),
     repositoryUuid: scope.repositoryId.toLowerCase(),
     snapshotSha,
-    source: "github_connection",
+    source: "provider_connection",
   }));
 }
 
@@ -108,54 +100,6 @@ async function loadConnectedRepository(
   )).rows[0];
   if (!row) sourceUnreadable();
   return row;
-}
-
-export function brokerTokenSource(
-  broker: InstallationTokenBroker,
-): ConnectedRepositoryTokenSource {
-  return (transaction, row, signal) =>
-    mintReadToken(transaction, broker, row, signal);
-}
-
-async function mintReadToken(
-  transaction: PgTransactionClient,
-  broker: InstallationTokenBroker,
-  row: ConnectedRepositoryRow,
-  signal: AbortSignal,
-): Promise<string> {
-  const credentials = await readAppCredentials(transaction);
-  if (
-    credentials === null || credentials.registrationId !== row.registrationId
-  ) sourceUnreadable();
-  const target: TokenTarget = {
-    connectionId: row.connectionId,
-    generation: broker.generation(row.connectionId),
-    status: row.connectionStatus,
-    installationStatus: row.installationStatus,
-    appId: credentials.appId,
-    privateKey: credentials.privateKey,
-    installationId: Number(row.installationExternalId),
-    repositoryIds: [Number(row.providerRepoId)],
-    permissions: { ...READ_PERMISSIONS },
-  };
-  let minted: Awaited<ReturnType<InstallationTokenBroker["token"]>>;
-  try {
-    minted = await broker.token(target, signal);
-  } catch (error) {
-    if (error instanceof GitHubReadFailure) {
-      if (error.kind === "rate_limited" || error.kind === "timeout") {
-        throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
-      }
-      sourceUnreadable();
-    }
-    if (
-      error instanceof StandardError &&
-      error.code === "STATE_CONFLICT"
-    ) sourceUnreadable();
-    throw error;
-  }
-  if (minted.kind !== "minted") sourceUnreadable();
-  return minted.token;
 }
 
 async function runLauncher(
@@ -213,7 +157,7 @@ export async function fetchConnectedRepositorySnapshot(
   );
   if (dependencies.readToken === null) sourceUnreadable();
   const token = await dependencies.readToken(transaction, row, signal);
-  const origin = dependencies.gitOrigin ?? GITHUB_GIT_ORIGIN;
+  const origin = dependencies.gitOrigin;
   const url = `${origin}/${encodeURIComponent(row.owner)}/${
     encodeURIComponent(row.name)
   }.git`;

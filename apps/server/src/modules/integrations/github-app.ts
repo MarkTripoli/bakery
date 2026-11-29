@@ -14,6 +14,14 @@ import {
   REQUEST_TIMEOUT_MS,
   type Transport,
 } from "./github-transport.ts";
+import { readAppCredentials } from "./callbacks.ts";
+import type { InstallationTokenBroker, TokenTarget } from "./token-broker.ts";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import {
+  type ConnectedRepositoryDependencies,
+  type ConnectedRepositoryRow,
+  sourceUnreadable,
+} from "../projects/connected-source.ts";
 
 export {
   DEFAULT_RATE_LIMIT_SECONDS,
@@ -2694,4 +2702,60 @@ export async function createGitHubAppJwt(
   } catch {
     throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
   }
+}
+
+const CONNECTED_REPOSITORY_READ = {
+  metadata: "read",
+  contents: "read",
+} as const;
+
+export function githubConnectedRepositories(
+  broker: InstallationTokenBroker,
+): ConnectedRepositoryDependencies {
+  return {
+    readToken: (transaction, row, signal) =>
+      mintReadToken(transaction, broker, row, signal),
+    gitOrigin: "https://github.com",
+  };
+}
+
+async function mintReadToken(
+  transaction: PgTransactionClient,
+  broker: InstallationTokenBroker,
+  row: ConnectedRepositoryRow,
+  signal: AbortSignal,
+): Promise<string> {
+  const credentials = await readAppCredentials(transaction);
+  if (
+    credentials === null || credentials.registrationId !== row.registrationId
+  ) sourceUnreadable();
+  const target: TokenTarget = {
+    connectionId: row.connectionId,
+    generation: broker.generation(row.connectionId),
+    status: row.connectionStatus,
+    installationStatus: row.installationStatus,
+    appId: credentials.appId,
+    privateKey: credentials.privateKey,
+    installationId: Number(row.installationExternalId),
+    repositoryIds: [Number(row.providerRepoId)],
+    permissions: { ...CONNECTED_REPOSITORY_READ },
+  };
+  let minted: Awaited<ReturnType<InstallationTokenBroker["token"]>>;
+  try {
+    minted = await broker.token(target, signal);
+  } catch (error) {
+    if (error instanceof GitHubReadFailure) {
+      if (error.kind === "rate_limited" || error.kind === "timeout") {
+        throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+      }
+      sourceUnreadable();
+    }
+    if (
+      error instanceof StandardError &&
+      error.code === "STATE_CONFLICT"
+    ) sourceUnreadable();
+    throw error;
+  }
+  if (minted.kind !== "minted") sourceUnreadable();
+  return minted.token;
 }

@@ -69,7 +69,7 @@ import { createPluginInstallRoutes } from "./modules/catalog/plugin-install-rout
 import { createPluginAuthoringRoutes } from "./modules/workflows/plugin-authoring/routes.ts";
 import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-authoring/runner.ts";
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
-import { brokerTokenSource } from "./modules/projects/connected-source.ts";
+import { githubConnectedRepositories } from "./modules/integrations/github-app.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
 import {
   createFetchGitHubAppClient,
@@ -566,9 +566,10 @@ export function createApp(options: {
     },
   );
   const projectsRegistry = createProjectsActionRegistry(
-    createProjectsHandlers(options.config.auth.secret, {
-      readToken: brokerTokenSource(installationTokenBroker),
-    }),
+    createProjectsHandlers(
+      options.config.auth.secret,
+      githubConnectedRepositories(installationTokenBroker),
+    ),
     {
       authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
       commandRunner: createPostgresCommandRunner(),
