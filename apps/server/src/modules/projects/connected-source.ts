@@ -47,7 +47,7 @@ export type ConnectedRepositoryRow = {
   registrationId: string;
 };
 
-export function sourceUnreadable(): never {
+function sourceUnreadable(): never {
   throw new StandardError({
     code: "STATE_CONFLICT",
     params: { reason: "source_unreadable" },
