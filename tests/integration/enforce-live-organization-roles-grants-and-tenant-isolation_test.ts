@@ -79,6 +79,10 @@ const ADMIN_MINIMUM_ACCESS = [
   "Admin",
 ];
 
+const VIEWER_MINIMUM_ACCESS = [
+  "Any member linking self",
+];
+
 const DEVELOPER_MINIMUM_ACCESS = [
   "Developer",
   // Developer is the floor (permissions.ts): the action's own guard raises the
@@ -122,16 +126,22 @@ async function catalogPermissionCounts(): Promise<{
   };
   const admin = new Set<string>();
   const developer = new Set<string>();
+  const viewer = new Set<string>();
   for (const action of catalog.actions) {
     if (!action.permission) continue;
     if (ADMIN_MINIMUM_ACCESS.includes(action.access)) {
       admin.add(action.permission);
     } else if (DEVELOPER_MINIMUM_ACCESS.includes(action.access)) {
       developer.add(action.permission);
+    } else if (VIEWER_MINIMUM_ACCESS.includes(action.access)) {
+      viewer.add(action.permission);
     }
   }
-  // Admin holds every role-bearing key: admin-minimum plus developer-minimum.
-  return { admin: admin.size + developer.size, developer: developer.size };
+  const developerHeld = new Set([...developer, ...viewer]);
+  return {
+    admin: new Set([...admin, ...developerHeld]).size,
+    developer: developerHeld.size,
+  };
 }
 
 Deno.test("principal and organization reads observe live multi-organization authority", async () => {
