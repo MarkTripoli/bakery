@@ -30,7 +30,8 @@ const OUT_OF_DATE = {
 } as const;
 
 export function MachineCheckTable(
-  { rows, reachable, formatDate }: {
+  { rows, reachable, formatDate, noCodingAgent }: {
+    readonly noCodingAgent: boolean;
     readonly rows: readonly CheckRow[];
     readonly reachable: boolean;
     readonly formatDate: (value: string) => string;
@@ -62,6 +63,8 @@ export function MachineCheckTable(
       ? "machines.checks.outOfDateAdvice"
       : row.result === "unknown"
       ? "machines.checks.couldNotRun"
+      : noCodingAgent && row.checkId === "capability:model"
+      ? "machines.check.fix.capability.modelNoAgent"
       : checkInfo(row.checkId).fixKey;
     const reason = row.reason ??
       (row.result === "fail"

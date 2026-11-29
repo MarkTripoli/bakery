@@ -3,6 +3,7 @@ import {
   provisionDelegatedCgroupV2,
 } from "./lib/cgroup-v2.ts";
 import {
+  AGENTS_CHANGED_EXIT_CODE,
   readWorkerLaunchPermissions,
   WORKER_RUNTIME_ENVIRONMENT_NAMES,
 } from "../apps/worker/src/config.ts";
@@ -15,7 +16,29 @@ export type Service = {
   readonly cwd: string;
   readonly clearEnv: boolean;
   readonly env: Readonly<Record<string, string>>;
+  readonly restartExitCode?: number;
 };
+
+type Exiting = { readonly status: Promise<Deno.CommandStatus> };
+
+export async function statusAfterRestarts<Child extends Exiting>(
+  first: Child,
+  restartExitCode: number | undefined,
+  respawn: () => Child,
+  stopping: () => boolean,
+): Promise<Deno.CommandStatus> {
+  let child = first;
+  for (;;) {
+    const status = await child.status;
+    if (stopping() || status.code !== restartExitCode) return status;
+    try {
+      child = respawn();
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+      return status;
+    }
+  }
+}
 
 function readWebHost(value: string | undefined): string {
   const host = value?.trim() || "127.0.0.1";
@@ -123,6 +146,7 @@ export function createStackServices({
       cwd: `${root}apps/worker`,
       clearEnv: true,
       env: workerEnv,
+      restartExitCode: AGENTS_CHANGED_EXIT_CODE,
     });
   }
 
@@ -136,7 +160,10 @@ export function createStackServices({
   return services;
 }
 
-async function runStack(mode: StackMode): Promise<never> {
+export async function runStack(
+  mode: StackMode,
+  servicesFor: typeof createStackServices = createStackServices,
+): Promise<never> {
   const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
   const inherited = Deno.env.toObject();
   let cgroupLease: CgroupLease | undefined;
@@ -149,7 +176,7 @@ async function runStack(mode: StackMode): Promise<never> {
   }
   let services: readonly Service[];
   try {
-    services = createStackServices({
+    services = servicesFor({
       mode,
       root,
       inherited,
@@ -159,18 +186,18 @@ async function runStack(mode: StackMode): Promise<never> {
     await cgroupLease?.release();
     throw error;
   }
+  const spawn = (service: Service): Deno.ChildProcess =>
+    new Deno.Command(service.command, {
+      args: [...service.args],
+      cwd: service.cwd,
+      clearEnv: service.clearEnv,
+      env: service.env,
+      stdout: "inherit",
+      stderr: "inherit",
+    }).spawn();
   let children: Deno.ChildProcess[];
   try {
-    children = services.map((service) =>
-      new Deno.Command(service.command, {
-        args: [...service.args],
-        cwd: service.cwd,
-        clearEnv: service.clearEnv,
-        env: service.env,
-        stdout: "inherit",
-        stderr: "inherit",
-      }).spawn()
-    );
+    children = services.map(spawn);
   } catch (error) {
     await cgroupLease?.release();
     throw error;
@@ -205,8 +232,11 @@ async function runStack(mode: StackMode): Promise<never> {
     }).catch(() => void stopAll("SIGTERM", 1)).finally(() => probing = false);
   }, 250);
 
-  async function stopAll(signal: Deno.Signal, exitCode: number): Promise<void> {
-    if (stopping) return;
+  let stopped: Promise<void> | undefined;
+  function stopAll(signal: Deno.Signal, exitCode: number): Promise<void> {
+    return stopped ??= stop(signal, exitCode);
+  }
+  async function stop(signal: Deno.Signal, exitCode: number): Promise<void> {
     stopping = true;
     clearInterval(monitor);
     for (const child of children) {
@@ -238,8 +268,26 @@ async function runStack(mode: StackMode): Promise<never> {
 
   // pnpm does not forward SIGTERM to descendants. Reap the stack when its
   // parent disappears so root commands cannot strand a child service.
-  const firstExit = await Promise.race(children.map((child) => child.status));
-  if (!stopping) await stopAll("SIGTERM", firstExit.success ? 0 : 1);
+  const firstExit = await Promise.race(
+    children.map((child, index) =>
+      statusAfterRestarts(
+        child,
+        services[index].restartExitCode,
+        () => {
+          const relaunch = servicesFor({
+            mode,
+            root,
+            inherited,
+            denoPath: Deno.execPath(),
+          })[index];
+          children[index] = spawn(relaunch);
+          return children[index];
+        },
+        () => stopping,
+      )
+    ),
+  );
+  await stopAll("SIGTERM", firstExit.success ? 0 : 1);
   throw new Error("STACK_STOP_FAILED");
 }
 

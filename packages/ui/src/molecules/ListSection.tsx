@@ -3,7 +3,7 @@ import type { SemanticNativeProps } from "../foundations/semantic-native-props.t
 import "../data.css";
 
 export type ListSectionProps =
-  & SemanticNativeProps<HTMLAttributes<HTMLElement>>
+  & SemanticNativeProps<Omit<HTMLAttributes<HTMLElement>, "title">>
   & {
     /** Trailing control, such as a "Register repository" button. */
     actions?: ReactNode;
