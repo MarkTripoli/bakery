@@ -1030,6 +1030,7 @@ Deno.test("a heartbeat between reading a machine and saving it does not refuse t
     const update = (version: number, status: string) =>
       adminRequest(fixture, `/v1/workers/${hostId}`, { status }, {
         method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
         headers: { "If-Match": `"${version}"` },
       });
 
@@ -1085,7 +1086,11 @@ Deno.test("an unchanged inventory refresh between reading a machine and saving i
       fixture,
       `/v1/workers/${hostId}`,
       { status: "offline" },
-      { method: "PATCH", headers: { "If-Match": `"${seen}"` } },
+      {
+        method: "PATCH",
+        idempotencyKey: crypto.randomUUID(),
+        headers: { "If-Match": `"${seen}"` },
+      },
     );
     assertEquals(paused.status, 200, await paused.clone().text());
     await paused.body?.cancel();
