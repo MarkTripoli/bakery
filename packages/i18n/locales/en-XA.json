@@ -293,7 +293,6 @@
   "auth.register.passwordPlaceholder": "⟦Create a strong password — ŧëšŧ çôþÿ⟧",
   "auth.register.passwordHint": "⟦Use a long, unique password. Password managers are welcome. — ŧëšŧ çôþÿ⟧",
   "auth.register.alreadyHaveAccount": "⟦Already have an account? Sign in — ŧëšŧ çôþÿ⟧",
-  "auth.expired.notice": "⟦After sign-in, return to the plan you were reviewing. Access is checked again first. — ŧëšŧ çôþÿ⟧",
   "auth.expired.signInAgain": "⟦Sign in again — ŧëšŧ çôþÿ⟧",
   "auth.expired.useDifferentAccount": "⟦Use a different account — ŧëšŧ çôþÿ⟧",
   "auth.organizations.description": "⟦Choose a Bakery organization. — ŧëšŧ çôþÿ⟧",
@@ -8025,5 +8024,6 @@
   "delivery.period.missingFrom": "⟦Çĥôôšë à šŧàŕŧ ðàŧë. ŧëšŧ⟧",
   "delivery.period.missingTo": "⟦Çĥôôšë àñ ëñð ðàŧë. ŧëšŧ⟧",
   "delivery.period.missingBoth": "⟦Çĥôôšë à šŧàŕŧ ðàŧë àñð àñ ëñð ðàŧë. ŧëšŧ çôþÿŧ⟧",
-  "delivery.period.reversed": "⟦Çĥôôšë àñ ëñð ðàŧë ôñ ôŕ àƒŧëŕ ŧĥë šŧàŕŧ ðàŧë. ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "delivery.period.reversed": "⟦Çĥôôšë àñ ëñð ðàŧë ôñ ôŕ àƒŧëŕ ŧĥë šŧàŕŧ ðàŧë. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "auth.expired.notice": "⟦Àƒŧëŕ ÿôû šïĝñ ïñ, Ɓàķëŕÿ ŧàķëš ÿôû ƀàçķ ŧô ŧĥë þàĝë ÿôû ŵëŕë ôñ, ïƒ ÿôû çàñ šŧïļļ ôþëñ ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

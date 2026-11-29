@@ -25,14 +25,6 @@ export type SessionsSettingsScreenProps = {
   readonly onRevokeOthers: () => void;
 };
 
-/**
- * `/settings/sessions` presenter — Paper `sessions` (auth.js L188):
- * heading, optional "signed out" notice, this device's row with
- * its `Current` badge, one row per other session with a Revoke link (or the
- * "no other sessions" notice), and the "Sign out all other sessions" button
- * (the artboard keeps it in the empty state too; confirming there is a no-op
- * the revoke page reports as such).
- */
 export function SessionsSettingsScreen(
   { onRetry, onRevokeOthers, others, revoked, state }:
     SessionsSettingsScreenProps,
@@ -115,10 +107,11 @@ export function SessionsSettingsScreen(
                   {translate("auth.settings.sessions.emptyNotice")}
                 </UI.InlineNotice>
               )
-              : null}
-            <UI.Button onClick={onRevokeOthers} variant="secondary">
-              {translate("auth.sessions.revokeOthers")}
-            </UI.Button>
+              : (
+                <UI.Button onClick={onRevokeOthers} variant="secondary">
+                  {translate("auth.sessions.revokeOthers")}
+                </UI.Button>
+              )}
           </>
         )}
     </UI.SettingsContent>
