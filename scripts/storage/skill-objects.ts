@@ -91,7 +91,8 @@ async function main(): Promise<void> {
       const sourceName = isSkillStorageBackend(fromName) ? fromName : active;
       const source = await open(sourceName, settings);
       const inventory = await collectSkillInventory(source);
-      await assertReferencedInventory(database, inventory);
+      const filling = fromAt !== -1;
+      if (!filling) await assertReferencedInventory(database, inventory);
       if (command === "inventory") {
         await Deno.writeTextFile(
           manifestPath,
@@ -107,9 +108,11 @@ async function main(): Promise<void> {
       if (command === "copy") {
         await copySkillInventory(source, target, inventory);
       } else await verifySkillInventory(target, inventory);
+      const written = filling ? await collectSkillInventory(target) : inventory;
+      if (filling) await assertReferencedInventory(database, written);
       await Deno.writeTextFile(
         manifestPath,
-        JSON.stringify(inventory, null, 2) + "\n",
+        JSON.stringify(written, null, 2) + "\n",
         { mode: 0o600, createNew: true },
       );
       if (command === "switch") {
@@ -143,9 +146,11 @@ async function main(): Promise<void> {
 if (import.meta.main) {
   try {
     await main();
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    const cause = /^SKILL_[A-Z_]+$/.test(message) ? ` (${message})` : "";
     console.error(
-      "SKILL_STORAGE_OPERATION_FAILED: keep writers stopped; verify configuration, pause and inventory.",
+      `SKILL_STORAGE_OPERATION_FAILED${cause}: keep writers stopped; verify configuration, pause and inventory.`,
     );
     Deno.exit(1);
   }

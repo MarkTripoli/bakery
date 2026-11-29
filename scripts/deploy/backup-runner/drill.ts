@@ -547,7 +547,7 @@ const BUNDLE_FIX =
   "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
 
 const COPY_FROM_FILESYSTEM_FIX =
-  "If this installation switched to R2 before its stored files moved, stop writers and, with BAKERY_SKILL_FILE_ROOT set to the old file root, run scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem, then scripts/storage/skill-objects.ts verify r2 copied.json.";
+  "If this installation switched to R2 before its stored files moved, stop writers and, with DATABASE_URL set to the database owner, BAKERY_SKILL_FILE_ROOT set to the old file root and BAKERY_SECRETS_KEY_FILE and BAKERY_SECRETS_KEY_ID set as for the server, run deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem, then deno run -A scripts/storage/skill-objects.ts verify r2 copied.json. Files written to R2 since the switch stay where they are.";
 
 const OBJECT_FIX =
   `${COPY_FROM_FILESYSTEM_FIX} Otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.`;
