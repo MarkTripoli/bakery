@@ -959,3 +959,207 @@ Deno.test("re-pair rotation refuses non-revoked hosts and stale generations", ()
       beforeStale,
     );
   }));
+
+async function withDeveloper(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  work: (developer: WorkerScope) => Promise<void>,
+) {
+  const member = await addMember(fixture, "Issue1137Developer", "developer");
+  const developer: WorkerScope = {
+    email: member.email,
+    principalId: member.principalId,
+    adminCookie: member.cookie,
+    organizationId: fixture.organizationId,
+    ownsAuthIdentity: false,
+  };
+  try {
+    await work(developer);
+  } finally {
+    await closeWorkerOrganization(fixture.pgDatabase, fixture.organizationId);
+    await cleanupAuthFixture(fixture.pgDatabase, [developer.email]);
+  }
+}
+
+async function readAs(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  path: string,
+  scope?: WorkerScope,
+) {
+  return await fixture.app.fetch(
+    new Request(`${authTestOrigin}${path}`, {
+      headers: {
+        cookie: scope?.adminCookie ?? fixture.adminCookie,
+        origin: fixture.config.publicBaseUrl,
+        "Bakery-Organization-Id": scope?.organizationId ??
+          fixture.organizationId,
+      },
+    }),
+  );
+}
+
+async function accountOwners(response: Response) {
+  const page = await response.json() as {
+    items: { ownerPrincipalId: string }[];
+  };
+  return page.items.map((item) => item.ownerPrincipalId);
+}
+
+Deno.test("a Developer adds, signs in and checks their own account", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const admins = await signInReadyWorker(fixture, "issue1137-dev-admin");
+      const adminAttempt = await createAttempt(
+        fixture,
+        admins.hostId,
+        admins.binding.id,
+      );
+      const adminSignedIn = await completeSignIn(
+        fixture,
+        admins.worker,
+        adminAttempt.authAttemptId,
+        { billingIdentity: "acct_issue1137_dev_admin", displayIdentity: "A" },
+      );
+      assertEquals(adminSignedIn.status, 200, await adminSignedIn.text());
+
+      const { worker, hostId, binding } = await signInReadyWorker(
+        fixture,
+        "issue1137-dev-own",
+      );
+      const placements = await readAs(
+        fixture,
+        `/v1/workers/${hostId}/provider-bindings`,
+        developer,
+      );
+      assertEquals(placements.status, 200, await placements.clone().text());
+      const listed = await placements.json() as { items: { id: string }[] };
+      assertEquals(listed.items.map((item) => item.id), [binding.id]);
+
+      const attempt = await createAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        developer,
+      );
+      const read = await readAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        attempt.authAttemptId,
+        developer,
+      );
+      assertEquals(read.status, 200, await read.clone().text());
+      await read.body?.cancel();
+      const completion = await completeSignIn(
+        fixture,
+        worker,
+        attempt.authAttemptId,
+        { billingIdentity: "acct_issue1137_dev_own", displayIdentity: "Dev" },
+      );
+      assertEquals(completion.status, 200, await completion.clone().text());
+      const accounts = await accountsByIdentity(fixture);
+      const mine = accounts.find((account) =>
+        account.owner === developer.principalId
+      );
+      assert(mine !== undefined);
+      assertEquals(await bindingAccount(fixture, binding.id), mine.id);
+
+      const own = await readAs(
+        fixture,
+        "/v1/model-provider-accounts",
+        developer,
+      );
+      assertEquals(own.status, 200, await own.clone().text());
+      assertEquals(await accountOwners(own), [developer.principalId]);
+      const every = await readAs(fixture, "/v1/model-provider-accounts");
+      assertEquals(every.status, 200, await every.clone().text());
+      assertEquals(
+        (await accountOwners(every)).sort(),
+        [fixture.principalId, developer.principalId].sort(),
+      );
+
+      const again = await requestAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        developer,
+      );
+      assertEquals(again.status, 201, await again.clone().text());
+      await again.body?.cancel();
+    })
+  ));
+
+Deno.test("a Developer cannot sign in to another person's account or change the machine", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const { worker, hostId, binding } = await signInReadyWorker(
+        fixture,
+        "issue1137-dev-theirs",
+      );
+      const attempt = await createAttempt(fixture, hostId, binding.id);
+      const signedIn = await completeSignIn(
+        fixture,
+        worker,
+        attempt.authAttemptId,
+        { billingIdentity: "acct_issue1137_dev_theirs", displayIdentity: "T" },
+      );
+      assertEquals(signedIn.status, 200, await signedIn.clone().text());
+
+      const attemptsBefore = await attemptCount(fixture, binding.id);
+      const refused = await requestAttempt(
+        fixture,
+        hostId,
+        binding.id,
+        developer,
+      );
+      assertEquals(refused.status, 403, await refused.clone().text());
+      const problem = await refused.json() as { code: string; reason?: string };
+      assertEquals(problem.code, "AUTH_FORBIDDEN");
+      assertEquals(problem.reason, "account_not_yours");
+      assertEquals(await attemptCount(fixture, binding.id), attemptsBefore);
+
+      const placement = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/provider-bindings`,
+        {
+          componentKey: "harness.claude",
+          provider: "anthropic",
+          billingRoute: "subscription",
+          authMode: "host_native",
+          credentialLocation: "harness_host",
+        },
+        { idempotencyKey: crypto.randomUUID(), scope: developer },
+      );
+      assertEquals(placement.status, 403, await placement.clone().text());
+      await placement.body?.cancel();
+      const disable = await patchBinding(
+        fixture,
+        hostId,
+        binding.id,
+        { enabled: false },
+        developer,
+      );
+      assertEquals(disable.status, 403, await disable.clone().text());
+      await disable.body?.cancel();
+      const revoke = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/revocations`,
+        {},
+        { idempotencyKey: crypto.randomUUID(), scope: developer },
+      );
+      assertEquals(revoke.status, 403, await revoke.clone().text());
+      await revoke.body?.cancel();
+
+      const state = await fixture.pgDatabase.query<{
+        enabled: boolean;
+        status: string;
+      }>(
+        `select binding.enabled, host.status
+           from bakery.worker_provider_bindings as binding
+           join bakery.worker_hosts as host on host.id = binding.worker_host_id
+          where binding.id = $1`,
+        [binding.id],
+      );
+      assertEquals(state.rows[0]?.enabled, true);
+      assert(state.rows[0]?.status !== "revoked");
+    })
+  ));
