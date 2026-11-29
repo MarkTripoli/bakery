@@ -64,20 +64,26 @@ export function repeatedStepKeys(
   return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
 }
 
+export function passName(
+  t: Translator,
+  name: string,
+  step: Pick<RunStep, "stepKey" | "iteration">,
+  repeated: ReadonlySet<string>,
+): string {
+  return repeated.has(step.stepKey)
+    ? t("tasks.run.step.pass", { step: name, pass: step.iteration + 1 })
+    : name;
+}
+
 export function stepLabels(
   t: Translator,
   steps: readonly Pick<RunStep, "id" | "stepKey" | "iteration">[],
 ): ReadonlyMap<string, string> {
   const repeated = repeatedStepKeys(steps);
-  return new Map(steps.map((step) => {
-    const title = stepTitle(t, step.stepKey);
-    return [
-      step.id,
-      repeated.has(step.stepKey)
-        ? t("tasks.run.step.pass", { step: title, pass: step.iteration + 1 })
-        : title,
-    ];
-  }));
+  return new Map(steps.map((step) => [
+    step.id,
+    passName(t, stepTitle(t, step.stepKey), step, repeated),
+  ]));
 }
 
 /** True when the server recorded the missing-harness fault on this step. */

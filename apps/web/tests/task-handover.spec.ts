@@ -565,6 +565,19 @@ const button = (page: Page) => page.getByTestId("handover-open");
 const card = (page: Page) => page.getByTestId("handover-card");
 
 test.describe("hand over a running step to a new session", () => {
+  test("a repeated step's row and card name the pass", async ({ page }) => {
+    await open(page, world({ earlierPass: true }));
+    await expect(page.getByTestId("handover")).toContainText(
+      "Implement, pass 2",
+    );
+    await button(page).click();
+    await expect(
+      card(page).getByRole("heading", {
+        name: 'Hand over "Implement, pass 2" to a new session',
+      }),
+    ).toBeVisible();
+  });
+
   test("an exact pick-up will be tried; the card lists what the new session is given, and the click sends the run version", async ({ page }) => {
     const w = world();
     await open(page, w);
