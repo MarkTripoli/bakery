@@ -1263,6 +1263,7 @@ test.describe("Check now", () => {
     await expect(section).not.toContainText("Bakery could not check this.");
     await expect(section.getByRole("button", { name: "Check now" }))
       .toHaveCount(0);
+    await shot(page, "machine-agents-offline");
   });
 });
 
