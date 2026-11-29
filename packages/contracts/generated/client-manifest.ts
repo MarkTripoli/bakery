@@ -6101,6 +6101,55 @@ export const clientManifest = {
     },
     {
       "group": "Workers",
+      "method": "GET",
+      "path": "/v1/workers/{id}/agents",
+      "action": "workerAgents.list",
+      "access": "Developer",
+      "permission": "worker:read",
+      "input": "CursorQuery",
+      "output": "Page<WorkerAgent>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Read; opaque cursor pagination",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Workers",
+      "method": "PATCH",
+      "path": "/v1/workers/{id}/agents/{agentKey}",
+      "action": "workerAgents.update",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "WorkerAgentUpdate",
+      "output": "WorkerAgent",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Workers",
       "method": "POST",
       "path": "/v1/workers/{id}/maintenance",
       "action": "workerMaintenance.create",
@@ -6788,6 +6837,7 @@ export const clientManifest = {
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -21029,6 +21079,8 @@ export const clientManifest = {
             "worker.pollLinkRequest",
             "worker.reportInventory",
             "workerComponents.list",
+            "workerAgents.list",
+            "workerAgents.update",
             "workerMaintenance.create",
             "workerMaintenance.list",
             "workerMaintenance.get",
@@ -36900,6 +36952,32 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Chooses which pass of a workflow step to describe; a step that repeats has one pass per iteration, each with its own start time, remembered facts and session."
     },
+    "WorkerAgentUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Turn this agent on or off on this machine. Turning off the default moves the default to the enabled agent highest in the order, or leaves none when no agent is on; turning off the last enabled agent is allowed and leaves the machine with no agent to run jobs.",
+          "type": "boolean"
+        },
+        "position": {
+          "description": "Where this agent goes in the machine's order, counted from 1. The other agents shift to keep the order 1, 2, 3 with no gaps; a number past the end puts the agent last. WorkerAgentUpdate.position must be at least 1. WorkerAgentUpdate.position must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "isDefault": {
+          "description": "True makes this agent the machine's one default, used when a run names no agent; a disabled agent cannot be the default (UNPROCESSABLE). False on the current enabled default is UNPROCESSABLE: choose another default instead.",
+          "type": "boolean"
+        },
+        "autoUpdate": {
+          "description": "Whether Bakery may update this agent on this machine by itself when a newer supported version appears; off by default. Changing it records who changed it and when, and is audited.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -43326,6 +43404,22 @@ export const clientManifest = {
                 "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "boolean"
               },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "Run.agentWaitReason may be null in the safe projection."
+              },
               "releaseStep": {
                 "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
                 "type": "string",
@@ -43380,6 +43474,46 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "agentWaitAgentKey": {
+                "description": "Run.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -52300,6 +52434,8 @@ export const clientManifest = {
                   "worker.pollLinkRequest",
                   "worker.reportInventory",
                   "workerComponents.list",
+                  "workerAgents.list",
+                  "workerAgents.update",
                   "workerMaintenance.create",
                   "workerMaintenance.list",
                   "workerMaintenance.get",
@@ -64815,6 +64951,22 @@ export const clientManifest = {
           "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "boolean"
         },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "Run.agentWaitReason may be null in the safe projection."
+        },
         "releaseStep": {
           "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
           "type": "string",
@@ -64869,6 +65021,46 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "agentWaitAgentKey": {
+          "description": "Run.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -76080,6 +76272,8 @@ export const clientManifest = {
             "worker.pollLinkRequest",
             "worker.reportInventory",
             "workerComponents.list",
+            "workerAgents.list",
+            "workerAgents.update",
             "workerMaintenance.create",
             "workerMaintenance.list",
             "workerMaintenance.get",
@@ -85659,6 +85853,62 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+        },
+        "agentWaitAgentKey": {
+          "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -86069,6 +86319,62 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+              },
+              "agentWaitAgentKey": {
+                "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -130883,6 +131189,580 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Returned once to the member's browser to start Sign in with Slack. The address carries an opaque single-use state and nonce only, never a token or the member's identity."
+    },
+    "WorkerAgent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentKey": {
+          "type": "string",
+          "enum": [
+            "claude_code",
+            "codex",
+            "pi"
+          ],
+          "description": "Built-in coding agent this row is about."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Plain name of the agent as people know it, such as Claude Code."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "builtin"
+          ],
+          "description": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi."
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.version may be null in the safe projection."
+        },
+        "latestVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Newest version the release check offers for this agent; null when unknown."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.latestVersion may be null in the safe projection."
+        },
+        "support": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "supported",
+                "unsupported"
+              ],
+              "description": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.support may be null in the safe projection."
+        },
+        "supportedRange": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.supportedRange may be null in the safe projection."
+        },
+        "signIn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "signed_in",
+                "signed_out",
+                "unknown"
+              ],
+              "description": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.signIn may be null in the safe projection."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "sign_in",
+            "update_available",
+            "unsupported_version",
+            "not_detected"
+          ],
+          "description": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it)."
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "steering": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether a person can steer the agent while it runs; null when not known."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.steering may be null in the safe projection."
+            },
+            "toolGateway": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether the agent can use Bakery tools through the tool gateway; null when not known."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.toolGateway may be null in the safe projection."
+            },
+            "usage": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether the agent reports token usage; null when not known, never read as zero."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.usage may be null in the safe projection."
+            }
+          },
+          "required": [
+            "steering",
+            "toolGateway",
+            "usage"
+          ],
+          "additionalProperties": false,
+          "description": "Which Bakery features this agent supports."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here."
+        },
+        "position": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one."
+        },
+        "autoUpdate": {
+          "type": "boolean",
+          "description": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on."
+        },
+        "autoUpdateSetBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The person who last changed autoUpdate; null when nobody has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.autoUpdateSetBy may be null in the safe projection."
+        },
+        "autoUpdateSetAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time autoUpdate was last changed; null when it never was."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.autoUpdateSetAt may be null in the safe projection."
+        },
+        "lastDetectedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.lastDetectedAt may be null in the safe projection."
+        },
+        "settingsVersion": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version of this agent's settings, sent back as If-Match when changing them."
+        }
+      },
+      "required": [
+        "agentKey",
+        "displayName",
+        "source",
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "status",
+        "features",
+        "enabled",
+        "position",
+        "isDefault",
+        "autoUpdate",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt",
+        "settingsVersion"
+      ],
+      "additionalProperties": false,
+      "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content."
+    },
+    "Page<WorkerAgent>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ],
+                "description": "Built-in coding agent this row is about."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Plain name of the agent as people know it, such as Claude Code."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "builtin"
+                ],
+                "description": "Where Bakery knows the agent from; builtin for Claude Code, Codex and Pi."
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.version may be null in the safe projection."
+              },
+              "latestVersion": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Newest version the release check offers for this agent; null when unknown."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.latestVersion may be null in the safe projection."
+              },
+              "support": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "supported",
+                      "unsupported"
+                    ],
+                    "description": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.support may be null in the safe projection."
+              },
+              "supportedRange": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.supportedRange may be null in the safe projection."
+              },
+              "signIn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "signed_in",
+                      "signed_out",
+                      "unknown"
+                    ],
+                    "description": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.signIn may be null in the safe projection."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "sign_in",
+                  "update_available",
+                  "unsupported_version",
+                  "not_detected"
+                ],
+                "description": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it)."
+              },
+              "features": {
+                "type": "object",
+                "properties": {
+                  "steering": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether a person can steer the agent while it runs; null when not known."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.steering may be null in the safe projection."
+                  },
+                  "toolGateway": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether the agent can use Bakery tools through the tool gateway; null when not known."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.toolGateway may be null in the safe projection."
+                  },
+                  "usage": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether the agent reports token usage; null when not known, never read as zero."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.usage may be null in the safe projection."
+                  }
+                },
+                "required": [
+                  "steering",
+                  "toolGateway",
+                  "usage"
+                ],
+                "additionalProperties": false,
+                "description": "Which Bakery features this agent supports."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here."
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off."
+              },
+              "isDefault": {
+                "type": "boolean",
+                "description": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one."
+              },
+              "autoUpdate": {
+                "type": "boolean",
+                "description": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on."
+              },
+              "autoUpdateSetBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The person who last changed autoUpdate; null when nobody has."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.autoUpdateSetBy may be null in the safe projection."
+              },
+              "autoUpdateSetAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time autoUpdate was last changed; null when it never was."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.autoUpdateSetAt may be null in the safe projection."
+              },
+              "lastDetectedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.lastDetectedAt may be null in the safe projection."
+              },
+              "settingsVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Version of this agent's settings, sent back as If-Match when changing them."
+              }
+            },
+            "required": [
+              "agentKey",
+              "displayName",
+              "source",
+              "version",
+              "latestVersion",
+              "support",
+              "supportedRange",
+              "signIn",
+              "status",
+              "features",
+              "enabled",
+              "position",
+              "isDefault",
+              "autoUpdate",
+              "autoUpdateSetBy",
+              "autoUpdateSetAt",
+              "lastDetectedAt",
+              "settingsVersion"
+            ],
+            "additionalProperties": false,
+            "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content."
+          },
+          "description": "WorkerAgent items in this cursor page. Page<WorkerAgent>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<WorkerAgent>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<WorkerAgent>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<WorkerAgent>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<WorkerAgent>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of WorkerAgent."
     }
   }
 } as const;

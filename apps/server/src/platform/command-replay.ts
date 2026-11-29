@@ -1,6 +1,7 @@
 import {
   type ActionContext,
   type CommandRunner,
+  type CommandRunnerRequest,
   type EncodedSuccessResponse,
   type NormalizedCommandMetadata,
   type StableResponseHeaders,
@@ -166,64 +167,66 @@ export async function readCompletedCommandReplay(options: {
  * authority transaction so replay, mutation, audit, event, outbox, and the
  * completed idempotency row commit together.
  */
+export async function runWithCommandReplay(
+  request: Omit<CommandRunnerRequest, "action">,
+): Promise<EncodedSuccessResponse> {
+  const { context, input, metadata, invokeAndEncode } = request;
+  const {
+    transaction,
+    scope: replayScope,
+    organizationId,
+    principalId,
+  } = requireReplayScope(context);
+  const replay = await readCompletedCommandReplay({
+    context,
+    input,
+    metadata,
+  });
+  if (replay) return replay;
+  const digest = await commandFingerprint({ metadata, input });
+  const handlerContext = Object.assign({}, context, {
+    commandMetadata: metadata,
+  }) as ActionContext;
+  const encoded = await invokeAndEncode(handlerContext);
+  const body = new TextDecoder().decode(encoded.body);
+  const refreshed = await transaction.query<{ id: string }>(
+    `insert into bakery.idempotency_records as record (
+       scope, organization_id, principal_id, operation, key,
+       request_digest, status, response_status, response_body,
+       response_headers, expires_at
+     ) values (
+       $1, $2, $3, $4, $5, $6, 'completed', $7, $8, $9::jsonb,
+       now() + ${IDEMPOTENCY_TTL_SQL}
+     )
+     on conflict on constraint idempotency_records_scope_unique
+     do update set
+       request_digest = excluded.request_digest,
+       status = excluded.status,
+       response_status = excluded.response_status,
+       response_body = excluded.response_body,
+       response_headers = excluded.response_headers,
+       updated_at = current_timestamp,
+       expires_at = excluded.expires_at
+     where record.expires_at <= current_timestamp
+     returning record.id`,
+    [
+      replayScope,
+      organizationId,
+      principalId,
+      metadata.operation,
+      metadata.idempotencyKey,
+      digest,
+      encoded.status,
+      body,
+      JSON.stringify(encoded.headers),
+    ],
+  );
+  if (refreshed.rows.length !== 1) {
+    throw new Error("IDEMPOTENCY_RECORD_REFRESH_FAILED");
+  }
+  return encoded;
+}
+
 export function createPostgresCommandRunner(): CommandRunner {
-  return {
-    async run(request) {
-      const { context, input, metadata, invokeAndEncode } = request;
-      const {
-        transaction,
-        scope: replayScope,
-        organizationId,
-        principalId,
-      } = requireReplayScope(context);
-      const replay = await readCompletedCommandReplay({
-        context,
-        input,
-        metadata,
-      });
-      if (replay) return replay;
-      const digest = await commandFingerprint({ metadata, input });
-      const handlerContext = Object.assign({}, context, {
-        commandMetadata: metadata,
-      }) as ActionContext;
-      const encoded = await invokeAndEncode(handlerContext);
-      const body = new TextDecoder().decode(encoded.body);
-      const refreshed = await transaction.query<{ id: string }>(
-        `insert into bakery.idempotency_records as record (
-           scope, organization_id, principal_id, operation, key,
-           request_digest, status, response_status, response_body,
-           response_headers, expires_at
-         ) values (
-           $1, $2, $3, $4, $5, $6, 'completed', $7, $8, $9::jsonb,
-           now() + ${IDEMPOTENCY_TTL_SQL}
-         )
-         on conflict on constraint idempotency_records_scope_unique
-         do update set
-           request_digest = excluded.request_digest,
-           status = excluded.status,
-           response_status = excluded.response_status,
-           response_body = excluded.response_body,
-           response_headers = excluded.response_headers,
-           updated_at = current_timestamp,
-           expires_at = excluded.expires_at
-         where record.expires_at <= current_timestamp
-         returning record.id`,
-        [
-          replayScope,
-          organizationId,
-          principalId,
-          metadata.operation,
-          metadata.idempotencyKey,
-          digest,
-          encoded.status,
-          body,
-          JSON.stringify(encoded.headers),
-        ],
-      );
-      if (refreshed.rows.length !== 1) {
-        throw new Error("IDEMPOTENCY_RECORD_REFRESH_FAILED");
-      }
-      return encoded;
-    },
-  };
+  return { run: runWithCommandReplay };
 }

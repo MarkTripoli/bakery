@@ -237,3 +237,74 @@ export function agentVersionSupport(
   }
   return prerelease(version) ? "unsupported" : "supported";
 }
+
+export const CODING_AGENT_DISPLAY_NAMES: Readonly<
+  Record<CodingAgentKey, string>
+> = Object.freeze({
+  claude_code: "Claude Code",
+  codex: "Codex",
+  pi: "Pi",
+});
+
+export type CodingAgentFeatures = {
+  steering: boolean | null;
+  toolGateway: boolean | null;
+  usage: boolean | null;
+};
+
+export const CODING_AGENT_FEATURES: Readonly<
+  Record<CodingAgentKey, Readonly<CodingAgentFeatures>>
+> = Object.freeze({
+  claude_code: Object.freeze({
+    steering: null,
+    toolGateway: true,
+    usage: null,
+  }),
+  codex: Object.freeze({ steering: null, toolGateway: false, usage: null }),
+  pi: Object.freeze({ steering: null, toolGateway: false, usage: null }),
+});
+
+export const WORKER_AGENT_STATUSES = Object.freeze(
+  [
+    "ready",
+    "sign_in",
+    "update_available",
+    "unsupported_version",
+    "not_detected",
+  ] as const,
+);
+
+export type WorkerAgentStatus = typeof WORKER_AGENT_STATUSES[number];
+
+export function readableAgentVersion(version: string | null): string | null {
+  return version !== null && versionParts(version) !== null ? version : null;
+}
+
+export function agentVersionIsNewer(
+  candidate: string | null,
+  current: string | null,
+): boolean {
+  const next = candidate === null ? null : versionParts(candidate);
+  const now = current === null ? null : versionParts(current);
+  if (next === null || now === null) return false;
+  for (let index = 0; index < 3; index++) {
+    if (next[index] !== now[index]) return next[index]! > now[index]!;
+  }
+  return false;
+}
+
+export function workerAgentStatus(detection: {
+  detected: boolean;
+  support: string | null;
+  signIn: string | null;
+  version: string | null;
+  latestVersion: string | null;
+}): WorkerAgentStatus {
+  if (!detection.detected) return "not_detected";
+  if (detection.support !== "supported") return "unsupported_version";
+  if (detection.signIn !== "signed_in") return "sign_in";
+  if (agentVersionIsNewer(detection.latestVersion, detection.version)) {
+    return "update_available";
+  }
+  return "ready";
+}

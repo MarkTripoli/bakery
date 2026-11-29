@@ -21,7 +21,7 @@ import {
   markJobAssignmentPayloadInvalid,
   markJobAttemptBudgetExhausted,
 } from "../../packages/persistence/src/attempts.ts";
-import { registeredWorker } from "../helpers/worker-execution.ts";
+import { adminRequest, registeredWorker } from "../helpers/worker-execution.ts";
 import {
   rawClaim,
   withCoordinatorWorker,
@@ -962,4 +962,84 @@ Deno.test("attempt read answers for a coordinator attempt without run fields", (
         [taskId],
       );
     }
+  }));
+
+Deno.test("a turn whose agent is turned off on every machine says why it waits", () =>
+  withCoordinatorWorker(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "coordinator-agent-off",
+    });
+    const scope = await seedWorkerScope(fixture, "cj-agent-off");
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'claude_code', false, 1)`,
+      [fixture.organizationId, worker.registration.workerHostId],
+    );
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_components (
+         organization_id, worker_host_id, component_key, kind,
+         actual_version, install_owner, adapter_version, observed_at,
+         agent_key
+       ) values ($1, $2, 'harness.claude', 'harness', '2.1.50', 'external',
+         'agent-detection-1', now(), 'claude_code')`,
+      [fixture.organizationId, worker.registration.workerHostId],
+    );
+    const readTurn = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/conversation-turns/${scope.turnId}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200);
+      return (await response.json()) as Record<string, unknown>;
+    };
+    const readList = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/conversations/${scope.seed.conversationId}/turns`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200);
+      return ((await response.json()) as { items: Record<string, unknown>[] })
+        .items;
+    };
+    const hostName = (await fixture.pgDatabase.query<{ name: string }>(
+      "select name from bakery.worker_hosts where id = $1",
+      [worker.registration.workerHostId],
+    )).rows[0]?.name;
+    const waiting = {
+      agentWaitReason: "agent_not_enabled",
+      agentWaitAgentKey: "claude_code",
+      agentWaitMachines: [{
+        workerHostId: worker.registration.workerHostId,
+        name: hostName,
+      }],
+    };
+    const waitOf = (turn: Record<string, unknown>) => ({
+      agentWaitReason: turn.agentWaitReason,
+      agentWaitAgentKey: turn.agentWaitAgentKey,
+      agentWaitMachines: turn.agentWaitMachines,
+    });
+    const notWaiting = {
+      agentWaitReason: null,
+      agentWaitAgentKey: null,
+      agentWaitMachines: [],
+    };
+    const off = await readTurn();
+    assertEquals(off.status, "active");
+    assertEquals(off.agentWaitReason, "agent_not_enabled");
+    assertEquals(waitOf(off), waiting);
+    const [listed] = await readList();
+    assertEquals(listed.id, scope.turnId);
+    assertEquals(waitOf(listed), waiting);
+    await fixture.pgDatabase.query(
+      `update bakery.worker_agent_settings set enabled = true
+        where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(waitOf(await readTurn()), notWaiting);
+    assertEquals(waitOf((await readList())[0]), notWaiting);
   }));
