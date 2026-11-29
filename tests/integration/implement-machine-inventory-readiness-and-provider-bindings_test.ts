@@ -17,6 +17,7 @@ import {
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   claimAssignment,
+  heartbeatRequest,
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
@@ -739,6 +740,53 @@ Deno.test("a lost claim replayed after Claude Code appears still gets its assign
     );
     assertEquals(replayed.status, 200, await replayed.clone().text());
     await replayed.body?.cancel();
+  }));
+
+Deno.test("a heartbeat naming a pending claim made after Claude Code appeared keeps its attempt", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-heartbeat-pending-claim",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        capabilities: [...workerFixtureCapabilities, "paper"],
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const assignment = await claimAssignment(fixture, worker, {
+      claimKey,
+      capabilities: [
+        ...workerFixtureCapabilities,
+        "harness:claude_code",
+        "tool-gateway",
+      ],
+      supportedActions: ["quality.check"],
+    });
+    const beat = await heartbeatRequest(fixture, worker, {
+      pendingClaimKey: claimKey,
+      includeWorkerSession: false,
+      workerSessionId: crypto.randomUUID(),
+      workerSessionGeneration: worker.registration.workerSessionGeneration,
+    });
+    assertEquals(beat.status, 200, await beat.clone().text());
+    await beat.body?.cancel();
+    const recorded = await fixture.pgDatabase.query<
+      { claim_capabilities: string[] }
+    >(
+      "select claim_capabilities from bakery.job_attempts where id = $1",
+      [assignment.attemptId],
+    );
+    assert(recorded.rows[0]?.claim_capabilities.includes("tool-gateway"));
   }));
 
 Deno.test("a machine read lists every check with its result and when, and who retired it", () =>

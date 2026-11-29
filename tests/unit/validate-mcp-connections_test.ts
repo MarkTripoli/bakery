@@ -216,7 +216,7 @@ Deno.test("a config schema is enforced when it can be, and refused when it canno
 
 function placementStand(
   server: { transport: string; required_capabilities: string[] },
-  host: { capabilities: string[] } | null,
+  host: { capabilities: string[]; installed?: string[] } | null,
 ) {
   const { context } = stand({ role: "admin" });
   const statements: { sql: string; values: unknown[] }[] = [];
@@ -294,6 +294,35 @@ Deno.test("a local stdio connection is placed on one host of the organization th
   }
   const { context, statements } = placementStand(stdio, {
     capabilities: ["git", "mcp-files"],
+  });
+  await create(context, { ...valid, workerHostId: HOST } as never).catch(
+    () => undefined,
+  );
+  const insert = statements.find((s) =>
+    s.sql.includes("insert into bakery.mcp_connections")
+  );
+  assertEquals(insert?.values.at(-1), HOST);
+});
+
+Deno.test("a stdio connection needing the tool gateway is placed on a host that has since installed Claude Code (#1136)", async () => {
+  const create = createMcpConnectionCreator(dependencies);
+  const HOST = "55555555-5555-4555-8555-555555555555";
+  const gateway = {
+    transport: "stdio",
+    required_capabilities: ["tool-gateway"],
+  };
+  const without = placementStand(gateway, {
+    capabilities: ["git"],
+    installed: ["git"],
+  });
+  await refusedWith(
+    () => create(without.context, { ...valid, workerHostId: HOST } as never),
+    "UNPROCESSABLE",
+    "worker_host_lacks_capabilities",
+  );
+  const { context, statements } = placementStand(gateway, {
+    capabilities: ["git"],
+    installed: ["harness:claude_code"],
   });
   await create(context, { ...valid, workerHostId: HOST } as never).catch(
     () => undefined,
