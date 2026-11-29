@@ -3090,7 +3090,7 @@
   "settings.roles.verb.share": "Give and remove other people's access to {things}",
   "settings.roles.verb.author": "Create, change and publish {things}",
   "settings.roles.verb.register": "Register {things}",
-  "settings.roles.verb.manageOwn": "Add, sign in and remove your own {things}",
+  "settings.roles.verb.manageOwn": "Sign in, check and sign out your own {things}",
   "settings.roles.thing.providerAccount": "coding agent accounts",
   "settings.roles.thing.task": "tasks",
   "settings.roles.thing.taskDependency": "task dependencies",
