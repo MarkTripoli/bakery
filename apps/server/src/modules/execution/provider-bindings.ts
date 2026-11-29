@@ -1,6 +1,15 @@
 import { type Context } from "hono";
+import type { z } from "zod";
 import type { AuthVariables } from "../auth/middleware.ts";
-import { parseStrongIfMatch, StandardError } from "@bakery/contracts/http";
+import {
+  parseIdempotencyKey,
+  parseStrongIfMatch,
+  StandardError,
+} from "@bakery/contracts/http";
+import {
+  readScopedCommandReplay,
+  storeScopedCommandReplay,
+} from "../../platform/command-replay.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -308,6 +317,148 @@ export async function createProviderAuthAttempt(
       // The protected challenge is session-scoped and non-cacheable; it is
       // delivered once here and never again, and never as an event.
       return noStoreJsonResponse(response, 201);
+    },
+  );
+}
+
+export async function checkProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.check",
+    contractSchemas.Empty,
+    (workflows, base) => workflows.checkProviderBinding(base),
+  );
+}
+
+export async function signOutProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.signOut",
+    contractSchemas.Empty,
+    (workflows, base, actor) =>
+      workflows.signOutProviderBinding({
+        ...base,
+        mayManageMachines: actorAllows(actor, "worker:manage"),
+      }),
+  );
+}
+
+export async function chooseProviderBindingAccount(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.chooseAccount",
+    contractSchemas.WorkerProviderBindingAccountChoice,
+    (workflows, base, _actor, input) =>
+      workflows.chooseProviderBindingAccount({
+        ...base,
+        modelProviderAccountId: input.modelProviderAccountId,
+      }),
+  );
+}
+
+type PlacementActionBase = {
+  organizationId: OrganizationId;
+  principalId: string;
+  workerHostId: string;
+  bindingId: string;
+  metadata: { requestId: string; traceId: string };
+  now: Date;
+};
+
+async function placementAction<Input>(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+  action:
+    | "workerProviderBindings.check"
+    | "workerProviderBindings.signOut"
+    | "workerProviderBindings.chooseAccount",
+  schema: z.ZodType<Input>,
+  run: (
+    workflows: ReturnType<typeof readinessWorkflows>,
+    base: PlacementActionBase,
+    actor: Parameters<typeof actorAllows>[0],
+    input: Input,
+  ) => Promise<unknown>,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  const bindingId = context.req.param("bindingId") ?? "";
+  const idempotencyKey = parseIdempotencyKey(
+    context.req.header("Idempotency-Key"),
+  );
+  const input = await parseContract(context, schema);
+  const metadata = requestMetadataLocal(context);
+  return await machineTransaction(
+    context,
+    options,
+    "providerAccount:manageOwn",
+    action,
+    async (transaction, organization, principal, actor) => {
+      const replay = {
+        transaction,
+        scope: "organization" as const,
+        organizationId: organization,
+        principalId: principal.principalId,
+      };
+      const command = {
+        operation: action,
+        idempotencyKey,
+        target: `${workerHostId}/${bindingId}`,
+      };
+      const stored = await readScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+      });
+      if (stored) {
+        return jsonResponse(
+          JSON.parse(new TextDecoder().decode(stored.body)),
+          200,
+          true,
+        );
+      }
+      const workflows = readinessWorkflows(transaction, options);
+      await run(
+        workflows,
+        {
+          organizationId: organization,
+          principalId: principal.principalId,
+          workerHostId,
+          bindingId,
+          metadata,
+          now: new Date(),
+        },
+        actor,
+        input,
+      );
+      const projection = await bindingProjection(
+        transaction,
+        organization,
+        workerHostId,
+        bindingId,
+      );
+      await storeScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+        encoded: {
+          status: 200,
+          body: new TextEncoder().encode(JSON.stringify(projection)),
+          headers: { "content-type": "application/json" },
+        },
+      });
+      return jsonResponse(projection, 200, false);
     },
   );
 }

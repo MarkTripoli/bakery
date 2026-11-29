@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ArtifactViewer, Stack } from "@bakery/ui";
 import { artifactMarkdown } from "../fixtures/artifact.tsx";
+import { markdownLabels } from "../fixtures/markdown.ts";
 const meta = {
   title: "Bakery/Organisms/ArtifactViewer",
   parameters: { catalogId: "ui.artifactViewer", requiredCases: ["contract"] },
@@ -25,7 +26,11 @@ export const Contract: StoryObj = {
       <Stack>
         <ArtifactViewer
           label="Preview · Markdown"
-          content={{ kind: "markdown", text: artifactMarkdown }}
+          content={{
+            kind: "markdown",
+            text: artifactMarkdown,
+            labels: markdownLabels,
+          }}
         />
         <ArtifactViewer
           label="Preview · Text"
@@ -123,6 +128,7 @@ export const Contract: StoryObj = {
           label="Untrusted Markdown"
           content={{
             kind: "markdown",
+            labels: markdownLabels,
             text:
               '# Safe heading\n\n<script>globalThis.artifactExecuted = true</script>\n\n<img src=x onerror="globalThis.artifactExecuted=true">\n\n[Unsafe](javascript:alert%281%29)\n\n[Encoded](java&#x73;cript:alert%281%29)\n\n![Remote](https://example.test/tracker.png)\n\n[Safe link](https://example.test/docs)\n\n**Bold text** and `inline code`',
           }}

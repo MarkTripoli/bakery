@@ -7999,6 +7999,13 @@
   "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
   "settings.roles.thing.providerAccount": "⟪coding agent accounts⟫",
   "settings.roles.verb.manageOwn": "⟪Sign in, check and sign out your own {things}⟫",
+  "artifact.markdown.code": "⟪Code⟫",
+  "artifact.markdown.description": "⟪Description⟫",
+  "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
+  "artifact.markdown.image": "⟪Image: {name}⟫",
+  "artifact.markdown.name": "⟪Name⟫",
+  "artifact.markdown.imageUnnamed": "⟪Image⟫",
+  "machines.add.line.checking": "⟪Connected. Looking for coding agents…⟫",
   "machines.add.finds": "⟪Bakery finds the coding agents installed on the machine by itself.⟫",
   "machines.add.found.ready": "⟪{name} is ready. It found {agents}.⟫",
   "machines.add.found.connected": "⟪{name} is connected. It found {agents}.⟫",
@@ -8030,6 +8037,5 @@
   "machines.agents.versionUnknown": "⟪Unknown⟫",
   "machines.agents.empty.title": "⟪No coding agents found⟫",
   "machines.agents.empty.body": "⟪Install Claude Code, Codex or Pi on {machine}. Bakery looks for them every 15 minutes.⟫",
-  "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫",
-  "machines.add.line.checking": "⟪Connected. Looking for coding agents…⟫"
+  "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫"
 }

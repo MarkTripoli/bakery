@@ -7999,6 +7999,13 @@
   "machines.signIn.superseded": "⟦Àñôŧĥëŕ þëŕšôñ šŧàŕŧëð à šïĝñ-ïñ ƒôŕ ŧĥïš àççôûñŧ, šô ÿôûŕš ŵàš šŧôþþëð. Šŧàŕŧ àĝàïñ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.roles.thing.providerAccount": "⟦çôðïñĝ àĝëñŧ àççôûñŧš ŧëšŧŧ⟧",
   "settings.roles.verb.manageOwn": "⟦Šïĝñ ïñ, çĥëçķ àñð šïĝñ ôûŧ ÿôûŕ ôŵñ {things} ŧëšŧ çôþÿ ŧëš⟧",
+  "artifact.markdown.code": "⟦Çôðë⟧",
+  "artifact.markdown.description": "⟦Ðëšçŕïþŧïôñ ŧ⟧",
+  "artifact.markdown.htmlAsText": "⟦ĤŦṀĻ ïš šĥôŵñ àš ŧëẋŧ. Ïŧ ñëṽëŕ ŕûñš. ŧëšŧ çôþÿŧ⟧",
+  "artifact.markdown.image": "⟦Ïɱàĝë: {name} ŧë⟧",
+  "artifact.markdown.name": "⟦Ñàɱë⟧",
+  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧",
+  "machines.add.line.checking": "⟦Çôññëçŧëð. Ļôôķïñĝ ƒôŕ çôðïñĝ àĝëñŧš… ŧëšŧ çôþÿŧ⟧",
   "machines.add.finds": "⟦Ɓàķëŕÿ ƒïñðš ŧĥë çôðïñĝ àĝëñŧš ïñšŧàļļëð ôñ ŧĥë ɱàçĥïñë ƀÿ ïŧšëļƒ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "machines.add.found.ready": "⟦{name} ïš ŕëàðÿ. Ïŧ ƒôûñð {agents}. ŧëšŧ çôþÿŧ⟧",
   "machines.add.found.connected": "⟦{name} ïš çôññëçŧëð. Ïŧ ƒôûñð {agents}. ŧëšŧ çôþÿ ŧ⟧",
@@ -8030,6 +8037,5 @@
   "machines.agents.versionUnknown": "⟦Ûñķñôŵñ…⟧",
   "machines.agents.empty.title": "⟦Ñô çôðïñĝ àĝëñŧš ƒôûñð ŧëšŧŧ⟧",
   "machines.agents.empty.body": "⟦Ïñšŧàļļ Çļàûðë Çôðë, Çôðëẋ ôŕ Þï ôñ {machine}. Ɓàķëŕÿ ļôôķš ƒôŕ ŧĥëɱ ëṽëŕÿ 15 ɱïñûŧëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "machines.agents.loadFailed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ļôàð ŧĥë çôðïñĝ àĝëñŧš. ŧëšŧ çôþÿ ŧ⟧",
-  "machines.add.line.checking": "⟦Çôññëçŧëð. Ļôôķïñĝ ƒôŕ çôðïñĝ àĝëñŧš… ŧëšŧ çôþÿŧ⟧"
+  "machines.agents.loadFailed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ļôàð ŧĥë çôðïñĝ àĝëñŧš. ŧëšŧ çôþÿ ŧ⟧"
 }

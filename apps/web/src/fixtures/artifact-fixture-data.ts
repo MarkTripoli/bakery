@@ -133,7 +133,17 @@ export function contentFor(
         unavailableLabel: "Preparing verified image preview",
       };
     default:
-      return { kind: "markdown", text: markdown };
+      return {
+        kind: "markdown",
+        text: markdown,
+        labels: {
+          htmlAsText: "HTML is shown as text. It never runs.",
+          name: "Name",
+          description: "Description",
+          image: (name) => `Image: ${name}`,
+          code: "Code",
+        },
+      };
   }
 }
 
