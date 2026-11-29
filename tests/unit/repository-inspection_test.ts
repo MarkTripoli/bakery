@@ -73,7 +73,7 @@ const unsupported = {
   required: true,
 };
 
-Deno.test("inspection retains every unknown package script and Deno task as a blocking unsupported check", async () => {
+Deno.test("inspection blocks every manifest with an unknown package script or Deno task through one unsupported check", async () => {
   const scripts = {
     build: "npm run build",
     clean: "rm -rf dist",
@@ -98,12 +98,7 @@ Deno.test("inspection retains every unknown package script and Deno task as a bl
       "tools/main.ts": "const answer: number = 42;",
     }),
   );
-  assertEquals(
-    manifestChecks(config),
-    Array.from({
-      length: Object.keys(scripts).length + Object.keys(tasks).length,
-    }, () => unsupported),
-  );
+  assertEquals(manifestChecks(config), [unsupported, unsupported]);
   assertEquals(config.checkPolicy.tools.filter((tool) => tool.required), [
     { tool: "git", required: true },
   ]);
@@ -358,24 +353,35 @@ Deno.test("inspection blocks malformed manifest command maps and unparsed JSONC"
   }
 });
 
-Deno.test("inspection retains all required commands at the policy bound and rejects overflow rather than truncating", async () => {
-  const scripts = Object.fromEntries(
-    Array.from({ length: 60 }, (_, index) => [`check${index}`, "npm test"]),
+Deno.test("inspection records a manifest's unsupported scripts as one required check and rejects supported-check overflow rather than truncating", async () => {
+  const unsupportedScripts = Object.fromEntries(
+    Array.from({ length: 200 }, (_, index) => [`check${index}`, "npm test"]),
   );
-  const config = deriveRepositoryInspectionConfig(
+  const collapsed = deriveRepositoryInspectionConfig(
     baseline,
     await source({
-      "package.json": JSON.stringify({ scripts }),
+      "package.json": JSON.stringify({ scripts: unsupportedScripts }),
     }),
   );
-  assertEquals(
-    manifestChecks(config),
-    Array.from({ length: 60 }, () => unsupported),
+  assertEquals(manifestChecks(collapsed), [unsupported]);
+  const supported = (count: number) =>
+    Object.fromEntries(
+      Array.from(
+        { length: count },
+        (_, index) => [`check${index}`, "node --check main.js"],
+      ),
+    );
+  const atBound = deriveRepositoryInspectionConfig(
+    baseline,
+    await source({
+      "package.json": JSON.stringify({ scripts: supported(60) }),
+      "main.js": "const answer = 42;",
+    }),
   );
+  assertEquals(manifestChecks(atBound).length, 60);
   const overflow = await source({
-    "package.json": JSON.stringify({
-      scripts: { ...scripts, overflow: "npm test" },
-    }),
+    "package.json": JSON.stringify({ scripts: supported(61) }),
+    "main.js": "const answer = 42;",
   });
   const error = assertThrows(
     () => deriveRepositoryInspectionConfig(baseline, overflow),

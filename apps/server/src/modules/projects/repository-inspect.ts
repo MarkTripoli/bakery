@@ -309,6 +309,8 @@ async function bytesSha256Hex(bytes: Uint8Array): Promise<string> {
   ].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+const INSPECTION_CHECK_LIMIT = 64;
+
 type TreeFile = {
   path: string;
   mode: "100644" | "100755";
@@ -701,11 +703,11 @@ export function deriveRepositoryInspectionConfig(
         paths: [],
         required: true,
       });
-      if (checks.length > 64) fail("source_limit");
       continue;
     }
     const commands = Object.entries((scripts ?? {}) as Record<string, unknown>)
       .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+    let unsupportedRecorded = false;
     for (let ordinal = 0; ordinal < commands.length; ordinal++) {
       const [, command] = commands[ordinal];
       const match = typeof command === "string"
@@ -750,6 +752,8 @@ export function deriveRepositoryInspectionConfig(
             return false;
           }
         });
+      if (!valid && unsupportedRecorded) continue;
+      unsupportedRecorded ||= !valid;
       checks.push({
         id: `manifest.${index}.check.${ordinal}`,
         template: valid
@@ -760,9 +764,9 @@ export function deriveRepositoryInspectionConfig(
         required: true,
       });
       if (valid && tool) requiredTools.add(tool);
-      if (checks.length > 64) fail("source_limit");
     }
   }
+  if (checks.length > INSPECTION_CHECK_LIMIT) fail("source_limit");
   for (const check of checks) {
     if (check.template === "tool.version.v1" && check.tool) {
       check.required = requiredTools.has(check.tool);

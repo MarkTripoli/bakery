@@ -136,6 +136,17 @@ function inspectionRefusal(error: RepositoryInspectionError): never {
   });
 }
 
+function deriveObservedConfig(
+  ...args: Parameters<typeof deriveRepositoryInspectionConfig>
+): ReturnType<typeof deriveRepositoryInspectionConfig> {
+  try {
+    return deriveRepositoryInspectionConfig(...args);
+  } catch (error) {
+    if (error instanceof RepositoryInspectionError) inspectionRefusal(error);
+    throw error;
+  }
+}
+
 function logRefusal(context: ActionContext, error: unknown): void {
   console.warn(JSON.stringify({
     component: "projects",
@@ -253,10 +264,7 @@ async function onboardRepository(
       scope,
       context.signal,
     );
-  const observedConfig = deriveRepositoryInspectionConfig(
-    config.data,
-    envelope,
-  );
+  const observedConfig = deriveObservedConfig(config.data, envelope);
   const id = crypto.randomUUID();
   const jobId = crypto.randomUUID();
   const input = RepositoryInspectionJobInputSchema.parse({
