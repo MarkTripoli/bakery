@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>:root{--color-border:#2D3542;--color-border-strong:#3D4655;--color-canvas:#0B0E14;--color-control-border:#59657A;--color-destructive:#EE6A79;--color-destructive-surface:#331820;--color-fg:#F2F4F8;--color-fg-muted:#A3ACBA;--color-fg-disabled:#566173;--color-primary:#F2F4F8;--color-primary-foreground:#0B0E14;--color-selection:#4A93E6;--color-selection-surface:#152338;--color-status-neutral:#D1D5DB;--color-status-neutral-surface:#2B303A;--color-status-success:#45B37C;--color-status-success-surface:#0F261C;--color-status-warning:#E0A83F;--color-status-warning-surface:#2A2010;--color-surface:#12161E;--color-surface-subtle:#191E28;}*{box-sizing:border-box}html,body{margin:0}
+body{font:400 14px/20px Geist,Inter,system-ui,sans-serif;color:var(--color-fg);background:var(--color-surface);-webkit-font-smoothing:antialiased}
+.app{display:flex;min-height:100vh}
+.side{width:208px;flex:none;border-right:1px solid var(--color-border);background:var(--color-canvas);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.side b{font:600 16px/24px Geist,system-ui,sans-serif;padding:4px 10px 14px}
+.side span{padding:8px 10px;border-radius:4px;color:var(--color-fg-muted)}
+.side span.on{background:var(--color-selection-surface);color:var(--color-selection);font-weight:500}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--color-border)}
+.crumb{padding:14px 32px;border-bottom:1px solid var(--color-border);color:var(--color-fg-muted)} .crumb b{color:var(--color-fg);font-weight:500}
+.hd{padding:28px 32px 20px;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:14px}
+h1{font:600 24px/32px Geist,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.mu{color:var(--color-fg-muted)} .sm{font-size:13px;line-height:18px} .cap{font-size:12px;line-height:16px;color:var(--color-fg-muted)}
+.stages{display:flex;gap:8px;align-items:center}
+.stg{border:1px solid var(--color-border);border-radius:4px;padding:8px 12px;min-width:118px;font-size:13px;line-height:18px}
+.stg.on{border-color:var(--color-selection);background:var(--color-selection-surface);color:var(--color-selection);font-weight:500}
+.stg i{display:block;font-style:normal;color:var(--color-fg-muted);font-weight:400;font-size:12px}
+.sw{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px}
+.tg{width:30px;height:16px;border-radius:8px;background:var(--color-border-strong);position:relative}
+.tg:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--color-surface)}
+.body{padding:20px 32px;display:flex;flex-direction:column;gap:18px}
+.btn{font:500 14px/20px Geist,system-ui,sans-serif;height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--color-border-strong);background:var(--color-surface);color:var(--color-fg);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.pri{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-foreground)}
+.btn.txt{border-color:transparent;background:transparent;color:var(--color-selection);padding:0 4px;height:24px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-weight:500}
+.inp{border:1px solid var(--color-control-border);border-radius:4px;padding:9px 12px;background:var(--color-surface);min-height:40px}
+.inp.ta{min-height:112px}
+.inp.focus{outline:2px solid var(--color-selection);outline-offset:1px}
+.brief{border:1px solid var(--color-border);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--color-surface)}
+.acts{display:flex;gap:8px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--color-fg-muted);padding:16px 0}
+.rail{width:400px;flex:none;display:flex;flex-direction:column}
+.rail .t{padding:14px 24px;border-bottom:1px solid var(--color-border);font-weight:500}
+.rail .s{padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px}
+.av{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--color-selection-surface);color:var(--color-selection);font:600 10px/22px Geist;justify-content:center;margin-right:8px}
+.bd{font:500 12px/18px Geist,system-ui,sans-serif;padding:2px 7px;border-radius:4px;background:var(--color-status-neutral-surface);color:var(--color-status-neutral)}
+.comp{margin-top:auto;padding:12px 32px 16px;border-top:1px solid var(--color-border)}
+.compbox{border:1px solid var(--color-border-strong);border-radius:6px;padding:12px 14px;color:var(--color-fg-muted)}
+.ph{width:390px;min-height:844px;display:flex;flex-direction:column}
+.phd{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--color-border)}
+.phd .back{font:600 18px/26px Geist;color:var(--color-fg-muted);width:20px}
+.phd .tt{flex:1;min-width:0}
+.phd h1{font:600 18px/24px Geist,system-ui,sans-serif;letter-spacing:-.01em}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bell{width:36px;height:36px;border:1px solid var(--color-border-strong);border-radius:50%;flex:none}
+.chips{display:flex;gap:6px;padding:12px 16px 4px}
+.chip{font-size:12px;padding:3px 8px;border-radius:4px;background:var(--color-surface-subtle);color:var(--color-fg-muted)}
+.chip.on{border:1px solid var(--color-selection);color:var(--color-selection);background:var(--color-selection-surface);font-weight:500}
+.pb{padding:16px;display:flex;flex-direction:column;gap:12px}</style></head><body><div class="ph">
+<div class="phd"><span class="back">‹</span><div class="tt"><h1>Move the checkout service to the new payments provider</h1><div class="mu sm one" style="margin-top:2px">Storefront · acme-commerce/storefront-checkout-service-2026</div></div><span class="bell" style="display:inline-flex;align-items:center;justify-content:center;color:var(--color-fg-muted)">🔔</span></div>
+<div class="chips"><span class="chip on">Discuss</span><span class="chip">Plan</span><span class="chip">Implement</span><span class="chip">Review</span></div>
+<div class="pb">
+ <div class="row"><span class="cap">Task brief</span><span class="btn txt">Edit title and brief</span></div>
+ <div>Switch the checkout service from the old card processor to the new payments provider. Keep the refund path working.</div>
+ <div class="empty"><span style="font-size:18px">💬</span>No messages yet. Say what you want done, or ask the agent to plan it.</div>
+</div>
+<div class="comp" style="padding:12px 16px 16px"><div class="compbox">Message this task…</div></div>
+</div></body></html>

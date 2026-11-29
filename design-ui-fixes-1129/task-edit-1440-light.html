@@ -1,0 +1,60 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>:root{--color-border:#E3E6EB;--color-border-strong:#CBD0D8;--color-canvas:#F5F6F8;--color-control-border:#8A939F;--color-destructive:#BE3341;--color-destructive-surface:#FCEEEF;--color-fg:#141A24;--color-fg-muted:#5D6675;--color-fg-disabled:#9AA3B1;--color-primary:#141A24;--color-primary-foreground:#FFFFFF;--color-selection:#0B63C6;--color-selection-surface:#ECF1F8;--color-status-neutral:#374151;--color-status-neutral-surface:#E5E7EB;--color-status-success:#17784B;--color-status-success-surface:#E8F5EE;--color-status-warning:#8F5A0B;--color-status-warning-surface:#FBF3E4;--color-surface:#FFFFFF;--color-surface-subtle:#EEF0F4;}*{box-sizing:border-box}html,body{margin:0}
+body{font:400 14px/20px Geist,Inter,system-ui,sans-serif;color:var(--color-fg);background:var(--color-surface);-webkit-font-smoothing:antialiased}
+.app{display:flex;min-height:100vh}
+.side{width:208px;flex:none;border-right:1px solid var(--color-border);background:var(--color-canvas);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.side b{font:600 16px/24px Geist,system-ui,sans-serif;padding:4px 10px 14px}
+.side span{padding:8px 10px;border-radius:4px;color:var(--color-fg-muted)}
+.side span.on{background:var(--color-selection-surface);color:var(--color-selection);font-weight:500}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;border-right:1px solid var(--color-border)}
+.crumb{padding:14px 32px;border-bottom:1px solid var(--color-border);color:var(--color-fg-muted)} .crumb b{color:var(--color-fg);font-weight:500}
+.hd{padding:28px 32px 20px;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:14px}
+h1{font:600 24px/32px Geist,system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+.mu{color:var(--color-fg-muted)} .sm{font-size:13px;line-height:18px} .cap{font-size:12px;line-height:16px;color:var(--color-fg-muted)}
+.stages{display:flex;gap:8px;align-items:center}
+.stg{border:1px solid var(--color-border);border-radius:4px;padding:8px 12px;min-width:118px;font-size:13px;line-height:18px}
+.stg.on{border-color:var(--color-selection);background:var(--color-selection-surface);color:var(--color-selection);font-weight:500}
+.stg i{display:block;font-style:normal;color:var(--color-fg-muted);font-weight:400;font-size:12px}
+.sw{margin-left:auto;display:flex;gap:8px;align-items:center;font-size:13px}
+.tg{width:30px;height:16px;border-radius:8px;background:var(--color-border-strong);position:relative}
+.tg:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--color-surface)}
+.body{padding:20px 32px;display:flex;flex-direction:column;gap:18px}
+.btn{font:500 14px/20px Geist,system-ui,sans-serif;height:32px;padding:0 12px;border-radius:4px;border:1px solid var(--color-border-strong);background:var(--color-surface);color:var(--color-fg);display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.pri{background:var(--color-primary);border-color:var(--color-primary);color:var(--color-primary-foreground)}
+.btn.txt{border-color:transparent;background:transparent;color:var(--color-selection);padding:0 4px;height:24px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label{font-weight:500}
+.inp{border:1px solid var(--color-control-border);border-radius:4px;padding:9px 12px;background:var(--color-surface);min-height:40px}
+.inp.ta{min-height:112px}
+.inp.focus{outline:2px solid var(--color-selection);outline-offset:1px}
+.brief{border:1px solid var(--color-border);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:14px;background:var(--color-surface)}
+.acts{display:flex;gap:8px}
+.empty{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--color-fg-muted);padding:16px 0}
+.rail{width:400px;flex:none;display:flex;flex-direction:column}
+.rail .t{padding:14px 24px;border-bottom:1px solid var(--color-border);font-weight:500}
+.rail .s{padding:20px 24px;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px}
+.av{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--color-selection-surface);color:var(--color-selection);font:600 10px/22px Geist;justify-content:center;margin-right:8px}
+.bd{font:500 12px/18px Geist,system-ui,sans-serif;padding:2px 7px;border-radius:4px;background:var(--color-status-neutral-surface);color:var(--color-status-neutral)}
+.comp{margin-top:auto;padding:12px 32px 16px;border-top:1px solid var(--color-border)}
+.compbox{border:1px solid var(--color-border-strong);border-radius:6px;padding:12px 14px;color:var(--color-fg-muted)}
+</style></head><body><div class="app">
+<div class="side"><b>Bakery</b><span class="on">Work</span><span>Issues</span><span>Projects</span><span>Delivery</span><span>Machines</span><span>Library</span><span>Files</span><span>Settings</span></div>
+<div class="main">
+ <div class="crumb">Workspace / Work / <b>Release notes for 2.4</b></div>
+ <div class="hd">
+  <div><h1>Release notes for 2.4</h1><div class="mu sm" style="margin-top:4px">Storefront · acme/storefront-web</div></div>
+  <div class="stages"><div class="stg on">1 · Discuss · Current stage<i>Automatic</i></div><div class="stg">2 · Plan<i>Automatic</i></div><div class="stg">3 · Implement<i>Automatic</i></div><div class="stg">4 · Review<i>Automatic</i></div>
+   <div class="sw"><span class="tg"></span>Planning only</div></div>
+ </div>
+ <div class="body">
+  <div class="brief">
+  <div class="fld"><label>Title</label><div class="inp focus">Release notes for 2.4</div></div>
+  <div class="fld"><label>Brief</label><div class="inp ta">Write the release notes for 2.4 from the merged pull requests since 2.3.<br>Group them by area and leave out internal refactors.</div><div class="cap">What you want done. The agent reads this when a run starts.</div></div>
+  <div class="acts"><span class="btn pri">Save</span><span class="btn">Cancel</span></div>
+</div>
+  <div class="empty"><span style="font-size:18px">💬</span>No messages yet. Say what you want done, or ask the agent to plan it.</div>
+ </div>
+ <div class="comp"><div class="compbox">Message this task…</div></div>
+</div>
+<div class="rail"><div class="t">Plan</div><div class="s"><span class="cap">Participants (1)</span><span><span class="av">MT</span>You</span></div><div class="s"><div class="row"><b>Task ID</b><span class="mu sm">6aa1d1ab</span></div></div></div>
+</div></body></html>
