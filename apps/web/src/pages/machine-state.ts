@@ -149,6 +149,9 @@ const AGENT_BY_KEY: Readonly<Record<string, CodingAgent>> = {
   "claude-code": "claude",
   codex: "codex",
   pi: "pi",
+  "harness:claude_code": "claude",
+  "harness:codex": "codex",
+  "harness:pi": "pi",
 };
 
 export function codingAgents(
@@ -165,6 +168,12 @@ export function codingAgents(
     if (agent !== undefined && !agents.includes(agent)) agents.push(agent);
   }
   return agents;
+}
+
+export function hasReportedInventory(
+  machine: Pick<MachineFacts, "checks"> | null | undefined,
+): boolean {
+  return (machine?.checks?.length ?? 0) > 0;
 }
 
 /** Which rows a filter keeps; "needsAttention" also keeps a machine that has stopped answering. */

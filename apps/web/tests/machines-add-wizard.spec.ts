@@ -6,9 +6,6 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 
-// #70 part B: adding a machine is a wizard of three steps (name and system,
-// coding agent, install) that creates one setup and waits for the machine.
-
 const ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e1";
 const SECOND_ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e2";
 const MACHINE_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -52,6 +49,50 @@ function newSetup(overrides: Partial<Setup> = {}): Setup {
     ...overrides,
   };
 }
+
+const connectedWorker = {
+  id: MACHINE_ID,
+  principalId: "00000000-0000-4000-8000-0000000000b0",
+  name: "build-box-01",
+  os: "linux",
+  architecture: "arm64",
+  capabilities: ["git", "shell", "web", "model", "codex"],
+  toolchainVersions: {},
+  slots: 2,
+  status: "online",
+  desiredMode: "accepting",
+  connectivity: "online",
+  readiness: "ready",
+  readinessReason: null,
+  failedCheckIds: [],
+  lastHeartbeatAt: new Date().toISOString(),
+  activeAttemptCount: 0,
+  credentialGeneration: 1,
+  archivedAt: null,
+  cleanup: { state: "not_requested", requestedAt: null, confirmedAt: null },
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  version: 1,
+};
+
+const foundCodex = {
+  id: "00000000-0000-4000-8000-0000000000d1",
+  componentKey: "harness.codex",
+  paymentMethods: ["subscription"],
+  kind: "harness",
+  actualVersion: "1.0.0",
+  actualDigest: null,
+  installOwner: "external",
+  adapterVersion: "1",
+  availableVersion: null,
+  channel: null,
+  observedAt: "2026-01-01T00:00:00.000Z",
+  maintenanceSupport: null,
+  agentKey: "codex",
+  signIn: "signed_out",
+  support: "supported",
+  supportedRange: ">=1.0.0",
+};
 
 async function open(
   page: Page,
@@ -127,6 +168,18 @@ async function open(
     },
   );
   await page.route(
+    (url) => /^\/v1\/workers\/[0-9a-f-]{36}$/.test(url.pathname),
+    (route) => route.fulfill(json(connectedWorker)),
+  );
+  await page.route(
+    (url) => url.pathname.endsWith("/components"),
+    (route) => route.fulfill(json({ items: [foundCodex], nextCursor: null })),
+  );
+  await page.route(
+    (url) => url.pathname.endsWith("/provider-bindings"),
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
     (url) => url.pathname === "/v1/workers",
     (route) => route.fulfill(json({ items: [], nextCursor: null })),
   );
@@ -147,14 +200,14 @@ function systemRadio(page: Page, os: string, architecture: string) {
 }
 
 test.describe("add a machine wizard", () => {
-  test("three steps create one setup and wait for the machine to connect", async ({ page, context }) => {
+  test("two steps create one setup and wait for the machine to connect", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
       .catch(() => undefined);
     const setup = newSetup();
     await open(page, setup);
     await expect(page.getByRole("heading", { name: "Add a machine", level: 1 }))
       .toBeVisible();
-    await expect(page.getByText("Step 1 of 3 · Name and system")).toBeVisible();
+    await expect(page.getByText("Step 1 of 2 · Name and system")).toBeVisible();
     // The step's name is the progress line's; it is not printed a second time.
     await expect(page.getByRole("heading", { name: "Name and system" }))
       .toHaveCount(0);
@@ -247,31 +300,8 @@ test.describe("add a machine wizard", () => {
     expect(axeSystem.violations.map((v) => v.id)).toEqual([]);
     await page.getByRole("button", { name: "Continue" }).click();
 
-    // Step 2: the question is the heading; the cards carry only the agent's name.
-    await expect(page.getByText("Step 2 of 3 · Coding agent")).toBeVisible();
-    await expect(
-      page.getByRole("heading", {
-        name: "Which coding agent will this machine run?",
-      }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(
-        "One coding agent per machine. You sign it in after the machine connects.",
-      ),
-    ).toBeVisible();
-    await expect(page.getByText("on this machine.", { exact: false }))
-      .toHaveCount(0);
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Choose a coding agent to continue."))
-      .toBeVisible();
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
-    await shot(page, "machines-wizard-agent");
-    const axeAgent = await new AxeBuilder({ page }).analyze();
-    expect(axeAgent.violations.map((v) => v.id)).toEqual([]);
-    await page.getByRole("button", { name: "Continue" }).click();
-
     // Step 3: one setup is created, with exactly what the answers say.
-    await expect(page.getByText("Step 3 of 3 · Install")).toBeVisible();
+    await expect(page.getByText("Step 2 of 2 · Install")).toBeVisible();
     await expect(page.getByText(SETUP_CODE)).toBeVisible();
     expect(setup.creates).toHaveLength(1);
     expect(setup.creates[0]!.headers()["idempotency-key"]).toBeTruthy();
@@ -279,7 +309,7 @@ test.describe("add a machine wizard", () => {
       name: "build-box-01",
       os: "linux",
       architecture: "arm64",
-      capabilities: ["git", "shell", "web", "model", "codex"],
+      capabilities: ["git", "shell", "web", "model"],
       slots: 2,
     });
     await expect(
@@ -307,14 +337,16 @@ test.describe("add a machine wizard", () => {
     await expect(settings).toContainText("BAKERY_WORKER_NAME=build-box-01");
     await expect(settings).toContainText("BAKERY_WORKER_SLOTS=2");
     await expect(settings).toContainText(
-      "BAKERY_WORKER_CAPABILITIES=git,shell,web,model,codex",
+      "BAKERY_WORKER_CAPABILITIES=git,shell,web,model",
     );
-    await expect(settings).toContainText("BAKERY_CODEX_HARNESS=1");
-    await expect(settings).not.toContainText(/CLAUDE|BAKERY_PI_/);
+    await expect(settings).toContainText(
+      "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
+    );
+    await expect(settings).not.toContainText(/CLAUDE|CODEX|BAKERY_PI_/);
     // The value that must change is named, with what to put there.
     await expect(
       page.getByText(
-        "Change BAKERY_CODEX_HARNESS_REPOSITORY to the folder of the Git repository Codex works in on this machine.",
+        "Change BAKERY_WORKER_AGENT_WORKSPACE to the folder of the Git repository the coding agents work in on this machine.",
       ),
     ).toBeVisible();
     // The setup code travels in a file; it is not in the settings, and the
@@ -357,43 +389,24 @@ test.describe("add a machine wizard", () => {
     const axeInstall = await new AxeBuilder({ page }).analyze();
     expect(axeInstall.violations.map((v) => v.id)).toEqual([]);
 
-    // The enrollment can read consumed a moment before it names the machine:
-    // the page says it is connected and what is left to do, and the button
-    // waits for the machine.
     setup.state = "consumed";
-    await expect(
-      page.getByText(
-        "build-box-01 is connected. One thing left: sign in to Codex.",
-      ),
-    ).toBeVisible({
-      timeout: 30_000,
-    });
-    const done = page.getByRole("button", { name: "Sign in to Codex" });
-    await expect(done).toBeDisabled();
-    // A disabled button says why, and the reason is tied to it.
-    await expect(
-      page.getByText(
-        "Getting the machine's page ready. Signing in will be available in a moment.",
-      ),
-    ).toBeVisible();
-    await expect(done).toHaveAttribute(
-      "aria-describedby",
-      "machine-wizard-opening",
+    await expect(page.getByTestId("machine-add-status")).toHaveText(
+      "Connected. Looking for coding agents…",
+      { timeout: 30_000 },
     );
     await shot(page, "machines-wizard-connected");
     setup.workerHostId = MACHINE_ID;
-    await expect(done).toBeEnabled({ timeout: 30_000 });
-    await shot(page, "machines-wizard-connected-ready");
     await expect(
-      page.getByText(
-        "Getting the machine's page ready. Signing in will be available in a moment.",
-      ),
-    ).toHaveCount(0);
-    await done.click();
+      page.getByText("build-box-01 is connected. It found Codex."),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByText("Codex needs you to sign in before it takes work."),
+    ).toBeVisible();
+    await shot(page, "machines-wizard-connected-ready");
+    await page.getByRole("button", { name: "Sign in to Codex" }).click();
     // The machine page opens at that agent with its sign-in ready.
-    await expect(page).toHaveURL(
-      new RegExp(`/machines/${MACHINE_ID}\\?signIn=codex$`),
-    );
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
+    await expect(page.getByTestId("agent-sign-in")).toContainText("Codex");
     expect(setup.creates).toHaveLength(1);
   });
 
@@ -436,16 +449,12 @@ test.describe("add a machine wizard", () => {
     await expect(systemRadio(page, "Linux", "x86_64")).toBeChecked();
     await expect(systemRadio(page, "Linux", "arm64")).not.toBeChecked();
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Claude Code/ }).check({
-      force: true,
-    });
-    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText(SETUP_CODE)).toBeVisible();
     expect(setup.creates).toHaveLength(1);
     expect(setup.creates[0]!.postDataJSON()).toMatchObject({
       os: "linux",
       architecture: "x64",
-      capabilities: ["git", "shell", "web", "model", "claude", "tool-gateway"],
+      capabilities: ["git", "shell", "web", "model"],
     });
     // The machine is supported, so its steps carry no warning.
     await expect(page.getByText("is not a supported system yet")).toHaveCount(
@@ -493,16 +502,12 @@ test.describe("add a machine wizard", () => {
     await page.getByLabel("Name").fill("ci-linux-02");
     await systemRadio(page, "Linux", "arm64").check({ force: true });
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Claude Code/ }).check({
-      force: true,
-    });
-    await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText(SETUP_CODE)).toBeVisible();
     expect(setup.creates[0]!.postDataJSON()).toMatchObject({
       os: "linux",
       architecture: "arm64",
       slots: 1,
-      capabilities: ["git", "shell", "web", "model", "claude", "tool-gateway"],
+      capabilities: ["git", "shell", "web", "model"],
     });
     await expect(
       page.locator("[data-ui-component=codeBlock]").filter({
@@ -515,11 +520,10 @@ test.describe("add a machine wizard", () => {
       }),
     ).toBeVisible();
     const settings = settingsOf(page);
-    await expect(settings).toContainText("BAKERY_CLAUDE_HARNESS=1");
     await expect(settings).toContainText(
-      "BAKERY_CLAUDE_HARNESS_EXECUTABLE=claude",
+      "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
     );
-    await expect(settings).not.toContainText(/CODEX|BAKERY_PI_/);
+    await expect(settings).not.toContainText("_HARNESS");
     await page.getByRole("button", { name: "Back to machines" }).click();
     await expect(page).toHaveURL(/\/machines$/);
   });
@@ -529,8 +533,6 @@ test.describe("add a machine wizard", () => {
     await open(page, setup);
     await page.getByLabel("Name").fill("retry-box");
     await systemRadio(page, "Linux", "arm64").check({ force: true });
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Pi/ }).check({ force: true });
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(
       page.getByText("Bakery could not create the settings. Try again."),
@@ -555,10 +557,6 @@ test.describe("add a machine wizard", () => {
     await open(page, setup);
     await page.getByLabel("Name").fill("late-box");
     await systemRadio(page, "Linux", "arm64").check({ force: true });
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Claude Code/ }).check({
-      force: true,
-    });
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(
       page.getByText(
@@ -598,7 +596,7 @@ test.describe("add a machine wizard", () => {
     await open(page, setup, {
       path: `/machines/new/by-hand?finish=${ENROLLMENT_ID}`,
     });
-    await expect(page.getByText("Step 3 of 3 · Install")).toBeVisible();
+    await expect(page.getByText("Step 2 of 2 · Install")).toBeVisible();
     // What the button does: it ends the old code and makes a new one.
     await expect(
       page.getByText(
@@ -613,7 +611,7 @@ test.describe("add a machine wizard", () => {
     const settings = settingsOf(page);
     await expect(settings).toContainText("BAKERY_WORKER_NAME=half-done-box");
     await expect(settings).toContainText("BAKERY_WORKER_SLOTS=3");
-    await expect(settings).toContainText("BAKERY_CLAUDE_HARNESS=1");
+    await expect(settings).toContainText("BAKERY_WORKER_AGENT_WORKSPACE=");
     expect(setup.creates).toHaveLength(0);
   });
 
