@@ -33,6 +33,7 @@ export async function pluginJobFilesRoute(
   context: Context,
   options: ExecutionRouteOptions,
 ): Promise<Response> {
+  const attempt = await authorizePluginAttempt(context, options);
   const bundles = options.pluginBundles;
   if (bundles === undefined) {
     throw new StandardError({
@@ -40,7 +41,6 @@ export async function pluginJobFilesRoute(
       params: { reason: "plugin_bundle_storage_unavailable" },
     });
   }
-  const attempt = await authorizePluginAttempt(context, options);
   const refusal = (reason: string) =>
     new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 
