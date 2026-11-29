@@ -1743,6 +1743,11 @@ a.bakery-application-rail__link:hover {
   .ui-form-with-summary[data-aside="start"][data-actions="absent"] {
     grid-template-areas: "aside form";
   }
+  .ui-form-with-summary[data-aside="start"][data-fill="true"] {
+    grid-template-columns:
+      calc(var(--layout-section-rail) + var(--space-6))
+      minmax(0, 1fr);
+  }
 }
 @media (max-width: 1279px) {
   /* One column: the summary ends where the buttons' own rule begins, so its last row draws none. */

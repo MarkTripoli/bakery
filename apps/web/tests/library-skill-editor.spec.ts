@@ -210,6 +210,54 @@ for (
       await expect(page.getByText("Version 3").first()).toBeVisible();
     });
 
+    test("a Markdown file is written beside or behind its preview", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
+      const preview = page.getByTestId("skill-editor-preview");
+      await typeInto(page, "SKILL.md", "## Purpose");
+      if (viewport.phone) {
+        await expect(preview).toHaveCount(0);
+        await page.getByText("Preview", { exact: true }).click();
+        await expect(box).toBeHidden();
+      } else {
+        await expect(page.getByRole("radio", { name: "Preview" }))
+          .toHaveCount(0);
+        const written = (await box.boundingBox())!;
+        const shown = (await preview.boundingBox())!;
+        expect(shown.x).toBeGreaterThan(written.x + written.width);
+        expect(Math.abs(shown.width - written.width)).toBeLessThan(40);
+      }
+      await expect(preview.getByRole("heading", { name: "Purpose" }))
+        .toBeVisible();
+      await still(page, "skill-editor-write-preview");
+      if (viewport.phone) {
+        await page.getByText("Write", { exact: true }).click();
+      }
+      await expect(box).toContainText("## Purpose");
+      await box.click();
+      await page.keyboard.press("ControlOrMeta+Z");
+      await expect(box).not.toContainText("## Purpose");
+    });
+
+    test("a file that is not Markdown has numbered lines and no preview", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "scripts/check.sh",
+          text: "echo one\necho two\n",
+          mediaType: "text/x-shellscript",
+        }],
+      });
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "scripts/check.sh");
+      const editor = page.getByTestId("skill-editor-text");
+      await expect(editor).toHaveAttribute("data-language", "shell");
+      await expect(editor.locator(".cm-lineNumbers")).toBeVisible();
+      await expect(page.getByTestId("skill-editor-preview")).toHaveCount(0);
+      await still(page, "skill-editor-script");
+    });
+
     test("choosing a problem puts the caret on its line", async ({ page }) => {
       await skillEditorFixture(page, {
         files: [{ path: "SKILL.md", text: "one\ntwo\nthree\nfour\n" }],

@@ -127,6 +127,9 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-stack[hidden] {
+  display: none;
+}
 .ui-inline {
   align-items: center;
   display: flex;

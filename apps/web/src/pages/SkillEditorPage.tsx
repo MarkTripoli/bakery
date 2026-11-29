@@ -28,6 +28,10 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
+import {
+  type SkillFileMode,
+  SkillWritePreview,
+} from "./library/SkillWritePreview.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { sayAboutSkill, SkillToast } from "./library/SkillActions.tsx";
 import {
@@ -100,7 +104,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
+  const [modes, setModes] = useState<
+    Readonly<Record<string, SkillFileMode>>
+  >({});
   const state = useSkillDraft(skill, !phone);
   const { draft } = state;
   const versions = useInfiniteQuery(
@@ -216,6 +224,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     file: Pick<DraftFile, "id" | "path">,
     line: number | null = null,
   ) => {
+    setModes((all) => ({ ...all, [file.id]: "write" }));
     setPendingFocus({ fileId: file.id, path: file.path, line });
   };
   const addMissing = (path: string) =>
@@ -578,6 +587,43 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   );
 
   const selected = state.selected;
+  const language = selected === null
+    ? "text"
+    : UI.codeLanguage(selected.mediaType, selected.path);
+  const textEditor = selected === null || state.body === null
+    ? null
+    : (
+      <UI.CodeEditor
+        language={language}
+        markedLines={stale
+          ? []
+          : problems.flatMap((problem) =>
+            problem.file === selected.path && problem.line !== null
+              ? [problem.line]
+              : []
+          )}
+        aria-label={translate("library.skills.editor.file.label", {
+          file: selected.path,
+        })}
+        data-testid="skill-editor-text"
+        extensions={[
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              state.edit(selected.id, update.state.doc.toString());
+            }
+          }),
+        ]}
+        initialText={state.body}
+        onViewChange={(view) => {
+          editorView.current = view === null
+            ? null
+            : { view, fileId: selected.id, path: selected.path };
+        }}
+        key={`${selected.id}:${selected.path}:${
+          state.reloads[selected.id] ?? 0
+        }`}
+      />
+    );
   const editorPane = selected === null
     ? draft.files.length === 0
       ? (
@@ -663,37 +709,19 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           )
           : state.body === null
           ? <UI.Skeleton shape="row" />
-          : (
-            <UI.DocumentEditor
-              markedLines={stale
-                ? []
-                : problems.flatMap((problem) =>
-                  problem.file === selected.path && problem.line !== null
-                    ? [problem.line]
-                    : []
-                )}
-              aria-label={translate("library.skills.editor.file.label", {
-                file: selected.path,
-              })}
-              data-testid="skill-editor-text"
-              extensions={[
-                EditorView.updateListener.of((update) => {
-                  if (update.docChanged) {
-                    state.edit(selected.id, update.state.doc.toString());
-                  }
-                }),
-              ]}
-              initialText={state.body}
-              onViewChange={(view) => {
-                editorView.current = view === null
-                  ? null
-                  : { view, fileId: selected.id, path: selected.path };
-              }}
-              key={`${selected.id}:${selected.path}:${
-                state.reloads[selected.id] ?? 0
-              }`}
-            />
-          )}
+          : language === "markdown"
+          ? (
+            <SkillWritePreview
+              mode={modes[selected.id] ?? "write"}
+              onModeChange={(mode) =>
+                setModes((all) => ({ ...all, [selected.id]: mode }))}
+              text={state.body}
+              wide={viewport === "desktop"}
+            >
+              {textEditor}
+            </SkillWritePreview>
+          )
+          : textEditor}
         {saveLine === null
           ? null
           : (
@@ -875,6 +903,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     : (
       <UI.FormWithSummary
         asideAt="start"
+        fill
         aside={
           <UI.Stack gap="spacious">
             {fileList}

@@ -8040,5 +8040,11 @@
   "library.skills.editor.problems.where.whole": "⟦Ŧĥë ŵĥôļë šķïļļ ŧëš⟧",
   "library.skills.editor.problems.where.settings": "⟦Šķïļļ šëŧŧïñĝš · Ļïçëñçë ŧëšŧ ç⟧",
   "library.skills.editor.problems.where.line": "⟦{file} · ļïñë {line} ŧëšŧ⟧",
-  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.skills.editor.write": "⟦Ŵŕïŧë⟧",
+  "library.skills.editor.preview": "⟦Þŕëṽïëŵ…⟧",
+  "library.skills.editor.preview.empty": "⟦Ñôŧĥïñĝ ŧô þŕëṽïëŵ ÿëŧ. ŧëšŧ ç⟧",
+  "library.skills.editor.mode": "⟦Ŵŕïŧë ôŕ þŕëṽïëŵ ŧëš⟧",
+  "library.skills.editor.keys.label": "⟦Àƀôûŧ ŧĥë ëðïŧïñĝ ķëÿš ŧëšŧŧ⟧",
+  "library.skills.editor.keys.help": "⟦Ŧàƀ àððš ŧŵô šþàçëš. Ŧô ļëàṽë ŧĥë ëðïŧôŕ, þŕëšš Ëšçàþë, ŧĥëñ Ŧàƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

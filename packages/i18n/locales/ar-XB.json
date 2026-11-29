@@ -8040,5 +8040,11 @@
   "library.skills.editor.problems.where.whole": "⟪The whole skill⟫",
   "library.skills.editor.problems.where.settings": "⟪Skill settings · Licence⟫",
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫"
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫",
+  "library.skills.editor.write": "⟪Write⟫",
+  "library.skills.editor.preview": "⟪Preview⟫",
+  "library.skills.editor.preview.empty": "⟪Nothing to preview yet.⟫",
+  "library.skills.editor.mode": "⟪Write or preview⟫",
+  "library.skills.editor.keys.label": "⟪About the editing keys⟫",
+  "library.skills.editor.keys.help": "⟪Tab adds two spaces. To leave the editor, press Escape, then Tab.⟫"
 }
