@@ -708,3 +708,147 @@ Deno.test("a machine whose only key version has expired is not ready for api-pai
     await f.cleanup();
   }
 });
+
+function readAccountPlacement(
+  fixture: WorkerFixture,
+  worker: Worker,
+  assignment: WorkerAssignment,
+  fence = assignment.fence,
+): Promise<Response> {
+  return Promise.resolve(fixture.app.fetch(
+    new Request(
+      `${fixture.config.publicBaseUrl}/v1/worker/attempts/${assignment.attemptId}/account-placement`,
+      {
+        headers: {
+          authorization: `Bearer ${worker.credential}`,
+          "X-Worker-Session-Id": worker.registration.workerSessionId,
+          "X-Worker-Session-Generation":
+            worker.registration.workerSessionGeneration,
+          "X-Worker-Lease-Token": assignment.leaseToken,
+          "X-Worker-Fence": fence,
+          "X-Bakery-Worker-Protocol-Version": "2",
+        },
+      },
+    ),
+  ));
+}
+
+async function subscriptionPlacement(
+  fixture: WorkerFixture,
+  worker: Worker,
+  owner: string | null,
+): Promise<{ bindingId: string; accountId: string }> {
+  const created = await adminRequest(
+    fixture,
+    `/v1/workers/${worker.registration.workerHostId}/provider-bindings`,
+    {
+      componentKey: "harness.claude",
+      provider: "anthropic",
+      billingRoute: "subscription",
+      authMode: "host_native",
+      credentialLocation: "harness_host",
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(created.status, 201, await created.clone().text());
+  const bindingId = (await created.json() as { id: string }).id;
+  const account = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.model_provider_accounts
+       (organization_id, provider, billing_identity, identity_hash,
+        billing_route, display_identity, owner_principal_id, kind)
+     values ($1, 'anthropic', $2, $2, 'subscription', 'Claude Max', $3,
+             'subscription')
+     returning id`,
+    [fixture.organizationId, crypto.randomUUID(), owner],
+  );
+  const accountId = account.rows[0]!.id;
+  await fixture.pgDatabase.query(
+    `update bakery.worker_provider_bindings
+        set model_provider_account_id = $2
+      where id = $1`,
+    [bindingId, accountId],
+  );
+  return { bindingId, accountId };
+}
+
+async function placementIdOf(response: Response): Promise<string | null> {
+  assertEquals(response.status, 200, await response.clone().text());
+  assertEquals(response.headers.get("cache-control"), "no-store");
+  return (await response.json() as { placementId: string | null })
+    .placementId;
+}
+
+Deno.test("the attempt reads the placement of the person who started it, never another person's", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-account-placement",
+    });
+    const { assignment } = await claimMeteredJob(
+      fixture,
+      worker,
+      "subscription",
+    );
+    await reportHarnesses(fixture, worker);
+    const { bindingId, accountId } = await subscriptionPlacement(
+      fixture,
+      worker,
+      f.principalId,
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      bindingId,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = null where id = $1",
+      [accountId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = $2 where id = $1",
+      [accountId, f.principalId],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.worker_provider_bindings set safe_problem = 'signed_out_on_request' where id = $1",
+      [bindingId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.worker_provider_bindings set safe_problem = null, enabled = false where id = $1",
+      [bindingId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    const stale = await readAccountPlacement(
+      fixture,
+      worker,
+      assignment,
+      String(BigInt(assignment.fence) + 1n),
+    );
+    assert(stale.status >= 400, await stale.clone().text());
+    await stale.body?.cancel();
+  } finally {
+    await f.cleanup();
+  }
+});

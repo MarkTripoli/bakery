@@ -12,6 +12,7 @@ import {
   runAgentProgram,
 } from "./agent-detection.ts";
 import type { HarnessChildEnvironment } from "./harness-common.ts";
+import type { JobAssignment } from "./types.ts";
 
 export const ProviderPlacementListSchema =
   contractSchemas.WorkerProviderPlacementList;
@@ -84,6 +85,7 @@ export type AccountFoldersOptions = Readonly<{
   fs?: AccountFolderFs;
   run?: AgentProgramRunner;
   placements?: (signal: AbortSignal) => Promise<ProviderPlacementList>;
+  attemptPlacement?: (assignment: JobAssignment) => Promise<string | null>;
 }>;
 
 export function isPlacementId(value: string): boolean {
@@ -97,6 +99,9 @@ export class AccountFolders {
   readonly #run: AgentProgramRunner;
   readonly #placements:
     | ((signal: AbortSignal) => Promise<ProviderPlacementList>)
+    | null;
+  readonly #attemptPlacement:
+    | ((assignment: JobAssignment) => Promise<string | null>)
     | null;
   #synced: readonly ProviderPlacement[] | null = null;
 
@@ -112,6 +117,7 @@ export class AccountFolders {
     this.#fs = options.fs ?? nodeAccountFolderFs;
     this.#run = options.run ?? runAgentProgram;
     this.#placements = options.placements ?? null;
+    this.#attemptPlacement = options.attemptPlacement ?? null;
   }
 
   async sync(signal: AbortSignal): Promise<boolean> {
@@ -163,6 +169,26 @@ export class AccountFolders {
     const before = this.#synced;
     this.#synced = Object.freeze([...valid]);
     return changed || before === null;
+  }
+
+  async accountHomeFor(
+    agentKey: CodingAgentKey,
+    assignment: JobAssignment,
+  ): Promise<string | null> {
+    const placements =
+      this.#synced?.filter((placement) => placement.agentKey === agentKey) ??
+        [];
+    if (placements.length === 0) return null;
+    const chosenId = this.#attemptPlacement === null
+      ? null
+      : await this.#attemptPlacement(assignment);
+    const chosen = placements.find((placement) =>
+      placement.id === chosenId && placement.enabled && !placement.signedOut
+    );
+    if (chosen === undefined) {
+      throw new Error("ACCOUNT_FOLDER_NO_PERMITTED_ACCOUNT");
+    }
+    return this.folderOf(agentKey, chosen.id);
   }
 
   signInTargets(agentKey: CodingAgentKey): AgentProbeTarget[] | null {

@@ -7087,6 +7087,30 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/account-placement",
+      "action": "worker.attemptAccountPlacement",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerAttemptAccountPlacement",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
       "group": "Artifacts",
       "method": "GET",
       "path": "/v1/artifacts",
@@ -21228,6 +21252,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -37552,6 +37577,32 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
     },
+    "WorkerAttemptAccountPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placementId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerAttemptAccountPlacement.placementId may be null in this transport value."
+        }
+      },
+      "required": [
+        "placementId"
+      ],
+      "additionalProperties": false,
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
+    },
     "CoordinationPlan": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -52657,6 +52708,7 @@ export const clientManifest = {
                   "worker.claim",
                   "worker.repositorySource",
                   "worker.tools.secrets",
+                  "worker.attemptAccountPlacement",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -76499,6 +76551,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",

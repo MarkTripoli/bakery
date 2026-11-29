@@ -88,11 +88,14 @@ import type {
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import {
+  type AccountHomeFor,
+  accountSourceDir,
   type HarnessCredentials,
   harnessCredentials,
   meteredModelKey,
   type ModelKeyVariables,
   type ReadModelKey,
+  redactionSourceDir,
 } from "./model-key.ts";
 import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
 
@@ -212,6 +215,7 @@ export type ClaudeHarnessOptions = {
    * Required: a run without credentials fails closed before the CLI starts.
    */
   readonly authSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
   readonly eventRecorder?: ClaudeHarnessEventRecorder;
   readonly inner?: WorkerExecutor;
 };
@@ -2043,15 +2047,19 @@ function claudeCredentials(
   configPath: string,
   assignment: JobAssignment,
 ): Promise<HarnessCredentials> {
+  const source = accountSourceDir(
+    options.accountHomeFor,
+    assignment,
+    options.authSourceDir,
+    "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
+  );
   return harnessCredentials({
     assignment,
     readModelKey: options.readModelKey,
     variables: CLAUDE_MODEL_KEY_VARIABLES,
-    prepareNative: () => prepareClaudeAuth(options.authSourceDir, configPath),
-    nativeSecrets: () =>
-      harnessCredentialSecrets(
-        join(options.authSourceDir, CLAUDE_AUTH_ALLOWLIST[0]),
-      ),
+    prepareNative: async () => prepareClaudeAuth(await source(), configPath),
+    nativeSecrets: async () =>
+      harnessCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
     unavailable: () =>
       harnessCredentialUnavailable(
         "CLAUDE",
@@ -2149,7 +2157,14 @@ export function createClaudeHarnessExecutor(
         return await inner?.credentialRedactionSecrets?.(assignment) ?? [];
       }
       return await harnessCredentialSecrets(
-        join(options.authSourceDir, CLAUDE_AUTH_ALLOWLIST[0]),
+        join(
+          await redactionSourceDir(
+            options.accountHomeFor,
+            assignment,
+            options.authSourceDir,
+          ),
+          CLAUDE_AUTH_ALLOWLIST[0],
+        ),
       );
     },
     async readinessChecks() {

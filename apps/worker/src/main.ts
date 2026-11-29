@@ -7,7 +7,11 @@ import {
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
-import { type AttemptProof, WorkerApiClient } from "./client.ts";
+import {
+  type AttemptProof,
+  attemptProofOf,
+  WorkerApiClient,
+} from "./client.ts";
 import {
   disabledMonitoring,
   initializeDenoMonitoring,
@@ -393,6 +397,24 @@ export async function main(
       const served = await client.attemptContext(attemptId, proof);
       return served.value;
     };
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+      attemptPlacement: (assignment) => {
+        const proof = attemptProofOf(assignment);
+        if (proof === null) {
+          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
+        }
+        return client.attemptAccountPlacement(assignment.attemptId, proof);
+      },
+    });
     const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
@@ -408,6 +430,8 @@ export async function main(
         gatewayUrl: config.serverUrl,
         redactionSecrets: config.outputRedactionSecrets,
         authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("claude_code", assignment),
         readAttemptContext,
         readModelKey,
         // The design tool is a capability binding (#436): a Paper connection
@@ -444,6 +468,8 @@ export async function main(
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         piAgentSourceDir: piAgentSourceDir!,
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("pi", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         capabilities: config.adapterCapabilities,
         readAttemptContext,
@@ -462,6 +488,8 @@ export async function main(
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         authSourceDir: config.codexAuthSourceDir ?? join(home!, ".codex"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("codex", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         readAttemptContext,
         readModelKey,
@@ -531,17 +559,6 @@ export async function main(
         event: "maintenance_no_managed_components",
       }));
     }
-    const probeTargets = agentProbeTargets(codingHarnesses, {
-      home,
-      claudeConfigDir: config.claudeAuthSourceDir,
-      codexHome: config.codexAuthSourceDir,
-      piAgentDir: piAgentSourceDir,
-    });
-    const accountFolders = new AccountFolders({
-      stateDir: config.stateDir,
-      agents: probeTargets,
-      placements: (signal) => client.providerPlacements(signal),
-    });
     const agentDetection = new AgentDetector({
       targets: probeTargets,
       placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),

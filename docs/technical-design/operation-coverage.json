@@ -218,6 +218,17 @@
         "contains": "/v1/worker/provider-placements"
       }
     },
+    "worker.attemptAccountPlacement": {
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/execution/routes.ts",
+        "literal": "/v1/worker/attempts/:id/account-placement"
+      },
+      "test": {
+        "file": "tests/integration/deliver-a-model-key-to-the-attempt_test.ts",
+        "contains": "/account-placement"
+      }
+    },
     "worker.modelKey": {
       "state": "served-outside-registry",
       "route": {

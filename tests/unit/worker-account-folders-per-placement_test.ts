@@ -1,4 +1,10 @@
-import { assert, assertEquals, assertFalse, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertFalse,
+  assertRejects,
+  assertThrows,
+} from "@std/assert";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +17,8 @@ import {
   type AgentProbeTarget,
   type AgentProgramRunner,
 } from "../../apps/worker/src/agent-detection.ts";
+import { accountSourceDir } from "../../apps/worker/src/model-key.ts";
+import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 const CLAUDE_A = "0b1c2d3e-0000-4000-8000-00000000000a";
 const CLAUDE_B = "0b1c2d3e-0000-4000-8000-00000000000b";
@@ -250,5 +258,141 @@ Deno.test("sign-in is read per placement folder: one signed-in placement makes t
     );
     assertEquals(after?.signIn, "signed_out");
     await detector.stop();
+  });
+});
+
+const ASSIGNMENT = { attemptId: "attempt-1" } as unknown as JobAssignment;
+
+Deno.test("a job runs in the folder of the placement the server names for its attempt", async () => {
+  await withStateDir(async (stateDir) => {
+    const asked: JobAssignment[] = [];
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code"), target("codex")],
+      run: recorder().run,
+      attemptPlacement: (assignment) => {
+        asked.push(assignment);
+        return Promise.resolve(CLAUDE_B);
+      },
+    });
+    await folders.apply([
+      placement(CLAUDE_A, "claude_code"),
+      placement(CLAUDE_B, "claude_code"),
+    ]);
+    assertEquals(
+      await folders.accountHomeFor("claude_code", ASSIGNMENT),
+      join(stateDir, "accounts", "claude_code", CLAUDE_B),
+    );
+    assertEquals(asked, [ASSIGNMENT]);
+    assertEquals(await folders.accountHomeFor("codex", ASSIGNMENT), null);
+  });
+});
+
+Deno.test("a job whose starter has no usable placement here does not fall back to another folder or the default home", async () => {
+  await withStateDir(async (stateDir) => {
+    let chosen: string | null = null;
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code")],
+      run: recorder().run,
+      attemptPlacement: () => Promise.resolve(chosen),
+    });
+    await folders.apply([
+      placement(CLAUDE_A, "claude_code"),
+      placement(CLAUDE_B, "claude_code", true),
+    ]);
+    await assertRejects(
+      () => folders.accountHomeFor("claude_code", ASSIGNMENT),
+      Error,
+      "ACCOUNT_FOLDER_NO_PERMITTED_ACCOUNT",
+    );
+    chosen = CLAUDE_B;
+    await assertRejects(
+      () => folders.accountHomeFor("claude_code", ASSIGNMENT),
+      Error,
+      "ACCOUNT_FOLDER_NO_PERMITTED_ACCOUNT",
+    );
+    chosen = STRANGER;
+    await assertRejects(
+      () => folders.accountHomeFor("claude_code", ASSIGNMENT),
+      Error,
+      "ACCOUNT_FOLDER_NO_PERMITTED_ACCOUNT",
+    );
+    const source = accountSourceDir(
+      (assignment) => folders.accountHomeFor("claude_code", assignment),
+      ASSIGNMENT,
+      "/home/someone/.claude",
+      "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
+    );
+    await assertRejects(source, Error, "CLAUDE_HARNESS_AUTH_UNAVAILABLE");
+  });
+});
+
+Deno.test("the harness reads auth from the placement folder; only a machine with no placements uses the default home", async () => {
+  await withStateDir(async (stateDir) => {
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("codex")],
+      run: recorder().run,
+      attemptPlacement: () => Promise.resolve(CODEX_A),
+    });
+    const resolve = (assignment: JobAssignment) =>
+      folders.accountHomeFor("codex", assignment);
+    await folders.apply([]);
+    assertEquals(
+      await accountSourceDir(
+        resolve,
+        ASSIGNMENT,
+        "/home/someone/.codex",
+        "X",
+      )(),
+      "/home/someone/.codex",
+    );
+    await folders.apply([placement(CODEX_A, "codex")]);
+    assertEquals(
+      await accountSourceDir(
+        resolve,
+        ASSIGNMENT,
+        "/home/someone/.codex",
+        "X",
+      )(),
+      join(stateDir, "accounts", "codex", CODEX_A),
+    );
+  });
+});
+
+Deno.test("an agent's default home is never read, written or logged out, even when it is signed in", async () => {
+  await withStateDir(async (stateDir) => {
+    const home = join(stateDir, "default-codex-home");
+    await mkdir(home);
+    await writeFile(join(home, "auth.json"), "{}");
+    const before = (await stat(join(home, "auth.json"))).mtimeMs;
+    const probe = recorder(new Set([home]));
+    const agent = {
+      ...target("codex"),
+      environment: { HOME: "/home/someone", CODEX_HOME: home },
+    };
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [agent],
+      run: probe.run,
+      attemptPlacement: () => Promise.resolve(CODEX_A),
+    });
+    await folders.apply([placement(CODEX_A, "codex")]);
+    const folder = join(stateDir, "accounts", "codex", CODEX_A);
+    assertEquals(await folders.accountHomeFor("codex", ASSIGNMENT), folder);
+    assertEquals(
+      (folders.signInTargets("codex") ?? []).map((each) =>
+        each.environment.CODEX_HOME
+      ),
+      [folder],
+    );
+    await folders.apply([placement(CODEX_A, "codex", true)]);
+    await folders.apply([]);
+    for (const call of probe.calls) {
+      assertFalse(JSON.stringify(call.environment).includes(home));
+    }
+    assert(await isDir(home));
+    assertEquals((await stat(join(home, "auth.json"))).mtimeMs, before);
   });
 });

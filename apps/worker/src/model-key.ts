@@ -91,6 +91,39 @@ export async function meteredModelKey(
   return { environment: { [variable]: key.apiKey }, secrets: [key.apiKey] };
 }
 
+export type AccountHomeFor = (
+  assignment: JobAssignment,
+) => Promise<string | null>;
+
+export function accountSourceDir(
+  accountHomeFor: AccountHomeFor | undefined,
+  assignment: JobAssignment,
+  defaultHome: string,
+  unavailableMessage: string,
+): () => Promise<string> {
+  let pending: Promise<string> | undefined;
+  return () =>
+    pending ??= (async () => {
+      try {
+        return (await accountHomeFor?.(assignment)) ?? defaultHome;
+      } catch {
+        throw new Error(unavailableMessage);
+      }
+    })();
+}
+
+export async function redactionSourceDir(
+  accountHomeFor: AccountHomeFor | undefined,
+  assignment: JobAssignment,
+  defaultHome: string,
+): Promise<string> {
+  try {
+    return (await accountHomeFor?.(assignment)) ?? defaultHome;
+  } catch {
+    return defaultHome;
+  }
+}
+
 export type HarnessCredentials =
   | Readonly<{
     ok: true;

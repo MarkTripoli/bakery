@@ -21649,6 +21649,18 @@
         "placements": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted."
       }
     },
+    "WorkerAttemptAccountPlacement": {
+      "fields": [
+        "placementId"
+      ],
+      "fieldTypes": {
+        "placementId": "uuid|null"
+      },
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential.",
+      "fieldDescriptions": {
+        "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+      }
+    },
     "WorkerModelKey": {
       "fields": [
         "provider",

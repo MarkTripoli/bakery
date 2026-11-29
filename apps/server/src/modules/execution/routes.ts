@@ -109,6 +109,7 @@ import { createSessionRoutes } from "./session-routes.ts";
 import { createOutputReadApp } from "./output-read.ts";
 import { secretIdentityToolRoute } from "./secret-identity.ts";
 import { workerModelKeyRoute } from "./model-key.ts";
+import { workerAttemptAccountPlacementRoute } from "./attempt-account-placement.ts";
 import { rejectMalformedWorkerIds } from "./worker-route-ids.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import type { SkillSourceAdapter } from "../catalog/source-adapters.ts";
@@ -523,6 +524,13 @@ export function createExecutionRoutes(
   app.get(
     "/v1/worker/attempts/:id/context",
     workerRouteHandler(options, (context) => inputReadRoute(context, options)),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/account-placement",
+    workerRouteHandler(
+      options,
+      (context) => workerAttemptAccountPlacementRoute(context, options),
+    ),
   );
   app.get(
     "/v1/worker/attempts/:id/model-key",
