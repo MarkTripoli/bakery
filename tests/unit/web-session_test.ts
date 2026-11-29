@@ -192,6 +192,7 @@ function fakeApi(
       replace: rejecting,
     },
     workerComponents: { list: rejecting },
+    workerMaintenance: { refreshInventory: rejecting, get: rejecting },
     workerAttempts: { list: rejecting },
     modelProviderAccounts: { list: rejecting },
     providerRoutes: {
