@@ -163,6 +163,8 @@ export * from "./molecules/DetailRow.tsx";
 export * from "./molecules/ListRow.tsx";
 export * from "./molecules/ListSection.tsx";
 export * from "./molecules/MarkdownPreview.tsx";
+export * from "./organisms/CodeEditor.tsx";
+export * from "./code-language.ts";
 export * from "./molecules/Menu.tsx";
 export * from "./molecules/RevisionRow.tsx";
 export * from "./molecules/NotificationBell.tsx";

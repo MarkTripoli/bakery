@@ -1,0 +1,66 @@
+.ui-code-editor {
+  background: var(--color-surface);
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-surface);
+  color: var(--color-fg);
+  inline-size: 100%;
+  min-inline-size: var(--space-0);
+}
+.ui-code-editor .cm-editor {
+  background: transparent;
+  color: inherit;
+  font: var(--type-caption);
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+.ui-code-editor .cm-editor.cm-focused {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+.ui-code-editor .cm-editor .cm-scroller {
+  font: inherit;
+  line-height: var(--space-5);
+}
+.ui-code-editor[data-state="editable"] .cm-editor .cm-scroller {
+  min-block-size: calc(var(--space-16) * 4);
+}
+.ui-code-editor .cm-editor .cm-content {
+  caret-color: var(--color-fg);
+  padding-block: var(--space-3);
+}
+.ui-code-editor .cm-editor .cm-line {
+  padding-inline: var(--space-3);
+}
+.ui-code-editor .cm-editor .cm-gutters {
+  background: transparent;
+  border: var(--border-none);
+  color: var(--color-fg-muted);
+}
+.ui-code-editor .cm-editor .cm-activeLineGutter {
+  background: transparent;
+  color: var(--color-fg);
+}
+.ui-syntax-key {
+  color: var(--color-syntax-key);
+}
+.ui-syntax-string {
+  color: var(--color-syntax-string);
+}
+.ui-syntax-literal {
+  color: var(--color-syntax-literal);
+}
+.ui-syntax-comment {
+  color: var(--color-syntax-comment);
+  font-style: italic;
+}
+.ui-syntax-heading {
+  color: var(--color-fg);
+  font-weight: var(--weight-semibold);
+}
+.ui-syntax-marker,
+.ui-syntax-heading.ui-syntax-marker {
+  color: var(--color-syntax-comment);
+}
+.ui-code-editor .cm-line.ui-document-editor__marked {
+  background: var(--color-status-warning-surface);
+}
