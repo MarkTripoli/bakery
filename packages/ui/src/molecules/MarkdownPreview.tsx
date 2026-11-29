@@ -20,22 +20,27 @@ export type MarkdownLabels = {
 export type MarkdownPreviewProps = {
   readonly text: string;
   readonly labels: MarkdownLabels;
-  /** Shows the first lines under a fade, for a side panel. */
   readonly cut?: boolean;
 };
 
 const LINK_TARGET = /^(https?:\/\/|mailto:|#)/i;
 
-function inline(text: string, labels: MarkdownLabels): ReactNode[] {
+type Shown = {
+  readonly labels: MarkdownLabels;
+  readonly still: boolean;
+};
+
+function inline(text: string, { labels, still }: Shown): ReactNode[] {
   return text.split(INLINE_TOKEN)
     .map((part, index) => {
-      if (part.startsWith("`") && part.endsWith("`")) {
-        return <code key={index}>{part.slice(1, -1)}</code>;
+      if (index % 2 === 0) return part;
+      if (part.startsWith("`")) {
+        return <code key={index}>{part.replace(/^`+|`+$/g, "")}</code>;
       }
-      if (part.startsWith("**") && part.endsWith("**")) {
+      if (part.startsWith("**")) {
         return <strong key={index}>{part.slice(2, -2)}</strong>;
       }
-      if (part.startsWith("*") && part.endsWith("*")) {
+      if (part.startsWith("*")) {
         return <em key={index}>{part.slice(1, -1)}</em>;
       }
       const image = INLINE_IMAGE.exec(part);
@@ -49,7 +54,14 @@ function inline(text: string, labels: MarkdownLabels): ReactNode[] {
       const link = INLINE_LINK.exec(part);
       if (link?.[1] && link[2] && LINK_TARGET.test(link[2])) {
         return (
-          <a key={index} href={link[2]} rel="noopener noreferrer">{link[1]}</a>
+          <a
+            href={link[2]}
+            key={index}
+            rel="noopener noreferrer"
+            tabIndex={still ? -1 : undefined}
+          >
+            {link[1]}
+          </a>
         );
       }
       return part;
@@ -57,11 +69,15 @@ function inline(text: string, labels: MarkdownLabels): ReactNode[] {
 }
 
 function CodeBox(
-  { text, label }: { readonly text: string; readonly label: string },
+  { text, label, still = false }: {
+    readonly text: string;
+    readonly label: string;
+    readonly still?: boolean;
+  },
 ) {
   const ref = useRef<HTMLPreElement>(null);
   const fade = useEdgeFade(ref, text);
-  const scrolls = fade.left || fade.right;
+  const scrolls = !still && (fade.left || fade.right);
   return (
     <div className="ui-markdown__code-frame">
       <pre
@@ -104,31 +120,38 @@ function Summary(
 
 function blocks(
   list: readonly MarkdownBlock[],
-  labels: MarkdownLabels,
+  shown: Shown,
   tight = false,
 ): ReactNode[] {
+  const { labels, still } = shown;
   return list.map((block, index) => {
     switch (block.kind) {
       case "paragraph":
         return tight
-          ? <span key={index}>{inline(block.text, labels)}</span>
-          : <p key={index}>{inline(block.text, labels)}</p>;
+          ? <span key={index}>{inline(block.text, shown)}</span>
+          : <p key={index}>{inline(block.text, shown)}</p>;
       case "heading":
         return createElement(
           `h${Math.max(2, block.level)}`,
           { key: index },
-          inline(block.text, labels),
+          inline(block.text, shown),
         );
       case "rule":
         return <hr key={index} />;
       case "code":
-        return <CodeBox key={index} label={labels.code} text={block.text} />;
       case "overflow":
-        return <CodeBox key={index} label={labels.code} text={block.text} />;
+        return (
+          <CodeBox
+            key={index}
+            label={labels.code}
+            still={still}
+            text={block.text}
+          />
+        );
       case "html":
         return (
           <figure className="ui-markdown__html" key={index}>
-            <CodeBox label={labels.code} text={block.text} />
+            <CodeBox label={labels.code} still={still} text={block.text} />
             <figcaption>{labels.htmlAsText}</figcaption>
           </figure>
         );
@@ -139,13 +162,13 @@ function blocks(
             className="ui-markdown__table"
             key={index}
             role="group"
-            tabIndex={0}
+            tabIndex={still ? undefined : 0}
           >
             <table>
               <thead>
                 <tr>
                   {block.header.map((cell, column) => (
-                    <th key={column} scope="col">{inline(cell, labels)}</th>
+                    <th key={column} scope="col">{inline(cell, shown)}</th>
                   ))}
                 </tr>
               </thead>
@@ -153,7 +176,7 @@ function blocks(
                 {block.rows.map((row, at) => (
                   <tr key={at}>
                     {block.header.map((_, column) => (
-                      <td key={column}>{inline(row[column] ?? "", labels)}</td>
+                      <td key={column}>{inline(row[column] ?? "", shown)}</td>
                     ))}
                   </tr>
                 ))}
@@ -163,7 +186,7 @@ function blocks(
         );
       case "list": {
         const items = block.items.map((item, at) => (
-          <li key={at}>{blocks(item, labels, true)}</li>
+          <li key={at}>{blocks(item, shown, true)}</li>
         ));
         return block.ordered
           ? <ol key={index} start={block.start}>{items}</ol>
@@ -171,7 +194,7 @@ function blocks(
       }
       case "quote":
         return (
-          <blockquote key={index}>{blocks(block.blocks, labels)}</blockquote>
+          <blockquote key={index}>{blocks(block.blocks, shown)}</blockquote>
         );
       default: {
         const unreachable: never = block;
@@ -192,12 +215,12 @@ export function MarkdownPreview(
       data-ui-component="markdownPreview"
     >
       {split.kind === "unread"
-        ? <CodeBox label={labels.code} text={split.source} />
+        ? <CodeBox label={labels.code} still={cut} text={split.source} />
         : null}
       {split.kind === "fields" && split.fields.length > 0
         ? <Summary fields={split.fields} labels={labels} />
         : null}
-      {blocks(markdownBlocks(split.body), labels)}
+      {blocks(markdownBlocks(split.body), { labels, still: cut })}
     </div>
   );
 }

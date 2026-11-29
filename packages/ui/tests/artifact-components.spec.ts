@@ -89,6 +89,25 @@ test("keeps steps, levels and quotes and runs nothing in a preview", async ({ pa
   });
 });
 
+test("a cut preview cannot be scrolled and takes no keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(story("markdownpreview", "molecules"));
+  const cut = page.locator(
+    '[data-ui-component="markdownPreview"][data-cut="panel"]',
+  );
+  await expect(cut.locator("pre").first()).toBeAttached();
+  await expect(cut.locator('[tabindex="0"], [role="group"]')).toHaveCount(0);
+  expect(
+    await cut.evaluate((preview) =>
+      [preview, ...preview.querySelectorAll("pre")].map((box) => {
+        box.scrollTop = 100;
+        box.scrollLeft = 100;
+        return box.scrollTop + box.scrollLeft;
+      }).reduce((sum, moved) => sum + moved, 0)
+    ),
+  ).toBe(0);
+});
+
 test("selects immutable versions and excludes unavailable versions", async ({ page }) => {
   await page.goto(story("versionpicker", "molecules"));
   await page.getByRole("combobox", { name: "Version", exact: true })

@@ -13,7 +13,6 @@ import {
 
 type TextContent = {
   readonly text: string;
-  /** Shows the first lines under a fade, for a side panel. */
   readonly cut?: boolean;
 };
 

@@ -109,6 +109,64 @@ Deno.test("nesting stops at the limit and hostile files are read in time", () =>
   markdownBlocks(`${" ".repeat(120_000)}- x`);
   markdownBlocks(`<a${" ".repeat(120_000)}`);
   markdownBlocks("```\n".repeat(60_000));
+  markdownBlocks(`${"`".repeat(120_000)}x\``);
+  markdownBlocks(`> a\n${"b\n".repeat(60_000)}`);
+  markdownBlocks(`<a ${"x ".repeat(60_000)}<`);
   markdownBlocks("a\n".repeat(60_000));
   assert(performance.now() - started < 2_000);
+});
+
+Deno.test("a line that opens with an inline code span is not a fence", () => {
+  assertEquals(
+    outline(markdownBlocks("```npm test``` runs them.\n\n# After")),
+    ["```npm test``` runs them.", "heading"],
+  );
+});
+
+Deno.test("only a bare run of the same fence closes a code block", () => {
+  assertEquals(
+    outline(markdownBlocks("```md\n```bash\nls\n```\nAfter")),
+    ["code md: ```bash\nls", "After"],
+  );
+  assertEquals(
+    outline(markdownBlocks("````\n```\n````\nAfter")),
+    ["code : ```", "After"],
+  );
+  assertEquals(
+    outline(markdownBlocks("~~~\n```\n~~~ \nAfter")),
+    ["code : ```", "After"],
+  );
+});
+
+Deno.test("a wrapped quote line without its marker stays in the quote", () => {
+  assertEquals(
+    outline(markdownBlocks("> Read the diff\nbefore you answer.\n\nAfter")),
+    [["quote", ["Read the diff\nbefore you answer."]], "After"],
+  );
+  assertEquals(
+    outline(markdownBlocks("> ```\n> ls\nAfter")),
+    [["quote", ["code : ls"]], "After"],
+  );
+  assertEquals(outline(markdownBlocks("> # Title\nAfter")), [
+    ["quote", ["heading"]],
+    "After",
+  ]);
+});
+
+Deno.test("a wrapped line that starts with a placeholder stays in its paragraph", () => {
+  assertEquals(
+    outline(markdownBlocks("Close the\n<issue> when done.")),
+    ["Close the\n<issue> when done."],
+  );
+  assertEquals(
+    outline(markdownBlocks("<issue> is the number.")),
+    ["<issue> is the number."],
+  );
+  assertEquals(outline(markdownBlocks("<example>\nx\n</example>")), [
+    "html: <example>\nx\n</example>",
+  ]);
+  assertEquals(outline(markdownBlocks("Text\n<div>")), [
+    "Text",
+    "html: <div>",
+  ]);
 });

@@ -549,10 +549,13 @@
  * is a max height rather than `line-clamp` so it holds for markdown blocks as well
  * as plain text.
  */
+.ui-markdown[data-cut="panel"] :is(pre, .ui-markdown__table) {
+  overflow: clip;
+}
 .ui-markdown[data-cut="panel"],
 .ui-artifact-viewer > pre[data-cut="panel"] {
   max-block-size: calc(var(--space-16) * 5);
-  overflow: hidden;
+  overflow: clip;
   mask-image: linear-gradient(
     to bottom,
     var(--color-fg) calc(100% - var(--space-12)),

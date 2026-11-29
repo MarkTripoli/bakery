@@ -64,3 +64,28 @@ Deno.test("an address with square brackets still links", () => {
     assertEquals(INLINE_LINK.exec(token!)?.[2], address);
   }
 });
+
+Deno.test("asterisks in file patterns stay as written", () => {
+  for (
+    const text of [
+      "src/*.ts and tests/*.ts",
+      "*.md and *.ts",
+      "**/*.ts then dist/**",
+      "2 * 3 * 4",
+    ]
+  ) {
+    assertEquals(text.split(INLINE_TOKEN), [text], text);
+  }
+  assertEquals("a *word*, **two words**.".split(INLINE_TOKEN), [
+    "a ",
+    "*word*",
+    ", ",
+    "**two words**",
+    ".",
+  ]);
+  assertEquals("run ```npm test``` now".split(INLINE_TOKEN), [
+    "run ",
+    "```npm test```",
+    " now",
+  ]);
+});
