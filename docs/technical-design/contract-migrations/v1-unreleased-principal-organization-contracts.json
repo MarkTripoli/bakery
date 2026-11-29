@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5c875f58729135016aabea8dfffbd9123f371dd4"
+    "abe55cba06840078048c96f3147a088fa90ba008"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
-  "reason": "Rebound onto main 5c875f58: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1).",
+  "targetCompatibilityDigest": "sha256:f7016e448d9943f9bb56617befe9fc723c7270005779c4b74fffb7ac707ba164",
+  "reason": "Rebound onto main abe55cba: the agent key becomes open, a built-in name or acp:<slug>, so AgentVersionCreate config.harness changes from an enum to a pattern-checked union (#1136 slice c).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5c875f58729135016aabea8dfffbd9123f371dd4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 5c875f58: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
