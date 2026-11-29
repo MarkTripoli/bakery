@@ -496,6 +496,10 @@ for (
   const [name, source] of [
     ["lists that keep changing type", "- a\n1. b\n".repeat(10_000)],
     [
+      "lists that change type before a paragraph",
+      "- a\n1. b\n".repeat(10_000) + "\nThat is all.",
+    ],
+    [
       "very long runs of asterisks",
       "*".repeat(45_000) + "a" + "*".repeat(45_000),
     ],
@@ -508,3 +512,16 @@ for (
     assert(took < 3_000, `took ${Math.round(took)} ms`);
   });
 }
+
+Deno.test("a deeper list earlier on does not flatten a later nested step", () => {
+  assertEquals(
+    outline(markdownBlocks(
+      "1. see\n      - Run\n   2) Then\n     1. Check\n        1. Verify",
+    )),
+    [["ol 1", [[
+      "see",
+      ["ul", [["Run"]]],
+      ["ol 2", [["Then", ["ol 1", [["Check", ["ol 1", [["Verify"]]]]]]]]],
+    ]]]],
+  );
+});

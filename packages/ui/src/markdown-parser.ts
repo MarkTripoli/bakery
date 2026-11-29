@@ -89,9 +89,12 @@ function wildcardAware(state: StateInline, silent: boolean): boolean {
 
 type Delimiters = StateInline["delimiters"];
 
+type Scan = { readonly line: number; readonly raises: number | undefined };
+
 type NestingEnv = {
   depth?: number;
-  scanned?: Map<number, number>;
+  scanned?: Map<number, Scan>;
+  raises?: number;
   typedIndents?: Map<number, number>;
 };
 
@@ -176,21 +179,24 @@ function nestAtTwoSpaces(
   const env = state.env as NestingEnv;
   const scanned = env.scanned ??= new Map();
   const typedIndents = env.typedIndents ??= new Map();
-  if (startLine < (scanned.get(nested) ?? 0)) return;
+  const earlier = scanned.get(nested);
+  const known = earlier?.raises === env.raises ? earlier?.line ?? 0 : 0;
   let line = startLine + 1;
   for (; line < endLine; line++) {
     if (state.isEmpty(line)) continue;
     const indent = state.sCount[line]!;
     if (indent < nested) {
+      if (line < known) break;
       column = contentColumn(state, line);
-      if (column === null) return;
+      if (column === null) break;
     } else if (indent < column) {
       const offset = state.bMarks[line]!;
       if (!typedIndents.has(offset)) typedIndents.set(offset, indent);
       state.sCount[line] = column;
+      env.raises = (env.raises ?? 0) + 1;
     }
   }
-  scanned.set(nested, line);
+  scanned.set(nested, { line: Math.max(line, known), raises: env.raises });
 }
 
 function limitNesting(parser: MarkdownIt, name: string): void {
