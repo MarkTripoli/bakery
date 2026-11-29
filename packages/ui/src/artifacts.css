@@ -216,6 +216,9 @@
   display: block;
 }
 .ui-markdown pre {
+  box-sizing: border-box;
+  inline-size: var(--space-0);
+  min-inline-size: 100%;
   margin: 0;
   padding: var(--space-4);
   overflow-x: auto;
