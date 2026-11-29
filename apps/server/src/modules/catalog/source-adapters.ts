@@ -10,8 +10,10 @@ import { isIP } from "node:net";
 import {
   createGuardedLookup,
   type HostResolver,
+  isNeverPublicHostName,
   isNonPublicIp,
   nodeResolver,
+  normalizeHost,
 } from "../../platform/telemetry-destinations/address-policy.ts";
 import {
   createPinnedFetch,
@@ -236,6 +238,7 @@ function normalizeLocator(
   if (
     (!secure && !injectedLoopback) || url.username !== "" ||
     url.password !== "" || url.search !== "" || url.hash !== "" ||
+    url.hostname.endsWith(".") ||
     /%(?:00|2f|5c)/i.test(url.pathname)
   ) {
     fail("SOURCE_ORIGIN_REJECTED");
@@ -255,11 +258,8 @@ async function approveAddress(
   locator: string,
 ): Promise<ApprovedAddress> {
   const url = new URL(locator);
-  const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (
-    rules.publicAddressesOnly &&
-    (host.toLowerCase() === "localhost" || host.endsWith(".localhost"))
-  ) {
+  const host = normalizeHost(url.hostname);
+  if (rules.publicAddressesOnly && isNeverPublicHostName(host)) {
     fail("SOURCE_ORIGIN_REJECTED");
   }
   let addresses: readonly string[];

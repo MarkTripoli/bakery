@@ -11,6 +11,16 @@ import {
   SkillSourceAdapterError,
   type SkillSourceType,
 } from "../../apps/server/src/modules/catalog/source-adapters.ts";
+import { endpointTemplateProblem } from "../../apps/server/src/modules/mcp/server-commands.ts";
+import {
+  EGRESS_REFUSED,
+  guardedLookup,
+} from "../../apps/server/src/modules/execution/provider-egress.ts";
+import {
+  ADDRESS_REFUSED,
+  createGuardedLookup,
+  createPublicHttpsPolicy,
+} from "../../apps/server/src/platform/telemetry-destinations/address-policy.ts";
 import { gitLauncherArgs } from "../../apps/server/src/platform/server-exec.ts";
 import {
   createPinnedFetch,
@@ -335,4 +345,85 @@ Deno.test("a url source whose answer is cut off before its end is a retriable fa
     SkillSourceAdapterError,
   );
   assertEquals(error.code, "SOURCE_UNAVAILABLE");
+});
+
+const nameAnswers: Record<string, string> = {
+  "inside.example.com": "10.0.0.7",
+  postgres: "172.18.0.5",
+};
+
+Deno.test("a host written with a trailing dot is held to the same rules at registration", async () => {
+  for (
+    const template of [
+      "https://postgres./mcp",
+      "https://localhost./mcp",
+      "https://POSTGRES../mcp",
+    ]
+  ) {
+    assertEquals(
+      endpointTemplateProblem(template),
+      "endpoint_host_not_public",
+      template,
+    );
+  }
+  const policy = createPublicHttpsPolicy(resolveHost);
+  for (
+    const address of [
+      "https://postgres./hook",
+      "https://inside.example.com./hook",
+      "https://INSIDE.example.com./hook",
+    ]
+  ) {
+    assertEquals((await policy(address)).ok, false, address);
+  }
+  const normalize = createSkillSourceLocatorNormalizer(resolveHost);
+  for (
+    const locator of [
+      "https://inside.example.com./skills.git",
+      "https://skills.example.com./skills.git",
+    ]
+  ) {
+    const error = await assertRejects(
+      () => normalize(locator),
+      SkillSourceAdapterError,
+    );
+    assertEquals(error.code, "SOURCE_ORIGIN_REJECTED", locator);
+  }
+});
+
+function lookupError(
+  lookup: (
+    host: string,
+    options: object,
+    callback: (error: (Error & { code?: string }) | null) => void,
+  ) => void,
+  host: string,
+): Promise<string | undefined> {
+  return new Promise((done) =>
+    lookup(host, {}, (error) => done(error?.code ?? "connected"))
+  );
+}
+
+Deno.test("a host written with a trailing dot is refused when the connection looks it up", async () => {
+  const lookup = (name: string) =>
+    nameAnswers[name] === undefined
+      ? Promise.reject(new Error("NOT_FOUND_IN_TEST"))
+      : Promise.resolve(nameAnswers[name]);
+  const mcpLookup = guardedLookup(async (name) => [{
+    address: await lookup(name),
+    family: 4,
+  }]) as unknown as Parameters<typeof lookupError>[0];
+  const outboundLookup = createGuardedLookup(async (name) => [
+    await lookup(name),
+  ]) as unknown as Parameters<typeof lookupError>[0];
+  for (
+    const host of ["inside.example.com.", "Inside.Example.com.", "postgres."]
+  ) {
+    assertEquals(await lookupError(mcpLookup, host), EGRESS_REFUSED, host);
+    assertEquals(
+      await lookupError(outboundLookup, host),
+      ADDRESS_REFUSED,
+      host,
+    );
+  }
 });

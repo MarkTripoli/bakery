@@ -15,6 +15,16 @@ export type AddressPolicy = (address: string) => Promise<AddressVerdict>;
 export const nodeResolver: HostResolver = async (host) =>
   (await lookup(host, { all: true })).map((entry) => entry.address);
 
+export function normalizeHost(host: string): string {
+  return host.replace(/^\[|\]$/g, "").toLowerCase().replace(/\.+$/, "");
+}
+
+export function isNeverPublicHostName(host: string): boolean {
+  const name = normalizeHost(host);
+  return name === "" || name === "localhost" || name.endsWith(".localhost") ||
+    (isIP(name) === 0 && !name.includes("."));
+}
+
 function ipv4Octets(address: string): number[] | undefined {
   const parts = address.split(".");
   if (parts.length !== 4) return undefined;
@@ -154,9 +164,15 @@ export function createPublicHttpsPolicy(
         reason: "The address must not contain a user name or password.",
       };
     }
-    const host = url.hostname.replace(/^\[|\]$/g, "");
-    if (host.toLowerCase() === "localhost" || host.endsWith(".localhost")) {
+    const host = normalizeHost(url.hostname);
+    if (host === "localhost" || host.endsWith(".localhost")) {
       return { ok: false, reason: "The address points at this machine." };
+    }
+    if (isNeverPublicHostName(host)) {
+      return {
+        ok: false,
+        reason: "The address points at a private or local network.",
+      };
     }
     let addresses: readonly string[];
     if (isIP(host) !== 0) {
@@ -201,7 +217,11 @@ export function createGuardedLookup(
 ): LookupFunction {
   return (hostname, options, callback) => {
     const fail = (error: Error) => callback(error, "", 0);
-    resolve(hostname).then((addresses) => {
+    const name = normalizeHost(hostname);
+    const answer = isNeverPublicHostName(name)
+      ? Promise.resolve([])
+      : resolve(name);
+    answer.then((addresses) => {
       if (addresses.length === 0 || addresses.some(isNonPublicIp)) {
         fail(
           Object.assign(new Error(ADDRESS_REFUSED_REASON), {
