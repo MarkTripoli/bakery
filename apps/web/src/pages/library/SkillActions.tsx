@@ -22,6 +22,7 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { clip, copyName, NAME_LIMIT } from "./copy-workflow.ts";
+import { stoppedUsersPhase } from "./stopped-users.ts";
 import { useCanChangeSkill } from "./useCanChangeSkill.ts";
 import {
   useOrganizationInSentence,
@@ -592,16 +593,15 @@ function StoppedUsers({ skill }: { readonly skill: SkillResponse }) {
     enabled: skill.scope === "personal" && scope.organizationId !== null,
   });
   const reads = skill.scope === "personal" ? [usedBy, grants] : [usedBy];
-  if (reads.some((read) => read.isError)) {
+  const phase = stoppedUsersPhase(scope.organizationId, reads);
+  if (phase === "unknown") {
     return (
       <UI.Text variant="muted">
         {translate("library.skill.turnOff.unknown")}
       </UI.Text>
     );
   }
-  if (reads.some((read) => read.isPending)) {
-    return <UI.Skeleton shape="row" />;
-  }
+  if (phase === "loading") return <UI.Skeleton shape="row" />;
   const used = usedBy.data!.pages.flatMap((page) => page.items);
   const named = (kind: "agent" | "workflow") =>
     used.filter((item) => item.kind === kind).map((item) =>
