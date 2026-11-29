@@ -2058,3 +2058,72 @@ Deno.test("an account never signed in on this machine is not ready after a check
       );
     })
   ));
+
+Deno.test("after a sign-out or account choice, only a report observed after a new sign-in request makes the placement ready", () =>
+  withWorkerFixture((fixture) =>
+    withDeveloper(fixture, async (developer) => {
+      const placement = await signedInPlacement(
+        fixture,
+        "issue1137-requested-sign-in",
+        developer,
+      );
+      const elsewhere = await signedInPlacement(
+        fixture,
+        "issue1137-requested-sign-in-elsewhere",
+        developer,
+      );
+      const act = async (
+        verb: "checks" | "sign-outs" | "account-choices",
+        body: Record<string, unknown> = {},
+      ) => {
+        const response = await placementRequest(
+          fixture,
+          placement.hostId,
+          placement.binding.id,
+          verb,
+          developer,
+          body,
+        );
+        assertEquals(response.status, 200, await response.clone().text());
+        await response.body?.cancel();
+        return (await placementState(fixture, placement.binding.id))
+          ?.safeProblem;
+      };
+      const later = (minutes: number) =>
+        new Date(Date.now() + minutes * 60_000).toISOString();
+
+      await act("sign-outs");
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        later(-2),
+      );
+      assertEquals(await act("checks"), "signed_out_on_request");
+
+      await act("account-choices", {
+        modelProviderAccountId: elsewhere.accountId,
+      });
+      await act("sign-outs");
+      await reportSignInState(
+        fixture,
+        placement.worker,
+        "signed_in",
+        later(-1),
+      );
+      assertEquals(await act("checks"), "signed_out_on_request");
+
+      await act("account-choices", {
+        modelProviderAccountId: placement.accountId,
+      });
+      await createAttempt(
+        fixture,
+        placement.hostId,
+        placement.binding.id,
+        developer,
+      );
+      assertEquals(await act("checks"), "not_signed_in");
+      await reportSignInState(fixture, placement.worker, "signed_in", later(1));
+      assertEquals(await act("checks"), null);
+    })
+  ));

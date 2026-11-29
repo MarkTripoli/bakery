@@ -195,18 +195,17 @@ const PLACEMENT_NOT_SIGNED_IN = "not_signed_in";
 function problemAfterCheck(
   problem: string | null,
   observed: string,
-  reportIsNewer: boolean,
+  signedInSinceRequest: boolean,
 ): string | null {
-  if (problem === PLACEMENT_NOT_SIGNED_IN) return problem;
-  if (observed === "signed_out") {
-    return problem === PLACEMENT_SIGNED_OUT_ON_REQUEST
-      ? problem
-      : PLACEMENT_SIGNED_OUT;
+  if (
+    problem === PLACEMENT_NOT_SIGNED_IN ||
+    problem === PLACEMENT_SIGNED_OUT_ON_REQUEST
+  ) {
+    return observed === "signed_in" && signedInSinceRequest ? null : problem;
   }
-  if (observed !== "signed_in") return problem;
-  return problem === PLACEMENT_SIGNED_OUT_ON_REQUEST && !reportIsNewer
-    ? problem
-    : null;
+  if (observed === "signed_out") return PLACEMENT_SIGNED_OUT;
+  if (observed === "signed_in") return null;
+  return problem;
 }
 
 type LockedPlacement = {
@@ -2351,14 +2350,30 @@ export function createMachineReadinessWorkflows(
       );
       const probe = probes.rows[0];
       const observed = probe?.sign_in_state ?? "unknown";
-      const probeIsNewer = probe !== undefined &&
-        (binding.last_checked_at === null ||
-          new Date(probe.observed_at).getTime() >
-            new Date(binding.last_checked_at).getTime());
+      const requested = await transaction.query<{ requested_at: Date | null }>(
+        `select max(attempt.created_at) as requested_at
+         from bakery.worker_provider_auth_attempts attempt
+         where attempt.worker_provider_binding_id = $2
+           and attempt.created_at > coalesce((
+             select max(audit.created_at) from bakery.audit_events audit
+             where audit.organization_id = $1
+               and audit.resource_id::text = $2::text
+               and audit.operation in (
+                 'workerProviderBindings.signOut',
+                 'workerProviderBindings.chooseAccount'
+               )
+           ), '-infinity'::timestamptz)`,
+        [organizationId, bindingId],
+      );
+      const requestedAt = requested.rows[0]?.requested_at ?? null;
+      const signedInSinceRequest = probe !== undefined &&
+        requestedAt !== null &&
+        new Date(probe.observed_at).getTime() >
+          new Date(requestedAt).getTime();
       const nextProblem = problemAfterCheck(
         binding.safe_problem,
         observed,
-        probeIsNewer,
+        signedInSinceRequest,
       );
       if (observed !== "unknown") {
         await transaction.query(
@@ -2526,7 +2541,7 @@ export function createMachineReadinessWorkflows(
       await transaction.query(
         `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, safe_problem = $4,
-             last_checked_at = clock_timestamp(), updated_at = current_timestamp,
+             last_checked_at = null, updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2`,
         [
