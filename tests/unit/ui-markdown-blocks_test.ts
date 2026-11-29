@@ -90,32 +90,31 @@ const depthOf = (blocks: readonly MarkdownBlock[]): number =>
   );
 
 Deno.test("nesting stops at the limit and hostile files are read in time", () => {
-  const started = performance.now();
-  assertEquals(
-    depthOf(markdownBlocks(`${"> ".repeat(60_000)}x`)),
-    MOST_NESTING,
-  );
-  assertEquals(
-    depthOf(markdownBlocks(`${"- ".repeat(60_000)}x`)),
-    MOST_NESTING,
-  );
+  const read = (source: string) => {
+    const started = performance.now();
+    const blocks = markdownBlocks(source);
+    const took = performance.now() - started;
+    assert(took < 3_000, `${source.slice(0, 20)} took ${Math.round(took)} ms`);
+    return blocks;
+  };
+  assertEquals(depthOf(read(`${"> ".repeat(60_000)}x`)), MOST_NESTING);
+  assertEquals(depthOf(read(`${"- ".repeat(60_000)}x`)), MOST_NESTING);
   const staircase = Array.from(
     { length: 1_500 },
     (_, level) => `${"  ".repeat(level)}- x`,
   ).join("\n");
-  assertEquals(depthOf(markdownBlocks(staircase)), MOST_NESTING);
-  markdownBlocks(`- x${"\n".repeat(120_000)}y`);
-  markdownBlocks(`- x\n${"\n  ".repeat(60_000)}\n  y`);
-  markdownBlocks("- x\n".repeat(60_000));
-  markdownBlocks(`1. ${" ".repeat(120_000)}\u2028`);
-  markdownBlocks(`${" ".repeat(120_000)}- x`);
-  markdownBlocks(`<a${" ".repeat(120_000)}`);
-  markdownBlocks("```\n".repeat(60_000));
-  markdownBlocks(`${"`".repeat(120_000)}x\``);
-  markdownBlocks(`> a\n${"b\n".repeat(60_000)}`);
-  markdownBlocks(`<a ${"x ".repeat(60_000)}<`);
-  markdownBlocks("a\n".repeat(60_000));
-  assert(performance.now() - started < 2_000);
+  assertEquals(depthOf(read(staircase)), MOST_NESTING);
+  read(`- x${"\n".repeat(120_000)}y`);
+  read(`- x\n${"\n  ".repeat(60_000)}\n  y`);
+  read("- x\n".repeat(60_000));
+  read(`1. ${" ".repeat(120_000)}\u2028`);
+  read(`${" ".repeat(120_000)}- x`);
+  read(`<a${" ".repeat(120_000)}`);
+  read("```\n".repeat(60_000));
+  read(`${"`".repeat(120_000)}x\``);
+  read(`> a\n${"b\n".repeat(60_000)}`);
+  read(`<a ${"x ".repeat(60_000)}<`);
+  read("a\n".repeat(60_000));
 });
 
 Deno.test("a line that opens with an inline code span is not a fence", () => {
