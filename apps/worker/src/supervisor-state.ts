@@ -38,6 +38,7 @@ export type SupervisorMaintenance = {
 export type SupervisorAgentDetection = {
   inventoryComponents(): WorkerInventoryComponent[];
   detectWhenDue(): Promise<void> | null;
+  firstDetection(): Promise<void>;
 };
 
 export type SupervisorState = {

@@ -180,6 +180,7 @@ export class AgentDetector {
   readonly #random: () => number;
   #detected: readonly DetectedAgent[] = [];
   #tail: Promise<void> = Promise.resolve();
+  #firstRun: Promise<void> | null = null;
   #runsUnderWay = 0;
   #nextDueAtMs: number | null = null;
   readonly #stopped = new AbortController();
@@ -199,7 +200,12 @@ export class AgentDetector {
       this.#runsUnderWay -= 1;
     });
     this.#tail = run.catch(() => undefined);
+    this.#firstRun ??= this.#tail;
     return run;
+  }
+
+  firstDetection(): Promise<void> {
+    return this.#firstRun ?? Promise.resolve();
   }
 
   detectWhenDue(): Promise<void> | null {

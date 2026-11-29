@@ -717,6 +717,7 @@ Deno.test({
             asked += 1;
             return null;
           },
+          firstDetection: () => Promise.resolve(),
         },
       });
       assertEquals(harness.reports[0]?.components, [
@@ -747,6 +748,7 @@ Deno.test({
         agentDetection: {
           inventoryComponents: () => [current],
           detectWhenDue: () => null,
+          firstDetection: () => Promise.resolve(),
         },
       });
       assertEquals(harness.reports.length, 2);
@@ -754,5 +756,34 @@ Deno.test({
         ?.components as WorkerInventoryComponent[];
       assertEquals(second[0]?.signIn, "signed_out");
       assertEquals(second[0]?.observedAt, "2026-11-28T12:15:00.000Z");
+    }),
+});
+
+Deno.test({
+  name:
+    "the first inventory report waits for the start detection, so a restart never reports the agents missing",
+  ...NO_SANITIZE,
+  fn: () =>
+    withDirectory(async (directory) => {
+      let detected: WorkerInventoryComponent[] = [];
+      const harness = await startHarness(directory, {
+        checks: () => [check("capability:model", "pass")],
+        revision: () => 3,
+        inventory: () => receipt(3),
+        stopWhen: (state) => state.reports.length >= 1,
+        agentDetection: {
+          inventoryComponents: () => detected,
+          detectWhenDue: () => null,
+          firstDetection: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            detected = [
+              detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+            ];
+          },
+        },
+      });
+      assertEquals(harness.reports[0]?.components, [
+        detectedClaude("2026-11-28T12:00:00.000Z", "signed_in"),
+      ]);
     }),
 });

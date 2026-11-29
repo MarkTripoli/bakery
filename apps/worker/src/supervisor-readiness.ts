@@ -149,6 +149,7 @@ export async function refreshReadiness(
   const readinessChecks = state.executor?.readinessChecks;
   if (!readinessChecks || !state.executor) return;
   void state.agentDetection?.detectWhenDue();
+  await state.agentDetection?.firstDetection();
   const readiness = state.readiness;
   if (!heartbeat.replayed) {
     readiness.inventoryRevision = heartbeat.inventoryRevision;
