@@ -116,11 +116,11 @@ export async function redactionSourceDir(
   accountHomeFor: AccountHomeFor | undefined,
   assignment: JobAssignment,
   defaultHome: string,
-): Promise<string> {
+): Promise<string | null> {
   try {
     return (await accountHomeFor?.(assignment)) ?? defaultHome;
   } catch {
-    return defaultHome;
+    return null;
   }
 }
 

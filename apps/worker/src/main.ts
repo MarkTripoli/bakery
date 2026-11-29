@@ -336,6 +336,24 @@ export async function main(
     // test executor keeps exactly the actions it declares. The score judge
     // makes its one model call through the configured Claude Code CLI; any
     // other harness leaves it without a transport, so scores are unscored.
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+      attemptPlacement: (assignment) => {
+        const proof = attemptProofOf(assignment);
+        if (proof === null) {
+          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
+        }
+        return client.attemptAccountPlacement(assignment.attemptId, proof);
+      },
+    });
     const modelKeys = readOncePerAttempt((attemptId, proof) =>
       client.attemptModelKey(attemptId, proof)
     );
@@ -352,6 +370,8 @@ export async function main(
               readModelKey,
               authSourceDir: config.claudeAuthSourceDir ??
                 join(home!, ".claude"),
+              accountHomeFor: (assignment) =>
+                accountFolders.accountHomeFor("claude_code", assignment),
               claudeExecutable: claudeHarness.executable,
               model: claudeHarness.model,
               stateDir: config.stateDir,
@@ -397,24 +417,6 @@ export async function main(
       const served = await client.attemptContext(attemptId, proof);
       return served.value;
     };
-    const probeTargets = agentProbeTargets(codingHarnesses, {
-      home,
-      claudeConfigDir: config.claudeAuthSourceDir,
-      codexHome: config.codexAuthSourceDir,
-      piAgentDir: piAgentSourceDir,
-    });
-    const accountFolders = new AccountFolders({
-      stateDir: config.stateDir,
-      agents: probeTargets,
-      placements: (signal) => client.providerPlacements(signal),
-      attemptPlacement: (assignment) => {
-        const proof = attemptProofOf(assignment);
-        if (proof === null) {
-          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
-        }
-        return client.attemptAccountPlacement(assignment.attemptId, proof);
-      },
-    });
     const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
@@ -508,6 +510,8 @@ export async function main(
         stateDir: config.stateDir,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+          accountHomeFor: (assignment) =>
+            accountFolders.accountHomeFor("claude_code", assignment),
           claudeExecutable: claudeHarness.executable,
           model: claudeHarness.model,
           effort: claudeHarness.effort,

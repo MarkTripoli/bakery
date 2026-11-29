@@ -2367,16 +2367,13 @@ export function createPiHarnessExecutor(
         PI_MODEL_KEY_VARIABLES,
       );
       if (metered !== null) return metered.secrets;
-      return await harnessCredentialSecrets(
-        join(
-          await redactionSourceDir(
-            options.accountHomeFor,
-            assignment,
-            options.piAgentSourceDir,
-          ),
-          PI_AUTH_FILE,
-        ),
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.piAgentSourceDir,
       );
+      if (source === null) return [];
+      return await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
     },
     control: (assignment, action, messageId, body) => {
       if (!isHarnessEditAction(assignment.action) || !activeControl) {

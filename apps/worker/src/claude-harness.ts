@@ -2156,15 +2156,14 @@ export function createClaudeHarnessExecutor(
       ) {
         return await inner?.credentialRedactionSecrets?.(assignment) ?? [];
       }
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.authSourceDir,
+      );
+      if (source === null) return [];
       return await harnessCredentialSecrets(
-        join(
-          await redactionSourceDir(
-            options.accountHomeFor,
-            assignment,
-            options.authSourceDir,
-          ),
-          CLAUDE_AUTH_ALLOWLIST[0],
-        ),
+        join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );
     },
     async readinessChecks() {

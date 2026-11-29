@@ -842,16 +842,13 @@ export function createCodexHarnessExecutor(
         CODEX_MODEL_KEY_VARIABLES,
       );
       if (metered !== null) return metered.secrets;
-      return await harnessCredentialSecrets(
-        join(
-          await redactionSourceDir(
-            options.accountHomeFor,
-            assignment,
-            options.authSourceDir,
-          ),
-          CODEX_AUTH_FILE,
-        ),
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.authSourceDir,
       );
+      if (source === null) return [];
+      return await harnessCredentialSecrets(join(source, CODEX_AUTH_FILE));
     },
     readinessChecks: guard
       ? async () =>

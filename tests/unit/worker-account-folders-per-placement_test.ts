@@ -2,6 +2,7 @@ import {
   assert,
   assertEquals,
   assertFalse,
+  assertNotEquals,
   assertRejects,
   assertThrows,
 } from "@std/assert";
@@ -18,6 +19,9 @@ import {
   type AgentProgramRunner,
 } from "../../apps/worker/src/agent-detection.ts";
 import { accountSourceDir } from "../../apps/worker/src/model-key.ts";
+import { createReviewerExecutor } from "../../apps/worker/src/reviewer.ts";
+import { createClaudeJudgeTransport } from "../../apps/worker/src/bounded-judge.ts";
+import type { WorkerExecutor } from "../../apps/worker/src/executor.ts";
 import type { JobAssignment } from "../../apps/worker/src/types.ts";
 
 const CLAUDE_A = "0b1c2d3e-0000-4000-8000-00000000000a";
@@ -361,7 +365,7 @@ Deno.test("the harness reads auth from the placement folder; only a machine with
   });
 });
 
-Deno.test("an agent's default home is never read, written or logged out, even when it is signed in", async () => {
+Deno.test("an agent's default home is never read, written or logged out by a job, the reviewer or the judge, even when it is signed in", async () => {
   await withStateDir(async (stateDir) => {
     const home = join(stateDir, "default-codex-home");
     await mkdir(home);
@@ -394,5 +398,71 @@ Deno.test("an agent's default home is never read, written or logged out, even wh
     }
     assert(await isDir(home));
     assertEquals((await stat(join(home, "auth.json"))).mtimeMs, before);
+
+    const claudeHome = join(stateDir, "default-claude-home");
+    await mkdir(claudeHome);
+    const homeSecret = "default-home-secret-0123456789abcdef";
+    await writeFile(
+      join(claudeHome, ".credentials.json"),
+      JSON.stringify({ token: homeSecret }),
+    );
+    let chosen: string | null = CLAUDE_A;
+    const claudeFolders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code")],
+      run: recorder().run,
+      attemptPlacement: () => Promise.resolve(chosen),
+    });
+    await claudeFolders.apply([placement(CLAUDE_A, "claude_code")]);
+    const folderSecret = "placement-folder-secret-0123456789abcdef";
+    await writeFile(
+      join(stateDir, "accounts", "claude_code", CLAUDE_A, ".credentials.json"),
+      JSON.stringify({ token: folderSecret }),
+    );
+    const accountHomeFor = (assignment: JobAssignment) =>
+      claudeFolders.accountHomeFor("claude_code", assignment);
+    const reviewer = createReviewerExecutor(
+      {
+        inner: {
+          supportedActions: [],
+          execute: () => Promise.reject(new Error("not delegated")),
+        } as unknown as WorkerExecutor,
+        repository: "/nonexistent-repository",
+        stateDir: "/nonexistent-state",
+        claude: { authSourceDir: claudeHome, accountHomeFor },
+      } as Parameters<typeof createReviewerExecutor>[0],
+    );
+    const review = {
+      ...ASSIGNMENT,
+      action: "review.independent",
+    } as JobAssignment;
+    assertEquals(await reviewer.credentialRedactionSecrets?.(review), [
+      folderSecret,
+    ]);
+    const judge = createClaudeJudgeTransport({
+      authSourceDir: claudeHome,
+      accountHomeFor,
+      claudeExecutable: join(stateDir, "no-claude-here"),
+    });
+    const judgeCall = {
+      assignment: ASSIGNMENT,
+      prompt: "score",
+      answerSchema: {},
+      maxOutputTokens: 16,
+      timeLimitMs: 1_000,
+      signal: new AbortController().signal,
+    };
+    const credentialsUnavailable = {
+      kind: "unavailable",
+      reason: "Claude Code credentials are unavailable to the worker",
+    } as const;
+    assertNotEquals(
+      await judge(judgeCall).catch(() => "spawned"),
+      credentialsUnavailable,
+    );
+
+    chosen = null;
+    assertEquals(await reviewer.credentialRedactionSecrets?.(review), []);
+    assertEquals(await judge(judgeCall), credentialsUnavailable);
   });
 });
