@@ -222,7 +222,7 @@ function isRunnableFile(path: string): boolean {
   }
 }
 
-function installedPath(
+export function installedPath(
   searchPath: string | undefined,
   program: string,
 ): string | undefined {
