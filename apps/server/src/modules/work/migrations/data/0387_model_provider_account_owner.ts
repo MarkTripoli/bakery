@@ -82,7 +82,7 @@ async function ownBatch(
 }
 
 export const modelProviderAccountOwnerBackfill: DataMigration = {
-  version: "0385_model_provider_account_owner",
+  version: "0387_model_provider_account_owner",
   source: new URL(import.meta.url),
   async run(connection, options): Promise<boolean> {
     for (let batch = 0; batch < options.maxBatches; batch += 1) {

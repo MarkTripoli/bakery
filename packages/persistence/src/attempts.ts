@@ -1,4 +1,5 @@
 import { StandardError } from "@bakery/contracts/http";
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
@@ -919,6 +920,23 @@ export async function requeueRetryableAttemptFailure(
   return true;
 }
 
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
+function claimedCapabilities(
+  storedValue: unknown,
+  claimValue: unknown,
+): readonly string[] {
+  const stored = stringList(storedValue);
+  const claimed = stringList(claimValue);
+  if (claimed.length === 0) return stored;
+  const allowed = hostAllowedCapabilities(stored, claimed);
+  return claimed.filter((capability) => allowed.includes(capability));
+}
+
 export async function rebindLiveClaimAttempt(
   transaction: PgTransactionClient,
   identity: WorkerIdentity,
@@ -927,21 +945,25 @@ export async function rebindLiveClaimAttempt(
 ): Promise<boolean> {
   if (attemptId) {
     const attempt = await transaction.query<
-      { job_id: string; run_step_id: string | null; action: string }
+      {
+        job_id: string;
+        run_step_id: string | null;
+        action: string;
+        claim_capabilities: unknown;
+      }
     >(
-      `select job.id as job_id, job.run_step_id, job.action
+      `select job.id as job_id, job.run_step_id, job.action,
+              attempt.claim_capabilities
          from bakery.job_attempts attempt
          join bakery.jobs job on job.organization_id = attempt.organization_id and job.id = attempt.job_id
         where attempt.organization_id = $1 and attempt.id = $2 and attempt.worker_host_id = $3`,
       [identity.host.organizationId, attemptId, identity.host.id],
     );
     const row = attempt.rows[0];
+    const capabilities = row === undefined
+      ? []
+      : claimedCapabilities(identity.host.capabilities, row.claim_capabilities);
     if (row?.action === COORDINATOR_TURN_ACTION && row.run_step_id === null) {
-      // Standalone job: no run admission. The host must still advertise the
-      // model capability the claim required.
-      const capabilities = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities
-        : [];
       if (!capabilities.includes("model")) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
@@ -951,15 +973,10 @@ export async function rebindLiveClaimAttempt(
         identity.host.organizationId,
         row.job_id,
       );
-      const capabilities = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities
-        : [];
       if (
         !hostMeetsJobRequirements(requirements, {
           os: identity.host.os,
-          capabilities: capabilities.filter((value): value is string =>
-            typeof value === "string"
-          ),
+          capabilities,
         })
       ) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });

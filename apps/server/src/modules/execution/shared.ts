@@ -14,7 +14,6 @@ import {
   organizationId,
 } from "@bakery/contracts/contracts";
 import { parseIdempotencyKey, StandardError } from "@bakery/contracts/http";
-import { isHarnessCapability } from "@bakery/contracts/workflow-action-registry";
 import type { AuthVariables } from "../auth/middleware.ts";
 import {
   resolveOrganizationActor,
@@ -509,9 +508,7 @@ function isSubset(
   allowed: readonly string[],
 ): boolean {
   const allowedSet = new Set(allowed);
-  return requested.every((capability) =>
-    allowedSet.has(capability) || isHarnessCapability(capability)
-  );
+  return requested.every((capability) => allowedSet.has(capability));
 }
 
 function iso(value: Date | string): string {

@@ -24,7 +24,7 @@ import {
 const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject(), {
   requireAdmin: true,
 });
-const OWNER_SCHEMA_MIGRATION = "0385_model_provider_account_owner";
+const OWNER_SCHEMA_MIGRATION = "0387_model_provider_account_owner";
 
 async function withLegacyDatabase(
   work: (owner: Database, migrateRest: () => Promise<void>) => Promise<void>,
