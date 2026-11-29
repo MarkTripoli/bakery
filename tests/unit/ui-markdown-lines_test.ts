@@ -26,6 +26,9 @@ Deno.test("long hostile lines are read in time", () => {
   "[".repeat(120_000).split(INLINE_TOKEN);
   "[a](".repeat(40_000).split(INLINE_TOKEN);
   "*".repeat(120_001).split(INLINE_TOKEN);
+  " **a/".repeat(20_000).split(INLINE_TOKEN);
+  " *a".concat("/".repeat(120_000)).split(INLINE_TOKEN);
+  " **".concat("a".repeat(120_000)).split(INLINE_TOKEN);
   "`".concat("a".repeat(120_000)).split(INLINE_TOKEN);
   "[a](".concat("]".repeat(120_000)).split(INLINE_TOKEN);
   "![".repeat(60_000).split(INLINE_TOKEN);
@@ -89,6 +92,34 @@ Deno.test("asterisks in file patterns stay as written", () => {
     "```npm test```",
     " now",
   ]);
+});
+
+Deno.test("emphasis may end in a slash or sit inside a word", () => {
+  for (
+    const marked of [
+      "**scripts/**",
+      "**references/**",
+      "**.github/**",
+      "**the scripts/**",
+      "*docs/*",
+    ]
+  ) {
+    assertEquals(`in ${marked} here`.split(INLINE_TOKEN), [
+      "in ",
+      marked,
+      " here",
+    ], marked);
+  }
+  assertEquals("two *file*s".split(INLINE_TOKEN), ["two ", "*file*", "s"]);
+  for (
+    const literal of [
+      "**/node_modules/**",
+      "*.ts under src/*",
+      "**.ts under src/**",
+    ]
+  ) {
+    assertEquals(literal.split(INLINE_TOKEN), [literal], literal);
+  }
 });
 
 Deno.test("a linked image is one token with the alt and both addresses", () => {
