@@ -1,0 +1,81 @@
+.ui-problem-list,
+.ui-problem-list__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: var(--space-0);
+}
+.ui-problem-list__status {
+  align-items: center;
+  border-block-end: var(--border-default) solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block-end: var(--space-2);
+}
+.ui-problem-list__line {
+  color: var(--color-fg);
+  flex: 1 1 calc(var(--space-16) * 3);
+  font: var(--type-control);
+  margin: var(--space-0);
+  min-inline-size: var(--space-0);
+  overflow-wrap: anywhere;
+}
+.ui-problem-list__title {
+  color: var(--color-fg-muted);
+  font: var(--type-caption);
+  font-weight: var(--weight-semibold);
+  margin: var(--space-0);
+}
+.ui-problem-list__rows {
+  list-style: none;
+  margin: var(--space-0);
+  padding: var(--space-0);
+}
+.ui-problem-list__row {
+  align-items: flex-start;
+  border-block-end: var(--border-default) solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+.ui-problem-list [data-tone="danger"] > .ui-icon {
+  color: var(--color-destructive);
+}
+.ui-problem-list [data-tone="warning"] > .ui-icon {
+  color: var(--color-status-warning);
+}
+.ui-problem-list [data-tone="success"] > .ui-icon {
+  color: var(--color-status-success);
+}
+.ui-problem-list__words {
+  align-items: flex-start;
+  background: transparent;
+  border: var(--border-none);
+  color: var(--color-fg);
+  display: flex;
+  flex: 1 1 calc(var(--space-16) * 4);
+  flex-direction: column;
+  font: var(--type-body);
+  min-block-size: var(--target-coarse);
+  min-inline-size: var(--space-0);
+  overflow-wrap: anywhere;
+  padding: var(--space-0);
+  text-align: start;
+}
+button.ui-problem-list__words {
+  cursor: pointer;
+}
+button.ui-problem-list__words:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+.ui-problem-list__where {
+  color: var(--color-fg-muted);
+  font: var(--type-caption);
+}
+button.ui-problem-list__words > .ui-problem-list__where {
+  color: var(--color-focus);
+  text-decoration: underline;
+}

@@ -1,5 +1,5 @@
 {
-  "revision": "58e04f304e5f91b289862019aa44a3323f74041a363a036dc01c3ea6493e3bf2",
+  "revision": "9f9420be82f9dc1d2503598958342468e48d123ecf0efe6f40be0baa21275d87",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -20849,6 +20849,140 @@
         ]
       },
       "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no segmented or stacked bar."
+    },
+    {
+      "id": "ui.problemList",
+      "name": "ProblemList",
+      "description": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/ProblemList",
+      "usage": {
+        "whenToUse": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+        "whenNotToUse": "Do not use it for one condition about nearby content (use InlineNotice) or for form field errors (use Field).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [
+          "Enter on a row jumps to the problem",
+          "Enter on the toggle shows or hides the list"
+        ],
+        "targetSize": "Rows and buttons are at least the coarse target height",
+        "notes": "The status line is a polite live region and can take focus. Rows that jump are buttons named by where and what."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-destructive",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-status-success",
+        "--color-status-warning",
+        "--focus-offset",
+        "--focus-width",
+        "--space-0",
+        "--space-16",
+        "--space-2",
+        "--space-3",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-control",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "open",
+        "closed"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an open list with errors, a fix and warnings, and a closed ready line.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "open",
+            "closed"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1146 UX design comment, component ProblemList; no Paper frame names it."
     },
     {
       "id": "ui.markdownPreview",
