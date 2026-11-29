@@ -8030,5 +8030,9 @@
   "tasks.conversation.brief.changed": "⟦Šôɱëôñë çĥàñĝëð ŧĥïš ŧàšķ ŵĥïļë ÿôû ŵëŕë ëðïŧïñĝ. Ÿôûŕ ŧëẋŧ ïš šŧïļļ ĥëŕë. Šàṽë ŧô ŕëþļàçë ŧĥëïŕ ṽëŕšïôñ, ôŕ Çàñçëļ ŧô šëë ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "tasks.conversation.brief.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ šàṽë ÿôûŕ çĥàñĝëš. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.queue.filter.repository": "⟦Ŕëþôšïŧôŕÿ ŧ⟧",
-  "tasks.queue.filter.allRepositories": "⟦Àļļ ŕëþôšïŧôŕïëš ŧëš⟧"
+  "tasks.queue.filter.allRepositories": "⟦Àļļ ŕëþôšïŧôŕïëš ŧëš⟧",
+  "library.import.checkFirst": "⟦Ÿôû çàñ ïɱþôŕŧ ŧĥïš. Çĥëçķ ŧĥëšë ƒïŕšŧ. ŧëšŧ çôþÿ ŧ⟧",
+  "library.import.checkFirstSteps": "⟦Ÿôû çàñ ïɱþôŕŧ ŧĥïš: {count, plural, one {# step} other {# steps}}. Çĥëçķ ŧĥëšë ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.import.warningStep": "⟦Šŧëþ {number}: {sentence} ŧëšŧ ç⟧",
+  "library.agent.unnamed": "⟦Ûññàɱëð àĝëñŧ ŧë⟧"
 }

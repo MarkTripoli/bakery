@@ -68,6 +68,21 @@ for (
     const more = (page: Page) =>
       page.getByRole("button", { name: "More actions for Code writer" });
 
+    test("an agent with a blank name is titled Unnamed agent, muted, and can be renamed", async ({ page }) => {
+      await open(page, { ...WORLD, agents: [{ ...AGENT, name: "" }] });
+      const title = page.getByRole("heading", {
+        name: "Unnamed agent",
+        level: 1,
+      });
+      await expect(title).toBeVisible();
+      await expect(title).toHaveAttribute("data-tone", "muted");
+      await shot(page, "agent-unnamed");
+      await page.getByRole("button", { name: "More actions for Unnamed agent" })
+        .click();
+      await expect(page.getByRole("button", { name: "Rename", exact: true }))
+        .toBeVisible();
+    });
+
     test("opens from the Agents list and shows the version in use and every version", async ({ page }) => {
       await libraryFixture(page, WORLD);
       await page.goto("/library?tab=agents");

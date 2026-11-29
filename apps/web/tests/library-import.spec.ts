@@ -216,17 +216,36 @@ for (
       await checked(state(page)).toContainText("Looks good: 2 steps.");
     });
 
-    test("a warning is shown and does not block the import", async ({ page }) => {
+    test("a warning asks to be checked in the editor's words and does not block the import", async ({ page }) => {
       await open(page, { ...WORLD, validation: "warnings" });
       await paste(page, GOOD);
-      await checked(state(page)).toContainText("Looks good: 2 steps.");
       await checked(state(page)).toContainText(
-        "Step 1, uses: The step's action cannot run yet.",
+        "You can import this: 2 steps. Check these first.",
       );
+      await checked(state(page)).toContainText(
+        "Step 1: This kind of step cannot run yet. Delete it or put another step in its place.",
+      );
+      await expect(state(page)).not.toContainText(
+        "The step's action cannot run yet.",
+      );
+      await expect(state(page)).not.toContainText("Looks good");
+      await expect(state(page).locator('[data-ui-component="inlineNotice"]'))
+        .toHaveAttribute("data-variant", "warning");
+      await shot(page, "import-warning", [], { windowOnly: true });
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
       )
         .toBeEnabled();
+    });
+
+    test("a step that takes the repository's agent is not a warning", async ({ page }) => {
+      await open(page, { ...WORLD, validation: "unbound" });
+      await paste(page, GOOD);
+      await checked(state(page)).toContainText("Looks good: 2 steps.");
+      await expect(state(page)).not.toContainText("agent");
+      await expect(state(page).getByRole("listitem")).toHaveCount(0);
+      await expect(state(page).locator('[data-ui-component="inlineNotice"]'))
+        .toHaveAttribute("data-variant", "success");
     });
 
     test("when the checker cannot answer, the dialog says so and imports nothing", async ({ page }) => {

@@ -171,6 +171,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
   const loading = loadFailure === undefined &&
     (agent.isPending || versions.isPending);
   const current = agent.data;
+  const shownAs = (agentName: string) =>
+    agentName.trim() === ""
+      ? translate("library.agent.unnamed" as never)
+      : agentName;
   const all = newestFirst(versions.data?.items ?? []);
   const versionsTruncated = versions.data?.truncated === true;
   const activeId = current?.activeVersionId ?? null;
@@ -311,8 +315,9 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             label: translate("library.title" as never),
           },
           {
-            label: current?.name ??
-              translate("library.agent.breadcrumb" as never),
+            label: current === undefined
+              ? translate("library.agent.breadcrumb" as never)
+              : shownAs(current.name),
           },
         ]}
       />
@@ -437,7 +442,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
         <UI.Popover
           label={translate("library.workflow.moreNamed" as never, {
-            name: current.name,
+            name: shownAs(current.name),
           })}
           variant="interactive"
           open={menuOpen}
@@ -448,7 +453,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               {translate("library.workflow.more" as never)}
               <UI.VisuallyHidden>
                 {translate("library.workflow.moreAbout" as never, {
-                  name: current.name,
+                  name: shownAs(current.name),
                 })}
               </UI.VisuallyHidden>
             </>
@@ -456,7 +461,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         >
           <UI.Menu
             aria-label={translate("library.workflow.moreNamed" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             items={menuItems}
             onSelect={(id: string) => {
@@ -493,7 +498,8 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         <UI.PageHeader
           variant="list"
           flush
-          title={current.name}
+          title={shownAs(current.name)}
+          titleTone={current.name.trim() === "" ? "muted" : undefined}
           subtitle={
             <UI.Stack gap="compact">
               <UI.Text variant="muted">
@@ -695,7 +701,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             onOpenChange={(next) => !next && !pending && close()}
             state={update.isPending ? "confirming" : "open"}
             title={translate("library.workflow.turnOff.title" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             cancelAction={
               <UI.Button variant="secondary" onClick={close}>
@@ -803,7 +809,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             open
             onOpenChange={(next) => !next && close()}
             title={translate("library.workflow.versions.allTitle" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             variant="side"
           >

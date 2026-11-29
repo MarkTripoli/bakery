@@ -8030,5 +8030,9 @@
   "tasks.conversation.brief.changed": "⟪Someone changed this task while you were editing. Your text is still here. Save to replace their version, or Cancel to see it.⟫",
   "tasks.conversation.brief.failed": "⟪Bakery could not save your changes. Try again.⟫",
   "tasks.queue.filter.repository": "⟪Repository⟫",
-  "tasks.queue.filter.allRepositories": "⟪All repositories⟫"
+  "tasks.queue.filter.allRepositories": "⟪All repositories⟫",
+  "library.import.checkFirst": "⟪You can import this. Check these first.⟫",
+  "library.import.checkFirstSteps": "⟪You can import this: {count, plural, one {# step} other {# steps}}. Check these first.⟫",
+  "library.import.warningStep": "⟪Step {number}: {sentence}⟫",
+  "library.agent.unnamed": "⟪Unnamed agent⟫"
 }

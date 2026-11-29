@@ -307,7 +307,15 @@ export function LibraryPage() {
     badgeRow(row, true)
   );
   const agentRows = byName(agents.data?.items ?? []).map((row) =>
-    badgeRow(row, true)
+    row.name.trim() === ""
+      ? {
+        ...badgeRow(
+          { ...row, name: translate("library.agent.unnamed" as never) },
+          true,
+        ),
+        muted: true,
+      }
+      : badgeRow(row, true)
   );
   const memoryEntries = orderMemories(memories.data?.items ?? []);
   const memoryRows = memoryEntries.map(memoryRow);
