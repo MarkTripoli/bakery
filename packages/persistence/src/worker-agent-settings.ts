@@ -1,3 +1,4 @@
+import { isAcpAgentKey } from "@bakery/contracts/coding-agents";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "./postgres.ts";
 import { appendAudit } from "./event-audit.ts";
@@ -29,7 +30,8 @@ function inListOrder(settings: readonly AgentSetting[]): AgentSetting[] {
 }
 
 function canBeDefault(setting: AgentSetting): boolean {
-  return setting.enabled && setting.detected;
+  return setting.enabled && setting.detected &&
+    !isAcpAgentKey(setting.agentKey);
 }
 
 function nextDefaultAfter(

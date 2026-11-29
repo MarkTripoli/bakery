@@ -276,3 +276,38 @@ Deno.test("an agent row reads one status from its detection", () => {
   assertEquals(agentVersionIsNewer("0.44.10", "0.44.9"), true);
   assertEquals(agentVersionIsNewer("unknown", "0.44.9"), false);
 });
+
+Deno.test("an ACP agent cannot be made the default", () => {
+  assertThrows(
+    () =>
+      applyAgentSettingChange(
+        [
+          setting("claude_code", 1, { isDefault: true }),
+          setting("acp:gemini", 2),
+        ],
+        "acp:gemini",
+        { isDefault: true },
+      ),
+    StandardError,
+  );
+});
+
+Deno.test("turning off the only built-in agent leaves no default even with an ACP agent on", () => {
+  const after = applyAgentSettingChange(
+    [
+      setting("claude_code", 1, { isDefault: true }),
+      setting("acp:gemini", 2),
+    ],
+    "claude_code",
+    { enabled: false },
+  );
+  assertEquals(after.map((each) => each.isDefault), [false, false]);
+});
+
+Deno.test("an ACP agent detected first does not become the default", () => {
+  const after = reconcileDetectedAgentSettings([], ["acp:gemini", "codex"]);
+  assertEquals(
+    after.map((each) => [each.agentKey, each.isDefault]),
+    [["acp:gemini", false], ["codex", true]],
+  );
+});
