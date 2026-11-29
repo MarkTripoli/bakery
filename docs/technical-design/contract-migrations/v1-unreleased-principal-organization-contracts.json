@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:f7016e448d9943f9bb56617befe9fc723c7270005779c4b74fffb7ac707ba164",
-  "reason": "Rebound onto main abe55cba: the agent key becomes open, a built-in name or acp:<slug>, so AgentVersionCreate config.harness changes from an enum to a pattern-checked union (#1136 slice c).",
+  "targetCompatibilityDigest": "sha256:ff37898da6b565f7b9d7c76450e0ac3d01ba17491225142d850d032247de1d40",
+  "reason": "Rebound onto main abe55cba: the agent key becomes open, a built-in name or acp:<slug>, so AgentVersionCreate config.harness changes from an enum to a pattern-checked union that refuses acp: keys until ACP agents can run jobs (#1136 slice c).",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

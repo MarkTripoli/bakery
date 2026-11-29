@@ -60455,7 +60455,7 @@
                       "description": "An Agent Client Protocol agent, written acp:<slug> with a slug of 1 to 64 lowercase letters, digits or dashes."
                     }
                   ],
-                  "description": "Execution harness selected for this agent version: a built-in agent or acp:<slug>."
+                  "description": "Execution harness selected for this agent version: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs."
                 },
                 "billing": {
                   "description": "Optional model billing policy for this agent version.",
@@ -306382,7 +306382,7 @@
                   "description": "An Agent Client Protocol agent, written acp:<slug> with a slug of 1 to 64 lowercase letters, digits or dashes."
                 }
               ],
-              "description": "Execution harness selected for this agent version: a built-in agent or acp:<slug>."
+              "description": "Execution harness selected for this agent version: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs."
             },
             "billing": {
               "description": "Optional model billing policy for this agent version.",

@@ -50,6 +50,16 @@ export const AgentKeySchema = z.union([
   "Open agent identifier: a built-in agent name or acp:<slug> for an Agent Client Protocol agent. A value no machine offers still parses; scheduling finds no machine for it.",
 );
 
+export const RUNNABLE_AGENT_KEY_MESSAGE =
+  "An ACP agent can't run jobs yet; choose pi, claude_code, codex or mastra.";
+
+export const RunnableAgentKeySchema = AgentKeySchema.refine(
+  (value) => !isAcpAgentKey(value),
+  RUNNABLE_AGENT_KEY_MESSAGE,
+).describe(
+  "Agent a job runs under: a built-in agent name. acp:<slug> keys are part of the open identifier but are refused here until an ACP executor exists.",
+);
+
 export const CODING_AGENT_COMPONENT_KEYS: Readonly<
   Record<CodingAgentKey, string>
 > = Object.freeze({

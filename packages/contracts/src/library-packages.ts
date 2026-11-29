@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ArtifactKindDefinitionSchema } from "./artifact-kinds.ts";
-import { AgentKeySchema } from "./coding-agents.ts";
+import { RunnableAgentKeySchema } from "./coding-agents.ts";
 import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 
 /**
@@ -124,8 +124,8 @@ export const AgentPackageDataSchema = z.object({
   ),
   name: z.string().min(1).max(120).describe("Display name of the agent."),
   description: z.string().max(1000).describe("What the agent is for."),
-  harness: AgentKeySchema.describe(
-    "The harness the agent runs under: a built-in agent or acp:<slug>.",
+  harness: RunnableAgentKeySchema.describe(
+    "The harness the agent runs under: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs.",
   ),
   allowedCapabilities: z.array(
     z.string().min(1).max(100).describe("One capability name."),

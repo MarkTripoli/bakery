@@ -21,8 +21,10 @@ import {
   type AgentProgramRunner,
 } from "../../apps/worker/src/agent-detection.ts";
 import {
+  ACP_CLIENT_VERSION,
   type AcpHandshake,
   acpInitializeAccepted,
+  acpInitializeRequest,
   runAcpHandshake,
 } from "../../apps/worker/src/acp-handshake.ts";
 
@@ -62,8 +64,8 @@ Deno.test("an agent key is a built-in name or acp: and a lowercase slug of at mo
   }
 });
 
-Deno.test("stored agent configs and packages with a built-in harness still parse, and an acp: harness now parses", () => {
-  for (const harness of ["pi", "claude_code", "codex", "mastra", "acp:goose"]) {
+Deno.test("agent configs and packages keep built-in harnesses and refuse acp: keys until ACP agents can run jobs", () => {
+  for (const harness of ["pi", "claude_code", "codex", "mastra"]) {
     assertEquals(
       AgentVersionCreateConfigSchema.parse({ harness }).harness,
       harness,
@@ -78,9 +80,23 @@ Deno.test("stored agent configs and packages with a built-in harness still parse
       harness,
     );
   }
-  assertFalse(
-    AgentVersionCreateConfigSchema.safeParse({ harness: "acp:Bad" }).success,
-  );
+  for (const harness of ["acp:gemini", "acp:nothing-here", "acp:Bad"]) {
+    const config = AgentVersionCreateConfigSchema.safeParse({ harness });
+    const packaged = AgentPackageDataSchema.safeParse({
+      slug: "helper",
+      name: "Helper",
+      description: "",
+      harness,
+    });
+    assertFalse(config.success, harness);
+    assertFalse(packaged.success, harness);
+    if (harness !== "acp:Bad") {
+      assert(
+        JSON.stringify(config.error.issues).includes("can't run jobs yet"),
+        harness,
+      );
+    }
+  }
 });
 
 Deno.test("each known ACP agent has a fixed argv, a version probe and a supported range", () => {
@@ -353,6 +369,18 @@ Deno.test("only an initialize response with protocol version 1 counts as a hands
   assertEquals(acpInitializeAccepted("starting up"), null);
 });
 
+Deno.test("the initialize request carries every field ACP requires, clientInfo.version included", () => {
+  const request = JSON.parse(acpInitializeRequest());
+  assertEquals(request.jsonrpc, "2.0");
+  assertEquals(request.method, "initialize");
+  assertEquals(request.params.protocolVersion, 1);
+  assertEquals(typeof request.params.clientCapabilities, "object");
+  assertEquals(typeof request.params.clientInfo.name, "string");
+  assertEquals(typeof request.params.clientInfo.version, "string");
+  assert(request.params.clientInfo.version.length > 0);
+  assertEquals(request.params.clientInfo.version, ACP_CLIENT_VERSION);
+});
+
 async function fakeAgent(dir: string, name: string, body: string) {
   const path = join(dir, name);
   await Deno.writeTextFile(path, `#!/bin/sh\n${body}\n`);
@@ -391,9 +419,34 @@ Deno.test("the real handshake speaks initialize over stdio to a fake agent proce
         'printf \'{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"no"}}\\n\'',
       ].join("\n"),
     );
-    const exits = await fakeAgent(dir, "exits", "exit 0");
-    const silent = await fakeAgent(dir, "silent", "sleep 30");
     const signal = new AbortController().signal;
+    const strict = await fakeAgent(
+      dir,
+      "strict",
+      [
+        "read -r request",
+        'case "$request" in *\'"clientInfo":{\'*\'"version":"\'*) ;; *) printf \'{"jsonrpc":"2.0","id":1,"error":{"code":-32603,"message":"clientInfo.version expected string"}}\\n\'; exit 0 ;; esac',
+        'printf \'{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}\\n\'',
+      ].join("\n"),
+    );
+    const chatty = await fakeAgent(
+      dir,
+      "chatty",
+      [
+        "set -e",
+        "trap '' PIPE",
+        "echo starting >&2 || exit 9",
+        "sleep 0.2",
+        "read -r request",
+        "echo got request >&2 || exit 9",
+        "sleep 0.2",
+        'printf \'{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}\\n\'',
+      ].join("\n"),
+    );
+    const exits = await fakeAgent(dir, "exits", "exit 0");
+    assert(await runAcpHandshake(fakeTarget(strict, dir), [], signal));
+    assert(await runAcpHandshake(fakeTarget(chatty, dir), [], signal));
+    const silent = await fakeAgent(dir, "silent", "sleep 30");
     assert(await runAcpHandshake(fakeTarget(answers, dir), [], signal));
     assertFalse(await runAcpHandshake(fakeTarget(refuses, dir), [], signal));
     assertFalse(await runAcpHandshake(fakeTarget(exits, dir), [], signal));

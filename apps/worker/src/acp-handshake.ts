@@ -1,9 +1,11 @@
 import { spawnHarnessProcess } from "./harness-common.ts";
 import { killHarnessProcessGroup } from "./process-group.ts";
 import type { AgentProbeTarget } from "./agent-detection.ts";
+import workerPackage from "../package.json" with { type: "json" };
 
 export const ACP_PROTOCOL_VERSION = 1;
 export const ACP_HANDSHAKE_TIMEOUT_MS = 5_000;
+export const ACP_CLIENT_VERSION: string = workerPackage.version;
 const ACP_HANDSHAKE_REQUEST_ID = 1;
 const ACP_HANDSHAKE_MAX_BYTES = 65_536;
 
@@ -25,7 +27,11 @@ export function acpInitializeRequest(): string {
           fs: { readTextFile: false, writeTextFile: false },
           terminal: false,
         },
-        clientInfo: { name: "bakery-worker", title: "Bakery worker" },
+        clientInfo: {
+          name: "bakery-worker",
+          title: "Bakery worker",
+          version: ACP_CLIENT_VERSION,
+        },
       },
     })
   }\n`;
@@ -87,7 +93,9 @@ export async function runAcpHandshake(
   } catch {
     return false;
   }
-  void child.stderr.cancel().catch(() => undefined);
+  const stderr = child.stderr.pipeTo(new WritableStream()).catch(() =>
+    undefined
+  );
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), timeoutMs);
   const abort = () => stop.abort();
@@ -103,7 +111,6 @@ export async function runAcpHandshake(
     writer.releaseLock();
     return await Promise.race([
       firstAnswer(child.stdout).catch(() => false),
-      child.status.then(() => false),
       stopped,
     ]);
   } catch {
@@ -114,5 +121,6 @@ export async function runAcpHandshake(
     await killHarnessProcessGroup(child).catch(() => undefined);
     await child.stdin.close().catch(() => undefined);
     await child.status.catch(() => undefined);
+    await stderr;
   }
 }
