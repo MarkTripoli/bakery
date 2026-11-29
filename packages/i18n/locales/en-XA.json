@@ -8037,5 +8037,6 @@
   "machines.agents.versionUnknown": "⟦Ûñķñôŵñ…⟧",
   "machines.agents.empty.title": "⟦Ñô çôðïñĝ àĝëñŧš ƒôûñð ŧëšŧŧ⟧",
   "machines.agents.empty.body": "⟦Ïñšŧàļļ Çļàûðë Çôðë, Çôðëẋ ôŕ Þï ôñ {machine}. Ɓàķëŕÿ ļôôķš ƒôŕ ŧĥëɱ ëṽëŕÿ 15 ɱïñûŧëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "machines.agents.loadFailed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ļôàð ŧĥë çôðïñĝ àĝëñŧš. ŧëšŧ çôþÿ ŧ⟧"
+  "machines.agents.loadFailed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ļôàð ŧĥë çôðïñĝ àĝëñŧš. ŧëšŧ çôþÿ ŧ⟧",
+  "machines.check.fix.capability.modelNoAgent": "⟦Ïñšŧàļļ Çļàûðë Çôðë, Çôðëẋ ôŕ Þï ôñ ŧĥïš ɱàçĥïñë. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

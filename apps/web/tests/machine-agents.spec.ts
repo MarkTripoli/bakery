@@ -766,14 +766,25 @@ test.describe("the Coding agents rows", () => {
         capabilities: ["git", "shell", "web", "model", "claude", "codex"],
         components: [],
         bindings: [],
+        failedChecks: [{
+          checkId: "capability:model",
+          reason: "No coding agent is installed on this machine.",
+        }],
         checks: [{
-          checkId: "disk_threshold",
+          checkId: "capability:model",
           componentKey: null,
-          result: "pass",
-          reason: null,
+          result: "fail",
+          reason: "No coding agent is installed on this machine.",
           observedAt: "2026-01-01T00:00:00.000Z",
         }],
       }),
+    );
+    await expect(page.getByTestId("machine-problem-banner")).toHaveCount(0);
+    await expect(page.getByTestId("machine-checks")).toContainText(
+      "Install Claude Code, Codex or Pi on this machine.",
+    );
+    await expect(page.getByTestId("machine-checks")).not.toContainText(
+      "Sign in again",
     );
     const section = page.getByTestId("machine-agents");
     await expect(section).toContainText("No coding agents found");

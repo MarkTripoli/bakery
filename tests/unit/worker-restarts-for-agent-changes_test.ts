@@ -115,20 +115,35 @@ Deno.test("a worker without an agent workspace never watches for agents", async 
 
 async function reportsFrom(
   refresh: (state: ReturnType<typeof stateWith>) => Promise<void>,
-): Promise<{ reports: WorkerInventoryComponent[][]; detections: number }> {
+  config: Partial<WorkerConfig> = {},
+): Promise<{
+  reports: WorkerInventoryComponent[][];
+  checks: string[];
+  detections: number;
+}> {
   const stateDir = emptyDirectory();
   try {
     const reports: WorkerInventoryComponent[][] = [];
+    const checks: string[] = [];
     let detections = 0;
     const state = stateWith({
       config: {
         stateDir,
         spoolPath: join(stateDir, "spool.json"),
-        capabilities: [],
+        capabilities: ["git", "model"],
+        ...config,
       } as unknown as WorkerConfig,
       client: {
-        reportInventory: (body: { components: WorkerInventoryComponent[] }) => {
+        reportInventory: (body: {
+          components: WorkerInventoryComponent[];
+          checks: { checkId: string; status: string }[];
+        }) => {
           reports.push(body.components);
+          checks.push(
+            ...body.checks.filter((check) =>
+              check.checkId.startsWith("capability:")
+            ).map((check) => `${check.checkId} ${check.status}`),
+          );
           return Promise.resolve({ value: { inventoryRevision: 2 } });
         },
       } as unknown as StateOptions["client"],
@@ -148,7 +163,7 @@ async function reportsFrom(
     } as unknown as NonNullable<typeof state.registration>;
     state.readiness.inventoryRevision = 1;
     await refresh(state);
-    return { reports, detections };
+    return { reports, checks, detections };
   } finally {
     Deno.removeSync(stateDir, { recursive: true });
   }
@@ -171,4 +186,25 @@ Deno.test("Check now looks again and reports before it finishes, even with no ag
   );
   assertEquals(detections, 1);
   assertEquals(reports, [[]]);
+});
+
+const afterHeartbeat = (state: ReturnType<typeof stateWith>) =>
+  refreshReadiness(
+    state,
+    { inventoryRevision: 1, replayed: false },
+    new AbortController().signal,
+  );
+
+const watched = { searchPath: "", programs: ["claude"], found: "" };
+
+Deno.test("a linked worker with no agent says its model work cannot start", async () => {
+  const { checks } = await reportsFrom(afterHeartbeat, {
+    agentInstallation: watched,
+  });
+  assertEquals(checks, ["capability:model fail"]);
+});
+
+Deno.test("a worker that does not look for agents claims nothing about them", async () => {
+  const { checks } = await reportsFrom(afterHeartbeat);
+  assertEquals(checks, []);
 });

@@ -60,6 +60,13 @@ export type ArrivalAgents = FoundAgents | Readonly<{ kind: "attention" }>;
 
 const MODEL_CHECK = /^capability:model(:[a-z_]+)?$/;
 
+export function onlyModelChecks(failedCheckIds: unknown): boolean {
+  return Array.isArray(failedCheckIds) && failedCheckIds.length > 0 &&
+    failedCheckIds.every((id) =>
+      typeof id === "string" && MODEL_CHECK.test(id)
+    );
+}
+
 export function arrivalAgents(
   progress: "ready" | "attention",
   failedCheckIds: readonly unknown[],
@@ -67,10 +74,7 @@ export function arrivalAgents(
 ): ArrivalAgents {
   if (progress === "ready" || rows === null) return foundAgents(rows);
   const onlyAgents = rows.length === 0
-    ? failedCheckIds.length > 0 &&
-      failedCheckIds.every((id) =>
-        typeof id === "string" && MODEL_CHECK.test(id)
-      )
+    ? onlyModelChecks(failedCheckIds)
     : agentOfFailedChecks(failedCheckIds, rows) !== null;
   return onlyAgents ? foundAgents(rows) : { kind: "attention" };
 }

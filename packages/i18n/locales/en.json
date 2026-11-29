@@ -5136,6 +5136,7 @@
   "machines.check.fix.disk_threshold": "The machine is low on disk space. Free some space, then check again.",
   "machines.check.fix.credential_isolation": "The worker's sign-ins are not kept separate from other accounts on this machine. See the reason below and fix it on the machine.",
   "machines.check.fix.capability.model": "The coding agent cannot reach its model with its current sign-in. Sign in again.",
+  "machines.check.fix.capability.modelNoAgent": "Install Claude Code, Codex or Pi on this machine.",
   "machines.check.fix.capability.git": "The coding agent cannot make a working copy of a repository. Check that Git is installed and can reach your Git provider.",
   "machines.check.fix.capability.reviewer": "This machine is set up to review but cannot. See the reason below.",
   "machines.software.title": "Software",

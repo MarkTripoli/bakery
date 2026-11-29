@@ -1,5 +1,9 @@
 import { checkAgentsNow } from "./machine-agent-check.ts";
-import { canTakeWork, lastDetectedAt } from "./machine-agent-status.ts";
+import {
+  canTakeWork,
+  lastDetectedAt,
+  onlyModelChecks,
+} from "./machine-agent-status.ts";
 import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -461,6 +465,10 @@ export function MachineDetailPage(
     problem.focus({ preventScroll: true });
     setFocusBanner(false);
   }, [focusBanner, bannerSaysMode]);
+  const noCodingAgent = componentsRead && agents.length === 0 &&
+    hasReportedInventory(workerData);
+  const emptyAgentsSaysIt = noCodingAgent && reason?.kind === "checkFailed" &&
+    onlyModelChecks(workerData?.failedCheckIds);
   // The agent the coding-agent banner names, if that banner is drawn.
   const agentBannerRow = (!reason && bannerAgent) || signInBanner
     ? (signInBanner ?? bannerAgent!)
@@ -603,7 +611,7 @@ export function MachineDetailPage(
           : workerData
           ? (
             <>
-              {reason && !signInBanner
+              {reason && !signInBanner && !emptyAgentsSaysIt
                 ? (
                   <UI.AlertBanner
                     tone={reason.kind === "checkFailed" ||
@@ -1093,6 +1101,7 @@ export function MachineDetailPage(
                       ? (
                         <MachineChecks
                           blockers={blockers}
+                          noCodingAgent={noCodingAgent}
                           reported={workerData.checks ?? []}
                           reachable={workerData.connectivity === "online"}
                           formatDate={formatDate}

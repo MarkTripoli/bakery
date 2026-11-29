@@ -8037,5 +8037,6 @@
   "machines.agents.versionUnknown": "⟪Unknown⟫",
   "machines.agents.empty.title": "⟪No coding agents found⟫",
   "machines.agents.empty.body": "⟪Install Claude Code, Codex or Pi on {machine}. Bakery looks for them every 15 minutes.⟫",
-  "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫"
+  "machines.agents.loadFailed": "⟪Bakery could not load the coding agents.⟫",
+  "machines.check.fix.capability.modelNoAgent": "⟪Install Claude Code, Codex or Pi on this machine.⟫"
 }

@@ -133,6 +133,24 @@ function logReadiness(event: string, details: Record<string, unknown>): void {
   }));
 }
 
+function withMissingAgentCheck(
+  state: SupervisorState,
+  checks: readonly WorkerInventoryCheck[],
+): readonly WorkerInventoryCheck[] {
+  const { agentInstallation, codingHarnesses } = state.config;
+  if (
+    !agentInstallation || codingHarnesses?.length ||
+    checks.some((check) => check.checkId === "capability:model")
+  ) return checks;
+  return [...checks, {
+    checkId: "capability:model",
+    checkVersion: "agent-presence-1",
+    status: "fail",
+    reason: "No coding agent is installed on this machine.",
+    observedAt: new Date().toISOString(),
+  }];
+}
+
 export async function refreshDetectedAgents(
   state: SupervisorState,
   signal: AbortSignal,
@@ -181,7 +199,10 @@ export async function refreshReadiness(
     ];
     capabilityChecks = configuredCapabilityChecks(
       state,
-      await readinessChecks?.call(state.executor) ?? [],
+      withMissingAgentCheck(
+        state,
+        await readinessChecks?.call(state.executor) ?? [],
+      ),
     );
     // The five machine checks the server requires travel with every report.
     checks = [

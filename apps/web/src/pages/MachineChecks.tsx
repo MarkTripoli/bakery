@@ -32,6 +32,7 @@ export type MachineChecksProps = {
     };
   };
   readonly components: Refetchable & { readonly isSuccess: boolean };
+  readonly noCodingAgent: boolean;
   readonly reported: readonly ReportedCheck[];
   readonly reachable: boolean;
   readonly formatDate: (value: string) => string;
@@ -48,6 +49,7 @@ export type MachineChecksProps = {
 export function MachineChecks(
   {
     blockers,
+    noCodingAgent,
     reported,
     reachable,
     formatDate,
@@ -114,6 +116,7 @@ export function MachineChecks(
               )
               : (
                 <MachineCheckTable
+                  noCodingAgent={noCodingAgent}
                   rows={checkRows(reported, blockers.data?.failedChecks ?? [])}
                   reachable={reachable}
                   formatDate={formatDate}
