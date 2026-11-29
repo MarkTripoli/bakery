@@ -138,3 +138,5 @@ loopTest(
     });
   },
 );
+
+loopFixtureCloseStep("a run's budget ceiling");
