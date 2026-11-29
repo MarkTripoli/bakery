@@ -1441,11 +1441,14 @@ Deno.test("integrationConnections.get returns the pending connection to members 
         "createdAt",
         "createdBy",
         "externalAccountId",
+        "grantedScopeNames",
         "grantedScopes",
+        "health",
         "id",
         "label",
         "lastCheckedAt",
         "provider",
+        "removedBy",
         "secretId",
         "status",
         "updatedAt",
@@ -1454,6 +1457,7 @@ Deno.test("integrationConnections.get returns the pending connection to members 
       assertEquals(connection.id, connectionId);
       assertEquals(connection.provider, "github");
       assertEquals(connection.status, "pending");
+      assertEquals(connection.removedBy, null);
       assertEquals(connection.label, installation.account.login);
       assertEquals(
         connection.externalAccountId,
