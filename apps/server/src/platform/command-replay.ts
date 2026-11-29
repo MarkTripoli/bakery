@@ -55,7 +55,7 @@ type IdempotencyRow = {
   response_headers: unknown;
 };
 
-type ReplayScope = {
+export type ReplayScope = {
   transaction: PgTransactionClient;
   scope: "organization" | "installation";
   organizationId: string | null;
@@ -112,15 +112,26 @@ function decodeEnvelope(row: IdempotencyRow): EncodedSuccessResponse {
   };
 }
 
-/** Short transaction-owned completed receipt probe; uses the normal command semantics. */
 export async function readCompletedCommandReplay(options: {
   context: ActionContext;
   input: unknown;
   metadata: NormalizedCommandMetadata;
 }): Promise<EncodedSuccessResponse | undefined> {
-  const { context, input, metadata } = options;
+  return await readScopedCommandReplay({
+    replay: requireReplayScope(options.context),
+    input: options.input,
+    metadata: options.metadata,
+  });
+}
+
+export async function readScopedCommandReplay(options: {
+  replay: ReplayScope;
+  input: unknown;
+  metadata: NormalizedCommandMetadata;
+}): Promise<EncodedSuccessResponse | undefined> {
+  const { replay, input, metadata } = options;
   const { transaction, scope: replayScope, organizationId, principalId } =
-    requireReplayScope(context);
+    replay;
   const scope = {
     scope: replayScope,
     organizationId,
@@ -161,33 +172,16 @@ export async function readCompletedCommandReplay(options: {
   return undefined;
 }
 
-/**
- * One injected command runner owns the transaction-scoped advisory lock, the
- * fingerprint comparison, and the stored-response lifecycle. It reuses the
- * authority transaction so replay, mutation, audit, event, outbox, and the
- * completed idempotency row commit together.
- */
-export async function runWithCommandReplay(
-  request: Omit<CommandRunnerRequest, "action">,
-): Promise<EncodedSuccessResponse> {
-  const { context, input, metadata, invokeAndEncode } = request;
-  const {
-    transaction,
-    scope: replayScope,
-    organizationId,
-    principalId,
-  } = requireReplayScope(context);
-  const replay = await readCompletedCommandReplay({
-    context,
-    input,
-    metadata,
-  });
-  if (replay) return replay;
+export async function storeScopedCommandReplay(options: {
+  replay: ReplayScope;
+  input: unknown;
+  metadata: NormalizedCommandMetadata;
+  encoded: EncodedSuccessResponse;
+}): Promise<void> {
+  const { replay, input, metadata, encoded } = options;
+  const { transaction, scope: replayScope, organizationId, principalId } =
+    replay;
   const digest = await commandFingerprint({ metadata, input });
-  const handlerContext = Object.assign({}, context, {
-    commandMetadata: metadata,
-  }) as ActionContext;
-  const encoded = await invokeAndEncode(handlerContext);
   const body = new TextDecoder().decode(encoded.body);
   const refreshed = await transaction.query<{ id: string }>(
     `insert into bakery.idempotency_records as record (
@@ -224,6 +218,24 @@ export async function runWithCommandReplay(
   if (refreshed.rows.length !== 1) {
     throw new Error("IDEMPOTENCY_RECORD_REFRESH_FAILED");
   }
+}
+
+export async function runWithCommandReplay(
+  request: Omit<CommandRunnerRequest, "action">,
+): Promise<EncodedSuccessResponse> {
+  const { context, input, metadata, invokeAndEncode } = request;
+  const replay = requireReplayScope(context);
+  const stored = await readCompletedCommandReplay({
+    context,
+    input,
+    metadata,
+  });
+  if (stored) return stored;
+  const handlerContext = Object.assign({}, context, {
+    commandMetadata: metadata,
+  }) as ActionContext;
+  const encoded = await invokeAndEncode(handlerContext);
+  await storeScopedCommandReplay({ replay, input, metadata, encoded });
   return encoded;
 }
 

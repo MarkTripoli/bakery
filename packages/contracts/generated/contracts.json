@@ -6839,6 +6839,87 @@
       "implemented": true
     },
     {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/checks",
+      "action": "workerProviderBindings.check",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/sign-outs",
+      "action": "workerProviderBindings.signOut",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/account-choices",
+      "action": "workerProviderBindings.chooseAccount",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "WorkerProviderBindingAccountChoice",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
@@ -15796,6 +15877,9 @@
     "workerProviderBindings.list",
     "workerProviderBindings.create",
     "workerProviderBindings.update",
+    "workerProviderBindings.check",
+    "workerProviderBindings.signOut",
+    "workerProviderBindings.chooseAccount",
     "workerProviderAuth.create",
     "workerProviderAuth.get",
     "workerProviderAuth.cancel",
@@ -35634,6 +35718,267 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/workers/{id}/provider-bindings/{bindingId}/checks": {
+        "post": {
+          "operationId": "workerProviderBindings.check",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "bindingId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerProviderBinding"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/workers/{id}/provider-bindings/{bindingId}/sign-outs": {
+        "post": {
+          "operationId": "workerProviderBindings.signOut",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "bindingId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerProviderBinding"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Empty"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/v1/workers/{id}/provider-bindings/{bindingId}/account-choices": {
+        "post": {
+          "operationId": "workerProviderBindings.chooseAccount",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "bindingId",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            },
+            {
+              "name": "Bakery-Organization-Id",
+              "in": "header",
+              "required": true,
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Requested organization UUID that must match live authority; this header selects context and grants no access by itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerProviderBinding"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request (MALFORMED_REQUEST)."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN, SCOPE_REQUIRED)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, IDEMPOTENCY_IN_FLIGHT)."
+            },
+            "422": {
+              "description": "Unprocessable request (UNPROCESSABLE, IDEMPOTENCY_PAYLOAD_MISMATCH)."
+            },
+            "428": {
+              "description": "Precondition required (PRECONDITION_REQUIRED)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerProviderBindingAccountChoice"
                 }
               }
             }
@@ -67719,6 +68064,9 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "workerProviderBindings.check",
+                "workerProviderBindings.signOut",
+                "workerProviderBindings.chooseAccount",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -74155,16 +74503,27 @@
                 "api_metered",
                 "local"
               ]
-            },
-            "modelProviderAccountId": {
-              "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account.",
-              "type": "string",
-              "format": "uuid",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
           "additionalProperties": false,
-          "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+          "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+        },
+        "WorkerProviderBindingAccountChoice": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "modelProviderAccountId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
+            }
+          },
+          "required": [
+            "modelProviderAccountId"
+          ],
+          "additionalProperties": false,
+          "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
         },
         "WorkerProviderAuthAttemptCreate": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -121766,6 +122125,9 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "workerProviderBindings.check",
+                "workerProviderBindings.signOut",
+                "workerProviderBindings.chooseAccount",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -122497,6 +122859,9 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "workerProviderBindings.check",
+                "workerProviderBindings.signOut",
+                "workerProviderBindings.chooseAccount",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -123228,6 +123593,9 @@
                 "workerProviderAuth.create",
                 "workerProviderAuth.get",
                 "workerProviderAuth.cancel",
+                "workerProviderBindings.check",
+                "workerProviderBindings.signOut",
+                "workerProviderBindings.chooseAccount",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -171191,6 +171559,9 @@
                       "workerProviderAuth.create",
                       "workerProviderAuth.get",
                       "workerProviderAuth.cancel",
+                      "workerProviderBindings.check",
+                      "workerProviderBindings.signOut",
+                      "workerProviderBindings.chooseAccount",
                       "worker.reportProviderAuth",
                       "worker.reportMaintenance",
                       "workers.update",
@@ -314585,6 +314956,9 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -321041,16 +321415,27 @@
             "api_metered",
             "local"
           ]
-        },
-        "modelProviderAccountId": {
-          "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account.",
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "additionalProperties": false,
-      "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+      "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+    },
+    "WorkerProviderBindingAccountChoice": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "modelProviderAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
+        }
+      },
+      "required": [
+        "modelProviderAccountId"
+      ],
+      "additionalProperties": false,
+      "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
     "WorkerProviderAuthAttemptCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -368816,6 +369201,9 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -369547,6 +369935,9 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -370278,6 +370669,9 @@
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -418391,6 +418785,9 @@
                   "workerProviderAuth.create",
                   "workerProviderAuth.get",
                   "workerProviderAuth.cancel",
+                  "workerProviderBindings.check",
+                  "workerProviderBindings.signOut",
+                  "workerProviderBindings.chooseAccount",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",

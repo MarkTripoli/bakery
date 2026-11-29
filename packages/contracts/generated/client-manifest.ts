@@ -6770,6 +6770,87 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/checks",
+      "action": "workerProviderBindings.check",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/sign-outs",
+      "action": "workerProviderBindings.signOut",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/account-choices",
+      "action": "workerProviderBindings.chooseAccount",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "WorkerProviderBindingAccountChoice",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
@@ -21109,6 +21190,9 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -24896,16 +24980,27 @@ export const clientManifest = {
             "api_metered",
             "local"
           ]
-        },
-        "modelProviderAccountId": {
-          "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account.",
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "additionalProperties": false,
-      "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+      "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+    },
+    "WorkerProviderBindingAccountChoice": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "modelProviderAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
+        }
+      },
+      "required": [
+        "modelProviderAccountId"
+      ],
+      "additionalProperties": false,
+      "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
     "WorkerProviderAuthAttemptCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -52464,6 +52559,9 @@ export const clientManifest = {
                   "workerProviderAuth.create",
                   "workerProviderAuth.get",
                   "workerProviderAuth.cancel",
+                  "workerProviderBindings.check",
+                  "workerProviderBindings.signOut",
+                  "workerProviderBindings.chooseAccount",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",
@@ -76302,6 +76400,9 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",

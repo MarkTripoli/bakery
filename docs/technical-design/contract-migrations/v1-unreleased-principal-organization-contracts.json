@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:6ec023a7c0df19dc180684393834bc40c504a4c9842ce454c902a3a76e942d61",
-  "reason": "Rebound onto main 6bd9003a after #1163 merged: refusing blank agent names makes the shared definition name a nonBlankString on top of the new main. The approval for 42d251b5 is displaced.",
+  "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+  "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

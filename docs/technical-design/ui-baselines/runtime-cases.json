@@ -934,6 +934,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.markdownPreview.contract.desktop-light-fine",
+      "catalogId": "ui.markdownPreview",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-markdownpreview--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.segmentedBar.contract.desktop-light-fine",
       "catalogId": "ui.segmentedBar",
       "requiredCaseId": "contract",
@@ -1493,7 +1500,9 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-accessoffer--contract",
       "context": "phone-light-coarse",
-      "assertions": ["containment"]
+      "assertions": [
+        "containment"
+      ]
     },
     {
       "id": "ui.accessOffer.contract.phone-dark-coarse",
@@ -1501,7 +1510,9 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-accessoffer--contract",
       "context": "phone-dark-coarse",
-      "assertions": ["containment"]
+      "assertions": [
+        "containment"
+      ]
     },
     {
       "id": "ui.accessOffer.contract.rtl",
@@ -1537,7 +1548,9 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-mentionpicker--contract",
       "context": "phone-light-coarse",
-      "assertions": ["containment"]
+      "assertions": [
+        "containment"
+      ]
     },
     {
       "id": "ui.mentionPicker.contract.phone-dark-coarse",
@@ -1545,7 +1558,9 @@
       "requiredCaseId": "contract",
       "storyId": "bakery-organisms-mentionpicker--contract",
       "context": "phone-dark-coarse",
-      "assertions": ["containment"]
+      "assertions": [
+        "containment"
+      ]
     },
     {
       "id": "ui.mentionPicker.contract.rtl",

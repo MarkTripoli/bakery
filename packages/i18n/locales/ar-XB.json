@@ -8016,5 +8016,11 @@
   "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
   "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
   "settings.roles.thing.providerAccount": "⟪coding agent accounts⟫",
-  "settings.roles.verb.manageOwn": "⟪Sign in, check and sign out your own {things}⟫"
+  "settings.roles.verb.manageOwn": "⟪Sign in, check and sign out your own {things}⟫",
+  "artifact.markdown.code": "⟪Code⟫",
+  "artifact.markdown.description": "⟪Description⟫",
+  "artifact.markdown.htmlAsText": "⟪HTML is shown as text. It never runs.⟫",
+  "artifact.markdown.image": "⟪Image: {name}⟫",
+  "artifact.markdown.name": "⟪Name⟫",
+  "artifact.markdown.imageUnnamed": "⟪Image⟫"
 }

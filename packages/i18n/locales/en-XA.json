@@ -8016,5 +8016,11 @@
   "machines.signIn.accountNotYours": "⟦Ŧĥïš àççôûñŧ ƀëļôñĝš ŧô àñôŧĥëŕ þëŕšôñ. Šïĝñ ïñ ŵïŧĥ àñ àççôûñŧ ôƒ ÿôûŕ ôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "machines.signIn.superseded": "⟦Àñôŧĥëŕ þëŕšôñ šŧàŕŧëð à šïĝñ-ïñ ƒôŕ ŧĥïš àççôûñŧ, šô ÿôûŕš ŵàš šŧôþþëð. Šŧàŕŧ àĝàïñ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.roles.thing.providerAccount": "⟦çôðïñĝ àĝëñŧ àççôûñŧš ŧëšŧŧ⟧",
-  "settings.roles.verb.manageOwn": "⟦Šïĝñ ïñ, çĥëçķ àñð šïĝñ ôûŧ ÿôûŕ ôŵñ {things} ŧëšŧ çôþÿ ŧëš⟧"
+  "settings.roles.verb.manageOwn": "⟦Šïĝñ ïñ, çĥëçķ àñð šïĝñ ôûŧ ÿôûŕ ôŵñ {things} ŧëšŧ çôþÿ ŧëš⟧",
+  "artifact.markdown.code": "⟦Çôðë⟧",
+  "artifact.markdown.description": "⟦Ðëšçŕïþŧïôñ ŧ⟧",
+  "artifact.markdown.htmlAsText": "⟦ĤŦṀĻ ïš šĥôŵñ àš ŧëẋŧ. Ïŧ ñëṽëŕ ŕûñš. ŧëšŧ çôþÿŧ⟧",
+  "artifact.markdown.image": "⟦Ïɱàĝë: {name} ŧë⟧",
+  "artifact.markdown.name": "⟦Ñàɱë⟧",
+  "artifact.markdown.imageUnnamed": "⟦Ïɱàĝë⟧"
 }
