@@ -62,13 +62,13 @@ Deno.test("the launcher pins the worker module, cache and limits the server expe
   );
 });
 
-Deno.test("the container grants the server exactly the draft and git launchers and nothing else to run", async () => {
+Deno.test("the container grants the server exactly the draft and git launchers and stat, and nothing else to run", async () => {
   const compose = await read("infra/compose.yaml");
   const grants = [...compose.matchAll(/--allow-run=([^\s"]+)/g)].map((m) =>
     m[1]
   );
   assertEquals(grants, [
-    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.sh`,
+    `${DRAFT_WORKER_LAUNCHER},/workspace/infra/server-exec/git.sh,/usr/bin/stat`,
   ]);
   assert(!/--allow-run(?!=)/.test(compose), "an unscoped --allow-run");
   assert(!/--allow-all|\s-A\s/.test(compose), "--allow-all");
