@@ -89,9 +89,16 @@ export type AgentSignIn = Readonly<{
   dialog: ReactNode;
 }>;
 
+const SUPERSEDED_BY_ACCOUNT_OWNER_REASON = "superseded_by_account_owner";
+
+function resultReason(result: unknown): unknown {
+  return typeof result === "object" && result !== null
+    ? (result as { reason?: unknown }).reason
+    : undefined;
+}
+
 function refusedAsNotYours(result: unknown): boolean {
-  return typeof result === "object" && result !== null &&
-    (result as { reason?: unknown }).reason === ACCOUNT_NOT_YOURS_REASON;
+  return resultReason(result) === ACCOUNT_NOT_YOURS_REASON;
 }
 
 export function useAgentSignIn(options: {
@@ -142,6 +149,8 @@ export function useAgentSignIn(options: {
     : null;
   const completionRefusedNotYours = polled.data?.state === "failed" &&
     refusedAsNotYours(polled.data.result);
+  const supersededByAnother = polled.data?.state === "canceled" &&
+    resultReason(polled.data.result) === SUPERSEDED_BY_ACCOUNT_OWNER_REASON;
 
   const refocus = useCallback((agent: CodingAgent) => {
     // The row's own button takes focus back once the row has settled.
@@ -306,6 +315,13 @@ export function useAgentSignIn(options: {
       }
       return;
     }
+    if (state === "canceled" && supersededByAnother) {
+      settled.current = `${attemptId}:${state}`;
+      setSession((current) =>
+        current ? { ...current, dialogOpen: true } : current
+      );
+      return;
+    }
     if (mode === "check") {
       if (state === "challenge_issued" || state === "terminal") {
         // The person is needed: the check becomes a sign-in.
@@ -335,6 +351,7 @@ export function useAgentSignIn(options: {
     onChanged,
     refocus,
     state,
+    supersededByAnother,
   ]);
   // A challenge the page cannot show safely ends this attempt: it is cancelled and the dialog says it did not start.
   const unusable = Boolean(
@@ -520,6 +537,13 @@ export function useAgentSignIn(options: {
                   </UI.Text>
                 )
                 : null}
+              {view.kind === "canceled" && supersededByAnother
+                ? (
+                  <UI.Text>
+                    {message(translate, "machines.signIn.superseded")}
+                  </UI.Text>
+                )
+                : null}
               {view.kind === "expired"
                 ? (
                   <UI.Text>
@@ -540,7 +564,8 @@ export function useAgentSignIn(options: {
                 </UI.Button>
               )
               : null}
-            {view.kind === "failed" || view.kind === "expired"
+            {view.kind === "failed" || view.kind === "expired" ||
+                view.kind === "canceled" && supersededByAnother
               ? (
                 <UI.Button
                   variant="primary"

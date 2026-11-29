@@ -39,6 +39,7 @@ type Script = {
   reads: string[];
   expiresAt: string | null;
   failedResult?: Record<string, unknown>;
+  canceledResult?: Record<string, unknown>;
 };
 
 type World = {
@@ -308,7 +309,11 @@ function attempt(w: World, state: string, id: string) {
     state,
     expiresAt: w.script.expiresAt ?? inMinutes(10),
     challenge: null,
-    result: state === "failed" ? w.script.failedResult ?? null : null,
+    result: state === "failed"
+      ? w.script.failedResult ?? null
+      : state === "canceled"
+      ? w.script.canceledResult ?? null
+      : null,
   };
 }
 
@@ -1355,6 +1360,31 @@ test.describe("an account that belongs to another person", () => {
       "Bakery could not check this. Try again in a moment.",
     );
     await expect(dialog(page)).toHaveCount(0);
+  });
+});
+
+test.describe("a sign-in another person superseded", () => {
+  test("the dialog says why mine stopped and offers to start again", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["challenge_issued"],
+      }),
+    });
+    await open(page, w);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    w.script = script({
+      reads: ["canceled"],
+      canceledResult: { reason: "superseded_by_account_owner" },
+    });
+    await expect(dialog(page)).toContainText(
+      "Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.",
+      { timeout: 15_000 },
+    );
+    await expect(dialog(page).getByRole("button", { name: "Start again" }))
+      .toBeVisible();
+    await still(page, "signin-superseded");
   });
 });
 

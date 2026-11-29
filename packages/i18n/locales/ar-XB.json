@@ -8011,5 +8011,6 @@
   "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
   "library.skill.files.versionsKeptPrivate": "⟪A version never changes after it is published.⟫",
   "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫",
-  "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫"
+  "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
+  "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫"
 }

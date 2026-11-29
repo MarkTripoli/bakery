@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "14e8c02f18dae66ed6df61c2caaf8cb6b5b2a28f"
+    "f203f3d2c503d20de9fee300b0c86462474ae3bb"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
-  "reason": "Rebound onto main 14e8c02f: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1).",
+  "reason": "Rebound onto main f203f3d2: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "14e8c02f18dae66ed6df61c2caaf8cb6b5b2a28f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 14e8c02f: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

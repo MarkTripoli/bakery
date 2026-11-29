@@ -8011,5 +8011,6 @@
   "library.skills.editor.untilPublishPrivate": "⟦Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "machines.signIn.accountNotYours": "⟦Ŧĥïš àççôûñŧ ƀëļôñĝš ŧô àñôŧĥëŕ þëŕšôñ. Šïĝñ ïñ ŵïŧĥ àñ àççôûñŧ ôƒ ÿôûŕ ôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "machines.signIn.accountNotYours": "⟦Ŧĥïš àççôûñŧ ƀëļôñĝš ŧô àñôŧĥëŕ þëŕšôñ. Šïĝñ ïñ ŵïŧĥ àñ àççôûñŧ ôƒ ÿôûŕ ôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "machines.signIn.superseded": "⟦Àñôŧĥëŕ þëŕšôñ šŧàŕŧëð à šïĝñ-ïñ ƒôŕ ŧĥïš àççôûñŧ, šô ÿôûŕš ŵàš šŧôþþëð. Šŧàŕŧ àĝàïñ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

@@ -5208,6 +5208,7 @@
   "machines.signIn.completed": "Signed in.",
   "machines.signIn.failed": "Sign-in did not work. Try again.",
   "machines.signIn.accountNotYours": "This account belongs to another person. Sign in with an account of your own.",
+  "machines.signIn.superseded": "Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.",
   "machines.signIn.expired": "The sign-in expired.",
   "machines.signIn.done": "Done",
   "machines.signIn.tryAgain": "Try again",
