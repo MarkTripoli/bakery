@@ -1,0 +1,7 @@
+12:26:52Z +6.1s pressed Check now (Claude Code: Not signed in)
+12:26:57Z +11.0s server: that check succeeded; its report is not stored yet
+12:27:00Z +13.5s page reloaded
+12:27:00Z +13.5s terminal: Claude Code signed in on the machine (stand-in CLI marker written)
+12:27:00Z +13.6s pressed Check now again
+12:27:15Z +28.2s button idle, Claude Code: Not signed in
+12:27:30Z +43.3s Claude Code: Ready, 
