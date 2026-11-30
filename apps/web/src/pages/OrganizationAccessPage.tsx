@@ -1143,45 +1143,50 @@ export function OrganizationAccessPage({
           void sendInvitation();
         }}
       >
-        <UI.Heading level="section">
-          {translate("settings.orgAccess.invite.title")}
-        </UI.Heading>
-        <UI.Field
-          htmlFor="org-access-invite-email"
-          label={translate("settings.orgAccess.invite.email")}
-          error={inviteError ?? undefined}
-          state={inviteError ? "invalid" : "default"}
-        >
-          <UI.TextInput
-            autoComplete="off"
-            id="org-access-invite-email"
-            invalid={inviteError !== null}
-            name="email"
-            onChange={(email) => setInvite((value) => ({ ...value, email }))}
-            type="email"
-            value={invite.email}
-          />
-        </UI.Field>
-        <UI.Combobox
-          label={translate("settings.orgAccess.invite.role")}
-          onChange={(event) =>
-            setInvite((value) => ({
-              ...value,
-              role: event.target.value as Role,
-            }))}
-          options={ROLES.map((role) => ({
-            value: role,
-            label: translate(ROLE_KEYS[role]),
-          }))}
-          value={invite.role}
-        />
-        <UI.Button
-          data-testid="org-access-invite-send"
-          loading={busy}
-          type="submit"
-        >
-          {translate("settings.orgAccess.invite.send")}
-        </UI.Button>
+        <UI.Stack gap="spacious">
+          <UI.Stack gap="standard">
+            <UI.Heading level="section">
+              {translate("settings.orgAccess.invite.title")}
+            </UI.Heading>
+            <UI.Field
+              htmlFor="org-access-invite-email"
+              label={translate("settings.orgAccess.invite.email")}
+              error={inviteError ?? undefined}
+              state={inviteError ? "invalid" : "default"}
+            >
+              <UI.TextInput
+                autoComplete="off"
+                id="org-access-invite-email"
+                invalid={inviteError !== null}
+                name="email"
+                onChange={(email) =>
+                  setInvite((value) => ({ ...value, email }))}
+                type="email"
+                value={invite.email}
+              />
+            </UI.Field>
+            <UI.Combobox
+              label={translate("settings.orgAccess.invite.role")}
+              onChange={(event) =>
+                setInvite((value) => ({
+                  ...value,
+                  role: event.target.value as Role,
+                }))}
+              options={ROLES.map((role) => ({
+                value: role,
+                label: translate(ROLE_KEYS[role]),
+              }))}
+              value={invite.role}
+            />
+          </UI.Stack>
+          <UI.Button
+            data-testid="org-access-invite-send"
+            loading={busy}
+            type="submit"
+          >
+            {translate("settings.orgAccess.invite.send")}
+          </UI.Button>
+        </UI.Stack>
       </form>
     )
     : null;

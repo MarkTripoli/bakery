@@ -710,6 +710,19 @@ for (
       expect(head!.y - (form!.y + form!.height)).toBeGreaterThanOrEqual(16);
     });
 
+    test("the invite form spaces Email, Role and Send apart", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const email = await page.getByLabel("Email address").boundingBox();
+      const role = await page.getByLabel("Organization role").boundingBox();
+      const send = await page.getByTestId("org-access-invite-send")
+        .boundingBox();
+      expect(role!.y - (email!.y + email!.height)).toBeGreaterThanOrEqual(16);
+      expect(send!.y - (role!.y + role!.height)).toBeGreaterThanOrEqual(24);
+    });
+
     test("an open invite form follows the tab and keeps its text", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
