@@ -123,6 +123,7 @@ const unregistered: Registration = {
   ownerLogin: null,
   ownerId: null,
   ownerType: null,
+  public: null,
   htmlUrl: null,
   permissions: null,
   events: null,
@@ -142,7 +143,7 @@ const projection = `select registration.external_app_id::text as "appId",
   registration.slug, registration.name, registration.client_id as "clientId",
   registration.owner_login as "ownerLogin",
   registration.owner_id::text as "ownerId", registration.owner_type as "ownerType",
-  registration.html_url as "htmlUrl", registration.permissions,
+  registration.public, registration.html_url as "htmlUrl", registration.permissions,
   registration.events,
   exists (select 1 from bakery.secrets s where s.id = registration.client_secret_id
     and s.organization_id is null and s.active_version_id is not null) as "clientSecretConfigured",
@@ -235,8 +236,8 @@ export async function beginRegistration(
   const inserted = await value.transaction.query<{ expiresAt: string }>(
     `insert into bakery.integration_app_registration_attempts (
        id, provider, state_hash, initiating_principal_id, session_id,
-       organization_login, expires_at
-     ) values ($1, $2, $3, $4, $5, $6, now() + interval '1 hour')
+       organization_login, public, expires_at
+     ) values ($1, $2, $3, $4, $5, $6, $7, now() + interval '1 hour')
      returning to_char(expires_at at time zone 'UTC',
        'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "expiresAt"`,
     [
@@ -246,6 +247,7 @@ export async function beginRegistration(
       actor.subject.principalId,
       sessionId,
       input.organizationLogin ?? null,
+      input.public ?? false,
     ],
   );
   const expiresAt = inserted.rows[0].expiresAt;
@@ -259,6 +261,7 @@ export async function beginRegistration(
     details: {
       provider: GITHUB_PROVIDER,
       organizationLogin: input.organizationLogin ?? null,
+      public: input.public ?? false,
       expiresAt,
     },
   });
@@ -439,9 +442,12 @@ export async function storeRegistration(
        id, provider, external_app_id, slug, name, client_id, owner_login,
        owner_id, owner_type, html_url, permissions, events, client_secret_id,
        private_key_secret_id, webhook_secret_id, status, registered_by,
-       bot_user_id
+       bot_user_id, public
      ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb,
-       $13, $14, $15, 'registered', $16, $17)`,
+       $13, $14, $15, 'registered', $16, $17,
+       (select attempt.public
+          from bakery.integration_app_registration_attempts as attempt
+         where attempt.id = $18))`,
     [
       registrationId,
       GITHUB_PROVIDER,
@@ -460,6 +466,7 @@ export async function storeRegistration(
       prepared.secrets.webhookSecret?.secretId ?? null,
       principalId,
       prepared.botUserId,
+      prepared.attemptId,
     ],
   );
   await transaction.query(

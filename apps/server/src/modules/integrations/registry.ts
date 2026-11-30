@@ -7,10 +7,14 @@ import {
   type TicketTrigger,
 } from "@bakery/integration-sdk/provider";
 import {
+  type InstallationAccount,
+  installationSettingsUrlFor,
   TICKET_NOTE_ACTION,
   TICKET_NOTE_UPDATE_ACTION,
   TICKET_STATUS_ACTION,
 } from "../catalog/integration-providers/github.ts";
+
+export { type InstallationAccount, installationSettingsUrlFor };
 import type { TicketBlockerRule } from "../work/ticket-source-reader.ts";
 import { linearServerProvider } from "@bakery/integration-linear/server";
 import { slackServerProvider } from "@bakery/integration-slack/server";
