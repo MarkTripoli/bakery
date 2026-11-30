@@ -613,24 +613,36 @@ export function TaskConversation(
     if (phone) setPlanOpen(true);
     setWantedQuestion(questionId);
   };
-  const planCard = (
-    <UI.PlanSummaryCard
-      data-approval-id={approval?.id}
-      data-question-id={revision ? undefined : shownQuestions[0]?.id}
-      title={revision
-        ? t("tasks.conversation.plan.revision", {
-          revision: String(revision.revision),
-        })
-        : (shownQuestions[0]?.prompt ?? t("tasks.conversation.plan.heading"))}
-      meta={revision
-        ? t(`tasks.conversation.plan.status.${revision.status}`)
-        : shownQuestions[0]
-        ? t("tasks.conversation.question.status.open")
-        : t("tasks.conversation.plan.none")}
-      tone={revision || shownQuestions[0] ? "warning" : "neutral"}
-      onClick={() => setPlanOpen(true)}
-    />
-  );
+  const planCard = sectionsLoading
+    ? (
+      <UI.Stack
+        aria-busy="true"
+        aria-label={t("tasks.conversation.sections.loading")}
+        data-ui-region="sections-loading"
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    )
+    : (
+      <UI.PlanSummaryCard
+        data-approval-id={approval?.id}
+        data-question-id={revision ? undefined : shownQuestions[0]?.id}
+        title={revision
+          ? t("tasks.conversation.plan.revision", {
+            revision: String(revision.revision),
+          })
+          : (shownQuestions[0]?.prompt ?? t("tasks.conversation.plan.heading"))}
+        meta={revision
+          ? t(`tasks.conversation.plan.status.${revision.status}`)
+          : shownQuestions[0]
+          ? t("tasks.conversation.question.status.open")
+          : t("tasks.conversation.plan.none")}
+        tone={revision || shownQuestions[0] ? "warning" : "neutral"}
+        onClick={() => setPlanOpen(true)}
+      />
+    );
   const cardAnchor = revision?.createdAt ?? shownQuestions[0]?.createdAt;
   const cardAfter = cardAnchor === undefined ? -1 : transcript.reduce(
     (found, message, index) => message.createdAt <= cardAnchor ? index : found,

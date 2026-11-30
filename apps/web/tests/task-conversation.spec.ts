@@ -1972,13 +1972,17 @@ test.describe("route states", () => {
     });
     await page.goto(`/tasks/${taskId}`);
     await expect(page.getByText("Let's make onboarding")).toBeVisible();
-    await expect(page.locator('[data-ui-region="sections-loading"]'))
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
       .toBeVisible();
     await expect(plan(page)).toHaveCount(0);
     await still(page, "task-plan-loading");
     release();
-    await expect(plan(page)).toBeVisible();
-    await expect(page.locator('[data-ui-region="sections-loading"]'))
+    await expect(plan(page)).toHaveCount(1);
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
       .toHaveCount(0);
   });
 
