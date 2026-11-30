@@ -231,6 +231,16 @@ const transportSchemas = {
       "retryable": true,
       "slug": "installation-quiesced"
     },
+    "UPDATE_STATE_MOVED": {
+      "status": 503,
+      "retryable": false,
+      "slug": "update-state-moved"
+    },
+    "UPDATE_EFFECT_UNCERTAIN": {
+      "status": 503,
+      "retryable": false,
+      "slug": "update-effect-uncertain"
+    },
     "INSTALLATION_RESTORING": {
       "status": 503,
       "retryable": false,

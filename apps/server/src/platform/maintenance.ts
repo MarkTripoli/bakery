@@ -142,6 +142,15 @@ type HoldRow = {
   leaseExpiresAt: Date | null;
   now: Date;
   restoreHeld?: boolean;
+  checkpointStatus: string | null;
+  checkpointCode: string | null;
+};
+
+const UPDATE_HOLD_REASON = "update";
+
+export type UnsettledUpdate = {
+  readonly status: "open" | "blocked";
+  readonly code: "UPDATE_STATE_MOVED" | "UPDATE_EFFECT_UNCERTAIN" | null;
 };
 
 /**
@@ -156,7 +165,13 @@ type HoldRow = {
 async function readHold(
   transaction: Pick<PgTransactionClient, "query">,
   door: RestoreDoor,
-): Promise<{ restoring: boolean; backup: SwitchRow | null }> {
+): Promise<
+  {
+    restoring: boolean;
+    backup: SwitchRow | null;
+    update: UnsettledUpdate | null;
+  }
+> {
   // The column comes from the fixed map above, never from a caller's text.
   const column = DOOR_COLUMN[door];
   const result = await transaction.query<HoldRow>(
@@ -165,12 +180,25 @@ async function readHold(
             exists (
               select 1 from bakery.installation_restores
                where released_at is null and ${column} is null
-            ) as "restoreHeld"
+            ) as "restoreHeld",
+            checkpoint.status as "checkpointStatus",
+            checkpoint.blocked_code as "checkpointCode"
        from (select 1) as one
-       left join bakery.installation_maintenance as switch on switch.id = true`,
+       left join bakery.installation_maintenance as switch on switch.id = true
+       left join lateral (
+         select latest.status, latest.blocked_code
+           from bakery.update_checkpoints latest
+          where switch.reason = $1 and switch.state <> 'off'
+            and latest.pause_entered_at = switch.entered_at
+          order by latest.created_at desc, latest.id desc
+          limit 1
+       ) as checkpoint on true`,
+    [UPDATE_HOLD_REASON],
   );
   const row = result.rows[0];
-  if (row === undefined) return { restoring: false, backup: null };
+  if (row === undefined) {
+    return { restoring: false, backup: null, update: null };
+  }
   const backup = row.state !== null && row.leaseExpiresAt !== null &&
       maintenanceIsActive(
         { state: row.state, leaseExpiresAt: row.leaseExpiresAt },
@@ -178,7 +206,14 @@ async function readHold(
       )
     ? { state: row.state, leaseExpiresAt: row.leaseExpiresAt, now: row.now }
     : null;
-  return { restoring: row.restoreHeld === true, backup };
+  const update = backup === null &&
+      (row.checkpointStatus === "open" || row.checkpointStatus === "blocked")
+    ? {
+      status: row.checkpointStatus as UnsettledUpdate["status"],
+      code: row.checkpointCode as UnsettledUpdate["code"],
+    }
+    : null;
+  return { restoring: row.restoreHeld === true, backup, update };
 }
 
 /**
@@ -220,6 +255,15 @@ export async function assertNotQuiesced(
   if (hold.restoring) {
     throw new StandardError({ code: "INSTALLATION_RESTORING" });
   }
+  if (hold.update !== null) {
+    if (door === "workers" && hold.update.code !== null) {
+      throw new StandardError({ code: hold.update.code });
+    }
+    throw new StandardError({
+      code: "INSTALLATION_QUIESCED",
+      params: { retryAfterSeconds: MAINTENANCE_RETRY_AFTER_SECONDS },
+    });
+  }
   if (hold.backup === null) return;
   throw new StandardError({
     code: "INSTALLATION_QUIESCED",
@@ -240,5 +284,5 @@ export async function isQuiesced(
   door: RestoreDoor,
 ): Promise<boolean> {
   const hold = await readHold(transaction, door);
-  return hold.restoring || hold.backup !== null;
+  return hold.restoring || hold.backup !== null || hold.update !== null;
 }

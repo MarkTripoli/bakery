@@ -8200,5 +8200,9 @@
   "shell.states.statusReconnectingDescription": "⟪This usually takes a few seconds.⟫",
   "shell.states.statusTryNow": "⟪Try now⟫",
   "shell.states.statusMaintenanceTitle": "⟪Bakery is being updated⟫",
-  "shell.states.statusMaintenanceDescription": "⟪This page reloads by itself when it’s done.⟫"
+  "shell.states.statusMaintenanceDescription": "⟪This page reloads by itself when it’s done.⟫",
+  "problems.UPDATE_STATE_MOVED.title": "⟪Work held after an update⟫",
+  "problems.UPDATE_STATE_MOVED.description": "⟪Tasks, questions or budgets changed while Bakery was paused for an update, so work stays held until an administrator checks them and resumes it.⟫",
+  "problems.UPDATE_EFFECT_UNCERTAIN.title": "⟪Work held: an outside action is unsure⟫",
+  "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟪An outside action may or may not have happened while Bakery was paused for an update, so work stays held until an administrator checks it and resumes it.⟫"
 }

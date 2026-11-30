@@ -8200,5 +8200,9 @@
   "shell.states.statusReconnectingDescription": "⟦Ŧĥïš ûšûàļļÿ ŧàķëš à ƒëŵ šëçôñðš. ŧëšŧ çôþÿ⟧",
   "shell.states.statusTryNow": "⟦Ŧŕÿ ñôŵ…⟧",
   "shell.states.statusMaintenanceTitle": "⟦Ɓàķëŕÿ ïš ƀëïñĝ ûþðàŧëð ŧëšŧ ç⟧",
-  "shell.states.statusMaintenanceDescription": "⟦Ŧĥïš þàĝë ŕëļôàðš ƀÿ ïŧšëļƒ ŵĥëñ ïŧ’š ðôñë. ŧëšŧ çôþÿ ŧëš⟧"
+  "shell.states.statusMaintenanceDescription": "⟦Ŧĥïš þàĝë ŕëļôàðš ƀÿ ïŧšëļƒ ŵĥëñ ïŧ’š ðôñë. ŧëšŧ çôþÿ ŧëš⟧",
+  "problems.UPDATE_STATE_MOVED.title": "⟦Ŵôŕķ ĥëļð àƒŧëŕ àñ ûþðàŧë ŧëšŧ ç⟧",
+  "problems.UPDATE_STATE_MOVED.description": "⟦Ŧàšķš, ǫûëšŧïôñš ôŕ ƀûðĝëŧš çĥàñĝëð ŵĥïļë Ɓàķëŕÿ ŵàš þàûšëð ƒôŕ àñ ûþðàŧë, šô ŵôŕķ šŧàÿš ĥëļð ûñŧïļ àñ àðɱïñïšŧŕàŧôŕ çĥëçķš ŧĥëɱ àñð ŕëšûɱëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "problems.UPDATE_EFFECT_UNCERTAIN.title": "⟦Ŵôŕķ ĥëļð: àñ ôûŧšïðë àçŧïôñ ïš ûñšûŕë ŧëšŧ çôþÿ ŧ⟧",
+  "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟦Àñ ôûŧšïðë àçŧïôñ ɱàÿ ôŕ ɱàÿ ñôŧ ĥàṽë ĥàþþëñëð ŵĥïļë Ɓàķëŕÿ ŵàš þàûšëð ƒôŕ àñ ûþðàŧë, šô ŵôŕķ šŧàÿš ĥëļð ûñŧïļ àñ àðɱïñïšŧŕàŧôŕ çĥëçķš ïŧ àñð ŕëšûɱëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }
