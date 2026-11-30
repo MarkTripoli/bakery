@@ -884,12 +884,13 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c0bf7912017fdfd9028d41d802b7d07eed703d27",
+    "7f7fc04050137af9a8aab2218ae62817e370f86b",
   ];
-  const displacedBase = "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154";
+  const displacedBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
   const approvedDigest =
-    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
   const rejectedPriorDigests = [
+    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
     "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
