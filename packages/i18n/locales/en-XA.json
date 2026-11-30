@@ -8135,7 +8135,13 @@
   "settings.orgAccess.invite.alreadyMember": "⟦{email} ïš àļŕëàðÿ à ɱëɱƀëŕ. ŧëšŧ çô⟧",
   "settings.orgAccess.invite.emailTooLong": "⟦Àñ ëɱàïļ àððŕëšš çàñ ƀë àŧ ɱôšŧ 254 çĥàŕàçŧëŕš. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "settings.orgAccess.member.onlyAdmin": "⟦{name} ïš ŧĥë ôñļÿ àðɱïñ. Ṁàķë šôɱëôñë ëļšë àñ àðɱïñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "auth.signIn.passwordTooLong": "⟦Ŧĥàŧ þàššŵôŕð ïš ŧôô ļôñĝ. Þàššŵôŕðš çàñ ƀë àŧ ɱôšŧ {limit} çĥàŕàçŧëŕš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ðëšçŕïþŧïôñ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "auth.signIn.passwordRequired": "⟦Ëñŧëŕ ÿôûŕ þàššŵôŕð. ŧëšŧ⟧"
+  "settings.orgAccess.personal.titleAdmin": "⟦Þëŕšôñàļ ŧôķëñš ŧëš⟧",
+  "settings.orgAccess.personal.helpAdmin": "⟦Ëṽëŕÿôñë'š þëŕšôñàļ ŧôķëñš ïñ ŧĥïš ôŕĝàñïžàŧïôñ. Ëàçĥ šïĝñš ïñ àš ïŧš ôŵñëŕ, àñð ÿôû çàñ ŕëṽôķë àñÿ ôƒ ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "settings.orgAccess.personal.ownerYou": "⟦Ÿôû⟧",
+  "settings.orgAccess.column.owner": "⟦Ôŵñëŕ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟦Ŕëṽôķë {name}'š ŧôķëñ {token}? ŧëšŧ çôþ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟦Šçŕïþŧš ûšïñĝ ïŧ šŧôþ ŵôŕķïñĝ àŧ ôñçë. ŧëšŧ çôþÿ ŧ⟧",
+  "auth.signIn.passwordRequired": "⟦Ëñŧëŕ ÿôûŕ þàššŵôŕð. ŧëšŧ⟧",
+  "auth.signIn.passwordTooLong": "⟦Ûšë àŧ ɱôšŧ {limit} çĥàŕàçŧëŕš. Þàššŵôŕðš çàñ'ŧ ƀë ļôñĝëŕ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ðëšçŕïþŧïôñ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

@@ -8135,7 +8135,13 @@
   "settings.orgAccess.invite.alreadyMember": "⟪{email} is already a member.⟫",
   "settings.orgAccess.invite.emailTooLong": "⟪An email address can be at most 254 characters.⟫",
   "settings.orgAccess.member.onlyAdmin": "⟪{name} is the only admin. Make someone else an admin first.⟫",
-  "auth.signIn.passwordTooLong": "⟪That password is too long. Passwords can be at most {limit} characters.⟫",
-  "tasks.composer.descriptionTooLong": "⟪Use {limit} characters or fewer. This description has {count}.⟫",
-  "auth.signIn.passwordRequired": "⟪Enter your password.⟫"
+  "settings.orgAccess.personal.titleAdmin": "⟪Personal tokens⟫",
+  "settings.orgAccess.personal.helpAdmin": "⟪Everyone's personal tokens in this organization. Each signs in as its owner, and you can revoke any of them.⟫",
+  "settings.orgAccess.personal.ownerYou": "⟪You⟫",
+  "settings.orgAccess.column.owner": "⟪Owner⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟪Revoke {name}'s token {token}?⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟪Scripts using it stop working at once.⟫",
+  "auth.signIn.passwordRequired": "⟪Enter your password.⟫",
+  "auth.signIn.passwordTooLong": "⟪Use at most {limit} characters. Passwords can't be longer.⟫",
+  "tasks.composer.descriptionTooLong": "⟪Use {limit} characters or fewer. This description has {count}.⟫"
 }
