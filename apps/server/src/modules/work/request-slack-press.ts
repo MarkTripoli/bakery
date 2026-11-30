@@ -359,27 +359,36 @@ export function slackPressReply(
     case "not_recorded":
       return { text: SLACK_PRESS_NOT_RECORDED };
     case "not_linked":
-      return {
-        text: SLACK_PRESS_NOT_LINKED,
-        blocks: [
-          {
-            type: "section",
-            text: { type: "mrkdwn", text: SLACK_PRESS_NOT_LINKED },
-          },
-          {
-            type: "actions",
-            block_id: LINK_ACCOUNT_BLOCK,
-            elements: [
-              slackLinkButton(
-                LINK_ACCOUNT_ACTION,
-                SLACK_LINK_ACCOUNT_LABEL,
-                slackLinkAccountUrl(publicBaseUrl, organizationId),
-              ),
-            ],
-          },
-        ],
-      };
+      return slackLinkAccountReply(
+        publicBaseUrl,
+        organizationId,
+        SLACK_PRESS_NOT_LINKED,
+      );
   }
+}
+
+export function slackLinkAccountReply(
+  publicBaseUrl: string,
+  organizationId: string,
+  text: string,
+): SlackPressReply {
+  return {
+    text,
+    blocks: [
+      { type: "section", text: { type: "mrkdwn", text } },
+      {
+        type: "actions",
+        block_id: LINK_ACCOUNT_BLOCK,
+        elements: [
+          slackLinkButton(
+            LINK_ACCOUNT_ACTION,
+            SLACK_LINK_ACCOUNT_LABEL,
+            slackLinkAccountUrl(publicBaseUrl, organizationId),
+          ),
+        ],
+      },
+    ],
+  };
 }
 
 export async function answerSlackPress(

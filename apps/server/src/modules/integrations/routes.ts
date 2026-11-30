@@ -20,6 +20,7 @@ import { createIntegrationsActionRegistry } from "./actions.ts";
 import { mountIntakeRoute } from "./intake-routes.ts";
 import { SLACK_IDENTITY_CALLBACK_PATH } from "./slack-identity-flow.ts";
 import {
+  mountSlackCommandRoute,
   mountSlackIntakeRoute,
   mountSlackInteractionRoute,
 } from "./slack-intake-routes.ts";
@@ -261,6 +262,11 @@ export function createIntegrationsRoutes(options: {
   mountSlackIntakeRoute(app, {
     database: options.database,
     secretsKey: options.secretsKey,
+  });
+  mountSlackCommandRoute(app, {
+    database: options.database,
+    secretsKey: options.secretsKey,
+    publicBaseUrl: options.publicBaseUrl,
   });
   if (options.providerRequests !== undefined) {
     mountSlackInteractionRoute(app, {
