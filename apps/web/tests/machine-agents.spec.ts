@@ -1553,6 +1553,16 @@ const signedInWorld = (over: Partial<World> = {}) =>
   });
 
 test.describe("the Accounts tab", () => {
+  test("a retired machine has no Accounts tab, and its address opens Overview", async ({ page }) => {
+    const w = signedInWorld({ status: "revoked" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-detail-page")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Accounts/ })).toHaveCount(0);
+    await expect(page.getByTestId("machine-accounts")).toHaveCount(0);
+  });
+
   test("my signed-in account shows its name, plan, status and when it was checked", async ({ page }) => {
     await open(page, signedInWorld(), accountsPath);
     await expect(page.getByTestId("machine-accounts")).toContainText(

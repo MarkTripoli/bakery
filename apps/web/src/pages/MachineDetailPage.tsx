@@ -172,7 +172,6 @@ export function MachineDetailPage(
     scope,
     machineId,
   );
-  // Only an administrator reads the sign-ins, and only for a machine that is still in use.
   const providers = useQuery({
     ...providersOptions,
     enabled: canSignIn && worker.data !== undefined &&
@@ -406,8 +405,6 @@ export function MachineDetailPage(
   const bannerAgent = agentAccess === "full"
     ? agentNeedingSignIn(agents)
     : null;
-  // Only an administrator reads the sign-ins, so only then (and once they and
-  // the machine's software have loaded) can an agent be called not signed in.
   const componentsRead = !components.isLoading && !components.isError;
   const agentsKnown = agentAccess === "full" && !providers.isLoading &&
     !providers.isError && componentsRead;
@@ -469,6 +466,16 @@ export function MachineDetailPage(
   const reason = workerData ? machineReason(workerData) : null;
   // A retired machine shows its header, the one banner and what Bakery knows about it: no empty Checks or Coding agents.
   const isRetired = reason?.kind === "retired";
+  useEffect(() => {
+    if (tab === "accounts" && isRetired) {
+      void navigate({
+        to: "/machines/$machineId",
+        params: { machineId },
+        search: {},
+        replace: true,
+      });
+    }
+  }, [tab, isRetired, machineId, navigate]);
   // One problem, one banner: failed checks that are only an agent's sign-in are that agent's banner.
   const signInBanner = agentsKnown && reason?.kind === "checkFailed" &&
       workerData && Array.isArray(workerData.failedCheckIds)
@@ -1051,7 +1058,7 @@ export function MachineDetailPage(
                       )
                       : null,
                   },
-                  {
+                  ...(isRetired ? [] : [{
                     id: "accounts",
                     label: message(translate, "machines.tabs.accounts"),
                     badge: accountsSignedOut === 0
@@ -1086,7 +1093,7 @@ export function MachineDetailPage(
                         />
                       )
                       : null,
-                  },
+                  }]),
                   {
                     id: "models",
                     label: message(translate, "machines.tabs.models"),
