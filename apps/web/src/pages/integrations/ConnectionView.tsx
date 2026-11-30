@@ -61,6 +61,7 @@ export type RepositoriesProps = {
   readonly onDiscard: () => void;
   readonly onLoadMore: () => void;
   readonly onRetry: () => void;
+  readonly onAddOnProvider?: () => void;
 };
 
 export type ConnectionViewProps = {
@@ -79,6 +80,7 @@ export type ConnectionViewProps = {
   readonly formatTime: (iso: string) => string;
   readonly outcome: ConnectionOutcome | null;
   readonly outcomeProvider: string;
+  readonly repositoriesAdded?: number | null;
   readonly continuing: boolean;
   readonly connectStatus: ConnectStatus;
   readonly checkStatus: CheckStatus;
@@ -401,9 +403,22 @@ function OtherProviderContent(props: ConnectionViewProps) {
 
 function OutcomeBanner(props: ConnectionViewProps) {
   const { translate } = useI18n();
-  const copy = providerOutcomeCopy(props.outcomeProvider, props.outcome);
+  const added = props.outcome === "refreshed"
+    ? props.repositoriesAdded ?? null
+    : null;
+  const copy = added === null
+    ? providerOutcomeCopy(props.outcomeProvider, props.outcome)
+    : added > 0
+    ? {
+      tone: "success" as const,
+      body: "settings.connections.outcome.repositoriesAdded" as const,
+    }
+    : {
+      tone: "information" as const,
+      body: "settings.connections.outcome.repositoriesNone" as const,
+    };
   if (copy === null) return null;
-  const values = { account: props.account };
+  const values = { account: props.account, count: added ?? 0 };
   return (
     <UI.AlertBanner
       data-outcome={props.outcome ?? undefined}
@@ -647,7 +662,11 @@ function RepositoriesSection(
         : items.length === 0
         ? (
           <UI.Text>
-            {translate("settings.connections.repositories.empty")}
+            {translate(
+              repositories.onAddOnProvider
+                ? "settings.connections.repositories.emptyAdd"
+                : "settings.connections.repositories.empty",
+            )}
           </UI.Text>
         )
         : (
@@ -718,6 +737,25 @@ function RepositoriesSection(
         )}
       {notice
         ? <UI.InlineNotice tone="warning">{translate(notice)}</UI.InlineNotice>
+        : null}
+      {canManage && !removed && repositories.onAddOnProvider
+        ? (
+          <UI.Stack gap="tight">
+            <div>
+              <UI.Button
+                data-testid="add-repositories-on-provider"
+                onClick={repositories.onAddOnProvider}
+                type="button"
+                variant="secondary"
+              >
+                {translate("settings.connections.repositories.addOnProvider")}
+              </UI.Button>
+            </div>
+            <UI.Text variant="muted">
+              {translate("settings.connections.repositories.addOnProviderHint")}
+            </UI.Text>
+          </UI.Stack>
+        )
         : null}
       {canManage && !removed && repositories.changed
         ? (

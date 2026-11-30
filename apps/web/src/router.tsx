@@ -2433,6 +2433,15 @@ const organizationIntegrationsRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function parseRepositoriesAdded(value: unknown): number | undefined {
+  const count = typeof value === "number"
+    ? value
+    : typeof value === "string" && /^\d{1,6}$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 const organizationIntegrationConnectionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/integrations/$connectionId",
@@ -2441,22 +2450,25 @@ const organizationIntegrationConnectionRoute = createRoute({
   ): {
     githubConnection?: ReturnType<typeof parseConnectionOutcome>;
     slackConnection?: ReturnType<typeof parseConnectionOutcome>;
+    repositoriesAdded?: number;
   } => ({
     githubConnection: parseConnectionOutcome(
       search[CONNECTION_OUTCOME_PARAMETER],
     ),
     slackConnection: parseConnectionOutcome(search.slackConnection),
+    repositoriesAdded: parseRepositoriesAdded(search.repositoriesAdded),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
     const { connectionId } = organizationIntegrationConnectionRoute
       .useParams();
-    const { githubConnection, slackConnection } =
+    const { githubConnection, slackConnection, repositoriesAdded } =
       organizationIntegrationConnectionRoute.useSearch();
     return (
       <ConnectionPage
         connectionId={connectionId}
+        repositoriesAdded={repositoriesAdded ?? null}
         outcome={githubConnection ?? slackConnection ?? null}
         outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
