@@ -123,6 +123,7 @@ export function MachineAccounts(
                 key={line.agent}
                 role="listitem"
                 data-testid={`account-${line.agent}`}
+                data-agent-account={line.agent}
               >
                 <UI.StackedRow
                   flush
@@ -162,6 +163,7 @@ export function MachineAccounts(
             getRowKey={(line) => line.agent}
             getRowAttributes={(line) => ({
               "data-testid": `account-${line.agent}`,
+              "data-agent-account": line.agent,
             })}
             columns={[
               {

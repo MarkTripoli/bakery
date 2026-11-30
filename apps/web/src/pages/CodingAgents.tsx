@@ -133,9 +133,15 @@ export function useAgentSignIn(options: {
 
   const refocus = useCallback((agent: CodingAgent) => {
     setTimeout(() => {
+      const account = document.querySelector<HTMLElement>(
+        `[data-agent-account="${agent}"]`,
+      );
+      account?.setAttribute("tabindex", "-1");
       (document.querySelector<HTMLElement>(
         `[data-agent-signin="${agent}"]`,
-      ) ?? document.querySelector<HTMLElement>("[data-agents-check]"))?.focus();
+      ) ?? account ?? document.querySelector<HTMLElement>(
+        "[data-agents-check]",
+      ))?.focus();
     }, 50);
   }, []);
 

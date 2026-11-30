@@ -924,7 +924,9 @@ test.describe("the sign-in dialog", () => {
     });
     await dialog(page).getByRole("button", { name: "Done" }).first().click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(page.getByTestId("account-claude")).toBeVisible();
+    await expect(
+      page.locator('[data-testid="account-claude"]:focus-within'),
+    ).toHaveCount(1);
   });
 
   test("the code and the address are shown as steps, with a Copy and the expiry", async ({ page }) => {
@@ -1590,6 +1592,34 @@ test.describe("the Accounts tab", () => {
     await still(page, "machine-accounts-before-sign-in", dialog(page));
     await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
+  test("after Done on a row that no longer needs a Sign in button, focus rests on that row", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+      script: script({ reads: ["completed"] }),
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    w.bindings = [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:30:00.000Z",
+      }),
+    ];
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText("Signed in.");
+    await dialog(page).getByRole("button", { name: "Done" }).first().click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(line).toBeFocused();
   });
 
   test("an agent with none of my accounts says my work waits, with one Sign in", async ({ page }) => {
