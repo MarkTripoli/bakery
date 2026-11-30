@@ -1,6 +1,17 @@
-import { type MouseEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { createLink, useNavigate } from "@tanstack/react-router";
+import {
+  createLink,
+  useLocation,
+  useNavigate,
+  useSearch,
+} from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
@@ -48,20 +59,17 @@ import { TaskConversation } from "./task-conversation/TaskConversation.tsx";
 
 const ArtifactLink = createLink(UI.ArtifactPreview);
 import { useTaskReadSync } from "./task-read-sync.ts";
+import { useKeptScroll } from "./work-scroll.ts";
+import {
+  leavesAddress,
+  WORK_STATUSES,
+  type WorkSearch,
+  workSearch,
+  type WorkStatus,
+} from "./work-address.ts";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
-
-const statuses = [
-  "draft",
-  "queued",
-  "active",
-  "waiting_input",
-  "blocked",
-  "completed",
-  "failed",
-  "canceled",
-] as const;
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -155,7 +163,7 @@ function useOnline() {
   return useConnectivity() === "online";
 }
 
-type TaskStatus = (typeof statuses)[number];
+type TaskStatus = WorkStatus;
 
 /** Queue group order: what needs a person first, then live, then waiting. */
 const groupOrder: readonly TaskStatus[] = [
@@ -204,15 +212,21 @@ function useTaskAge() {
 function InboxResults(
   {
     composer,
+    cursors,
+    entryKey,
     filters,
     filtersContent,
     layout,
     onClear,
+    onCursors,
     onStatus,
     scopeRestore,
   }: {
     composer?: ReactNode;
     scopeRestore: OrganizationScopeRestore;
+    cursors: readonly (string | undefined)[];
+    entryKey: string | undefined;
+    onCursors: (values: (string | undefined)[], replace?: boolean) => void;
     filters: TaskCursorQuery;
     filtersContent: React.ReactNode;
     layout: "rail" | "sheet";
@@ -226,17 +240,9 @@ function InboxResults(
   const scope = useProtectedScope();
   const navigate = useNavigate();
   const age = useTaskAge();
-  const filterKey = JSON.stringify(filters);
-  const [pages, setPages] = useState<
-    { key: string; values: (string | undefined)[] }
-  >({ key: filterKey, values: [undefined] });
   const [selectedId, setSelectedId] = useState<string>();
-  if (pages.key !== filterKey) {
-    setPages({ key: filterKey, values: [undefined] });
-  }
-  const cursors = pages.key === filterKey ? pages.values : [undefined];
   const setCursors = (values: (string | undefined)[]) =>
-    setPages({ key: filterKey, values });
+    onCursors(values, false);
   const query = useQuery({
     ...tasksListQueryOptions(api, scope, {
       ...filters,
@@ -253,6 +259,11 @@ function InboxResults(
   });
   const forbidden = query.error?.kind === "problem" &&
     query.error.problem.status === 403;
+  const refusedPage = cursors.length > 1 && query.error?.kind === "problem" &&
+    [400, 404, 422].includes(query.error.problem.status);
+  useEffect(() => {
+    if (refusedPage) onCursors([undefined], true);
+  }, [refusedPage]);
   const cursorBusy = query.isFetching || query.isPlaceholderData ||
     query.isError || connectivity !== "online";
   const scopeFailure = scopeFailureState(scope, scopeRestore);
@@ -271,6 +282,7 @@ function InboxResults(
     : query.data.items.length === 0
     ? "empty"
     : "ready";
+  useKeptScroll(entryKey, state === "ready");
   // A failed load has nothing to filter: one error block, no controls above it.
   const failed = state === "error" ||
     (scopeFailure !== null && scopeFailure !== "forbidden");
@@ -841,9 +853,51 @@ function Inbox(
 ) {
   const viewport = useShellViewport();
   const layout = viewport === "phone" ? "sheet" : "rail";
-  const [search, setSearch] = useState("");
-  const [repository, setRepository] = useState("");
-  const [status, setStatus] = useState<TaskCursorQuery["status"]>();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const rawSearch = useSearch({ strict: false }) as Record<string, unknown>;
+  const entryKey = useLocation({
+    select: (location) => (location.state as { __TSR_key?: string }).__TSR_key,
+  });
+  const address = workSearch(rawSearch);
+  const write = (next: Partial<WorkSearch>, replace = true) =>
+    void navigate({
+      to: pathname,
+      search: ((previous: Record<string, unknown>) => ({
+        ...previous,
+        ...next,
+      })) as never,
+      replace,
+    });
+  const [search, setSearch] = useState(address.q ?? "");
+  const writtenTerms = useRef<(string | undefined)[]>([]);
+  useEffect(() => {
+    const own = writtenTerms.current.indexOf(address.q);
+    if (own >= 0) {
+      writtenTerms.current.splice(0, own + 1);
+      return;
+    }
+    writtenTerms.current = [];
+    setSearch(address.q ?? "");
+  }, [address.q]);
+  const onSearch = (value: string) => {
+    const term = value || undefined;
+    setSearch(value);
+    writtenTerms.current.push(term);
+    write({ q: term, pages: undefined });
+  };
+  useEffect(() => {
+    if (!leavesAddress(rawSearch)) return;
+    write({
+      q: address.q,
+      status: address.status,
+      repository: address.repository,
+      pages: address.pages,
+    });
+  }, [rawSearch.q, rawSearch.status, rawSearch.repository, rawSearch.pages]);
+  const repository = address.repository ?? "";
+  const status = address.status;
+  const cursors: (string | undefined)[] = [undefined, ...(address.pages ?? [])];
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const repositories = useQuery({
@@ -851,8 +905,8 @@ function Inbox(
     enabled: scope.organizationId !== null,
   });
   const filters = {
-    search: search || undefined,
-    repositoryId: repository || undefined,
+    search: address.q,
+    repositoryId: address.repository,
     status,
   };
   return (
@@ -860,27 +914,39 @@ function Inbox(
       composer={composer}
       scopeRestore={scopeRestore}
       filters={filters}
+      entryKey={entryKey}
+      cursors={cursors}
+      onCursors={(values, replace) =>
+        write({
+          pages: values.length > 1 ? values.slice(1) as string[] : undefined,
+        }, replace)}
       layout={layout}
-      onStatus={setStatus}
+      onStatus={(next) => write({ status: next, pages: undefined })}
       onClear={() => {
         setSearch("");
-        setRepository("");
-        setStatus(undefined);
+        writtenTerms.current = [];
+        write({
+          q: undefined,
+          repository: undefined,
+          status: undefined,
+          pages: undefined,
+        });
       }}
       filtersContent={
         <WorkQueueFilters
           layout={layout}
           repository={repository}
-          onRepository={setRepository}
+          onRepository={(next) =>
+            write({ repository: next || undefined, pages: undefined })}
           repositories={(repositories.data ?? []).map((item) => ({
             id: item.id,
             name: `${item.owner}/${item.name}`,
           }))}
           search={search}
-          onSearch={setSearch}
+          onSearch={onSearch}
           status={status}
-          onStatus={setStatus}
-          statuses={statuses}
+          onStatus={(next) => write({ status: next, pages: undefined })}
+          statuses={WORK_STATUSES}
         />
       }
     />
