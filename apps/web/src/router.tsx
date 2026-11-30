@@ -5,6 +5,7 @@ import {
   createRouter,
   Navigate,
   redirect,
+  useLocation,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -2264,12 +2265,22 @@ const installationAuditRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function OrganizationAccessRoutePage() {
+  const onInvitations = useLocation({
+    select: (location) =>
+      location.pathname.replace(/\/$/, "").endsWith("/invitations"),
+  });
+  return (
+    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
+  );
+}
+
 const organizationAccessRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="members" />,
+  component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
 });
 
@@ -2283,12 +2294,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/organization/access/invitations",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="invitations" />,
-  errorComponent: ProtectedRouteError,
+  getParentRoute: () => organizationAccessRoute,
+  path: "invitations",
 });
 
 const repositoryRoute = createRoute({
@@ -3154,8 +3161,7 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute,
-  organizationInvitationsRoute,
+  organizationAccessRoute.addChildren([organizationInvitationsRoute]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,

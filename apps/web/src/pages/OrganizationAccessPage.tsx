@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
@@ -201,6 +201,11 @@ export function OrganizationAccessPage({
     { email: string; role: Role; open: boolean }
   >({ email: "", role: "developer", open: false });
   const [inviteError, setInviteError] = useState<string | null>(null);
+  useEffect(() => {
+    if (invite.open) {
+      document.getElementById("org-access-invite-email")?.focus();
+    }
+  }, [invite.open]);
   const [notice, setNotice] = useState<
     { tone: "success" | "error"; text: string } | null
   >(null);
@@ -1356,6 +1361,7 @@ export function OrganizationAccessPage({
           ],
           phoneLayout: "block",
           rows: invitationRows,
+          before: inviteForm,
           empty: translate("settings.orgAccess.invitations.none"),
         }, {
           id: "org-access-personal-tokens",

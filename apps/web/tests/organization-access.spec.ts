@@ -673,6 +673,44 @@ for (
         .toBeVisible();
     });
 
+    test("Invite member on the Invitations tab opens the form above the list and sends", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const form = page.getByTestId("org-access-invite-form");
+      await expect(form).toBeVisible();
+      await expect(page.getByLabel("Email address")).toBeFocused();
+      const formBox = await form.boundingBox();
+      const listBox = await page.getByTestId("org-access-invitations")
+        .boundingBox();
+      expect(formBox!.y).toBeLessThan(listBox!.y);
+      await page.getByLabel("Email address").fill("guest@example.test");
+      await page.getByLabel("Organization role").selectOption("guest");
+      await page.getByTestId("org-access-invite-send").click();
+      await expect(page.getByTestId(`org-access-invitation-${INV_2}`))
+        .toContainText("guest@example.test");
+      await expect(form).toHaveCount(0);
+      expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
+        .toHaveLength(1);
+    });
+
+    test("an open invite form follows the tab and keeps its text", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId("org-access-invite").click();
+      await expect(page.getByLabel("Email address")).toBeFocused();
+      await page.getByLabel("Email address").fill("draft@example.test");
+      await page.getByRole("tab", { name: /Invitations/ }).click();
+      await expect(page.getByTestId("org-access-invite-form")).toBeVisible();
+      await expect(page.getByLabel("Email address"))
+        .toHaveValue("draft@example.test");
+      await page.getByRole("tab", { name: "Members", exact: true }).click();
+      await expect(page.getByLabel("Email address"))
+        .toHaveValue("draft@example.test");
+    });
+
     test("a service account token is shown once, then revoked", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
