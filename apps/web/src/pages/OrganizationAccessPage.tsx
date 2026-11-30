@@ -20,6 +20,7 @@ import {
   organizationQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
+import { focusAfterPaint } from "../app/focus.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -245,24 +246,18 @@ export function OrganizationAccessPage({
     { open: boolean; name: string; role: Role | "none" }
   >({ open: false, name: "", role: "developer" });
   const [tokenDraft, setTokenDraft] = useState<TokenDraft>(CLOSED_TOKEN_DRAFT);
+  const tokenFormRef = useRef<HTMLFormElement>(null);
+  const tokenOpener = useRef<HTMLElement | null>(null);
   const tokenFormOpen = tokenDraft.open;
   useEffect(() => {
     if (!tokenFormOpen) return;
-    document
-      .querySelector<HTMLElement>(
-        '[data-testid="org-access-token-form"] input, [data-testid="org-access-token-form"] select',
-      )
-      ?.focus();
+    focusAfterPaint(() =>
+      tokenFormRef.current?.querySelector<HTMLElement>("input, select")
+    );
   }, [tokenFormOpen]);
   const cancelTokenForm = () => {
-    const opener = tokenDraft.principalId === SELF_TOKEN_OWNER
-      ? "org-access-new-personal-token"
-      : "org-access-new-token-action";
     setTokenDraft(CLOSED_TOKEN_DRAFT);
-    queueMicrotask(() =>
-      document.querySelector<HTMLElement>(`[data-testid="${opener}"]`)
-        ?.focus()
-    );
+    focusAfterPaint(() => tokenOpener.current);
   };
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1156,82 +1151,86 @@ export function OrganizationAccessPage({
       <form
         aria-label={translate("settings.orgAccess.token.new")}
         data-testid="org-access-token-form"
+        ref={tokenFormRef}
         onSubmit={(event) => {
           event.preventDefault();
           void createToken();
         }}
       >
-        {tokenDraft.principalId === SELF_TOKEN_OWNER ? null : (
+        <UI.Stack gap="standard">
+          {tokenDraft.principalId === SELF_TOKEN_OWNER ? null : (
+            <UI.Combobox
+              label={translate("settings.orgAccess.token.account")}
+              onChange={(event) =>
+                setTokenDraft((value) => ({
+                  ...value,
+                  principalId: event.target.value,
+                }))}
+              options={serviceAccounts.map((item) => ({
+                value: item.id,
+                label: item.displayName,
+              }))}
+              value={tokenDraft.principalId}
+            />
+          )}
+          <UI.Field
+            htmlFor="org-access-token-name"
+            label={translate("settings.orgAccess.token.name")}
+          >
+            <UI.TextInput
+              autoComplete="off"
+              id="org-access-token-name"
+              name="tokenName"
+              onChange={(name) =>
+                setTokenDraft((value) => ({ ...value, name }))}
+              type="text"
+              value={tokenDraft.name}
+            />
+          </UI.Field>
           <UI.Combobox
-            label={translate("settings.orgAccess.token.account")}
+            label={translate("settings.orgAccess.token.scope")}
             onChange={(event) =>
               setTokenDraft((value) => ({
                 ...value,
-                principalId: event.target.value,
+                scope: event.target.value,
               }))}
-            options={serviceAccounts.map((item) => ({
-              value: item.id,
-              label: item.displayName,
+            options={TOKEN_SCOPES.map((value) => ({
+              value,
+              label: translate(TOKEN_SCOPE_KEYS[value]),
             }))}
-            value={tokenDraft.principalId}
+            value={tokenDraft.scope}
           />
-        )}
-        <UI.Field
-          htmlFor="org-access-token-name"
-          label={translate("settings.orgAccess.token.name")}
-        >
-          <UI.TextInput
-            autoComplete="off"
-            id="org-access-token-name"
-            name="tokenName"
-            onChange={(name) => setTokenDraft((value) => ({ ...value, name }))}
-            type="text"
-            value={tokenDraft.name}
+          <UI.Combobox
+            label={translate("settings.orgAccess.token.expires")}
+            onChange={(event) =>
+              setTokenDraft((value) => ({
+                ...value,
+                days: Number(event.target.value),
+              }))}
+            options={TOKEN_DAYS.map((days) => ({
+              value: String(days),
+              label: translate("settings.orgAccess.token.days", { days }),
+            }))}
+            value={String(tokenDraft.days)}
           />
-        </UI.Field>
-        <UI.Combobox
-          label={translate("settings.orgAccess.token.scope")}
-          onChange={(event) =>
-            setTokenDraft((value) => ({
-              ...value,
-              scope: event.target.value,
-            }))}
-          options={TOKEN_SCOPES.map((value) => ({
-            value,
-            label: translate(TOKEN_SCOPE_KEYS[value]),
-          }))}
-          value={tokenDraft.scope}
-        />
-        <UI.Combobox
-          label={translate("settings.orgAccess.token.expires")}
-          onChange={(event) =>
-            setTokenDraft((value) => ({
-              ...value,
-              days: Number(event.target.value),
-            }))}
-          options={TOKEN_DAYS.map((days) => ({
-            value: String(days),
-            label: translate("settings.orgAccess.token.days", { days }),
-          }))}
-          value={String(tokenDraft.days)}
-        />
-        <UI.Inline gap="compact">
-          <UI.Button
-            data-testid="org-access-token-create"
-            loading={busy}
-            type="submit"
-          >
-            {translate("settings.orgAccess.token.create")}
-          </UI.Button>
-          <UI.Button
-            data-testid="org-access-token-cancel"
-            onClick={cancelTokenForm}
-            type="button"
-            variant="secondary"
-          >
-            {translate("settings.orgAccess.cancel")}
-          </UI.Button>
-        </UI.Inline>
+          <UI.Inline gap="compact">
+            <UI.Button
+              data-testid="org-access-token-create"
+              loading={busy}
+              type="submit"
+            >
+              {translate("settings.orgAccess.token.create")}
+            </UI.Button>
+            <UI.Button
+              data-testid="org-access-token-cancel"
+              onClick={cancelTokenForm}
+              type="button"
+              variant="secondary"
+            >
+              {translate("settings.orgAccess.cancel")}
+            </UI.Button>
+          </UI.Inline>
+        </UI.Stack>
       </form>
     )
     : null;
@@ -1496,12 +1495,14 @@ export function OrganizationAccessPage({
           actions: (
             <UI.Button
               data-testid="org-access-new-personal-token"
-              onClick={() =>
+              onClick={(event) => {
+                tokenOpener.current = event.currentTarget;
                 setTokenDraft({
                   ...CLOSED_TOKEN_DRAFT,
                   open: true,
                   principalId: SELF_TOKEN_OWNER,
-                })}
+                });
+              }}
               type="button"
               variant="secondary"
             >
@@ -1562,7 +1563,8 @@ export function OrganizationAccessPage({
                 title={serviceAccounts.length === 0
                   ? translate("settings.orgAccess.token.needsAccount")
                   : undefined}
-                onClick={() =>
+                onClick={(event) => {
+                  tokenOpener.current = event.currentTarget;
                   setTokenDraft((value) =>
                     value.open && value.principalId !== SELF_TOKEN_OWNER
                       ? CLOSED_TOKEN_DRAFT
@@ -1571,7 +1573,8 @@ export function OrganizationAccessPage({
                         open: true,
                         principalId: serviceAccounts[0]?.id ?? "",
                       }
-                  )}
+                  );
+                }}
                 type="button"
                 variant="secondary"
               >
