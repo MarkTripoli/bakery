@@ -923,6 +923,23 @@ test("without a registered GitHub App, Connect GitHub says who registers it and 
   expect(world.github).toEqual([]);
 });
 
+test("the not-set-up warning sits under the header, on screen, and takes focus when Connect is pressed", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const world = newWorld({ createAnswer: "unregistered" });
+  await fixture(page, world);
+  await page.goto(PAGE_PATH);
+  await connectButton(page).click();
+  const notice = page.getByTestId("unregistered-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("unregistered-focus")).toBeFocused();
+  const [noticeBox, firstRow] = await Promise.all([
+    notice.boundingBox(),
+    page.locator("[data-testid^=provider-row-]").first().boundingBox(),
+  ]);
+  expect(noticeBox!.y).toBeLessThan(firstRow!.y);
+});
+
 test("a Developer sees connections but no way to change them", async ({ page }) => {
   const world = newWorld({
     role: "developer",

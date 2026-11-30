@@ -1,25 +1,25 @@
 {
   "format": "bakery-dependency-licences/1",
   "lockfileSha256": {
-    "pnpm-lock.yaml": "f7164b692da398063c12837a9b070a73e4be4fecdddf61abcc5235b3d8378064",
-    "deno.lock": "a6d503de31e3ab630327e086b44e24c399e06db51ed6ef0f4df177ed26f3b904"
+    "pnpm-lock.yaml": "27554661657ad2ea4fb389c03c3e67099e4756192a3e7eaa19badab8f92403a9",
+    "deno.lock": "d1ab08444d00f1b2e447ead257674ed47df6ab256f6fab23393345503599c538"
   },
   "summary": {
-    "total": 710,
+    "total": 733,
     "byEcosystem": {
-      "pnpm": 708,
+      "pnpm": 731,
       "deno-npm": 0,
       "jsr": 2
     },
     "byStatus": {
-      "allowed": 684,
+      "allowed": 707,
       "exception": 0,
       "pendingOwnerDecision": 26,
       "unresolved": 0
     },
     "byEcosystemStatus": {
       "pnpm": {
-        "allowed": 682,
+        "allowed": 705,
         "exception": 0,
         "pendingOwnerDecision": 26,
         "unresolved": 0
@@ -481,8 +481,112 @@
     },
     {
       "ecosystem": "pnpm",
+      "name": "@codemirror/autocomplete",
+      "version": "6.20.4",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/commands",
+      "version": "6.11.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-css",
+      "version": "6.3.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-html",
+      "version": "6.4.12",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-javascript",
+      "version": "6.2.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-json",
+      "version": "6.0.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-markdown",
+      "version": "6.5.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-python",
+      "version": "6.2.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lang-yaml",
+      "version": "6.1.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/language",
+      "version": "6.13.1",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/legacy-modes",
+      "version": "6.5.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/lint",
+      "version": "6.9.8",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
       "name": "@codemirror/state",
       "version": "6.7.6",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@codemirror/streamparser",
+      "version": "6.0.0",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -500,7 +604,7 @@
       "name": "@emnapi/core",
       "version": "1.11.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -508,7 +612,7 @@
       "name": "@emnapi/core",
       "version": "1.9.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -516,7 +620,7 @@
       "name": "@emnapi/runtime",
       "version": "1.11.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -524,7 +628,7 @@
       "name": "@emnapi/runtime",
       "version": "1.9.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -532,7 +636,7 @@
       "name": "@emnapi/wasi-threads",
       "version": "1.2.1",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -540,7 +644,7 @@
       "name": "@emnapi/wasi-threads",
       "version": "1.2.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "override",
       "status": "allowed"
     },
     {
@@ -548,7 +652,7 @@
       "name": "@esbuild/aix-ppc64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -556,7 +660,7 @@
       "name": "@esbuild/android-arm",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -564,7 +668,7 @@
       "name": "@esbuild/android-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -572,7 +676,7 @@
       "name": "@esbuild/android-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -580,7 +684,7 @@
       "name": "@esbuild/darwin-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -588,7 +692,7 @@
       "name": "@esbuild/darwin-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -596,7 +700,7 @@
       "name": "@esbuild/freebsd-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -604,7 +708,7 @@
       "name": "@esbuild/freebsd-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -612,7 +716,7 @@
       "name": "@esbuild/linux-arm",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -620,7 +724,7 @@
       "name": "@esbuild/linux-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -628,7 +732,7 @@
       "name": "@esbuild/linux-ia32",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -636,7 +740,7 @@
       "name": "@esbuild/linux-loong64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -644,7 +748,7 @@
       "name": "@esbuild/linux-mips64el",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -652,7 +756,7 @@
       "name": "@esbuild/linux-ppc64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -660,7 +764,7 @@
       "name": "@esbuild/linux-riscv64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -668,7 +772,7 @@
       "name": "@esbuild/linux-s390x",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -684,7 +788,7 @@
       "name": "@esbuild/netbsd-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -692,7 +796,7 @@
       "name": "@esbuild/netbsd-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -700,7 +804,7 @@
       "name": "@esbuild/openbsd-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -708,7 +812,7 @@
       "name": "@esbuild/openbsd-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -716,7 +820,7 @@
       "name": "@esbuild/openharmony-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -724,7 +828,7 @@
       "name": "@esbuild/sunos-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -732,7 +836,7 @@
       "name": "@esbuild/win32-arm64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -740,7 +844,7 @@
       "name": "@esbuild/win32-ia32",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -748,7 +852,7 @@
       "name": "@esbuild/win32-x64",
       "version": "0.28.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -891,6 +995,86 @@
       "ecosystem": "pnpm",
       "name": "@levischuck/tiny-cbor",
       "version": "0.2.11",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/common",
+      "version": "1.5.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/css",
+      "version": "1.3.9",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/highlight",
+      "version": "1.2.5",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/html",
+      "version": "1.3.13",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/javascript",
+      "version": "1.5.7",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/json",
+      "version": "1.0.3",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/lr",
+      "version": "1.4.13",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/markdown",
+      "version": "1.8.2",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/python",
+      "version": "1.1.20",
+      "licence": "MIT",
+      "resolution": "package.json",
+      "status": "allowed"
+    },
+    {
+      "ecosystem": "pnpm",
+      "name": "@lezer/yaml",
+      "version": "1.0.4",
       "licence": "MIT",
       "resolution": "package.json",
       "status": "allowed"
@@ -1612,7 +1796,7 @@
       "name": "@oxc-parser/binding-android-arm-eabi",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1620,7 +1804,7 @@
       "name": "@oxc-parser/binding-android-arm64",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1628,7 +1812,7 @@
       "name": "@oxc-parser/binding-darwin-arm64",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1636,7 +1820,7 @@
       "name": "@oxc-parser/binding-darwin-x64",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1644,7 +1828,7 @@
       "name": "@oxc-parser/binding-freebsd-x64",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1652,7 +1836,7 @@
       "name": "@oxc-parser/binding-linux-arm-gnueabihf",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1660,7 +1844,7 @@
       "name": "@oxc-parser/binding-linux-arm-musleabihf",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1668,7 +1852,7 @@
       "name": "@oxc-parser/binding-linux-arm64-gnu",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1676,7 +1860,7 @@
       "name": "@oxc-parser/binding-linux-arm64-musl",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1684,7 +1868,7 @@
       "name": "@oxc-parser/binding-linux-ppc64-gnu",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1692,7 +1876,7 @@
       "name": "@oxc-parser/binding-linux-riscv64-gnu",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1700,7 +1884,7 @@
       "name": "@oxc-parser/binding-linux-riscv64-musl",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1708,7 +1892,7 @@
       "name": "@oxc-parser/binding-linux-s390x-gnu",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1732,7 +1916,7 @@
       "name": "@oxc-parser/binding-openharmony-arm64",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1740,7 +1924,7 @@
       "name": "@oxc-parser/binding-wasm32-wasi",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1748,7 +1932,7 @@
       "name": "@oxc-parser/binding-win32-arm64-msvc",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1756,7 +1940,7 @@
       "name": "@oxc-parser/binding-win32-ia32-msvc",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1764,7 +1948,7 @@
       "name": "@oxc-parser/binding-win32-x64-msvc",
       "version": "0.127.0",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1788,7 +1972,7 @@
       "name": "@oxc-resolver/binding-android-arm-eabi",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1796,7 +1980,7 @@
       "name": "@oxc-resolver/binding-android-arm64",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1804,7 +1988,7 @@
       "name": "@oxc-resolver/binding-darwin-arm64",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1812,7 +1996,7 @@
       "name": "@oxc-resolver/binding-darwin-x64",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1820,7 +2004,7 @@
       "name": "@oxc-resolver/binding-freebsd-x64",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1828,7 +2012,7 @@
       "name": "@oxc-resolver/binding-linux-arm-gnueabihf",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1836,7 +2020,7 @@
       "name": "@oxc-resolver/binding-linux-arm-musleabihf",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1844,7 +2028,7 @@
       "name": "@oxc-resolver/binding-linux-arm64-gnu",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1852,7 +2036,7 @@
       "name": "@oxc-resolver/binding-linux-arm64-musl",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1860,7 +2044,7 @@
       "name": "@oxc-resolver/binding-linux-ppc64-gnu",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1868,7 +2052,7 @@
       "name": "@oxc-resolver/binding-linux-riscv64-gnu",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1876,7 +2060,7 @@
       "name": "@oxc-resolver/binding-linux-riscv64-musl",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1884,7 +2068,7 @@
       "name": "@oxc-resolver/binding-linux-s390x-gnu",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1908,7 +2092,7 @@
       "name": "@oxc-resolver/binding-openharmony-arm64",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1916,7 +2100,7 @@
       "name": "@oxc-resolver/binding-wasm32-wasi",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1924,7 +2108,7 @@
       "name": "@oxc-resolver/binding-win32-arm64-msvc",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -1932,7 +2116,7 @@
       "name": "@oxc-resolver/binding-win32-x64-msvc",
       "version": "11.21.2",
       "licence": "MIT",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "allowed"
     },
     {
@@ -4332,7 +4516,7 @@
       "name": "lightningcss-android-arm64",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4340,7 +4524,7 @@
       "name": "lightningcss-darwin-arm64",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4348,7 +4532,7 @@
       "name": "lightningcss-darwin-x64",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4356,7 +4540,7 @@
       "name": "lightningcss-freebsd-x64",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4364,7 +4548,7 @@
       "name": "lightningcss-linux-arm-gnueabihf",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4372,7 +4556,7 @@
       "name": "lightningcss-linux-arm64-gnu",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4380,7 +4564,7 @@
       "name": "lightningcss-linux-arm64-musl",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4404,7 +4588,7 @@
       "name": "lightningcss-win32-arm64-msvc",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
@@ -4412,7 +4596,7 @@
       "name": "lightningcss-win32-x64-msvc",
       "version": "1.33.0",
       "licence": "MPL-2.0",
-      "resolution": "package.json",
+      "resolution": "family",
       "status": "pendingOwnerDecision"
     },
     {
