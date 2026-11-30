@@ -272,7 +272,7 @@ Deno.test("a job for one agent is claimed only by a host that runs that agent", 
     assertEquals(sameAgent.body.agentConfig, { harness: "codex" });
   }));
 
-Deno.test("a job that requires a harness is not claimed by a host that only advertises it", () =>
+Deno.test("a job that requires a harness goes only to a host that advertises it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
       name: "issue1136-unenrolled-harness",
@@ -296,6 +296,7 @@ Deno.test("a job that requires a harness is not claimed by a host that only adve
     );
     const claimAs = async (
       claimant: Awaited<ReturnType<typeof registeredWorker>>,
+      capabilities: readonly string[],
     ) => {
       const claimKey = crypto.randomUUID();
       const response = await workerRequest(
@@ -305,7 +306,7 @@ Deno.test("a job that requires a harness is not claimed by a host that only adve
         {
           claimKey,
           workerHostId: claimant.registration.workerHostId,
-          capabilities: [...workerFixtureCapabilities, "harness:codex"],
+          capabilities,
         },
         { idempotencyKey: claimKey },
       );
@@ -316,18 +317,20 @@ Deno.test("a job that requires a harness is not claimed by a host that only adve
           : await response.text(),
       };
     };
-    assertEquals(await claimAs(worker), { status: 204, jobId: "" });
+    assertEquals(await claimAs(worker, workerFixtureCapabilities), {
+      status: 204,
+      jobId: "",
+    });
     const attempts = await fixture.pgDatabase.query(
       `select id from bakery.job_attempts
         where organization_id = $1 and job_id = $2`,
       [fixture.organizationId, job.jobId],
     );
     assertEquals(attempts.rows, []);
-    const enrolled = await registeredWorker(fixture, {
-      name: "issue1136-enrolled-harness",
-      capabilities: [...workerFixtureCapabilities, "harness:codex"],
-    });
-    assertEquals(await claimAs(enrolled), { status: 200, jobId: job.jobId });
+    assertEquals(
+      await claimAs(worker, [...workerFixtureCapabilities, "harness:codex"]),
+      { status: 200, jobId: job.jobId },
+    );
   }));
 
 Deno.test("a host cannot claim with a harness capability that is not a known agent", () =>

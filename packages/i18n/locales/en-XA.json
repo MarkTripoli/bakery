@@ -8124,6 +8124,7 @@
   "library.skills.editor.problems.where.line": "⟦{file} · ļïñë {line} ŧëšŧ⟧",
   "library.skills.editor.problems.where.column": "⟦{file} · ļïñë {line}, çôļûɱñ {column} ŧëšŧ çôþÿŧ⟧",
   "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧",
+  "files.search.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš šëàŕçĥ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "settings.connections.outcome.reconnectOtherAccount": "⟦Ñôŧĥïñĝ çĥàñĝëð. Ÿôû þïçķëð à ðïƒƒëŕëñŧ àççôûñŧ ƒŕôɱ ŧĥë ôñë ŧĥïš çôññëçŧïôñ ïš ƒôŕ. Ŧô ɱôṽë ŧô àñôŧĥëŕ àççôûñŧ, ŕëɱôṽë ŧĥïš çôññëçŧïôñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "integrations.slack.outcome.reconnectOtherWorkspace": "⟦Ñôŧĥïñĝ çĥàñĝëð. Ÿôû þïçķëð à ðïƒƒëŕëñŧ Šļàçķ ŵôŕķšþàçë ƒŕôɱ ŧĥë ôñë ŧĥïš çôññëçŧïôñ ïš ƒôŕ. Ŧô ɱôṽë ŧô àñôŧĥëŕ ŵôŕķšþàçë, ŕëɱôṽë ŧĥïš çôññëçŧïôñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }
