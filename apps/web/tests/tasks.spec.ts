@@ -636,6 +636,35 @@ test("still: the Work list with a search term", async ({ page }) => {
   await still(page, "work-list-search");
 });
 
+test("the phone's Search panel stays 16px inside both screen edges", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) > 743,
+    "on a wider screen the field itself is in the toolbar",
+  );
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: stillTasks, nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openSearch(page);
+    const panel = page.getByRole("dialog", { name: "Search" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
+    if (width === 390) await still(page, "work-search-panel");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  }
+});
+
 test("still: the phone with a search term applied", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   test.skip(

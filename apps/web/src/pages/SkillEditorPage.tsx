@@ -20,6 +20,7 @@ import {
   failureStatus,
   isForbiddenFailure,
 } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -1164,10 +1165,10 @@ export function SkillEditorPage({ skillId }: { readonly skillId: string }) {
     />
   );
   const back = () =>
-    void navigate({
+    void navigate(leaveDeadEnd({
       to: "/library/skills/$skillId",
       params: { skillId },
-    });
+    }));
   const frame = (content: React.ReactNode) => (
     <>
       {breadcrumbs}

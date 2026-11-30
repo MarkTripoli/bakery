@@ -18,6 +18,7 @@ import {
   SIGN_IN_PATH,
   TWO_FACTOR_PATH,
 } from "../app/auth-required.tsx";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import * as organizationSelection from "../app/organization-selection.ts";
 import {
   useProtectedScope,
@@ -171,7 +172,7 @@ export function InvitationPage() {
       encodeURIComponent(invitationId)
     }`,
     onAccept: () => accept.mutate(),
-    onBackToSignIn: () => void navigate({ to: SIGN_IN_PATH }),
+    onBackToSignIn: () => void navigate(leaveDeadEnd({ to: SIGN_IN_PATH })),
     onCreateAccount: () =>
       void navigate({
         to: REGISTER_PATH,

@@ -146,6 +146,13 @@ export function NewTaskComposer(
       focusAfterPaint(() => branchNotice.current);
     }
   }, [branchChangedFor]);
+  const composer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (layout !== "rail") return;
+    focusAfterPaint(() =>
+      composer.current?.querySelector<HTMLElement>('input[name="title"]')
+    );
+  }, [layout]);
   const [titleCount, setTitleCount] = useState<number | null>(null);
   const [titleRefusals, setTitleRefusals] = useState(0);
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
@@ -384,7 +391,7 @@ export function NewTaskComposer(
     ? undefined
     : repositories.data?.items.find((item) => item.id === branchChangedFor);
   return (
-    <UI.Stack gap="standard">
+    <UI.Stack gap="standard" ref={composer}>
       {branchChanged !== undefined && (
         <div
           data-testid="default-branch-changed"

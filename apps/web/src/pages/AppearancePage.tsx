@@ -125,7 +125,9 @@ export function AppearancePage() {
   }
 
   const submit = async () => {
-    if (current === undefined || scope.organizationId === null) return;
+    if (current === undefined || scope.organizationId === null || !dirty) {
+      return;
+    }
     setSaved(false);
     setSaveState("idle");
     const result = await api.userPreferences.update({

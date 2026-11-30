@@ -21,6 +21,7 @@ import {
   failureStatus,
   isForbiddenFailure,
 } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -890,7 +891,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     />
   );
   const back = () =>
-    void navigate({ to: "/library", search: { tab: "skills" } });
+    void navigate(leaveDeadEnd({ to: "/library", search: { tab: "skills" } }));
 
   if (read.isPending) {
     return (

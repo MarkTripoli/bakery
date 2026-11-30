@@ -10,9 +10,14 @@ import {
   answerSlackPress,
   decideSlackPress,
   type SlackPress,
-  type SlackPressDecision,
+  type SlackPressAction,
   type SlackPressOutcome,
 } from "../work/request-slack-press.ts";
+import {
+  answerSlackQuestionPress,
+  decideSlackQuestionPress,
+  type SlackQuestionPressOutcome,
+} from "./slack-question-presses.ts";
 import type { SlackInstallationRecord } from "./slack-receipts.ts";
 
 export const SLACK_INTERACTION_RECEIVED_EVENT = "slack.interaction_received";
@@ -128,16 +133,20 @@ type ClaimedRow = {
   channelId: string;
   messageTs: string;
   requestId: string;
-  decision: SlackPressDecision;
+  decision: SlackPressAction;
   attempts: number;
 };
 
+type SlackInteractionOutcome =
+  | SlackPressOutcome["kind"]
+  | SlackQuestionPressOutcome["kind"];
+
 export type SlackInteractionResult =
   | Readonly<{ kind: "skipped" }>
-  | Readonly<{ kind: "completed"; outcome: SlackPressOutcome["kind"] }>
+  | Readonly<{ kind: "completed"; outcome: SlackInteractionOutcome }>
   | Readonly<{
     kind: "failed";
-    outcome: SlackPressOutcome["kind"] | null;
+    outcome: SlackInteractionOutcome | null;
     code: SlackInteractionFailure;
   }>;
 
@@ -217,6 +226,40 @@ function replyFailure(error: unknown): SlackInteractionFailure {
     : SlackInteractionFailure.ReplyError;
 }
 
+type DecidedPress = Readonly<{
+  outcome: Readonly<{ kind: SlackInteractionOutcome }>;
+  reply: () => Promise<"shown" | "not_shown" | "none">;
+}>;
+
+async function decidePress(
+  options: SlackInteractionDependencies,
+  organizationId: string,
+  press: SlackPress,
+): Promise<DecidedPress> {
+  const { decision } = press;
+  if (decision === "approve" || decision === "reject") {
+    const outcome = await decideSlackPress(
+      options.database,
+      organizationId,
+      { ...press, decision },
+    );
+    return {
+      outcome,
+      reply: () => answerSlackPress(options, organizationId, press, outcome),
+    };
+  }
+  const outcome = await decideSlackQuestionPress(
+    options.database,
+    organizationId,
+    { ...press, decision },
+  );
+  return {
+    outcome,
+    reply: () =>
+      answerSlackQuestionPress(options, organizationId, press, outcome),
+  };
+}
+
 export async function processSlackInteraction(
   options: SlackInteractionDependencies,
   receiptId: string,
@@ -242,15 +285,12 @@ export async function processSlackInteraction(
     decision: row.decision,
     requestId: row.requestId,
   };
-  const outcome = await decideSlackPress(
-    options.database,
-    row.organizationId,
-    press,
-  );
+  const decided = await decidePress(options, row.organizationId, press);
+  const outcome = decided.outcome;
   let code: SlackInteractionFailure | null = null;
   try {
     const reply = await replyWithin(
-      answerSlackPress(options, row.organizationId, press, outcome),
+      decided.reply(),
       options.replyDeadlineMs ?? SLACK_INTERACTION_REPLY_DEADLINE_MS,
     );
     if (reply === "not_shown") code = SlackInteractionFailure.ReplyNotShown;
