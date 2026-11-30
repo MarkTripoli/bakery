@@ -1105,6 +1105,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0004_two_factor_assurance.sql"
       },
+      "update_checkpoints": {
+        "module": "auth",
+        "migration": "apps/server/src/modules/auth/migrations/bakery/0397_update_checkpoints.sql"
+      },
       "user": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0001_better_auth.sql"

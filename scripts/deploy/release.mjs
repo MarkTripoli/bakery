@@ -628,6 +628,13 @@ export async function transition(
     return done;
   } catch (error) {
     // finish() already undid it, asked and recorded: once is the rule.
+    if (settled.has(error) && BLOCKED_RESUMES.has(error.message)) {
+      await note(operations, progress, {
+        kind: rollback ? "rolled_back" : "updated",
+        from: old.active.sha,
+        to: sha,
+      });
+    }
     if (settled.has(error)) throw error;
     const attempt = askable ? { from: desired.sha, to: old.active.sha } : null;
     throw await undoUpdate(store, operations, error, {
@@ -800,6 +807,7 @@ async function finish(
   progress = () => {},
   askable = false,
 ) {
+  let blocked;
   try {
     await operations.publicSmoke(state.desired);
     state = { ...state, phase: "background" };
@@ -825,7 +833,8 @@ async function finish(
     // lease lapses on its own in the meantime.
     const after = await resumeAndClear(store, operations, committed);
     if (after.resumed !== undefined) progress({ resumed: after.resumed });
-    return after.state;
+    blocked = after.blocked;
+    if (!blocked) return after.state;
   } catch (error) {
     const attempt = askable && state.active
       ? { from: state.desired.sha, to: state.active.sha }
@@ -838,6 +847,9 @@ async function finish(
       wentBack: attempt,
     });
   }
+  const refusal = new Error(blocked);
+  settled.add(refusal);
+  throw refusal;
 }
 
 /**
@@ -849,6 +861,9 @@ async function finish(
 async function resumeAndClear(store, operations, state) {
   if (!state.paused) return { state, resumed: undefined };
   const resumed = await resumeWork(operations, state.paused);
+  if (resumed?.blocked) {
+    return { state, resumed: undefined, blocked: resumed.blocked };
+  }
   if (resumed === null) return { state, resumed };
   const { paused: _, ...rest } = state;
   try {
@@ -868,9 +883,15 @@ async function resumeWork(operations, sha) {
   if (typeof operations.resume !== "function") return undefined;
   try {
     return (await operations.resume(sha)).carriedOver;
-  } catch {
+  } catch (error) {
+    if (BLOCKED_RESUMES.has(error?.message)) return { blocked: error.message };
     return null;
   }
+}
+
+function blockedOr(after) {
+  if (after.blocked) throw new Error(after.blocked);
+  return after.state;
 }
 
 export async function recover(store, operations) {
@@ -879,7 +900,7 @@ export async function recover(store, operations) {
     // Also the way out when the launcher died after pausing and before it
     // resumed: the record is cleared only once work really resumed.
     if (state.paused && state.phase === "committed") {
-      return (await resumeAndClear(store, operations, state)).state;
+      return blockedOr(await resumeAndClear(store, operations, state));
     }
     return state;
   }
@@ -906,7 +927,7 @@ export async function recover(store, operations) {
   await store.write(restored);
   // Only after the old version is serving again, so work never starts against
   // a version that is not answering. The record stays until it really resumed.
-  return (await resumeAndClear(store, operations, restored)).state;
+  return blockedOr(await resumeAndClear(store, operations, restored));
 }
 
 export async function restoreAfterBoot(store, operations) {
@@ -953,6 +974,13 @@ const PAUSE_REFUSALS = {
   75: "INSTALLATION_RESTORING",
   76: "MAINTENANCE_HELD",
 };
+const RESUME_REFUSALS = {
+  77: "UPDATE_STATE_MOVED",
+  78: "UPDATE_EFFECT_UNCERTAIN",
+};
+export const BLOCKED_RESUMES = new Set(Object.values(RESUME_REFUSALS));
+export const BLOCKED_EXIT_CODE = 3;
+export const ACCEPT_MOVED = "--accept-moved";
 
 async function hostAction(name, ...args) {
   try {
@@ -981,8 +1009,13 @@ export async function updateTask(sha, subcommand, ...args) {
     const stdout = await hostAction("update", sha, subcommand, ...args);
     return JSON.parse(stdout.trim().split("\n").at(-1));
   } catch (error) {
-    const refusal = PAUSE_REFUSALS[Number(error.message.split(":")[1])];
-    if (subcommand === "pause" && refusal) throw new Error(refusal);
+    const exit = Number(error.message.split(":")[1]);
+    const refusal = subcommand === "pause"
+      ? PAUSE_REFUSALS[exit]
+      : subcommand === "resume"
+      ? RESUME_REFUSALS[exit]
+      : undefined;
+    if (refusal) throw new Error(refusal);
     throw error;
   }
 }
@@ -1248,7 +1281,10 @@ export function gateApprovalDeps({ yes = false } = {}, io = {}) {
   };
 }
 
-export function hostOperations(config, { yes = false } = {}) {
+export function hostOperations(
+  config,
+  { yes = false, acceptMoved = false } = {},
+) {
   const action = hostAction;
   const switchProxy = async (active) => {
     const path = "/etc/bakery/Caddyfile.next";
@@ -1257,7 +1293,8 @@ export function hostOperations(config, { yes = false } = {}) {
   };
   return {
     pause: (sha) => updateTask(sha, "pause"),
-    resume: (sha) => updateTask(sha, "resume"),
+    resume: (sha) =>
+      updateTask(sha, "resume", ...(acceptMoved ? [ACCEPT_MOVED] : [])),
     policy: (sha) => updateTask(sha, "policy"),
     gate: (activeSha, sha) => gateReview(activeSha, sha),
     ask: (context) => askAtTerminal(context, { yes }),
@@ -1344,7 +1381,10 @@ async function main() {
   // approve-gate refuses it: a change to the checks or the launcher is approved
   // by a person who has read the files it shows, never by a script.
   const yes = args.includes("--yes");
-  const [command, sha, checksum] = args.filter((arg) => arg !== "--yes");
+  const acceptMoved = args.includes(ACCEPT_MOVED);
+  const [command, sha, checksum] = args.filter((arg) =>
+    arg !== "--yes" && arg !== ACCEPT_MOVED
+  );
   let lastStep = 0;
   // `resumed` is what waited through an update: counts, null when work could
   // not be resumed, undefined when nothing was paused.
@@ -1362,11 +1402,12 @@ async function main() {
     console.log(stepLine(event));
   };
   try {
-    await run(command, sha, checksum, progress, notes, { yes });
+    await run(command, sha, checksum, progress, notes, { yes, acceptMoved });
   } catch (error) {
     const state = await readState();
     const code = error instanceof Error ? error.message.split(":")[0] : "";
-    const failed = ["deploy", "bootstrap", "rollback"].includes(command)
+    const failed = ["deploy", "bootstrap", "rollback"].includes(command) &&
+        !BLOCKED_RESUMES.has(code)
       ? failedStepLine(lastStep + 1, STEP_LABELS.length, code)
       : null;
     if (failed) console.error(failed);
@@ -1399,7 +1440,7 @@ async function main() {
         notes.recorded?.findLast((e) => e.kind.startsWith("decided_")),
       )
     ) console.error(line);
-    process.exitCode = 1;
+    process.exitCode = BLOCKED_RESUMES.has(code) ? BLOCKED_EXIT_CODE : 1;
   }
 }
 

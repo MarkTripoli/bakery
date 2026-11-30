@@ -149,6 +149,22 @@ export function failureLines(error, context = {}) {
         "A backup is running, so Bakery was not updated. Nothing was changed.",
         `${running(context)} Try again when the backup has finished.`,
       );
+    case "UPDATE_STATE_MOVED":
+      return lines(
+        "Blocked: state moved during the update.",
+        `${running(context)} Work stays paused, because tasks, questions`,
+        "or budgets changed while Bakery was paused. A person has to check",
+        "them before work resumes. When they are fine, run:",
+        `  ${COMMAND} recover --accept-moved`,
+      );
+    case "UPDATE_EFFECT_UNCERTAIN":
+      return lines(
+        "Blocked: an outside action may or may not have happened during the",
+        `update. ${running(context)} Work stays paused until a person`,
+        "checks it.",
+        `See it: ${COMMAND} status --unsure`,
+        `When it is fine, run: ${COMMAND} recover --accept-moved`,
+      );
     case "DRAIN_TIMEOUT":
       return lines(
         "Work that is running did not finish in time, so Bakery was not",
