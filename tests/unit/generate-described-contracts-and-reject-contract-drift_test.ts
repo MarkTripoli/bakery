@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "16d390d9f4e29e7553b15d33df68072737dea838",
+    "83d0810e783386c22059c91b38bb3c66cd57d020",
   ];
+  const newestDisplacedBase = "16d390d9f4e29e7553b15d33df68072737dea838";
+  const newestDisplacedDigest =
+    "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
   const latestDisplacedBase = "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7";
   const displacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
   const earlierDisplacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
@@ -896,7 +899,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
+    "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1344,6 +1347,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    newestDisplaced,
     latestDisplaced,
     displaced,
     earlierDisplaced,
@@ -1353,6 +1357,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      newestDisplaced,
       latestDisplaced,
       displaced,
       earlierDisplaced,
@@ -1365,7 +1370,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[latestDisplacedBase], approvedDigest],
+      [[newestDisplacedBase], newestDisplacedDigest],
+      [[latestDisplacedBase], newestDisplacedDigest],
       [[displacedBase], displacedDigest],
       [[earlierDisplacedBase], displacedDigest],
       [[earliestDisplacedBase], displacedDigest],
