@@ -553,10 +553,10 @@ type ProviderCheckTarget = {
 
 const PROVIDER_CHECK_DEADLINE_MS = 10_000;
 
-async function storedBearerToken(
+export async function storedBearerToken(
   transaction: PgTransactionClient,
-  dependencies: IntegrationsDependencies,
-  connection: CheckedConnection,
+  dependencies: Pick<IntegrationsDependencies, "secretsKey">,
+  connection: Pick<CheckedConnection, "provider" | "credentialSecretId">,
 ): Promise<string> {
   const provider = checkedProvider(connection.provider);
   if (connection.credentialSecretId === null) {
