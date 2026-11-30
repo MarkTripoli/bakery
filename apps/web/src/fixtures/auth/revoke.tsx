@@ -2,6 +2,7 @@ import type { JSX } from "react";
 import { RevokeSessionsScreen } from "../../screens/RevokeSessionsScreen.tsx";
 
 const callbacks = {
+  onBack: () => {},
   onCancel: () => {},
   onConfirm: () => {},
   onRetry: () => {},

@@ -3,13 +3,14 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export type RevokeSessionsScreenProps = {
   /** `loading`/`error` cover the session list the count comes from. */
-  readonly state: "loading" | "error" | "confirm" | "success";
+  readonly state: "loading" | "error" | "confirm" | "success" | "notFound";
   /** `confirm` only: how many sessions the confirmation signs out. */
   readonly count: number;
   /** `confirm` only: the revocation is in flight. */
   readonly pending: boolean;
   /** `confirm` only: the last attempt failed and may be retried. */
   readonly failed: boolean;
+  readonly onBack: () => void;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
   /** `error` only: retries the session list query. */
@@ -26,10 +27,40 @@ export type RevokeSessionsScreenProps = {
  * "Return to sessions" button.
  */
 export function RevokeSessionsScreen(
-  { count, failed, onCancel, onConfirm, onRetry, onReturn, pending, state }:
-    RevokeSessionsScreenProps,
+  {
+    count,
+    failed,
+    onBack,
+    onCancel,
+    onConfirm,
+    onRetry,
+    onReturn,
+    pending,
+    state,
+  }: RevokeSessionsScreenProps,
 ) {
   const { translate } = useI18n();
+  if (state === "notFound") {
+    return (
+      <UI.EmptyState
+        action={
+          <UI.Button onClick={onBack} type="button" variant="secondary">
+            {translate("auth.settings.sessions.revoke.notFoundBack")}
+          </UI.Button>
+        }
+        align="start"
+        data-testid="revoke-sessions-not-found"
+        description={translate(
+          "auth.settings.sessions.revoke.notFoundDescription",
+        )}
+        inset="page"
+        layout="centered"
+        title={translate("auth.settings.sessions.revoke.notFoundTitle")}
+        titleStyle="heading"
+        variant="filtered"
+      />
+    );
+  }
   const success = state === "success";
   if (state === "loading" || state === "error") {
     return (

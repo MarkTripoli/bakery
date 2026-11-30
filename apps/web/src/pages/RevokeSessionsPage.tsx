@@ -19,6 +19,8 @@ import {
   useQueryScopeController,
 } from "../app/query-scope-context.tsx";
 import { useSessionController } from "../app/session-context.tsx";
+import { isUuid } from "@bakery/contracts/contracts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { RevokeSessionsScreen } from "../screens/RevokeSessionsScreen.tsx";
 import { failsWholePage } from "../shell/status-page-kind.ts";
 
@@ -143,6 +145,7 @@ export function RevokeSessionsPage(
 
   const [pending, runConfirm] = useSingleFlightSubmit(handleConfirm);
 
+  const notFound = sessionId !== null && !isUuid(sessionId);
   const count = sessionId !== null
     ? 1
     : sessions.data
@@ -165,12 +168,16 @@ export function RevokeSessionsPage(
     <RevokeSessionsScreen
       count={count}
       failed={failed}
+      onBack={() =>
+        void navigate(leaveDeadEnd({ to: SESSIONS_SETTINGS_PATH, search: {} }))}
       onCancel={() => returnToSessions(false)}
       onConfirm={() => void runConfirm()}
       onRetry={() => void sessions.refetch()}
       onReturn={() => returnToSessions(false)}
       pending={pending}
-      state={done
+      state={notFound
+        ? "notFound"
+        : done
         ? "success"
         : nothingToRevoke || sessionId === null && sessions.isPending
         ? "loading"
