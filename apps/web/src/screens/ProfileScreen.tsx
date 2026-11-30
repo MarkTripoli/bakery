@@ -44,8 +44,6 @@ export type ProfileScreenProps = {
   readonly saveFailed: boolean;
   readonly dirty: boolean;
   readonly pending: boolean;
-  /** Opens Account & security, where the email is changed. */
-  readonly onChangeEmail: () => void;
   readonly onChange: (field: ProfileField, value: string) => void;
   readonly onSave: () => void;
   readonly onRetry: () => void;
@@ -69,7 +67,6 @@ export function ProfileScreen(
     image,
     errors,
     onChange,
-    onChangeEmail,
     onRefresh,
     onReload,
     onRetry,
@@ -201,9 +198,6 @@ export function ProfileScreen(
                     </UI.Badge>
                   )
                   : null}
-                <UI.Button onClick={onChangeEmail} variant="secondary">
-                  {translate("profile.changeEmail")}
-                </UI.Button>
               </UI.Inline>
             </UI.Field>
             <UI.Inline gap="compact">

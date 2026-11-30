@@ -42,11 +42,11 @@ export function WorkspaceSwitcher(
     >
       <Popover
         label={label}
-        onOpenChange={setOpen}
-        open={open}
         triggerLabel={typeof workspace === "string"
           ? `${workspace}, ${label}`
-          : label}
+          : undefined}
+        onOpenChange={setOpen}
+        open={open}
         trigger={
           <span className="bakery-workspace-switcher__trigger">
             {variant === "compact" ? <IconGlyph name="building" /> : null}

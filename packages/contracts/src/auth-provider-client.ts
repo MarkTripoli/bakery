@@ -9,6 +9,7 @@ import { z } from "zod";
  */
 export type AuthProviderFailureCode =
   | "INVALID_CREDENTIALS"
+  | "INVALID_EMAIL"
   | "ACCOUNT_EXISTS"
   | "TWO_FACTOR_INVALID"
   | "TWO_FACTOR_SESSION_EXPIRED"
@@ -173,6 +174,7 @@ export type AuthProviderClient = {
  */
 const PROVIDER_CODE_MAP: Readonly<Record<string, AuthProviderFailureCode>> = {
   INVALID_EMAIL_OR_PASSWORD: "INVALID_CREDENTIALS",
+  INVALID_EMAIL: "INVALID_EMAIL",
   // Better Auth 1.7.3 throws this exact key for a conflicting sign-up email
   // (`BASE_ERROR_CODES.USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`); the shorter
   // `USER_ALREADY_EXISTS` key exists but is not what `sign-up/email` throws.

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Avatar, avatarInitials } from "../atoms/Avatar.tsx";
+import { Avatar } from "../atoms/Avatar.tsx";
 import { IconGlyph } from "../atoms/IconGlyph.tsx";
 import { Menu, type MenuItem } from "./Menu.tsx";
 import { Popover } from "./Popover.tsx";
@@ -40,12 +40,12 @@ export function UserMenu(
     >
       <Popover
         label={label}
+        triggerNamedByContent
         onOpenChange={setOpen}
         open={open}
-        triggerLabel={`${avatarInitials(name)} ${name} ${label}`}
         trigger={
           <span className="bakery-user-menu__trigger">
-            <Avatar alt={name} aria-hidden="true" size="small" />{" "}
+            <Avatar alt={name} aria-hidden="true" size="small" />
             <span
               className="bakery-user-menu__name"
               data-rail="truncation-allowed"

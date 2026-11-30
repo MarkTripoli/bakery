@@ -12,7 +12,12 @@ import {
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import { organizationActor } from "./auth-attempts.ts";
-import { identityForProviderId, providerManifestForId } from "./registry.ts";
+import {
+  identityForProviderId,
+  type InstallationAccount,
+  installationSettingsUrlFor,
+  providerManifestForId,
+} from "./registry.ts";
 import { oauth2ProviderFor } from "./oauth2-connect.ts";
 import { PROVIDER_REMOVAL_CODES } from "./connection-problems.ts";
 
@@ -27,6 +32,15 @@ const TIMESTAMP = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 // internal. The creating principal is shown (#68: "who connected").
 const connectionColumns = `connection.id, connection.provider,
   connection.label, connection.external_account_id as "externalAccountId",
+  (
+    select json_build_object(
+      'accountType', installation.account_type,
+      'accountLogin', installation.account_login,
+      'authorizationId', installation.external_authorization_id
+    )
+      from bakery.integration_installations as installation
+     where installation.id = connection.installation_id
+  ) as "installationAccount",
   connection.config, connection.secret_id as "secretId",
   connection.granted_permissions as "grantedScopes",
   connection.granted_scope_names as "grantedScopeNames",
@@ -70,13 +84,19 @@ const connectionProjection = `select ${connectionColumns}
   where connection.organization_id = $1 and connection.id = $2
     and connection.archived_at is null`;
 
-type ConnectionRow = Omit<Connection, "status"> & {
+type ConnectionRow = Omit<Connection, "status" | "installationSettingsUrl"> & {
   status: string;
+  installationAccount: InstallationAccount | null;
 };
 
-function toConnection(connection: ConnectionRow): Connection {
+function toConnection(
+  { installationAccount, ...connection }: ConnectionRow,
+): Connection {
   return contractSchemas.IntegrationConnection.parse({
     ...connection,
+    installationSettingsUrl: installationAccount === null
+      ? null
+      : installationSettingsUrlFor(connection.provider, installationAccount),
     status: connectionStatus(connection.status, connection.health),
     health: scopesMissing(connection) &&
         (connection.health === "unknown" || connection.health === "healthy")
@@ -85,7 +105,9 @@ function toConnection(connection: ConnectionRow): Connection {
   });
 }
 
-function scopesMissing(connection: ConnectionRow): boolean {
+function scopesMissing(
+  connection: Omit<ConnectionRow, "installationAccount">,
+): boolean {
   const granted = connection.grantedScopeNames;
   if (!Array.isArray(granted)) return false;
   const requested = oauth2ProviderFor(connection.provider)?.profile.scopes ??

@@ -11,6 +11,7 @@ import {
   splitFrontMatter,
 } from "../markdown-front-matter.ts";
 import { useEdgeFade } from "../use-edge-fade.ts";
+import { useHighlightedCode } from "../use-highlighted-code.ts";
 
 export type MarkdownLabels = {
   readonly htmlAsText: string;
@@ -84,14 +85,16 @@ function inline(
 }
 
 function CodeBox(
-  { text, label, still = false }: {
+  { text, label, language = "", still = false }: {
     readonly text: string;
     readonly label: string;
+    readonly language?: string;
     readonly still?: boolean;
   },
 ) {
   const ref = useRef<HTMLPreElement>(null);
   const fade = useEdgeFade(ref, text);
+  const shown = useHighlightedCode(text, language);
   const scrolls = !still && (fade.left || fade.right);
   return (
     <div className="ui-markdown__code-frame">
@@ -105,7 +108,7 @@ function CodeBox(
         role={scrolls ? "group" : undefined}
         tabIndex={scrolls ? 0 : undefined}
       >
-        <code>{text}</code>
+        <code>{shown}</code>
       </pre>
     </div>
   );
@@ -159,6 +162,7 @@ function blocks(
           <CodeBox
             key={index}
             label={labels.code}
+            language={block.kind === "code" ? block.language : ""}
             still={still}
             text={block.text}
           />

@@ -257,6 +257,28 @@ for (
       }
     });
 
+    test("choosing no permission is an error under the Permissions label, and Save moves focus to the first permission", async ({ page }) => {
+      const state = await rolesFixture(page);
+      await page.goto("/settings/organization/roles");
+      const panel = page.getByTestId("custom-roles");
+      await panel.getByRole("button", { name: "Create custom role" }).click();
+      await panel.getByRole("button", { name: "Save role" }).click();
+      await expect(panel.getByText("Enter a role name.")).toBeVisible();
+      await expect(panel.getByRole("checkbox").first()).not.toBeFocused();
+      await panel.getByLabel("Role name").fill("Auditors");
+      await panel.getByLabel("Role key").fill("auditors");
+      await panel.getByRole("button", { name: "Save role" }).click();
+      const group = panel.getByTestId("custom-role-permissions");
+      const message = group.getByRole("alert");
+      await expect(message).toHaveText("Choose at least one permission.");
+      await expect(group).toHaveAttribute(
+        "aria-describedby",
+        (await message.getAttribute("id")) ?? "",
+      );
+      await expect(panel.getByRole("checkbox").first()).toBeFocused();
+      expect(state.writes).toEqual([]);
+    });
+
     test("creates, edits, assigns, unassigns and deletes a custom role", async ({ page }) => {
       const state = await rolesFixture(page);
       await page.goto("/settings/organization/roles");

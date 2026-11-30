@@ -158,6 +158,7 @@ const mappingRows: ReadonlyArray<
     code: "INVALID_EMAIL_OR_PASSWORD",
     expected: "INVALID_CREDENTIALS",
   },
+  { status: 400, code: "INVALID_EMAIL", expected: "INVALID_EMAIL" },
   {
     status: 422,
     code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",

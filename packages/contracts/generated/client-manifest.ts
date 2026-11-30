@@ -20451,7 +20451,7 @@ export const clientManifest = {
           "description": "Body text of the memory's first revision: the learned fact, decision, or recurring pattern being recorded. MemoryCreate.content must contain at most 20000 characters."
         },
         "provenance": {
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -20498,7 +20498,7 @@ export const clientManifest = {
         "provenance"
       ],
       "additionalProperties": false,
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede.",
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active.",
       "$defs": {
         "__schema0": {
           "description": "JSON value node.",
@@ -49942,6 +49942,20 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
               },
+              "installationSettingsUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+              },
               "config": {
                 "anyOf": [
                   {
@@ -50166,6 +50180,7 @@ export const clientManifest = {
               "provider",
               "label",
               "externalAccountId",
+              "installationSettingsUrl",
               "config",
               "secretId",
               "grantedScopes",
@@ -53824,6 +53839,65 @@ export const clientManifest = {
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
                         "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "suggestedByRunStepId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                      },
+                      "suggestedByStepKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                      },
+                      "suggestedByRunId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                      },
+                      "suggestedByTaskId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                       }
                     },
                     "required": [
@@ -53842,7 +53916,11 @@ export const clientManifest = {
                       "createdByName",
                       "createdAt",
                       "updatedAt",
-                      "version"
+                      "version",
+                      "suggestedByRunStepId",
+                      "suggestedByStepKey",
+                      "suggestedByRunId",
+                      "suggestedByTaskId"
                     ],
                     "additionalProperties": false,
                     "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -53890,6 +53968,50 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "approvedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedBy may be null in this transport value."
+              },
+              "approvedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The approver's display name, or null when there is no approver or no name."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedByName may be null in this transport value."
+              },
+              "approvedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedAt may be null in this transport value."
               }
             },
             "required": [
@@ -53903,7 +54025,10 @@ export const clientManifest = {
               "status",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "approvedBy",
+              "approvedByName",
+              "approvedAt"
             ],
             "additionalProperties": false,
             "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place."
@@ -54248,6 +54373,65 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "suggestedByRunStepId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+              },
+              "suggestedByStepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+              },
+              "suggestedByRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+              },
+              "suggestedByTaskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
               }
             },
             "required": [
@@ -54266,7 +54450,11 @@ export const clientManifest = {
               "createdByName",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "suggestedByRunStepId",
+              "suggestedByStepKey",
+              "suggestedByRunId",
+              "suggestedByTaskId"
             ],
             "additionalProperties": false,
             "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -74008,6 +74196,20 @@ export const clientManifest = {
           "maxLength": 65536,
           "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
         },
+        "installationSettingsUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+        },
         "config": {
           "anyOf": [
             {
@@ -74232,6 +74434,7 @@ export const clientManifest = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
@@ -77627,6 +77830,65 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "suggestedByRunStepId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                },
+                "suggestedByStepKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                },
+                "suggestedByRunId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                },
+                "suggestedByTaskId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                 }
               },
               "required": [
@@ -77645,7 +77907,11 @@ export const clientManifest = {
                 "createdByName",
                 "createdAt",
                 "updatedAt",
-                "version"
+                "version",
+                "suggestedByRunStepId",
+                "suggestedByStepKey",
+                "suggestedByRunId",
+                "suggestedByTaskId"
               ],
               "additionalProperties": false,
               "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -77693,6 +77959,50 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "approvedBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedBy may be null in this transport value."
+        },
+        "approvedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The approver's display name, or null when there is no approver or no name."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedByName may be null in this transport value."
+        },
+        "approvedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedAt may be null in this transport value."
         }
       },
       "required": [
@@ -77706,7 +78016,10 @@ export const clientManifest = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "additionalProperties": false,
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
@@ -77991,6 +78304,65 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "suggestedByRunStepId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+        },
+        "suggestedByStepKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+        },
+        "suggestedByRunId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+        },
+        "suggestedByTaskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
         }
       },
       "required": [
@@ -78009,7 +78381,11 @@ export const clientManifest = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "additionalProperties": false,
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -102840,6 +103216,19 @@ export const clientManifest = {
           ],
           "description": "IntegrationAppRegistration.ownerType may be null in this transport value."
         },
+        "public": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationAppRegistration.public may be null in this transport value."
+        },
         "htmlUrl": {
           "anyOf": [
             {
@@ -103054,6 +103443,7 @@ export const clientManifest = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",

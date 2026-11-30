@@ -20,8 +20,18 @@ import {
 import type { z } from "zod";
 import type { PgTransactionClient } from "../../../platform/database.ts";
 import type { OrganizationActor } from "../application/authority.ts";
+import { isAdministratorKey } from "../application/authorize.ts";
 
 type OrganizationRoleOut = z.output<typeof contractSchemas.OrganizationRole>;
+
+function assertGuestHoldable(permissions: readonly string[]): void {
+  if (permissions.some(isAdministratorKey)) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "custom_role_has_admin_keys" },
+    });
+  }
+}
 
 /** Custom role writes: create, update and assign. */
 export type CustomRoles = Readonly<{
@@ -103,6 +113,7 @@ export const customRoles: CustomRoles = {
     // neither raise a role past itself nor quietly strip a stronger one.
     assertWithinCaller(actor, current.permissions);
     assertWithinCaller(actor, permissions);
+    if (current.memberCount > 0) assertGuestHoldable(permissions);
     await transaction.query(
       `update bakery.organization_roles
       set name = $3, description = $4, permissions = $5,
@@ -122,8 +133,8 @@ export const customRoles: CustomRoles = {
   async assignRole(transaction, actorInput, roleId, input) {
     const actor = await freshActor(transaction, actorInput);
     const role = await readRole(transaction, actor.organizationId, roleId);
-    // The assigner must hold everything it hands out.
     assertWithinCaller(actor, role.permissions);
+    assertGuestHoldable(role.permissions);
     const member = await lockActiveMember(
       transaction,
       actor.organizationId,

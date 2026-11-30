@@ -122,6 +122,66 @@ for (
       await still(page, "files-top");
     });
 
+    test("inside your personal folder every file shows its own name, and only the top reads Your files", async ({ page }) => {
+      const mine = ["notes.md", "budget.csv", "trip.pdf"].map((
+        name,
+        index,
+      ) => ({
+        id: 70 + index,
+        parent: 12,
+        path: `/users/me/${name}`,
+        name,
+        kind: "file" as const,
+        policy: "personal" as const,
+        sizeBytes: 100,
+      }));
+      await filesFixture(page, { tree: [...TREE, ...mine] });
+      await page.goto("/files/users/me");
+      const files = page.getByTestId("files-page");
+      for (const entry of mine) {
+        await expect(
+          files.locator(`[data-entry-id="${uuid(entry.id)}"]`),
+        ).toContainText(entry.name);
+      }
+      await expect(
+        files.locator(`[data-entry-id="${uuid(70)}"]`).getByText(
+          "Your files",
+        ),
+      ).toHaveCount(0);
+    });
+
+    test("a search over 200 characters says so under the box and sends nothing", async ({ page }) => {
+      const { seen } = await filesFixture(page);
+      await page.goto("/files/projects/web-app");
+      const box = page.getByRole("searchbox", { name: "Search files by name" });
+      await box.fill("a".repeat(201));
+      await expect(
+        page.getByText("Use 200 characters or fewer. This search has 201."),
+      ).toBeVisible();
+      await expect(box).toHaveAttribute("aria-invalid", "true");
+      await page.waitForTimeout(700);
+      await expect(page.getByText("The search did not run.")).toHaveCount(0);
+      expect(seen.searches.filter((search) => search.includes("aaaa")))
+        .toHaveLength(0);
+      await expect(page.getByRole("link", { name: "docs" })).toBeVisible();
+      await box.fill("a".repeat(200));
+      await expect(page.getByText(/Use 200 characters or fewer/)).toHaveCount(
+        0,
+      );
+      await expect(box).not.toHaveAttribute("aria-invalid", "true");
+    });
+
+    test("an address that carries over 200 characters of search shows the same error, not a failed search", async ({ page }) => {
+      const { seen } = await filesFixture(page);
+      await page.goto(`/files/projects/web-app?q=${"b".repeat(230)}`);
+      await expect(
+        page.getByText("Use 200 characters or fewer. This search has 230."),
+      ).toBeVisible();
+      await expect(page.getByText("The search did not run.")).toHaveCount(0);
+      expect(seen.searches.filter((search) => search.includes("bbbb")))
+        .toHaveLength(0);
+    });
+
     test("a folder lists its folders first, then its files, with kind, size and date", async ({ page }) => {
       await filesFixture(page);
       await page.goto("/files/projects/web-app");
@@ -304,6 +364,37 @@ for (
       await expect(page).not.toHaveURL(/version=/);
       await expect(page.getByText("The current plan: fix the redirect"))
         .toBeVisible();
+    });
+
+    test("Details for an older version describe that version, and the current one describes the file", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [
+          { revision: 2, isCurrent: true, sizeBytes: 4200 },
+          {
+            revision: 1,
+            isCurrent: false,
+            sizeBytes: 14,
+            mediaType: "text/plain",
+            createdAt: "2026-02-03T10:00:00.000Z",
+          },
+        ],
+      });
+      await page.goto(
+        `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
+      );
+      const details = page.getByTestId("file-details");
+      const row = (title: string) =>
+        details
+          .locator("[data-ui-component=descriptionItem]")
+          .filter({ has: page.getByText(title, { exact: true }) })
+          .locator(".ui-description-item__description");
+      await expect(row("Type")).toHaveText("text/plain");
+      await expect(row("Size")).toHaveText("14 B");
+      await expect(row("Changed")).toContainText("Feb 3, 2026");
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}&tab=details`);
+      await expect(row("Type")).toHaveText("text/markdown");
+      await expect(row("Size")).toHaveText("4.1 KB");
+      await expect(row("Changed")).toContainText("Jan 2, 2026");
     });
 
     test("a version in the address opens that version", async ({ page }) => {
@@ -1192,6 +1283,40 @@ for (
       await page.goto(`/files/projects/web-app?file=${uuid(40)}&tab=uses`);
       await expect(page.getByText("Nothing has used this file yet"))
         .toBeVisible();
+    });
+  });
+}
+
+for (const width of [800, 1024, 1200]) {
+  test.describe(`tablet ${width}: a file opens on its own page`, () => {
+    test.use({ viewport: { width, height: 800 } });
+
+    test("the file is a page with a back link, there is no side panel, and Open works", async ({ page }) => {
+      const long = {
+        ...TREE.find((entry) => entry.id === 43)!,
+        id: 49,
+        name: "long.txt",
+        path: "/projects/web-app/media/long.txt",
+        mediaType: "text/plain",
+        kindName: null,
+        sizeBytes: 300,
+      };
+      await filesFixture(page, { tree: [...TREE, long] });
+      await page.goto(`/files/projects/web-app/media?file=${uuid(49)}`);
+      const details = page.getByTestId("file-details");
+      await expect(details).toBeVisible();
+      await expect(page.locator("[data-ui-component=inspectorPanel]"))
+        .toHaveCount(0);
+      await expect(page.getByRole("link", { name: "Back to media" }))
+        .toBeVisible();
+      await details.getByRole("button", { name: "Open", exact: true }).click();
+      await expect(details.locator("pre")).toContainText("Line 40");
+      await expect(page.getByTestId("file-opened")).toHaveCount(0);
+      const overflow = await page.evaluate(() =>
+        document.documentElement.scrollWidth -
+        document.documentElement.clientWidth
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
     });
   });
 }

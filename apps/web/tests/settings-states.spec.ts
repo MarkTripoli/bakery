@@ -1766,6 +1766,17 @@ test.describe("profile page", () => {
     await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   });
 
+  test("the email is text only: nothing offers a change that does not exist", async ({ page }) => {
+    await mockProfile(page, { emailVerified: true });
+    await page.goto("/settings/profile");
+    await expect(page.getByTestId("profile-email")).toHaveText(
+      "alex.morgan@example.com",
+    );
+    await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change email" }))
+      .toHaveCount(0);
+  });
+
   test("saves only the changed fields with the version it read", async ({ page }) => {
     const profile = await mockProfile(page);
     await page.goto("/settings/profile");

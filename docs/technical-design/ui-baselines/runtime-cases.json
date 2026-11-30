@@ -1255,6 +1255,20 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.problemList.contract.desktop-light-fine",
+      "catalogId": "ui.problemList",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-molecules-problemlist--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.codeEditor.contract.desktop-light-fine",
+      "catalogId": "ui.codeEditor",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-codeeditor--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.presenceRow.contract.desktop-light-fine",
       "catalogId": "ui.presenceRow",
       "requiredCaseId": "contract",

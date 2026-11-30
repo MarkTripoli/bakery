@@ -110,44 +110,36 @@ Deno.test("files are grouped as the instructions and the rest", () => {
   assertEquals(groupFiles({ entryPath: "SKILL.md", files: [] }).entry, null);
 });
 
-Deno.test("a problem reads tied to its file and line, or to the whole skill", () => {
-  assertEquals(
-    problemWords({
-      file: null,
-      line: null,
-      code: "c",
-      message: "Too big.",
-      missingPath: null,
-    }),
-    {
-      key: "library.skills.editor.problems.whole",
-      values: { message: "Too big." },
+Deno.test("a problem says where it is and what is wrong", () => {
+  const problem = {
+    column: null,
+    code: "c",
+    message: "Bad.",
+    missingPath: null,
+  };
+  assertEquals(problemWords({ ...problem, file: null, line: null }), {
+    where: { key: "library.skills.editor.problems.where.whole", values: {} },
+    sentence: "Bad.",
+  });
+  assertEquals(problemWords({ ...problem, file: "SKILL.md", line: null }), {
+    where: "SKILL.md",
+    sentence: "Bad.",
+  });
+  assertEquals(problemWords({ ...problem, file: "SKILL.md", line: 3 }), {
+    where: {
+      key: "library.skills.editor.problems.where.line",
+      values: { file: "SKILL.md", line: 3 },
     },
-  );
+    sentence: "Bad.",
+  });
   assertEquals(
-    problemWords({
-      file: "SKILL.md",
-      line: null,
-      code: "c",
-      message: "Bad.",
-      missingPath: null,
-    }),
+    problemWords({ ...problem, file: "SKILL.md", line: 3, column: 18 }),
     {
-      key: "library.skills.editor.problems.file",
-      values: { file: "SKILL.md", message: "Bad." },
-    },
-  );
-  assertEquals(
-    problemWords({
-      file: "SKILL.md",
-      line: 3,
-      code: "c",
-      message: "Bad.",
-      missingPath: null,
-    }),
-    {
-      key: "library.skills.editor.problems.line",
-      values: { file: "SKILL.md", line: 3, message: "Bad." },
+      where: {
+        key: "library.skills.editor.problems.where.column",
+        values: { file: "SKILL.md", line: 3, column: 18 },
+      },
+      sentence: "Bad.",
     },
   );
 });
@@ -157,11 +149,18 @@ Deno.test("a missing licence is said in plain words, not the server's", () => {
     problemWords({
       file: null,
       line: null,
+      column: null,
       code: "license",
       message: "The manifest needs a license of 1 to 200 printable characters.",
       missingPath: null,
     }),
-    { key: "library.skills.editor.problems.licence", values: {} },
+    {
+      where: {
+        key: "library.skills.editor.problems.where.settings",
+        values: {},
+      },
+      sentence: { key: "library.skills.editor.problems.licence", values: {} },
+    },
   );
 });
 
@@ -192,6 +191,35 @@ Deno.test("what the contract leaves untyped is read as files and problems, and s
     }, "nope"],
   } as never);
   assertEquals(check.problems, [
-    { file: "a.md", line: 2, code: "x", message: "M", missingPath: null },
+    {
+      file: "a.md",
+      line: 2,
+      column: null,
+      code: "x",
+      message: "M",
+      missingPath: null,
+    },
   ]);
+});
+
+Deno.test("a server problem that starts with Column N gives the column and the rest", () => {
+  const check = typedCheck({
+    ok: false,
+    draftVersion: 2,
+    problems: [{
+      file: "SKILL.md",
+      line: 3,
+      code: "invalid_yaml",
+      message: "Column 18: The colon starts a new field.",
+      missingPath: null,
+    }],
+  } as never);
+  assertEquals(check.problems, [{
+    file: "SKILL.md",
+    line: 3,
+    column: 18,
+    code: "invalid_yaml",
+    message: "The colon starts a new field.",
+    missingPath: null,
+  }]);
 });

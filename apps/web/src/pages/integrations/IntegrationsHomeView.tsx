@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { RouterLink } from "../../app/router-link.tsx";
@@ -71,13 +71,25 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
     props.providerConnectStatus === "redirecting";
   const failure = CONNECT_FAILURE[connectStatus];
   const returned = useRef<HTMLDivElement>(null);
+  const unregisteredBox = useRef<HTMLDivElement>(null);
+  const [pressedSlug, setPressedSlug] = useState<string | null>(null);
+  const unregisteredSlug = connectStatus === "unregistered"
+    ? "github"
+    : props.providerConnectStatus === "unregistered"
+    ? pressedSlug
+    : null;
+  useEffect(() => {
+    if (unregisteredSlug !== null) {
+      focusAfterPaint(() => unregisteredBox.current);
+    }
+  }, [unregisteredSlug, connectStatus, props.providerConnectStatus]);
   const announced = copy !== null || (props.removedName ?? null) !== null;
   useEffect(() => {
     if (announced) focusAfterPaint(() => returned.current);
   }, [announced]);
   const connectButton = (
     variant: "primary" | "secondary",
-    label: "connect" | "home.connect",
+    label: "connect" | "home.connect" | "home.connectAnother",
   ) => (
     <UI.Button
       disabled={busy}
@@ -91,6 +103,8 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           ? "settings.connections.connecting"
           : label === "connect"
           ? "settings.connections.connect"
+          : label === "home.connectAnother"
+          ? "settings.connections.home.connectAnother"
           : "settings.connections.home.connect",
       )}
     </UI.Button>
@@ -104,6 +118,45 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         title={translate("settings.connections.title")}
         variant="list"
       />
+      {unregisteredSlug === null ? null : (
+        <div
+          data-testid="unregistered-focus"
+          ref={unregisteredBox}
+          tabIndex={-1}
+        >
+          <UI.InlineNotice
+            data-testid="unregistered-notice"
+            tone="warning"
+          >
+            {unregisteredSlug === "github"
+              ? translate("settings.connections.connect.unregistered")
+              : translate(
+                `integrations.${unregisteredSlug}.unregistered` as MessageKey,
+              )}
+            {props.canOpenInstallation === true
+              ? (
+                <>
+                  {" "}
+                  <RouterLink
+                    hash={unregisteredSlug === "github"
+                      ? undefined
+                      : unregisteredSlug}
+                    to="/settings/installation/integrations"
+                  >
+                    {unregisteredSlug === "github"
+                      ? translate(
+                        "settings.connections.connect.unregisteredLink",
+                      )
+                      : translate(
+                        `integrations.${unregisteredSlug}.unregisteredLink` as MessageKey,
+                      )}
+                  </RouterLink>
+                </>
+              )
+              : null}
+          </UI.InlineNotice>
+        </div>
+      )}
       {announced
         ? (
           <div data-testid="returned-notice" ref={returned} tabIndex={-1}>
@@ -268,7 +321,14 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                 <UI.ObjectRow
                   aligned
                   actions={canManage
-                    ? connectButton("secondary", "home.connect")
+                    ? connectButton(
+                      "secondary",
+                      rows.some((row) =>
+                          row.provider === PROVIDER_IDENTITY.slug
+                        )
+                        ? "home.connectAnother"
+                        : "home.connect",
+                    )
                     : undefined}
                   identity={
                     <UI.Inline gap="compact">
@@ -301,9 +361,10 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                       <ProviderConnectable
                         canManage={canManage}
                         key={module.manifest.slug}
-                        onConnect={() =>
-                          props.onConnectProvider(module.manifest.slug)}
-                        canOpenInstallation={props.canOpenInstallation === true}
+                        onConnect={() => {
+                          setPressedSlug(module.manifest.slug);
+                          props.onConnectProvider(module.manifest.slug);
+                        }}
                         slug={module.manifest.slug}
                         status={props.providerConnectStatus}
                       />
@@ -314,28 +375,6 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                 ? (
                   <UI.InlineNotice tone="neutral">
                     {translate("settings.connections.home.connectNotice")}
-                  </UI.InlineNotice>
-                )
-                : null}
-              {connectStatus === "unregistered"
-                ? (
-                  <UI.InlineNotice
-                    data-testid="unregistered-notice"
-                    tone="warning"
-                  >
-                    {translate("settings.connections.connect.unregistered")}
-                    {props.canOpenInstallation === true
-                      ? (
-                        <>
-                          {" "}
-                          <RouterLink to="/settings/installation/integrations">
-                            {translate(
-                              "settings.connections.connect.unregisteredLink",
-                            )}
-                          </RouterLink>
-                        </>
-                      )
-                      : null}
                   </UI.InlineNotice>
                 )
                 : null}
@@ -467,10 +506,9 @@ function rowLine(
 }
 
 function ProviderConnectable(
-  { slug, canManage, canOpenInstallation, status, onConnect }: {
+  { slug, canManage, status, onConnect }: {
     readonly slug: string;
     readonly canManage: boolean;
-    readonly canOpenInstallation: boolean;
     readonly status: ConnectStatus;
     readonly onConnect: () => void;
   },
@@ -514,25 +552,6 @@ function ProviderConnectable(
         )
         : status === "failed"
         ? <UI.InlineNotice tone="error">{say("failed")}</UI.InlineNotice>
-        : status === "unregistered"
-        ? (
-          <UI.InlineNotice tone="warning">
-            {say("unregistered")}
-            {canOpenInstallation
-              ? (
-                <>
-                  {" "}
-                  <RouterLink
-                    hash={slug}
-                    to="/settings/installation/integrations"
-                  >
-                    {say("unregisteredLink")}
-                  </RouterLink>
-                </>
-              )
-              : null}
-          </UI.InlineNotice>
-        )
         : null}
     </UI.Stack>
   );
