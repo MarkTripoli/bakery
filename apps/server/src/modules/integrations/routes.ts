@@ -266,9 +266,6 @@ export function createIntegrationsRoutes(options: {
     mountSlackInteractionRoute(app, {
       database: options.database,
       secretsKey: options.secretsKey,
-      publicBaseUrl: options.publicBaseUrl,
-      registry: options.integrationRegistry,
-      providerRequests: options.providerRequests,
     });
   }
   app.route(
