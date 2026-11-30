@@ -447,7 +447,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         role="listitem"
                         data-entry-id={row.id}
                       >
-                        <UI.StackedRow title={name(row)}>
+                        <UI.StackedRow title={name(row)} titleLines="clamp">
                           <UI.Text variant="caption">
                             {atTop
                               ? (() => {
