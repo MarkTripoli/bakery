@@ -68,6 +68,8 @@ export function ReauthScreen(props: ReauthScreenProps) {
           })}
       </UI.InlineNotice>
     )
+    : failure.kind === "invalidPassword"
+    ? null
     : (
       <UI.InlineNotice tone="error">
         {translate("settings.reauth.formError")}
@@ -105,6 +107,9 @@ export function ReauthScreen(props: ReauthScreenProps) {
         >
           <UI.Stack gap="standard">
             <UI.Field
+              error={failure?.kind === "invalidPassword"
+                ? translate("settings.reauth.passwordError")
+                : undefined}
               htmlFor={REAUTH_PASSWORD_INPUT_ID}
               label={translate("settings.reauth.passwordLabel")}
             >

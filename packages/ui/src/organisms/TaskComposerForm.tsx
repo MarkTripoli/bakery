@@ -137,6 +137,8 @@ export type TaskComposerFormProps = {
   values: TaskComposerValues;
   titleError?: ReactNode;
   titleRefusals?: number;
+  descriptionError?: ReactNode;
+  descriptionRefusals?: number;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -175,6 +177,8 @@ export function TaskComposerForm(
     submitState = "idle",
     titleError,
     titleRefusals = 0,
+    descriptionError,
+    descriptionRefusals = 0,
     values,
     view = "ready",
   }: TaskComposerFormProps,
@@ -188,6 +192,11 @@ export function TaskComposerForm(
   useEffect(() => {
     if (titleError) document.getElementById(`${id}-title`)?.focus();
   }, [id, titleError, titleRefusals]);
+  useEffect(() => {
+    if (descriptionError && !titleError) {
+      document.getElementById(`${id}-description`)?.focus();
+    }
+  }, [id, descriptionError, descriptionRefusals, titleError]);
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;
@@ -423,11 +432,13 @@ export function TaskComposerForm(
         value={values.taskType}
       />
       <Field
+        error={descriptionError}
         htmlFor={`${id}-description`}
         label={labels.description}
         variant="textarea"
       >
         <textarea
+          aria-invalid={descriptionError ? true : undefined}
           className="ui-text-input"
           id={`${id}-description`}
           onChange={(event) => onChange("description", event.target.value)}

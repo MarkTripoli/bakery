@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
+import { TASK_DESCRIPTION_LIMIT } from "../app/task-limits.ts";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -143,6 +144,8 @@ export function NewTaskComposer(
   }, [branchChangedFor]);
   const [titleCount, setTitleCount] = useState<number | null>(null);
   const [titleRefusals, setTitleRefusals] = useState(0);
+  const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
+  const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [approval, setApproval] = useState(
     () => initial?.submission?.run?.gates !== "none",
   );
@@ -178,6 +181,7 @@ export function NewTaskComposer(
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "title") setTitleCount(null);
+    if (field === "description") setDescriptionCount(null);
     if (field === "repositoryId") setBranchChangedFor(null);
     setValues((current) => {
       if (field !== "presetId") return { ...current, [field]: value };
@@ -297,6 +301,10 @@ export function NewTaskComposer(
     if (titleLength > TASK_TITLE_LIMIT) {
       setTitleRefusals((count) => count + 1);
       return setTitleCount(titleLength);
+    }
+    if (values.description.length > TASK_DESCRIPTION_LIMIT) {
+      setDescriptionRefusals((count) => count + 1);
+      return setDescriptionCount(values.description.length);
     }
     const profileId = repository.activeProfileId;
     if (
@@ -430,6 +438,13 @@ export function NewTaskComposer(
         }))}
         setupReasons={setupReasons}
         submitState={phase}
+        descriptionError={descriptionCount === null
+          ? undefined
+          : t("tasks.composer.descriptionTooLong", {
+            count: descriptionCount,
+            limit: TASK_DESCRIPTION_LIMIT,
+          })}
+        descriptionRefusals={descriptionRefusals}
         titleError={titleCount === null
           ? undefined
           : t("tasks.composer.titleTooLong", { count: titleCount })}

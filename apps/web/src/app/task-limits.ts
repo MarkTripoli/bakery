@@ -1,0 +1,1 @@
+export const TASK_DESCRIPTION_LIMIT = 20_000;

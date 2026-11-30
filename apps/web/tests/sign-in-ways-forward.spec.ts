@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mockBootstrappedInstallation } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 // #241. Someone who cannot get in is told the one thing to do next: a visible
 // "Forgot password?" that leads to a page which tells the truth, a register
@@ -71,6 +72,47 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
 });
 
+test("a password over the limit names the limit, keeps the password and focuses it", async ({ page }) => {
+  await anonymous(page);
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      status: 400,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        code: "PASSWORD_TOO_LONG",
+        message: "Password too long",
+      }),
+    }));
+  await page.goto("/sign-in");
+  const password = "p".repeat(129);
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByText("Use at most 128 characters. Passwords can't be longer."),
+  )
+    .toBeVisible();
+  await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    password,
+  );
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  await still(page, "sign-in-password-too-long");
+});
+
+test("a wrong password on re-authentication is a field error under Password, not a banner", async ({ page }) => {
+  await page.goto("/__fixtures__/auth/reauth-invalid");
+  await expect(page.getByText("We couldn’t verify that password."))
+    .toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByText("We couldn’t complete that request."))
+    .toHaveCount(0);
+  await still(page, "reauth-password-error");
+});
+
 test("an empty sign-in email says to enter it, focuses Email and sends nothing", async ({ page }) => {
   await anonymous(page);
   let sent = 0;
@@ -84,6 +126,22 @@ test("an empty sign-in email says to enter it, focuses Email and sends nothing",
   await expect(page.getByText("Enter your email address.")).toBeVisible();
   await expect(page.getByText("Validation failed")).toHaveCount(0);
   await expect(page.getByLabel("Email")).toBeFocused();
+  expect(sent).toBe(0);
+});
+
+test("an empty sign-in password says to enter it, focuses Password and sends nothing", async ({ page }) => {
+  await anonymous(page);
+  let sent = 0;
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    sent += 1;
+    return route.abort();
+  });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Enter your password.")).toBeVisible();
+  await expect(page.getByText("Validation failed")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   expect(sent).toBe(0);
 });
 

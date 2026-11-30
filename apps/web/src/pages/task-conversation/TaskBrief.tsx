@@ -3,10 +3,10 @@ import * as UI from "@bakery/ui";
 import type { TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { TASK_DESCRIPTION_LIMIT } from "../../app/task-limits.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 const TITLE_LIMIT = 500;
-const BRIEF_LIMIT = 20_000;
 
 type TaskBriefProps = {
   readonly editable: boolean;
@@ -197,7 +197,7 @@ function TaskBriefForm(
         >
           <textarea
             id={`${id}-brief`}
-            maxLength={BRIEF_LIMIT}
+            maxLength={TASK_DESCRIPTION_LIMIT}
             onChange={(event) => setBrief(event.target.value)}
             readOnly={locked}
             rows={4}

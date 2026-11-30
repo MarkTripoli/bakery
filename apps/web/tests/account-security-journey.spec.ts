@@ -344,11 +344,8 @@ test.describe("account security journey", () => {
     await expect(page.locator("main h1")).toHaveText("Confirm it’s you");
     await page.getByLabel("Password", { exact: true }).fill("wrong-password-0");
     await page.getByRole("button", { name: "Confirm identity" }).click();
-    await expect(
-      page.getByRole("alert").filter({
-        hasText: "We couldn’t complete that request.",
-      }),
-    ).toBeVisible();
+    await expect(page.getByText("We couldn’t verify that password."))
+      .toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
       "aria-invalid",
       "true",
