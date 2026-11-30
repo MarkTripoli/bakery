@@ -695,6 +695,21 @@ for (
         .toHaveLength(1);
     });
 
+    test("the open invite form leaves space before the invitation list", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const form = await page.getByTestId("org-access-invite-form")
+        .boundingBox();
+      const columns = page.getByTestId("org-access-invitations-columns");
+      const next = (await columns.isVisible())
+        ? columns
+        : page.getByTestId(`org-access-invitation-${INV_1}`);
+      const head = await next.boundingBox();
+      expect(head!.y - (form!.y + form!.height)).toBeGreaterThanOrEqual(16);
+    });
+
     test("an open invite form follows the tab and keeps its text", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
