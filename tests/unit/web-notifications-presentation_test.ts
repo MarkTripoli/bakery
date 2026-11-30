@@ -151,8 +151,16 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
     "Notifications, 6 unread",
   );
   assertEquals(
+    bellAccessibleName({ state: "unread", count: 99 }, translate),
+    "Notifications, 99 unread",
+  );
+  assertEquals(
+    bellAccessibleName({ state: "unread", count: 100 }, translate),
+    "Notifications, 100 unread, 99+",
+  );
+  assertEquals(
     bellAccessibleName({ state: "unread", count: 120 }, translate),
-    "Notifications, 120 unread",
+    "Notifications, 120 unread, 99+",
   );
   assertEquals(
     bellAccessibleName({ state: "unknown" }, translate),
