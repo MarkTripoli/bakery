@@ -81,7 +81,6 @@ const BODIES: Record<PageSkeletonVariant, () => React.JSX.Element> = {
   task: TaskBody,
 };
 
-/** The shape of a page while its data loads, so nothing shifts when it arrives. */
 export function PageSkeleton(
   { variant, label, heading, ...props }: PageSkeletonProps,
 ) {

@@ -1,4 +1,4 @@
-type PageSkeletonVariant = "table" | "detail" | "settings" | "task";
+import type { PageSkeletonVariant } from "@bakery/ui";
 
 export const ROUTE_PENDING_MS = 200;
 

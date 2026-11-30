@@ -11,7 +11,6 @@ export type LoadingScreenProps =
     message: string;
   };
 
-/** The whole-app wait: the loading scene with one line under it. */
 export function LoadingScreen({ message, ...props }: LoadingScreenProps) {
   const { resolvedTheme } = useTheme();
   const art = scene("loading", { theme: resolvedTheme });
