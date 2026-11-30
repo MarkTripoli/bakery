@@ -142,7 +142,8 @@ function bindingRowCursorKind(binding: CursorBinding): RowCursorKind {
     binding.ordering === "openedAt:desc,id:desc" ||
     binding.ordering === "trashedAt:desc,id:desc" ||
     binding.ordering === "requestedAt:desc,id:desc" ||
-    binding.ordering === "observedAt:asc,id:asc"
+    binding.ordering === "observedAt:asc,id:asc" ||
+    binding.ordering === "linkedAt:asc,id:asc"
   ) return "timestamp";
   // A storage folder lists folders first, then by name: the ordinal carries
   // the kind rank and the server reads the name key back from the row id.

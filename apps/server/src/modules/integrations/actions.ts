@@ -96,6 +96,11 @@ import {
 } from "./connections.ts";
 import { createGrant, createGrantListHandler, revokeGrant } from "./grants.ts";
 import {
+  authorizeLinkRemoval,
+  createLinkedPeopleListHandler,
+  removeLinkedPerson,
+} from "./slack-people.ts";
+import {
   createResourceUpdateRunner,
   removeConnection,
   updateConnection,
@@ -951,6 +956,23 @@ export function createIntegrationsActionRegistry(
     policy: adminEdit,
     explicitIdempotency: "key-and-if-match",
     handler: revokeGrant,
+  }).register({
+    name: IntegrationsImplementedAction.ExternalIdentityLinksList,
+    method: HttpMethod.Get,
+    path: "/v1/integration-connections/:id/identity-links",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas.IdentityLinkedPeople,
+    policy: { ...adminEdit, type: ActionKind.Query },
+    handler: createLinkedPeopleListHandler(dependencies.cursorSecret),
+  }).register({
+    name: IntegrationsImplementedAction.ExternalIdentityLinksDelete,
+    method: HttpMethod.Delete,
+    path: "/v1/integration-connections/:id/identity-links/:linkId",
+    input: contractSchemas.Empty,
+    output: contractSchemas.NoContent,
+    policy: { ...adminEdit, authorize: authorizeLinkRemoval },
+    explicitIdempotency: "key-and-if-match",
+    handler: removeLinkedPerson,
   }).register({
     name: IntegrationsImplementedAction.IntegrationResourcesUpdate,
     method: HttpMethod.Patch,
