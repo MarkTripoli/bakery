@@ -1,3 +1,8 @@
+import {
+  SKILL_DRAFT_TOO_LARGE,
+  SKILL_DRAFT_UNCHANGED,
+  SKILL_PATH_COLLISION,
+} from "@bakery/contracts/skill-storage-reasons";
 import { Buffer } from "node:buffer";
 import { skillMdFrontMatterProblems } from "./skill-md-manifest.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
@@ -482,7 +487,7 @@ export async function saveSkillDraftFile(
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "path_collision" },
+      params: { reason: SKILL_PATH_COLLISION },
     });
   }
   const bytes = others.reduce((sum, file) => sum + file.size_bytes, 0) +
@@ -492,7 +497,7 @@ export async function saveSkillDraftFile(
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "draft_too_large" },
+      params: { reason: SKILL_DRAFT_TOO_LARGE },
     });
   }
   const sha256 = await skillFileSha256(content);
@@ -566,7 +571,7 @@ export async function renameSkillDraftFile(
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "path_collision" },
+      params: { reason: SKILL_PATH_COLLISION },
     });
   }
   // A file row's path is not updatable by the application role, so the file
@@ -903,6 +908,17 @@ export async function prepareSkillDraftPublish(
   } catch (error) {
     if (error instanceof SkillUploadInvalid) uploadProblem(error);
     throw error;
+  }
+  const unchanged = await facts.transaction.query(
+    `select 1 from bakery.skill_versions
+      where organization_id = $1 and skill_id = $2 and digest = $3`,
+    [facts.organizationId, facts.skillId, digest],
+  );
+  if (unchanged.rows.length > 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: SKILL_DRAFT_UNCHANGED },
+    });
   }
   const publication = await prepareLocalSkillVersionPublication({
     transaction: facts.transaction,

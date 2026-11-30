@@ -393,6 +393,70 @@ for (
       await still(page, "batch-new-errors");
     });
 
+    test("with no repository taking issues the start page says why and offers Issue settings", async ({ page }) => {
+      const { seen } = await batchesFixture(page, {
+        noSources: true,
+        role: "admin",
+      });
+      await page.goto("/issues/batches/new");
+      await expect(
+        page.getByText("No repository is taking issues", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "A batch works through issues from one repository. Turn issues on for a repository first.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Open Issue settings" }),
+      ).toHaveAttribute("href", "/issues/settings");
+      await expect(page.getByLabel("Repository")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start batch" }))
+        .toHaveCount(0);
+      expect(seen.created).toEqual([]);
+    });
+
+    test("someone who cannot change issue settings is told to ask an administrator", async ({ page }) => {
+      await batchesFixture(page, { noSources: true, role: "developer" });
+      await page.goto("/issues/batches/new");
+      await expect(
+        page.getByText("No repository is taking issues", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "Ask an administrator to turn issues on for a repository.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Open Issue settings" }))
+        .toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start batch" }))
+        .toHaveCount(0);
+    });
+
+    test("an administrator never reads the member wording while access is loading", async ({ page }) => {
+      await batchesFixture(page, {
+        noSources: true,
+        role: "admin",
+        accessDelayMs: 2500,
+      });
+      await page.goto("/issues/batches/new");
+      await expect(
+        page.getByText("No repository is taking issues", { exact: true }),
+      ).toBeVisible();
+      const memberWording = page.getByText(
+        "Ask an administrator to turn issues on for a repository.",
+      );
+      expect(await memberWording.count()).toBe(0);
+      await expect(
+        page.getByText(
+          "A batch works through issues from one repository. Turn issues on for a repository first.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Open Issue settings" }))
+        .toBeVisible();
+      expect(await memberWording.count()).toBe(0);
+    });
+
     test("starting a batch sends the limits and the choice and opens the new batch's page", async ({ page }) => {
       const { seen } = await batchesFixture(page);
       await page.goto("/issues/batches/new");

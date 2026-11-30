@@ -63,7 +63,7 @@ function harness(exitCodes: Partial<Record<string, number>> = {}) {
         return Promise.resolve();
       },
       revision: () => Promise.resolve(REVISION),
-      toolchain: () => Promise.resolve({ deno: "2.9.1", node: "v24.1.0" }),
+      toolchain: () => Promise.resolve({ deno: "2.9.8", node: "v24.1.0" }),
       fileExists: () => true,
     }),
   };
@@ -137,7 +137,7 @@ Deno.test("verify:backend runs every step in order by default", async () => {
   );
   assertEquals(manifest.outcome, "passed");
   assertEquals(manifest.revision, REVISION);
-  assertEquals(manifest.toolchain, { deno: "2.9.1", node: "v24.1.0" });
+  assertEquals(manifest.toolchain, { deno: "2.9.8", node: "v24.1.0" });
   assertEquals(manifest.steps.map((step) => step.step), [
     ...VERIFY_BACKEND_STEPS,
   ]);
@@ -200,7 +200,7 @@ Deno.test("the manifest schema rejects an image without a digest", () => {
     startedAt: new Date(0).toISOString(),
     outcome: "passed",
     revision: { ...REVISION, images: ["postgres:18-alpine"] },
-    toolchain: { deno: "2.9.1", node: null },
+    toolchain: { deno: "2.9.8", node: null },
     requestedSteps: ["rails"],
     steps: [],
   });

@@ -33,29 +33,38 @@
   },
   "dependencies": {
     "@bakery/i18n": "workspace:*",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-javascript": "6.2.5",
+    "@codemirror/lang-json": "6.0.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/lang-yaml": "6.1.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.43.15",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
     "markdown-it": "15.0.3",
-    "yaml": "2.8.1"
+    "yaml": "2.9.1"
   },
   "peerDependencies": {
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
+    "@axe-core/playwright": "4.14.1",
     "@bakery/contracts": "workspace:*",
-    "@playwright/test": "1.63.0",
-    "@storybook/addon-a11y": "10.6.0",
-    "@storybook/react-vite": "10.6.0",
-    "@types/react": "19.3.0",
+    "@playwright/test": "1.65.1",
+    "@storybook/addon-a11y": "10.6.9",
+    "@storybook/react-vite": "10.6.9",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "esbuild": "0.28.2",
     "loro-codemirror": "0.3.3",
-    "loro-crdt": "1.16.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "storybook": "10.6.0",
+    "loro-crdt": "1.19.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "storybook": "10.6.9",
     "typescript": "7.0.2"
   }
 }

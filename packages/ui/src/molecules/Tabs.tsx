@@ -26,6 +26,24 @@ export type TabsProps = {
   variant?: "route" | "view";
 };
 
+const PERSON_GESTURES = ["pointerdown", "wheel", "touchstart", "keydown"];
+
+function revealSelectedTab(list: HTMLElement, behavior: ScrollBehavior) {
+  const tab = list.querySelector('[role="tab"][aria-selected="true"]');
+  if (!tab) return;
+  const inset = Number.parseFloat(
+    getComputedStyle(list).getPropertyValue("--space-6"),
+  ) || 0;
+  const box = list.getBoundingClientRect();
+  const at = tab.getBoundingClientRect();
+  const delta = at.left < box.left + inset
+    ? at.left - box.left - inset
+    : at.right > box.right - inset
+    ? at.right - box.right + inset
+    : 0;
+  if (delta !== 0) list.scrollBy({ left: delta, behavior });
+}
+
 export function Tabs(
   {
     "aria-label": ariaLabel,
@@ -44,33 +62,35 @@ export function Tabs(
   const listRef = useRef<HTMLDivElement>(null);
   const firstScroll = useRef(true);
   const fade = useEdgeFade(listRef, tabs.length);
-  // The selected tab is brought fully into view when the page opens and when
-  // the selection changes: sideways only (the page itself never moves), clear
-  // of the fade, and without animation for someone who asked for less motion.
+  const personTookStrip = useRef(false);
   const selectedKey = selected?.id;
   useEffect(() => {
     const list = listRef.current;
-    const tab = selectedKey === undefined
-      ? null
-      : document.getElementById(tabDomId(selectedKey));
-    if (!list || !tab) return;
-    const inset = Number.parseFloat(
-      getComputedStyle(list).getPropertyValue("--space-6"),
-    ) || 0;
-    const box = list.getBoundingClientRect();
-    const at = tab.getBoundingClientRect();
-    const delta = at.left < box.left + inset
-      ? at.left - box.left - inset
-      : at.right > box.right - inset
-      ? at.right - box.right + inset
-      : 0;
+    if (!list) return;
     const calm = firstScroll.current ||
       globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
     firstScroll.current = false;
-    if (delta !== 0) {
-      list.scrollBy({ left: delta, behavior: calm ? "auto" : "smooth" });
-    }
+    revealSelectedTab(list, calm ? "auto" : "smooth");
   }, [selectedKey]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || personTookStrip.current) return;
+    const widths = new ResizeObserver(() => revealSelectedTab(list, "auto"));
+    const stop = () => {
+      personTookStrip.current = true;
+      widths.disconnect();
+    };
+    for (const box of [list, ...list.children]) widths.observe(box);
+    for (const gesture of PERSON_GESTURES) {
+      list.addEventListener(gesture, stop, { passive: true });
+    }
+    return () => {
+      widths.disconnect();
+      for (const gesture of PERSON_GESTURES) {
+        list.removeEventListener(gesture, stop);
+      }
+    };
+  }, [tabs.length]);
   const panelDomId = (id: string) => `${instanceId}-panel-${id}`;
   const moveFocus = (
     event: KeyboardEvent<HTMLButtonElement>,

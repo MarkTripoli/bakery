@@ -1,0 +1,64 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+
+async function open(page: Page) {
+  await page.goto(
+    "/iframe.html?id=bakery-organisms-codeeditor--contract&viewMode=story",
+  );
+  const yaml = page.getByTestId("code-yaml");
+  await expect(yaml.locator(".ui-syntax-key").first()).toBeVisible();
+  return yaml;
+}
+
+test("colours each language and numbers its lines", async ({ page }) => {
+  const yaml = await open(page);
+  await expect(yaml.locator(".ui-syntax-comment")).toHaveText("# every push");
+  await expect(yaml.locator(".ui-syntax-key").first()).toHaveText("name");
+  await expect(yaml.locator(".ui-syntax-string").first()).toBeVisible();
+  await expect(yaml.locator(".ui-syntax-literal")).toHaveText(["2", "true"]);
+  await expect(yaml.locator(".cm-lineNumbers")).toContainText("5");
+  const markdown = page.getByTestId("code-markdown");
+  await expect(
+    markdown.locator(".ui-syntax-heading", { hasText: "Review a change" }),
+  ).toHaveCSS("font-weight", "600");
+  const marker = markdown.locator(".ui-syntax-marker").first();
+  await expect(marker).toHaveText("#");
+  await expect(marker).toHaveCSS("color", "rgb(93, 102, 117)");
+  await expect(markdown.locator(".ui-syntax-key").first()).toHaveText("name");
+  await expect(page.getByTestId("code-shell").locator(".ui-syntax-comment"))
+    .toBeVisible();
+  await expect(yaml.locator(".cm-editor"))
+    .toHaveCSS("font-variant-ligatures", "none");
+  const axe = await new AxeBuilder({ page }).include("#storybook-root")
+    .analyze();
+  expect(axe.violations).toEqual([]);
+});
+
+test("Tab indents by two spaces until Escape lets it leave", async ({ page }) => {
+  await open(page);
+  const field = page.getByRole("textbox", { name: "Workflow file" });
+  await field.click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await expect(field.locator(".cm-line").first())
+    .toHaveText("  # every push", { useInnerText: true });
+  await page.keyboard.press("Shift+Tab");
+  await expect(field.locator(".cm-line").first())
+    .toHaveText("# every push", { useInnerText: true });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(field).not.toBeFocused();
+});
+
+test("a read-only file takes no typing and Tab moves past it", async ({ page }) => {
+  await open(page);
+  const field = page.getByRole("textbox", { name: "Script, read only" });
+  await expect(field).toHaveAttribute("aria-readonly", "true");
+  await field.click();
+  const before = await field.innerText();
+  await page.keyboard.type("x");
+  await expect(field).toHaveText(before, { useInnerText: true });
+  await page.keyboard.press("Tab");
+  await expect(field).not.toBeFocused();
+});

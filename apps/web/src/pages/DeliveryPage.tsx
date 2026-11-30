@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { isUuid } from "@bakery/contracts/contracts";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../api/context.tsx";
 import { useConnectivity } from "../app/connectivity.ts";
@@ -12,7 +13,7 @@ import {
   metricSourcesQueryOptions,
   repositoriesListQueryOptions,
 } from "../api/query.ts";
-import { isForbiddenFailure } from "../app/async-state.ts";
+import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
   DeliveryScreen,
@@ -30,8 +31,7 @@ import {
   sizeAndQualityOf,
 } from "../screens/delivery/delivery-display.ts";
 import {
-  deliveryWindow,
-  deliveryWindowTooLong,
+  deliveryRange,
   formatDay,
   isDeliveryPeriod,
 } from "../screens/delivery/delivery-window.ts";
@@ -65,9 +65,27 @@ export function DeliveryPage() {
   const { locale, timeZone } = useI18n();
 
   const period = isDeliveryPeriod(search[PERIOD]) ? search[PERIOD] : "last30";
-  const repositoryId = typeof search[REPOSITORY] === "string"
+  const requestedRepository = typeof search[REPOSITORY] === "string"
     ? search[REPOSITORY]
     : null;
+  const repositories = useQuery(
+    repositoriesListQueryOptions(api, scope, { limit: 100 }),
+  );
+  const [refusedRepository, setRefusedRepository] = useState<string | null>(
+    null,
+  );
+  const [repositoryNotFound, setRepositoryNotFound] = useState(false);
+  const unlistedRepository = requestedRepository !== null &&
+    repositories.data !== undefined && !repositories.data.nextCursor &&
+    !repositories.data.items.some((item) => item.id === requestedRepository);
+  const unknownRepository = requestedRepository !== null &&
+    (!isUuid(requestedRepository) || unlistedRepository ||
+      refusedRepository === requestedRepository);
+  const repositoryId = unknownRepository ? null : requestedRepository;
+  const unknownPeriod = search[PERIOD] !== undefined &&
+    !isDeliveryPeriod(search[PERIOD]);
+  const unknownShow = search[SHOW] !== undefined &&
+    !isDeliveryShow(search[SHOW]);
   const custom = {
     from: typeof search[FROM] === "string" ? search[FROM] : "",
     to: typeof search[TO] === "string" ? search[TO] : "",
@@ -80,19 +98,19 @@ export function DeliveryPage() {
   // The clock is read once per mount: a `new Date()` in render would mint a new
   // window every pass, change every query key and refetch forever.
   const [now] = useState(() => new Date());
-  const window = useMemo(
-    () => deliveryWindow(period, now, custom),
+  const range = useMemo(
+    () => deliveryRange(period, now, custom),
     [period, now, custom.from, custom.to],
   );
-  const rangeReversed = window.from.getTime() > window.to.getTime();
-  const tooLong = deliveryWindowTooLong(window) || rangeReversed;
+  const periodProblem = range.problem;
+  const window = range.window ?? { from: now, to: now };
   const base = {
     from: window.from.toISOString(),
     to: window.to.toISOString(),
     resolution: "day" as const,
     ...(repositoryId === null ? {} : { repositoryId }),
   };
-  const enabled = !tooLong;
+  const enabled = periodProblem === null;
   const metric = SHOW_METRIC[show ?? "merged"];
   const chartMetric = show === null || show === "merged"
     ? "prs.merged"
@@ -112,9 +130,6 @@ export function DeliveryPage() {
     enabled,
     "chart",
   );
-  const repositories = useQuery(
-    repositoriesListQueryOptions(api, scope, { limit: 100 }),
-  );
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
 
   const sources = useInfiniteQuery({
@@ -129,10 +144,16 @@ export function DeliveryPage() {
   });
 
   const queries = [merged, closed, open, tasks, lines];
-  const failed = queries.find((query) => query.isError);
+  const erroring = queries.find((query) => query.isError);
+  const refusedNow = repositoryId !== null && erroring !== undefined &&
+    [400, 404, 422].includes(failureStatus(erroring.error) ?? 0);
+  const failed = refusedNow ? undefined : erroring;
+  useEffect(() => {
+    if (refusedNow) setRefusedRepository(repositoryId);
+  }, [refusedNow, repositoryId]);
   const forbidden = failed !== undefined &&
     isForbiddenFailure(failed.error as never);
-  const loading = queries.some((query) => query.isPending) || tooLong;
+  const loading = queries.some((query) => query.isPending);
   const data = [merged.data, closed.data, open.data, tasks.data, lines.data];
 
   const mergedCount = countFigure(merged.data);
@@ -144,6 +165,8 @@ export function DeliveryPage() {
 
   const state: DeliveryScreenProps["state"] = forbidden
     ? "notFound"
+    : periodProblem !== null
+    ? "badPeriod"
     : loading
     ? "loading"
     : failed !== undefined
@@ -162,6 +185,16 @@ export function DeliveryPage() {
       replace: true,
     });
   };
+
+  useEffect(() => {
+    if (!unknownRepository && !unknownPeriod && !unknownShow) return;
+    if (unknownRepository) setRepositoryNotFound(true);
+    write({
+      ...(unknownRepository ? { [REPOSITORY]: undefined } : {}),
+      ...(unknownPeriod ? { [PERIOD]: undefined } : {}),
+      ...(unknownShow ? { [SHOW]: undefined } : {}),
+    });
+  }, [unknownRepository, unknownPeriod, unknownShow]);
 
   const pages = sources.data?.pages ?? [];
   const rows = pages.flatMap((page) => page.items.map(recordRow));
@@ -186,12 +219,7 @@ export function DeliveryPage() {
       <DeliveryScreen
         canReconnect={access.data?.role === "admin"}
         connectHref="/projects"
-        custom={custom.from === "" && custom.to === ""
-          ? {
-            from: formatDay(window.from),
-            to: formatDay(new Date(window.to.getTime() - 1)),
-          }
-          : custom}
+        custom={custom}
         chart={{
           status: chart.isError
             ? "error"
@@ -241,7 +269,11 @@ export function DeliveryPage() {
           for (const query of queries) void query.refetch();
           void chart.refetch();
         }}
-        onRepositoryChange={(id) => write({ [REPOSITORY]: id ?? undefined })}
+        onRepositoryChange={(id) => {
+          setRepositoryNotFound(false);
+          setRefusedRepository(null);
+          write({ [REPOSITORY]: id ?? undefined });
+        }}
         onRetry={() => {
           for (const query of queries) void query.refetch();
         }}
@@ -253,8 +285,7 @@ export function DeliveryPage() {
         onShowLast30Days={() =>
           write({ [PERIOD]: "last30", [FROM]: undefined, [TO]: undefined })}
         period={period}
-        periodTooLong={tooLong}
-        rangeReversed={rangeReversed}
+        periodProblem={periodProblem}
         reconnectHref={INSTALLATION_INTEGRATIONS_PATH}
         records={{
           status: rowsStatus,
@@ -272,6 +303,7 @@ export function DeliveryPage() {
         }}
         repositories={repositoryChoices}
         repositoryId={repositoryId}
+        repositoryNotFound={repositoryNotFound}
         show={show}
         state={state}
         taskHref={(taskId) => `/tasks/${taskId}`}
@@ -288,7 +320,6 @@ type SeriesBase = {
   readonly repositoryId?: string;
 };
 
-/** One metric over the page's window; a refused or too-long window is not asked. */
 function useSeries(
   metric: MetricsQuery["metric"],
   base: SeriesBase,

@@ -3,6 +3,7 @@
 // that the launcher runs it, and that nothing else gets through: no `-c`, no
 // alias, no upload-pack, no other transport, no environment.
 import { assert, assertEquals, assertThrows } from "@std/assert";
+import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import {
   gitLauncherArgs,
@@ -134,6 +135,94 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
   }
 });
 
+async function objectFiles(gitDirectory: string) {
+  const names: string[] = [];
+  for await (const folder of Deno.readDir(`${gitDirectory}/objects`)) {
+    if (!folder.isDirectory) continue;
+    for await (
+      const entry of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
+    ) {
+      names.push(`${folder.name}/${entry.name}`);
+    }
+  }
+  return names.sort();
+}
+
+Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-blob-limit-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    await Deno.writeFile(`${root}/w/exact`, new Uint8Array(1048576).fill(97));
+    await Deno.writeFile(`${root}/w/over`, new Uint8Array(1048577).fill(98));
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    await git(
+      `${root}/served/r.git`,
+      "config",
+      "uploadpack.allowFilter",
+      "true",
+    );
+    const blobOf = async (name: string) =>
+      (await new Deno.Command("git", {
+        args: ["-C", `${root}/w`, "rev-parse", `HEAD:${name}`],
+      }).output()).stdout;
+    const exact = decoder.decode(await blobOf("exact")).trim();
+    const over = decoder.decode(await blobOf("over")).trim();
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    assertEquals((await launch(["cat-file-size", destination, exact])).code, 0);
+    assert((await launch(["cat-file-size", destination, over])).code !== 0);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-maintenance-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    for (const value of ["938", "1151", "1199"]) {
+      await Deno.writeTextFile(`${root}/w/demo-${value}`, `demo ${value}\n`);
+    }
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    const afterFetch = await objectFiles(destination);
+    assert(afterFetch.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assertEquals(await objectFiles(destination), afterFetch);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("a remote written as a bracketed address reaches git with its pin", async () => {
   const repo = await bareRepository();
   try {
@@ -173,6 +262,33 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
       ["hash-object", dir, "blob"],
     ],
     [["init", "--bare"], ["init-bare", dir]],
+    [
+      [
+        "-c",
+        "credential.helper=",
+        "-c",
+        "core.askPass=",
+        "-c",
+        "http.followRedirects=false",
+        "-c",
+        "protocol.version=2",
+        "-c",
+        "http.curloptResolve=example.test:443:93.184.216.34",
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        "https://example.test/r.git",
+        "refs/heads/main",
+      ],
+      [
+        "fetch-snapshot",
+        dir,
+        "https://example.test/r.git",
+        "example.test:443:93.184.216.34",
+        "refs/heads/main",
+      ],
+    ],
     [
       [
         "-c",
@@ -488,6 +604,81 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
           "example.test:443:93.184.216.34",
           "main",
           "extra",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/tags/v1",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/a..b",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/$x",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "ext::sh -c id",
+          "x:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "http://example.test/r.git",
+          "x:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "other.test:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          "refs/heads/main",
         ],
         [
           "fetch-blobs",

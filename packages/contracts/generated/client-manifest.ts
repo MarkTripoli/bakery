@@ -6852,6 +6852,25 @@ export const clientManifest = {
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-placements",
+      "action": "worker.providerPlacements",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderPlacementList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
       "action": "worker.reportProviderAuth",
@@ -7065,6 +7084,30 @@ export const clientManifest = {
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/account-placement",
+      "action": "worker.attemptAccountPlacement",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerAttemptAccountPlacement",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
       "implemented": true
     },
     {
@@ -20408,7 +20451,7 @@ export const clientManifest = {
           "description": "Body text of the memory's first revision: the learned fact, decision, or recurring pattern being recorded. MemoryCreate.content must contain at most 20000 characters."
         },
         "provenance": {
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -20455,7 +20498,7 @@ export const clientManifest = {
         "provenance"
       ],
       "additionalProperties": false,
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede.",
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active.",
       "$defs": {
         "__schema0": {
           "description": "JSON value node.",
@@ -21193,6 +21236,7 @@ export const clientManifest = {
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -21208,6 +21252,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -37473,6 +37518,91 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "One person's private appearance, language and time zone within one organization, plus the effective language and the languages the server offers, guarded by casVersion for conditional updates. Returned only to its owning member, never as part of a public catalog or list projection, and never containing credentials; changing these preferences configures presentation only and grants no additional access."
     },
+    "WorkerProviderPlacementList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placements": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+              },
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ],
+                "description": "The coding agent this placement signs in to."
+              },
+              "authGeneration": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+              },
+              "signedOut": {
+                "type": "boolean",
+                "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+              }
+            },
+            "required": [
+              "id",
+              "agentKey",
+              "authGeneration",
+              "enabled",
+              "signedOut"
+            ],
+            "additionalProperties": false,
+            "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+          },
+          "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+        }
+      },
+      "required": [
+        "placements"
+      ],
+      "additionalProperties": false,
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+    },
+    "WorkerAttemptAccountPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placementId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerAttemptAccountPlacement.placementId may be null in this transport value."
+        }
+      },
+      "required": [
+        "placementId"
+      ],
+      "additionalProperties": false,
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
+    },
     "CoordinationPlan": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -49812,6 +49942,20 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
               },
+              "installationSettingsUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+              },
               "config": {
                 "anyOf": [
                   {
@@ -50036,6 +50180,7 @@ export const clientManifest = {
               "provider",
               "label",
               "externalAccountId",
+              "installationSettingsUrl",
               "config",
               "secretId",
               "grantedScopes",
@@ -52562,6 +52707,7 @@ export const clientManifest = {
                   "workerProviderBindings.check",
                   "workerProviderBindings.signOut",
                   "workerProviderBindings.chooseAccount",
+                  "worker.providerPlacements",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",
@@ -52577,6 +52723,7 @@ export const clientManifest = {
                   "worker.claim",
                   "worker.repositorySource",
                   "worker.tools.secrets",
+                  "worker.attemptAccountPlacement",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -53692,6 +53839,65 @@ export const clientManifest = {
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
                         "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "suggestedByRunStepId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                      },
+                      "suggestedByStepKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                      },
+                      "suggestedByRunId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                      },
+                      "suggestedByTaskId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                       }
                     },
                     "required": [
@@ -53710,7 +53916,11 @@ export const clientManifest = {
                       "createdByName",
                       "createdAt",
                       "updatedAt",
-                      "version"
+                      "version",
+                      "suggestedByRunStepId",
+                      "suggestedByStepKey",
+                      "suggestedByRunId",
+                      "suggestedByTaskId"
                     ],
                     "additionalProperties": false,
                     "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -53758,6 +53968,50 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "approvedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedBy may be null in this transport value."
+              },
+              "approvedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The approver's display name, or null when there is no approver or no name."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedByName may be null in this transport value."
+              },
+              "approvedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedAt may be null in this transport value."
               }
             },
             "required": [
@@ -53771,7 +54025,10 @@ export const clientManifest = {
               "status",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "approvedBy",
+              "approvedByName",
+              "approvedAt"
             ],
             "additionalProperties": false,
             "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place."
@@ -54116,6 +54373,65 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "suggestedByRunStepId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+              },
+              "suggestedByStepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+              },
+              "suggestedByRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+              },
+              "suggestedByTaskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
               }
             },
             "required": [
@@ -54134,7 +54450,11 @@ export const clientManifest = {
               "createdByName",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "suggestedByRunStepId",
+              "suggestedByStepKey",
+              "suggestedByRunId",
+              "suggestedByTaskId"
             ],
             "additionalProperties": false,
             "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -63526,6 +63846,55 @@ export const clientManifest = {
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "Lowercase SHA-256 canonical digest."
                 },
+                "skipped": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000,
+                      "description": "How many tree entries the check did not read."
+                    },
+                    "entries": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512,
+                            "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "symlink",
+                              "submodule",
+                              "too_large",
+                              "over_limit"
+                            ],
+                            "description": "Why the check did not read this entry."
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One named entry the check did not read."
+                      },
+                      "description": "The first skipped entries the check needed or could name, in tree order."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "entries"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the check left unread: links, submodules and files past a limit."
+                },
                 "envelopeDigest": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
@@ -63555,6 +63924,7 @@ export const clientManifest = {
                 "mappingDigest",
                 "baseSha",
                 "manifestDigest",
+                "skipped",
                 "envelopeDigest",
                 "envelopeBytes",
                 "decodedBytes",
@@ -63625,6 +63995,55 @@ export const clientManifest = {
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "Lowercase SHA-256 canonical digest."
                     },
+                    "skipped": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000,
+                          "description": "How many tree entries the check did not read."
+                        },
+                        "entries": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512,
+                                "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "symlink",
+                                  "submodule",
+                                  "too_large",
+                                  "over_limit"
+                                ],
+                                "description": "Why the check did not read this entry."
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One named entry the check did not read."
+                          },
+                          "description": "The first skipped entries the check needed or could name, in tree order."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "entries"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the check left unread: links, submodules and files past a limit."
+                    },
                     "envelopeDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
@@ -63654,6 +64073,7 @@ export const clientManifest = {
                     "mappingDigest",
                     "baseSha",
                     "manifestDigest",
+                    "skipped",
                     "envelopeDigest",
                     "envelopeBytes",
                     "decodedBytes",
@@ -63921,6 +64341,46 @@ export const clientManifest = {
                 "description": "One coherent result for exactly one server-owned check."
               },
               "description": "Exactly one result per policy check; verified independently on publication."
+            },
+            "checkFiles": {
+              "description": "Absent on observations made before unsupported checks named their files.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9._-]+$",
+                    "description": "Unique server-owned check identity."
+                  },
+                  "paths": {
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                    },
+                    "description": "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names."
+                  },
+                  "count": {
+                    "description": "Absent on observations made before the total was recorded.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "paths"
+                ],
+                "additionalProperties": false,
+                "description": "The package files one unsupported check names, from its policy."
+              }
             },
             "readiness": {
               "type": "string",
@@ -73736,6 +74196,20 @@ export const clientManifest = {
           "maxLength": 65536,
           "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
         },
+        "installationSettingsUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+        },
         "config": {
           "anyOf": [
             {
@@ -73960,6 +74434,7 @@ export const clientManifest = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
@@ -76403,6 +76878,7 @@ export const clientManifest = {
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -76418,6 +76894,7 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -77353,6 +77830,65 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "suggestedByRunStepId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                },
+                "suggestedByStepKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                },
+                "suggestedByRunId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                },
+                "suggestedByTaskId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                 }
               },
               "required": [
@@ -77371,7 +77907,11 @@ export const clientManifest = {
                 "createdByName",
                 "createdAt",
                 "updatedAt",
-                "version"
+                "version",
+                "suggestedByRunStepId",
+                "suggestedByStepKey",
+                "suggestedByRunId",
+                "suggestedByTaskId"
               ],
               "additionalProperties": false,
               "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -77419,6 +77959,50 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "approvedBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedBy may be null in this transport value."
+        },
+        "approvedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The approver's display name, or null when there is no approver or no name."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedByName may be null in this transport value."
+        },
+        "approvedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedAt may be null in this transport value."
         }
       },
       "required": [
@@ -77432,7 +78016,10 @@ export const clientManifest = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "additionalProperties": false,
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
@@ -77717,6 +78304,65 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "suggestedByRunStepId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+        },
+        "suggestedByStepKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+        },
+        "suggestedByRunId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+        },
+        "suggestedByTaskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
         }
       },
       "required": [
@@ -77735,7 +78381,11 @@ export const clientManifest = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "additionalProperties": false,
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -82203,7 +82853,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -82415,6 +83065,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "MCP-normalized base64 representation of artifact response bytes up to 1 MiB; REST responses use BinaryArtifactBytes for the raw body."
     },
@@ -82422,6 +83073,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "An authenticated raw-byte HTTP response, not a JSON envelope, for one file from a published, immutable skill version, verified against that version's manifest digest for this exact path; access is rechecked on every read, including conditional requests. Returned by GET /v1/skill-versions/{id}/files/{path} to a Developer or a worker holding the pinned version and a current lease."
     },
@@ -85552,7 +86204,7 @@ export const clientManifest = {
           "maxLength": 65536
         },
         "existingResourceId": {
-          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -85914,7 +86566,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -86380,7 +87032,7 @@ export const clientManifest = {
                         "maxLength": 65536
                       },
                       "existingResourceId": {
-                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -99530,11 +100182,11 @@ export const clientManifest = {
         },
         "truncated": {
           "type": "boolean",
-          "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+          "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
         },
         "content": {
           "type": "string",
-          "maxLength": 65536,
+          "maxLength": 8388608,
           "description": "The JSON Lines document: one AuditEvent JSON object per line."
         }
       },
@@ -102564,6 +103216,19 @@ export const clientManifest = {
           ],
           "description": "IntegrationAppRegistration.ownerType may be null in this transport value."
         },
+        "public": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationAppRegistration.public may be null in this transport value."
+        },
         "htmlUrl": {
           "anyOf": [
             {
@@ -102778,6 +103443,7 @@ export const clientManifest = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",

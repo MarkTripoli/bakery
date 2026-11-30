@@ -415,11 +415,103 @@ for (
       const before = seen.metricReads;
       await page.goto("/delivery?period=custom&from=2026-11-20&to=2026-11-10");
       await expect(
-        page.getByText("Choose an end date after the start date."),
+        page.getByText("Choose an end date on or after the start date."),
       ).toBeVisible();
+      await expect(page.getByLabel("To", { exact: true }))
+        .toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByRole("heading", { name: "Over time" }))
+        .toHaveCount(0);
       expect(seen.metricReads).toBe(before);
       await page.mouse.move(700, 700);
       await still(page, "delivery-range-reversed");
+    });
+
+    test("a missing or unreadable custom date says which to choose and loads nothing", async ({ page }) => {
+      const seen = await deliveryFixture(page);
+      const before = seen.metricReads;
+      for (
+        const [query, words] of [
+          ["from=notadate&to=2026-11-10", "Choose a start date."],
+          ["from=2026-11-10", "Choose an end date."],
+          ["from=&to=", "Choose a start date and an end date."],
+          [
+            "from=2026-11-29&to=2026-11-28",
+            "Choose an end date on or after the start date.",
+          ],
+        ] as const
+      ) {
+        await page.goto(`/delivery?period=custom&${query}`);
+        await expect(page.getByText(words, { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Over time" }))
+          .toHaveCount(0);
+        await expect(page.getByText("Delivery could not be loaded."))
+          .toHaveCount(0);
+      }
+      expect(seen.metricReads).toBe(before);
+      await page.mouse.move(700, 700);
+      await still(page, "delivery-date-missing");
+    });
+
+    const NOT_FOUND =
+      "That repository wasn't found, so this shows all repositories.";
+
+    test("a repository in the address that is not listed is dropped, with a notice and the page loaded", async ({ page }) => {
+      await deliveryFixture(page);
+      await page.goto(`/delivery?repository=${uuid(999)}`);
+      await expect(page.getByText(NOT_FOUND)).toBeVisible();
+      await expect(page.getByText("Delivery could not be loaded."))
+        .toHaveCount(0);
+      await expect(page).not.toHaveURL(/repository=/);
+      await expect(page.getByText("Pull requests merged").first())
+        .toBeVisible();
+    });
+
+    test("a repository id that is not an id is dropped with the notice, never a load failure", async ({ page }) => {
+      await deliveryFixture(page);
+      await page.goto("/delivery?repository=not-an-id");
+      await expect(page.getByText(NOT_FOUND)).toBeVisible();
+      await expect(page.getByText("Delivery could not be loaded."))
+        .toHaveCount(0);
+      await expect(page).not.toHaveURL(/repository=/);
+    });
+
+    test("a repository the server refuses is dropped the same way, never shown as a load failure", async ({ page }) => {
+      await deliveryFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/repositories",
+        (route) =>
+          route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ items: [], nextCursor: "c100" }),
+          }),
+      );
+      await page.goto(`/delivery?repository=${uuid(998)}`);
+      await expect(page.getByText(NOT_FOUND)).toBeVisible();
+      await expect(page.getByText("Delivery could not be loaded."))
+        .toHaveCount(0);
+      await expect(page).not.toHaveURL(/repository=/);
+      const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+        hasText: NOT_FOUND,
+      });
+      await expect(notice).toHaveCount(1);
+      await expect(notice).toContainText("Up to date as of");
+      await page.mouse.move(700, 700);
+      await still(page, "delivery-repository-not-found");
+    });
+
+    test("an unknown show or period leaves the address, with no notice and the defaults shown", async ({ page }) => {
+      await deliveryFixture(page);
+      await page.goto("/delivery?show=bogus&period=7d");
+      await expect(page).not.toHaveURL(/show=|period=/);
+      await expect(
+        page.getByRole("button", { name: /^Show: Pull requests merged/ }),
+      )
+        .toBeVisible();
+      await expect(page.getByText(NOT_FOUND)).toHaveCount(0);
+      await expect(page.getByText("Last 30 days").first()).toBeVisible();
+      await page.goBack();
+      await expect(page).not.toHaveURL(/show=bogus/);
     });
 
     test("over time: one line, a named gap, the Show menu and the table", async ({ page }) => {

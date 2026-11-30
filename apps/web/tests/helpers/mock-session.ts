@@ -254,6 +254,7 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
           ownerLogin: null,
           ownerId: null,
           ownerType: null,
+          public: null,
           htmlUrl: null,
           permissions: null,
           events: null,

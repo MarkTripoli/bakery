@@ -139,6 +139,8 @@ const oauth2: OAuth2Profile = {
   apiBaseUrl: new URL(API_ORIGIN),
   webBaseUrl: new URL("https://slack.com"),
   tokenResponse: slackTokenResponseSchema,
+  refusedGrantRevokeUrl: new URL("https://slack.com/api/auth.revoke"),
+  oneAccountPerOrganization: true,
   refusal(tokenResponse: unknown) {
     const raw = tokenResponse as { is_enterprise_install?: unknown } | null;
     return raw?.is_enterprise_install === true ? "enterprise_install" : null;

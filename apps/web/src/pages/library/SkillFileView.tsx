@@ -61,15 +61,24 @@ export function SkillFileView(
       </UI.Text>
     );
   }
+  if (!isMarkdownFile(file)) {
+    return (
+      <UI.CodeEditor
+        aria-label={translate("library.skill.files.contentsOf", {
+          file: file.path,
+        })}
+        initialText={shownWords}
+        key={`${versionId}:${file.path}`}
+        language={UI.codeLanguage(file.mediaType, file.path)}
+        readOnly
+      />
+    );
+  }
   return (
     <UI.ArtifactViewer
       label={translate("library.skill.files.contents")}
       size="full"
-      content={textContent(
-        isMarkdownFile(file) ? "markdown" : "text",
-        shownWords,
-        markdownLabels,
-      )}
+      content={textContent("markdown", shownWords, markdownLabels)}
     />
   );
 }

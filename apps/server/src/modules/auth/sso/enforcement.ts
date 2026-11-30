@@ -1,3 +1,4 @@
+import { suppliedCorrelationId } from "@bakery/contracts/http";
 import type { BetterAuthPlugin } from "better-auth";
 import {
   APIError,
@@ -235,8 +236,9 @@ export function createSsoEnforcementPlugin(
               "Organization administrator required.",
             );
           }
-          const requestId = ctx.headers?.get("x-request-id") ||
-            crypto.randomUUID();
+          const requestId =
+            suppliedCorrelationId(ctx.headers?.get("x-request-id")) ??
+              crypto.randomUUID();
           await withPgTransaction(database, async (transaction) => {
             if (ctx.body.enforce) {
               // Enforcing without a verified provider would lock everyone but

@@ -123,6 +123,7 @@ Deno.test("observed v2 derivation preserves baseline overrides and leaves overri
       mappingRevision: "rev-1",
       mappingDigest: "a".repeat(64),
       baseSha: "b".repeat(40),
+      skipped: { count: 0, entries: [] },
       manifestDigest: await sha256Hex(canonicalJson([])),
     },
     entries: [],

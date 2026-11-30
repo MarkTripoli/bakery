@@ -16,6 +16,7 @@ every result against your rules, and review it all in one place.
 [![Node 22](https://img.shields.io/badge/node-22-5fa04e?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/postgres-4169e1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-5b3a29?style=flat-square)](CONTRIBUTING.md)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/marktripoli-bakery-13z16k?variant=verified)](https://m8ven.ai/mcp/marktripoli-bakery-13z16k?s=readme)
 
 [Quickstart](#quickstart) · [Features](#features) ·
 [Architecture](#architecture) · [Contributing](CONTRIBUTING.md) ·

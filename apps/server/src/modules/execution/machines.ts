@@ -10,7 +10,10 @@ import {
   evaluateReadiness,
   isFreshCheck,
 } from "@bakery/persistence/machine-readiness";
-import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "@bakery/persistence";
+import {
+  IDEMPOTENCY_REPLAY_TTL_SECONDS,
+  WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
+} from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { cancelOpenMaintenanceOnRevoke } from "./maintenance.ts";
 import { jsonResponse, parseContract } from "./http.ts";
@@ -484,6 +487,9 @@ export async function listWorkerEnrollments(
          from bakery.worker_enrollments
          where organization_id = $1
            and ($2::timestamptz is null or (created_at, id) < ($2, $3::uuid))
+           and (consumed_at is not null
+             or least(coalesce(canceled_at, expires_at), expires_at)
+               > clock_timestamp() - ($5::integer * interval '1 second'))
          order by created_at desc, id desc
          limit $4`,
         [
@@ -491,6 +497,7 @@ export async function listWorkerEnrollments(
           position?.createdAt ?? null,
           position?.id ?? null,
           limit + 1,
+          WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
         ],
       );
       const visible = rows.rows.slice(0, limit);

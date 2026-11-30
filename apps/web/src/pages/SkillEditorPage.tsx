@@ -28,8 +28,16 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
+import {
+  type SkillFileMode,
+  SkillWritePreview,
+} from "./library/SkillWritePreview.tsx";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import { sayAboutSkill, SkillToast } from "./library/SkillActions.tsx";
+import {
+  clearSkillToast,
+  sayAboutSkill,
+  SkillToast,
+} from "./library/SkillActions.tsx";
 import {
   AddFileDialog,
   RenameFileDialog,
@@ -45,6 +53,7 @@ import {
   isTextMedia,
   pathProblem,
   problemWords,
+  type Said,
   sizeWords,
   SKILL_ENTRY_FILE,
   splitName,
@@ -60,12 +69,18 @@ type Removed = {
 };
 
 function FailureLine(
-  { failure }: { readonly failure: DraftFailure },
+  { failure, revision = 0 }: {
+    readonly failure: DraftFailure;
+    readonly revision?: number;
+  },
 ) {
   const { translate } = useI18n();
   return (
     <UI.InlineNotice tone="error" role="alert">
-      {translate(`library.skills.editor.failure.${failure}` as never)}
+      {translate(
+        `library.skills.editor.failure.${failure}` as never,
+        { number: revision } as never,
+      )}
     </UI.InlineNotice>
   );
 }
@@ -99,7 +114,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
+  const [modes, setModes] = useState<
+    Readonly<Record<string, SkillFileMode>>
+  >({});
   const state = useSkillDraft(skill, !phone);
   const { draft } = state;
   const versions = useInfiniteQuery(
@@ -123,6 +142,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       readonly fileId: string;
       readonly path: string;
       readonly line: number | null;
+      readonly column: number | null;
     } | null
   >(null);
   const editorView = useRef<
@@ -133,7 +153,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     }
     | null
   >(null);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const shownLicense = useRef("");
+  const savedLicense = useRef("");
   const queryClient = useQueryClient();
+  useEffect(clearSkillToast, []);
   useEffect(() => {
     const held = editorView.current;
     if (
@@ -142,7 +166,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     ) {
       return;
     }
-    const { line: wanted } = pendingFocus;
+    const { line: wanted, column } = pendingFocus;
     requestAnimationFrame(() => {
       const view = editorView.current?.view;
       if (view === undefined) return;
@@ -151,7 +175,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           Math.min(Math.max(wanted, 1), view.state.doc.lines),
         );
         view.dispatch({
-          selection: { anchor: line.from },
+          selection: {
+            anchor: line.from +
+              Math.min(Math.max((column ?? 1) - 1, 0), line.length),
+          },
           scrollIntoView: true,
         });
       }
@@ -171,7 +198,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       return queryClient.invalidateQueries({ queryKey: ["protected"] });
     });
   }, [left]);
-  const problemsHeading = useRef<HTMLHeadingElement | null>(null);
+  const problemsStatus = useRef<HTMLParagraphElement>(null);
+  const [listOpen, setListOpen] = useState(true);
   const opener = useRef<HTMLElement | null>(null);
 
   const nextRevision = (() => {
@@ -198,6 +226,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     );
 
   if (draft === undefined) return null;
+  savedLicense.current = draft.license ?? "";
+  shownLicense.current = license ?? draft.license ?? "";
   const { entry, others } = groupFiles(draft);
   const problems = state.checked?.result.problems ?? [];
   const stale = state.checked !== null &&
@@ -213,8 +243,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const focusEditor = (
     file: Pick<DraftFile, "id" | "path">,
     line: number | null = null,
+    column: number | null = null,
   ) => {
-    setPendingFocus({ fileId: file.id, path: file.path, line });
+    setModes((all) => ({ ...all, [file.id]: "write" }));
+    setPendingFocus({ fileId: file.id, path: file.path, line, column });
   };
   const addMissing = (path: string) =>
     void run(async () => {
@@ -224,12 +256,16 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       focusEditor(added);
     });
   const openProblem = (problem: DraftProblem) => {
+    if (problem.code === "license") {
+      focusAfterPaint(() => document.getElementById("skill-license"));
+      return;
+    }
     const target = problem.file === null
       ? null
       : draft.files.find((item) => item.path === problem.file) ?? null;
     if (target === null) return;
     chooseFile(target);
-    focusEditor(target, problem.line);
+    focusEditor(target, problem.line, problem.column);
   };
   const focusFile = (fileId: string) =>
     focusAfterPaint(() =>
@@ -248,24 +284,51 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const run = async (task: () => Promise<unknown>) => {
     setWorking(true);
     try {
+      await pendingSave.current;
       await task();
     } finally {
       setWorking(false);
     }
   };
 
+  const saveLicense = (value: string) => {
+    const saving = state.changeSettings({ license: value }).then((saved) => {
+      if (saved) savedLicense.current = value;
+      else {
+        focusAfterPaint(() => document.getElementById("skill-license"));
+      }
+      return saved;
+    });
+    pendingSave.current = saving;
+    void saving.finally(() => {
+      if (pendingSave.current === saving) pendingSave.current = null;
+    });
+    return saving;
+  };
+  const settingsSaved = async () => {
+    await pendingSave.current;
+    const shown = shownLicense.current;
+    if (shown === savedLicense.current) return true;
+    return await saveLicense(shown);
+  };
+  const act = (task: () => Promise<unknown>) =>
+    run(async () => {
+      if (await settingsSaved()) await task();
+    });
+
   const showCheckResult = () => {
     setShowProblems(true);
+    setListOpen(true);
     if (phone) setView("files");
   };
 
   const publish = () =>
-    void run(async () => {
+    void act(async () => {
       const result = await state.check();
       if (result === null) return;
       if (!result.ok) {
         showCheckResult();
-        focusAfterPaint(() => problemsHeading.current);
+        focusAfterPaint(() => problemsStatus.current);
         return;
       }
       open("publish");
@@ -378,7 +441,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         variant="secondary"
         disabled={working}
         onClick={() =>
-          void run(async () => {
+          void act(async () => {
             const result = await state.check();
             if (result !== null) showCheckResult();
           })}
@@ -560,17 +623,92 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           type="text"
           autoComplete="off"
           value={license ?? draft.license ?? ""}
-          onChange={(value) => setLicense(value.slice(0, 200))}
+          onChange={(value) => {
+            state.clearWriteFailure();
+            setLicense(value.slice(0, 200));
+          }}
           onBlur={() => {
-            if (license === null || license === (draft.license ?? "")) return;
-            void run(() => state.changeSettings({ license }));
+            if (license === null || license === savedLicense.current) return;
+            void saveLicense(license);
           }}
         />
       </UI.Field>
     </UI.Stack>
   );
 
+  const saidText = (said: Said) =>
+    typeof said === "string" ? said : translate(said.key, said.values);
+  const problemRow = (problem: DraftProblem, index: number) => {
+    const words = problemWords(problem);
+    const missing = stale ||
+        draft.files.some((file) => file.path === problem.missingPath)
+      ? undefined
+      : problem.missingPath;
+    return {
+      id: String(index),
+      where: saidText(words.where),
+      sentence: saidText(words.sentence),
+      onSelect: problem.code === "license" || problem.file !== null
+        ? () => openProblem(problem)
+        : undefined,
+      fix: missing === undefined || missing === null ? undefined : {
+        label: translate("library.skills.editor.problems.add"),
+        accessibleName: translate("library.skills.editor.problems.addNamed", {
+          file: missing,
+        }),
+        disabled: working,
+        onPress: () => addMissing(missing),
+      },
+    };
+  };
+  const problemRows = problems.map(problemRow);
   const selected = state.selected;
+  const language = selected === null
+    ? "text"
+    : UI.codeLanguage(selected.mediaType, selected.path);
+  const textEditor = selected === null || state.body === null
+    ? null
+    : (
+      <UI.CodeEditor
+        language={language}
+        problems={stale
+          ? []
+          : problems.flatMap((problem, index) =>
+            problem.file === selected.path && problem.line !== null
+              ? [{
+                id: problemRows[index].id,
+                where: problemRows[index].where,
+                sentence: problemRows[index].sentence,
+                fixLabel: problemRows[index].fix?.label,
+                line: problem.line,
+                column: problem.column,
+                tone: "danger" as const,
+              }]
+              : []
+          )}
+        onProblemFix={(id) => problemRows[Number(id)]?.fix?.onPress()}
+        aria-label={translate("library.skills.editor.file.label", {
+          file: selected.path,
+        })}
+        data-testid="skill-editor-text"
+        extensions={[
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) {
+              state.edit(selected.id, update.state.doc.toString());
+            }
+          }),
+        ]}
+        initialText={state.body}
+        onViewChange={(view) => {
+          editorView.current = view === null
+            ? null
+            : { view, fileId: selected.id, path: selected.path };
+        }}
+        key={`${selected.id}:${selected.path}:${
+          state.reloads[selected.id] ?? 0
+        }`}
+      />
+    );
   const editorPane = selected === null
     ? draft.files.length === 0
       ? (
@@ -656,37 +794,19 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           )
           : state.body === null
           ? <UI.Skeleton shape="row" />
-          : (
-            <UI.DocumentEditor
-              markedLines={stale
-                ? []
-                : problems.flatMap((problem) =>
-                  problem.file === selected.path && problem.line !== null
-                    ? [problem.line]
-                    : []
-                )}
-              aria-label={translate("library.skills.editor.file.label", {
-                file: selected.path,
-              })}
-              data-testid="skill-editor-text"
-              extensions={[
-                EditorView.updateListener.of((update) => {
-                  if (update.docChanged) {
-                    state.edit(selected.id, update.state.doc.toString());
-                  }
-                }),
-              ]}
-              initialText={state.body}
-              onViewChange={(view) => {
-                editorView.current = view === null
-                  ? null
-                  : { view, fileId: selected.id, path: selected.path };
-              }}
-              key={`${selected.id}:${selected.path}:${
-                state.reloads[selected.id] ?? 0
-              }`}
-            />
-          )}
+          : language === "markdown"
+          ? (
+            <SkillWritePreview
+              mode={modes[selected.id] ?? "write"}
+              onModeChange={(mode) =>
+                setModes((all) => ({ ...all, [selected.id]: mode }))}
+              text={state.body}
+              wide={viewport === "desktop"}
+            >
+              {textEditor}
+            </SkillWritePreview>
+          )
+          : textEditor}
         {saveLine === null
           ? null
           : (
@@ -710,66 +830,34 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       <UI.Stack gap="compact" data-testid="skill-editor-problems">
         {problems.length === 0
           ? (
-            <UI.InlineNotice tone="success">
-              {translate("library.skills.editor.problems.none")}
-            </UI.InlineNotice>
+            <UI.ProblemList
+              status={translate("library.skills.editor.problems.none")}
+              statusRef={problemsStatus}
+              tone="success"
+            />
           )
           : (
-            <>
-              <UI.Heading level="subsection" rank={2} tone="danger">
-                <span
-                  ref={(node) => {
-                    problemsHeading.current = node as HTMLHeadingElement | null;
-                  }}
-                  tabIndex={-1}
-                >
-                  {translate("library.skills.editor.problems.title", {
-                    count: problems.length,
-                  })}
-                </span>
-              </UI.Heading>
-              <UI.Stack gap="none" role="list">
-                {problems.map((problem, index) => {
-                  const words = problemWords(problem);
-                  const missing = stale ||
-                      draft.files.some((file) =>
-                        file.path === problem.missingPath
-                      )
-                    ? null
-                    : problem.missingPath;
-                  return (
-                    <div key={index} role="listitem">
-                      <UI.ListRow
-                        controlLabel={translate(
-                          words.key,
-                          words.values,
-                        )}
-                        onSelect={() => openProblem(problem)}
-                        title={translate(words.key, words.values)}
-                        tone="danger"
-                      />
-                      {missing === null
-                        ? null
-                        : (
-                          <UI.Inline data-line="row-action">
-                            <UI.Button
-                              variant="secondary"
-                              disabled={working}
-                              aria-label={translate(
-                                "library.skills.editor.problems.addNamed",
-                                { file: missing },
-                              )}
-                              onClick={() => addMissing(missing)}
-                            >
-                              {translate("library.skills.editor.problems.add")}
-                            </UI.Button>
-                          </UI.Inline>
-                        )}
-                    </div>
-                  );
-                })}
-              </UI.Stack>
-            </>
+            <UI.ProblemList
+              groups={[{
+                id: "errors",
+                title: translate("library.skills.editor.problems.group"),
+                tone: "danger",
+                rows: problemRows,
+              }]}
+              status={translate("library.skills.editor.problems.title", {
+                count: problems.length,
+              })}
+              statusRef={problemsStatus}
+              toggle={{
+                open: listOpen,
+                showLabel: translate("library.skills.editor.problems.show", {
+                  total: problems.length,
+                }),
+                hideLabel: translate("library.skills.editor.problems.hide"),
+                onOpenChange: setListOpen,
+              }}
+              tone="danger"
+            />
           )}
         {stale
           ? (
@@ -779,7 +867,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 <UI.Button
                   variant="secondary"
                   disabled={working}
-                  onClick={() => void run(() => state.check())}
+                  onClick={() => void act(() => state.check())}
                 >
                   {translate("core.actions.checkAgain")}
                 </UI.Button>
@@ -819,9 +907,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           })}
         </UI.InlineNotice>
       )}
-      {state.writeFailure === null
-        ? null
-        : <FailureLine failure={state.writeFailure} />}
+      {state.writeFailure === null ? null : (
+        <FailureLine
+          failure={state.writeFailure}
+          revision={draft.baseRevision ?? skill.activeRevision ?? 0}
+        />
+      )}
       {state.save.kind === "failed" && state.save.failure !== "conflict"
         ? <FailureLine failure={state.save.failure} />
         : null}
@@ -852,15 +943,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                   : "library.skills.editor.untilPublish",
               )}
             </UI.Text>
-            {problems.length === 0 || stale ? null : (
-              <UI.Inline>
-                <UI.Badge tone="danger">
-                  {translate("library.skills.editor.problemCount", {
-                    count: problems.length,
-                  })}
-                </UI.Badge>
-              </UI.Inline>
-            )}
           </UI.Stack>
         }
       />
@@ -884,6 +966,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     : (
       <UI.FormWithSummary
         asideAt="start"
+        fill
         aside={
           <UI.Stack gap="spacious">
             {fileList}

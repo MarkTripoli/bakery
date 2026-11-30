@@ -125,10 +125,11 @@ test("Connect Slack without app details says who enters them", async ({ page }) 
   await startsConnect(page, [], 409);
   await page.goto(ORGANIZATION_PATH);
   await page.getByRole("button", { name: "Connect Slack" }).click();
-  const row = page.getByTestId("provider-row-slack");
+  const row = page.getByTestId("unregistered-notice");
   await expect(row).toContainText(
     "Slack is not set up for this Bakery installation yet.",
   );
+  await expect(page.getByTestId("unregistered-focus")).toBeFocused();
   await expect(
     row.getByRole("link", { name: "Open installation integrations" }),
   ).toBeVisible();
@@ -175,6 +176,11 @@ for (
     ["exchange_failed", "Slack could not confirm the connection", true],
     ["enterprise_install", "Connect again and pick a single workspace.", true],
     ["wrong_app", "Slack answered for a different app", false],
+    [
+      "reconnect_other_account",
+      "You picked a different Slack workspace from the one this connection is for.",
+      true,
+    ],
   ] as const
 ) {
   test(
@@ -477,8 +483,10 @@ const slackConnection = (extra: Record<string, unknown> = {}) => ({
   provider: "slack",
   label: "Test Workspace",
   externalAccountId: "T0123456",
+  installationSettingsUrl: null,
   grantedScopes: { channels: "read", chat: "write" },
   grantedScopeNames: ["channels:read", "chat:write"],
+  removedBy: null,
   health: "unknown",
   config: {},
   secretId: null,
@@ -858,7 +866,7 @@ test("someone who cannot open installation settings is offered no link there", a
   await startsConnect(page, [], 409);
   await page.goto(ORGANIZATION_PATH);
   await page.getByRole("button", { name: "Connect Slack" }).click();
-  const row = page.getByTestId("provider-row-slack");
+  const row = page.getByTestId("unregistered-notice");
   await expect(row).toContainText("An installation administrator enters");
   await expect(row.getByRole("link")).toHaveCount(0);
 });

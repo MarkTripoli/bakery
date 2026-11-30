@@ -12,6 +12,7 @@
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
     "./client": "./src/client.ts",
+    "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
@@ -54,8 +55,8 @@
   },
   "dependencies": {
     "@bakery/i18n": "workspace:*",
-    "hono": "4.13.7",
-    "yaml": "2.8.1",
-    "zod": "4.5.4"
+    "hono": "4.13.23",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   }
 }

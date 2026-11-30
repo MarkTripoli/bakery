@@ -1,4 +1,8 @@
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
+import {
+  type ProviderPlacementList,
+  ProviderPlacementListSchema,
+} from "./account-folders.ts";
 import { fitFaultText } from "./fault-text.ts";
 import {
   type RepositoryInspectionSourceChunk,
@@ -1833,6 +1837,43 @@ export class WorkerApiClient {
       "WORKER_RESPONSE_CONTEXT_INVALID",
     );
     return { ...response, value: { inputs: read.inputs, facts: read.facts } };
+  }
+
+  async providerPlacements(
+    signal?: AbortSignal,
+  ): Promise<ProviderPlacementList> {
+    const response = await this.request<unknown>(
+      "GET",
+      "/v1/worker/provider-placements",
+      { authenticated: true, signal, successStatuses: [200] },
+    );
+    return parseResponse(
+      ProviderPlacementListSchema,
+      response.value,
+      "WORKER_RESPONSE_PROVIDER_PLACEMENTS_INVALID",
+    );
+  }
+
+  async attemptAccountPlacement(
+    attemptId: string,
+    proof: AttemptProof,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const response = await this.request<unknown>(
+      "GET",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/account-placement`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerAttemptAccountPlacement,
+      response.value,
+      "WORKER_RESPONSE_ACCOUNT_PLACEMENT_INVALID",
+    ).placementId;
   }
 
   async attemptModelKey(

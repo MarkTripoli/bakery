@@ -194,6 +194,7 @@ Deno.test("decoder rejects duplicate members at the container", () => {
     path: "/steps/0",
     code: "definition_duplicate_key",
     message: WORKFLOW_COMPILER_MESSAGES.definition_duplicate_key,
+    fix: "Keep one and delete the other.",
   }]);
   const root = decodeWorkflowJson('{"a":1,"a":2}');
   assert(!root.ok);
@@ -4188,7 +4189,13 @@ Deno.test("decoder reports forbidden keys and excessive depth", () => {
 
 Deno.test("the YAML decoder reaches each of its own codes (full cases: ship-locked-workflows suite)", () => {
   const expected: Record<string, string> = {
-    "a: [1, 2\n": "yaml_syntax_invalid",
+    "- a\nb: 1\n": "yaml_syntax_invalid",
+    "a: [1, 2\n": "yaml_bracket_unclosed",
+    "a:\n\t- tab\n": "yaml_tab_indent",
+    "a:\n  b: 1\n c: 2\n": "yaml_indent_mismatch",
+    "a: Run it: then stop\n": "yaml_colon_in_value",
+    "name:notes\ndescription: Does things.\n": "yaml_colon_space_missing",
+    "a: 'unterminated\n": "yaml_quote_unclosed",
     "a: 1\n---\nb: 2\n": "yaml_multiple_documents",
     "a: &x 1\nb: *x\n": "yaml_alias_forbidden",
     "a: !custom x\n": "yaml_tag_forbidden",

@@ -40,6 +40,7 @@ export function AddRepositoryDialog(
     applications,
     candidates,
     failure,
+    githubMissing,
     loadFailed,
     loading,
     onClose,
@@ -49,6 +50,7 @@ export function AddRepositoryDialog(
     readonly applications: readonly ApplicationResponse[];
     readonly candidates: readonly Candidate[];
     readonly failure: ProjectFailure | "already" | null;
+    readonly githubMissing: boolean;
     readonly loadFailed: boolean;
     readonly loading: boolean;
     readonly onClose: () => void;
@@ -111,7 +113,26 @@ export function AddRepositoryDialog(
       title={translate("projects.list.add.title" as never)}
       variant="form"
     >
-      {picked === null
+      {githubMissing
+        ? (
+          <UI.EmptyState
+            title={translate("projects.list.empty.noGithub.title" as never)}
+            description={translate(
+              "projects.list.empty.noGithub.description" as never,
+            )}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() =>
+                  void navigate({ to: "/settings/organization/integrations" })}
+              >
+                {translate("projects.list.openIntegrations" as never)}
+              </UI.Button>
+            }
+            variant="firstUse"
+          />
+        )
+        : picked === null
         ? (
           <UI.Stack gap="standard">
             <UI.Text variant="muted">
@@ -212,6 +233,9 @@ export function AddRepositoryDialog(
             onSubmit={(event) => {
               event.preventDefault();
               setTried(true);
+              if (errors.branch === "tooLong") {
+                globalThis.document.getElementById(`${id}-branch`)?.focus();
+              }
               if (Object.keys(errors).length > 0) return;
               onSubmit({
                 candidate: picked,
@@ -321,6 +345,8 @@ export function AddRepositoryDialog(
                   ? translate(
                     (errors.branch === "empty"
                       ? "projects.list.add.branchEmpty"
+                      : errors.branch === "tooLong"
+                      ? "projects.repository.settings.branchesTooLong"
                       : "projects.list.add.branchInvalid") as never,
                   )
                   : undefined}
@@ -333,7 +359,7 @@ export function AddRepositoryDialog(
                   value={branch}
                   invalid={tried && errors.branch !== undefined ||
                     undefined}
-                  onChange={(value) => setBranch(value.slice(0, 255))}
+                  onChange={setBranch}
                 />
               </UI.Field>
               <UI.Field

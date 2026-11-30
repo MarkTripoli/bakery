@@ -572,6 +572,36 @@ test("the default-budget server reason clears when the user raises the budget", 
   await expect(field.start(page)).toBeEnabled();
 });
 
+test("a title over 500 characters shows a field error with the count and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.title(page).fill("t".repeat(501));
+  await field.start(page).click();
+  await expect(
+    form(page).getByText("Use 500 characters or fewer. This title has 501."),
+  ).toBeVisible();
+  await expect(field.title(page)).toBeFocused();
+  await expect(field.title(page)).toBeEditable();
+  await expect(field.description(page)).toBeEditable();
+  await expect(
+    page.getByText("The server did not confirm the submission."),
+  ).toHaveCount(0);
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await field.description(page).click();
+  await expect(field.title(page)).not.toBeFocused();
+  await field.start(page).click();
+  await expect(field.title(page)).toBeFocused();
+  expect(seen.tasks).toHaveLength(0);
+  await field.title(page).fill(task.title);
+  await expect(form(page).getByText(/Use 500 characters or fewer/))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+});
+
 test("submit sends one task then one preset run on one scoped intent and opens the task", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");
@@ -719,6 +749,41 @@ test("a refused task shows the definitive copy and keeps no stale intent", async
   await expect(page).toHaveURL(/\/tasks$/);
   expect(await page.evaluate((key) => sessionStorage.getItem(key), intentKey))
     .toBeNull();
+});
+
+test("a task refused because the default branch changed names the cause, keeps the draft and links to the settings", async ({ page }) => {
+  let refused = 0;
+  await mockComposer(page, {
+    taskReply: (route) => {
+      refused += 1;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(409, "STATE_CONFLICT"),
+          reason: "default_branch_changed",
+        },
+      });
+    },
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  const notice = page.getByTestId("default-branch-changed");
+  await expect(notice).toContainText(
+    "The default branch of example/web changed. Save its Working settings again, then create the task. Your draft is kept.",
+  );
+  await expect(page.getByText("This draft conflicts")).toHaveCount(0);
+  await expect(field.retry(page)).toHaveCount(0);
+  await expect(notice).toBeFocused();
+  await expect(notice).toBeInViewport();
+  await expect(field.title(page)).toHaveValue(task.title);
+  await expect(field.start(page)).toBeEnabled();
+  expect(refused).toBe(1);
+  await notice.getByRole("link", { name: "Open Working settings" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/repositories/${repositoryId}\\?settings=true`),
+  );
 });
 
 test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup copy", async ({ page }) => {

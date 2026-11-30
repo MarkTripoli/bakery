@@ -167,6 +167,26 @@ for (
         .toBeVisible();
     });
 
+    test("Add repository with no GitHub connection says to connect GitHub first", async ({ page }) => {
+      await open(page, { ...WORLD, offered: null });
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await expect(dialog.getByText("Connect GitHub first")).toBeVisible();
+      await expect(dialog.getByText(
+        "Bakery works in repositories from your GitHub connection.",
+      )).toBeVisible();
+      await expect(
+        dialog.getByText("Choose a repository from your GitHub connection."),
+      ).toHaveCount(0);
+      await expect(dialog.getByText(/has no repository/)).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await shot(page, "projects-add-no-github", [], { windowOnly: true });
+      await still(page, "projects-add-no-github");
+      await dialog.getByRole("button", { name: "Open Integrations" }).click();
+      await expect(page).toHaveURL("/settings/organization/integrations");
+    });
+
     test("a member reads the list and cannot add or change anything", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" });
       await expect(section(page, "Payments")).toBeVisible();
@@ -335,6 +355,29 @@ for (
       await expect(dialog.getByText("Use letters, numbers and dashes only"))
         .toBeVisible();
       await expect(dialog.getByText("Enter a branch name.")).toBeVisible();
+    });
+
+    test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
+      const seen = await open(page);
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
+      await dialog.getByRole("combobox").selectOption({
+        label: "Payments",
+      });
+      const long = "a".repeat(300);
+      const branch = dialog.getByLabel("Default branch");
+      await branch.fill(long);
+      await expect(branch).toHaveValue(long);
+      await dialog.getByRole("button", { name: "Add repository" }).click();
+      await expect(
+        dialog.getByText("A branch name can have at most 255 characters."),
+      ).toBeVisible();
+      await expect(branch).toBeFocused();
+      await expect(dialog.getByRole("button", { name: "Add repository" }))
+        .toBeEnabled();
+      expect(seen.createdRepositories).toEqual([]);
     });
 
     test("a refusal without a reason says the short name is used or the repository was just added", async ({ page }) => {

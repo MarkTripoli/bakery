@@ -5,6 +5,7 @@ import "../navigation.css";
 export type PageHeaderProps = {
   /** The page's single `h1`. */
   title: ReactNode;
+  titleTone?: "muted";
   /** Count or scope beside the title, e.g. "8 open tasks". */
   meta?: ReactNode;
   /** Route or view `Tabs` under the title row. */
@@ -51,6 +52,7 @@ export function PageHeader(
     summary,
     tabs,
     title,
+    titleTone,
     variant = "titled",
   }: PageHeaderProps,
 ) {
@@ -65,7 +67,7 @@ export function PageHeader(
         data-variant={variant}
       >
         <div className="bakery-page-header__lead">
-          <Heading level="page">{title}</Heading>
+          <Heading level="page" tone={titleTone}>{title}</Heading>
           {description
             ? <p className="bakery-page-header__description">{description}</p>
             : null}
@@ -102,7 +104,7 @@ export function PageHeader(
       data-variant={variant}
     >
       <div className="bakery-page-header__row">
-        <Heading level="page">{title}</Heading>
+        <Heading level="page" tone={titleTone}>{title}</Heading>
         {meta ? <p className="bakery-page-header__meta">{meta}</p> : null}
         {actions
           ? <div className="bakery-page-header__actions">{actions}</div>

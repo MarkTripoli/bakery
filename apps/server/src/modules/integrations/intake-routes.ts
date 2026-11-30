@@ -7,6 +7,7 @@ import {
   getTraceId,
   problemResponse,
   StandardError,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import type { PgDatabase } from "../../platform/database.ts";
 import type { AuthVariables } from "../auth/middleware.ts";
@@ -50,17 +51,9 @@ export type IntakeRouteOptions = {
 /** Default time budget for one delivery; GitHub abandons a delivery after ten seconds. */
 export const INTAKE_DEADLINE_MS = 9_000;
 
-const REQUEST_ID = /^[A-Za-z0-9._-]{1,128}$/;
-
-/**
- * A caller-supplied request id is echoed in problems and logs, so only a short
- * token of safe characters is kept; anything else gets a fresh id.
- */
 function requestIdOf(context: Context): string {
-  const supplied = context.req.header("x-request-id");
-  return supplied !== undefined && REQUEST_ID.test(supplied)
-    ? supplied
-    : crypto.randomUUID();
+  return suppliedCorrelationId(context.req.header("x-request-id")) ??
+    crypto.randomUUID();
 }
 
 /** Releases a body the handler will not read; a body already consumed or locked is ignored. */

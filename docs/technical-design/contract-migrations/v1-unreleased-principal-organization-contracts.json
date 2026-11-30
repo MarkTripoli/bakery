@@ -1,13 +1,113 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+    "83d0810e783386c22059c91b38bb3c66cd57d020"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
-  "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced.",
+  "targetCompatibilityDigest": "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe",
+  "reason": "Rebound onto main 83d0810e: #72 adds the nullable suggestedByRunStepId, suggestedByStepKey, suggestedByRunId and suggestedByTaskId fields to MemoryRevision and approvedBy, approvedByName and approvedAt to MemoryEntry, so a fact a run step suggested names the step and the person who approved it. The earlier approval for 16d390d9 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "16d390d9f4e29e7553b15d33df68072737dea838"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+      "reason": "Rebound onto main 16d390d9: the contract delta is unchanged from 5727e380, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+      "reason": "Rebound onto main 5727e380: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for 5832b8f5 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0b3623799c20689eaa9efd75b4a01b0dc016d545"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 0b362379: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 7f7fc040, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7f7fc04050137af9a8aab2218ae62817e370f86b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 7f7fc040: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit the server already cuts at, so a normal export no longer fails its own output check. The earlier approval for c0bf7912 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c0bf7912017fdfd9028d41d802b7d07eed703d27"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main c0bf7912: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 7937063c is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+      "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

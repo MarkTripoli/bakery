@@ -5,6 +5,7 @@ import {
   createRouter,
   Navigate,
   redirect,
+  useLocation,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -2264,13 +2265,28 @@ const installationAuditRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const organizationAccessRoute = createRoute({
+function OrganizationAccessRoutePage() {
+  const onInvitations = useLocation({
+    select: (location) =>
+      location.pathname.replace(/\/$/, "").endsWith("/invitations"),
+  });
+  return (
+    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
+  );
+}
+
+const organizationAccessLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/settings/organization/access",
+  id: "organization-access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="members" />,
+  component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
+});
+
+const organizationAccessRoute = createRoute({
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access",
 });
 
 const organizationServiceAccountsRoute = createRoute({
@@ -2283,12 +2299,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => organizationAccessLayoutRoute,
   path: "/settings/organization/access/invitations",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="invitations" />,
-  errorComponent: ProtectedRouteError,
 });
 
 const repositoryRoute = createRoute({
@@ -2299,6 +2311,7 @@ const repositoryRoute = createRoute({
     check: typeof search.check === "string" && isUuid(search.check)
       ? search.check
       : undefined,
+    settings: search.settings === true ? true : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
@@ -2433,6 +2446,15 @@ const organizationIntegrationsRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+function parseRepositoriesAdded(value: unknown): number | undefined {
+  const count = typeof value === "number"
+    ? value
+    : typeof value === "string" && /^\d{1,6}$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 const organizationIntegrationConnectionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/integrations/$connectionId",
@@ -2441,22 +2463,25 @@ const organizationIntegrationConnectionRoute = createRoute({
   ): {
     githubConnection?: ReturnType<typeof parseConnectionOutcome>;
     slackConnection?: ReturnType<typeof parseConnectionOutcome>;
+    repositoriesAdded?: number;
   } => ({
     githubConnection: parseConnectionOutcome(
       search[CONNECTION_OUTCOME_PARAMETER],
     ),
     slackConnection: parseConnectionOutcome(search.slackConnection),
+    repositoriesAdded: parseRepositoriesAdded(search.repositoriesAdded),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
     const { connectionId } = organizationIntegrationConnectionRoute
       .useParams();
-    const { githubConnection, slackConnection } =
+    const { githubConnection, slackConnection, repositoriesAdded } =
       organizationIntegrationConnectionRoute.useSearch();
     return (
       <ConnectionPage
         connectionId={connectionId}
+        repositoriesAdded={repositoriesAdded ?? null}
         outcome={githubConnection ?? slackConnection ?? null}
         outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
@@ -2756,8 +2781,10 @@ const notificationsRoute = createRoute({
     item?: string;
     open?: string;
     r?: number;
+    missing?: boolean;
   } => ({
     view: isNotificationView(search.view) ? search.view : undefined,
+    missing: searchFlag(search.missing) || undefined,
     item: typeof search.item === "string" && isUuid(search.item)
       ? search.item
       : undefined,
@@ -2772,7 +2799,7 @@ const notificationsRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { view, item, open, r } = notificationsRoute.useSearch();
+    const { view, item, open, r, missing } = notificationsRoute.useSearch();
     const navigate = notificationsRoute.useNavigate();
     const landNavigate = useNavigate();
     if (open !== undefined) {
@@ -2802,12 +2829,21 @@ const notificationsRoute = createRoute({
               search: {},
               replace: true,
             })}
+          onMissing={() =>
+            void navigate({
+              to: NOTIFICATIONS_PATH,
+              search: { missing: true },
+              replace: true,
+            })}
         />
       );
     }
     return (
       <NotificationsPage
         item={item ?? null}
+        missing={missing === true}
+        onMissingShown={() =>
+          void navigate({ to: NOTIFICATIONS_PATH, search: {}, replace: true })}
         view={view ?? "all"}
         onOpenRow={(row) =>
           void navigate({
@@ -3154,8 +3190,10 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute,
-  organizationInvitationsRoute,
+  organizationAccessLayoutRoute.addChildren([
+    organizationAccessRoute,
+    organizationInvitationsRoute,
+  ]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,

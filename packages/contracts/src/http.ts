@@ -31,6 +31,8 @@ import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
 import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "./skill-storage-reasons.ts";
+export { SKILL_FILE_STORAGE_UNCONFIGURED };
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
@@ -180,6 +182,18 @@ function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
     };
   });
 }
+const CORRELATION_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$/i;
+
+export function suppliedCorrelationId(
+  value: string | null | undefined,
+): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && CORRELATION_ID.test(trimmed)
+    ? trimmed
+    : undefined;
+}
+
 export function getTraceId(request: Request): string {
   const value = request.headers.get("traceparent") ?? "";
   return /^[\da-f]{2}-([\da-f]{32})-[\da-f]{16}-[\da-f]{2}$/i.exec(value)
@@ -225,6 +239,7 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
   "plugin_authoring_unavailable",
+  SKILL_FILE_STORAGE_UNCONFIGURED,
   ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {
@@ -332,7 +347,7 @@ function safeRefusalReason(
  * `existingResourceId`, and only as a UUID.
  */
 export const EXISTING_RESOURCE_CONFLICT_REASONS: ReadonlySet<string> = new Set(
-  ["workflow_copy_exists"],
+  ["workflow_copy_exists", "inspection_in_flight"],
 );
 function safeExistingResourceId(
   reason: string | undefined,
@@ -423,6 +438,38 @@ export function stepWriteLimitDetail(
   return undefined;
 }
 let problemErrorReporter: ((error: unknown) => void) | undefined;
+
+function reportServerProblemSafely(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  try {
+    logServerProblem(error, code, status, options);
+    problemErrorReporter?.(error);
+  } catch {
+    return;
+  }
+}
+
+function logServerProblem(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  console.error(JSON.stringify({
+    event: "http.problem",
+    status,
+    code,
+    requestId: options.requestId,
+    traceId: options.traceId,
+    error: error instanceof Error
+      ? `${error.name}: ${error.message}`.slice(0, 500)
+      : typeof error,
+  }));
+}
 
 export function installProblemErrorReporter(
   reporter: (error: unknown) => void,
@@ -529,11 +576,7 @@ export function toProblem(
     ? status
     : defaultStatus;
   if (safeStatus >= 500) {
-    try {
-      problemErrorReporter?.(error);
-    } catch {
-      // Telemetry failure must preserve the original safe HTTP response.
-    }
+    reportServerProblemSafely(error, code, safeStatus, options);
   }
   return {
     type: `${options.publicBaseUrl.replace(/\/$/, "")}/problems/${slug}`,
@@ -584,7 +627,8 @@ export function problemResponse(
     locale?: SupportedLocale;
   },
 ): Response {
-  const requestId = options.requestId ?? context.req.header("x-request-id") ??
+  const requestId = options.requestId ??
+    suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
   const locale = options.locale ??
     resolveLocale(parseAcceptLanguage(context.req.header("accept-language")));
@@ -914,8 +958,9 @@ export function createApiRouter(
     const handler = async (context: Context) => {
       const controller = new AbortController();
       const request = context.req.raw;
-      const requestId = context.req.header("x-request-id") ??
-        crypto.randomUUID();
+      const requestId =
+        suppliedCorrelationId(context.req.header("x-request-id")) ??
+          crypto.randomUUID();
       const traceId = getTraceId(request);
       const abort = () => controller.abort(request.signal.reason);
       if (request.signal.aborted) abort();

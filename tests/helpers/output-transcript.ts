@@ -1483,7 +1483,7 @@ export function transcriptRecoveryTests(): void {
         providerCallId: `${own.job.runId}-transcript-call`,
         provider: "openai",
         billingAccountId: "budget-test-account",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         billingRoute: "api",
         pricingMetadataSnapshot: "budget-test-price-v1",
         inputTokens: "11",

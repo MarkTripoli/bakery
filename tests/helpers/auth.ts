@@ -40,7 +40,9 @@ import {
 import {
   readRuntimeConfig,
   readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
 } from "../../packages/config/src/env.ts";
+import { resetToMigratedBaseline } from "./migrated-database.ts";
 import { parseTotpSecret, totpCode } from "./totp.ts";
 
 export const authTestOrigin = "http://127.0.0.1:8788";
@@ -122,6 +124,8 @@ export function nextClientEnv(): SyntheticClientEnv {
     `10.${syntheticClientA}.${syntheticClientB}.${syntheticClientCounter}`;
   return { remoteAddr: { transport: "tcp", hostname, port: 1 } };
 }
+
+let openAuthFixtureCount = 0;
 
 export async function openAuthFixture(options: {
   databaseConfig?: ReturnType<typeof readTestDatabaseConfig>;
@@ -318,6 +322,7 @@ export async function openAuthFixture(options: {
       headers.set(REMOTE_ADDRESS_HEADER, nextClientEnv().remoteAddr.hostname);
       return originalHandler(new Request(request, { headers }));
     };
+    openAuthFixtureCount += 1;
     return {
       app,
       auth,
@@ -339,12 +344,23 @@ export async function openAuthFixture(options: {
             ],
           );
         }
-        await Promise.all([
-          closePgDatabase(runtimePgDatabase!),
-          closeDatabase(runtimeDatabase!),
-          closePgDatabase(pgDatabase),
-          closeDatabase(database),
-        ]);
+        openAuthFixtureCount -= 1;
+        try {
+          const resetOptions = readTestDatabaseResetOptions();
+          if (openAuthFixtureCount === 0 && resetOptions.confirmation) {
+            await resetToMigratedBaseline(database, pgDatabase, {
+              targetUrl: url,
+              ...resetOptions,
+            });
+          }
+        } finally {
+          await Promise.all([
+            closePgDatabase(runtimePgDatabase!),
+            closeDatabase(runtimeDatabase!),
+            closePgDatabase(pgDatabase),
+            closeDatabase(database),
+          ]);
+        }
       },
     };
   } catch (error) {

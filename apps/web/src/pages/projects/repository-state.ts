@@ -159,6 +159,11 @@ export function branchesOf(config: unknown): string[] {
     : [];
 }
 
+export function baseBranchOf(config: unknown): string | null {
+  const base = record(record(config).branches).base;
+  return typeof base === "string" && base !== "" ? base : null;
+}
+
 /** The working folder, empty for the whole repository ("." is the whole repository). */
 export function folderOf(config: unknown): string {
   const root = record(record(config).worktree).root;

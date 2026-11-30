@@ -50,10 +50,15 @@ export const RepositoryInspectionCheckSchema = z.object({
     ),
   ]).describe("Tool required by this check, or no executable."),
   paths: z.array(RepositoryInspectionPathSchema).max(64).describe(
-    "Exact manifest-derived file arguments admitted by the finite template.",
+    "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names.",
   ),
   required: z.boolean().describe(
     "Server-owned blocking requirement; the worker cannot downgrade it.",
+  ),
+  count: z.number().int().nonnegative().describe(
+    "How many package files an unsupported check covers in total; paths lists at most the first of them.",
+  ).optional().describe(
+    "Present only on unsupported checks that name package files.",
   ),
 }).strict().describe("One finite inspection check definition.");
 export const RepositoryInspectionCheckPolicySchema = z.object({
@@ -213,8 +218,24 @@ export const RepositoryInspectionSourceIdentitySchema = z.object({
   mappingDigest: digest,
   baseSha: sha,
   manifestDigest: digest,
+  skipped: z.object({
+    count: z.number().int().nonnegative().max(1_000_000).describe(
+      "How many tree entries the check did not read.",
+    ),
+    entries: z.array(
+      z.object({
+        path: RepositoryInspectionPathSchema,
+        reason: z.enum(["symlink", "submodule", "too_large", "over_limit"])
+          .describe("Why the check did not read this entry."),
+      }).strict().describe("One named entry the check did not read."),
+    ).max(8).describe(
+      "The first skipped entries the check needed or could name, in tree order.",
+    ),
+  }).strict().describe(
+    "What the check left unread: links, submodules and files past a limit.",
+  ),
 }).strict().describe(
-  "Exact trusted mapping, commit and regular-file manifest identity.",
+  "Exact trusted mapping, commit, read-file manifest identity and what was skipped.",
 );
 export const RepositoryInspectionJobInputSchema = z.object({
   inspectionId: uuid,
@@ -418,6 +439,23 @@ export const RepositoryProfileObservationPayloadSchema = z.object({
   receipt: RepositoryInspectionReceiptSchema,
   host: RepositoryInspectionHostSchema,
   checks: RepositoryInspectionReportSchema.shape.checks,
+  checkFiles: z.array(
+    z.object({
+      id: RepositoryInspectionCheckSchema.shape.id,
+      paths: RepositoryInspectionCheckSchema.shape.paths,
+      count: z.number().int().nonnegative().describe(
+        "How many package files the check covers in total; paths lists at most the first of them.",
+      ).optional().describe(
+        "Absent on observations made before the total was recorded.",
+      ),
+    }).strict().describe(
+      "The package files one unsupported check names, from its policy.",
+    ),
+  ).max(64).describe(
+    "Package files each unsupported check names, so a reader can list them.",
+  ).optional().describe(
+    "Absent on observations made before unsupported checks named their files.",
+  ),
   readiness: z.enum(["eligible", "blocked"]).describe(
     "Server-derived required-check and platform readiness, not worker authority.",
   ),

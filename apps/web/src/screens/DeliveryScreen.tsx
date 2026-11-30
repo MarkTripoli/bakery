@@ -1,5 +1,6 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
+import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
 import { DeliveryChart } from "./delivery/DeliveryChart.tsx";
 import { useShellViewport } from "../app/responsive.ts";
@@ -20,6 +21,7 @@ import {
 import {
   DELIVERY_PERIODS,
   type DeliveryPeriod,
+  type DeliveryPeriodProblem,
   isDeliveryPeriod,
 } from "./delivery/delivery-window.ts";
 
@@ -53,6 +55,7 @@ export type DeliveryScreenProps = {
     | "ready"
     | "noRepository"
     | "emptyPeriod"
+    | "badPeriod"
     | "notFound";
   readonly figures: Readonly<Record<(typeof FIGURES)[number]["show"], Figure>>;
   readonly freshness: Freshness | null;
@@ -63,9 +66,9 @@ export type DeliveryScreenProps = {
   readonly hiddenCount: number;
   readonly repositories: readonly DeliveryRepository[];
   readonly repositoryId: string | null;
+  readonly repositoryNotFound: boolean;
   readonly period: DeliveryPeriod;
-  readonly periodTooLong: boolean;
-  readonly rangeReversed: boolean;
+  readonly periodProblem: DeliveryPeriodProblem | null;
   readonly custom: { readonly from: string; readonly to: string };
   /** The window the figures were asked for, for the empty-period sentence. */
   readonly window: { readonly from: Date; readonly to: Date };
@@ -106,6 +109,28 @@ const PERIOD_KEYS = {
   thisMonth: "delivery.period.thisMonth",
   custom: "delivery.period.custom",
 } as const satisfies Record<DeliveryPeriod, string>;
+
+const PERIOD_NOTICE_ID = "delivery-period-problem";
+
+const PERIOD_PROBLEMS = {
+  missingFrom: { message: "delivery.period.missingFrom", fields: ["from"] },
+  missingTo: { message: "delivery.period.missingTo", fields: ["to"] },
+  missingBoth: {
+    message: "delivery.period.missingBoth",
+    fields: ["from", "to"],
+  },
+  reversed: { message: "delivery.period.reversed", fields: ["to"] },
+  tooLong: { message: "delivery.period.tooLong", fields: ["from", "to"] },
+} as const satisfies Record<DeliveryPeriodProblem, unknown>;
+
+function periodFieldState(
+  problem: DeliveryPeriodProblem | null,
+  field: "from" | "to",
+) {
+  const faulty = problem !== null &&
+    (PERIOD_PROBLEMS[problem].fields as readonly string[]).includes(field);
+  return faulty ? { invalid: true, describedBy: PERIOD_NOTICE_ID } : {};
+}
 
 const FIGURES = [
   {
@@ -187,20 +212,16 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
             title={translate("delivery.title")}
           />
         )}
-      {props.rangeReversed
+      {props.periodProblem !== null
         ? (
-          <UI.InlineNotice tone="warning">
-            {translate("delivery.period.reversed")}
-          </UI.InlineNotice>
-        )
-        : props.periodTooLong
-        ? (
-          <UI.InlineNotice tone="warning">
-            {translate("delivery.period.tooLong")}
+          <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
+            {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
           </UI.InlineNotice>
         )
         : null}
-      {state === "loading"
+      {state === "badPeriod"
+        ? null
+        : state === "loading"
         ? (
           <UI.Stack gap="standard">
             <UI.Skeleton aria-label={translate("delivery.loading")} />
@@ -241,45 +262,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         )
         : <Ready {...props} />}
     </UI.Stack>
-  );
-}
-
-function MenuPicker(
-  { align = "end", items, label, onSelect, word }: {
-    readonly align?: "start" | "end";
-    readonly items: UI.MenuItem[];
-    readonly label: string;
-    readonly onSelect: (id: string) => void;
-    readonly word: string;
-  },
-) {
-  const [open, setOpen] = useState(false);
-  return (
-    <UI.Popover
-      align={align}
-      label={word}
-      onOpenChange={setOpen}
-      open={open}
-      trigger={
-        <>
-          {label}
-          <UI.IconGlyph name="chevron-down" size="small" />
-        </>
-      }
-      triggerAppearance="toolbar"
-      triggerLabel={label}
-      variant="interactive"
-    >
-      <UI.Menu
-        aria-label={word}
-        items={items}
-        onSelect={(id) => {
-          setOpen(false);
-          onSelect(id);
-        }}
-        variant="selection"
-      />
-    </UI.Popover>
   );
 }
 
@@ -346,6 +328,7 @@ function Filters(props: DeliveryScreenProps) {
               label={translate("delivery.period.from")}
             >
               <UI.TextInput
+                {...periodFieldState(props.periodProblem, "from")}
                 autoComplete="off"
                 id="delivery-from"
                 name="from"
@@ -360,6 +343,7 @@ function Filters(props: DeliveryScreenProps) {
               label={translate("delivery.period.to")}
             >
               <UI.TextInput
+                {...periodFieldState(props.periodProblem, "to")}
                 autoComplete="off"
                 id="delivery-to"
                 name="to"
@@ -723,7 +707,16 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
 function FreshnessNotice(props: DeliveryScreenProps) {
   const { translate, locale, timeZone } = useI18n();
   const freshness = props.freshness;
-  if (freshness === null) return null;
+  const lead = props.repositoryNotFound
+    ? <span>{translate("delivery.repository.notFound" as never)}</span>
+    : null;
+  const withLead = (body: ReactNode) =>
+    lead === null ? body : <UI.Stack gap="compact">{lead}{body}</UI.Stack>;
+  if (freshness === null) {
+    return lead === null
+      ? null
+      : <UI.InlineNotice tone="information">{lead}</UI.InlineNotice>;
+  }
   const time = (iso: string | null) =>
     iso === null ? null : formatDate(new Date(iso), locale, {
       dateStyle: "medium",
@@ -762,27 +755,31 @@ function FreshnessNotice(props: DeliveryScreenProps) {
           )}
         tone="warning"
       >
-        <UI.Stack gap="tight">
-          <strong>
-            {translate("delivery.fresh.disconnected.title", {
-              repository: name(first ?? ""),
-            })}
-          </strong>
-          <span>
-            {since === null
-              ? translate("delivery.fresh.disconnected.bodyNoDate")
-              : translate("delivery.fresh.disconnected.body", { date: since })}
-          </span>
-          {others.length > 0
-            ? (
-              <span>
-                {translate("delivery.fresh.disconnected.more", {
-                  count: others.length,
+        {withLead(
+          <UI.Stack gap="tight">
+            <strong>
+              {translate("delivery.fresh.disconnected.title", {
+                repository: name(first ?? ""),
+              })}
+            </strong>
+            <span>
+              {since === null
+                ? translate("delivery.fresh.disconnected.bodyNoDate")
+                : translate("delivery.fresh.disconnected.body", {
+                  date: since,
                 })}
-              </span>
-            )
-            : null}
-        </UI.Stack>
+            </span>
+            {others.length > 0
+              ? (
+                <span>
+                  {translate("delivery.fresh.disconnected.more", {
+                    count: others.length,
+                  })}
+                </span>
+              )
+              : null}
+          </UI.Stack>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -798,9 +795,13 @@ function FreshnessNotice(props: DeliveryScreenProps) {
         }
         tone="warning"
       >
-        {when === null
-          ? translate("delivery.fresh.staleUnknown")
-          : translate("delivery.fresh.stale", { time: when })}
+        {withLead(
+          <span>
+            {when === null
+              ? translate("delivery.fresh.staleUnknown")
+              : translate("delivery.fresh.stale", { time: when })}
+          </span>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -809,9 +810,13 @@ function FreshnessNotice(props: DeliveryScreenProps) {
   if (freshness.kind === "complete") {
     return (
       <UI.InlineNotice tone="neutral">
-        {when === null
-          ? translate("delivery.fresh.asOfUnknown")
-          : translate("delivery.fresh.complete", { time: when })}
+        {withLead(
+          <span>
+            {when === null
+              ? translate("delivery.fresh.asOfUnknown")
+              : translate("delivery.fresh.complete", { time: when })}
+          </span>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -830,15 +835,21 @@ function FreshnessNotice(props: DeliveryScreenProps) {
       }
       tone="information"
     >
-      {[
-        when === null
-          ? translate("delivery.fresh.asOfUnknown")
-          : translate("delivery.fresh.asOf", { time: when }),
-        translate("delivery.fresh.tasks", { tasks: freshness.tasksMissing }),
-        translate("delivery.fresh.neverZero", {
-          count: freshness.tasksMissing,
-        }),
-      ].filter((part) => part !== null).join(" ")}
+      {withLead(
+        <span>
+          {[
+            when === null
+              ? translate("delivery.fresh.asOfUnknown")
+              : translate("delivery.fresh.asOf", { time: when }),
+            translate("delivery.fresh.tasks", {
+              tasks: freshness.tasksMissing,
+            }),
+            translate("delivery.fresh.neverZero", {
+              count: freshness.tasksMissing,
+            }),
+          ].filter((part) => part !== null).join(" ")}
+        </span>,
+      )}
     </UI.InlineNotice>
   );
 }

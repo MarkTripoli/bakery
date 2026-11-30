@@ -61,7 +61,7 @@ export const TERMINAL_STATUSES = ["completed", "failed", "canceled"];
 const LOOP_BILLING = {
   provider: "openai",
   billingAccountId: "review-loop-account",
-  model: "gpt-5.6-luna",
+  model: "gpt-6-luna",
   billingRoute: "api",
   maxTokens: 1_000,
   maxUsdReservation: 0.01,
