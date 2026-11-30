@@ -18,7 +18,14 @@ import {
 import type { ProviderRequestPort } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { seedRun } from "../helpers/run-requests.ts";
-import { openSlackThreadWorld } from "../helpers/slack-thread-world.ts";
+import {
+  openSlackThreadWorld,
+  SLACK_DIRECT_MESSAGE,
+  SLACK_GROUP_MESSAGE,
+  SLACK_PRIVATE_CHANNEL,
+  SLACK_PUBLIC_CHANNEL,
+  type SlackThreadPlace,
+} from "../helpers/slack-thread-world.ts";
 import {
   APP_ID,
   connectOnce,
@@ -588,34 +595,71 @@ Deno.test("two first mentions in one thread at the same moment make one binding,
   }
 });
 
-Deno.test("a thread post whose answer was lost is found in the thread's replies, marked delivered and never posted twice", async () => {
-  const w = await openSlackThreadWorld();
-  try {
-    const answered = await w.mention({
-      eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
-      ts: "1800000500.000500",
-      text: "<@U0TESTBOT> anything blocked?",
-    });
-    assertEquals(answered.status, 200);
-    const [binding] = await w.binding();
-    assert(binding !== undefined);
-    await w.runTurn(binding.conversation_id, []);
-    w.mode.current = "lost";
-    const first = await w.sendDue();
-    assertEquals(first.map((result) => result.kind)[0], "retrying");
-    assertEquals(w.posts().length, 1);
-    for (let round = 0; round < 3; round++) {
-      await w.makeDue();
-      await w.sendDue();
+async function postLostThenCheck(place: SlackThreadPlace) {
+  const w = await openSlackThreadWorld(place);
+  const answered = await w.mention({
+    eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+    ts: "1800000500.000500",
+    text: "<@U0TESTBOT> anything blocked?",
+  });
+  assertEquals(answered.status, 200);
+  const [binding] = await w.binding();
+  assert(binding !== undefined);
+  await w.runTurn(binding.conversation_id, []);
+  w.mode.current = "lost";
+  const first = await w.sendDue();
+  assertEquals(first.map((result) => result.kind)[0], "retrying");
+  assertEquals(w.posts().length, 1);
+  return w;
+}
+
+async function checkUntilSettled(
+  w: Awaited<ReturnType<typeof openSlackThreadWorld>>,
+) {
+  for (let round = 0; round < 5; round++) {
+    await w.makeDue();
+    await w.sendDue();
+  }
+  return (await w.outbound()).find((row) => row.kind === "progress")!;
+}
+
+for (
+  const [where, place] of [
+    ["a public channel", SLACK_PUBLIC_CHANNEL],
+    ["a private channel", SLACK_PRIVATE_CHANNEL],
+    ["a direct message", SLACK_DIRECT_MESSAGE],
+    ["a group direct message", SLACK_GROUP_MESSAGE],
+  ] as const
+) {
+  Deno.test(`a thread post in ${where} whose answer was lost is found in the thread's replies, marked delivered and never posted twice`, async () => {
+    const w = await postLostThenCheck(place);
+    try {
+      const progress = await checkUntilSettled(w);
+      assertEquals(progress.state, "delivered");
+      assert(progress.slack_ts !== null);
+      assertEquals(w.posts().length, 1);
+      assert(
+        (await w.copyEvents("conversation.slack_copy_delivered")).some((
+          event,
+        ) => event.aggregate_id === progress.id),
+      );
+    } finally {
+      await w.finish();
     }
-    const progress = (await w.outbound()).find((row) =>
-      row.kind === "progress"
-    )!;
-    assertEquals(progress.state, "delivered");
-    assert(progress.slack_ts !== null);
+  });
+}
+
+Deno.test("a lost thread post whose replies check Slack refuses ends failed as unconfirmed and is never posted twice", async () => {
+  const w = await postLostThenCheck(SLACK_PUBLIC_CHANNEL);
+  try {
+    w.mode.current = "refused";
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "failed");
+    assertEquals(progress.failure_code, "uncertain");
+    assertEquals(progress.slack_ts, null);
     assertEquals(w.posts().length, 1);
     assert(
-      (await w.copyEvents("conversation.slack_copy_delivered")).some((event) =>
+      (await w.copyEvents("conversation.slack_copy_failed")).some((event) =>
         event.aggregate_id === progress.id
       ),
     );

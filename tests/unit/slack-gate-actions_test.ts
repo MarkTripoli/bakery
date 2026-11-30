@@ -183,7 +183,9 @@ Deno.test("the Slack scopes become the permission levels the gate compares", () 
       channels: "read",
       chat: "write",
       commands: "read",
+      groups: "read",
       im: "write",
+      mpim: "read",
     },
   );
   assertEquals(

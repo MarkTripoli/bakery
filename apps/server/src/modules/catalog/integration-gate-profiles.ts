@@ -94,7 +94,9 @@ const slackBot: HostAuthProfile = Object.freeze({
   providerPermissions: Object.freeze({
     chat: Object.freeze(["write"] as const),
     channels: Object.freeze(["read"] as const),
+    groups: Object.freeze(["read"] as const),
     im: Object.freeze(["read", "write"] as const),
+    mpim: Object.freeze(["read"] as const),
   }),
   resourceKinds: Object.freeze({
     "slack.workspace": Object.freeze({

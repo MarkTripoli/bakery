@@ -24,6 +24,7 @@ import {
   slackGateDeps,
   TEAM_ID,
 } from "./slack-connect.ts";
+import { SLACK_BOT_SCOPES } from "../../packages/integration-slack/src/server/provider.ts";
 
 export const SLACK_THREAD_SIGNING_SECRET = "slack-signing-secret-threads";
 export const SLACK_THREAD_AUTHOR = "U0THREADAUTHOR";
@@ -32,7 +33,34 @@ export const SLACK_THREAD_BOT = "U0TESTBOT";
 const BASE_URL = "https://bakery.example.test";
 const encoder = new TextEncoder();
 
-export type SlackThreadMode = "answer" | "unavailable" | "misroute" | "lost";
+export type SlackThreadMode =
+  | "answer"
+  | "unavailable"
+  | "misroute"
+  | "lost"
+  | "refused";
+
+export type SlackThreadPlace = Readonly<{
+  channel: string;
+  historyScope: string;
+}>;
+
+export const SLACK_PUBLIC_CHANNEL: SlackThreadPlace = {
+  channel: SLACK_THREAD_CHANNEL,
+  historyScope: "channels:history",
+};
+export const SLACK_PRIVATE_CHANNEL: SlackThreadPlace = {
+  channel: "G0PRIVATE",
+  historyScope: "groups:history",
+};
+export const SLACK_DIRECT_MESSAGE: SlackThreadPlace = {
+  channel: "D0DIRECT",
+  historyScope: "im:history",
+};
+export const SLACK_GROUP_MESSAGE: SlackThreadPlace = {
+  channel: "C0GROUPDM",
+  historyScope: "mpim:history",
+};
 export const SLACK_THREAD_ELSEWHERE = "C0ELSEWHERE";
 
 async function sign(timestamp: string, body: string) {
@@ -61,6 +89,7 @@ function slackAnswer(
   request: SentSlackRequest,
   mode: { current: SlackThreadMode },
   thread: { ts: string; text: string }[],
+  place: SlackThreadPlace,
 ): unknown {
   if (request.path === "/api/chat.postMessage") {
     posted += 1;
@@ -75,7 +104,12 @@ function slackAnswer(
     };
   }
   if (request.path === "/api/conversations.replies") {
-    return { ok: true, messages: thread };
+    const granted = (SLACK_BOT_SCOPES as readonly string[]).includes(
+      place.historyScope,
+    );
+    return mode.current === "refused" || !granted
+      ? { ok: false, error: "missing_scope", needed: place.historyScope }
+      : { ok: true, messages: thread };
   }
   if (request.path === "/api/chat.update") {
     const body = request.body as { channel: string; ts: string };
@@ -87,7 +121,9 @@ function slackAnswer(
   return { ok: false, error: "unknown_method" };
 }
 
-export async function openSlackThreadWorld() {
+export async function openSlackThreadWorld(
+  place: SlackThreadPlace = SLACK_PUBLIC_CHANNEL,
+) {
   const o = await open(fakeSlack(), {
     signingSecret: SLACK_THREAD_SIGNING_SECRET,
   });
@@ -144,7 +180,7 @@ export async function openSlackThreadWorld() {
   const thread: { ts: string; text: string }[] = [];
   const gate = slackGateDeps(
     f.runtimePgDatabase,
-    (request) => slackAnswer(request, mode, thread),
+    (request) => slackAnswer(request, mode, thread, place),
   );
   const base = gate.deps.providerRequests!;
   const providerRequests: ProviderRequestPort = {
@@ -190,7 +226,7 @@ export async function openSlackThreadWorld() {
       authorizations: [{ team_id: TEAM_ID, user_id: SLACK_THREAD_BOT }],
       event: {
         type: "app_mention",
-        channel: SLACK_THREAD_CHANNEL,
+        channel: place.channel,
         user: SLACK_THREAD_AUTHOR,
         ts: input.ts,
         ...(input.threadTs === undefined ? {} : { thread_ts: input.threadTs }),

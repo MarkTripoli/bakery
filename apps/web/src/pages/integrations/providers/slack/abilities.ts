@@ -12,7 +12,10 @@ export const SLACK_ABILITIES: readonly SlackAbility[] = [
     sentence: "integrations.slack.can.mentions",
     scopes: ["app_mentions:read"],
   },
-  { sentence: "integrations.slack.can.replies", scopes: ["channels:history"] },
+  {
+    sentence: "integrations.slack.can.replies",
+    scopes: ["channels:history", "groups:history", "mpim:history"],
+  },
   { sentence: "integrations.slack.can.commands", scopes: ["commands"] },
   {
     sentence: "integrations.slack.can.messages",

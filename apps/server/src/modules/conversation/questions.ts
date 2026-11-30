@@ -231,8 +231,9 @@ export async function createQuestionsForTurn(
         String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
       ],
     );
-    const id = inserted.rows[0]?.id;
-    if (!id) throw new Error("QUESTION_INSERT_FAILED");
+    const row = inserted.rows[0];
+    if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
+    const id = row.id;
     await queueSlackThreadCopy(transaction, {
       organizationId: facts.organizationId,
       conversationId: facts.conversationId,
@@ -241,7 +242,7 @@ export async function createQuestionsForTurn(
       body: question.prompt,
       blocks: slackQuestionBlocks({
         id,
-        version: inserted.rows[0]!.version,
+        version: row.version,
         prompt: question.prompt,
         options: options ?? [],
       }),
