@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { OrganizationInvitationConflictReason } from "@bakery/contracts/organization-invitations";
 import type { MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import type {
@@ -28,6 +29,7 @@ import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 
 const PAGE_LIMIT = 100;
+const MAX_EMAIL_LENGTH = 254;
 const ROLES = ["admin", "developer", "viewer", "guest"] as const;
 type Role = (typeof ROLES)[number];
 const BINDING_ROLES = ["viewer", "developer"] as const;
@@ -201,6 +203,7 @@ export function OrganizationAccessPage({
     { email: string; role: Role; open: boolean }
   >({ email: "", role: "developer", open: false });
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
   useEffect(() => {
     if (invite.open) {
       document.getElementById("org-access-invite-email")?.focus();
@@ -296,6 +299,7 @@ export function OrganizationAccessPage({
     done: MessageKey,
     fallback: MessageKey,
     names: string[],
+    handled?: (error: ApiFailure) => boolean,
   ): Promise<boolean> => {
     if (busy) return false;
     setBusy(true);
@@ -307,12 +311,28 @@ export function OrganizationAccessPage({
         await refresh(...names);
         return true;
       }
-      setNotice({ tone: "error", text: failure(result.error, fallback) });
+      if (handled?.(result.error) !== true) {
+        setNotice({ tone: "error", text: failure(result.error, fallback) });
+      }
       await refresh(...names);
       return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const inviteFailure = (error: ApiFailure, email: string): string => {
+    const reason = error.kind === "problem" &&
+        failureStatus(error) === 409 && error.problem.code === "STATE_CONFLICT"
+      ? error.problem.reason
+      : undefined;
+    if (reason === OrganizationInvitationConflictReason.already_invited) {
+      return translate("settings.orgAccess.invite.alreadyInvited", { email });
+    }
+    if (reason === OrganizationInvitationConflictReason.already_member) {
+      return translate("settings.orgAccess.invite.alreadyMember", { email });
+    }
+    return failure(error, "settings.orgAccess.invite.failed");
   };
 
   const sendInvitation = async () => {
@@ -322,7 +342,12 @@ export function OrganizationAccessPage({
       setInviteError(translate("settings.orgAccess.invite.emailRequired"));
       return;
     }
+    if (email.length > MAX_EMAIL_LENGTH) {
+      setInviteError(translate("settings.orgAccess.invite.emailTooLong"));
+      return;
+    }
     setInviteError(null);
+    setNotice(null);
     setBusy(true);
     try {
       const result = await api.access.invitations.create({
@@ -338,9 +363,8 @@ export function OrganizationAccessPage({
         });
         await refresh("invitations");
       } else {
-        setInviteError(
-          failure(result.error, "settings.orgAccess.invite.failed"),
-        );
+        setInviteError(inviteFailure(result.error, email));
+        document.getElementById("org-access-invite-email")?.focus();
       }
     } finally {
       setBusy(false);
@@ -350,6 +374,7 @@ export function OrganizationAccessPage({
   const saveRole = async () => {
     if (organizationId === null || editing === null) return;
     const target = editing;
+    setRoleError(null);
     await act(
       () =>
         api.access.members.update({
@@ -362,6 +387,18 @@ export function OrganizationAccessPage({
       "settings.orgAccess.member.roleSaved",
       "settings.orgAccess.member.roleFailed",
       ["members"],
+      (error) => {
+        if (
+          error.kind !== "problem" || failureStatus(error) !== 409 ||
+          error.problem.code !== "STATE_CONFLICT"
+        ) return false;
+        setRoleError(
+          translate("settings.orgAccess.member.onlyAdmin", {
+            name: nameOf(target.principalId),
+          }),
+        );
+        return true;
+      },
     ) && setEditing(null);
   };
   const addBinding = async () => {
@@ -774,6 +811,7 @@ export function OrganizationAccessPage({
           data-testid={`org-access-edit-${membership.id}`}
           onClick={() => {
             setNotice(null);
+            setRoleError(null);
             setEditing(membership);
             setRoleDraft(membership.role as Role);
             setBindingDraft({
@@ -813,17 +851,20 @@ export function OrganizationAccessPage({
     ],
     actionTone: "destructive",
     action: (
-      <UI.Button
-        aria-label={`${
-          translate("settings.orgAccess.invitation.cancel")
-        } ${invitation.email}`}
-        data-testid={`org-access-cancel-${invitation.id}`}
-        onClick={() => setConfirm({ kind: "cancelInvitation", invitation })}
-        type="button"
-        variant="secondary"
-      >
-        {translate("settings.orgAccess.invitation.cancelLong")}
-      </UI.Button>
+      <>
+        <UI.Button
+          aria-describedby={`org-access-cancel-for-${invitation.id}`}
+          data-testid={`org-access-cancel-${invitation.id}`}
+          onClick={() => setConfirm({ kind: "cancelInvitation", invitation })}
+          type="button"
+          variant="secondary"
+        >
+          {translate("settings.orgAccess.invitation.cancelLong")}
+        </UI.Button>
+        <UI.VisuallyHidden id={`org-access-cancel-for-${invitation.id}`}>
+          {invitation.email}
+        </UI.VisuallyHidden>
+      </>
     ),
   }));
   // Tokens that act as the signed-in person rather than as a service account.
@@ -1567,7 +1608,11 @@ export function OrganizationAccessPage({
               : null}
             <UI.Combobox
               label={translate("settings.orgAccess.member.role")}
-              onChange={(event) => setRoleDraft(event.target.value as Role)}
+              error={roleError ?? undefined}
+              onChange={(event) => {
+                setRoleError(null);
+                setRoleDraft(event.target.value as Role);
+              }}
               options={ROLES.map((role) => ({
                 value: role,
                 label: translate(ROLE_KEYS[role]),
