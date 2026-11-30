@@ -8178,5 +8178,8 @@
   "machines.accounts.empty.action": "⟦Ĝô ŧô Ôṽëŕṽïëŵ ŧë⟧",
   "shell.navigation.home": "⟦{product} ĥôɱë ŧë⟧",
   "tasks.run.given.forStep": "⟦{label}: {step} ŧëš⟧",
-  "tasks.run.given.forStepPass": "⟦{label}: {step}, {time} ŧëšŧ ç⟧"
+  "tasks.run.given.forStepPass": "⟦{label}: {step}, {time} ŧëšŧ ç⟧",
+  "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô ðëšŧïñàŧïôñš ŧëšŧ⟧",
+  "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

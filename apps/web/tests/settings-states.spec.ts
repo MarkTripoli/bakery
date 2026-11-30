@@ -8,6 +8,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
+import { still } from "./helpers/stills.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 registerPageHealth(test);
@@ -987,6 +988,44 @@ test.describe("security suite coarse pointer targets", () => {
     },
   );
 
+  test("Save preferences shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/user-preferences", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+  });
+
+  test("Enter on Save preferences saves and keeps focus on the button", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+    await expect(save).toBeFocused();
+  });
+
   test(
     "theme cards are the 44px target and tapping one selects the theme",
     async ({ page }, testInfo) => {
@@ -1777,6 +1816,47 @@ test.describe("profile page", () => {
       .toHaveCount(0);
   });
 
+  test("a clean Save profile reads as dimmed in the dark theme", async ({ page }) => {
+    await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.emulateMedia({ colorScheme: "dark" });
+    const save = page.getByRole("button", { name: "Save profile" });
+    const fill = () =>
+      save.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAttribute("aria-disabled", "true");
+    await still(page, "settings-profile-save-clean");
+    const clean = await fill();
+    await page.getByLabel("Display name").fill("Alex M.");
+    await expect(save).toBeEnabled();
+    await expect.poll(fill).not.toBe(clean);
+  });
+
+  test("Save profile shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockProfile(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/me/profile", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+  });
+
   test("saves only the changed fields with the version it read", async ({ page }) => {
     const profile = await mockProfile(page);
     await page.goto("/settings/profile");
@@ -1801,6 +1881,33 @@ test.describe("profile page", () => {
       name: "Alex M.",
       title: "Staff engineer",
     });
+  });
+
+  test("Enter in a field saves and keeps focus in the form", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    const name = page.getByLabel("Display name");
+    await name.fill("Alex M.");
+    await name.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(name).toBeFocused();
+  });
+
+  test("Enter on Save profile saves and keeps focus on the button", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(save).toBeFocused();
   });
 
   test("validation names the field and sends nothing", async ({ page }) => {
