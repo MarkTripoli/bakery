@@ -3,6 +3,7 @@
 // that the launcher runs it, and that nothing else gets through: no `-c`, no
 // alias, no upload-pack, no other transport, no environment.
 import { assert, assertEquals, assertThrows } from "@std/assert";
+import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
 import {
   gitLauncherArgs,
@@ -23,6 +24,8 @@ function fetchBlobs(objects: string[]) {
     "http.followRedirects=false",
     "-c",
     "protocol.version=2",
+    "-c",
+    "http.curloptResolve=example.test:443:93.184.216.34",
     "-c",
     "fetch.negotiationAlgorithm=noop",
     "fetch",
@@ -104,10 +107,12 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
   const refusing = serveRefusingGit();
   const repo = await bareRepository();
   try {
+    const refusingHost = new URL(refusing.url).host;
     const missing = await launchForErrors([
       "fetch",
       repo.dir,
       refusing.url,
+      `${refusingHost}:127.0.0.1`,
       "0123456789abcdef0123456789abcdef01234567",
     ]);
     assert(missing.code !== 0);
@@ -119,12 +124,118 @@ Deno.test("a refused ref and an unreachable server both fail the fetch, and only
       "fetch",
       repo.dir,
       `http://127.0.0.1:${deadPort}/repository.git`,
+      `127.0.0.1:${deadPort}:127.0.0.1`,
       repo.commit,
     ]);
     assert(unreachable.code !== 0);
     assert(!unreachable.stderr.includes("not our ref"));
   } finally {
     await refusing.close();
+    await Deno.remove(repo.root, { recursive: true });
+  }
+});
+
+async function objectFiles(gitDirectory: string) {
+  const names: string[] = [];
+  for await (const folder of Deno.readDir(`${gitDirectory}/objects`)) {
+    if (!folder.isDirectory) continue;
+    for await (
+      const entry of Deno.readDir(`${gitDirectory}/objects/${folder.name}`)
+    ) {
+      names.push(`${folder.name}/${entry.name}`);
+    }
+  }
+  return names.sort();
+}
+
+Deno.test("a snapshot fetch keeps a blob of exactly 1 MiB and leaves out one byte more", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-blob-limit-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    await Deno.writeFile(`${root}/w/exact`, new Uint8Array(1048576).fill(97));
+    await Deno.writeFile(`${root}/w/over`, new Uint8Array(1048577).fill(98));
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    await git(
+      `${root}/served/r.git`,
+      "config",
+      "uploadpack.allowFilter",
+      "true",
+    );
+    const blobOf = async (name: string) =>
+      (await new Deno.Command("git", {
+        args: ["-C", `${root}/w`, "rev-parse", `HEAD:${name}`],
+      }).output()).stdout;
+    const exact = decoder.decode(await blobOf("exact")).trim();
+    const over = decoder.decode(await blobOf("over")).trim();
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    assertEquals((await launch(["cat-file-size", destination, exact])).code, 0);
+    assert((await launch(["cat-file-size", destination, over])).code !== 0);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("a snapshot fetch leaves its objects in place: git does not repack them in the background", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-git-maintenance-" });
+  const served = serveGitRepositories(`${root}/served`, null);
+  try {
+    await Deno.mkdir(`${root}/w`);
+    await Deno.mkdir(`${root}/served`);
+    await git(`${root}/w`, "init", "-q", "-b", "main");
+    for (const value of ["938", "1151", "1199"]) {
+      await Deno.writeTextFile(`${root}/w/demo-${value}`, `demo ${value}\n`);
+    }
+    await git(`${root}/w`, "add", ".");
+    await git(`${root}/w`, "commit", "-qm", "m");
+    await git(root, "clone", "-q", "--bare", "w", "served/r.git");
+    const destination = `${root}/fetched.git`;
+    assertEquals((await launch(["init-bare", destination])).code, 0);
+    const fetched = await launch([
+      "fetch-snapshot",
+      destination,
+      `${served.origin}/r.git`,
+      `${new URL(served.origin).host}:127.0.0.1`,
+      "refs/heads/main",
+    ]);
+    assertEquals(fetched.code, 0);
+    const afterFetch = await objectFiles(destination);
+    assert(afterFetch.length > 0);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    assertEquals(await objectFiles(destination), afterFetch);
+  } finally {
+    await served.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("a remote written as a bracketed address reaches git with its pin", async () => {
+  const repo = await bareRepository();
+  try {
+    const pinned = await launchForErrors([
+      "ls-remote",
+      repo.dir,
+      "https://[::1]/r.git",
+      "[::1]:443:[::1]",
+      "main",
+    ]);
+    assert(pinned.code !== 0 && pinned.code !== 64);
+    assert(pinned.stderr.includes("::1"));
+  } finally {
     await Deno.remove(repo.root, { recursive: true });
   }
 });
@@ -161,12 +272,47 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
         "http.followRedirects=false",
         "-c",
         "protocol.version=2",
+        "-c",
+        "http.curloptResolve=example.test:443:93.184.216.34",
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        "https://example.test/r.git",
+        "refs/heads/main",
+      ],
+      [
+        "fetch-snapshot",
+        dir,
+        "https://example.test/r.git",
+        "example.test:443:93.184.216.34",
+        "refs/heads/main",
+      ],
+    ],
+    [
+      [
+        "-c",
+        "credential.helper=",
+        "-c",
+        "core.askPass=",
+        "-c",
+        "http.followRedirects=false",
+        "-c",
+        "protocol.version=2",
+        "-c",
+        "http.curloptResolve=example.test:443:93.184.216.34",
         "ls-remote",
         "--",
         "https://example.test/r.git",
         "v1",
       ],
-      ["ls-remote", dir, "https://example.test/r.git", "v1"],
+      [
+        "ls-remote",
+        dir,
+        "https://example.test/r.git",
+        "example.test:443:93.184.216.34",
+        "v1",
+      ],
     ],
     [
       ["ls-tree", "-r", "-z", "--full-tree", "FETCH_HEAD", "--"],
@@ -186,6 +332,8 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
         "http.followRedirects=false",
         "-c",
         "protocol.version=2",
+        "-c",
+        "http.curloptResolve=example.test:443:93.184.216.34",
         "fetch",
         "--no-tags",
         "--depth=1",
@@ -194,7 +342,13 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
         "https://example.test/r.git",
         "main",
       ],
-      ["fetch", dir, "https://example.test/r.git", "main"],
+      [
+        "fetch",
+        dir,
+        "https://example.test/r.git",
+        "example.test:443:93.184.216.34",
+        "main",
+      ],
     ],
     [
       [
@@ -206,6 +360,8 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
         "http.followRedirects=false",
         "-c",
         "protocol.version=2",
+        "-c",
+        "http.curloptResolve=example.test:443:93.184.216.34",
         "-c",
         "fetch.negotiationAlgorithm=noop",
         "fetch",
@@ -221,6 +377,7 @@ Deno.test("every git command the server issues maps onto a launcher operation", 
         "fetch-blobs",
         dir,
         "https://example.test/r.git",
+        "example.test:443:93.184.216.34",
         oid,
         "b".repeat(64),
       ],
@@ -319,35 +476,310 @@ Deno.test("the git launcher refuses every argument list it does not define", asy
         ["ls-tree", dir, "../up"],
         ["ls-tree", dir, "/etc"],
         ["ls-tree", dir, "a", "b"],
-        ["fetch", dir, "ext::sh -c id", "main"],
-        ["fetch", dir, "file:///etc", "main"],
-        ["fetch", dir, "ssh://example.test/r.git", "main"],
-        ["fetch", dir, "http://example.test/r.git", "main"],
-        ["fetch", dir, "https://example.test/r.git", "--upload-pack=sh"],
-        ["fetch", dir, "https://example.test/r.git", "a..b"],
-        ["fetch", dir, "https://example.test/r .git", "main"],
-        ["fetch", dir, "https://example.test/r.git"],
-        ["ls-remote", dir, "https://example.test/r.git"],
-        ["ls-remote", dir, "ext::sh -c id", "main"],
-        ["ls-remote", dir, "file:///etc", "main"],
-        ["ls-remote", dir, "http://example.test/r.git", "main"],
-        ["ls-remote", dir, "https://example.test/r.git", "--upload-pack=sh"],
-        ["ls-remote", dir, "https://example.test/r.git", "a..b"],
-        ["ls-remote", dir, "https://example.test/r.git", "main", "extra"],
-        ["fetch-blobs", dir, "https://example.test/r.git"],
-        ["fetch-blobs", dir, "https://example.test/r.git", blob.toUpperCase()],
-        ["fetch-blobs", dir, "https://example.test/r.git", `${blob}0`],
-        ["fetch-blobs", dir, "https://example.test/r.git", "main"],
-        ["fetch-blobs", dir, "https://example.test/r.git", "--upload-pack=sh"],
-        ["fetch-blobs", dir, "https://example.test/r.git", blob, "-c"],
-        ["fetch-blobs", dir, "file:///etc", blob],
-        ["fetch-blobs", dir, "ext::sh -c id", blob],
-        ["fetch-blobs", dir, "http://example.test/r.git", blob],
+        ["fetch", dir, "ext::sh -c id", "x:443:93.184.216.34", "main"],
+        ["fetch", dir, "file:///etc", "x:443:93.184.216.34", "main"],
+        [
+          "fetch",
+          dir,
+          "ssh://example.test/r.git",
+          "x:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "http://example.test/r.git",
+          "x:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "--upload-pack=sh",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "a..b",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r .git",
+          "example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+        ],
+        ["ls-remote", dir, "ext::sh -c id", "x:443:93.184.216.34", "main"],
+        [
+          "ls-remote",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://a:b@example.test/r.git",
+          "a:b@example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://ex%61mple.test/r.git",
+          "ex%61mple.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test%2F/r.git",
+          "example.test%2F:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          blob,
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://[2606:4700::1]/r.git",
+          "[2606:4700::1]:93.184.216.34",
+          "main",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://[2606:4700::1/r.git",
+          "[2606:4700::1:443:93.184.216.34",
+          "main",
+        ],
+        ["ls-remote", dir, "file:///etc", "x:443:93.184.216.34", "main"],
+        [
+          "ls-remote",
+          dir,
+          "http://example.test/r.git",
+          "x:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "--upload-pack=sh",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "a..b",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "main",
+          "extra",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/tags/v1",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/a..b",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "refs/heads/$x",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "ext::sh -c id",
+          "x:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "http://example.test/r.git",
+          "x:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://example.test/r.git",
+          "other.test:443:93.184.216.34",
+          "refs/heads/main",
+        ],
+        [
+          "fetch-snapshot",
+          dir,
+          "https://a@example.test/r.git",
+          "a@example.test:443:93.184.216.34",
+          "refs/heads/main",
+        ],
         [
           "fetch-blobs",
           dir,
           "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          blob.toUpperCase(),
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          `${blob}0`,
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          "--upload-pack=sh",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
+          blob,
+          "-c",
+        ],
+        ["fetch-blobs", dir, "file:///etc", "x:443:93.184.216.34", blob],
+        ["fetch-blobs", dir, "ext::sh -c id", "x:443:93.184.216.34", blob],
+        [
+          "fetch-blobs",
+          dir,
+          "http://example.test/r.git",
+          "x:443:93.184.216.34",
+          blob,
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:93.184.216.34",
           ...Array(MAX_FETCH_BLOB_OBJECTS + 1).fill(blob),
+        ],
+        ["fetch", dir, "https://example.test/r.git", "main"],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "other.test:443:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:444:93.184.216.34",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:",
+          "main",
+        ],
+        [
+          "fetch",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:1.2.3.4,5.6.7.8",
+          "main",
+        ],
+        [
+          "ls-remote",
+          dir,
+          "https://example.test/r.git",
+          "example.test:443:a b",
+          "main",
+        ],
+        [
+          "fetch-blobs",
+          dir,
+          "https://example.test/r.git",
+          "other.test:443:93.184.216.34",
+          blob,
         ],
       ]
     ) {

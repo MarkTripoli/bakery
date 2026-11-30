@@ -1,5 +1,13 @@
 import { assert, assertEquals } from "@std/assert";
-import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
+import {
+  readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
+} from "../../packages/config/src/env.ts";
+import {
+  closeDatabase,
+  openDatabase,
+} from "../../apps/server/src/platform/database.ts";
+import { resetToMigratedBaseline } from "../helpers/migrated-database.ts";
 import {
   closePgDatabase,
   openPgDatabase,
@@ -23,6 +31,21 @@ import { workflowOriginProvenanceBackfill } from "../../apps/server/src/modules/
  * be testing a statement production never issues.
  */
 const { databaseUrl } = readTestDatabaseConfig(Deno.env.toObject());
+
+async function closeAndReset(
+  db: ReturnType<typeof openPgDatabase>,
+): Promise<void> {
+  const owner = openDatabase(databaseUrl);
+  try {
+    await resetToMigratedBaseline(owner, db, {
+      targetUrl: databaseUrl,
+      ...readTestDatabaseResetOptions(),
+    });
+  } finally {
+    await closeDatabase(owner);
+    await closePgDatabase(db);
+  }
+}
 
 type Seeded = { organizationId: string; principalId: string };
 
@@ -124,7 +147,7 @@ Deno.test("installing a catalog workflow records its origin once", async () => {
     assertEquals(afterSecond.length, 1);
     assertEquals(afterSecond[0], afterFirst[0]);
   } finally {
-    await closePgDatabase(db);
+    await closeAndReset(db);
   }
 });
 
@@ -184,7 +207,7 @@ Deno.test("a preset row that predates the columns has its origin filled in", asy
     // revision rather than inventing one from an absent version row.
     assertEquals(repaired[0]!.origin_catalog_version, 1);
   } finally {
-    await closePgDatabase(db);
+    await closeAndReset(db);
   }
 });
 
@@ -219,7 +242,7 @@ Deno.test("installing a preset never rewrites a row a person authored", async ()
     assertEquals(after[0]!.origin_catalog_key, null);
     assertEquals(after[0]!.origin_catalog_version, null);
   } finally {
-    await closePgDatabase(db);
+    await closeAndReset(db);
   }
 });
 
@@ -267,6 +290,6 @@ Deno.test("two organizations installing one catalog item get independent rows", 
     assertEquals(ids.rows.length, 2);
     assert(ids.rows[0]!.id !== ids.rows[1]!.id);
   } finally {
-    await closePgDatabase(db);
+    await closeAndReset(db);
   }
 });

@@ -86,6 +86,7 @@ async function publication() {
       mappingRevision: "transaction-fixture-1",
       mappingDigest: "a".repeat(64),
       baseSha: "b".repeat(40),
+      skipped: { count: 0, entries: [] },
       manifestDigest: "c".repeat(64),
       envelopeDigest: "d".repeat(64),
       envelopeBytes: 100,
