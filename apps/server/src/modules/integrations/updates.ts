@@ -199,11 +199,6 @@ function resourcePath(context: ActionContext): string {
   return parsed.data.id;
 }
 
-/**
- * Fields this child does not implement are refused rather than ignored:
- * provider settings have no config schema yet, and resource dispatch and
- * renaming belong to later children.
- */
 const SlackConnectionSettings = z.object({
   privateChannels: z.boolean().describe(
     "Whether an administrator may tick private channels and Bakery may use the ticked ones; off keeps them ticked but unused.",
