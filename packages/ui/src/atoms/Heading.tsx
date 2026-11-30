@@ -27,7 +27,7 @@ export type HeadingProps =
      * unchanged.
      */
     inset?: "row";
-    tone?: "default" | "danger";
+    tone?: "default" | "danger" | "muted";
   };
 
 export function Heading(

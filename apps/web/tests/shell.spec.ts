@@ -515,6 +515,9 @@ test.describe("settings routes and navigation", () => {
   for (const route of RENAMED) {
     test(`${route.path} renders one h1 and keeps its section selected`, async ({ page }) => {
       await mockAuthenticatedSession(page);
+      if (route.path === "/settings/sessions/revoke") {
+        await stubAnotherSession(page);
+      }
       await page.setViewportSize({ width: 1280, height: 960 });
       await page.goto(route.path);
       await expect(page.locator("main h1")).toHaveCount(1);
@@ -526,6 +529,33 @@ test.describe("settings routes and navigation", () => {
       ).toHaveCount(1);
       await expect(page).toHaveURL(route.path);
     });
+  }
+
+  async function stubAnotherSession(page: Page) {
+    const session = {
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      expiresAt: "2026-02-01T00:00:00.000Z",
+      userAgent: "Fixture Browser/1.0",
+      ipAddress: "127.0.0.1",
+    };
+    await page.route("**/v1/me/sessions", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            {
+              ...session,
+              id: "00000000-0000-4000-8000-000000000002",
+              current: true,
+            },
+            {
+              ...session,
+              id: "00000000-0000-4000-8000-000000000003",
+              current: false,
+            },
+          ],
+        },
+      }));
   }
 
   /** The person's role in the organization, which decides whether the Organization group shows. */
