@@ -486,3 +486,38 @@ Deno.test("an unlinked Slack user in a ticked channel keeps the not-linked answe
     await w.finish();
   }
 });
+
+Deno.test("a Slack user whose link an administrator removed gets the not-linked answer with the link button", async () => {
+  const w = await world();
+  try {
+    await addChannel(w, TICKED, true, false);
+    await w.link(w.f.developerId!, "U0DEVELOPER", new Date());
+    const send = commandApp(w);
+    const linked = await send(TICKED, "U0DEVELOPER");
+    assertEquals(linked.status, 200, await linked.clone().text());
+    assert(!(await linked.text()).includes(SLACK_COMMAND_NOT_LINKED));
+
+    const target = (await w.people()).items.find((item) =>
+      item.principalId === w.f.developerId
+    )!;
+    const removed = await w.remove(
+      w.f.adminCookie,
+      target.linkId,
+      target.version,
+    );
+    assertEquals(removed.status, 204, await removed.clone().text());
+
+    const answered = await send(TICKED, "U0DEVELOPER");
+    assertEquals(answered.status, 200, await answered.clone().text());
+    const body = await answered.json() as {
+      text: string;
+      blocks: { type: string; elements?: { url: string }[] }[];
+    };
+    assertEquals(body.text, SLACK_COMMAND_NOT_LINKED);
+    const button = body.blocks.find((block) => block.type === "actions")!
+      .elements![0]!;
+    assertEquals(new URL(button.url).hash, "#slack");
+  } finally {
+    await w.finish();
+  }
+});

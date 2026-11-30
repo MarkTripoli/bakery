@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "83d0810e783386c22059c91b38bb3c66cd57d020",
+    "92e176a74ac85c45e4579f21ec2da9f854e5ae33",
   ];
+  const reboundBase = "83d0810e783386c22059c91b38bb3c66cd57d020";
+  const reboundDigest =
+    "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe";
   const newestDisplacedBase = "16d390d9f4e29e7553b15d33df68072737dea838";
   const newestDisplacedDigest =
     "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
@@ -899,7 +902,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe";
+    "sha256:d806291fe3e6f3846caac35217b97eb1585ba97453cb0342f6d42c6cb161fa18";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1347,6 +1350,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    rebound,
     newestDisplaced,
     latestDisplaced,
     displaced,
@@ -1357,6 +1361,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      rebound,
       newestDisplaced,
       latestDisplaced,
       displaced,
@@ -1370,6 +1375,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[reboundBase], reboundDigest],
       [[newestDisplacedBase], newestDisplacedDigest],
       [[latestDisplacedBase], newestDisplacedDigest],
       [[displacedBase], displacedDigest],
