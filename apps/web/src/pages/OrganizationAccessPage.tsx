@@ -972,7 +972,7 @@ export function OrganizationAccessPage({
             index === 0 ? grantCell : "",
             ...(isAdmin ? [index === 0 ? createdBy ?? "" : ""] : [ending]),
           ],
-          phoneCells: [
+          phoneCells: isAdmin ? [grant] : [
             grant,
             translate("settings.orgAccess.token.ending", {
               ending: tokenEnding(token.prefix),
