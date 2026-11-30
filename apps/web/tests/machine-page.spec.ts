@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, type Request, test } from "@playwright/test";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { shot } from "./helpers/real-api.ts";
 import {
   MOCK_ORGANIZATION_ID,
@@ -316,6 +317,9 @@ test.describe("machine page: states", () => {
       page.getByRole("heading", { name: "This machine was not found" }),
     ).toBeVisible();
     await expect(page.getByText(/check your connection/i)).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to machines" }).click();
+    await expect(page).toHaveURL(/\/machines$/);
+    await expectBackSkipsDeadEnd(page, /not-a-uuid/);
   });
   test("offline keeps the last data, says when it was read and disables changes", async ({ page, context }) => {
     await open(page, fixture());

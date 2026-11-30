@@ -8182,6 +8182,7 @@
   "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô ðëšŧïñàŧïôñš ŧëšŧ⟧",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧",
   "library.agent.details.heading": "⟦Ðëŧàïļš…⟧",
   "shell.states.statusGoToWork": "⟦Ĝô ŧô Ŵôŕķ ŧ⟧",
   "shell.states.statusNotFoundTitle": "⟦Ŧĥàŧ þàĝë ïšñ’ŧ ĥëŕë ŧëšŧ⟧",

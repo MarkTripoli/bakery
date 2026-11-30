@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -711,6 +712,7 @@ for (
       await expect(page.getByText("This skill is not here")).toBeVisible();
       await page.getByRole("button", { name: "Back to Skills" }).click();
       await expect(page).toHaveURL(/tab=skills/);
+      await expectBackSkipsDeadEnd(page, new RegExp(IDS.missing));
     });
 
     test("the filter and search share one row on a wide screen and stack on a phone", async ({ page }) => {

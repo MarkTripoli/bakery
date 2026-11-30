@@ -6,6 +6,7 @@ import {
   type Options,
   uuid,
 } from "./helpers/library-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 
@@ -309,6 +310,7 @@ for (
       );
       await page.getByRole("button", { name: "Back to the library" }).click();
       await expect(page).toHaveURL(/\/library\?tab=agents$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("Show all lists every version in a sheet", async ({ page }) => {

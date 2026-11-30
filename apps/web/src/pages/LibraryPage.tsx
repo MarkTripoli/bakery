@@ -132,7 +132,8 @@ export function LibraryPage() {
   const forbidden = failure !== undefined && isForbiddenFailure(failure);
   const offline = failure !== undefined && !forbidden &&
     asyncKindForError(failure) === "offline";
-  const loading = !forbidden && failure === undefined &&
+  const regionsLoadAlone = tab === "workflows";
+  const loading = !regionsLoadAlone && !forbidden && failure === undefined &&
     active.some((query) => query.isPending);
 
   const listedFact = tab === "memory" && search.fact !== undefined
@@ -296,6 +297,62 @@ export function LibraryPage() {
       />
     </UI.ListSection>
   );
+  const regionLoading = (id: string, title: string) => (
+    <UI.ListSection
+      data-testid={id}
+      flush
+      title={title}
+      variant={phone ? "list" : "table"}
+    >
+      <UI.Stack
+        aria-busy="true"
+        aria-label={translate("library.loading" as never)}
+        data-testid={`${id}-loading`}
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    </UI.ListSection>
+  );
+  const regionFailed = (
+    id: string,
+    title: string,
+    query: { readonly error: unknown; readonly refetch: () => unknown },
+  ) => {
+    const offlineRegion = asyncKindForError(query.error) === "offline";
+    return (
+      <UI.ListSection
+        data-testid={id}
+        flush
+        title={title}
+        variant={phone ? "list" : "table"}
+      >
+        <UI.ErrorState
+          action={
+            <UI.Button
+              variant="secondary"
+              onClick={() => void query.refetch()}
+            >
+              {translate("library.retry" as never)}
+            </UI.Button>
+          }
+          description={translate(
+            (offlineRegion
+              ? "library.offlineDescription"
+              : "library.error.description") as never,
+          )}
+          title={translate(
+            (offlineRegion
+              ? "library.offlineTitle"
+              : "library.error.title") as never,
+          )}
+        />
+      </UI.ListSection>
+    );
+  };
   const empty = (title: string, description: string) => (
     <UI.EmptyState
       title={title}
@@ -346,7 +403,7 @@ export function LibraryPage() {
         <UI.Skeleton shape="row" />
       </UI.Stack>
     )
-    : failure !== undefined
+    : failure !== undefined && !regionsLoadAlone
     ? (
       <UI.ErrorState
         title={translate(
@@ -419,14 +476,36 @@ export function LibraryPage() {
           : tab === "workflows"
           ? (
             <>
-              {section(
-                "library-built-in",
-                translate("library.builtIn.title" as never),
-                translate("library.builtIn.description" as never),
-                (presets.data?.items ?? []).map(presetRow),
-                translate("library.builtIn.listLabel" as never),
-              )}
-              {workflowRows.length > 0
+              {presets.isPending
+                ? regionLoading(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                )
+                : presets.isError
+                ? regionFailed(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  presets,
+                )
+                : section(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  translate("library.builtIn.description" as never),
+                  (presets.data?.items ?? []).map(presetRow),
+                  translate("library.builtIn.listLabel" as never),
+                )}
+              {workflows.isPending
+                ? regionLoading(
+                  "library-organization",
+                  translate("library.organization.title" as never),
+                )
+                : workflows.isError
+                ? regionFailed(
+                  "library-organization",
+                  translate("library.organization.title" as never),
+                  workflows,
+                )
+                : workflowRows.length > 0
                 ? section(
                   "library-organization",
                   translate("library.organization.title" as never),

@@ -5,6 +5,7 @@ import {
   TREE,
 } from "./helpers/files-fixture.ts";
 import { uuid } from "./helpers/issues-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -271,6 +272,7 @@ for (
       await expect(page.getByText("This folder was not found")).toBeVisible();
       await page.getByRole("button", { name: "Go to Files" }).click();
       await expect(page).toHaveURL(/\/files$/);
+      await expectBackSkipsDeadEnd(page, /\/files\/projects\/nowhere/);
     });
 
     test("an empty folder says so", async ({ page }) => {
@@ -601,8 +603,12 @@ for (
 
     test("a Library folder that does not exist says so", async ({ page }) => {
       await filesFixture(page);
+      await page.goto("/files");
       await page.goto("/files/library/nothing");
       await expect(page.getByText("This folder was not found")).toBeVisible();
+      await page.getByRole("button", { name: "Go to Files" }).click();
+      await expect(page).toHaveURL(/\/files$/);
+      await expectBackSkipsDeadEnd(page, /\/files\/library\/nothing/);
     });
 
     test("Clear filters resets the filters and keeps the typed text", async ({ page }) => {
@@ -874,6 +880,7 @@ for (
       await expect(page.getByText("This version was not found")).toBeVisible();
       await page.getByRole("button", { name: "Go to Files" }).click();
       await expect(page).toHaveURL(/\/files$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("each kind of preview has its state", async ({ page }) => {
