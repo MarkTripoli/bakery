@@ -253,7 +253,7 @@ type AddressRules = Readonly<{
 
 type ApprovedAddress = Readonly<{ curlResolve: string }>;
 
-async function approveAddress(
+export async function approveAddress(
   rules: AddressRules,
   locator: string,
 ): Promise<ApprovedAddress> {

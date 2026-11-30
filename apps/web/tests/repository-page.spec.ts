@@ -839,6 +839,100 @@ test.describe("the readiness check", () => {
     );
   });
 
+  test("checks past the limit, unreadable package files and scripts Bakery can't run are one row each, the limit first and the scripts last", async ({ page }) => {
+    await open(page, { ...WORLD, check: "grouped" });
+    await run(page).click();
+    await expect(step(page)).toContainText(
+      "2 of 5 required checks did not pass · checked",
+      { timeout: 15_000 },
+    );
+    const rows = page.getByTestId("check-results").getByRole("listitem");
+    await expect(
+      page.getByTestId("check-results").locator(":scope > [data-check-id]"),
+    ).toHaveCount(3);
+    const ids = await page.getByTestId("check-results").locator(
+      ":scope > [data-check-id]",
+    ).evaluateAll((items) =>
+      items.map((item) => item.getAttribute("data-check-id"))
+    );
+    expect(ids).toEqual([
+      "manifest.overflow",
+      "manifest.unreadable",
+      "manifest.unsupported",
+    ]);
+    const overflow = page.locator('[data-check-id="manifest.overflow"]');
+    await expect(overflow).toContainText("Too many checks for one run");
+    await expect(overflow).toContainText(
+      "Bakery runs up to 64 checks in a repository, and this one has more. It can't confirm the rest, so the repository can't read ready yet.",
+    );
+    await expect(overflow).toContainText("Required");
+    await expect(overflow).toContainText("Not supported");
+    const unreadable = page.locator('[data-check-id="manifest.unreadable"]');
+    await expect(unreadable).toContainText(
+      "Package files Bakery can't read (1)",
+    );
+    await expect(unreadable).toContainText(
+      "Each is too large or isn't valid JSON, so Bakery can't see its scripts: vendor/huge/package.json.",
+    );
+    await expect(unreadable).toContainText("Required");
+    await expect(unreadable.getByText("Show all")).toHaveCount(0);
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 5 package files",
+    );
+    await expect(scripts).toContainText(
+      "so it hasn't run these: packages/app-1/package.json, packages/app-2/package.json, packages/app-3/package.json and 2 more. They don't stop the repository from reading ready.",
+    );
+    await expect(scripts).toContainText("Not run yet");
+    await expect(scripts).not.toContainText("Optional");
+    await expect(scripts).not.toContainText("Not supported");
+    await expect(scripts.getByText("packages/app-5/package.json")).toBeHidden();
+    await scripts.getByText("Show all").click();
+    await expect(scripts.getByText("packages/app-5/package.json"))
+      .toBeVisible();
+    await expect(rows).toHaveCount(3 + 5);
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-grouped");
+  });
+
+  test("scripts Bakery can't run yet are listed and the repository still reads ready", async ({ page }) => {
+    await open(page, { ...WORLD, check: "scriptsOnly" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    await expect(step(page)).toHaveAttribute("data-state", "done");
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 2 package files",
+    );
+    await expect(scripts).toContainText(
+      "so it hasn't run these: packages/app-1/package.json, packages/app-2/package.json. They don't stop the repository from reading ready.",
+    );
+    await expect(scripts.getByText("Show all")).toHaveCount(0);
+  });
+
+  test("over the listed limit the row counts every package file and Show all says the list is cut", async ({ page }) => {
+    await open(page, { ...WORLD, check: "scriptsCut" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    const scripts = page.locator('[data-check-id="manifest.unsupported"]');
+    await expect(scripts).toContainText(
+      "Scripts Bakery can't run yet in 75 package files",
+    );
+    await expect(scripts).toContainText(
+      "packages/p00/package.json, packages/p01/package.json, packages/p02/package.json and 72 more.",
+    );
+    await scripts.getByText("Show all").click();
+    await expect(scripts.getByText("packages/p35/package.json")).toBeVisible();
+    await expect(scripts.getByText("Showing the first 36 files of 75."))
+      .toBeVisible();
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-list-cut");
+  });
+
   test("a check that failed or was cancelled says nothing was recorded", async ({ page }) => {
     await open(page, { ...WORLD, check: "failed" });
     await run(page).click();
@@ -925,7 +1019,7 @@ test.describe("the readiness check", () => {
     expect(refused.seen.starts).toHaveLength(1);
   });
 
-  test("a start refused as a conflict says the repository changed, not that a check is running", async ({ page }) => {
+  test("a start refused by a stale precondition says the repository changed, not that a check is running", async ({ page }) => {
     await open(page, { ...WORLD, start: "conflict" });
     await run(page).click();
     await expect(
@@ -939,11 +1033,86 @@ test.describe("the readiness check", () => {
   test("a start that gets no answer is retried with the same key", async ({ page }) => {
     const { seen } = await open(page, { ...WORLD, start: "down" });
     await run(page).click();
-    await expect(page.getByText("The check could not be started. Try again."))
-      .toBeVisible();
+    await expect(
+      page.getByText(
+        "Bakery could not start the check. Try again in a minute.",
+      ),
+    ).toBeVisible();
     await run(page).click();
     await expect.poll(() => seen.starts.length).toBe(2);
     expect(seen.starts[1]).toBe(seen.starts[0]);
+  });
+
+  for (
+    const [answer, words, action, target] of [
+      [
+        "no_machine_linked",
+        "Bakery runs this check on one of your machines, and none is linked yet.",
+        "Add machine",
+        "/machines/new",
+      ],
+      [
+        "no_machine_ready",
+        "None of your machines can run this check now. It needs one that is online and has Git installed.",
+        "Open Machines",
+        "/machines",
+      ],
+      [
+        "source_unreadable",
+        "Bakery cannot read this repository from GitHub. Check that your GitHub connection still includes it.",
+        "Open Integrations",
+        "/settings/organization/integrations",
+      ],
+    ] as const
+  ) {
+    test(`a start refused as ${answer} says why and links where to fix it`, async ({ page }) => {
+      await open(page, { ...WORLD, start: answer });
+      await run(page).click();
+      const notice = page.getByRole("alert").filter({ hasText: words });
+      await expect(notice).toBeVisible();
+      await expect(run(page)).toBeEnabled();
+      await notice.getByRole("button", { name: action }).click();
+      await expect(page).toHaveURL(new RegExp(`${target}$`));
+    });
+  }
+
+  test("a start refused because the repository is over the copy cap says so with no action", async ({ page }) => {
+    await open(page, { ...WORLD, start: "source_too_large" });
+    await run(page).click();
+    const notice = page.getByRole("alert").filter({
+      hasText:
+        "This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.",
+    });
+    await expect(notice).toBeVisible();
+    await expect(notice.getByRole("button")).toHaveCount(0);
+    await expect(run(page)).toBeEnabled();
+  });
+
+  test("a start refused because a check is already running reads that check until it finishes", async ({ page }) => {
+    await open(page, { ...WORLD, start: "inspection_in_flight" });
+    await run(page).click();
+    const notice = page.getByRole("alert").filter({
+      hasText:
+        "A check is already running. Its result shows here when it finishes.",
+    });
+    await expect(notice).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`check=${CHECK_ID}`));
+    await expect(step(page)).toContainText(
+      "All 3 required checks passed · checked",
+      { timeout: 15_000 },
+    );
+    await expect(notice).toHaveCount(0);
+  });
+
+  test("a start refused for a reason the page does not know names the request", async ({ page }) => {
+    await open(page, { ...WORLD, start: "unknown_refusal" });
+    await run(page).click();
+    await expect(
+      page.getByText(
+        "Bakery could not start the check. Your server's log has the reason under request 00000000-0000-4000-8000-000000001166.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("mystery_reason")).toHaveCount(0);
   });
 });
 

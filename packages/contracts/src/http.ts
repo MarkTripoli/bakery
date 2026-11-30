@@ -332,7 +332,7 @@ function safeRefusalReason(
  * `existingResourceId`, and only as a UUID.
  */
 export const EXISTING_RESOURCE_CONFLICT_REASONS: ReadonlySet<string> = new Set(
-  ["workflow_copy_exists"],
+  ["workflow_copy_exists", "inspection_in_flight"],
 );
 function safeExistingResourceId(
   reason: string | undefined,
