@@ -1,3 +1,4 @@
+import { escapeSlack } from "../work/request-slack.ts";
 import type {
   SlackBlock,
   SlackButton,
@@ -63,13 +64,6 @@ function capLabel(label: string): string {
   return trimmed.length <= SLACK_BUTTON_LABEL_MAX
     ? trimmed
     : `${trimmed.slice(0, SLACK_BUTTON_LABEL_MAX - 1)}…`;
-}
-
-function escapeSlack(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  );
 }
 
 const versionInRange = (version: number) =>

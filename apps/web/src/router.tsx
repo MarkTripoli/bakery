@@ -596,6 +596,21 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "machine-accounts",
+    path: "/machines/$machineId/accounts",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
     id: "machine-checks",
     path: "/machines/$machineId/checks",
     classification: "production",
@@ -1906,6 +1921,20 @@ const machineChecksRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const machineAccountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/accounts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineAccountsRoute.useParams().machineId}
+      tab="accounts"
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
 const machineWorkRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/machines/$machineId/work",
@@ -3159,6 +3188,7 @@ const routeTree = rootRoute.addChildren([
   machineLinkRoute,
   machineDetailRoute,
   machineChecksRoute,
+  machineAccountsRoute,
   machineWorkRoute,
   machineModelsRoute,
   machineModelNewRoute,

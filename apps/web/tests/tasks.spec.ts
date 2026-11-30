@@ -21,9 +21,7 @@ import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
 registerPageHealth(test);
 
 async function openSearch(page: Page) {
-  // On a phone the Search trigger is named "Search"; once a term is applied it
-  // is named "Search filter" and holds "Search: <term>".
-  const trigger = page.getByRole("button", { name: /^Search( filter)?$/ });
+  const trigger = page.getByRole("button", { name: /^Search(: .*)?$/ });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
@@ -534,10 +532,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     for (const term of terms) {
       await (await searchField(page)).fill(term);
       await dismissFilters(page);
-      // The button's name is "Search filter" and it holds "Search: <term>"; what
-      // is drawn is the search icon and the term, which shrinks (ellipsis) only
-      // when it is itself too long.
-      const trigger = searchButton("Search filter");
+      const trigger = searchButton(`Search: ${term}`);
       await expect(trigger).toBeVisible();
       // The button says which term it holds, to a screen reader as well as to the eye.
       await expect(trigger).toContainText(`Search: ${term}`);
@@ -1504,7 +1499,7 @@ test("a long repository name stays on one line inside the filter bar", async ({ 
     ).toBe(true);
     await (await searchField(page)).fill("repository");
     await dismissFilters(page);
-    const term = page.getByRole("button", { name: /^Search( filter)?$/ });
+    const term = page.getByRole("button", { name: /^Search(: .*)?$/ });
     await expect(term).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Clear search", exact: true })
       .click();

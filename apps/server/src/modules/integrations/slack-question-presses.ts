@@ -1,3 +1,4 @@
+import { escapeSlack } from "../work/request-slack.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import {
   organizationId as toOrganizationId,
@@ -250,10 +251,14 @@ async function recheckStop(
   organizationId: string,
   button: SlackTurnStopPress,
 ): Promise<SlackQuestionPressOutcome> {
-  const found = await database.query<TurnFacts>(
-    `select id, status, version from bakery.conversation_turns
-      where organization_id = $1 and id = $2`,
-    [organizationId, button.turnId],
+  const found = await withPgTransaction(
+    database,
+    (transaction) =>
+      transaction.query<TurnFacts>(
+        `select id, status, version from bakery.conversation_turns
+          where organization_id = $1 and id = $2`,
+        [organizationId, button.turnId],
+      ),
   );
   const turn = found.rows[0];
   if (turn === undefined) return { kind: "not_recorded" };
@@ -288,13 +293,6 @@ export async function decideSlackQuestionPress(
       ? await recheckAnswer(database, organizationId, button)
       : await recheckStop(database, organizationId, button);
   }
-}
-
-function escapeSlack(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  );
 }
 
 export function slackQuestionAnswered(label: string): string {

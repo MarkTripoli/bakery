@@ -1,3 +1,4 @@
+import { escapeSlack } from "./request-slack.ts";
 import { z } from "zod";
 import {
   organizationId as toOrganizationId,
@@ -337,13 +338,6 @@ export async function decideSlackPress(
       ? { kind: "not_recorded" }
       : settledOutcome(approval);
   }
-}
-
-function escapeSlack(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  );
 }
 
 export function slackAlreadyDecided(name: string): string {
