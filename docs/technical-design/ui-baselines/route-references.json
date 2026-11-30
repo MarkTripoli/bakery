@@ -5208,6 +5208,13 @@
       "frames": []
     },
     {
+      "routeId": "machine-accounts",
+      "path": "/machines/$machineId/accounts",
+      "status": "no-mock",
+      "rationale": "The Accounts tab lists the signed-in person's own coding agent accounts on one machine, with a Sign in that opens the who-can-read-it step first. It was designed by design-ux on #1137 (mocks at pr-evidence design-1137/), not as a Paper frame, and stays real-API only; it is not scored against synthetic records.",
+      "frames": []
+    },
+    {
       "routeId": "machine-work",
       "path": "/machines/$machineId/work",
       "status": "no-mock",

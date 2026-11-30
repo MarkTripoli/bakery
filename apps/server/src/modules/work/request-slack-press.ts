@@ -396,7 +396,7 @@ export async function answerSlackPress(
   organizationId: string,
   press: SlackPress,
   outcome: SlackPressOutcome,
-): Promise<void> {
+): Promise<"shown" | "not_shown" | "none"> {
   if ("approvalId" in outcome) {
     await rewriteClosedRequestSlackMessages({
       ...options,
@@ -404,8 +404,8 @@ export async function answerSlackPress(
     });
   }
   const reply = slackPressReply(options.publicBaseUrl, organizationId, outcome);
-  if (reply === null) return;
-  await sendRequestSlackEphemeral(options, {
+  if (reply === null) return "none";
+  return await sendRequestSlackEphemeral(options, {
     organizationId,
     teamId: press.teamId,
     channelId: press.channelId,
