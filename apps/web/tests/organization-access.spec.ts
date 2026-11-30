@@ -716,10 +716,14 @@ for (
       await page.goto("/settings/organization/access/invitations");
       await page.getByTestId("org-access-invite").click();
       const email = await page.getByLabel("Email address").boundingBox();
+      const roleLabel = await page.getByTestId("org-access-invite-form")
+        .locator("label", { hasText: "Organization role" }).boundingBox();
       const role = await page.getByLabel("Organization role").boundingBox();
       const send = await page.getByTestId("org-access-invite-send")
         .boundingBox();
-      expect(role!.y - (email!.y + email!.height)).toBeGreaterThanOrEqual(16);
+      expect(roleLabel!.y - (email!.y + email!.height)).toBeGreaterThanOrEqual(
+        16,
+      );
       expect(send!.y - (role!.y + role!.height)).toBeGreaterThanOrEqual(24);
     });
 
