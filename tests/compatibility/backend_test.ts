@@ -234,71 +234,71 @@ Deno.test("pinned Deno dependency boundary is explicit", () => {
     packages: [
       {
         name: "hono",
-        version: "4.13.7",
+        version: "4.13.23",
         role: "HTTP routing and request/response handling.",
       },
       {
         name: "inngest",
-        version: "4.20.0",
+        version: "4.27.0",
         role: "Direct HTTP workflow discovery and invocation endpoint.",
       },
       {
         name: "@mastra/core",
-        version: "1.64.0",
+        version: "1.86.0",
         role: "Local tool schema validation and execution surface.",
       },
       {
         name: "better-auth",
-        version: "1.7.3",
+        version: "1.7.29",
         role:
           "Auth handler, organization, OAuth, two-factor, and OpenAPI plugin boundary.",
       },
       {
         name: "@better-auth/passkey",
-        version: "1.7.3",
+        version: "1.7.29",
         role: "Passkey plugin boundary; not exported by better-auth/plugins.",
       },
       {
         name: "@modelcontextprotocol/client",
-        version: "2.0.0",
+        version: "2.4.0",
         role: "MCP 2026-07-28 client transport and protocol boundary.",
       },
       {
         name: "@modelcontextprotocol/server",
-        version: "2.0.0",
+        version: "2.4.0",
         role: "MCP 2026-07-28 server transport and protocol boundary.",
       },
       {
         name: "@better-auth/mcp",
-        version: "1.7.3",
+        version: "1.7.29",
         role: "OAuth 2.1 protected resource and MCP authorization boundary.",
       },
       {
         name: "@better-auth/cimd",
-        version: "1.7.3",
+        version: "1.7.29",
         role: "MCP 2026-07-28 Client ID Metadata Document validation boundary.",
       },
       {
         name: "postgres",
-        version: "3.4.9",
+        version: "4.1.1",
         role: "Deno-compatible Postgres driver import and pool construction.",
       },
       {
         name: "zod",
-        version: "4.5.4",
+        version: "4.6.7",
         role: "Described runtime schemas and native JSON Schema export.",
       },
     ],
     incompatibilities: [
       {
-        package: "inngest@4.20.0",
+        package: "inngest@4.27.0",
         finding:
           "createFunction uses { id, triggers } as the first argument; older trigger-second-argument examples fail.",
       },
       {
-        package: "better-auth@1.7.3/plugins",
+        package: "better-auth@1.7.29/plugins",
         finding:
-          "passkey is resolved from @better-auth/passkey@1.7.3, not from better-auth/plugins.",
+          "Passkey is resolved from @better-auth/passkey, not from better-auth/plugins.",
       },
       {
         package: "@mastra/deploy-inngest@1.64.0",
@@ -306,14 +306,14 @@ Deno.test("pinned Deno dependency boundary is explicit", () => {
           "The package is not published; use Inngest's direct HTTP boundary instead of an unpinned connector bridge.",
       },
       {
-        package: "@better-auth/cimd@1.7.3",
+        package: "@better-auth/cimd@1.7.29",
         finding:
           "The Deno suite cannot safely exercise the callback against a live public metadata endpoint; connected CIMD proof remains blocked after denied-address transport checks.",
       },
     ],
   });
 
-  assertEquals(boundary.runtime, "2.9.1");
+  assertEquals(boundary.runtime, "2.9.8");
   assertEquals(boundary.packages.length, 11);
   assertEquals(boundary.packages.map(({ name }) => name), [
     "hono",

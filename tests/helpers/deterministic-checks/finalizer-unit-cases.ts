@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
+import { z } from "zod";
 import { planChecks } from "../../../apps/worker/src/check-runner.ts";
 import {
   enforceWorkerFixedPolicy,
@@ -592,24 +593,26 @@ export function registerFinalizerUnitCases(): void {
     const pins = await deriveCheckPins(full);
     assertEquals(pins.commands.length, CHECK_OBSERVATION_MAX_ITEMS);
 
-    // One command more is not a policy at all, so there is no 33-command
-    // selection for admission to count.
-    let refused: unknown;
-    try {
-      await fixedPolicyContext(IDENTITY, {
-        commands: commandsOf(CHECK_OBSERVATION_MAX_ITEMS + 1),
-      });
-    } catch (error) {
-      refused = error;
-    }
-    const issues = (refused as {
-      issues?: Array<{ code: string; path: PropertyKey[] }>;
-    } | undefined)?.issues ?? [];
+    const error = await assertRejects(
+      () =>
+        fixedPolicyContext(IDENTITY, {
+          commands: commandsOf(CHECK_OBSERVATION_MAX_ITEMS + 1),
+        }),
+      z.ZodError,
+    );
+    const configIssue = error.issues.find((issue) =>
+      issue.code === "invalid_union" && issue.path[0] === "config"
+    );
+    const issues = configIssue?.code === "invalid_union"
+      ? configIssue.errors.flat()
+      : error.issues;
     assert(
-      issues.some(({ code, path }) =>
-        code === "too_big" && path.includes("commands")
+      issues.some((issue) =>
+        issue.code === "too_big" &&
+        issue.maximum === CHECK_OBSERVATION_MAX_ITEMS &&
+        issue.path.at(-1) === "commands"
       ),
-      `a policy of ${CHECK_OBSERVATION_MAX_ITEMS + 1} commands was accepted`,
+      `expected a ${CHECK_OBSERVATION_MAX_ITEMS}-command limit: ${error.message}`,
     );
   });
 }

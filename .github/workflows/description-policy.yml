@@ -48,14 +48,14 @@ jobs:
             *) echo "allowed=false" >> "$GITHUB_OUTPUT"; echo "Skipped: $AUTHOR has $level access." ;;
           esac
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
-          deno-version: v2.9.1
+          deno-version: v2.9.8
       - name: Validate live issue metadata
         if: steps.maintainer.outputs.allowed == 'true'
         env:
@@ -107,14 +107,14 @@ jobs:
           esac
       # github.sha is trusted base code for pull_request_target, never PR head.
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - if: steps.maintainer.outputs.allowed == 'true'
-        uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         with:
-          deno-version: v2.9.1
+          deno-version: v2.9.8
       - name: Validate live PR and owning issue metadata
         id: metadata
         if: steps.maintainer.outputs.allowed == 'true'
