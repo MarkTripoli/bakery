@@ -20,6 +20,9 @@
   font: var(--type-heading-page);
   margin: var(--space-0);
 }
+.ui-status-page__title:focus-visible {
+  outline-color: transparent;
+}
 .ui-status-page__description {
   color: var(--color-fg-muted);
   font: var(--type-body);

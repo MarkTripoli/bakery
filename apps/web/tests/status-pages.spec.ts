@@ -115,6 +115,9 @@ for (
       await expect(page.getByTestId("status-request-id")).toHaveText(
         REQUEST_ID,
       );
+      const title = heading(page, "Something went wrong on our side");
+      await expect(title).toBeFocused();
+      await expect(title).toHaveCSS("outline-color", "rgba(0, 0, 0, 0)");
       await still(page, "status-server-error");
       await status.getByRole("button", { name: "Copy" }).click();
       await expect(status.getByRole("button", { name: "Copied" }))
