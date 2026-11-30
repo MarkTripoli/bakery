@@ -17,6 +17,7 @@ import {
 } from "../api/query.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { OrganizationSwitchGuard } from "./OrganizationSwitchGuard.tsx";
+import { RouteSkeleton } from "./RouteSkeleton.tsx";
 import { StartupGate } from "./StartupGate.tsx";
 import {
   SETTINGS_HOME,
@@ -722,7 +723,10 @@ function ShellFrame() {
     onNavigate(event, item);
   };
   const productName = translate("shell.navigation.productName");
-  const title = pageTitle ?? productName;
+  const title = pageTitle ??
+    (pathname.startsWith("/tasks/")
+      ? translate("shell.navigation.work")
+      : productName);
   const destinations = primaryDestinations.filter((item) =>
     item.id === "work" || item.id === "applications" ||
     item.id === "projects" || item.id === "sessions"
@@ -956,19 +960,15 @@ function ShellFrame() {
 }
 
 export function RoutePending() {
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  return <RouteSkeleton pathname={pathname} />;
+}
+
+export function AppLoadingScreen() {
   const { translate } = useI18n();
-  return (
-    <UI.Stack
-      aria-label={translate("shell.states.loadingTitle")}
-      gap="spacious"
-    >
-      <UI.Heading level="page" tabIndex={-1}>
-        {translate("shell.states.loadingTitle")}
-      </UI.Heading>
-      <UI.Skeleton shape="text" />
-      <UI.Skeleton shape="surface" />
-    </UI.Stack>
-  );
+  return <UI.LoadingScreen message={translate("shell.states.loadingApp")} />;
 }
 
 export function RouteError(_props: ErrorComponentProps) {
