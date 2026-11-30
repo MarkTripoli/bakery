@@ -8133,9 +8133,15 @@
   "settings.orgAccess.invite.alreadyMember": "⟪{email} is already a member.⟫",
   "settings.orgAccess.invite.emailTooLong": "⟪An email address can be at most 254 characters.⟫",
   "settings.orgAccess.member.onlyAdmin": "⟪{name} is the only admin. Make someone else an admin first.⟫",
-  "settings.sso.field.metadata.isLink": "⟪This is a link. Open it, copy the XML it shows and paste that here.⟫",
-  "settings.sso.field.issuer.unresolved": "⟪Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.⟫",
+  "settings.orgAccess.personal.titleAdmin": "⟪Personal tokens⟫",
+  "settings.orgAccess.personal.helpAdmin": "⟪Everyone's personal tokens in this organization. Each signs in as its owner, and you can revoke any of them.⟫",
+  "settings.orgAccess.personal.ownerYou": "⟪You⟫",
+  "settings.orgAccess.column.owner": "⟪Owner⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟪Revoke {name}'s token {token}?⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟪Scripts using it stop working at once.⟫",
   "settings.sso.field.metadata.hint": "⟪Paste the metadata XML from your identity provider.⟫",
+  "settings.sso.field.metadata.isLink": "⟪This is a link. Open it, copy the XML it shows and paste that here.⟫",
   "settings.sso.field.issuer.notAddress": "⟪Enter the address your identity provider gives you, starting with http:// or https://.⟫",
+  "settings.sso.field.issuer.unresolved": "⟪Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.⟫",
   "settings.sso.field.metadata.placeholder": "⟪Paste the metadata XML⟫"
 }

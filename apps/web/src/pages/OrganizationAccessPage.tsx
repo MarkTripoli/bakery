@@ -25,6 +25,7 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useSession } from "../app/session-context.tsx";
 import { SETTINGS_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 
@@ -58,7 +59,7 @@ const TOKEN_SCOPE_KEYS: Readonly<Record<string, MessageKey>> = {
 type Confirm =
   | { kind: "removeMember"; membership: Membership; name: string }
   | { kind: "cancelInvitation"; invitation: Invitation }
-  | { kind: "revokeToken"; token: AccessTokenRecord }
+  | { kind: "revokeToken"; token: AccessTokenRecord; owner?: string }
   | { kind: "removeBinding"; binding: AccessBindingRecord; name: string }
   | { kind: "revokeClient"; id: string; name: string };
 
@@ -76,6 +77,24 @@ function useIntent() {
 function shortId(id: string) {
   return id.slice(0, 8);
 }
+
+const SELF_TOKEN_OWNER = "self";
+
+type TokenDraft = {
+  open: boolean;
+  principalId: string;
+  name: string;
+  scope: string;
+  days: number;
+};
+
+const CLOSED_TOKEN_DRAFT: TokenDraft = {
+  open: false,
+  principalId: "",
+  name: "",
+  scope: "bakery:read",
+  days: 30,
+};
 
 /**
  * `/settings/organization/access`. Who can do what in this organization:
@@ -111,6 +130,10 @@ export function OrganizationAccessPage({
   });
   const organization = useQuery(organizationQueryOptions(api, scoped));
   const isAdmin = access.data?.role === "admin";
+  const myPrincipalId = useSession().identity?.principalId ?? null;
+  const personalTitleKey = isAdmin
+    ? "settings.orgAccess.personal.titleAdmin"
+    : "settings.orgAccess.personal.title";
   // Any member reads the service accounts and tokens page; the Members page
   // stays Admin-only (issue 233, owner-directed split).
   const member = access.data !== undefined;
@@ -221,21 +244,7 @@ export function OrganizationAccessPage({
   const [accountDraft, setAccountDraft] = useState<
     { open: boolean; name: string; role: Role | "none" }
   >({ open: false, name: "", role: "developer" });
-  const [tokenDraft, setTokenDraft] = useState<
-    {
-      open: boolean;
-      principalId: string;
-      name: string;
-      scope: string;
-      days: number;
-    }
-  >({
-    open: false,
-    principalId: "",
-    name: "",
-    scope: "bakery:read",
-    days: 30,
-  });
+  const [tokenDraft, setTokenDraft] = useState<TokenDraft>(CLOSED_TOKEN_DRAFT);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -461,7 +470,9 @@ export function OrganizationAccessPage({
   const createToken = async () => {
     if (organizationId === null) return;
     const name = tokenDraft.name.trim();
-    if (name === "" || tokenDraft.principalId === "") {
+    const ownerKnown = tokenDraft.principalId === SELF_TOKEN_OWNER ||
+      serviceAccounts.some((account) => account.id === tokenDraft.principalId);
+    if (name === "" || !ownerKnown) {
       setNotice({
         tone: "error",
         text: translate("settings.orgAccess.token.fieldsRequired"),
@@ -475,9 +486,7 @@ export function OrganizationAccessPage({
       const result = await api.access.tokens.create({
         organizationId,
         input: {
-          // A personal token omits principalId: the server binds it to the
-          // caller (issue 233, owner-directed split).
-          ...(tokenDraft.principalId === "self"
+          ...(tokenDraft.principalId === SELF_TOKEN_OWNER
             ? {}
             : { principalId: tokenDraft.principalId }),
           name,
@@ -491,7 +500,7 @@ export function OrganizationAccessPage({
       });
       if (result.ok) {
         setCreated(result.data);
-        setTokenDraft({ ...tokenDraft, open: false, name: "" });
+        setTokenDraft(CLOSED_TOKEN_DRAFT);
         await refresh("tokens");
       } else {
         setNotice({
@@ -674,10 +683,17 @@ export function OrganizationAccessPage({
         };
       case "revokeToken":
         return {
-          title: translate("settings.orgAccess.confirm.revokeToken.title", {
-            name: confirm.token.name,
-          }),
-          body: translate("settings.orgAccess.confirm.revokeToken.body"),
+          title: confirm.owner === undefined
+            ? translate("settings.orgAccess.confirm.revokeToken.title", {
+              name: confirm.token.name,
+            })
+            : translate(
+              "settings.orgAccess.confirm.revokePersonalToken.title",
+              { name: confirm.owner, token: confirm.token.name },
+            ),
+          body: confirm.owner === undefined
+            ? translate("settings.orgAccess.confirm.revokeToken.body")
+            : translate("settings.orgAccess.confirm.revokePersonalToken.body"),
           dismiss: translate("settings.orgAccess.cancel"),
           action: translate("settings.orgAccess.token.revokeLong"),
         };
@@ -867,45 +883,57 @@ export function OrganizationAccessPage({
       </>
     ),
   }));
-  // Tokens that act as the signed-in person rather than as a service account.
-  // They are separated so "what acts for you" is not mixed with "what acts for
-  // a script" (issue 233, owner-directed split).
+  const personalOwnerName = (principalId: string) =>
+    people.get(principalId)?.displayName ??
+      memberItems.find((item) => item.principalId === principalId)
+        ?.displayName ??
+      shortId(principalId);
   const serviceIds = new Set(serviceAccounts.map((account) => account.id));
   const personalTokenRows: UI.AccessSettingsRow[] = liveTokens
     .filter((token) => !serviceIds.has(token.principalId))
-    .map((token) => ({
-      id: token.id,
-      testId: `org-access-personal-token-${token.id}`,
-      identity: token.name,
-      cells: [
-        translate("settings.orgAccess.token.ending", {
-          ending: tokenEnding(token.prefix),
-        }),
-        when.format(new Date(token.expiresAt)),
-      ],
-      phoneCells: [
-        translate("settings.orgAccess.token.ending", {
-          ending: tokenEnding(token.prefix),
-        }),
-        translate("settings.orgAccess.token.expiresOn", {
-          date: when.format(new Date(token.expiresAt)),
-        }),
-      ],
-      actionTone: "destructive",
-      action: (
-        <UI.Button
-          aria-label={`${
-            translate("settings.orgAccess.token.revoke")
-          } ${token.name}`}
-          data-testid={`org-access-revoke-personal-${token.id}`}
-          onClick={() => setConfirm({ kind: "revokeToken", token })}
-          type="button"
-          variant="secondary"
-        >
-          {translate("settings.orgAccess.token.revoke")}
-        </UI.Button>
-      ),
-    }));
+    .map((token) => {
+      const mine = token.principalId === myPrincipalId;
+      const owner = mine
+        ? translate("settings.orgAccess.personal.ownerYou")
+        : personalOwnerName(token.principalId);
+      const ending = translate("settings.orgAccess.token.ending", {
+        ending: tokenEnding(token.prefix),
+      });
+      return {
+        id: token.id,
+        testId: `org-access-personal-token-${token.id}`,
+        identity: `${token.name} · ${ending}`,
+        cells: [
+          ...(isAdmin ? [owner] : []),
+          when.format(new Date(token.expiresAt)),
+        ],
+        phoneCells: [
+          ...(isAdmin ? [owner] : []),
+          translate("settings.orgAccess.token.expiresOn", {
+            date: when.format(new Date(token.expiresAt)),
+          }),
+        ],
+        actionTone: "destructive",
+        action: (
+          <UI.Button
+            aria-label={`${
+              translate("settings.orgAccess.token.revoke")
+            } ${token.name}`}
+            data-testid={`org-access-revoke-personal-${token.id}`}
+            onClick={() =>
+              setConfirm(
+                mine
+                  ? { kind: "revokeToken", token }
+                  : { kind: "revokeToken", token, owner },
+              )}
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.orgAccess.token.revoke")}
+          </UI.Button>
+        ),
+      };
+    });
   const accountRows: UI.AccessSettingsRow[] = serviceAccounts.flatMap(
     (account) => {
       const membership = memberItems.find((item) =>
@@ -945,82 +973,71 @@ export function OrganizationAccessPage({
           translate("settings.orgAccess.account.createdByUnknown")
         : null;
       if (mine.length === 0) {
+        const none = translate("settings.orgAccess.token.none");
         return [{
           id: account.id,
-          identity: named,
+          identity: isAdmin ? <>{named}{` · ${none}`}</> : named,
           emphasis: true,
           cells: [
             grantCell,
-            ...(isAdmin ? [createdBy ?? ""] : []),
-            translate("settings.orgAccess.token.none"),
+            ...(isAdmin ? [createdBy ?? ""] : [none]),
           ],
         }];
       }
-      return mine.map((token, index) => ({
-        id: token.id,
-        testId: `org-access-token-${token.id}`,
-        identity: index === 0
-          ? named
-          : <UI.VisuallyHidden>{account.displayName}</UI.VisuallyHidden>,
-        emphasis: true,
-        cells: [
-          index === 0 ? grantCell : "",
-          // A token's row shows the same Created by value as its account, so
-          // the two rows keep one grid (issue 233, round 3).
-          ...(isAdmin ? [index === 0 ? createdBy ?? "" : ""] : []),
-          <span
-            key="prefix"
-            title={`${
-              token.scopes.map((scopeName) =>
-                TOKEN_SCOPE_KEYS[scopeName]
-                  ? translate(TOKEN_SCOPE_KEYS[scopeName])
-                  : scopeName
-              ).join(", ")
-            } · ${
-              translate("settings.orgAccess.token.expiresOn", {
-                date: when.format(new Date(token.expiresAt)),
-              })
-            }`}
-          >
+      return mine.map((token, index) => {
+        const tokenFacts = `${
+          token.scopes.map((scopeName) =>
+            TOKEN_SCOPE_KEYS[scopeName]
+              ? translate(TOKEN_SCOPE_KEYS[scopeName])
+              : scopeName
+          ).join(", ")
+        } · ${
+          translate("settings.orgAccess.token.expiresOn", {
+            date: when.format(new Date(token.expiresAt)),
+          })
+        }`;
+        const ending = (
+          <span key="prefix" title={tokenFacts}>
             {translate("settings.orgAccess.token.endingShort", {
               ending: tokenEnding(token.prefix),
             })}
-            <UI.VisuallyHidden>
-              {` · ${
-                token.scopes.map((scopeName) =>
-                  TOKEN_SCOPE_KEYS[scopeName]
-                    ? translate(TOKEN_SCOPE_KEYS[scopeName])
-                    : scopeName
-                ).join(", ")
-              } · ${
-                translate("settings.orgAccess.token.expiresOn", {
-                  date: when.format(new Date(token.expiresAt)),
-                })
-              }`}
-            </UI.VisuallyHidden>
-          </span>,
-        ],
-        phoneCells: [
-          grant,
-          translate("settings.orgAccess.token.ending", {
-            ending: tokenEnding(token.prefix),
-          }),
-        ],
-        actionTone: "destructive",
-        action: (
-          <UI.Button
-            aria-label={`${
-              translate("settings.orgAccess.token.revoke")
-            } ${token.name}`}
-            data-testid={`org-access-revoke-${token.id}`}
-            onClick={() => setConfirm({ kind: "revokeToken", token })}
-            type="button"
-            variant="secondary"
-          >
-            {translate("settings.orgAccess.token.revoke")}
-          </UI.Button>
-        ),
-      }));
+            <UI.VisuallyHidden>{` · ${tokenFacts}`}</UI.VisuallyHidden>
+          </span>
+        );
+        const accountName = index === 0
+          ? named
+          : <UI.VisuallyHidden>{account.displayName}</UI.VisuallyHidden>;
+        return {
+          id: token.id,
+          testId: `org-access-token-${token.id}`,
+          identity: isAdmin ? <>{accountName}{" · "}{ending}</> : accountName,
+          emphasis: true,
+          cells: [
+            index === 0 ? grantCell : "",
+            ...(isAdmin ? [index === 0 ? createdBy ?? "" : ""] : [ending]),
+          ],
+          phoneCells: isAdmin ? [grant] : [
+            grant,
+            translate("settings.orgAccess.token.ending", {
+              ending: tokenEnding(token.prefix),
+            }),
+          ],
+          actionTone: "destructive",
+          action: (
+            <UI.Button
+              aria-label={`${
+                translate("settings.orgAccess.token.revoke")
+              } ${token.name}`}
+              data-testid={`org-access-revoke-${token.id}`}
+              onClick={() => setConfirm({ kind: "revokeToken", token })}
+              type="button"
+              variant="secondary"
+            >
+              {translate("settings.orgAccess.token.revoke")}
+            </UI.Button>
+          ),
+        };
+      });
     },
   );
   const clientRows: UI.AccessSettingsRow[] = myClients.map((client) => ({
@@ -1102,6 +1119,19 @@ export function OrganizationAccessPage({
       </form>
     )
     : null;
+  const personalDraft = tokenDraft.principalId === SELF_TOKEN_OWNER;
+  const createdCallout = created === null ? undefined : {
+    testId: "org-access-new-token",
+    text: translate("settings.orgAccess.token.shownOnce"),
+    textShort: translate("settings.orgAccess.token.shownOnceShort"),
+    value: (
+      <span data-testid="org-access-token-secret">
+        {created.secret}
+      </span>
+    ),
+    onDismiss: () => setCreated(null),
+    dismissLabel: translate("settings.orgAccess.dismiss"),
+  };
   const tokenForm = tokenDraft.open
     ? (
       <form
@@ -1112,19 +1142,21 @@ export function OrganizationAccessPage({
           void createToken();
         }}
       >
-        <UI.Combobox
-          label={translate("settings.orgAccess.token.account")}
-          onChange={(event) =>
-            setTokenDraft((value) => ({
-              ...value,
-              principalId: event.target.value,
+        {tokenDraft.principalId === SELF_TOKEN_OWNER ? null : (
+          <UI.Combobox
+            label={translate("settings.orgAccess.token.account")}
+            onChange={(event) =>
+              setTokenDraft((value) => ({
+                ...value,
+                principalId: event.target.value,
+              }))}
+            options={serviceAccounts.map((item) => ({
+              value: item.id,
+              label: item.displayName,
             }))}
-          options={serviceAccounts.map((item) => ({
-            value: item.id,
-            label: item.displayName,
-          }))}
-          value={tokenDraft.principalId}
-        />
+            value={tokenDraft.principalId}
+          />
+        )}
         <UI.Field
           htmlFor="org-access-token-name"
           label={translate("settings.orgAccess.token.name")}
@@ -1412,17 +1444,22 @@ export function OrganizationAccessPage({
         }, {
           id: "org-access-personal-tokens",
           testId: "org-access-personal-tokens",
-          title: translate("settings.orgAccess.personal.title"),
+          title: translate(personalTitleKey),
           columnHeaders: [
             translate("settings.orgAccess.column.token"),
+            ...(isAdmin ? [translate("settings.orgAccess.column.owner")] : []),
             translate("settings.orgAccess.column.expires"),
             "",
           ],
           titleHelp: (
             <UI.HelpTip
-              label={translate("settings.orgAccess.personal.title")}
+              label={translate(personalTitleKey)}
             >
-              {translate("settings.orgAccess.personal.help")}
+              {translate(
+                isAdmin
+                  ? "settings.orgAccess.personal.helpAdmin"
+                  : "settings.orgAccess.personal.help",
+              )}
             </UI.HelpTip>
           ),
           phoneLayout: "block",
@@ -1431,11 +1468,11 @@ export function OrganizationAccessPage({
             <UI.Button
               data-testid="org-access-new-personal-token"
               onClick={() =>
-                setTokenDraft((value) => ({
-                  ...value,
+                setTokenDraft({
+                  ...CLOSED_TOKEN_DRAFT,
                   open: true,
-                  principalId: "self",
-                }))}
+                  principalId: SELF_TOKEN_OWNER,
+                })}
               type="button"
               variant="secondary"
             >
@@ -1443,6 +1480,10 @@ export function OrganizationAccessPage({
             </UI.Button>
           ),
           rows: personalTokenRows,
+          callout: created !== null && !serviceIds.has(created.principalId)
+            ? createdCallout
+            : undefined,
+          children: personalDraft ? tokenForm : null,
           empty: translate("settings.orgAccess.personal.none"),
           emptyHelp: translate("settings.orgAccess.personal.emptyHelp"),
         }, {
@@ -1452,8 +1493,9 @@ export function OrganizationAccessPage({
           columnHeaders: [
             translate("settings.orgAccess.column.account"),
             translate("settings.orgAccess.column.role"),
-            isAdmin ? translate("settings.orgAccess.column.createdBy") : "",
-            translate("settings.orgAccess.column.token"),
+            ...(isAdmin
+              ? [translate("settings.orgAccess.column.createdBy")]
+              : [translate("settings.orgAccess.column.token")]),
             "",
           ],
           titleHelp: (
@@ -1492,12 +1534,15 @@ export function OrganizationAccessPage({
                   ? translate("settings.orgAccess.token.needsAccount")
                   : undefined}
                 onClick={() =>
-                  setTokenDraft((value) => ({
-                    ...value,
-                    open: !value.open,
-                    principalId: value.principalId ||
-                      serviceAccounts[0]?.id || "",
-                  }))}
+                  setTokenDraft((value) =>
+                    value.open && value.principalId !== SELF_TOKEN_OWNER
+                      ? CLOSED_TOKEN_DRAFT
+                      : {
+                        ...CLOSED_TOKEN_DRAFT,
+                        open: true,
+                        principalId: serviceAccounts[0]?.id ?? "",
+                      }
+                  )}
                 type="button"
                 variant="secondary"
               >
@@ -1514,24 +1559,13 @@ export function OrganizationAccessPage({
           ),
           rows: accountRows,
           empty: translate("settings.orgAccess.accounts.none"),
-          callout: created
-            ? {
-              testId: "org-access-new-token",
-              text: translate("settings.orgAccess.token.shownOnce"),
-              textShort: translate("settings.orgAccess.token.shownOnceShort"),
-              value: (
-                <span data-testid="org-access-token-secret">
-                  {created.secret}
-                </span>
-              ),
-              onDismiss: () => setCreated(null),
-              dismissLabel: translate("settings.orgAccess.dismiss"),
-            }
+          callout: created !== null && serviceIds.has(created.principalId)
+            ? createdCallout
             : undefined,
           children: (
             <>
               {accountForm}
-              {tokenForm}
+              {personalDraft ? null : tokenForm}
             </>
           ),
         }, {
