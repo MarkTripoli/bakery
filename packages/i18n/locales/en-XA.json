@@ -1609,7 +1609,6 @@
   "settings.sso.status.enabled": "⟦Ëñàƀļëð…⟧",
   "settings.sso.provider.updated": "⟦Þŕôṽïðëŕ ûþðàŧëð. ŧëš⟧",
   "settings.sso.verify.heading": "⟦Ṽëŕïƒÿ ÿôûŕ ðôɱàïñ ŧëšŧ⟧",
-  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ɱëŧàðàŧà ẊṀĻ ôŕ ïŧš ÛŔĻ ŧëšŧ çôþ⟧",
   "shell.navigation.machines": "⟦Ṁàçĥïñëš…⟧",
   "shell.navigation.integrations": "⟦Ïñŧëĝŕàŧïôñš ŧë⟧",
   "shell.navigation.organizationAdmin": "⟦Ôŕĝàñïžàŧïôñ àðɱïñ ŧëšŧ⟧",
@@ -3630,7 +3629,6 @@
   "settings.scim.revoke.body": "⟦Þŕôṽïšïôñïñĝ šŧôþš ûñŧïļ ÿôû çŕëàŧë à ñëŵ ôñë. Ṁëɱƀëŕš àļŕëàðÿ àððëð šŧàÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "settings.sso.description": "⟦Ļëŧ ɱëɱƀëŕš šïĝñ ïñ ŵïŧĥ ÿôûŕ çôɱþàñÿ'š ïðëñŧïŧÿ þŕôṽïðëŕ ïñšŧëàð ôƒ à þàššŵôŕð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.sso.field.providerId.hint": "⟦Šĥôŵñ ŧô ɱëɱƀëŕš ôñ ŧĥë šïĝñ-ïñ þàĝë, ƒôŕ ëẋàɱþļë \"àçɱë-ôķŧà\". Ûšë ļôŵëŕçàšë ļëŧŧëŕš, ðïĝïŧš àñð ðàšĥëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "settings.sso.field.metadata.hint": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ƒŕôɱ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ, ôŕ ŧĥë ÛŔĻ ŵĥëŕë ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "settings.sso.verify.pending": "⟦Ŵë çôûļð ñôŧ ƒïñð ŧĥë ŕëçôŕð ÿëŧ. ÐÑŠ çĥàñĝëš çàñ ŧàķë ûþ ŧô àñ ĥôûŕ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.sso.verify.checkAgainLabel": "⟦Çĥëçķ àĝàïñ ƒôŕ {name} ŧëšŧŧ⟧",
   "settings.sso.verify.copyType": "⟦Çôþÿ ŧÿþë ŧ⟧",
@@ -8140,5 +8138,10 @@
   "settings.orgAccess.personal.ownerYou": "⟦Ÿôû⟧",
   "settings.orgAccess.column.owner": "⟦Ôŵñëŕ⟧",
   "settings.orgAccess.confirm.revokePersonalToken.title": "⟦Ŕëṽôķë {name}'š ŧôķëñ {token}? ŧëšŧ çôþ⟧",
-  "settings.orgAccess.confirm.revokePersonalToken.body": "⟦Šçŕïþŧš ûšïñĝ ïŧ šŧôþ ŵôŕķïñĝ àŧ ôñçë. ŧëšŧ çôþÿ ŧ⟧"
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟦Šçŕïþŧš ûšïñĝ ïŧ šŧôþ ŵôŕķïñĝ àŧ ôñçë. ŧëšŧ çôþÿ ŧ⟧",
+  "settings.sso.field.metadata.hint": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ƒŕôɱ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "settings.sso.field.metadata.isLink": "⟦Ŧĥïš ïš à ļïñķ. Ôþëñ ïŧ, çôþÿ ŧĥë ẊṀĻ ïŧ šĥôŵš àñð þàšŧë ŧĥàŧ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "settings.sso.field.issuer.notAddress": "⟦Ëñŧëŕ ŧĥë àððŕëšš ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ ĝïṽëš ÿôû, šŧàŕŧïñĝ ŵïŧĥ ĥŧŧþ:// ôŕ ĥŧŧþš://. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "settings.sso.field.issuer.unresolved": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ƒïñð šïĝñ-ïñ šëŧŧïñĝš àŧ ŧĥïš àððŕëšš. Çĥëçķ ŧĥë ïššûëŕ ÛŔĻ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ šĥôŵš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧"
 }
