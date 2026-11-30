@@ -1147,6 +1147,15 @@ async function ensurePrivateScratchDirectory(path: string): Promise<void> {
   }
 }
 
+export async function prepareSkillSourceScratch(
+  skillFileRoot: string,
+): Promise<string> {
+  const scratchRoot = `${skillFileRoot}/.bakery-source-scratch`;
+  await ensurePrivateScratchDirectory(skillFileRoot);
+  await ensurePrivateScratchDirectory(scratchRoot);
+  return scratchRoot;
+}
+
 /** Creates the production HTTPS-only, credential-free source adapter. */
 export function createSkillSourceAdapter(
   skillFileRoot?: string,
@@ -1154,12 +1163,10 @@ export function createSkillSourceAdapter(
   if (skillFileRoot === undefined) {
     return new DefaultSkillSourceAdapter(productionDependencies);
   }
-  const scratchRoot = `${skillFileRoot}/.bakery-source-scratch`;
   return new DefaultSkillSourceAdapter({
     ...productionDependencies,
     makeTempDirectory: async () => {
-      await ensurePrivateScratchDirectory(skillFileRoot);
-      await ensurePrivateScratchDirectory(scratchRoot);
+      const scratchRoot = await prepareSkillSourceScratch(skillFileRoot);
       return await Deno.makeTempDir({
         dir: scratchRoot,
         prefix: "fetch-",
