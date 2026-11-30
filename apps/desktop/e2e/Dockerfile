@@ -3,7 +3,7 @@
 # checks need to run the app without a screen (a virtual display, a message bus and a secret store).
 #
 #   docker build -t bakery-spike77-linux apps/desktop/e2e
-FROM debian:bookworm
+FROM debian:bookworm@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential curl ca-certificates pkg-config file git \

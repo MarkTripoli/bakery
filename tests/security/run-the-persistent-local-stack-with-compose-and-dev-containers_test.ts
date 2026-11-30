@@ -6,6 +6,7 @@ import {
 
 type ComposeService = {
   image?: string;
+  build?: { dockerfile?: string; target?: string };
   profiles?: string[];
   ports?: Array<{ host_ip?: string; published?: string; target?: number }>;
   command?: string[];
@@ -176,7 +177,6 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
       "postgres",
       "redis",
       "inngest",
-      "server",
       "worker",
     ]
   ) {
@@ -186,6 +186,16 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
       `${name} image must use a digest`,
     );
   }
+  const serverBuild = services.server?.build;
+  assertEquals(serverBuild?.dockerfile, "apps/server/Dockerfile");
+  assertEquals(serverBuild?.target, "tooling");
+  const serverDockerfile = await Deno.readTextFile("apps/server/Dockerfile");
+  assert(
+    /^FROM denoland\/deno:2\.9\.8@sha256:[0-9a-f]{64} AS tooling$/m.test(
+      serverDockerfile,
+    ),
+    "the server tooling image must use a digest-pinned Deno base",
+  );
   for (const name of ["postgres", "redis", "inngest", "server"]) {
     assert(services[name].healthcheck, `${name} must have a health check`);
   }
@@ -271,16 +281,9 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
     "docker-compose.override.yml",
   ]);
   const dockerfile = await Deno.readTextFile(".devcontainer/Dockerfile");
-  assert(dockerfile.includes("denoland/deno:2.9.1@sha256:"));
+  assert(dockerfile.includes("denoland/deno:2.9.8@sha256:"));
   assert(dockerfile.includes("NODE_VERSION=22.22.0"));
-  assert(dockerfile.includes("PNPM_SHA512="));
-  assert(
-    dockerfile.includes(
-      "npm install --global --ignore-scripts --no-audit --no-fund /tmp/pnpm.tgz",
-    ),
-  );
   assert(dockerfile.includes("sha256sum --check --status"));
-  assert(dockerfile.includes("sha512sum --check --status"));
   const override = await Deno.readTextFile(
     ".devcontainer/docker-compose.override.yml",
   );

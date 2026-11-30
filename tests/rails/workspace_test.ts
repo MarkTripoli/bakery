@@ -230,7 +230,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(workerOverridePair.includes("mode: 0400"));
   assertEquals(
     JSON.parse(await read("package.json")).packageManager,
-    "pnpm@10.33.0",
+    "pnpm@12.23.0",
   );
   const rootPackage = JSON.parse(await read("package.json"));
   const serverPackage = JSON.parse(await read("apps/server/package.json"));
