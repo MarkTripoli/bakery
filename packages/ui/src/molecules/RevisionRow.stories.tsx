@@ -11,7 +11,6 @@ export const Contract: StoryObj = {
   render: () => (
     <>
       <RevisionRow
-        controlLabel="Review this active profile: Revision 3"
         detail="sha256:4be1…9c07"
         onSelect={() => undefined}
         title="Revision 3"

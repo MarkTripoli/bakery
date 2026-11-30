@@ -951,11 +951,6 @@
   "settings.reauth.passwordError": "⟦Ŵë çôûļðñ’ŧ ṽëŕïƒÿ ŧĥàŧ þàššŵôŕð. ŧëšŧ çôþÿ⟧",
   "settings.reauth.emptyTitle": "⟦Ñôŧĥïñĝ ŧô çôñƒïŕɱ ŧëšŧ⟧",
   "settings.reauth.emptyDescription": "⟦Ñô šëçûŕïŧÿ çĥàñĝë ïš ŵàïŧïñĝ ƒôŕ çôñƒïŕɱàŧïôñ. Ŕëŧûŕñ ŧô ÿôûŕ šëŧŧïñĝš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "settings.security.changePasswordAria": "⟦Çĥàñĝë þàššŵôŕð ŧëš⟧",
-  "settings.security.managePasskeysAria": "⟦Ṁàñàĝë þàššķëÿš ŧëš⟧",
-  "settings.security.manageTwoFactorAria": "⟦Ṁàñàĝë ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "settings.security.setUpTwoFactorAria": "⟦Šëŧ ûþ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "settings.security.manageSessionsAria": "⟦Ṁàñàĝë àçŧïṽë šëššïôñš ŧëšŧŧ⟧",
   "passkeys.add.failedTitle": "⟦Þàššķëÿ ŵàšñ’ŧ šàṽëð ŧëšŧ⟧",
   "shell.navigation.organizationSettings": "⟦Ôŕĝàñïžàŧïôñ šëŧŧïñĝš ŧëšŧŧ⟧",
   "organizationSettings.title": "⟦Ôŕĝàñïžàŧïôñ šëŧŧïñĝš ŧëšŧŧ⟧",
@@ -1113,7 +1108,6 @@
   "auth.consent.expired.description": "⟦Šŧàŕŧ à ñëŵ çôññëçŧïôñ ŕëǫûëšŧ ƒŕôɱ ÿôûŕ çļïëñŧ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "auth.consent.returnToAccount": "⟦Ŕëŧûŕñ ŧô àççôûñŧ ŧëš⟧",
   "auth.consent.reviewClients": "⟦Ŕëṽïëŵ çôññëçŧëð çļïëñŧš ŧëšŧ ç⟧",
-  "settings.security.manageClientsAria": "⟦Ṁàñàĝë çôññëçŧëð çļïëñŧš ŧëšŧ ç⟧",
   "auth.settings.clients.revoke.failed": "⟦Ŧĥë ĝŕàñŧ çôûļð ñôŧ ƀë ŕëṽôķëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧",
   "settings.password.successNotice": "⟦Ÿôûŕ çûŕŕëñŧ šëššïôñ šŧàÿš šïĝñëð ïñ. Ôŧĥëŕ šëššïôñš ŵëŕë šïĝñëð ôûŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "auth.settings.clients.revokedNotice": "⟦Ŧĥë çļïëñŧ’š àççëšš ŵàš ŕëṽôķëð. ŧëšŧ çôþÿ⟧",
@@ -8134,5 +8128,7 @@
   "projects.repository.names.form.refused": "⟦“{name}” çàñ'ŧ ƀë ûšëð àš à ñàɱë. ŧëšŧ çôþÿ⟧",
   "projects.repository.test.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ñàɱë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "preferences.language.organizationDefault": "⟦Ôŕĝàñïžàŧïôñ ðëƒàûļŧ ({language}) ŧëšŧ çôþÿ⟧"
+  "preferences.language.organizationDefault": "⟦Ôŕĝàñïžàŧïôñ ðëƒàûļŧ ({language}) ŧëšŧ çôþÿ⟧",
+  "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
+  "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧"
 }
