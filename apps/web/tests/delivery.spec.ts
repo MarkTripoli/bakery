@@ -491,6 +491,11 @@ for (
       await expect(page.getByText("Delivery could not be loaded."))
         .toHaveCount(0);
       await expect(page).not.toHaveURL(/repository=/);
+      const notice = page.locator('[data-ui-component="inlineNotice"]').filter({
+        hasText: NOT_FOUND,
+      });
+      await expect(notice).toHaveCount(1);
+      await expect(notice).toContainText("Up to date as of");
       await page.mouse.move(700, 700);
       await still(page, "delivery-repository-not-found");
     });

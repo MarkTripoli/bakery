@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
 import { MenuPicker } from "./MenuPicker.tsx";
 import { formatDate, formatNumber } from "@bakery/i18n";
@@ -215,13 +216,6 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         ? (
           <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
             {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
-          </UI.InlineNotice>
-        )
-        : null}
-      {props.repositoryNotFound
-        ? (
-          <UI.InlineNotice tone="information">
-            {translate("delivery.repository.notFound" as never)}
           </UI.InlineNotice>
         )
         : null}
@@ -713,7 +707,16 @@ function TimeWent({ lead }: { readonly lead: LeadTime }) {
 function FreshnessNotice(props: DeliveryScreenProps) {
   const { translate, locale, timeZone } = useI18n();
   const freshness = props.freshness;
-  if (freshness === null) return null;
+  const lead = props.repositoryNotFound
+    ? <span>{translate("delivery.repository.notFound" as never)}</span>
+    : null;
+  const withLead = (body: ReactNode) =>
+    lead === null ? body : <UI.Stack gap="compact">{lead}{body}</UI.Stack>;
+  if (freshness === null) {
+    return lead === null
+      ? null
+      : <UI.InlineNotice tone="information">{lead}</UI.InlineNotice>;
+  }
   const time = (iso: string | null) =>
     iso === null ? null : formatDate(new Date(iso), locale, {
       dateStyle: "medium",
@@ -752,27 +755,31 @@ function FreshnessNotice(props: DeliveryScreenProps) {
           )}
         tone="warning"
       >
-        <UI.Stack gap="tight">
-          <strong>
-            {translate("delivery.fresh.disconnected.title", {
-              repository: name(first ?? ""),
-            })}
-          </strong>
-          <span>
-            {since === null
-              ? translate("delivery.fresh.disconnected.bodyNoDate")
-              : translate("delivery.fresh.disconnected.body", { date: since })}
-          </span>
-          {others.length > 0
-            ? (
-              <span>
-                {translate("delivery.fresh.disconnected.more", {
-                  count: others.length,
+        {withLead(
+          <UI.Stack gap="tight">
+            <strong>
+              {translate("delivery.fresh.disconnected.title", {
+                repository: name(first ?? ""),
+              })}
+            </strong>
+            <span>
+              {since === null
+                ? translate("delivery.fresh.disconnected.bodyNoDate")
+                : translate("delivery.fresh.disconnected.body", {
+                  date: since,
                 })}
-              </span>
-            )
-            : null}
-        </UI.Stack>
+            </span>
+            {others.length > 0
+              ? (
+                <span>
+                  {translate("delivery.fresh.disconnected.more", {
+                    count: others.length,
+                  })}
+                </span>
+              )
+              : null}
+          </UI.Stack>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -788,9 +795,13 @@ function FreshnessNotice(props: DeliveryScreenProps) {
         }
         tone="warning"
       >
-        {when === null
-          ? translate("delivery.fresh.staleUnknown")
-          : translate("delivery.fresh.stale", { time: when })}
+        {withLead(
+          <span>
+            {when === null
+              ? translate("delivery.fresh.staleUnknown")
+              : translate("delivery.fresh.stale", { time: when })}
+          </span>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -799,9 +810,13 @@ function FreshnessNotice(props: DeliveryScreenProps) {
   if (freshness.kind === "complete") {
     return (
       <UI.InlineNotice tone="neutral">
-        {when === null
-          ? translate("delivery.fresh.asOfUnknown")
-          : translate("delivery.fresh.complete", { time: when })}
+        {withLead(
+          <span>
+            {when === null
+              ? translate("delivery.fresh.asOfUnknown")
+              : translate("delivery.fresh.complete", { time: when })}
+          </span>,
+        )}
       </UI.InlineNotice>
     );
   }
@@ -820,15 +835,21 @@ function FreshnessNotice(props: DeliveryScreenProps) {
       }
       tone="information"
     >
-      {[
-        when === null
-          ? translate("delivery.fresh.asOfUnknown")
-          : translate("delivery.fresh.asOf", { time: when }),
-        translate("delivery.fresh.tasks", { tasks: freshness.tasksMissing }),
-        translate("delivery.fresh.neverZero", {
-          count: freshness.tasksMissing,
-        }),
-      ].filter((part) => part !== null).join(" ")}
+      {withLead(
+        <span>
+          {[
+            when === null
+              ? translate("delivery.fresh.asOfUnknown")
+              : translate("delivery.fresh.asOf", { time: when }),
+            translate("delivery.fresh.tasks", {
+              tasks: freshness.tasksMissing,
+            }),
+            translate("delivery.fresh.neverZero", {
+              count: freshness.tasksMissing,
+            }),
+          ].filter((part) => part !== null).join(" ")}
+        </span>,
+      )}
     </UI.InlineNotice>
   );
 }
