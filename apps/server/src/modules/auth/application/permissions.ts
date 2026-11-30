@@ -1,3 +1,4 @@
+import type { ActionDefinition } from "@bakery/contracts/action-registry";
 import {
   ActionAccess,
   type ActionAccess as ActionAccessValue,
@@ -134,6 +135,12 @@ export const rolePermissions = Object.freeze(
     guest: Object.freeze([] as CatalogPermissionKey[]),
   } as const satisfies Record<SystemRole, readonly CatalogPermissionKey[]>,
 );
+
+export function accessMinimumRole(
+  access: ActionDefinition["policy"]["access"],
+): OrganizationRoleValue | undefined {
+  return minimumRoleByAccess.get(access as never);
+}
 
 export function permissionMinimumRole(
   permission: CatalogPermissionKey,
