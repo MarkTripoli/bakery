@@ -24,6 +24,7 @@ export const CONNECTION_OUTCOMES = [
   "admin_required",
   "already_connected",
   "reconnect_unavailable",
+  "reconnect_other_account",
   "held_elsewhere",
   "storage_failed",
   "enterprise_install",
@@ -134,6 +135,11 @@ const OUTCOME_COPY: Readonly<
   reconnect_unavailable: {
     tone: "error",
     body: "settings.connections.outcome.reconnectUnavailable",
+    retry: true,
+  },
+  reconnect_other_account: {
+    tone: "error",
+    body: "settings.connections.outcome.reconnectOtherAccount",
     retry: true,
   },
   held_elsewhere: {

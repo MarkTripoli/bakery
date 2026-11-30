@@ -2311,6 +2311,7 @@ const repositoryRoute = createRoute({
     check: typeof search.check === "string" && isUuid(search.check)
       ? search.check
       : undefined,
+    settings: search.settings === true ? true : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
