@@ -285,6 +285,8 @@ export type SaveFailure =
   | "stale"
   | "invalid"
   | "credentialsRequired"
+  | "destinationUnreachable"
+  | "destinationPrivate"
   | "unavailable"
   | "failed";
 
@@ -298,9 +300,16 @@ export function classifySaveFailure(
 ): SaveFailure {
   if (failure.status === 412 || failure.status === 428) return "stale";
   if (failure.status === 422) {
-    return failure.issueCodes?.includes("credentials_required")
-      ? "credentialsRequired"
-      : "invalid";
+    if (failure.issueCodes?.includes("credentials_required")) {
+      return "credentialsRequired";
+    }
+    if (failure.issueCodes?.includes("destination_unreachable")) {
+      return "destinationUnreachable";
+    }
+    if (failure.issueCodes?.includes("destination_private_address")) {
+      return "destinationPrivate";
+    }
+    return "invalid";
   }
   if (failure.status === 400) return "invalid";
   if (
@@ -308,6 +317,18 @@ export function classifySaveFailure(
     failure.reason === undefined
   ) return "unavailable";
   return "failed";
+}
+
+export function endpointRefusalOf(
+  outcome: "saved" | "forbidden" | SaveFailure,
+): MessageKey | null {
+  if (outcome === "destinationUnreachable") {
+    return "installation.backups.settings.offsite.endpoint.unreachable";
+  }
+  if (outcome === "destinationPrivate") {
+    return "installation.backups.settings.offsite.endpoint.private";
+  }
+  return null;
 }
 
 export type VerifyOutcome = BackupOffsiteVerification["outcome"];
