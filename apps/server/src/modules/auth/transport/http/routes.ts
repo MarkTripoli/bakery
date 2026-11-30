@@ -105,6 +105,21 @@ export function rewritePasskeyResponse(
   return undefined;
 }
 
+const ssoRegistrationPath = "/api/auth/sso/register";
+const DISCOVERY_CODE_PREFIX = "discovery_";
+
+export function rewriteSsoRegistrationResponse(
+  pathname: string,
+  status: number,
+  body: unknown,
+): { status: number; body: unknown } | undefined {
+  if (pathname !== ssoRegistrationPath || status < 500) return undefined;
+  if (!body || typeof body !== "object" || !("code" in body)) return undefined;
+  const refusedIssuer = typeof body.code === "string" &&
+    body.code.startsWith(DISCOVERY_CODE_PREFIX);
+  return refusedIssuer ? { status: 400, body } : undefined;
+}
+
 async function readJsonBody(response: Response): Promise<unknown> {
   try {
     return await response.clone().json();
@@ -147,7 +162,8 @@ async function secureAuthResponse(
   const pathname = new URL(request.url).pathname;
   const body = await readJsonBody(response);
 
-  const rewrite = rewritePasskeyResponse(pathname, response.status, body);
+  const rewrite = rewritePasskeyResponse(pathname, response.status, body) ??
+    rewriteSsoRegistrationResponse(pathname, response.status, body);
   if (rewrite) {
     headers.delete("Content-Length");
     headers.set("Content-Type", "application/json");

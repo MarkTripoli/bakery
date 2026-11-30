@@ -30,6 +30,19 @@ export type SourceProblem =
 
 export type SourceProblems = Partial<Record<keyof SourceForm, SourceProblem>>;
 
+const ADDRESS_LIMIT = 60;
+const ADDRESS_HEAD = 40;
+const ADDRESS_TAIL = 16;
+
+export function shortAddress(address: string): string {
+  const characters = [...address];
+  return characters.length <= ADDRESS_LIMIT
+    ? address
+    : `${characters.slice(0, ADDRESS_HEAD).join("")}…${
+      characters.slice(-ADDRESS_TAIL).join("")
+    }`;
+}
+
 export function httpsAddress(value: string): URL | null {
   try {
     const url = new URL(value.trim());
