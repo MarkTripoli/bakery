@@ -20,20 +20,10 @@ import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
 
 registerPageHealth(test);
 
-/**
- * Work list filter bar: on desktop the search is a field in the toolbar row
- * ("Search tasks"); on a phone it sits behind the "Search" popover, which also
- * holds the status select. Repository scope is behind "All applications".
- * Open the owning popover before touching a field; values persist while it is
- * closed.
- */
-async function openFilter(page: Page, name: "Search" | "All applications") {
+async function openSearch(page: Page) {
   // On a phone the Search trigger is named "Search"; once a term is applied it
   // is named "Search filter" and holds "Search: <term>".
-  const trigger = page.getByRole(
-    "button",
-    name === "Search" ? { name: /^Search( filter)?$/ } : { name, exact: true },
-  );
+  const trigger = page.getByRole("button", { name: /^Search( filter)?$/ });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
@@ -44,13 +34,55 @@ async function searchField(page: Page) {
   if ((page.viewportSize()?.width ?? 1280) > 743) {
     return page.getByRole("searchbox", { name: "Search tasks" });
   }
-  await openFilter(page, "Search");
+  await openSearch(page);
   return page.getByLabel("Search titles and descriptions");
 }
 
-async function repositoryField(page: Page) {
-  await openFilter(page, "All applications");
-  return page.getByLabel("Repository UUID (optional)");
+const repositoryButton = (page: Page) =>
+  page.getByRole("button", { name: /^Repository: / });
+
+async function mockRepositories(
+  page: Page,
+  names: string[],
+  pageSize = names.length,
+) {
+  await page.route("**/v1/repositories?*", (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    const offset = cursor === null ? 0 : Number(cursor);
+    return route.fulfill({
+      json: {
+        items: names.slice(offset, offset + pageSize).map((name, index) => {
+          const position = offset + index;
+          return {
+            id: position === 0
+              ? task.repositoryId
+              : `00000000-0000-4000-8000-${String(position).padStart(12, "0")}`,
+            applicationId: task.applicationId,
+            slug: name,
+            integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+            providerRepoId: String(position + 1),
+            owner: "example",
+            name,
+            defaultBranch: "main",
+            activeProfileId: null,
+            archivedAt: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+            version: 1,
+          };
+        }),
+        nextCursor: offset + pageSize < names.length
+          ? String(offset + pageSize)
+          : null,
+      },
+    });
+  });
+}
+
+async function chooseRepository(page: Page, name: string) {
+  await repositoryButton(page).click();
+  await page.getByRole("dialog", { name: "Repository", exact: true })
+    .getByRole("button", { name, exact: true }).click();
 }
 
 /** Close an open filter popover the way a person would before using the queue. */
@@ -68,7 +100,7 @@ async function statusField(page: Page) {
     name: "Task status",
     exact: true,
   });
-  if (!(await status.isVisible())) await openFilter(page, "Search");
+  if (!(await status.isVisible())) await openSearch(page);
   return status;
 }
 
@@ -254,6 +286,7 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   await expect(page.getByRole("link", { name: task.title })).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -266,9 +299,12 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
   );
   expect(requests.at(-1)?.searchParams.has("cursor")).toBe(false);
   await (await statusField(page)).selectOption("draft");
-  await (await repositoryField(page)).fill(task.repositoryId);
+  await chooseRepository(page, "example/web");
   await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
     .toBe(task.repositoryId);
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/web",
+  );
   expect(requests.at(-1)?.searchParams.get("status")).toBe("draft");
   await expect(page.getByRole("banner").getByRole("link", { name: "New task" }))
     .toHaveAttribute(
@@ -478,19 +514,16 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   const searchButton = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
   const clear = page.getByRole("button", { name: "Clear search", exact: true });
   await expect(searchButton("Search")).toBeVisible();
   await expect(clear).toHaveCount(0);
-  const applications = page.getByRole("button", {
-    name: "All applications",
-    exact: true,
-  });
-  // With no term the applications filter keeps its label, even at 320.
+  const repository = repositoryButton(page);
   await page.setViewportSize({ width: 320, height: 800 });
-  expect((await applications.boundingBox())!.width).toBeGreaterThan(100);
+  expect((await repository.boundingBox())!.width).toBeGreaterThan(100);
   const terms = [
     "repository",
     "a very long search term \u{1F9C1} indeed, and then some more words",
@@ -515,13 +548,14 @@ test("on a phone an applied search shows the icon and the term on one row, with 
           await drawn.evaluate((node) => node.scrollWidth <= node.clientWidth),
         ).toBe(true);
       }
-      // At 360 px and below the applications filter is its icon alone while a
-      // term is applied (name and tooltip kept); wider it keeps its label.
-      await expect(applications).toBeVisible();
-      const icon = (await applications.boundingBox())!;
+      await expect(repository).toBeVisible();
+      const icon = (await repository.boundingBox())!;
       if (width <= 360) {
         expect(icon.width).toBeLessThan(60);
-        await expect(applications).toHaveAttribute("title", "All applications");
+        await expect(repository).toHaveAttribute(
+          "title",
+          "Repository: All repositories",
+        );
       } else {
         expect(icon.width).toBeGreaterThan(100);
       }
@@ -543,8 +577,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
   await clear.click();
   await expect(searchButton("Search")).toBeFocused();
   await expect(clear).toHaveCount(0);
-  // The applications filter has its label back (the width is still 320).
-  expect((await applications.boundingBox())!.width).toBeGreaterThan(100);
+  expect((await repository.boundingBox())!.width).toBeGreaterThan(100);
   // What a person sees: the whole list is back and the field is empty again.
   await expect(page.getByRole("link", { name: stillTasks[0].title }))
     .toBeVisible();
@@ -1405,6 +1438,79 @@ test("intercepted wrong-run response suppresses child reads and controls", async
   expect(controlReads).toBe(0);
 });
 
+test("repository filter can select a repository beyond the first page", async ({ page }) => {
+  const requests: URL[] = [];
+  await page.route("**/v1/tasks?*", (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { items: [task], nextCursor: null } });
+  });
+  await mockRepositories(
+    page,
+    Array.from({ length: 101 }, (_, index) => `repo-${index}`),
+    100,
+  );
+  await page.goto("/tasks");
+  await chooseRepository(page, "example/repo-100");
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/repo-100",
+  );
+  await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
+    .toBe("00000000-0000-4000-8000-000000000100");
+});
+
+test("the repository filter is hidden with fewer than two repositories", async ({ page }) => {
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: [task], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web"]);
+  const read = page.waitForResponse((response) =>
+    response.url().includes("/v1/repositories?")
+  );
+  await page.goto("/tasks");
+  await read;
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(repositoryButton(page)).toHaveCount(0);
+});
+
+test("a long repository name stays on one line inside the filter bar", async ({ page }) => {
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: [task], nextCursor: null } }),
+  );
+  const long = "onboarding-web-application-for-every-imported-repository";
+  await mockRepositories(page, [long, "api"]);
+  await page.goto("/tasks");
+  await chooseRepository(page, `example/${long}`);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const button = repositoryButton(page);
+    await expect(button).toHaveAttribute(
+      "title",
+      `Repository: example/${long}`,
+    );
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeLessThan(60);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const search = (await page.getByRole("button", {
+      name: "Search",
+      exact: true,
+    }).boundingBox())!;
+    expect(search.x - (box.x + box.width)).toBeLessThanOrEqual(16);
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <= globalThis.innerWidth
+      ),
+    ).toBe(true);
+    await (await searchField(page)).fill("repository");
+    await dismissFilters(page);
+    const term = page.getByRole("button", { name: /^Search( filter)?$/ });
+    await expect(term).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Clear search", exact: true })
+      .click();
+  }
+});
+
 test("empty continuation returns with unchanged filters", async ({ page }) => {
   const requests: URL[] = [];
   await page.route("**/v1/tasks?*", (route) => {
@@ -1416,10 +1522,12 @@ test("empty continuation returns with unchanged filters", async ({ page }) => {
         : { items: [task], nextCursor: "next" },
     });
   });
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   await (await searchField(page)).fill("needle");
   await (await statusField(page)).selectOption("draft");
-  await (await repositoryField(page)).fill(task.repositoryId);
+  await dismissFilters(page);
+  await chooseRepository(page, "example/web");
   const next = page.getByRole("button", { name: "Next", exact: true });
   await expect(next).toBeEnabled();
   await next.focus();
@@ -1441,8 +1549,9 @@ test("empty continuation returns with unchanged filters", async ({ page }) => {
     "needle",
   );
   await expect(await statusField(page)).toHaveValue("draft");
-  await expect(await repositoryField(page)).toHaveValue(
-    task.repositoryId,
+  await dismissFilters(page);
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/web",
   );
   const continuation = requests.find((url) => url.searchParams.has("cursor"))!;
   expect(continuation.searchParams.get("search")).toBe("needle");

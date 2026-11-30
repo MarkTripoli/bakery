@@ -6672,6 +6672,23 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-placements",
+      "action": "worker.providerPlacements",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderPlacementList",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ]
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
       "action": "worker.reportProviderAuth",
@@ -7008,6 +7025,28 @@
         "BODY_TOO_LARGE",
         "PRECONDITION_FAILED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ]
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/account-placement",
+      "action": "worker.attemptAccountPlacement",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerAttemptAccountPlacement",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
         "LEASE_EXPIRED",
         "LEASE_FENCED"
       ]

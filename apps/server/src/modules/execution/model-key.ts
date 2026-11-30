@@ -21,8 +21,12 @@ import {
   type ExecutionRouteOptions,
   readAttemptId,
   requestMetadata,
+  type WorkerIdentity,
   workerTransaction,
 } from "./shared.ts";
+import type { PgTransactionClient } from "@bakery/persistence";
+
+type LeasedAttempt = Awaited<ReturnType<typeof lockAttempt>>;
 
 type SealedModelKey = {
   organizationId: string;
@@ -46,10 +50,16 @@ function modelKeyRefusal(reason: string): StandardError {
   return new StandardError({ code: "STATE_CONFLICT", params: { reason } });
 }
 
-async function releasedModelKey(
+export async function withLiveAttemptLease<T>(
   context: Context,
   options: ExecutionRouteOptions,
-): Promise<ReleasedModelKey> {
+  work: (
+    transaction: PgTransactionClient,
+    identity: WorkerIdentity,
+    attempt: LeasedAttempt,
+    metadata: ReturnType<typeof requestMetadata>,
+  ) => Promise<T>,
+): Promise<T> {
   const attemptId = readAttemptId(context);
   const metadata = requestMetadata(context);
   const headers = context.req.raw.headers;
@@ -84,6 +94,19 @@ async function releasedModelKey(
       if (!LIVE_ATTEMPT_STATUSES.has(attempt.status)) {
         throw modelKeyRefusal("model_key_attempt_ending");
       }
+      return await work(transaction, identity, attempt, metadata);
+    },
+  );
+}
+
+async function releasedModelKey(
+  context: Context,
+  options: ExecutionRouteOptions,
+): Promise<ReleasedModelKey> {
+  return await withLiveAttemptLease(
+    context,
+    options,
+    async (transaction, identity, attempt, metadata) => {
       const job = await readJobKeyScope(
         transaction,
         attempt.organization_id,

@@ -75,7 +75,7 @@ export async function writeEvidence(
       `workflow_sha=${input.workflow}`,
       `run_id=${input.runId}`,
       `run_attempt=${input.runAttempt}`,
-      "dependencies=deno:2.9.1,node:22.22.0,pnpm:10.33.0",
+      "dependencies=deno:2.9.8,node:22.22.0,pnpm:12.23.0",
       `command=${input.command}`,
       `exit_code=${exitCode}`,
       `test_cases=${input.testCases}`,

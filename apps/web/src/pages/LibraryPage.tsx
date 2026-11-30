@@ -39,6 +39,7 @@ import {
   libraryTab,
   presetSteps,
 } from "./library/library-state.ts";
+import { displayAgentName } from "./library/agent-state.ts";
 import { presetSource } from "./library/copy-workflow.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
@@ -306,9 +307,14 @@ export function LibraryPage() {
   const workflowRows = byName(workflows.data?.items ?? []).map((row) =>
     badgeRow(row, true)
   );
-  const agentRows = byName(agents.data?.items ?? []).map((row) =>
-    badgeRow(row, true)
-  );
+  const unnamedAgent = translate("library.agent.unnamed" as never);
+  const agentRows = byName(agents.data?.items ?? []).map((row) => ({
+    ...badgeRow(
+      { ...row, name: displayAgentName(row.name, unnamedAgent) },
+      true,
+    ),
+    muted: row.name.trim() === "",
+  }));
   const memoryEntries = orderMemories(memories.data?.items ?? []);
   const memoryRows = memoryEntries.map(memoryRow);
   const truncated = tab === "workflows"

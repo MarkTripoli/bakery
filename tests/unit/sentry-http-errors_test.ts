@@ -47,3 +47,26 @@ Deno.test("a failed telemetry observer preserves the original problem response",
     restore();
   }
 });
+
+Deno.test("a server problem is logged even when monitoring is a no-op", () => {
+  const options = {
+    requestId: "test-request",
+    traceId: "test-trace",
+    publicBaseUrl: "https://example.com",
+  };
+  const lines: unknown[] = [];
+  const originalError = console.error;
+  console.error = (line: unknown) => lines.push(line);
+  const restore = installProblemErrorReporter(() => undefined);
+  try {
+    toProblem(new Error("database unavailable"), options);
+  } finally {
+    restore();
+    console.error = originalError;
+  }
+  assertEquals(lines.length, 1);
+  const logged = JSON.parse(String(lines[0]));
+  assertEquals(logged.event, "http.problem");
+  assertEquals(logged.requestId, "test-request");
+  assertEquals(logged.status, 500);
+});

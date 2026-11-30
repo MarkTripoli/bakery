@@ -67,6 +67,10 @@ export type AgentProgramRunner = (
   signal: AbortSignal,
 ) => Promise<AgentProgramResult>;
 
+export type PlacementSignInTargets = (
+  agentKey: CodingAgentKey,
+) => readonly AgentProbeTarget[] | null;
+
 export type AcpAgentLocations = Readonly<{
   home: string;
   findProgram: (program: string) => string | undefined;
@@ -74,6 +78,7 @@ export type AcpAgentLocations = Readonly<{
 
 export type AgentDetectorOptions = {
   targets: readonly AgentProbeTarget[];
+  placementTargets?: PlacementSignInTargets;
   acpAgents?: readonly AcpKnownAgent[];
   acpLocations?: AcpAgentLocations;
   handshake?: AcpHandshake;
@@ -196,6 +201,7 @@ function signInFrom(result: AgentProgramResult): AgentSignInState {
 export class AgentDetector {
   readonly #targets: readonly AgentProbeTarget[];
   readonly #run: AgentProgramRunner;
+  readonly #placementTargets: PlacementSignInTargets;
   readonly #now: () => Date;
   readonly #monotonicNow: () => number;
   readonly #random: () => number;
@@ -212,6 +218,7 @@ export class AgentDetector {
   constructor(options: AgentDetectorOptions) {
     this.#targets = options.targets;
     this.#run = options.run ?? runAgentProgram;
+    this.#placementTargets = options.placementTargets ?? (() => null);
     this.#now = options.now ?? (() => new Date());
     this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
     this.#random = options.random ?? Math.random;
@@ -352,8 +359,21 @@ export class AgentDetector {
   async #signIn(target: AgentProbeTarget): Promise<AgentSignInState> {
     if (!isCodingAgentKey(target.agentKey)) return "unknown";
     const args = SIGN_IN_STATUS_ARGS[target.agentKey];
-    return args === null ? "unknown" : signInFrom(
-      await this.#run(target, args, false, this.#stopped.signal),
+    if (args === null) return "unknown";
+    const placements = this.#placementTargets(target.agentKey);
+    if (placements === null) {
+      return signInFrom(
+        await this.#run(target, args, false, this.#stopped.signal),
+      );
+    }
+    const states = await Promise.all(
+      placements.map(async (placement) =>
+        signInFrom(
+          await this.#run(placement, args, false, this.#stopped.signal),
+        )
+      ),
     );
+    if (states.includes("signed_in")) return "signed_in";
+    return states.includes("unknown") ? "unknown" : "signed_out";
   }
 }

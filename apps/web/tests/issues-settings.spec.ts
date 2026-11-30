@@ -275,6 +275,7 @@ async function settingsFixture(page: Page, options: SettingsOptions = {}) {
           secretId: null,
           health: "healthy",
           grantedScopeNames: null,
+          removedBy: null,
           grantedScopes: { metadata: "read", contents: "write" },
           createdBy: uuid(1),
           status: "enabled",

@@ -5440,7 +5440,7 @@ const transportSchemas = {
       "fields": [],
       "rules": [
         "The predecessor's intended name/OS/architecture/slot ceiling/capabilities are copied unchanged into the successor.",
-        "A still-pending predecessor is atomically canceled; an expired predecessor remains an expired audit record; a consumed enrollment never yields another usable token."
+        "A pending or expired predecessor is atomically canceled, so an expired or canceled setup can always get a new command; a predecessor that is consumed or already has a successor never yields another usable token."
       ],
       "description": "Empty Admin replacement body for POST /v1/worker-enrollments/{id}/replacements: atomically invalidates the unused predecessor enrollment and issues a new one-use token with the same intended machine configuration."
     },
@@ -21621,6 +21621,57 @@ const transportSchemas = {
         "inputs": "Every input pinned for this attempt's run, ordered as the pins were created."
       }
     },
+    "WorkerProviderPlacement": {
+      "fields": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "agentKey": "enum(claude_code|codex|pi)",
+        "authGeneration": "integer",
+        "enabled": "boolean",
+        "signedOut": "boolean"
+      },
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner.",
+      "fieldDescriptions": {
+        "id": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it.",
+        "agentKey": "The coding agent this placement signs in to.",
+        "authGeneration": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once.",
+        "enabled": "False while an Admin has turned the placement off; the worker keeps its folder.",
+        "signedOut": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+      }
+    },
+    "WorkerProviderPlacementList": {
+      "fields": [
+        "placements"
+      ],
+      "fieldTypes": {
+        "placements": "WorkerProviderPlacement[]"
+      },
+      "bounds": {
+        "placementsMaxItems": 500
+      },
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included.",
+      "fieldDescriptions": {
+        "placements": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted."
+      }
+    },
+    "WorkerAttemptAccountPlacement": {
+      "fields": [
+        "placementId"
+      ],
+      "fieldTypes": {
+        "placementId": "uuid|null"
+      },
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential.",
+      "fieldDescriptions": {
+        "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+      }
+    },
     "WorkerModelKey": {
       "fields": [
         "provider",
@@ -32591,14 +32642,14 @@ const transportSchemas = {
         "contentType": "string",
         "lineCount": "integer",
         "truncated": "boolean",
-        "content": "string"
+        "content": "auditExportContent"
       },
       "description": "A bounded JSON Lines export of the organization's audit events, oldest first, one redacted AuditEvent object per line.",
       "fieldDescriptions": {
         "filename": "Suggested download file name for the export.",
         "contentType": "Media type of content, always application/x-ndjson.",
         "lineCount": "Number of audit events, one per line, in content.",
-        "truncated": "True when more events matched the window than the row limit allowed; narrow the window and export again.",
+        "truncated": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest.",
         "content": "The JSON Lines document: one AuditEvent JSON object per line."
       }
     },

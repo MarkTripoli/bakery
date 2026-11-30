@@ -415,11 +415,41 @@ for (
       const before = seen.metricReads;
       await page.goto("/delivery?period=custom&from=2026-11-20&to=2026-11-10");
       await expect(
-        page.getByText("Choose an end date after the start date."),
+        page.getByText("Choose an end date on or after the start date."),
       ).toBeVisible();
+      await expect(page.getByLabel("To", { exact: true }))
+        .toHaveAttribute("aria-invalid", "true");
+      await expect(page.getByRole("heading", { name: "Over time" }))
+        .toHaveCount(0);
       expect(seen.metricReads).toBe(before);
       await page.mouse.move(700, 700);
       await still(page, "delivery-range-reversed");
+    });
+
+    test("a missing or unreadable custom date says which to choose and loads nothing", async ({ page }) => {
+      const seen = await deliveryFixture(page);
+      const before = seen.metricReads;
+      for (
+        const [query, words] of [
+          ["from=notadate&to=2026-11-10", "Choose a start date."],
+          ["from=2026-11-10", "Choose an end date."],
+          ["from=&to=", "Choose a start date and an end date."],
+          [
+            "from=2026-11-29&to=2026-11-28",
+            "Choose an end date on or after the start date.",
+          ],
+        ] as const
+      ) {
+        await page.goto(`/delivery?period=custom&${query}`);
+        await expect(page.getByText(words, { exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Over time" }))
+          .toHaveCount(0);
+        await expect(page.getByText("Delivery could not be loaded."))
+          .toHaveCount(0);
+      }
+      expect(seen.metricReads).toBe(before);
+      await page.mouse.move(700, 700);
+      await still(page, "delivery-date-missing");
     });
 
     test("over time: one line, a named gap, the Show menu and the table", async ({ page }) => {

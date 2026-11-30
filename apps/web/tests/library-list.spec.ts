@@ -138,6 +138,21 @@ for (
       await expect(section(page, "library-built-in")).toBeVisible();
     });
 
+    test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
+      await open(
+        page,
+        { agents: [definition(22, "   ")] },
+        "/library?tab=agents",
+      );
+      const name = page.getByRole("tabpanel").getByText("Unnamed agent");
+      await expect(name).toBeVisible();
+      await expect(name).toHaveClass(/ui-text--muted/);
+      await shot(page, "library-agents-unnamed");
+      await expect(
+        page.getByRole("button", { name: "Open Unnamed agent" }),
+      ).toBeVisible();
+    });
+
     test("a deep link to ?tab=agents opens the Agents tab, and an empty list says so", async ({ page }) => {
       await open(page, { agents: [] }, "/library?tab=agents");
       await expect(page.getByRole("tab", { name: "Agents", selected: true }))

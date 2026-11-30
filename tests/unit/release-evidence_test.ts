@@ -139,7 +139,7 @@ const envValues = {
   CANDIDATE_SHA: manifest.candidate,
   BASE_SHA: manifest.base,
 };
-const dependencies = "deno:2.9.1,node:22.22.0,pnpm:10.33.0";
+const dependencies = "deno:2.9.8,node:22.22.0,pnpm:12.23.0";
 
 const withEnvironment = async (
   values: Record<string, string | undefined>,
