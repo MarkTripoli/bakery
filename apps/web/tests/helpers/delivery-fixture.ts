@@ -237,6 +237,22 @@ export async function deliveryFixture(
       metricReads += 1;
       const requestUrl = new URL(route.request().url());
       const metric = requestUrl.searchParams.get("metric")!;
+      if (requestUrl.searchParams.get("repositoryId") === uuid(998)) {
+        return route.fulfill({
+          status: 422,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/unprocessable",
+            title: "UNPROCESSABLE",
+            detail: "That repository id is not valid.",
+            status: 422,
+            code: "UNPROCESSABLE",
+            requestId: uuid(901),
+            traceId: uuid(901),
+            retryable: false,
+          }),
+        });
+      }
       const resolution = requestUrl.searchParams.get("resolution") ?? "day";
       metricResolutions.push(resolution);
       if (

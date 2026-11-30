@@ -2676,6 +2676,7 @@
   "delivery.notFound.body": "It may not exist, or you may not have access to it.",
   "delivery.repository": "Repository",
   "delivery.repository.all": "All repositories",
+  "delivery.repository.notFound": "That repository wasn't found, so this shows all repositories.",
   "delivery.period": "Period",
   "delivery.period.last7": "Last 7 days",
   "delivery.period.last30": "Last 30 days",
