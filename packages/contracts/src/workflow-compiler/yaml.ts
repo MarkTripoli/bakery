@@ -282,7 +282,11 @@ function decodeParsed(
     return failed(collector, "", "yaml_multiple_documents");
   }
   const document = documents[0];
-  // No document at all: the text is empty or only comments.
+  if (
+    document?.errors.some((error) => error.code === "RESOURCE_EXHAUSTION")
+  ) {
+    return failed(collector, "", "definition_too_deep");
+  }
   if (document === undefined || document.errors.length > 0) {
     return failed(collector, "", "yaml_syntax_invalid");
   }

@@ -267,8 +267,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     rootPackage.scripts["test:browser"],
     "playwright test --config tests/browser/playwright.config.ts",
   );
-  assertEquals(rootPackage.devDependencies["@playwright/test"], "1.63.0");
-  assertEquals(rootPackage.devDependencies["@axe-core/playwright"], "4.13.0");
+  assertEquals(rootPackage.devDependencies["@playwright/test"], "1.65.1");
+  assertEquals(rootPackage.devDependencies["@axe-core/playwright"], "4.14.1");
   const migrationSources = [
     "src/platform/migrations",
     "src/modules/auth/migrations",
