@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MessageKey } from "@bakery/i18n";
@@ -201,6 +201,11 @@ export function OrganizationAccessPage({
     { email: string; role: Role; open: boolean }
   >({ email: "", role: "developer", open: false });
   const [inviteError, setInviteError] = useState<string | null>(null);
+  useEffect(() => {
+    if (invite.open) {
+      document.getElementById("org-access-invite-email")?.focus();
+    }
+  }, [invite.open]);
   const [notice, setNotice] = useState<
     { tone: "success" | "error"; text: string } | null
   >(null);
@@ -1138,45 +1143,50 @@ export function OrganizationAccessPage({
           void sendInvitation();
         }}
       >
-        <UI.Heading level="section">
-          {translate("settings.orgAccess.invite.title")}
-        </UI.Heading>
-        <UI.Field
-          htmlFor="org-access-invite-email"
-          label={translate("settings.orgAccess.invite.email")}
-          error={inviteError ?? undefined}
-          state={inviteError ? "invalid" : "default"}
-        >
-          <UI.TextInput
-            autoComplete="off"
-            id="org-access-invite-email"
-            invalid={inviteError !== null}
-            name="email"
-            onChange={(email) => setInvite((value) => ({ ...value, email }))}
-            type="email"
-            value={invite.email}
-          />
-        </UI.Field>
-        <UI.Combobox
-          label={translate("settings.orgAccess.invite.role")}
-          onChange={(event) =>
-            setInvite((value) => ({
-              ...value,
-              role: event.target.value as Role,
-            }))}
-          options={ROLES.map((role) => ({
-            value: role,
-            label: translate(ROLE_KEYS[role]),
-          }))}
-          value={invite.role}
-        />
-        <UI.Button
-          data-testid="org-access-invite-send"
-          loading={busy}
-          type="submit"
-        >
-          {translate("settings.orgAccess.invite.send")}
-        </UI.Button>
+        <UI.Stack gap="spacious">
+          <UI.Stack gap="standard">
+            <UI.Heading level="section">
+              {translate("settings.orgAccess.invite.title")}
+            </UI.Heading>
+            <UI.Field
+              htmlFor="org-access-invite-email"
+              label={translate("settings.orgAccess.invite.email")}
+              error={inviteError ?? undefined}
+              state={inviteError ? "invalid" : "default"}
+            >
+              <UI.TextInput
+                autoComplete="off"
+                id="org-access-invite-email"
+                invalid={inviteError !== null}
+                name="email"
+                onChange={(email) =>
+                  setInvite((value) => ({ ...value, email }))}
+                type="email"
+                value={invite.email}
+              />
+            </UI.Field>
+            <UI.Combobox
+              label={translate("settings.orgAccess.invite.role")}
+              onChange={(event) =>
+                setInvite((value) => ({
+                  ...value,
+                  role: event.target.value as Role,
+                }))}
+              options={ROLES.map((role) => ({
+                value: role,
+                label: translate(ROLE_KEYS[role]),
+              }))}
+              value={invite.role}
+            />
+          </UI.Stack>
+          <UI.Button
+            data-testid="org-access-invite-send"
+            loading={busy}
+            type="submit"
+          >
+            {translate("settings.orgAccess.invite.send")}
+          </UI.Button>
+        </UI.Stack>
       </form>
     )
     : null;
@@ -1356,6 +1366,7 @@ export function OrganizationAccessPage({
           ],
           phoneLayout: "block",
           rows: invitationRows,
+          before: inviteForm,
           empty: translate("settings.orgAccess.invitations.none"),
         }, {
           id: "org-access-personal-tokens",

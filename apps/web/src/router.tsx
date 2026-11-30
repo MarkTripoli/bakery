@@ -5,6 +5,7 @@ import {
   createRouter,
   Navigate,
   redirect,
+  useLocation,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -2264,13 +2265,28 @@ const installationAuditRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const organizationAccessRoute = createRoute({
+function OrganizationAccessRoutePage() {
+  const onInvitations = useLocation({
+    select: (location) =>
+      location.pathname.replace(/\/$/, "").endsWith("/invitations"),
+  });
+  return (
+    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
+  );
+}
+
+const organizationAccessLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/settings/organization/access",
+  id: "organization-access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="members" />,
+  component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
+});
+
+const organizationAccessRoute = createRoute({
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access",
 });
 
 const organizationServiceAccountsRoute = createRoute({
@@ -2283,12 +2299,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => organizationAccessLayoutRoute,
   path: "/settings/organization/access/invitations",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="invitations" />,
-  errorComponent: ProtectedRouteError,
 });
 
 const repositoryRoute = createRoute({
@@ -3166,8 +3178,10 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute,
-  organizationInvitationsRoute,
+  organizationAccessLayoutRoute.addChildren([
+    organizationAccessRoute,
+    organizationInvitationsRoute,
+  ]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
