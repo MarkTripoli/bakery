@@ -953,6 +953,7 @@
   "settings.reauth.passwordError": "⟪We couldn’t verify that password.⟫",
   "settings.reauth.emptyTitle": "⟪Nothing to confirm⟫",
   "settings.reauth.emptyDescription": "⟪No security change is waiting for confirmation. Return to your settings.⟫",
+  "settings.security.setUpTwoFactorAria": "⟪Set up two-factor authentication⟫",
   "passkeys.add.failedTitle": "⟪Passkey wasn’t saved⟫",
   "shell.navigation.organizationSettings": "⟪Organization settings⟫",
   "organizationSettings.title": "⟪Organization settings⟫",
@@ -8125,5 +8126,6 @@
   "tasks.composer.refusal.openSettings": "⟪Open Working settings⟫",
   "projects.repository.failure.madeForOtherBranch": "⟪Version {version} was made for {branch}. Save the Working settings to make a version for {current}.⟫",
   "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
-  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫"
+  "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
+  "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫"
 }
