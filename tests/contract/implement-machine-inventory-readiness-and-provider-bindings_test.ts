@@ -193,7 +193,7 @@ Deno.test("an expired setup gets a new working command after the retention sweep
     );
     await fixture.pgDatabase.query(
       `update bakery.worker_enrollments
-       set expires_at = clock_timestamp() - interval '1 second'
+       set expires_at = clock_timestamp() - interval '25 hours'
        where organization_id = $1 and id = $2`,
       [fixture.organizationId, enrolled.enrollmentId],
     );
@@ -221,6 +221,59 @@ Deno.test("an expired setup gets a new working command after the retention sweep
       fixture.runtimePgDatabase,
       (transaction) => sweepExecutionRetention(transaction),
     );
+  }));
+
+Deno.test("an old repair setup cannot get a new command once another repair took over", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1175-old-repair",
+    });
+    const hostId = worker.registration.workerHostId;
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/revocations`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200);
+    const startRepair = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/enrollments`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(response.status, 201);
+      return contractSchemas.WorkerEnrollment.parse(await response.json());
+    };
+    const replaceFirst = (first: string) =>
+      adminRequest(
+        fixture,
+        `/v1/worker-enrollments/${first}/replacements`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+    const first = await startRepair();
+    await fixture.pgDatabase.query(
+      `update bakery.worker_enrollments
+       set expires_at = clock_timestamp() - interval '1 second'
+       where organization_id = $1 and id = $2`,
+      [fixture.organizationId, first.enrollmentId],
+    );
+    const second = await startRepair();
+    const whilePending = await replaceFirst(first.enrollmentId);
+    assertEquals(whilePending.status, 409);
+    assertEquals(await problemCode(whilePending), "STATE_CONFLICT");
+    const registration = await registerWorker(
+      fixture,
+      second.enrollmentToken,
+      workerCredential(),
+      { name: "issue1175-old-repair", protocolVersion: 2 },
+    );
+    assertEquals(registration.status, 200);
+    const afterRepair = await replaceFirst(first.enrollmentId);
+    assertEquals(afterRepair.status, 409);
+    assertEquals(await problemCode(afterRepair), "STATE_CONFLICT");
   }));
 
 Deno.test("inspection schema reports the organization intent before registration", () =>

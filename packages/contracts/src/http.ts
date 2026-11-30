@@ -431,14 +431,14 @@ function reportServerProblemSafely(
   options: { requestId: string; traceId: string },
 ): void {
   try {
-    if (problemErrorReporter) problemErrorReporter(error);
-    else logUnreportedProblem(error, code, status, options);
+    logServerProblem(error, code, status, options);
+    problemErrorReporter?.(error);
   } catch {
     return;
   }
 }
 
-function logUnreportedProblem(
+function logServerProblem(
   error: unknown,
   code: string,
   status: number,
