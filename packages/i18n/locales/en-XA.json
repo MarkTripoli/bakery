@@ -8123,5 +8123,6 @@
   "library.skills.editor.problems.where.settings": "⟦Šķïļļ šëŧŧïñĝš · Ļïçëñçë ŧëšŧ ç⟧",
   "library.skills.editor.problems.where.line": "⟦{file} · ļïñë {line} ŧëšŧ⟧",
   "library.skills.editor.problems.where.column": "⟦{file} · ļïñë {line}, çôļûɱñ {column} ŧëšŧ çôþÿŧ⟧",
-  "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧"
+  "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧",
+  "files.search.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš šëàŕçĥ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

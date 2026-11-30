@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { catalogActions } from "@bakery/contracts/contracts";
@@ -126,12 +126,21 @@ export function CustomRolesPanel({ organizationId }: {
     { readonly tone: "error" | "success"; readonly key: MessageKey } | null
   >(null);
   const [invalid, setInvalid] = useState(false);
+  const [permissionFocus, setPermissionFocus] = useState(0);
+  const permissionsGroup = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (permissionFocus === 0) return;
+    permissionsGroup.current?.querySelector<HTMLInputElement>(
+      "input[type=checkbox]",
+    )?.focus();
+  }, [permissionFocus]);
   const [deleting, setDeleting] = useState<OrganizationRoleItem | null>(null);
   /** Changes each time the form opens, so every area picks its open state afresh. */
   const [editorKey, setEditorKey] = useState(0);
   const intent = useIdempotentIntent();
 
   const inFlight = useRef(false);
+  const permissionsErrorId = useId();
   const [busy, setBusy] = useState(false);
   /** One write at a time: a second click while one runs is ignored. */
   const guard = async (run: () => Promise<void>) => {
@@ -179,7 +188,12 @@ export function CustomRolesPanel({ organizationId }: {
       const valid = name.trim() !== "" && selected.size > 0 &&
         (editor.mode === "edit" || KEY_PATTERN.test(key));
       setInvalid(!valid);
-      if (!valid) return;
+      if (!valid) {
+        const onlyPermissions = name.trim() !== "" &&
+          (editor.mode === "edit" || KEY_PATTERN.test(key));
+        if (onlyPermissions) setPermissionFocus((count) => count + 1);
+        return;
+      }
       setNotice(null);
       const permissions = [...selected].sort();
       const result = editor.mode === "create"
@@ -543,15 +557,23 @@ export function CustomRolesPanel({ organizationId }: {
                 />
               </UI.Field>
               <fieldset
+                aria-describedby={invalid && selected.size === 0
+                  ? permissionsErrorId
+                  : undefined}
                 data-group="plain"
                 data-testid="custom-role-permissions"
+                ref={permissionsGroup}
               >
                 <legend>
                   {translate("settings.roles.field.permissions")}
                 </legend>
                 {invalid && selected.size === 0
                   ? (
-                    <UI.Text variant="hint">
+                    <UI.Text
+                      id={permissionsErrorId}
+                      role="alert"
+                      variant="error"
+                    >
                       {translate("settings.roles.error.permissions")}
                     </UI.Text>
                   )
