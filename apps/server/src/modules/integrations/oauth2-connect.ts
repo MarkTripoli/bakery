@@ -425,6 +425,7 @@ export type OAuth2BindingPreparation = Readonly<{
   secretSlots: string;
   connectedResource: ConnectedResource | null;
   oneAccountPerOrganization: boolean;
+  refusedOtherAccount: { value: boolean };
 }>;
 
 const preparationSlot = Symbol("private OAuth2 binding preparation");
@@ -617,6 +618,7 @@ export function createOAuth2CallbackRunner(
       connectedResource,
       oneAccountPerOrganization:
         provider.profile.oneAccountPerOrganization === true,
+      refusedOtherAccount: { value: false },
       attemptId: claim.id,
       provider: provider.slug,
       registrationId: client.registrationId,
@@ -634,7 +636,7 @@ export function createOAuth2CallbackRunner(
       }),
     };
     try {
-      return await inTransaction((transaction) =>
+      const bound = await inTransaction((transaction) =>
         next(
           Object.assign({}, context, {
             principal,
@@ -644,6 +646,15 @@ export function createOAuth2CallbackRunner(
           }) as PreparedContext,
         )
       ) as AuthRedirect;
+      if (prepared.refusedOtherAccount.value) {
+        await revokeRefusedGrant(
+          fetcher,
+          provider.profile,
+          { access_token: granted.access_token },
+          signal,
+        );
+      }
+      return bound;
     } catch (error) {
       return await fail(
         "bind",
@@ -718,6 +729,16 @@ export async function bindOAuth2Connection(
     return await fail(ConnectionOutcome.AdminRequired);
   }
 
+  if (prepared.oneAccountPerOrganization) {
+    await transaction.query(
+      "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+      [`integration-account:${attempt.organizationId}:${provider}`],
+    );
+  }
+  const refuseOtherAccount = async (outcome: ConnectionOutcome) => {
+    prepared.refusedOtherAccount.value = true;
+    return await fail(outcome);
+  };
   const accountId = prepared.identity.externalAccountId;
   const label = prepared.identity.accountLabel;
   const permissions = JSON.stringify(prepared.grantedPermissions);
@@ -745,7 +766,7 @@ export async function bindOAuth2Connection(
       );
     }
     if (prepared.oneAccountPerOrganization) {
-      return await fail(ConnectionOutcome.ReconnectOtherAccount);
+      return await refuseOtherAccount(ConnectionOutcome.ReconnectOtherAccount);
     }
   }
 
@@ -776,7 +797,7 @@ export async function bindOAuth2Connection(
       [attempt.organizationId, provider],
     );
     if (other.rows.length > 0) {
-      return await fail(ConnectionOutcome.AlreadyConnected);
+      return await refuseOtherAccount(ConnectionOutcome.AlreadyConnected);
     }
   }
   const installationId = await storeInstallation();

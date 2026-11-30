@@ -32,7 +32,12 @@ export function fakeSlack(
   const answers: {
     authTest: (() => Response) | null;
     tokenResponse: Record<string, unknown>;
-  } = { authTest: null, tokenResponse: options.tokenResponse ?? {} };
+    workspacesByCode: Record<string, { teamId: string; token: string }>;
+  } = {
+    authTest: null,
+    tokenResponse: options.tokenResponse ?? {},
+    workspacesByCode: {},
+  };
   const respond = (input: URL, init: RequestInit): Response => {
     const headers = new Headers(init.headers);
     const body = init.body instanceof URLSearchParams
@@ -49,9 +54,12 @@ export function fakeSlack(
       if (options.tokenOk === false) {
         return Response.json({ ok: false, error: "invalid_code" });
       }
+      const byCode = answers.workspacesByCode[
+        new URLSearchParams(body).get("code") ?? ""
+      ];
       return Response.json({
         ok: true,
-        access_token: issued.token,
+        access_token: byCode?.token ?? issued.token,
         token_type: "bot",
         scope: SLACK_BOT_SCOPES.join(","),
         bot_user_id: "U0TESTBOT",
@@ -60,6 +68,9 @@ export function fakeSlack(
         enterprise: null,
         authed_user: { id: "U0TESTUSER" },
         ...answers.tokenResponse,
+        ...(byCode === undefined
+          ? {}
+          : { team: { id: byCode.teamId, name: byCode.teamId } }),
       });
     }
     if (input.href === "https://slack.com/api/auth.revoke") {
@@ -67,6 +78,17 @@ export function fakeSlack(
     }
     if (input.href === "https://slack.com/api/auth.test") {
       if (answers.authTest !== null) return answers.authTest();
+      const workspace = Object.values(answers.workspacesByCode).find((
+        candidate,
+      ) => headers.get("authorization") === `Bearer ${candidate.token}`);
+      if (workspace !== undefined) {
+        return Response.json({
+          ok: true,
+          team_id: workspace.teamId,
+          team: workspace.teamId,
+          bot_id: "B0TESTBOT",
+        });
+      }
       const ok = headers.get("authorization") === `Bearer ${issued.token}`;
       return Response.json({
         ok,

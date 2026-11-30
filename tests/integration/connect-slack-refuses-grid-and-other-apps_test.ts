@@ -164,8 +164,11 @@ Deno.test("after an administrator saves a different Slack app, Reconnect binds t
   }
 });
 
+const OTHER_TOKEN = "xoxb-other-workspace-token";
+
 function answerForOtherWorkspace(slack: ReturnType<typeof fakeSlack>) {
   slack.answers.tokenResponse = {
+    access_token: OTHER_TOKEN,
     team: { id: "T0OTHERTEAM", name: "Other Workspace" },
   };
   slack.answers.authTest = () =>
@@ -175,6 +178,12 @@ function answerForOtherWorkspace(slack: ReturnType<typeof fakeSlack>) {
       team: "Other Workspace",
       bot_id: "B0TESTBOT",
     });
+}
+
+function revokedTokens(slack: ReturnType<typeof fakeSlack>) {
+  return slack.calls
+    .filter((c) => c.url === "https://slack.com/api/auth.revoke")
+    .map((c) => c.authorization);
 }
 
 Deno.test("Reconnect that picks a different workspace is refused and changes nothing", async () => {
@@ -203,6 +212,7 @@ Deno.test("Reconnect that picks a different workspace is refused and changes not
     });
     assertEquals(outcome(reconnected), "reconnect_other_account");
     assertEquals(await slackRows(o), before);
+    assertEquals(revokedTokens(slack), [`Bearer ${OTHER_TOKEN}`]);
   } finally {
     await o.finish();
   }
@@ -217,6 +227,40 @@ Deno.test("an organization with a Slack connection cannot connect a second works
     answerForOtherWorkspace(slack);
     assertEquals(outcome(await connectAttempt(o)), "already_connected");
     assertEquals(await slackRows(o), before);
+    assertEquals(revokedTokens(slack), [`Bearer ${OTHER_TOKEN}`]);
+  } finally {
+    await o.finish();
+  }
+});
+
+Deno.test("two workspaces connected at the same moment leave one connection", async () => {
+  const slack = fakeSlack();
+  slack.answers.workspacesByCode = {
+    "code-first": { teamId: "T0FIRSTTEAM", token: "xoxb-first-token" },
+    "code-second": { teamId: "T0SECONDTEAM", token: "xoxb-second-token" },
+  };
+  const o = await open(slack);
+  try {
+    const [first, second] = await Promise.all([
+      startAttempt(o.fixture),
+      startAttempt(o.fixture),
+    ]);
+    const outcomes = await Promise.all([
+      slackCallback(o.fixture, {
+        code: "code-first",
+        state: first.url.searchParams.get("state")!,
+      }),
+      slackCallback(o.fixture, {
+        code: "code-second",
+        state: second.url.searchParams.get("state")!,
+      }),
+    ]);
+    assertEquals(outcomes.map(outcome).sort(), [
+      "already_connected",
+      "connected",
+    ]);
+    assertEquals((await slackRows(o)).connections, 1);
+    assertEquals(revokedTokens(slack).length, 1);
   } finally {
     await o.finish();
   }
