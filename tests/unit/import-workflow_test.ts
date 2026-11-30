@@ -61,10 +61,7 @@ Deno.test("text the runtime would refuse is refused with where and why", async (
   assertEquals(broken.ok, false);
   if (!broken.ok) {
     assertEquals(broken.problems[0]?.where, { kind: "whole" });
-    assertEquals(
-      broken.problems[0]?.message,
-      "The definition is not valid YAML 1.2.",
-    );
+    assertEquals(broken.problems[0]?.code, "yaml_bracket_unclosed");
   }
   const anchor = await readImport("a: &x 1\nb: *x\n");
   assertEquals(anchor.ok, false);

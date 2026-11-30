@@ -7,10 +7,18 @@ export type RunJob = Readonly<{
 export type PriorRun = Readonly<{
   id: number;
   createdAt: string;
+  conclusion: string | null;
   jobs: readonly RunJob[];
 }>;
 
-export type PriorGateVerdict = Readonly<{ ok: boolean; reason: string }>;
+export type PriorGateVerdict = Readonly<{
+  ok: boolean;
+  pending: boolean;
+  reason: string;
+}>;
+
+const PENDING_CHECKS = 60;
+const PENDING_PAUSE_MS = 30_000;
 
 export const AGGREGATE_JOB = "required / full-stack aggregate";
 
@@ -32,26 +40,56 @@ export function priorGateVerdict(
   currentRunId: number,
 ): PriorGateVerdict {
   const prior = runs
-    .filter((run) => run.id !== currentRunId && !isMetadataRun(run))
+    .filter((run) =>
+      run.id !== currentRunId && run.conclusion !== "cancelled" &&
+      !isMetadataRun(run)
+    )
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latest = prior[0];
   if (latest === undefined) {
-    return { ok: false, reason: "no checked run exists for this head" };
+    return {
+      ok: false,
+      pending: false,
+      reason: "no checked run exists for this head",
+    };
   }
   const aggregate = latest.jobs.find((job) => job.name === AGGREGATE_JOB);
   if (aggregate === undefined || aggregate.status !== "completed") {
     return {
       ok: false,
+      pending: true,
       reason: `run ${latest.id} for this head has not finished`,
     };
   }
   if (aggregate.conclusion !== "success") {
     return {
       ok: false,
+      pending: false,
       reason: `run ${latest.id} for this head ended ${aggregate.conclusion}`,
     };
   }
-  return { ok: true, reason: `run ${latest.id} for this head passed` };
+  return {
+    ok: true,
+    pending: false,
+    reason: `run ${latest.id} for this head passed`,
+  };
+}
+
+export async function awaitPriorGateVerdict(
+  readRuns: () => Promise<readonly PriorRun[]>,
+  currentRunId: number,
+  wait: Readonly<{
+    attempts: number;
+    pause: () => Promise<void>;
+    onPending?: (verdict: PriorGateVerdict) => void;
+  }>,
+): Promise<PriorGateVerdict> {
+  for (let attempt = 1;; attempt += 1) {
+    const verdict = priorGateVerdict(await readRuns(), currentRunId);
+    if (!verdict.pending || attempt >= wait.attempts) return verdict;
+    wait.onPending?.(verdict);
+    await wait.pause();
+  }
 }
 
 async function githubJson(url: string, token: string): Promise<unknown> {
@@ -80,29 +118,45 @@ async function run(): Promise<void> {
     );
     Deno.exit(1);
   }
-  const listed = await githubJson(
-    `${api}/repos/${repository}/actions/workflows/${workflowId}/runs?head_sha=${head}&event=pull_request&per_page=50`,
-    token,
-  ) as { workflow_runs: { id: number; created_at: string }[] };
-  const runs: PriorRun[] = [];
-  for (const listedRun of listed.workflow_runs) {
-    const jobs = await githubJson(
-      `${api}/repos/${repository}/actions/runs/${listedRun.id}/jobs?per_page=100`,
+  const readRuns = async (): Promise<PriorRun[]> => {
+    const listed = await githubJson(
+      `${api}/repos/${repository}/actions/workflows/${workflowId}/runs?head_sha=${head}&event=pull_request&per_page=50`,
       token,
     ) as {
-      jobs: { name: string; status: string; conclusion: string | null }[];
+      workflow_runs: {
+        id: number;
+        created_at: string;
+        conclusion: string | null;
+      }[];
     };
-    runs.push({
-      id: listedRun.id,
-      createdAt: listedRun.created_at,
-      jobs: jobs.jobs.map(({ name, status, conclusion }) => ({
-        name,
-        status,
-        conclusion,
-      })),
-    });
-  }
-  const verdict = priorGateVerdict(runs, currentRunId);
+    const runs: PriorRun[] = [];
+    for (const listedRun of listed.workflow_runs) {
+      const jobs = await githubJson(
+        `${api}/repos/${repository}/actions/runs/${listedRun.id}/jobs?per_page=100`,
+        token,
+      ) as {
+        jobs: { name: string; status: string; conclusion: string | null }[];
+      };
+      runs.push({
+        id: listedRun.id,
+        createdAt: listedRun.created_at,
+        conclusion: listedRun.conclusion,
+        jobs: jobs.jobs.map(({ name, status, conclusion }) => ({
+          name,
+          status,
+          conclusion,
+        })),
+      });
+    }
+    return runs;
+  };
+  const verdict = await awaitPriorGateVerdict(readRuns, currentRunId, {
+    attempts: PENDING_CHECKS,
+    pause: () =>
+      new Promise((resolve) => setTimeout(resolve, PENDING_PAUSE_MS)),
+    onPending: (pending) =>
+      console.log(`prior gate verdict: waiting, ${pending.reason}`),
+  });
   console.log(`prior gate verdict: ${verdict.reason}`);
   if (!verdict.ok) Deno.exit(1);
 }

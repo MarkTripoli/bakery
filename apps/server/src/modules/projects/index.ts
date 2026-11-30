@@ -154,6 +154,11 @@ async function resolveRole(
   ) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
+  if (resolution.status === "resolved") {
+    const { profileMadeForOtherBranch: _internal, ...apiResolution } =
+      resolution;
+    return apiResolution;
+  }
   return resolution;
 }
 

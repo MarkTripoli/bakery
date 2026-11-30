@@ -23,6 +23,7 @@ export type Profile = {
   checkMade?: boolean;
   /** A failed check's candidate: stored (it holds a revision) but not listed. */
   hidden?: boolean;
+  base?: string;
 };
 
 export type Options = {
@@ -39,8 +40,7 @@ export type Options = {
   save?: "ok" | "conflict" | "down" | "rejected";
   /** The server refuses a save that changes the branches with a 422 (`repository_branches_locked`) although the version in use shows no policy. */
   branchesLocked?: boolean;
-  /** What putting a version in use answers: ok, a 412 whatever the version, or a server fault. */
-  use?: "ok" | "conflict" | "down";
+  use?: "ok" | "conflict" | "down" | "stale";
   /** The repository read answers this status instead of the repository. */
   repositoryStatus?: 403 | 404 | 500;
   /** Versions per page, to prove every page is read. */
@@ -85,6 +85,8 @@ export type Options = {
   names?: Name[];
   /** What writing a name answers. */
   nameWrite?: "conflict" | "down";
+  refuseRole?: string;
+  usedRole?: string;
   /** What testing a name finds. */
   resolve?: "this" | "other" | "none" | "archived" | "ambiguous" | "foreign";
 };
@@ -335,7 +337,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
     id: profileId(profile.revision),
     repositoryId: REPOSITORY_ID,
     revision: profile.revision,
-    config: configOf(profile, base),
+    config: configOf(profile, profile.base ?? base),
     digest: "a".repeat(64),
     createdBy: uuid(1),
     createdAt: `2026-01-0${Math.min(profile.revision, 9)}T00:00:00.000Z`,
@@ -396,6 +398,13 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
       }
       if (options.use === "down") {
         return route.fulfill(problem(500, "INTERNAL"));
+      }
+      if (options.use === "stale") {
+        state.branch = "develop";
+        state.version += 1;
+        return route.fulfill(
+          problem(422, "UNPROCESSABLE", "profile_stale"),
+        );
       }
       if ("archivedAt" in body) state.archived = body.archivedAt !== null;
       if (typeof body.name === "string") state.name = body.name;
@@ -757,6 +766,14 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         if (options.nameWrite === "down") {
           return route.fulfill(problem(500, "INTERNAL"));
         }
+        if (body.role === options.usedRole) {
+          return route.fulfill(problem(409, "STATE_CONFLICT"));
+        }
+        if (body.role === options.refuseRole) {
+          return route.fulfill(
+            problem(422, "UNPROCESSABLE", "binding_key_invalid"),
+          );
+        }
         const row = {
           id: uuid(5500 + nameRows.length),
           role: String(body.role),
@@ -791,6 +808,9 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         key: request.headers()["idempotency-key"] ?? null,
         body,
       });
+      if (!/^"v\d+"$/.test(request.headers()["if-match"] ?? "")) {
+        return route.fulfill(problem(428, "PRECONDITION_REQUIRED"));
+      }
       if (options.nameWrite === "conflict") {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
       }

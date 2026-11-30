@@ -330,6 +330,51 @@ test.describe("when a change does not go through", () => {
     await expect(page.getByTestId("profile-version-3")).toBeVisible();
   });
 
+  test("a version made for another branch has no Use version button and says which branch it was made for", async ({ page }) => {
+    await open(page, {
+      defaultBranch: "develop",
+      profiles: [
+        { revision: 1, branches: ["main"], base: "main" },
+        { revision: 2, branches: ["develop"] },
+        { revision: 3, branches: ["main"], base: "main" },
+      ],
+      active: 2,
+    });
+    await page.getByRole("button", { name: "Change" }).click();
+    const line = "Made for main. The default branch is now develop.";
+    await expect(page.getByTestId("profile-version-1")).toContainText(line);
+    await expect(page.getByTestId("profile-version-3")).toContainText(line);
+    await expect(page.getByTestId("profile-version-2")).toContainText("In use");
+    await expect(page.getByTestId("profile-version-2")).not.toContainText(
+      "Made for",
+    );
+    await expect(page.getByRole("button", { name: /^Use version/ }))
+      .toHaveCount(
+        0,
+      );
+  });
+
+  test("Use version refused because the default branch changed names the cause and refreshes the rows", async ({ page }) => {
+    await open(page, { profiles: SETTINGS, active: 2, use: "stale" });
+    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Use version 1" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
+    await confirm.getByRole("button", { name: "Use version 1" }).click();
+    await expect(
+      confirm.getByText(
+        "Version 1 was made for main. Save the Working settings to make a version for develop.",
+      ),
+    ).toBeVisible();
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("profile-version-1")).toContainText(
+      "Made for main. The default branch is now develop.",
+    );
+    await expect(page.getByRole("button", { name: "Use version 1" }))
+      .toHaveCount(
+        0,
+      );
+  });
+
   test("Use version that fails says so and keeps the sheet", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, use: "down" });
     await page.getByRole("button", { name: "Change" }).click();
@@ -1523,17 +1568,21 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByLabel(/^Name\*?$/).fill("  api  ");
     await sheet(page).getByLabel("Other names").fill("backend");
     await sheet(page).getByRole("button", { name: "Save name" }).click();
-    await expect(card(page).getByTestId("name-api")).toContainText(
-      "also: backend",
-    );
-    expect(seen.nameWrites).toHaveLength(1);
-    expect(seen.nameWrites[0].body).toMatchObject({
+    await expect(card(page).getByTestId("name-backend")).toBeVisible();
+    expect(seen.nameWrites).toHaveLength(2);
+    expect(seen.nameWrites[1].body).toMatchObject({
       role: "api",
-      alias: "backend",
+      alias: null,
       provenance: null,
       repositoryId: REPOSITORY_ID,
     });
+    expect(seen.nameWrites[0].body).toMatchObject({
+      role: "backend",
+      alias: null,
+      repositoryId: REPOSITORY_ID,
+    });
     expect(seen.nameWrites[0].key).not.toBeNull();
+    expect(seen.nameWrites[1].key).not.toBe(seen.nameWrites[0].key);
   });
 
   test("a name is required, and nothing is sent without one", async ({ page }) => {
@@ -1564,15 +1613,114 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByLabel("Other names").fill("backend, core");
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(sheet(page).getByText("also: backend, core")).toBeVisible();
-    expect(seen.nameWrites).toHaveLength(1);
-    expect(seen.nameWrites[0].method).toBe("PATCH");
-    expect(seen.nameWrites[0].ifMatch).toBe("1");
-    expect(seen.nameWrites[0].body).toMatchObject({
+    await expect(sheet(page).getByTestId("name-row-core")).toBeVisible();
+    expect(seen.nameWrites.map((write) => write.method)).toEqual([
+      "POST",
+      "PATCH",
+    ]);
+    expect(seen.nameWrites[1].ifMatch).toBe('"v1"');
+    expect(seen.nameWrites[1].body).toMatchObject({
       expectedVersion: 1,
       role: "api",
-      alias: "backend, core",
+      alias: "backend",
     });
+    expect(seen.nameWrites[0].body).toMatchObject({
+      role: "core",
+      alias: null,
+      repositoryId: REPOSITORY_ID,
+    });
+  });
+
+  test("other names with commas are saved as separate names, without blanks or repeats", async ({ page }) => {
+    const { seen } = await open(page);
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web, api2, , web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByTestId("name-row-api2")).toBeVisible();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
+      "web",
+      "api2",
+      "api",
+    ]);
+    expect(seen.nameWrites.every((write) => write.body.alias === null)).toBe(
+      true,
+    );
+  });
+
+  test("an other name already used says so, not that it was refused", async ({ page }) => {
+    const { seen } = await open(page, { usedRole: "web" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(
+      sheet(page).getByText(
+        "“web” is already used in this application. Names must be unique in an application.",
+      ),
+    ).toBeVisible();
+    await expect(sheet(page).getByText(/can't be used as a name/))
+      .toHaveCount(0);
+    await expect(sheet(page).getByLabel("Other names")).toBeFocused();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual(["web"]);
+  });
+
+  test("removing a saved other name does not send the ones saved before it again", async ({ page }) => {
+    const { seen } = await open(page, { refuseRole: "bad" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    const others = sheet(page).getByLabel("Other names");
+    await others.fill("web, core, bad");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“bad” can't be used as a name."))
+      .toBeVisible();
+    await others.fill("core, bad");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“bad” can't be used as a name."))
+      .toBeVisible();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
+      "web",
+      "core",
+      "bad",
+      "bad",
+    ]);
+    await expect(sheet(page).getByText(/is already used/)).toHaveCount(0);
+  });
+
+  test("an other name the server refuses is named under Other names, with focus there and the text kept", async ({ page }) => {
+    const { seen } = await open(page, { refuseRole: "web" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    const others = sheet(page).getByLabel("Other names");
+    await others.fill("web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“web” can't be used as a name."))
+      .toBeVisible();
+    await expect(sheet(page).getByText("Refused.")).toBeVisible();
+    await expect(others).toBeFocused();
+    await expect(others).toHaveValue("web");
+    await expect(sheet(page).getByText("The change could not be saved."))
+      .toHaveCount(0);
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual(["web"]);
+    await expect(sheet(page).getByTestId("name-row-api")).toHaveCount(0);
+    await expect(card(page).getByTestId("name-api")).toHaveCount(0);
+  });
+
+  test("an other name with a space is named before anything is sent", async ({ page }) => {
+    const { seen } = await open(page);
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web, my service");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“my service” can't be used as a name."))
+      .toBeVisible();
+    await expect(sheet(page).getByLabel("Other names")).toBeFocused();
+    expect(seen.nameWrites).toHaveLength(0);
   });
 
   test("archiving a name takes it off the card and Restore brings it back", async ({ page }) => {
@@ -1715,6 +1863,16 @@ test.describe("names, testing a name, and details for support", () => {
     await expect(dialog.getByTestId("test-name-result")).toContainText(
       "That name points to a repository that is archived.",
     );
+  });
+
+  test("a name over 200 characters gets a length error, not Enter a name", async ({ page }) => {
+    const { seen } = await open(page);
+    const dialog = await test_(page, "x".repeat(201));
+    await expect(
+      dialog.getByText("Use 200 characters or fewer. This name has 201."),
+    ).toBeVisible();
+    await expect(dialog.getByText("Enter a name.")).toHaveCount(0);
+    expect(seen.resolves).toHaveLength(0);
   });
 
   test("a name from another application is its own answer", async ({ page }) => {
@@ -1942,6 +2100,22 @@ test.describe("change the default branch from More", () => {
     await dialog.getByLabel(/^Default branch/).fill("");
     await dialog.getByLabel(/^Default branch/).press("Enter");
     await expect(dialog.getByText("Enter a branch.")).toBeVisible();
+    expect(fixture.seen.updates).toEqual([]);
+  });
+
+  test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
+    const { fixture, dialog } = await openEdit(page);
+    const long = "b".repeat(300);
+    const branch = dialog.getByLabel(/^Default branch/);
+    await branch.fill(long);
+    await expect(branch).toHaveValue(long);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(
+      dialog.getByText("A branch name can have at most 255 characters."),
+    ).toBeVisible();
+    await expect(branch).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Save changes" }))
+      .toBeEnabled();
     expect(fixture.seen.updates).toEqual([]);
   });
 
