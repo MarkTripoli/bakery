@@ -7,6 +7,7 @@ export type RunJob = Readonly<{
 export type PriorRun = Readonly<{
   id: number;
   createdAt: string;
+  conclusion: string | null;
   jobs: readonly RunJob[];
 }>;
 
@@ -32,7 +33,10 @@ export function priorGateVerdict(
   currentRunId: number,
 ): PriorGateVerdict {
   const prior = runs
-    .filter((run) => run.id !== currentRunId && !isMetadataRun(run))
+    .filter((run) =>
+      run.id !== currentRunId && run.conclusion !== "cancelled" &&
+      !isMetadataRun(run)
+    )
     .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
   const latest = prior[0];
   if (latest === undefined) {
@@ -83,7 +87,13 @@ async function run(): Promise<void> {
   const listed = await githubJson(
     `${api}/repos/${repository}/actions/workflows/${workflowId}/runs?head_sha=${head}&event=pull_request&per_page=50`,
     token,
-  ) as { workflow_runs: { id: number; created_at: string }[] };
+  ) as {
+    workflow_runs: {
+      id: number;
+      created_at: string;
+      conclusion: string | null;
+    }[];
+  };
   const runs: PriorRun[] = [];
   for (const listedRun of listed.workflow_runs) {
     const jobs = await githubJson(
@@ -95,6 +105,7 @@ async function run(): Promise<void> {
     runs.push({
       id: listedRun.id,
       createdAt: listedRun.created_at,
+      conclusion: listedRun.conclusion,
       jobs: jobs.jobs.map(({ name, status, conclusion }) => ({
         name,
         status,

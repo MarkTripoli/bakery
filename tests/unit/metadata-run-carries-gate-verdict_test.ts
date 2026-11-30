@@ -15,6 +15,7 @@ function gateRun(id: number, createdAt: string, aggregate: string): PriorRun {
   return {
     id,
     createdAt,
+    conclusion: aggregate,
     jobs: [
       done("route / changed files", "success"),
       done(
@@ -31,6 +32,7 @@ function metadataRun(id: number, createdAt: string): PriorRun {
   return {
     id,
     createdAt,
+    conclusion: "success",
     jobs: [
       done("route / changed files", "success"),
       done("fast / semantic metadata", "success"),
@@ -66,6 +68,7 @@ Deno.test("a description edit while the gate run is still going waits for it", (
   const running: PriorRun = {
     id: 1,
     createdAt: "2026-11-30T10:00:00Z",
+    conclusion: null,
     jobs: [
       done("fast / format", "success"),
       { name: AGGREGATE_JOB, status: "in_progress", conclusion: null },
@@ -85,4 +88,26 @@ Deno.test("a description edit with no checked run for the head is red", () => {
     priorGateVerdict([metadataRun(2, "2026-11-30T10:01:00Z")], 2).ok,
     false,
   );
+});
+
+Deno.test("a cancelled run is passed over for the last finished gate run", () => {
+  const cancelled: PriorRun = {
+    id: 46413318735,
+    createdAt: "2026-11-30T11:52:47Z",
+    conclusion: "cancelled",
+    jobs: [
+      done("route / changed files", "cancelled"),
+      done("fast / backend rails", "cancelled"),
+      done(AGGREGATE_JOB, "failure"),
+    ],
+  };
+  const runs = [
+    gateRun(46412725867, "2026-11-30T11:48:47Z", "success"),
+    cancelled,
+    metadataRun(46413477160, "2026-11-30T11:53:52Z"),
+  ];
+  assertEquals(priorGateVerdict(runs, 46413477160), {
+    ok: true,
+    reason: "run 46412725867 for this head passed",
+  });
 });
