@@ -1542,6 +1542,7 @@
   "preferences.region.description": "Choose how Bakery displays interface text, dates, and times.",
   "preferences.language.label": "Language",
   "preferences.language.systemDefault": "System default",
+  "preferences.language.organizationDefault": "Organization default ({language})",
   "preferences.language.hint": "Currently using {language}. Available languages depend on this installation.",
   "preferences.timeZone.label": "Time zone",
   "preferences.timeZone.deviceDefault": "Device time zone",

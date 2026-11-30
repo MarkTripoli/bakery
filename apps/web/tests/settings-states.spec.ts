@@ -1876,6 +1876,27 @@ test.describe("appearance page", () => {
     await expect(page.getByRole("button", { name: "Save preferences" }))
       .toBeDisabled();
   });
+
+  test("with no language of their own, the first option names the organization's language", async ({ page }) => {
+    await mockUserPreferences(page);
+    await mockOrganization(page, { defaultLocale: "en" });
+    await page.goto("/settings/appearance");
+    const language = page.getByLabel("Language");
+    await expect(language).toHaveValue("");
+    await expect(language.locator("option").first()).toHaveText(
+      "Organization default (English)",
+    );
+    await expect(language.locator("option", { hasText: "System default" }))
+      .toHaveCount(0);
+  });
+
+  test("with no organization language the first option stays System default", async ({ page }) => {
+    await mockUserPreferences(page);
+    await mockOrganization(page, { defaultLocale: null });
+    await page.goto("/settings/appearance");
+    await expect(page.getByLabel("Language").locator("option").first())
+      .toHaveText("System default");
+  });
 });
 
 test.describe("your access page", () => {

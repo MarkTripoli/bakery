@@ -8128,6 +8128,7 @@
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
   "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫",
-  "notifications.bell.unreadCapped": "⟪Notifications, {count} unread, {cap}+⟫",
-  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫"
+  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫",
+  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫",
+  "notifications.bell.unreadCapped": "⟪Notifications, {count} unread, {cap}+⟫"
 }
