@@ -111,7 +111,12 @@ Deno.test("files are grouped as the instructions and the rest", () => {
 });
 
 Deno.test("a problem says where it is and what is wrong", () => {
-  const problem = { code: "c", message: "Bad.", missingPath: null };
+  const problem = {
+    column: null,
+    code: "c",
+    message: "Bad.",
+    missingPath: null,
+  };
   assertEquals(problemWords({ ...problem, file: null, line: null }), {
     where: { key: "library.skills.editor.problems.where.whole", values: {} },
     sentence: "Bad.",
@@ -127,6 +132,16 @@ Deno.test("a problem says where it is and what is wrong", () => {
     },
     sentence: "Bad.",
   });
+  assertEquals(
+    problemWords({ ...problem, file: "SKILL.md", line: 3, column: 18 }),
+    {
+      where: {
+        key: "library.skills.editor.problems.where.column",
+        values: { file: "SKILL.md", line: 3, column: 18 },
+      },
+      sentence: "Bad.",
+    },
+  );
 });
 
 Deno.test("a missing licence is said in plain words, not the server's", () => {
@@ -134,6 +149,7 @@ Deno.test("a missing licence is said in plain words, not the server's", () => {
     problemWords({
       file: null,
       line: null,
+      column: null,
       code: "license",
       message: "The manifest needs a license of 1 to 200 printable characters.",
       missingPath: null,
@@ -175,6 +191,35 @@ Deno.test("what the contract leaves untyped is read as files and problems, and s
     }, "nope"],
   } as never);
   assertEquals(check.problems, [
-    { file: "a.md", line: 2, code: "x", message: "M", missingPath: null },
+    {
+      file: "a.md",
+      line: 2,
+      column: null,
+      code: "x",
+      message: "M",
+      missingPath: null,
+    },
   ]);
+});
+
+Deno.test("a server problem that starts with Column N gives the column and the rest", () => {
+  const check = typedCheck({
+    ok: false,
+    draftVersion: 2,
+    problems: [{
+      file: "SKILL.md",
+      line: 3,
+      code: "invalid_yaml",
+      message: "Column 18: The colon starts a new field.",
+      missingPath: null,
+    }],
+  } as never);
+  assertEquals(check.problems, [{
+    file: "SKILL.md",
+    line: 3,
+    column: 18,
+    code: "invalid_yaml",
+    message: "The colon starts a new field.",
+    missingPath: null,
+  }]);
 });
