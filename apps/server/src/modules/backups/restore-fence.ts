@@ -59,26 +59,14 @@ export async function applyRestoreFence(
   const requestId = `restore:${restoreId}`;
   const traceId = restoreId;
 
-  // 1. Effects. `uncertain` needs a dispatch generation of at least 1, so a
-  // never-claimed `prepared` row moves to 1 and a submitted one moves on by one.
-  const effects = await transaction.query<{ id: string }>(
-    `update bakery.external_effects
-        set status = 'uncertain',
-            dispatch_generation = dispatch_generation + 1,
-            lease_expires_at = null,
-            next_retry_at = null,
-            reconciliation_evidence = jsonb_build_object(
-              'source', 'restore',
-              'reason', '${RESTORE_EVIDENCE_REASON}',
-              'previousStatus', status,
-              'restoreId', $1::text
-            ),
-            updated_at = clock_timestamp(),
-            version = version + 1
-      where status in ('prepared', 'submitted')
-      returning id`,
-    [restoreId],
-  );
+  const effects = await holdUnsettledEffects(transaction, {
+    statuses: ["prepared", "submitted"],
+    evidence: {
+      source: "restore",
+      reason: RESTORE_EVIDENCE_REASON,
+      restoreId,
+    },
+  });
 
   const attempts = await fenceClaimedAttempts(transaction, {
     requestId,
@@ -132,7 +120,7 @@ export async function applyRestoreFence(
       restoreId,
       input.backupName,
       input.cutoffAt,
-      effects.rows.length,
+      effects.length,
       attempts.attemptIds.length,
       attempts.jobsFenced,
       workers.rows.length,
@@ -149,7 +137,7 @@ export async function applyRestoreFence(
     traceId,
     details: {
       backupName: input.backupName,
-      effectsHeld: effects.rows.length,
+      effectsHeld: effects.length,
       attemptsQuarantined: attempts.attemptIds.length,
       jobsAwaitingReconciliation: attempts.jobsFenced,
       workersRevoked: workers.rows.length,
@@ -157,11 +145,37 @@ export async function applyRestoreFence(
   });
   return {
     restoreId,
-    effectsHeld: effects.rows.length,
+    effectsHeld: effects.length,
     attemptsQuarantined: attempts.attemptIds.length,
     jobsAwaitingReconciliation: attempts.jobsFenced,
     workersRevoked: workers.rows.length,
   };
+}
+
+export type HeldEffectStatus = "prepared" | "submitted";
+
+export async function holdUnsettledEffects(
+  transaction: Pick<PgTransactionClient, "query">,
+  hold: {
+    readonly statuses: readonly HeldEffectStatus[];
+    readonly evidence: Readonly<Record<string, string>>;
+  },
+): Promise<readonly string[]> {
+  const held = await transaction.query<{ id: string }>(
+    `update bakery.external_effects
+        set status = 'uncertain',
+            dispatch_generation = dispatch_generation + 1,
+            lease_expires_at = null,
+            next_retry_at = null,
+            reconciliation_evidence = $2::jsonb
+              || jsonb_build_object('previousStatus', status),
+            updated_at = clock_timestamp(),
+            version = version + 1
+      where status = any($1::text[])
+      returning id`,
+    [hold.statuses, JSON.stringify(hold.evidence)],
+  );
+  return held.rows.map((row) => row.id).sort();
 }
 
 export type FencedAttempts = {
