@@ -8188,5 +8188,6 @@
   "delivery.time.loading": "⟪Loading how long tasks took…⟫",
   "settings.orgAccess.regionLoading": "⟪Loading this section…⟫",
   "issues.card.loading": "⟪Checking whether this issue can start…⟫",
-  "projects.repository.status.loading": "⟪Loading⟫"
+  "projects.repository.status.loading": "⟪Loading⟫",
+  "tasks.conversation.sections.loading": "⟪Loading the plan and questions…⟫"
 }

@@ -3628,6 +3628,7 @@
   "tasks.conversation.brief.move": "Move to message box",
   "tasks.conversation.brief.discard": "Discard",
   "tasks.conversation.loading": "Loading the conversation…",
+  "tasks.conversation.sections.loading": "Loading the plan and questions…",
   "tasks.conversation.empty": "No messages yet. Say what you want done, or ask the agent to plan it.",
   "tasks.conversation.error": "The conversation could not be loaded.",
   "tasks.conversation.forbidden": "You do not have access to this conversation.",

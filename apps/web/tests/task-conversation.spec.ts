@@ -1954,7 +1954,32 @@ test.describe("route states", () => {
       },
     );
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByText("Loading the conversation")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toHaveCount(0);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+  });
+
+  test("the plan waits on its own while the conversation shows", async ({ page }) => {
+    const state = world();
+    await mockWorld(page, state);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/plan-revisions*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+    await expect(page.locator('[data-ui-region="sections-loading"]'))
+      .toBeVisible();
+    await expect(plan(page)).toHaveCount(0);
+    await still(page, "task-plan-loading");
+    release();
+    await expect(plan(page)).toBeVisible();
+    await expect(page.locator('[data-ui-region="sections-loading"]'))
+      .toHaveCount(0);
   });
 
   test("error with retry", async ({ page }) => {

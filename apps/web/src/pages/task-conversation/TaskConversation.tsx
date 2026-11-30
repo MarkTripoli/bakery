@@ -464,6 +464,7 @@ export function TaskConversation(
   const hardError = messages.isError && messages.data === undefined;
   const stale = messages.isError && messages.data !== undefined;
   const sectionReads = [plans, approvals, questions];
+  const sectionsLoading = sectionReads.some((read) => read.isLoading);
   const sectionForbidden = sectionReads.some((read) =>
     read.error?.kind === "problem" && read.error.problem.status === 403
   );
@@ -638,6 +639,19 @@ export function TaskConversation(
   const paneContent = (
     <>
       <Participants people={people} />
+      {sectionsLoading && (
+        <UI.PaneSection data-ui-region="sections-loading">
+          <UI.Stack
+            aria-busy="true"
+            aria-label={t("tasks.conversation.sections.loading")}
+            gap="compact"
+            role="status"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </UI.PaneSection>
+      )}
       {sectionForbidden && (
         <UI.PaneSection data-ui-region="sections-forbidden">
           <UI.InlineNotice tone="error">
@@ -986,7 +1000,19 @@ export function TaskConversation(
           task={task}
         />
         {loading
-          ? <UI.Text role="status">{t("tasks.conversation.loading")}</UI.Text>
+          ? (
+            <UI.Stack
+              aria-busy="true"
+              aria-label={t("tasks.conversation.loading")}
+              data-testid="conversation-loading"
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          )
           : failed
           ? (
             <UI.InlineNotice tone="error">
