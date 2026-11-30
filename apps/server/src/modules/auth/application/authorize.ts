@@ -14,6 +14,7 @@ import { StandardError } from "@bakery/contracts/http";
 import type { OrganizationActor } from "./authority.ts";
 import {
   accessMinimumRole,
+  permissionMinimumRole,
   roleHasPermission,
   rolePermissions,
 } from "./permissions.ts";
@@ -103,8 +104,7 @@ export function authorize(
 ): void {
   const roleAllows = principal.role !== undefined &&
     roleHasPermission(principal.role, permission);
-  const customAllows = principal.customRole?.permissions.includes(permission) ??
-    false;
+  const customAllows = heldCustomPermissions(principal).includes(permission);
   const grantAllows = (resource.action !== undefined &&
     principal.capabilities.includes(resource.action)) ||
     documentGrantPermits(principal.artifactGrant, permission);
@@ -191,9 +191,21 @@ function viewerReachesDeveloperChange(
     !readMethods.has(action.method.toUpperCase()) &&
     accessMinimumRole(action.policy.access) === OrganizationRole.Developer &&
     !actor.capabilities.includes(action.name) &&
-    !(actor.customRole?.permissions.includes(
-      permissionForAction(action.name),
-    ) ?? false);
+    !heldCustomPermissions(actor).includes(permissionForAction(action.name));
+}
+
+export function heldCustomPermissions(
+  principal: Pick<PermissionPrincipal, "role" | "customRole">,
+): readonly CatalogPermissionKey[] {
+  const permissions = principal.customRole?.permissions ?? [];
+  return principal.role === OrganizationRole.Guest
+    ? permissions.filter((permission) => !isAdministratorKey(permission))
+    : permissions;
+}
+
+export function isAdministratorKey(permission: string): boolean {
+  return permissionMinimumRole(permission as CatalogPermissionKey) ===
+    OrganizationRole.Admin;
 }
 
 /** Permission keys the catalog assigns to an exact action, or undefined for an unknown or keyless one. */
@@ -240,7 +252,7 @@ function allPermissions(actor: OrganizationActor): CatalogPermissionKey[] {
     actor.role === undefined
   ) return [];
   const fromRole = actor.role === undefined ? [] : rolePermissions[actor.role];
-  const fromCustom = actor.customRole?.permissions ?? [];
+  const fromCustom = heldCustomPermissions(actor);
   const fromGrants = actor.capabilities.flatMap((action) => {
     const catalog = catalogByName.get(action as CatalogActionName);
     return catalog?.permission === null || catalog?.permission === undefined
