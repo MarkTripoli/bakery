@@ -407,7 +407,11 @@ test.describe("add a machine wizard", () => {
     // The machine page opens at that agent with its sign-in ready.
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
     await expect(page.getByTestId("agent-sign-in")).toContainText("Codex");
-    expect(setup.creates).toHaveLength(1);
+    expect(setup.creates).toHaveLength(0);
+    await page.getByTestId("agent-sign-in").getByRole("button", {
+      name: "Continue",
+    }).click();
+    await expect.poll(() => setup.creates.length).toBe(1);
   });
 
   test("macOS is named in one line, never drawn as a choice, and nothing is created for it", async ({ page }) => {

@@ -22,6 +22,7 @@ import {
   dialogView,
   paidPerUse,
   PROVIDER_OF_AGENT,
+  SIGN_IN_WORDS,
 } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
 
@@ -65,6 +66,7 @@ type Session = Readonly<{
   failedToStart: boolean;
   accountNotYours: boolean;
   dialogOpen: boolean;
+  before: boolean;
 }>;
 
 export type AgentSignIn = Readonly<{
@@ -167,6 +169,7 @@ export function useAgentSignIn(options: {
         failedToStart: false,
         accountNotYours: false,
         dialogOpen: true,
+        before: false,
       });
       const failed = (accountNotYours = false) => {
         if (!mine()) return;
@@ -239,6 +242,21 @@ export function useAgentSignIn(options: {
     },
     [api, cancelAttempt, machineId, onChanged, organizationId],
   );
+
+  const begin = useCallback((row: AgentRow) => {
+    settled.current = null;
+    live.current = null;
+    setSession({
+      row,
+      bindingId: row.binding?.id ?? null,
+      attemptId: null,
+      created: null,
+      failedToStart: false,
+      accountNotYours: false,
+      dialogOpen: true,
+      before: true,
+    });
+  }, []);
 
   const close = useCallback(
     (agent: CodingAgent, cancelOnClose: boolean) => {
@@ -313,7 +331,67 @@ export function useAgentSignIn(options: {
   }, [cancelAttempt, session, unusable]);
 
   let dialog: ReactNode = null;
-  if (session?.dialogOpen) {
+  if (session?.dialogOpen && session.before) {
+    const words = SIGN_IN_WORDS[session.row.agent];
+    dialog = (
+      <UI.Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) close(session.row.agent, false);
+        }}
+        title={message(translate, "machines.signIn.title", {
+          agent: agentName(translate, session.row.agent),
+          machine: machineName,
+        })}
+        dismissLabel={message(translate, "machines.signIn.before.close")}
+        data-testid="agent-sign-in"
+      >
+        <UI.Stack gap="standard">
+          {offline
+            ? (
+              <UI.AlertBanner tone="warning" role="status">
+                {message(translate, "machines.offline.now")}
+              </UI.AlertBanner>
+            )
+            : null}
+          <UI.Stack gap="compact">
+            <UI.Text variant="strong">
+              {message(translate, "machines.signIn.before.whoTitle")}
+            </UI.Text>
+            <UI.Text>
+              {message(translate, "machines.signIn.before.whoUnknown")}
+            </UI.Text>
+          </UI.Stack>
+          <UI.Stack gap="compact">
+            <UI.Text variant="strong">
+              {message(translate, "machines.signIn.before.whyTitle")}
+            </UI.Text>
+            <UI.Text>
+              {message(translate, "machines.signIn.before.why", words)}
+            </UI.Text>
+            <UI.Text variant="muted">
+              {message(translate, "machines.signIn.before.onlyYours")}
+            </UI.Text>
+          </UI.Stack>
+          <UI.Inline gap="compact">
+            <UI.Button
+              variant="primary"
+              disabled={offline}
+              onClick={() => void start(session.row, session.bindingId)}
+            >
+              {message(translate, "machines.signIn.before.continue")}
+            </UI.Button>
+            <UI.Button
+              variant="secondary"
+              onClick={() => close(session.row.agent, false)}
+            >
+              {message(translate, "machines.signIn.before.cancel")}
+            </UI.Button>
+          </UI.Inline>
+        </UI.Stack>
+      </UI.Dialog>
+    );
+  } else if (session?.dialogOpen) {
     const raw = dialogView(facts, Date.now(), session.row.agent);
     const view = session.failedToStart || raw.kind === "unusable"
       ? ({ kind: "failed" } as const)
@@ -535,7 +613,7 @@ export function useAgentSignIn(options: {
   }
 
   return {
-    signIn: (row) => void start(row),
+    signIn: begin,
     dialog,
   };
 }

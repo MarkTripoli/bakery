@@ -368,6 +368,8 @@ const row = (page: Page, agent: string) =>
   page.getByTestId(`coding-agent-${agent}`);
 const banner = (page: Page) => page.getByTestId("agent-banner");
 const dialog = (page: Page) => page.getByTestId("agent-sign-in");
+const continueSignIn = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Continue" }).click();
 const header = (page: Page) => page.locator(".bakery-page-header");
 
 /** One agent in each badge state: Claude Code ready, Codex signed out, Pi not checked. */
@@ -829,11 +831,37 @@ test.describe("the Coding agents rows", () => {
 });
 
 test.describe("the sign-in dialog", () => {
+  test("the first step says who can read the sign-in and why; nothing starts until Continue", async ({ page }) => {
+    const w = world({ script: script({ reads: ["challenge_issued"] }) });
+    await open(page, w);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await expect(dialog(page)).toContainText(
+      "Anyone with full (root) access to this machine can read what you sign in with.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Anthropic requires a Claude sign-in on each machine. Bakery never copies your sign-in to another machine.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Only your work uses this account.",
+    );
+    expect(w.createdBindings).toEqual([]);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(w.createdBindings).toEqual([]);
+    await banner(page).getByRole("button", { name: "Sign in", exact: true })
+      .click();
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
   test("a code and an address: the steps, the code to copy, the wait and the expiry; then Signed in and Done", async ({ page }) => {
     const w = world({ script: script({ reads: ["completed"] }) });
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText(
       "Sign in to Claude Code on fixture-host",
@@ -862,6 +890,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     const link = dialog(page).getByRole("link", {
       name: "claude.ai/device",
@@ -898,6 +927,7 @@ test.describe("the sign-in dialog", () => {
     );
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     const openPage = dialog(page).getByRole("link", {
       name: "Open the sign-in page",
     });
@@ -930,6 +960,7 @@ test.describe("the sign-in dialog", () => {
       await open(page, w);
       await banner(page).getByRole("button", { name: "Sign in", exact: true })
         .click();
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText("Sign-in did not work. Try again."),
       ).toBeVisible();
@@ -954,6 +985,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -975,6 +1007,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -996,6 +1029,7 @@ test.describe("the sign-in dialog", () => {
       );
       await banner(page).getByRole("button", { name: "Sign in", exact: true })
         .click();
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText(
           "Finish signing in from a terminal on the machine.",
@@ -1023,6 +1057,7 @@ test.describe("the sign-in dialog", () => {
     );
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -1048,6 +1083,7 @@ test.describe("the sign-in dialog", () => {
     );
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in on the machine itself. Run this in a terminal there:",
@@ -1077,6 +1113,7 @@ test.describe("the sign-in dialog", () => {
     );
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -1096,6 +1133,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await shot(page, "machine-agents-dialog-failed", [], { windowOnly: true });
@@ -1114,6 +1152,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     expect(w.createdBindings.length).toBe(1);
@@ -1134,6 +1173,7 @@ test.describe("the sign-in dialog", () => {
     );
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     const again = dialog(page).getByRole("button", { name: "Try again" });
     await expect(again).toBeEnabled();
     await context.setOffline(true);
@@ -1155,6 +1195,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
@@ -1170,6 +1211,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("The sign-in expired.")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Start again" }))
       .toBeVisible();
@@ -1181,6 +1223,7 @@ test.describe("the sign-in dialog", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
@@ -1233,6 +1276,7 @@ test.describe("how a new sign-in is paid for", () => {
     await shot(page, "machine-agents-pi-per-use");
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(sentence);
     await shot(page, "machine-agents-pi-per-use-dialog", [], {
       windowOnly: true,
@@ -1262,6 +1306,7 @@ test.describe("the dialog while it starts", () => {
     });
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Cancel sign-in" }))
       .toBeVisible();
@@ -1355,6 +1400,7 @@ test.describe("an account that belongs to another person", () => {
     await refuseAsNotYours(page);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(
       "This account belongs to another person. Sign in with an account of your own.",
     );
@@ -1373,6 +1419,7 @@ test.describe("an account that belongs to another person", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(
       "This account belongs to another person. Sign in with an account of your own.",
     );
@@ -1395,6 +1442,7 @@ test.describe("a sign-in another person superseded", () => {
     await open(page, w);
     await banner(page).getByRole("button", { name: "Sign in", exact: true })
       .click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     w.script = script({
       reads: ["canceled"],

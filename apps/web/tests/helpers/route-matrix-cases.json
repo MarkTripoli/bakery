@@ -124,6 +124,10 @@
     "path": "/machines/$machineId/checks"
   },
   {
+    "id": "machine-accounts",
+    "path": "/machines/$machineId/accounts"
+  },
+  {
     "id": "machine-work",
     "path": "/machines/$machineId/work"
   },
