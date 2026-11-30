@@ -5,6 +5,7 @@ import {
   isMap,
   isScalar,
   isSeq,
+  LineCounter,
   parseDocument,
   Parser,
   Scalar,
@@ -16,8 +17,11 @@ import {
   type DiagnosticCollector,
   pointerOf,
   type PointerSegment,
+  type TextPosition,
   type WorkflowCompilerDiagnostic,
+  type WorkflowCompilerDiagnosticCode,
 } from "./diagnostics.ts";
+import { classifyYamlFault, type YamlFault } from "./yaml-faults.ts";
 import {
   isExactNumberText,
   type SnapshotOptions,
@@ -114,8 +118,9 @@ function failed(
   collector: DiagnosticCollector,
   path: string,
   code: Parameters<DiagnosticCollector["add"]>[1],
+  position?: TextPosition,
 ): WorkflowJsonResult {
-  collector.add(path, code);
+  collector.add(path, code, position);
   return { ok: false, diagnostics: collector.list() };
 }
 
@@ -258,6 +263,20 @@ export function decodeWorkflowYaml(
   }
 }
 
+const YAML_FAULT_CODES: Readonly<
+  Record<YamlFault["kind"], WorkflowCompilerDiagnosticCode>
+> = Object.freeze({
+  bracket_unclosed: "yaml_bracket_unclosed",
+  tab_indent: "yaml_tab_indent",
+  duplicate_key: "definition_duplicate_key",
+  colon_in_value: "yaml_colon_in_value",
+  colon_space_missing: "yaml_colon_space_missing",
+  quote_unclosed: "yaml_quote_unclosed",
+  indent_mismatch: "yaml_indent_mismatch",
+  feature_unsupported: "yaml_alias_forbidden",
+  unreadable: "yaml_syntax_invalid",
+});
+
 function decodeParsed(
   text: string,
   options: SnapshotOptions,
@@ -267,7 +286,8 @@ function decodeParsed(
   // kind (`%YAML`, `%TAG`, an unknown one, even one that restates a default) is
   // seen in the token stream, where the document no longer says it was there.
   let directive = false;
-  const tokens = new Parser().parse(text);
+  const lineCounter = new LineCounter();
+  const tokens = new Parser(lineCounter.addNewLine).parse(text);
   const watched = (function* () {
     for (const token of tokens) {
       if (token.type === "directive") directive = true;
@@ -287,8 +307,19 @@ function decodeParsed(
   ) {
     return failed(collector, "", "definition_too_deep");
   }
-  if (document === undefined || document.errors.length > 0) {
+  if (document === undefined) {
     return failed(collector, "", "yaml_syntax_invalid");
+  }
+  if (document.errors.length > 0) {
+    const [error] = document.errors;
+    if (error !== undefined && error.linePos === undefined) {
+      error.linePos = [lineCounter.linePos(error.pos[0])];
+    }
+    const fault = classifyYamlFault(error, text.split(/\r?\n/));
+    return failed(collector, "", YAML_FAULT_CODES[fault.kind], {
+      line: fault.line,
+      column: fault.column,
+    });
   }
   if (!inspect(document, collector)) {
     return { ok: false, diagnostics: collector.list() };

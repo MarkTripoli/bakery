@@ -16,6 +16,12 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "diagnostics_truncated",
     // The YAML 1.2 subset: what the YAML importer refuses before the JSON rules.
     "yaml_syntax_invalid",
+    "yaml_tab_indent",
+    "yaml_indent_mismatch",
+    "yaml_colon_in_value",
+    "yaml_colon_space_missing",
+    "yaml_quote_unclosed",
+    "yaml_bracket_unclosed",
     "yaml_multiple_documents",
     "yaml_alias_forbidden",
     "yaml_tag_forbidden",
@@ -161,6 +167,16 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   definition_key_forbidden: "An object member name is forbidden.",
   diagnostics_truncated: "Further diagnostics were omitted.",
   yaml_syntax_invalid: "The definition is not valid YAML 1.2.",
+  yaml_tab_indent:
+    "This line starts with a tab. YAML only allows spaces for indenting.",
+  yaml_indent_mismatch:
+    "This line is indented differently from the lines around it.",
+  yaml_colon_in_value:
+    "A colon inside this value starts a new field, so the value stops there.",
+  yaml_colon_space_missing: "This line needs a space after the colon.",
+  yaml_quote_unclosed: "A quote on this line never closes.",
+  yaml_bracket_unclosed:
+    "This value starts with a bracket that never closes, so YAML reads it as a list or a group of fields.",
   yaml_multiple_documents: "The YAML text must hold exactly one document.",
   yaml_alias_forbidden: "A YAML anchor or alias is not allowed.",
   yaml_tag_forbidden: "A YAML tag or directive is not allowed.",
@@ -306,6 +322,23 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A merge must come after an independent review in a workflow that repairs.",
 });
 
+export const WORKFLOW_COMPILER_FIXES: Readonly<
+  Partial<Record<WorkflowCompilerDiagnosticCode, string>>
+> = Object.freeze({
+  yaml_syntax_invalid:
+    "Look for a missing colon, quote or bracket just before it.",
+  yaml_tab_indent: "Replace the tabs with spaces.",
+  yaml_indent_mismatch:
+    "Line it up with the other fields at its level. Each level is two spaces.",
+  yaml_colon_in_value: "Put the whole value in quotes.",
+  yaml_colon_space_missing: "Add a space after the colon.",
+  yaml_quote_unclosed: "Add the closing quote at the end of the value.",
+  yaml_bracket_unclosed: "If the value is text, put all of it in quotes.",
+  definition_duplicate_key: "Keep one and delete the other.",
+  yaml_alias_forbidden: "Write the value out in full.",
+  yaml_tag_forbidden: "Write the value out in full.",
+});
+
 export const WorkflowCompilerDiagnosticSchema = z.object({
   path: z.string().max(2048).describe(
     "RFC 6901 JSON Pointer to the offending location, built only from safe segments and truncated to the nearest safe ancestor.",
@@ -316,6 +349,15 @@ export const WorkflowCompilerDiagnosticSchema = z.object({
   message: z.string().max(200).describe(
     "Fixed prose for the code; never contains a submitted key, value, identifier or expression.",
   ),
+  line: z.number().int().min(1).optional().describe(
+    "One-based line in the submitted text where a text-level fault was found; absent for faults located only by path.",
+  ),
+  column: z.number().int().min(1).optional().describe(
+    "One-based column on that line where the fault starts; present only with line.",
+  ),
+  fix: z.string().max(200).optional().describe(
+    "Fixed prose naming the likely fix for the code; never contains submitted text.",
+  ),
 }).strict().describe(
   "One workflow compiler finding, located by JSON Pointer and explained by fixed prose that never echoes submitted values.",
 );
@@ -324,7 +366,12 @@ export type WorkflowCompilerDiagnostic = {
   readonly path: string;
   readonly code: WorkflowCompilerDiagnosticCode;
   readonly message: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly fix?: string;
 };
+
+export type TextPosition = Readonly<{ line: number; column: number }>;
 
 /** One pointer segment: an array index, or a candidate field name to vet. */
 export type PointerSegment = string | number;
@@ -359,17 +406,27 @@ export function pointerOf(segments: readonly PointerSegment[]): string {
 export function diagnosticOf(
   path: string,
   code: WorkflowCompilerDiagnosticCode,
+  position?: TextPosition,
 ): WorkflowCompilerDiagnostic {
+  const fix = WORKFLOW_COMPILER_FIXES[code];
   return Object.freeze({
     path,
     code,
     message: WORKFLOW_COMPILER_MESSAGES[code],
+    ...(position === undefined
+      ? {}
+      : { line: position.line, column: position.column }),
+    ...(fix === undefined ? {} : { fix }),
   });
 }
 
 export type DiagnosticCollector = {
   /** Adds a diagnostic unless it is a duplicate or the cap was reached. */
-  add(path: string, code: WorkflowCompilerDiagnosticCode): void;
+  add(
+    path: string,
+    code: WorkflowCompilerDiagnosticCode,
+    position?: TextPosition,
+  ): void;
   /** Number of diagnostics held, not counting the truncation marker. */
   readonly size: number;
   /** True once a diagnostic was dropped for exceeding the cap. */
@@ -386,7 +443,7 @@ export function createDiagnosticCollector(
   const seen = new Set<string>();
   let truncated = false;
   return {
-    add(path, code) {
+    add(path, code, position) {
       const key = `${code}\u0000${path}`;
       if (seen.has(key)) return;
       if (held.length >= limit) {
@@ -394,7 +451,7 @@ export function createDiagnosticCollector(
         return;
       }
       seen.add(key);
-      held.push(diagnosticOf(path, code));
+      held.push(diagnosticOf(path, code, position));
     },
     get size() {
       return held.length;

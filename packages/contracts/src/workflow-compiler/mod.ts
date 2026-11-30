@@ -33,6 +33,7 @@ export {
   rewriteWorkflowYaml,
 } from "./yaml.ts";
 export type { WorkflowYamlEncodeResult } from "./yaml.ts";
+export { classifyYamlFault, type YamlFault } from "./yaml-faults.ts";
 export {
   WORKFLOW_COMPARE_OPERATORS,
   WORKFLOW_REFERENCE_ROOTS,
