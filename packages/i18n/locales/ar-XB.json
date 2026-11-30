@@ -5488,7 +5488,6 @@
   "batches.start.repository.label": "⟪Repository⟫",
   "batches.start.repository.placeholder": "⟪Choose a repository⟫",
   "batches.start.repository.help": "⟪Only repositories that are taking issues are listed. One batch can run in a repository at a time.⟫",
-  "batches.start.repository.none": "⟪No repository is taking issues yet. Turn one on in Issue settings.⟫",
   "batches.start.limits.heading": "⟪Stop when any of these is reached⟫",
   "batches.start.limits.issues": "⟪Issues merged⟫",
   "batches.start.limits.issuesUnit": "⟪issues⟫",
