@@ -149,26 +149,48 @@ function segmentsOf(path: PathNode | null): PointerSegment[] {
 function inspect(
   document: Document.Parsed,
   collector: DiagnosticCollector,
+  lineCounter: LineCounter,
+  text: string,
 ): boolean {
   const start = collector.size;
   const stack: Frame[] = [{ node: document.contents, path: null }];
   const fail = (
     path: PathNode | null,
     code: Parameters<DiagnosticCollector["add"]>[1],
-  ) => collector.add(pointerOf(segmentsOf(path)), code);
+    at?: unknown,
+    marker?: "!" | "&",
+  ) => {
+    const start = (at as { range?: readonly number[] } | null | undefined)
+      ?.range?.[0];
+    const markerAt = start === undefined || marker === undefined
+      ? -1
+      : text.lastIndexOf(marker, start);
+    const offset = markerAt >= 0 &&
+        !text.slice(markerAt, start).includes("\n")
+      ? markerAt
+      : start;
+    collector.add(
+      pointerOf(segmentsOf(path)),
+      code,
+      offset === undefined ? undefined : {
+        line: lineCounter.linePos(offset).line,
+        column: lineCounter.linePos(offset).col,
+      },
+    );
+  };
   while (stack.length > 0) {
     const { node, path } = stack.pop()!;
     if (isAlias(node)) {
-      fail(path, "yaml_alias_forbidden");
+      fail(path, "yaml_alias_forbidden", node);
       continue;
     }
     const { anchor, tag } = node as { anchor?: unknown; tag?: unknown };
     if (anchor !== undefined && anchor !== null) {
-      fail(path, "yaml_alias_forbidden");
+      fail(path, "yaml_alias_forbidden", node, "&");
       continue;
     }
     if (tag !== undefined && tag !== null) {
-      fail(path, "yaml_tag_forbidden");
+      fail(path, "yaml_tag_forbidden", node, "!");
       continue;
     }
     if (isScalar(node)) {
@@ -194,14 +216,14 @@ function inspect(
       continue;
     }
     if (isMap(node)) {
-      const seen = new Set<string>();
+      const seen = new Map<string, unknown>();
       for (let index = node.items.length - 1; index >= 0; index -= 1) {
         const pair = node.items[index]!;
         const key = pair.key;
         // Only the plain `<<` is a merge key; a quoted one is an ordinary
         // string, and export quotes every `<<` so it stays one.
         if (isScalar(key) && key.value === "<<" && key.type === "PLAIN") {
-          fail(path, "yaml_merge_key_forbidden");
+          fail(path, "yaml_merge_key_forbidden", key);
           continue;
         }
         if (!isScalar(key) || typeof key.value !== "string") {
@@ -209,17 +231,22 @@ function inspect(
           continue;
         }
         if (key.anchor || key.tag) {
-          fail(path, key.tag ? "yaml_tag_forbidden" : "yaml_alias_forbidden");
+          fail(
+            path,
+            key.tag ? "yaml_tag_forbidden" : "yaml_alias_forbidden",
+            key,
+          );
           continue;
         }
         if (seen.has(key.value)) {
           fail(
             { parent: path, segment: key.value },
             "definition_duplicate_key",
+            seen.get(key.value),
           );
           continue;
         }
-        seen.add(key.value);
+        seen.set(key.value, key);
         stack.push({
           node: pair.value,
           path: { parent: path, segment: key.value },
@@ -321,7 +348,7 @@ function decodeParsed(
       column: fault.column,
     });
   }
-  if (!inspect(document, collector)) {
+  if (!inspect(document, collector, lineCounter, text)) {
     return { ok: false, diagnostics: collector.list() };
   }
   if (document.warnings.length > 0) {

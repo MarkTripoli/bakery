@@ -50,6 +50,25 @@ Deno.test("an unclosed quote names its line and the fix", () => {
   assertEquals(problem.fix, "Add the closing quote at the end of the value.");
 });
 
+Deno.test("a repeated key names the second time it appears", () => {
+  assertEquals(firstProblem("name: build\nsteps: []\nname: again\n"), {
+    code: "definition_duplicate_key",
+    line: 3,
+    column: 1,
+    fix: "Keep one and delete the other.",
+  });
+});
+
+Deno.test("anchors, aliases and tags name where they are", () => {
+  assertEquals(firstProblem("a: &x 1\nb: *x\n").line, 1);
+  assertEquals(firstProblem("a: 1\nb: !custom x\n"), {
+    code: "yaml_tag_forbidden",
+    line: 2,
+    column: 4,
+    fix: "Write the value out in full.",
+  });
+});
+
 Deno.test("a message never echoes the submitted text", () => {
   const decoded = decodeWorkflowYaml("secretword: Run it: secretvalue\n");
   if (decoded.ok) throw new Error("expected the YAML to be refused");
