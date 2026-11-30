@@ -1945,6 +1945,22 @@ test.describe("change the default branch from More", () => {
     expect(fixture.seen.updates).toEqual([]);
   });
 
+  test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
+    const { fixture, dialog } = await openEdit(page);
+    const long = "b".repeat(300);
+    const branch = dialog.getByLabel(/^Default branch/);
+    await branch.fill(long);
+    await expect(branch).toHaveValue(long);
+    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await expect(
+      dialog.getByText("A branch name can have at most 255 characters."),
+    ).toBeVisible();
+    await expect(branch).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Save changes" }))
+      .toBeEnabled();
+    expect(fixture.seen.updates).toEqual([]);
+  });
+
   test("a retry after a lost answer keeps its key; a refusal starts a new intent", async ({ page }) => {
     const lost = await openEdit(page, { use: "down" });
     await lost.dialog.getByLabel(/^Default branch/).fill("develop");
