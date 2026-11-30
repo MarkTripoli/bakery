@@ -7792,7 +7792,6 @@
   "integrations.slack.can.channels": "⟪See channel names⟫",
   "integrations.slack.can.post": "⟪Post progress in channels⟫",
   "integrations.slack.can.mentions": "⟪Notice when someone mentions @Bakery⟫",
-  "integrations.slack.can.replies": "⟪Read replies in public channels⟫",
   "integrations.slack.can.commands": "⟪Take slash commands⟫",
   "integrations.slack.can.messages": "⟪Send and read direct messages with people⟫",
   "integrations.slack.can.notAvailable": "⟪Not available⟫",
@@ -8181,5 +8180,6 @@
   "tasks.run.given.forStepPass": "⟪{label}: {step}, {time}⟫",
   "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫",
-  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫"
+  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
+  "integrations.slack.can.replies": "⟪Read thread replies in public channels, private channels it's added to and group messages⟫"
 }
