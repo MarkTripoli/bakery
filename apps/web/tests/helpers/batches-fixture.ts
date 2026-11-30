@@ -192,6 +192,7 @@ export type Options = {
   /** More repositories taking issues than one page of issue sources holds (100). */
   extraRepositories?: number;
   noSources?: boolean;
+  accessDelayMs?: number;
   role?: "admin" | "developer";
   /**
    * What the startable read answers (`GET /v1/batches/startable`): the issue
@@ -269,15 +270,21 @@ export async function batchesFixture(page: Page, options: Options = {}) {
 
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
-    (route) =>
-      route.fulfill(json({
+    async (route) => {
+      if (options.accessDelayMs !== undefined) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, options.accessDelayMs)
+        );
+      }
+      return route.fulfill(json({
         organizationId: MOCK_ORGANIZATION_ID,
         role: options.role ?? "developer",
         capabilities: [
           ...(options.canRead === false ? [] : ["batch:read"]),
           ...(options.canControl === false ? [] : ["batch:control"]),
         ],
-      })),
+      }));
+    },
   );
   const member = (principalId: string, displayName: string, n: number) => ({
     id: uuid(8700 + n),

@@ -2841,6 +2841,8 @@ const notificationsRoute = createRoute({
       <NotificationsPage
         item={item ?? null}
         missing={missing === true}
+        onMissingShown={() =>
+          void navigate({ to: NOTIFICATIONS_PATH, search: {}, replace: true })}
         view={view ?? "all"}
         onOpenRow={(row) =>
           void navigate({

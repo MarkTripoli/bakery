@@ -103,6 +103,7 @@ export function useBatchLookups() {
     canControl: capabilities.includes("batch:control"),
     canRead: capabilities.includes("batch:read"),
     accessReady: access.isSuccess,
+    accessSettled: !access.isPending,
     isAdmin: access.data?.role === "admin",
     time,
     money,

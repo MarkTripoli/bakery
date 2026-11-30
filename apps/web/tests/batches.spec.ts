@@ -433,6 +433,30 @@ for (
         .toHaveCount(0);
     });
 
+    test("an administrator never reads the member wording while access is loading", async ({ page }) => {
+      await batchesFixture(page, {
+        noSources: true,
+        role: "admin",
+        accessDelayMs: 2500,
+      });
+      await page.goto("/issues/batches/new");
+      await expect(
+        page.getByText("No repository is taking issues", { exact: true }),
+      ).toBeVisible();
+      const memberWording = page.getByText(
+        "Ask an administrator to turn issues on for a repository.",
+      );
+      expect(await memberWording.count()).toBe(0);
+      await expect(
+        page.getByText(
+          "A batch works through issues from one repository. Turn issues on for a repository first.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("link", { name: "Open Issue settings" }))
+        .toBeVisible();
+      expect(await memberWording.count()).toBe(0);
+    });
+
     test("starting a batch sends the limits and the choice and opens the new batch's page", async ({ page }) => {
       const { seen } = await batchesFixture(page);
       await page.goto("/issues/batches/new");

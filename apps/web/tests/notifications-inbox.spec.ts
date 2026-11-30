@@ -198,10 +198,17 @@ for (
         ),
       ).toBeVisible();
       await expect(rowsOf(page).first()).toBeVisible();
-      expect(new URL(page.url()).searchParams.has("open")).toBe(false);
+      await expect.poll(() => new URL(page.url()).search).toBe("");
       await expect(page.getByRole("button", { name: "Try again" }))
         .toHaveCount(0);
       await still(page, "notifications-unknown");
+      await page.reload();
+      await expect(rowsOf(page).first()).toBeVisible();
+      await expect(
+        page.getByText(
+          "That notification wasn't found. It may have been removed.",
+        ),
+      ).toHaveCount(0);
     });
 
     test("Back from an opened row returns to the rows already read, where they were", async ({ page }) => {

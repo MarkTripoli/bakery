@@ -453,11 +453,13 @@ export function BatchStartPage() {
           />
           <UI.EmptyState
             title={translate("batches.start.empty.title" as never)}
-            description={translate(
-              (lookups.isAdmin
-                ? "batches.start.empty.description"
-                : "batches.start.empty.descriptionMember") as never,
-            )}
+            description={lookups.accessSettled
+              ? translate(
+                (lookups.isAdmin
+                  ? "batches.start.empty.description"
+                  : "batches.start.empty.descriptionMember") as never,
+              )
+              : undefined}
             action={lookups.isAdmin
               ? (
                 <UI.Link
