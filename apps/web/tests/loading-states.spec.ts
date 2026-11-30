@@ -95,12 +95,17 @@ test.describe("loading states", () => {
     await slowOrganizations(page, 1500);
     await page.goto("/settings/profile");
     await expect(skeleton(page)).toBeVisible();
-    const title = page.getByRole("heading", { name: "Profile", level: 1 });
-    await expect(title).toBeVisible();
-    const before = (await title.boundingBox())!.y;
+    const waiting = skeleton(page).getByRole("heading", {
+      name: "Profile",
+      level: 1,
+    });
+    await expect(waiting).toBeVisible();
+    const before = (await waiting.boundingBox())!.y;
     await expect(page.getByLabel("Display name")).toBeVisible();
     await expect(skeleton(page)).toHaveCount(0);
-    const after = (await title.boundingBox())!.y;
+    const after =
+      (await page.getByRole("heading", { name: "Profile", level: 1 })
+        .boundingBox())!.y;
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
   });
 
