@@ -5,6 +5,7 @@ import {
   parseIdempotencyKey,
   parseStrongIfMatch,
   StandardError,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import {
   readScopedCommandReplay,
@@ -584,9 +585,11 @@ export function requestMetadataLocal(
   context: Context<{ Variables: AuthVariables }>,
 ) {
   return {
-    requestId: context.req.header("X-Bakery-Request-Id") ??
+    requestId:
+      suppliedCorrelationId(context.req.header("X-Bakery-Request-Id")) ??
+        crypto.randomUUID(),
+    traceId: suppliedCorrelationId(context.req.header("X-Bakery-Trace-Id")) ??
       crypto.randomUUID(),
-    traceId: context.req.header("X-Bakery-Trace-Id") ?? crypto.randomUUID(),
   };
 }
 

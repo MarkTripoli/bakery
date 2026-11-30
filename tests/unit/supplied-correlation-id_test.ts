@@ -11,6 +11,7 @@ import {
   ActionRegistry,
   HttpMethod,
 } from "../../packages/contracts/src/action-registry.ts";
+import { requestMetadataLocal } from "../../apps/server/src/modules/execution/provider-bindings.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const KEPT = "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d";
@@ -59,6 +60,21 @@ async function requestIdFor(header: string): Promise<string> {
   );
   return (await response.json()).requestId;
 }
+
+Deno.test("provider-binding routes replace request and trace id headers that are not ids", () => {
+  const context = {
+    req: {
+      header: (name: string) =>
+        ({
+          "X-Bakery-Request-Id": "ProbeBakeryReq1130",
+          "X-Bakery-Trace-Id": "ProbeBakeryTrace1130",
+        })[name],
+    },
+  } as unknown as Parameters<typeof requestMetadataLocal>[0];
+  const metadata = requestMetadataLocal(context);
+  assertMatch(metadata.requestId, UUID);
+  assertMatch(metadata.traceId, UUID);
+});
 
 Deno.test("the API router replaces a request id header that is not an id", async () => {
   for (const header of ["ProbePublicPollReq1130", "a".repeat(4096)]) {
