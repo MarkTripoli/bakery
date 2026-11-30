@@ -1258,6 +1258,31 @@ export function createMachineReadinessWorkflows(
     });
   }
 
+  async function lockRepairTargetBeforeEnrollment(
+    organizationId: string,
+    enrollmentId: string,
+  ): Promise<void> {
+    const targets = await transaction.query<
+      { target_worker_host_id: string | null }
+    >(
+      `select target_worker_host_id from bakery.worker_enrollments
+       where organization_id = $1 and id = $2`,
+      [organizationId, enrollmentId],
+    );
+    const workerHostId = targets.rows[0]?.target_worker_host_id ?? null;
+    if (workerHostId === null) return;
+    await transaction.query(
+      `select pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
+      [`worker-repair:${organizationId}:${workerHostId}`],
+    );
+    await transaction.query(
+      `select id from bakery.worker_hosts
+       where organization_id = $1 and id = $2
+       for update`,
+      [organizationId, workerHostId],
+    );
+  }
+
   async function assertRepairTargetStillOpen(options: {
     organizationId: string;
     principalId: string;
@@ -1584,6 +1609,7 @@ export function createMachineReadinessWorkflows(
         `select pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
         [`worker-enrollment-cancel:${enrollmentId}`],
       );
+      await lockRepairTargetBeforeEnrollment(organizationId, enrollmentId);
       const predecessor = await loadEnrollmentForUpdate(
         organizationId,
         enrollmentId,
