@@ -546,16 +546,9 @@ Deno.test("a link completing after the member was removed from the organization 
       code: "identity-code",
       state: started.state,
     });
-    if (response.status === 303) {
-      const result = linkResult(response);
-      assert(result !== "linked" && result !== "relinked", String(result));
-    } else {
-      assert(
-        response.status >= 400 && response.status < 500,
-        String(response.status),
-      );
-      await response.body?.cancel();
-    }
+    assertEquals(response.status, 303);
+    assertEquals(linkResult(response), "expired");
+    assertEquals(await attemptRow(o.fixture, started.state), undefined);
     assertEquals(await linkRows(o.fixture), []);
     assertEquals(await completeLink(o, o.fixture.adminCookie), "linked");
     assertEquals(
