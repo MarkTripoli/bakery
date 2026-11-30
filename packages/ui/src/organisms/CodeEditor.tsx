@@ -26,6 +26,7 @@ export type CodeEditorProps = DocumentEditorProps & {
   language: CodeLanguage;
   lineNumbers?: boolean;
   problems?: readonly CodeProblemMark[];
+  onProblemFix?: (id: string) => void;
 };
 
 const INDENT = "  ";
@@ -50,6 +51,7 @@ export function CodeEditor(
     language,
     lineNumbers = true,
     markedLines,
+    onProblemFix,
     onViewChange,
     placeholder,
     problems = [],
@@ -60,6 +62,10 @@ export function CodeEditor(
   const syntax = useRef(new Compartment());
   const problemMarks = useRef(new Compartment());
   const problemKey = JSON.stringify(problems);
+  const fixRef = useRef(onProblemFix);
+  useEffect(() => {
+    fixRef.current = onProblemFix;
+  }, [onProblemFix]);
   const { host, view } = useEditorView({
     ariaLabel,
     extensions: [
@@ -99,7 +105,10 @@ export function CodeEditor(
   useEffect(() => {
     view.current?.dispatch({
       effects: problemMarks.current.reconfigure(
-        codeProblemMarks(JSON.parse(problemKey) as readonly CodeProblemMark[]),
+        codeProblemMarks(
+          JSON.parse(problemKey) as readonly CodeProblemMark[],
+          (id) => fixRef.current?.(id),
+        ),
       ),
     });
   }, [problemKey, view]);

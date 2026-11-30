@@ -636,6 +636,32 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     </UI.Stack>
   );
 
+  const saidText = (said: Said) =>
+    typeof said === "string" ? said : translate(said.key, said.values);
+  const problemRow = (problem: DraftProblem, index: number) => {
+    const words = problemWords(problem);
+    const missing = stale ||
+        draft.files.some((file) => file.path === problem.missingPath)
+      ? undefined
+      : problem.missingPath;
+    return {
+      id: String(index),
+      where: saidText(words.where),
+      sentence: saidText(words.sentence),
+      onSelect: problem.code === "license" || problem.file !== null
+        ? () => openProblem(problem)
+        : undefined,
+      fix: missing === undefined || missing === null ? undefined : {
+        label: translate("library.skills.editor.problems.add"),
+        accessibleName: translate("library.skills.editor.problems.addNamed", {
+          file: missing,
+        }),
+        disabled: working,
+        onPress: () => addMissing(missing),
+      },
+    };
+  };
+  const problemRows = problems.map(problemRow);
   const selected = state.selected;
   const language = selected === null
     ? "text"
@@ -647,15 +673,20 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         language={language}
         problems={stale
           ? []
-          : problems.flatMap((problem) =>
+          : problems.flatMap((problem, index) =>
             problem.file === selected.path && problem.line !== null
               ? [{
+                id: problemRows[index].id,
+                where: problemRows[index].where,
+                sentence: problemRows[index].sentence,
+                fixLabel: problemRows[index].fix?.label,
                 line: problem.line,
                 column: problem.column,
                 tone: "danger" as const,
               }]
               : []
           )}
+        onProblemFix={(id) => problemRows[Number(id)]?.fix?.onPress()}
         aria-label={translate("library.skills.editor.file.label", {
           file: selected.path,
         })}
@@ -793,31 +824,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       </UI.Stack>
     );
 
-  const saidText = (said: Said) =>
-    typeof said === "string" ? said : translate(said.key, said.values);
-  const problemRow = (problem: DraftProblem, index: number) => {
-    const words = problemWords(problem);
-    const missing = stale ||
-        draft.files.some((file) => file.path === problem.missingPath)
-      ? undefined
-      : problem.missingPath;
-    return {
-      id: String(index),
-      where: saidText(words.where),
-      sentence: saidText(words.sentence),
-      onSelect: problem.code === "license" || problem.file !== null
-        ? () => openProblem(problem)
-        : undefined,
-      fix: missing === undefined || missing === null ? undefined : {
-        label: translate("library.skills.editor.problems.add"),
-        accessibleName: translate("library.skills.editor.problems.addNamed", {
-          file: missing,
-        }),
-        disabled: working,
-        onPress: () => addMissing(missing),
-      },
-    };
-  };
   const problemsPanel = !showProblems || state.checked === null
     ? null
     : (
@@ -836,7 +842,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 id: "errors",
                 title: translate("library.skills.editor.problems.group"),
                 tone: "danger",
-                rows: problems.map(problemRow),
+                rows: problemRows,
               }]}
               status={translate("library.skills.editor.problems.title", {
                 count: problems.length,

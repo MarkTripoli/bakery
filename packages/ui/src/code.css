@@ -63,6 +63,56 @@
 .ui-code-editor__glyph[data-tone="warning"] {
   background: var(--color-status-warning);
 }
+.ui-code-editor__tip {
+  display: inline-grid;
+}
+.ui-code-editor__tip-trigger {
+  appearance: none;
+  background: transparent;
+  border: var(--border-none);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  display: inline-grid;
+  padding: var(--space-0);
+}
+.ui-code-editor__tip-trigger:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+.ui-code-editor__tip .ui-tooltip__content {
+  display: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  inset-block-end: auto;
+  position: fixed;
+  transform: none;
+}
+.ui-code-editor__tip:hover .ui-tooltip__content,
+.ui-code-editor__tip:focus-within .ui-tooltip__content,
+.ui-code-editor__tip[data-open="true"] .ui-tooltip__content {
+  display: flex;
+}
+.ui-code-editor__tip[data-dismissed="true"] .ui-tooltip__content {
+  display: none;
+}
+.ui-code-editor__tip-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.ui-code-editor__tip-where {
+  color: var(--color-fg-muted);
+}
+.ui-code-editor__tip-fix {
+  align-self: start;
+  background: transparent;
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-control);
+  color: var(--color-fg);
+  cursor: pointer;
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+}
 .ui-code-editor__problem[data-tone="danger"] {
   text-decoration: underline wavy var(--color-destructive);
   text-underline-offset: var(--space-1);

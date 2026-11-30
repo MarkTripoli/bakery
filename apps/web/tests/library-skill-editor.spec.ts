@@ -306,6 +306,40 @@ for (
       );
     });
 
+    test("a mark's tip says what is wrong beside the line and goes on Escape", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text:
+            "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
+          mediaType: "text/markdown",
+        }],
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "invalid_yaml",
+          message: 'Column 18: The colon after "Use when" starts a new field.',
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByTestId("skill-editor-problems").getByRole("button", {
+        name: /SKILL.md · line 3, column 18/,
+      }).click();
+      const editor = page.getByTestId("skill-editor-text");
+      const trigger = editor.locator(".ui-code-editor__tip-trigger");
+      const tip = editor.getByRole("tooltip");
+      await expect(tip).toBeHidden();
+      await trigger.hover();
+      await expect(tip).toContainText("line 3, column 18");
+      await expect(tip).toContainText("The colon after");
+      await still(page, "skill-editor-mark-tip");
+      await trigger.click();
+      await expect(tip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tip).toBeHidden();
+    });
+
     test("a file that is not Markdown has numbered lines and no preview", async ({ page }) => {
       await skillEditorFixture(page, {
         files: [{

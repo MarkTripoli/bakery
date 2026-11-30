@@ -1,20 +1,42 @@
 import type { Extension } from "@codemirror/state";
-import { Decoration, EditorView, gutter, GutterMarker } from "@codemirror/view";
+import {
+  Decoration,
+  EditorView,
+  gutter,
+  GutterMarker,
+  ViewPlugin,
+} from "@codemirror/view";
 
 export type CodeProblemMark = {
+  readonly id?: string;
+  readonly where?: string;
+  readonly sentence?: string;
+  readonly fixLabel?: string;
   readonly line: number;
   readonly column?: number | null;
   readonly endColumn?: number | null;
   readonly tone: "danger" | "warning";
 };
 
+let tipCount = 0;
+
+type TipProblem = Pick<
+  CodeProblemMark,
+  "id" | "where" | "sentence" | "fixLabel"
+>;
+
 class ProblemGlyph extends GutterMarker {
-  constructor(private readonly tone: CodeProblemMark["tone"]) {
+  constructor(
+    private readonly tone: CodeProblemMark["tone"],
+    private readonly tips: readonly TipProblem[],
+    private readonly onFix: (id: string) => void,
+  ) {
     super();
   }
 
   override eq(other: GutterMarker): boolean {
-    return other instanceof ProblemGlyph && other.tone === this.tone;
+    return other instanceof ProblemGlyph && other.tone === this.tone &&
+      JSON.stringify(other.tips) === JSON.stringify(this.tips);
   }
 
   override toDOM(): Node {
@@ -23,12 +45,91 @@ class ProblemGlyph extends GutterMarker {
     glyph.dataset.tone = this.tone;
     glyph.setAttribute("aria-hidden", "true");
     glyph.textContent = this.tone === "danger" ? "✕" : "▲";
-    return glyph;
+    const told = this.tips.filter((tip) => tip.sentence);
+    if (told.length === 0) return glyph;
+    const wrapper = document.createElement("span");
+    wrapper.className = "ui-tooltip ui-code-editor__tip";
+    wrapper.dataset.state = "closed";
+    wrapper.dataset.uiComponent = "tooltip";
+    wrapper.dataset.variant = "description";
+    const content = document.createElement("span");
+    content.className = "ui-tooltip__content";
+    content.id = `ui-code-tip-${++tipCount}`;
+    content.setAttribute("role", "tooltip");
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "ui-code-editor__tip-trigger";
+    trigger.setAttribute(
+      "aria-label",
+      told.map((tip) => tip.sentence).join(" "),
+    );
+    trigger.append(glyph);
+    for (const tip of told) {
+      const block = document.createElement("span");
+      block.className = "ui-code-editor__tip-problem";
+      const where = document.createElement("span");
+      where.className = "ui-code-editor__tip-where";
+      where.textContent = tip.where ?? "";
+      const sentence = document.createElement("span");
+      sentence.textContent = tip.sentence ?? "";
+      block.append(where, sentence);
+      if (tip.fixLabel && tip.id !== undefined) {
+        const id = tip.id;
+        const fix = document.createElement("button");
+        fix.type = "button";
+        fix.className = "ui-code-editor__tip-fix";
+        fix.textContent = tip.fixLabel;
+        fix.addEventListener("click", () => this.onFix(id));
+        block.append(fix);
+      }
+      content.append(block);
+    }
+    const place = () => {
+      const box = trigger.getBoundingClientRect();
+      content.style.insetBlockStart = `${box.bottom}px`;
+      content.style.insetInlineStart = `${box.left}px`;
+      content.style.maxInlineSize = `${
+        Math.min(globalThis.innerWidth - box.left - 16, 320)
+      }px`;
+      delete wrapper.dataset.dismissed;
+    };
+    wrapper.addEventListener("pointerenter", place);
+    trigger.addEventListener("focus", place);
+    trigger.addEventListener("click", () => {
+      place();
+      wrapper.dataset.open = wrapper.dataset.open === "true" ? "false" : "true";
+    });
+    wrapper.addEventListener("focusout", (event) => {
+      if (!wrapper.contains(event.relatedTarget as Node | null)) {
+        wrapper.dataset.open = "false";
+      }
+    });
+    wrapper.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      wrapper.dataset.dismissed = "true";
+      wrapper.dataset.open = "false";
+    });
+    wrapper.append(trigger, content);
+    return wrapper;
   }
 }
 
+const exposeProblemGutter = ViewPlugin.define((view) => {
+  const expose = () => {
+    view.dom.querySelector(".cm-gutters")?.removeAttribute("aria-hidden");
+    view.dom.querySelector(".cm-lineNumbers")?.setAttribute(
+      "aria-hidden",
+      "true",
+    );
+  };
+  expose();
+  return { update: expose };
+});
+
 export function codeProblemMarks(
   problems: readonly CodeProblemMark[],
+  onFix: (id: string) => void = () => {},
 ): Extension {
   if (problems.length === 0) return [];
   const toneOf = (line: number): CodeProblemMark["tone"] | null => {
@@ -39,12 +140,18 @@ export function codeProblemMarks(
       : "warning";
   };
   return [
+    exposeProblemGutter,
     gutter({
       class: "ui-code-editor__problem-gutter",
-      initialSpacer: () => new ProblemGlyph("danger"),
+      initialSpacer: () => new ProblemGlyph("danger", [], onFix),
       lineMarker: (view, block) => {
-        const tone = toneOf(view.state.doc.lineAt(block.from).number);
-        return tone === null ? null : new ProblemGlyph(tone);
+        const line = view.state.doc.lineAt(block.from).number;
+        const tone = toneOf(line);
+        return tone === null ? null : new ProblemGlyph(
+          tone,
+          problems.filter((problem) => problem.line === line),
+          onFix,
+        );
       },
     }),
     EditorView.decorations.compute(["doc"], (state) =>
