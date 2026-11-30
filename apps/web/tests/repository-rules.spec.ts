@@ -1109,6 +1109,20 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await still(page, "help-beside-icon");
   });
 
+  test("on a wide screen pressing an open help panel closes it", async ({ page }) => {
+    test.skip(isPhone(page), "the phone panel has a close button instead");
+    await rulesFixture(page);
+    await page.goto(RULES_PATH);
+    const button = details(page).getByRole("button", {
+      name: "About the rules fingerprint",
+    });
+    await button.click();
+    const panel = page.locator(".ui-help-tip__panel:visible");
+    await expect(panel).toHaveCount(1);
+    await panel.click();
+    await expect(page.locator(".ui-help-tip__panel:visible")).toHaveCount(0);
+  });
+
   test("on a wide screen pressing a second help icon opens its own and closes the first", async ({ page }) => {
     test.skip(isPhone(page), "the phone panel is covered by its own test");
     await rulesFixture(page);

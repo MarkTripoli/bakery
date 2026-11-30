@@ -360,12 +360,6 @@
   transform: none;
 }
 
-/* HelpTip: the information button after a label. Its box is the pointer
-   target (28px fine, 44px coarse); the glyph stays 16px and muted until the
-   button is hovered or focused. From 744px the text is a tooltip anchored to
-   the start of the button, up to 320px wide; below that it is a panel pinned
-   to the bottom of the screen with the label as its first line and a close
-   button (design-ux). It is help, not a dialog: no backdrop. */
 .ui-help-tip {
   display: inline-flex;
   margin-inline-start: var(--space-1);
@@ -403,9 +397,6 @@
   display: none;
   font: var(--type-caption);
   inline-size: max-content;
-  /* Placed against the window by HelpTip, which sets its start edge and its
-     top or bottom edge from the button, so no scroll container clips it; the
-     margin is the gap to the button. */
   margin-block: var(--space-2);
   max-inline-size: min(var(--layout-inspector), calc(100dvi - var(--space-8)));
   padding: var(--space-2) var(--space-3);
