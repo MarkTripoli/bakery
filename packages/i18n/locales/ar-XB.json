@@ -8124,5 +8124,7 @@
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
   "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫",
   "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
-  "files.search.tooLong": "⟪Use 200 characters or fewer. This search has {count}.⟫"
+  "files.search.tooLong": "⟪Use 200 characters or fewer. This search has {count}.⟫",
+  "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
+  "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫"
 }
