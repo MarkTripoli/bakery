@@ -76,14 +76,6 @@ function shortId(id: string) {
   return id.slice(0, 8);
 }
 
-/**
- * `/settings/organization/access`. Who can do what in this organization:
- * members and their roles by scope, invitations, service accounts and their
- * tokens, and the caller's connected clients. Everything is a live read of the
- * server's answer and every change is a session-only mutation the server
- * audits; this page never decides who is allowed, it shows the server's
- * answer. A person without the Admin role gets a notice and no data.
- */
 const SELF_TOKEN_OWNER = "self";
 
 type TokenDraft = {
@@ -102,6 +94,14 @@ const CLOSED_TOKEN_DRAFT: TokenDraft = {
   days: 30,
 };
 
+/**
+ * `/settings/organization/access`. Who can do what in this organization:
+ * members and their roles by scope, invitations, service accounts and their
+ * tokens, and the caller's connected clients. Everything is a live read of the
+ * server's answer and every change is a session-only mutation the server
+ * audits; this page never decides who is allowed, it shows the server's
+ * answer. A person without the Admin role gets a notice and no data.
+ */
 export function OrganizationAccessPage({
   page = "members",
   tab = "members",
@@ -862,9 +862,12 @@ export function OrganizationAccessPage({
         id: token.id,
         testId: `org-access-personal-token-${token.id}`,
         identity: `${token.name} · ${ending}`,
-        cells: [owner, when.format(new Date(token.expiresAt))],
+        cells: [
+          ...(isAdmin ? [owner] : []),
+          when.format(new Date(token.expiresAt)),
+        ],
         phoneCells: [
-          owner,
+          ...(isAdmin ? [owner] : []),
           translate("settings.orgAccess.token.expiresOn", {
             date: when.format(new Date(token.expiresAt)),
           }),
@@ -1403,7 +1406,7 @@ export function OrganizationAccessPage({
           title: translate(personalTitleKey),
           columnHeaders: [
             translate("settings.orgAccess.column.token"),
-            translate("settings.orgAccess.column.owner"),
+            ...(isAdmin ? [translate("settings.orgAccess.column.owner")] : []),
             translate("settings.orgAccess.column.expires"),
             "",
           ],

@@ -926,7 +926,14 @@ for (
         page.getByRole("heading", { name: "Your personal tokens" }),
       ).toBeVisible();
       await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
-        .toContainText("You");
+        .toContainText("laptop");
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .not.toContainText("You");
+      await expect(
+        page.getByTestId("org-access-personal-tokens-columns").locator(
+          ":scope > div",
+        ),
+      ).toHaveText(["Token", "Expires", "", ""]);
       await expect(
         page.getByTestId("org-access-accounts-columns").locator(":scope > div"),
       ).toHaveText(["Account", "Role", "Token", ""]);
