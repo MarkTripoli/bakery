@@ -90,6 +90,34 @@ Deno.test("a directive or a second document names its line", () => {
   ]);
 });
 
+Deno.test("a second document says how to keep one", () => {
+  assertEquals(
+    firstProblem("a: 1\n---\nb: 2\n").fix,
+    "Keep one document: delete the --- line and everything after it.",
+  );
+});
+
+Deno.test("a leading byte order mark does not move the mark or change the kind", () => {
+  for (
+    const [text, code, line, column] of [
+      ["a: &x 1\n", "yaml_alias_forbidden", 1, 4],
+      ["a: !custom x\n", "yaml_tag_forbidden", 1, 4],
+      ["%YAML 1.2\n---\na: 1\n", "yaml_tag_forbidden", 1, 1],
+      ["d: Run it: then stop\n", "yaml_colon_in_value", 1, 10],
+      ["t: [one, two\n", "yaml_bracket_unclosed", 1, 4],
+    ] as const
+  ) {
+    for (const prefix of ["", "\uFEFF"]) {
+      const problem = firstProblem(prefix + text);
+      assertEquals([problem.code, problem.line, problem.column], [
+        code,
+        line,
+        column,
+      ], JSON.stringify(prefix + text));
+    }
+  }
+});
+
 Deno.test("a message never echoes the submitted text", () => {
   const decoded = decodeWorkflowYaml("secretword: Run it: secretvalue\n");
   if (decoded.ok) throw new Error("expected the YAML to be refused");

@@ -337,6 +337,8 @@ export const WORKFLOW_COMPILER_FIXES: Readonly<
   definition_duplicate_key: "Keep one and delete the other.",
   yaml_alias_forbidden: "Write the value out in full.",
   yaml_tag_forbidden: "Write the value out in full.",
+  yaml_multiple_documents:
+    "Keep one document: delete the --- line and everything after it.",
 });
 
 export const WorkflowCompilerDiagnosticSchema = z.object({

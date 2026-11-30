@@ -87,6 +87,10 @@ const BYTE_ORDER_MARK = 0xfeff;
  * Whether the text holds a code unit the exporter writes as an escape: a
  * non-printable one (see `isNonPrintable`), and a BOM when asked.
  */
+function withoutLeadingMark(text: string): string {
+  return text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
+}
+
 function hasSpecial(text: string, withBom: boolean): boolean {
   for (let index = 0; index < text.length; index += 1) {
     if (
@@ -286,7 +290,7 @@ export function decodeWorkflowYaml(
     }
   }
   try {
-    return decodeParsed(text, options, collector);
+    return decodeParsed(withoutLeadingMark(text), options, collector);
   } catch (error) {
     // The parser and `toJS` compose nested collections recursively: a text
     // of the permitted size can nest deeper than the stack allows.
