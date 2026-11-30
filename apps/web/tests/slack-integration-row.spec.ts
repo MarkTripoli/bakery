@@ -759,6 +759,8 @@ test("one missing permission is called this and it, not these and them", async (
       "chat:write",
       "app_mentions:read",
       "channels:history",
+      "groups:history",
+      "mpim:history",
       "im:history",
       "im:read",
       "im:write",
