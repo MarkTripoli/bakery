@@ -3229,7 +3229,7 @@ test("Work returns to the same scroll position after Back from a task", async ({
   await expect(page.getByRole("link", { name: "Row 0" })).toBeVisible();
   await page.evaluate(() => globalThis.scrollTo(0, 400));
   await expect.poll(() => page.evaluate(() => globalThis.scrollY)).toBe(400);
-  await page.getByRole("link", { name: "Row 14", exact: true }).click();
+  await page.getByRole("link", { name: /^Row 14\b/ }).click();
   await expect(page).toHaveURL(
     /\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
   );
