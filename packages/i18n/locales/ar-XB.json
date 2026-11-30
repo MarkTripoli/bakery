@@ -8182,5 +8182,8 @@
   "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫",
   "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
-  "shell.states.loadingApp": "⟪Loading Bakery…⟫"
+  "shell.states.loadingApp": "⟪Loading Bakery…⟫",
+  "delivery.figures.loading": "⟪Loading the delivery figures…⟫",
+  "delivery.quality.loading": "⟪Loading size and quality…⟫",
+  "delivery.time.loading": "⟪Loading how long tasks took…⟫"
 }

@@ -154,6 +154,9 @@ export function DeliveryPage() {
   const forbidden = failed !== undefined &&
     isForbiddenFailure(failed.error as never);
   const loading = queries.some((query) => query.isPending);
+  const countsLoading = [merged, closed, open, tasks].some((query) =>
+    query.isPending
+  );
   const data = [merged.data, closed.data, open.data, tasks.data, lines.data];
 
   const mergedCount = countFigure(merged.data);
@@ -167,14 +170,16 @@ export function DeliveryPage() {
     ? "notFound"
     : periodProblem !== null
     ? "badPeriod"
-    : loading
-    ? "loading"
-    : failed !== undefined
+    : failed !== undefined && !loading
     ? "error"
+    : countsLoading
+    ? "loading"
     : merged.data !== undefined && merged.data.repositories.length === 0
     ? "noRepository"
     : nothingInPeriod
     ? "emptyPeriod"
+    : loading
+    ? "loading"
     : "ready";
 
   const write = (next: Record<string, string | undefined>) => {
@@ -287,6 +292,11 @@ export function DeliveryPage() {
         period={period}
         periodProblem={periodProblem}
         reconnectHref={INSTALLATION_INTEGRATIONS_PATH}
+        regions={{
+          counts: countsLoading ? "loading" : "ready",
+          quality: lines.isPending ? "loading" : "ready",
+          time: tasks.isPending ? "loading" : "ready",
+        }}
         records={{
           status: rowsStatus,
           rows,
