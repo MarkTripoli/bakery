@@ -39,9 +39,12 @@ export function StepGroup(
         : <span aria-hidden="true" className="ui-step-group__icon">{icon}
         </span>}
       <span className="ui-step-group__label">{label}</span>
-      {limit === undefined
-        ? null
-        : <span className="ui-step-group__limit">{limit}</span>}
+      {limit === undefined ? null : (
+        <>
+          {" "}
+          <span className="ui-step-group__limit">{limit}</span>
+        </>
+      )}
     </>
   );
   return (
