@@ -919,7 +919,6 @@ function requireOrganizationMayEdit(originKind: string): void {
   }
 }
 
-/** Locks the definition row; a system-managed definition rejects every authoring mutation. */
 export async function lockAuthoringDefinition(
   transaction: PgTransactionClient,
   organizationId: string,

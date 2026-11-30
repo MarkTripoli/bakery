@@ -31,7 +31,6 @@ export const WorkflowEditProposalStatus = Object.freeze(
     Proposed: "proposed",
     Applied: "applied",
     Rejected: "rejected",
-    Superseded: "superseded",
   } as const,
 );
 export type WorkflowEditProposalStatus =

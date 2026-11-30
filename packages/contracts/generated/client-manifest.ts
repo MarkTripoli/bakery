@@ -68634,10 +68634,9 @@ export const clientManifest = {
                 "enum": [
                   "proposed",
                   "applied",
-                  "rejected",
-                  "superseded"
+                  "rejected"
                 ],
-                "description": "proposed until decided; then applied or rejected. superseded is reserved for a proposal whose draft was published first."
+                "description": "proposed until decided; then applied or rejected."
               },
               "proposedBy": {
                 "type": "string",
@@ -69158,10 +69157,9 @@ export const clientManifest = {
           "enum": [
             "proposed",
             "applied",
-            "rejected",
-            "superseded"
+            "rejected"
           ],
-          "description": "proposed until decided; then applied or rejected. superseded is reserved for a proposal whose draft was published first."
+          "description": "proposed until decided; then applied or rejected."
         },
         "proposedBy": {
           "type": "string",
