@@ -39,6 +39,8 @@ import type { AgentPower } from "../auth/application/agent-power-grants.ts";
  * authorities on the same noun — so the map is explicit and a missing entry
  * means the operation is not offered at all.
  */
+export const MEMORY_SUGGEST_SCOPE: OperationScope = "memory.suggest";
+
 const OPERATION_SCOPES: Readonly<Record<string, OperationScope>> = Object
   .freeze({
     // Work items.
@@ -127,6 +129,7 @@ const OPERATION_SCOPES: Readonly<Record<string, OperationScope>> = Object
     // connection and switching one on whenever an agent is the caller.
     "mcpConnections.create": "connections.draft",
     "mcpConnections.update": "connections.draft",
+    "memories.create": MEMORY_SUGGEST_SCOPE,
   });
 
 /**

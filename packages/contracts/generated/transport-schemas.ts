@@ -2799,10 +2799,10 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 8000
           },
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted."
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike."
         }
       ],
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede."
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active."
     },
     "MemoryRevisionCreate": {
       "fields": [
@@ -26259,7 +26259,10 @@ const transportSchemas = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26272,11 +26275,17 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "currentRevision": "MemoryRevision|null"
+        "currentRevision": "MemoryRevision|null",
+        "approvedBy": "uuid|null",
+        "approvedByName": "string|null",
+        "approvedAt": "timestamp|null"
       },
       "nullableFields": [
         "currentRevisionId",
-        "currentRevision"
+        "currentRevision",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
       "fieldDescriptions": {
@@ -26290,7 +26299,10 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
+        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision.",
+        "approvedBy": "The person who approved a suggested entry and made it active, or null for an entry a person created directly.",
+        "approvedByName": "The approver's display name, or null when there is no approver or no name.",
+        "approvedAt": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
       }
     },
     "MemoryRevision": {
@@ -26312,7 +26324,11 @@ const transportSchemas = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26331,7 +26347,11 @@ const transportSchemas = {
         "reason": "string|null",
         "sourceName": "string|null",
         "sourceRevision": "integer|null",
-        "createdByName": "string|null"
+        "createdByName": "string|null",
+        "suggestedByRunStepId": "uuid|null",
+        "suggestedByStepKey": "string|null",
+        "suggestedByRunId": "uuid|null",
+        "suggestedByTaskId": "uuid|null"
       },
       "nullableFields": [
         "supersedesId",
@@ -26340,7 +26360,11 @@ const transportSchemas = {
         "sourceArtifactVersionId",
         "sourceName",
         "sourceRevision",
-        "createdByName"
+        "createdByName",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access.",
       "fieldDescriptions": {
@@ -26360,7 +26384,11 @@ const transportSchemas = {
         "reason": "Caller-supplied justification for a manually submitted revision, shown in revision history; null for revisions produced by workflow promotion. Never used for retrieval ranking.",
         "sourceName": "Name of the artifact whose version this revision cites, so a reader sees which document it came from without a second read. Null unless sourceState is available or deleted: a reader who cannot read artifact versions, or a version that cannot be found, is never given a name.",
         "sourceRevision": "Revision number of the cited artifact version, shown as the document's version. Null exactly when sourceName is null.",
-        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record."
+        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record.",
+        "suggestedByRunStepId": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted.",
+        "suggestedByStepKey": "The workflow step key of the step that suggested this wording, or null when a person wrote it.",
+        "suggestedByRunId": "The run the suggesting step belongs to, or null when a person wrote this wording.",
+        "suggestedByTaskId": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
       },
       "optionalFields": [
         "reason"
