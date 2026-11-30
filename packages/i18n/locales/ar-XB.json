@@ -7300,9 +7300,6 @@
   "library.skills.editor.path.full": "⟪A skill can have 256 files.⟫",
   "library.skills.editor.problems.none": "⟪No problems found. This draft can be published.⟫",
   "library.skills.editor.problems.stale": "⟪Checked before your last change.⟫",
-  "library.skills.editor.problems.whole": "⟪The whole skill: {message}⟫",
-  "library.skills.editor.problems.file": "⟪{file}: {message}⟫",
-  "library.skills.editor.problems.line": "⟪{file} · line {line}: {message}⟫",
   "library.skills.editor.conflict.text": "⟪This draft was changed somewhere else, so your last change to {file} was not saved.⟫",
   "library.skills.editor.conflict.load": "⟪Load the latest⟫",
   "library.skills.editor.publish.title": "⟪Publish version {number}?⟫",
@@ -7972,10 +7969,8 @@
   "library.skills.editor.publish.private": "⟪Version {number} becomes the one in use.⟫",
   "library.skills.editor.publish.first": "⟪It becomes the version in use. Nothing uses this skill yet.⟫",
   "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
-  "library.skills.editor.problemCount": "⟪{count, plural, one {# problem} other {# problems}}⟫",
   "library.skill.access.share": "⟪Share a copy with the organization…⟫",
   "library.skill.turnOff.body": "⟪Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again. Nothing is deleted.⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix this to publish} other {Fix these to publish}}⟫",
   "library.skill.turnOff.nonePrivate": "⟪No workflow uses it.⟫",
   "library.skills.editor.noDraft.private": "⟪Start a draft to change this skill. Nothing changes for workflows until you publish.⟫",
   "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
@@ -8095,5 +8090,6 @@
   "library.skills.editor.problems.where.whole": "⟪The whole skill⟫",
   "library.skills.editor.problems.where.settings": "⟪Skill settings · Licence⟫",
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
-  "library.skill.files.contentsOf": "⟪Contents of {file}⟫"
+  "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫"
 }
