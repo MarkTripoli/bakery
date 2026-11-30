@@ -18,6 +18,15 @@ import {
 import type { ProviderRequestPort } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { seedRun } from "../helpers/run-requests.ts";
+import { SLACK_BOT_SCOPES } from "../../packages/integration-slack/src/server/provider.ts";
+import {
+  openSlackThreadWorld,
+  SLACK_DIRECT_MESSAGE,
+  SLACK_GROUP_MESSAGE,
+  SLACK_PRIVATE_CHANNEL,
+  SLACK_PUBLIC_CHANNEL,
+  type SlackThreadPlace,
+} from "../helpers/slack-thread-world.ts";
 import {
   APP_ID,
   connectOnce,
@@ -539,6 +548,182 @@ Deno.test("a receipt whose reply failed is recorded and never due again", async 
     await age(w, second.id, 24 * 3600_000);
     assertEquals(await dueSlackInteractions(w.database), []);
     assertEquals((await w.approval()).decision, "reject");
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("two first mentions in one thread at the same moment make one binding, and each mention is admitted once", async () => {
+  const w = await openSlackThreadWorld();
+  try {
+    const first = `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const second = `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const answers = await Promise.all([
+      w.mention({ eventId: first, ts: "1800000300.000300", text: "first" }),
+      w.mention({
+        eventId: second,
+        ts: "1800000300.000301",
+        threadTs: "1800000300.000300",
+        text: "second",
+      }),
+      w.mention({ eventId: first, ts: "1800000300.000300", text: "first" }),
+    ]);
+    assertEquals(answers.map((answer) => answer.status), [200, 200, 200]);
+    const bindings = await w.binding();
+    assertEquals(bindings.length, 1);
+    const admitted = await w.pg.query<
+      { client_message_id: string; conversation_id: string }
+    >(
+      `select client_message_id, conversation_id from bakery.messages
+        where organization_id = $1 and client_message_id like 'slack:%'
+        order by client_message_id`,
+      [w.f.organizationId],
+    );
+    assertEquals(admitted.rows.length, 2);
+    assert(
+      admitted.rows.every((row) =>
+        row.conversation_id === bindings[0]!.conversation_id
+      ),
+    );
+    const conversations = await w.pg.query<{ count: number }>(
+      `select count(*)::int as count from bakery.conversations
+        where organization_id = $1 and title = 'Slack thread'`,
+      [w.f.organizationId],
+    );
+    assertEquals(conversations.rows[0]!.count, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+async function postLostThenCheck(
+  place: SlackThreadPlace,
+  scopes: readonly string[] = SLACK_BOT_SCOPES,
+) {
+  const w = await openSlackThreadWorld(place, scopes);
+  const answered = await w.mention({
+    eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+    ts: "1800000500.000500",
+    text: "<@U0TESTBOT> anything blocked?",
+  });
+  assertEquals(answered.status, 200);
+  const [binding] = await w.binding();
+  assert(binding !== undefined);
+  await w.runTurn(binding.conversation_id, []);
+  w.mode.current = "lost";
+  const first = await w.sendDue();
+  assertEquals(first.map((result) => result.kind)[0], "retrying");
+  assertEquals(w.posts().length, 1);
+  return w;
+}
+
+async function checkUntilSettled(
+  w: Awaited<ReturnType<typeof openSlackThreadWorld>>,
+) {
+  for (let round = 0; round < 5; round++) {
+    await w.makeDue();
+    await w.sendDue();
+  }
+  return (await w.outbound()).find((row) => row.kind === "progress")!;
+}
+
+for (
+  const [where, place] of [
+    ["a public channel", SLACK_PUBLIC_CHANNEL],
+    ["a private channel", SLACK_PRIVATE_CHANNEL],
+    ["a direct message", SLACK_DIRECT_MESSAGE],
+    ["a group direct message", SLACK_GROUP_MESSAGE],
+  ] as const
+) {
+  Deno.test(`a thread post in ${where} whose answer was lost is found in the thread's replies, marked delivered and never posted twice`, async () => {
+    const w = await postLostThenCheck(place);
+    try {
+      const progress = await checkUntilSettled(w);
+      assertEquals(progress.state, "delivered");
+      assert(progress.slack_ts !== null);
+      assertEquals(w.posts().length, 1);
+      assert(
+        (await w.copyEvents("conversation.slack_copy_delivered")).some((
+          event,
+        ) => event.aggregate_id === progress.id),
+      );
+    } finally {
+      await w.finish();
+    }
+  });
+}
+
+Deno.test("a lost thread post whose replies check Slack refuses ends failed as unconfirmed and is never posted twice", async () => {
+  const w = await postLostThenCheck(SLACK_PUBLIC_CHANNEL);
+  try {
+    w.mode.current = "refused";
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "failed");
+    assertEquals(progress.failure_code, "uncertain");
+    assertEquals(progress.slack_ts, null);
+    assertEquals(w.posts().length, 1);
+    assert(
+      (await w.copyEvents("conversation.slack_copy_failed")).some((event) =>
+        event.aggregate_id === progress.id
+      ),
+    );
+  } finally {
+    await w.finish();
+  }
+});
+
+const SCOPES_BEFORE_PRIVATE_THREADS = SLACK_BOT_SCOPES.filter((scope) =>
+  scope !== "groups:history" && scope !== "mpim:history"
+);
+
+Deno.test("an install from before private-thread scopes still posts in a public thread", async () => {
+  const w = await openSlackThreadWorld(
+    SLACK_PUBLIC_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const answered = await w.mention({
+      eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+      ts: "1800000600.000600",
+      text: "<@U0TESTBOT> anything blocked?",
+    });
+    assertEquals(answered.status, 200);
+    const [binding] = await w.binding();
+    assert(binding !== undefined);
+    await w.runTurn(binding.conversation_id, []);
+    const sent = await w.sendDue();
+    assertEquals(sent.map((result) => result.kind)[0], "delivered");
+    assertEquals(w.posts().length, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("an install from before private-thread scopes whose public post was lost finds it in the thread and never posts twice", async () => {
+  const w = await postLostThenCheck(
+    SLACK_PUBLIC_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "delivered");
+    assert(progress.slack_ts !== null);
+    assertEquals(w.posts().length, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("an install from before private-thread scopes whose private post was lost ends failed as uncertain and never posts twice", async () => {
+  const w = await postLostThenCheck(
+    SLACK_PRIVATE_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "failed");
+    assertEquals(progress.failure_code, "uncertain");
+    assertEquals(w.posts().length, 1);
   } finally {
     await w.finish();
   }

@@ -14,6 +14,12 @@ import {
 } from "../../apps/server/src/modules/secrets/installation-secrets.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
+import {
+  assertAccepted,
+  openSlackThreadWorld,
+  SLACK_THREAD_CHANNEL,
+} from "../helpers/slack-thread-world.ts";
+import { SLACK_COPY_DELIVERED_EVENT } from "../../apps/server/src/modules/integrations/slack-outbound.ts";
 
 const encoder = new TextEncoder();
 const BASE_URL = "https://bakery.example.test";
@@ -243,6 +249,78 @@ Deno.test("every active Slack app's press is admitted, however many apps are act
       new Set((await w.receipts()).map((receipt) => receipt.app_id)),
       new Set(w.workspaces.map((workspace) => workspace.appId)),
     );
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a press's expiring response URL is never kept by the receipt, its event or the outbox", async () => {
+  const w = await world(1);
+  const secretUrl =
+    "https://hooks.slack.com/actions/T0SECRET/1234567890/SeCrEtReSpOnSeToKeN";
+  try {
+    const payload = JSON.parse(
+      new URLSearchParams(press(w.one, "1700000009.1")).get("payload")!,
+    );
+    const body = new URLSearchParams({
+      payload: JSON.stringify({ ...payload, response_url: secretUrl }),
+    }).toString();
+    assertEquals(await w.post(body, w.one.secret), 200);
+    assertEquals((await w.receipts()).length, 1);
+    const leaks = await w.fixture.pgDatabase.query<{ count: number }>(
+      `select (
+         (select count(*) from bakery.slack_interaction_receipts receipt
+           where organization_id = $1 and receipt::text like $2)
+       + (select count(*) from bakery.domain_events event
+           where organization_id = $1 and event::text like $2)
+       + (select count(*) from bakery.outbox item
+           where organization_id = $1 and item::text like $2)
+       )::int as count`,
+      [w.fixture.organizationId, "%SeCrEtReSpOnSeToKeN%"],
+    );
+    assertEquals(leaks.rows[0]!.count, 0);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a Slack copy goes only to its bound thread, and a post Slack places anywhere else is never recorded as delivered", async () => {
+  const w = await openSlackThreadWorld();
+  try {
+    assertAccepted(
+      await w.mention({
+        eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+        ts: "1800000400.000400",
+        text: "<@U0TESTBOT> who can see this?",
+      }),
+    );
+    const [binding] = await w.binding();
+    assert(binding !== undefined);
+    w.mode.current = "misroute";
+    await w.runTurn(binding.conversation_id, [
+      { type: "reply", body: "Only this thread." },
+    ]);
+    const results = await w.sendDue();
+    assertEquals(results.map((result) => result.kind), [
+      "failed",
+      "failed",
+      "failed",
+    ]);
+    assert(
+      w.posts().every((post) =>
+        (post.body as { channel: string }).channel === SLACK_THREAD_CHANNEL
+      ),
+    );
+    const rows = await w.outbound();
+    assertEquals(
+      rows.filter((row) => row.kind !== "progress_close").map((row) =>
+        row.failure_code
+      ),
+      ["wrong_audience", "wrong_audience"],
+    );
+    assertEquals(w.updates(), []);
+    assert(rows.every((row) => row.slack_ts === null));
+    assertEquals(await w.copyEvents(SLACK_COPY_DELIVERED_EVENT), []);
   } finally {
     await w.finish();
   }

@@ -70,6 +70,15 @@ export const INNGEST_EVENT_DEFINITIONS = {
       ),
     }).strict().describe("Version 1 Slack interaction receipt payload."),
   },
+  "slack.outbound_queued": {
+    schemaVersion: 1,
+    name: "bakery/slack.outbound_queued.v1",
+    payload: z.object({
+      outboundId: payloadUuid(
+        "UUID of the committed Slack thread message waiting to be sent.",
+      ),
+    }).strict().describe("Version 1 Slack thread outbound message payload."),
+  },
   "integration.action_requested": {
     schemaVersion: 1,
     name: "bakery/integration.action.requested.v1",

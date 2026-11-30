@@ -183,7 +183,9 @@ Deno.test("the Slack scopes become the permission levels the gate compares", () 
       channels: "read",
       chat: "write",
       commands: "read",
+      groups: "read",
       im: "write",
+      mpim: "read",
     },
   );
   assertEquals(
@@ -315,6 +317,32 @@ Deno.test("an uncertain post is confirmed when recent history carries its marker
     method: "GET",
     path: "/api/conversations.history",
     query: `?channel=${DM}&limit=50`,
+    body: undefined,
+  }]);
+});
+
+Deno.test("an uncertain thread post is confirmed by the thread's replies when only the thread carries its marker", async () => {
+  const thread = { ...post, channelId: "C0THREADS", threadTs: TS };
+  const reply = "1700000002.000300";
+  const gate = setup((request) =>
+    request.path === "/api/conversations.replies"
+      ? {
+        ok: true,
+        messages: [
+          { ts: TS, text: "The question that opened the thread" },
+          { ts: reply, text: thread.text },
+        ],
+      }
+      : { ok: true, messages: [] }
+  );
+  assertEquals(await gate.reconcile(SLACK_MESSAGE_POST, thread), {
+    status: "confirmed",
+    result: { channelId: "C0THREADS", ts: reply },
+  });
+  assertEquals(gate.sent, [{
+    method: "GET",
+    path: "/api/conversations.replies",
+    query: `?channel=C0THREADS&ts=${TS}&limit=200`,
     body: undefined,
   }]);
 });
