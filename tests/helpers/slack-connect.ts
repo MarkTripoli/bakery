@@ -24,6 +24,29 @@ export const APP_ID = "A0TESTAPP";
 
 type SlackCall = { url: string; body: string; authorization: string | null };
 
+export type FakeSlackChannel = {
+  id: string;
+  name: string;
+  is_private: boolean;
+  is_member: boolean;
+  is_archived: boolean;
+};
+
+const CHANNELS_PER_FAKE_PAGE = 2;
+
+function conversationsPage(channels: FakeSlackChannel[], body: string) {
+  const cursor = new URLSearchParams(body).get("cursor") ?? "";
+  const start = cursor === "" ? 0 : Number(cursor.replace("page-", ""));
+  const end = start + CHANNELS_PER_FAKE_PAGE;
+  return Response.json({
+    ok: true,
+    channels: channels.slice(start, end),
+    response_metadata: {
+      next_cursor: end < channels.length ? `page-${end}` : "",
+    },
+  });
+}
+
 export function fakeSlack(
   options: { tokenOk?: boolean; tokenResponse?: Record<string, unknown> } = {},
 ) {
@@ -33,10 +56,12 @@ export function fakeSlack(
     authTest: (() => Response) | null;
     tokenResponse: Record<string, unknown>;
     workspacesByCode: Record<string, { teamId: string; token: string }>;
+    channels: FakeSlackChannel[];
   } = {
     authTest: null,
     tokenResponse: options.tokenResponse ?? {},
     workspacesByCode: {},
+    channels: [],
   };
   const respond = (input: URL, init: RequestInit): Response => {
     const headers = new Headers(init.headers);
@@ -75,6 +100,12 @@ export function fakeSlack(
     }
     if (input.href === "https://slack.com/api/auth.revoke") {
       return Response.json({ ok: true, revoked: true });
+    }
+    if (input.href === "https://slack.com/api/conversations.list") {
+      if (headers.get("authorization") !== `Bearer ${issued.token}`) {
+        return Response.json({ ok: false, error: "invalid_auth" });
+      }
+      return conversationsPage(answers.channels, body);
     }
     if (input.href === "https://slack.com/api/auth.test") {
       if (answers.authTest !== null) return answers.authTest();
