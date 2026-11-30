@@ -42,6 +42,7 @@ const CHANNEL = "C0THREAD";
 const RECIPIENT = "U0RECIPIENT";
 const STRANGER = "U0STRANGER";
 const UNLINKED = "U0UNLINKED";
+const VIEWER = "U0VIEWER";
 const BASE_URL = "https://bakery.example.test";
 const OPTIONS = [
   { id: "main", label: "Main branch" },
@@ -101,6 +102,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
   const recipientId = f.developerId!;
   const pg = f.pgDatabase;
   const stranger = await addMember(f, "Stranger Member", "developer");
+  const viewer = await addMember(f, "Viewer Member", "viewer");
   const applicationId = crypto.randomUUID();
   const conversationId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
@@ -291,6 +293,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
     f,
     recipientId,
     strangerId: stranger.principalId,
+    viewerId: viewer.principalId,
     link,
     ask,
     startTurn,
@@ -313,7 +316,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
             [f.organizationId],
           );
         }
-        await cleanupAuthFixture(pg, [stranger.email]);
+        await cleanupAuthFixture(pg, [stranger.email, viewer.email]);
       } finally {
         await o.finish();
       }
@@ -456,6 +459,49 @@ Deno.test("Stop carrying an old turn version is stale and leaves the turn runnin
     assertEquals(await w.stop(turnId, RECIPIENT, 1), 200);
     assertEquals(await w.turn(turnId), { status: "queued", version: 3 });
     assertEquals(w.notes().map((note) => note.text), [SLACK_TURN_STALE]);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("Stop from a linked member without the stop permission is refused and the turn stays queued", async () => {
+  const w = await world();
+  try {
+    assert((await w.link(w.viewerId, VIEWER)).ok);
+    const turnId = await w.startTurn();
+    assertEquals(await w.stop(turnId, VIEWER), 200);
+    assertEquals(await w.turn(turnId), { status: "queued", version: 1 });
+    assertEquals(w.notes().map((note) => note.text), [
+      SLACK_QUESTION_NOT_YOURS,
+    ]);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a press on a question id that does not exist is told it is not theirs", async () => {
+  const w = await world();
+  try {
+    assert((await w.link(w.recipientId, RECIPIENT)).ok);
+    const questionId = await w.ask();
+    assertEquals(await w.answer(crypto.randomUUID(), RECIPIENT), 200);
+    assertEquals((await w.question(questionId)).status, "open");
+    assertEquals(w.notes().map((note) => note.text), [
+      SLACK_QUESTION_NOT_YOURS,
+    ]);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a press naming an option the question does not have is stale and answers nothing", async () => {
+  const w = await world();
+  try {
+    assert((await w.link(w.recipientId, RECIPIENT)).ok);
+    const questionId = await w.ask();
+    assertEquals(await w.answer(questionId, RECIPIENT, 1, OPTIONS.length), 200);
+    assertEquals((await w.question(questionId)).status, "open");
+    assertEquals(w.notes().map((note) => note.text), [SLACK_QUESTION_STALE]);
   } finally {
     await w.finish();
   }
