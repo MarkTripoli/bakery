@@ -8109,5 +8109,6 @@
   "settings.connections.outcome.repositoriesAdded": "⟪{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}}⟫",
   "settings.connections.outcome.repositoriesNone": "⟪No new repositories that you administer came back from GitHub.⟫",
   "tasks.composer.titleTooLong": "⟪Use 500 characters or fewer. This title has {count}.⟫",
-  "auth.signIn.emailMalformed": "⟪Enter an email address like name@example.com.⟫"
+  "auth.signIn.emailMalformed": "⟪Enter an email address like name@example.com.⟫",
+  "auth.signIn.emailRequired": "⟪Enter your email address.⟫"
 }

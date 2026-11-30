@@ -8109,5 +8109,6 @@
   "settings.connections.outcome.repositoriesAdded": "⟦{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.composer.titleTooLong": "⟦Ûšë 500 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ŧïŧļë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "auth.signIn.emailMalformed": "⟦Ëñŧëŕ àñ ëɱàïļ àððŕëšš ļïķë ñàɱë@ëẋàɱþļë.çôɱ. ŧëšŧ çôþÿ ŧëš⟧"
+  "auth.signIn.emailMalformed": "⟦Ëñŧëŕ àñ ëɱàïļ àððŕëšš ļïķë ñàɱë@ëẋàɱþļë.çôɱ. ŧëšŧ çôþÿ ŧëš⟧",
+  "auth.signIn.emailRequired": "⟦Ëñŧëŕ ÿôûŕ ëɱàïļ àððŕëšš. ŧëšŧ ç⟧"
 }

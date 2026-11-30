@@ -173,8 +173,9 @@ export function SignInPage(
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [emailInvalid, setEmailInvalid] = useState(false);
-  const [emailMalformed, setEmailMalformed] = useState(false);
+  const [emailProblem, setEmailProblem] = useState<
+    "empty" | "malformed" | null
+  >(null);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
   const [failureCode, setFailureCode] = useState<
     AuthProviderFailureCode | null
@@ -190,8 +191,7 @@ export function SignInPage(
   const continuationAbort = useRef<AbortController | null>(null);
   const mutationAbort = useRef<AbortController | null>(null);
   const resetContinuationState = () => {
-    setEmailInvalid(false);
-    setEmailMalformed(false);
+    setEmailProblem(null);
     setPasswordInvalid(false);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -394,8 +394,7 @@ export function SignInPage(
     const emailShapeBad = !emailEmpty && !looksLikeEmail(trimmedEmail);
     const emailBad = emailEmpty || emailShapeBad;
     const passwordBad = password.length === 0;
-    setEmailInvalid(emailBad);
-    setEmailMalformed(emailShapeBad);
+    setEmailProblem(emailEmpty ? "empty" : emailShapeBad ? "malformed" : null);
     setPasswordInvalid(passwordBad);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -430,8 +429,7 @@ export function SignInPage(
         if (signal.aborted) return;
         const code = error instanceof AuthProviderError ? error.code : null;
         if (code === "INVALID_EMAIL") {
-          setEmailInvalid(true);
-          setEmailMalformed(true);
+          setEmailProblem("malformed");
           focusFirstInvalidField([{
             id: SIGN_IN_EMAIL_FIELD_ID,
             invalid: true,
@@ -539,10 +537,10 @@ export function SignInPage(
         ),
       })}
       email={invitedEmail ?? email}
-      emailError={emailMalformed
-        ? "auth.signIn.emailMalformed"
-        : "problems.VALIDATION_FAILED.title"}
-      emailInvalid={emailInvalid}
+      emailError={emailProblem === "empty"
+        ? "auth.signIn.emailRequired"
+        : "auth.signIn.emailMalformed"}
+      emailInvalid={emailProblem !== null}
       failure={failureText?.key ?? null}
       failureParams={failureText?.waitSeconds == null
         ? undefined
@@ -559,7 +557,10 @@ export function SignInPage(
         setPostAuthenticationFailure(false);
         setPassword("");
       }}
-      onEmailChange={setEmail}
+      onEmailChange={(value) => {
+        setEmail(value);
+        setEmailProblem(null);
+      }}
       onPasswordChange={setPassword}
       onRegister={onRegister}
       onRetry={() => void run()}

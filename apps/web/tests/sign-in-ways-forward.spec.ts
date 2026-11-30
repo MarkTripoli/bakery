@@ -71,6 +71,36 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
 });
 
+test("an empty sign-in email says to enter it, focuses Email and sends nothing", async ({ page }) => {
+  await anonymous(page);
+  let sent = 0;
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    sent += 1;
+    return route.abort();
+  });
+  await page.goto("/sign-in");
+  await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Enter your email address.")).toBeVisible();
+  await expect(page.getByText("Validation failed")).toHaveCount(0);
+  await expect(page.getByLabel("Email")).toBeFocused();
+  expect(sent).toBe(0);
+});
+
+test("the email error clears as soon as Email is edited", async ({ page }) => {
+  await anonymous(page);
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("foo");
+  await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText(EMAIL_FIELD_ERROR)).toBeVisible();
+  await page.getByLabel("Email").fill("foo@");
+  await expect(page.getByText(EMAIL_FIELD_ERROR)).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "a-long-password-1",
+  );
+});
+
 test("sign-in offers Forgot password?, and it leads to a page that says what can be done", async ({ page }) => {
   await anonymous(page);
   await page.goto("/sign-in");
