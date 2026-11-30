@@ -61,28 +61,15 @@ function Examples() {
       />
       <output data-testid="problems-jumped">{jumped}</output>
       <ProblemList
-        groups={[
-          {
-            id: "warnings",
-            title: "Warnings · publishing still works",
-            tone: "warning",
-            rows: [{
-              id: "owner",
-              where: "SKILL.md · line 4",
-              sentence: "owner is not a standard field.",
-            }],
-          },
-        ]}
-        status="1 warning."
+        status="Ready to publish."
         toggle={{
           open: false,
-          showLabel: "Show all (1)",
+          showLabel: "Show all",
           hideLabel: "Hide list",
           onOpenChange: () => undefined,
         }}
-        tone="warning"
+        tone="success"
       />
-      <ProblemList status="Ready to publish." tone="success" />
     </Stack>
   );
 }
