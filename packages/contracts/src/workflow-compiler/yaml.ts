@@ -83,14 +83,14 @@ function isNonPrintable(text: string, index: number): boolean {
 
 const BYTE_ORDER_MARK = 0xfeff;
 
-/**
- * Whether the text holds a code unit the exporter writes as an escape: a
- * non-printable one (see `isNonPrintable`), and a BOM when asked.
- */
 function withoutLeadingMark(text: string): string {
   return text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
 }
 
+/**
+ * Whether the text holds a code unit the exporter writes as an escape: a
+ * non-printable one (see `isNonPrintable`), and a BOM when asked.
+ */
 function hasSpecial(text: string, withBom: boolean): boolean {
   for (let index = 0; index < text.length; index += 1) {
     if (
@@ -143,13 +143,6 @@ function segmentsOf(path: PathNode | null): PointerSegment[] {
   return segments.reverse();
 }
 
-/**
- * Walks the parsed document without recursion and reports every fault of the
- * kinds the parser would otherwise resolve silently: a tag changing a
- * scalar's type, an alias expanding, a merge key splicing members in, a key
- * that is not a string. Size, depth and value count are not judged here: the
- * inert snapshot judges them on the plain value, as it does for JSON.
- */
 type Marker = Readonly<{ kind: "anchor" | "tag"; offset: number }>;
 
 function collectMarkers(token: unknown, markers: Marker[]): void {
@@ -169,6 +162,13 @@ function collectMarkers(token: unknown, markers: Marker[]): void {
   }
 }
 
+/**
+ * Walks the parsed document without recursion and reports every fault of the
+ * kinds the parser would otherwise resolve silently: a tag changing a
+ * scalar's type, an alias expanding, a merge key splicing members in, a key
+ * that is not a string. Size, depth and value count are not judged here: the
+ * inert snapshot judges them on the plain value, as it does for JSON.
+ */
 function inspect(
   document: Document.Parsed,
   collector: DiagnosticCollector,
@@ -314,7 +314,8 @@ const YAML_FAULT_CODES: Readonly<
   colon_space_missing: "yaml_colon_space_missing",
   quote_unclosed: "yaml_quote_unclosed",
   indent_mismatch: "yaml_indent_mismatch",
-  feature_unsupported: "yaml_alias_forbidden",
+  alias_unsupported: "yaml_alias_forbidden",
+  tag_unsupported: "yaml_tag_forbidden",
   unreadable: "yaml_syntax_invalid",
 });
 

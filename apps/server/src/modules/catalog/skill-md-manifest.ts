@@ -114,7 +114,8 @@ function yamlFault(
       return at(
         `Line ${line} is indented differently from the lines around it. Line it up with the other fields at its level. Each level is two spaces.`,
       );
-    case "feature_unsupported":
+    case "alias_unsupported":
+    case "tag_unsupported":
       return at(
         `Line ${line} uses a YAML feature Bakery does not read. Write the value out in full.`,
       );

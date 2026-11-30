@@ -31,7 +31,8 @@ export type YamlFault = Readonly<
     quoteColumn: number;
   }
   | { kind: "indent_mismatch"; line: number; column: number }
-  | { kind: "feature_unsupported"; line: number; column: number }
+  | { kind: "alias_unsupported"; line: number; column: number }
+  | { kind: "tag_unsupported"; line: number; column: number }
   | { kind: "unreadable"; line: number; column: number }
 >;
 
@@ -102,13 +103,13 @@ function unclosedQuoteField(
   return undefined;
 }
 
-const UNSUPPORTED_FEATURE_CODES = new Set([
+const UNSUPPORTED_ALIAS_CODES = new Set([
   "BAD_ALIAS",
   "ALIAS_PROPS",
   "MULTIPLE_ANCHORS",
-  "MULTIPLE_TAGS",
-  "TAG_RESOLVE_FAILED",
 ]);
+
+const UNSUPPORTED_TAG_CODES = new Set(["MULTIPLE_TAGS", "TAG_RESOLVE_FAILED"]);
 
 const VALUE_COLON_CODES = new Set([
   "BLOCK_AS_IMPLICIT_KEY",
@@ -174,11 +175,14 @@ export function classifyYamlFault(
     };
   }
   if (code === "BAD_INDENT") return { kind: "indent_mismatch", line, column };
+  if (code && UNSUPPORTED_TAG_CODES.has(code)) {
+    return { kind: "tag_unsupported", line, column };
+  }
   if (
-    (code && UNSUPPORTED_FEATURE_CODES.has(code)) ||
+    (code && UNSUPPORTED_ALIAS_CODES.has(code)) ||
     /alias|anchor/i.test(error instanceof Error ? error.message : "")
   ) {
-    return { kind: "feature_unsupported", line, column };
+    return { kind: "alias_unsupported", line, column };
   }
   return { kind: "unreadable", line, column };
 }

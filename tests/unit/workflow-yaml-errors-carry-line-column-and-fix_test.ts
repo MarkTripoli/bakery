@@ -118,6 +118,10 @@ Deno.test("a leading byte order mark does not move the mark or change the kind",
   }
 });
 
+Deno.test("a tag the parser refuses reports a tag, not an alias", () => {
+  assertEquals(firstProblem("a: !a !b 1\n").code, "yaml_tag_forbidden");
+});
+
 Deno.test("a message never echoes the submitted text", () => {
   const decoded = decodeWorkflowYaml("secretword: Run it: secretvalue\n");
   if (decoded.ok) throw new Error("expected the YAML to be refused");
