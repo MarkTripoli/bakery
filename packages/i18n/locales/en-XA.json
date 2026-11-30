@@ -36,7 +36,6 @@
   "shell.navigation.closeNavigation": "⟦Close navigation — ŧëšŧ çôþÿ⟧",
   "shell.navigation.comingSoon": "⟦Soon — ŧëšŧ çôþÿ⟧",
   "shell.navigation.comingSoonLong": "⟦Coming soon — ŧëšŧ çôþÿ⟧",
-  "shell.navigation.home": "⟦Bakery home — ŧëšŧ çôþÿ⟧",
   "shell.navigation.library": "⟦Library — ŧëšŧ çôþÿ⟧",
   "shell.navigation.menu": "⟦Navigation — ŧëšŧ çôþÿ⟧",
   "shell.navigation.more": "⟦More — ŧëšŧ çôþÿ⟧",
@@ -7897,7 +7896,6 @@
   "library.skill.files.contents": "⟦Ƒïļë çôñŧëñŧš ŧë⟧",
   "library.skill.files.empty": "⟦Ŧĥïš ƒïļë ïš ëɱþŧÿ. ŧëšŧ⟧",
   "tasks.run.given.open": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ ŧëš⟧",
-  "tasks.run.given.openNamed": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step} ŧëšŧ ç⟧",
   "tasks.run.given.title": "⟦Ĝïṽëñ ŧô ŧĥë àĝëñŧ · {step} ŧëšŧ çô⟧",
   "tasks.run.given.asOf": "⟦Àš ĝïṽëñ ŵĥëñ ŧĥïš šŧëþ šŧàŕŧëð, {when}. Ïŧ ðôëš ñôŧ çĥàñĝë àƒŧëŕŵàŕðš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "tasks.run.given.facts": "⟦Ŕëɱëɱƀëŕëð ƒàçŧš · {count} ŧëšŧ çô⟧",
@@ -7968,7 +7966,6 @@
   "library.skill.files.versionsKeptPrivate": "⟦À ṽëŕšïôñ ñëṽëŕ çĥàñĝëš àƒŧëŕ ïŧ ïš þûƀļïšĥëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.update.aside.keepPrivate": "⟦{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "tasks.run.step.pass": "⟦{step}, þàšš {pass, number} ŧëšŧ çô⟧",
-  "tasks.run.given.openPass": "⟦Ŵĥàŧ ïŧ ŵàš ĝïṽëñ: {step}, {time} ŧëšŧ çôþÿ⟧",
   "machines.signIn.accountNotYours": "⟦Ŧĥïš àççôûñŧ ƀëļôñĝš ŧô àñôŧĥëŕ þëŕšôñ. Šïĝñ ïñ ŵïŧĥ àñ àççôûñŧ ôƒ ÿôûŕ ôŵñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "machines.signIn.superseded": "⟦Àñôŧĥëŕ þëŕšôñ šŧàŕŧëð à šïĝñ-ïñ ƒôŕ ŧĥïš àççôûñŧ, šô ÿôûŕš ŵàš šŧôþþëð. Šŧàŕŧ àĝàïñ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.roles.thing.providerAccount": "⟦çôðïñĝ àĝëñŧ àççôûñŧš ŧëšŧŧ⟧",
@@ -8147,5 +8144,8 @@
   "auth.signIn.passwordRequired": "⟦Ëñŧëŕ ÿôûŕ þàššŵôŕð. ŧëšŧ⟧",
   "tasks.composer.descriptionCount": "⟦{count} ôƒ {limit} çĥàŕàçŧëŕš ŧëšŧ çôþ⟧",
   "auth.signIn.passwordTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. ŧëšŧ çôþÿ⟧",
-  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.run.given.forStep": "⟦: {step}…⟧",
+  "tasks.run.given.forStepPass": "⟦: {step}, {time} ŧëš⟧",
+  "shell.navigation.home": "⟦{product} ĥôɱë ŧë⟧"
 }

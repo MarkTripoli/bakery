@@ -471,7 +471,9 @@ function ShellSidebar(
         )
         : undefined}
       homeHref="/"
-      homeLabel={translate("shell.navigation.home")}
+      homeLabel={translate("shell.navigation.home", {
+        product: translate("shell.navigation.productName"),
+      })}
       navigation={
         <UI.ApplicationRail
           currentPath={currentPath}
