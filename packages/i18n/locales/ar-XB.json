@@ -1612,7 +1612,6 @@
   "settings.sso.status.enabled": "⟪Enabled⟫",
   "settings.sso.provider.updated": "⟪Provider updated.⟫",
   "settings.sso.verify.heading": "⟪Verify your domain⟫",
-  "settings.sso.field.metadata.placeholder": "⟪Paste metadata XML or its URL⟫",
   "shell.navigation.machines": "⟪Machines⟫",
   "shell.navigation.integrations": "⟪Integrations⟫",
   "shell.navigation.organizationAdmin": "⟪Organization admin⟫",
@@ -3633,7 +3632,6 @@
   "settings.scim.revoke.body": "⟪Provisioning stops until you create a new one. Members already added stay.⟫",
   "settings.sso.description": "⟪Let members sign in with your company's identity provider instead of a password.⟫",
   "settings.sso.field.providerId.hint": "⟪Shown to members on the sign-in page, for example \"acme-okta\". Use lowercase letters, digits and dashes.⟫",
-  "settings.sso.field.metadata.hint": "⟪Paste the metadata XML from your identity provider, or the URL where it is published.⟫",
   "settings.sso.verify.pending": "⟪We could not find the record yet. DNS changes can take up to an hour.⟫",
   "settings.sso.verify.checkAgainLabel": "⟪Check again for {name}⟫",
   "settings.sso.verify.copyType": "⟪Copy type⟫",
@@ -8134,5 +8132,9 @@
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
   "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫",
-  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫"
+  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫",
+  "settings.sso.field.metadata.isLink": "⟪This is a link. Open it, copy the XML it shows and paste that here.⟫",
+  "settings.sso.field.issuer.unresolved": "⟪Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.⟫",
+  "settings.sso.field.metadata.hint": "⟪Paste the metadata XML from your identity provider.⟫",
+  "settings.sso.field.metadata.placeholder": "⟪Paste the metadata XML⟫"
 }

@@ -34,6 +34,8 @@ type View =
 type Protocol = SsoProvider["protocol"];
 
 const FORBIDDEN_CODES = new Set(["AUTH_FORBIDDEN", "RESOURCE_NOT_FOUND"]);
+const DISCOVERY_FAILURE_PREFIX = "discovery_";
+const LINK_PATTERN = /^https?:\/\/\S+$/i;
 
 type Notice = {
   tone: "success" | "error" | "information";
@@ -611,12 +613,32 @@ function ProviderForm({
   const [clientSecret, setClientSecret] = useState("");
   const [metadata, setMetadata] = useState("");
   const [problem, setProblem] = useState<Notice | null>(null);
+  const [issuerError, setIssuerError] = useState<MessageKey | null>(null);
+  const [metadataError, setMetadataError] = useState<MessageKey | null>(null);
   const [saving, setSaving] = useState(false);
+  const fail = (
+    result: { status: number; code: string },
+    fallback: MessageKey,
+  ) => {
+    if (kind === "oidc" && result.code.startsWith(DISCOVERY_FAILURE_PREFIX)) {
+      setIssuerError("settings.sso.field.issuer.unresolved");
+      document.getElementById(ids.issuer)?.focus();
+      return;
+    }
+    setProblem(failure(result, fallback));
+  };
 
   const save = async () => {
     if (saving) return;
-    setSaving(true);
+    setIssuerError(null);
+    setMetadataError(null);
     setProblem(null);
+    if (kind === "saml" && LINK_PATTERN.test(metadata.trim())) {
+      setMetadataError("settings.sso.field.metadata.isLink");
+      document.getElementById(ids.metadata)?.focus();
+      return;
+    }
+    setSaving(true);
     try {
       if (editing) {
         // New SAML metadata also carries the provider's sign-on URL.
@@ -655,7 +677,7 @@ function ProviderForm({
             : {}),
         });
         if (!result.ok) {
-          setProblem(failure(result, "settings.sso.dialog.error"));
+          fail(result, "settings.sso.dialog.error");
           return;
         }
         await onSaved("settings.sso.provider.updated");
@@ -675,7 +697,7 @@ function ProviderForm({
           metadata: metadata.trim(),
         });
       if (!result.ok) {
-        setProblem(failure(result, "settings.sso.dialog.error"));
+        fail(result, "settings.sso.dialog.error");
         return;
       }
       await onSaved("settings.sso.provider.saved");
@@ -759,9 +781,12 @@ function ProviderForm({
                   </span>
                 }
                 label={translate("settings.sso.field.issuer")}
+                error={issuerError ? translate(issuerError) : undefined}
+                state={issuerError ? "invalid" : "default"}
               >
                 <UI.TextInput
                   id={ids.issuer}
+                  invalid={issuerError !== null}
                   name="issuer"
                   autoComplete="off"
                   describedBy={ids.issuerHint}
@@ -832,10 +857,13 @@ function ProviderForm({
                 </span>
               }
               label={translate("settings.sso.field.metadata")}
+              error={metadataError ? translate(metadataError) : undefined}
+              state={metadataError ? "invalid" : "default"}
               variant="textarea"
             >
               <textarea
                 aria-describedby={ids.metadataHint}
+                aria-invalid={metadataError !== null ? true : undefined}
                 id={ids.metadata}
                 name="metadata"
                 placeholder={translate(

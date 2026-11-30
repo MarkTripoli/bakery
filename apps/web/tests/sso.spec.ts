@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 type Provider = {
   providerId: string;
@@ -56,6 +57,7 @@ async function ssoFixture(
     forbidden?: boolean;
     /** The server already holds the domain as verified: every check answers 409. */
     alreadyVerified?: boolean;
+    registerRefusal?: { status: number; code: string };
   } = {},
 ) {
   await mockAuthenticatedSession(page);
@@ -82,6 +84,14 @@ async function ssoFixture(
   await page.route("**/api/auth/sso/register", (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
     state.registered.push(body);
+    if (options.registerRefusal) {
+      return route.fulfill(
+        json(
+          { code: options.registerRefusal.code },
+          options.registerRefusal.status,
+        ),
+      );
+    }
     state.providers.push({
       providerId: String(body.providerId),
       issuer: String(body.issuer),
@@ -337,6 +347,58 @@ test.describe("single sign-on settings", () => {
     await expect(page.getByText("That is not SAML metadata.", { exact: false }))
       .toBeVisible();
     expect(state.registered).toEqual([]);
+  });
+
+  test("an issuer the server cannot resolve is a field error on Issuer URL, with focus and values kept", async ({ page }) => {
+    await ssoFixture(page, {
+      registerRefusal: { status: 400, code: "discovery_not_found" },
+    });
+    await page.goto("/settings/organization/sso");
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await page.getByLabel("Provider name").fill("okta");
+    await page.getByLabel("Issuer URL").fill("https://nowhere.example");
+    await page.getByLabel("Client ID").fill("0oa8k2m4n6p");
+    await page.getByLabel("Client secret", { exact: true }).fill("shh");
+    await page.getByLabel("Email domain").fill("acme.example");
+    await page.getByRole("button", { name: "Save provider" }).click();
+    await expect(page.getByText(
+      "Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.",
+    )).toBeVisible();
+    await expect(page.getByLabel("Issuer URL")).toBeFocused();
+    await expect(page.getByLabel("Issuer URL")).toHaveValue(
+      "https://nowhere.example",
+    );
+    await expect(page.getByLabel("Issuer URL")).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    await expect(
+      page.getByText("The provider could not be saved."),
+    ).toHaveCount(0);
+    await page.mouse.move(700, 700);
+    await still(page, "sso-issuer-unresolved");
+  });
+
+  test("a link in the SAML metadata field is a field error and nothing is sent", async ({ page }) => {
+    const state = await ssoFixture(page);
+    await page.goto("/settings/organization/sso");
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await page.getByRole("radio", { name: "SAML" }).check();
+    await page.getByLabel("Provider name").fill("entra");
+    await page.getByLabel("Identity provider metadata").fill(
+      "https://idp.acme.example/metadata.xml",
+    );
+    await page.getByLabel("Email domain").fill("acme.example");
+    await page.getByRole("button", { name: "Save provider" }).click();
+    await expect(page.getByText(
+      "This is a link. Open it, copy the XML it shows and paste that here.",
+    )).toBeVisible();
+    await expect(page.getByLabel("Identity provider metadata")).toBeFocused();
+    await expect(page.getByText("That is not SAML metadata.", { exact: false }))
+      .toHaveCount(0);
+    expect(state.registered).toEqual([]);
+    await page.mouse.move(700, 700);
+    await still(page, "sso-metadata-is-link");
   });
 
   test("shows the TXT record, reports an unverified domain, then verifies", async ({ page }) => {
