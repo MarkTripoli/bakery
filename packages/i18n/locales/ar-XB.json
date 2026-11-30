@@ -8133,5 +8133,9 @@
   "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
-  "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫"
+  "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫",
+  "settings.orgAccess.invite.alreadyInvited": "⟪{email} already has an invitation. It's under Invitations.⟫",
+  "settings.orgAccess.invite.alreadyMember": "⟪{email} is already a member.⟫",
+  "settings.orgAccess.invite.emailTooLong": "⟪An email address can be at most 254 characters.⟫",
+  "settings.orgAccess.member.onlyAdmin": "⟪{name} is the only admin. Make someone else an admin first.⟫"
 }
