@@ -3,6 +3,7 @@ import type {
   IntegrationResource,
   RepositoryResponse,
 } from "../../api/client.ts";
+import { NAME_LIMIT } from "./repository-state.ts";
 
 /**
  * What the Projects list can say about a repository from one read of the
@@ -112,9 +113,12 @@ export function matching(
  * that starts with a dot or ends in `.lock`, no trailing slash or dot, and not
  * `@` or `HEAD`. The value is trimmed first, as it is when sent.
  */
-export function branchProblem(branch: string): "empty" | "invalid" | null {
+export function branchProblem(
+  branch: string,
+): "empty" | "tooLong" | "invalid" | null {
   const name = branch.trim();
   if (name === "") return "empty";
+  if (name.length > NAME_LIMIT) return "tooLong";
   const bad = name.startsWith("-") || name.startsWith("/") ||
     name.endsWith("/") || name.endsWith(".") || name.endsWith(".lock") ||
     name.includes("..") || name.includes("//") || name.includes("@{") ||
@@ -129,7 +133,7 @@ export function branchProblem(branch: string): "empty" | "invalid" | null {
 
 export type AddRepositoryErrors = {
   readonly slug?: "empty" | "invalid";
-  readonly branch?: "empty" | "invalid";
+  readonly branch?: "empty" | "tooLong" | "invalid";
   readonly application?: "empty";
 };
 

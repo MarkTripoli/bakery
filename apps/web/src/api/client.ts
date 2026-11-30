@@ -8794,7 +8794,7 @@ export function createBakeryApiClient({
             ...options.input,
           },
           {
-            ifMatch: String(options.input.expectedVersion),
+            ifMatch: versionEtag(options.input.expectedVersion),
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },

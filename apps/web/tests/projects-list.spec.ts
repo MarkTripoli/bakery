@@ -357,6 +357,29 @@ for (
       await expect(dialog.getByText("Enter a branch name.")).toBeVisible();
     });
 
+    test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
+      const seen = await open(page);
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
+      await dialog.getByRole("combobox").selectOption({
+        label: "Payments",
+      });
+      const long = "a".repeat(300);
+      const branch = dialog.getByLabel("Default branch");
+      await branch.fill(long);
+      await expect(branch).toHaveValue(long);
+      await dialog.getByRole("button", { name: "Add repository" }).click();
+      await expect(
+        dialog.getByText("A branch name can have at most 255 characters."),
+      ).toBeVisible();
+      await expect(branch).toBeFocused();
+      await expect(dialog.getByRole("button", { name: "Add repository" }))
+        .toBeEnabled();
+      expect(seen.createdRepositories).toEqual([]);
+    });
+
     test("a refusal without a reason says the short name is used or the repository was just added", async ({ page }) => {
       await open(page, { ...WORLD, create: "conflict" });
       await page.getByRole("button", { name: "Add repository" }).first()

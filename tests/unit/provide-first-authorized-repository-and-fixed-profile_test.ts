@@ -83,6 +83,38 @@ Deno.test("resolveExecutableBinding gives STATE_CONFLICT when the repository has
   assertEquals(error.params, { reason: "no_active_profile" });
 });
 
+Deno.test("resolveExecutableBinding says the default branch changed when the profile was made for another branch", async () => {
+  const config = {
+    schemaVersion: 1,
+    workflow: { kind: "fixed" },
+    branches: { base: "main", allowedPatterns: ["feature/*"] },
+    worktree: { root: ".bakery/worktrees" },
+  };
+  const digest = await sha256Hex(canonicalJson(config));
+  const { transaction } = bindingTransaction([
+    {
+      archived_at: null,
+      profile_id: PROFILE_ID,
+      profile_revision: 3,
+      profile_digest: digest,
+      profile_config: config,
+      default_branch: "develop",
+    },
+  ]);
+  const error = await assertRejects(
+    () =>
+      resolveExecutableBinding(
+        transaction,
+        ORGANIZATION_ID,
+        APPLICATION_ID,
+        REPOSITORY_ID,
+      ),
+    StandardError,
+  );
+  assertEquals(error.code, "STATE_CONFLICT");
+  assertEquals(error.params, { reason: "default_branch_changed" });
+});
+
 Deno.test("resolveExecutableBinding returns the pinned profile identity, revision and digest", async () => {
   const config = {
     schemaVersion: 1,

@@ -8,6 +8,7 @@ import { RouterLink } from "../../app/router-link.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { LINK_SLOT, withLink } from "../with-link.tsx";
 import {
+  baseBranchOf,
   branchesOf,
   fixesBranches,
   folderOf,
@@ -95,11 +96,22 @@ export function WorkingSettingsSheet(
       </RouterLink>
     )
     : translate("projects.repository.settings.changeRules" as never);
+  const madeForOtherBranch = (profile: RepositoryProfileResponse) => {
+    const base = baseBranchOf(profile.config);
+    return base !== null && base !== repository.defaultBranch ? base : null;
+  };
   const failureText = (kind: string, version: number) =>
     withLink(
       translate(
         `projects.repository.failure.${kind}` as never,
-        { version, organizationRules: LINK_SLOT },
+        {
+          version,
+          organizationRules: LINK_SLOT,
+          branch: baseBranchOf(
+            profiles.find((profile) => profile.revision === version)?.config,
+          ) ?? "",
+          current: repository.defaultBranch,
+        },
       ),
       organizationRulesLink,
     );
@@ -382,6 +394,8 @@ export function WorkingSettingsSheet(
                           )}
                         </UI.Badge>
                       )
+                      : madeForOtherBranch(profile) !== null
+                      ? undefined
                       : activationWouldRefuse(profile)
                       ? (
                         // The organization's rules fix the branches, so putting
@@ -405,7 +419,22 @@ export function WorkingSettingsSheet(
                           )}
                         </UI.Button>
                       )}
-                  />
+                  >
+                    {madeForOtherBranch(profile) === null ? null : (
+                      <UI.Text
+                        data-testid={`profile-version-${profile.revision}-branch`}
+                        variant="muted"
+                      >
+                        {translate(
+                          "projects.repository.earlier.madeFor" as never,
+                          {
+                            branch: madeForOtherBranch(profile),
+                            current: repository.defaultBranch,
+                          },
+                        )}
+                      </UI.Text>
+                    )}
+                  </UI.StackedRow>
                 ))}
               </UI.Stack>
             </>

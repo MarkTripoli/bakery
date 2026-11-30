@@ -65,5 +65,5 @@ Deno.test("a text over the byte ceiling is refused before it is parsed", () => {
 });
 
 Deno.test("malformed YAML is one fixed finding", () => {
-  assertEquals(codes("kind: [unterminated"), ["yaml_syntax_invalid"]);
+  assertEquals(codes("kind: [unterminated"), ["yaml_bracket_unclosed"]);
 });

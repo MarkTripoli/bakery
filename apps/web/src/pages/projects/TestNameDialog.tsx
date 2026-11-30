@@ -176,7 +176,7 @@ export function TestNameDialog(
           void navigate({
             to: "/projects/repositories/$repositoryId",
             params: { repositoryId: id },
-            search: { check: undefined },
+            search: { check: undefined, settings: undefined },
           });
         },
       )
