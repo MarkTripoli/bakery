@@ -8130,5 +8130,7 @@
   "tasks.composer.refusal.defaultBranchChanged": "⟪The default branch of {repository} changed. Save its Working settings again, then create the task. Your draft is kept.⟫",
   "tasks.composer.refusal.openSettings": "⟪Open Working settings⟫",
   "projects.repository.failure.madeForOtherBranch": "⟪Version {version} was made for {branch}. Save the Working settings to make a version for {current}.⟫",
-  "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫"
+  "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
+  "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
+  "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫"
 }
