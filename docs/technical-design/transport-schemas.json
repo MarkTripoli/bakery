@@ -5429,7 +5429,7 @@
       "fields": [],
       "rules": [
         "The predecessor's intended name/OS/architecture/slot ceiling/capabilities are copied unchanged into the successor.",
-        "A still-pending predecessor is atomically canceled; an expired predecessor remains an expired audit record; a consumed enrollment never yields another usable token."
+        "A pending or expired predecessor is atomically canceled, so an expired or canceled setup can always get a new command; a predecessor that is consumed or already has a successor never yields another usable token."
       ],
       "description": "Empty Admin replacement body for POST /v1/worker-enrollments/{id}/replacements: atomically invalidates the unused predecessor enrollment and issues a new one-use token with the same intended machine configuration."
     },
@@ -32631,14 +32631,14 @@
         "contentType": "string",
         "lineCount": "integer",
         "truncated": "boolean",
-        "content": "string"
+        "content": "auditExportContent"
       },
       "description": "A bounded JSON Lines export of the organization's audit events, oldest first, one redacted AuditEvent object per line.",
       "fieldDescriptions": {
         "filename": "Suggested download file name for the export.",
         "contentType": "Media type of content, always application/x-ndjson.",
         "lineCount": "Number of audit events, one per line, in content.",
-        "truncated": "True when more events matched the window than the row limit allowed; narrow the window and export again.",
+        "truncated": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest.",
         "content": "The JSON Lines document: one AuditEvent JSON object per line."
       }
     },

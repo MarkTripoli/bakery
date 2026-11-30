@@ -802,6 +802,8 @@ function bounded<T extends Schema>(
 }
 
 export const MEDIA_TYPE_MAX_LENGTH = 255;
+export const AUDIT_EXPORT_MAX_BYTES = 8 * 1024 * 1024;
+export const AUDIT_EXPORT_MAX_ROWS = 10_000;
 export const MEDIA_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:[ \t]*;[ \t]*[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:[ \t]*=[ \t]*(?:"(?:[\t\x20-\x21\x23-\x5b\x5d-\x7e]|\\[\t\x20-\x7e])*"|[!#$%&'*+\-.^_`|~0-9A-Za-z]+))?)*$/;
 
@@ -830,6 +832,11 @@ function namedFormat(base: string): Schema | undefined {
       return described(
         z.string().max(65536),
         "UTF-8 text value bounded for transport safety.",
+      );
+    case "auditExportContent":
+      return described(
+        z.string().max(AUDIT_EXPORT_MAX_BYTES),
+        "JSON Lines text of one audit export, bounded by the export byte limit the server cuts at.",
       );
     case "nonBlankString":
       return described(
@@ -3423,6 +3430,7 @@ type InventoryFieldType<
     | "mediaType"
     | "gitSha"
     | "secretString"
+    | "auditExportContent"
     | "decimalString"
     | "decimal"
     | "timestamp"
@@ -3591,6 +3599,7 @@ type VariantValue<Field, Type extends string> = Type extends
       | "mediaType"
       | "gitSha"
       | "secretString"
+      | "auditExportContent"
       | "decimalString"
       | "decimal"
       | "timestamp"

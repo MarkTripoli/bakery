@@ -216,21 +216,20 @@ export const sha256 = async (text: string): Promise<string> =>
     ),
   );
 
-/** name@version pairs from the `packages:` section of pnpm-lock.yaml (v9). */
 export const parsePnpmLock = (text: string): Locked[] => {
-  const lines = text.split("\n");
-  const start = lines.indexOf("packages:");
-  if (start < 0) throw new Error("pnpm-lock.yaml: no packages section");
   const found = new Map<string, Locked>();
-  for (let index = start + 1; index < lines.length; index += 1) {
-    const line = lines[index];
-    if (line === "snapshots:" || /^\S/.test(line)) break;
+  let inPackages = false;
+  let sawPackagesSection = false;
+  for (const line of text.split("\n")) {
+    if (/^\S/.test(line)) {
+      inPackages = line === "packages:";
+      sawPackagesSection ||= inPackages;
+      continue;
+    }
+    if (!inPackages || !/^ {2}\S/.test(line)) continue;
     const match = /^ {2}'?(@?[^@'\s]+)@([^'\s:]+)'?:$/.exec(line);
     if (!match) {
-      if (/^ {2}\S/.test(line)) {
-        throw new Error(`pnpm-lock.yaml: unparsable package key: ${line}`);
-      }
-      continue;
+      throw new Error(`pnpm-lock.yaml: unparsable package key: ${line}`);
     }
     const item: Locked = {
       ecosystem: "pnpm",
@@ -238,6 +237,9 @@ export const parsePnpmLock = (text: string): Locked[] => {
       version: match[2],
     };
     found.set(entryKey(item), item);
+  }
+  if (!sawPackagesSection) {
+    throw new Error("pnpm-lock.yaml: no packages section");
   }
   if (found.size === 0) throw new Error("pnpm-lock.yaml: no packages parsed");
   return [...found.values()];

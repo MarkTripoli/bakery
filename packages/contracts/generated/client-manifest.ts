@@ -82689,6 +82689,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "MCP-normalized base64 representation of artifact response bytes up to 1 MiB; REST responses use BinaryArtifactBytes for the raw body."
     },
@@ -82696,6 +82697,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "An authenticated raw-byte HTTP response, not a JSON envelope, for one file from a published, immutable skill version, verified against that version's manifest digest for this exact path; access is rechecked on every read, including conditional requests. Returned by GET /v1/skill-versions/{id}/files/{path} to a Developer or a worker holding the pinned version and a current lease."
     },
@@ -99804,11 +99806,11 @@ export const clientManifest = {
         },
         "truncated": {
           "type": "boolean",
-          "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+          "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
         },
         "content": {
           "type": "string",
-          "maxLength": 65536,
+          "maxLength": 8388608,
           "description": "The JSON Lines document: one AuditEvent JSON object per line."
         }
       },

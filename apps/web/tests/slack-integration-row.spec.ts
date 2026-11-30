@@ -479,6 +479,7 @@ const slackConnection = (extra: Record<string, unknown> = {}) => ({
   externalAccountId: "T0123456",
   grantedScopes: { channels: "read", chat: "write" },
   grantedScopeNames: ["channels:read", "chat:write"],
+  removedBy: null,
   health: "unknown",
   config: {},
   secretId: null,

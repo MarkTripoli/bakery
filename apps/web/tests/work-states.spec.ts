@@ -250,6 +250,32 @@ test("no tasks match a search, and Clear filters brings the list back", async ({
   await expect(empty).toHaveCount(0);
 });
 
+test("the phone Search panel opens inside the screen", async ({ page }) => {
+  await prepare(page);
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      route.fulfill({ json: { items: [listedTask], nextCursor: null } }),
+  );
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/tasks");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Search filter" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
+    const sideways = await page.evaluate(() =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
+    );
+    expect(sideways).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => globalThis.scrollX)).toBe(0);
+    await still(page, `work-search-${width}`);
+  }
+});
+
 test("offline with nothing loaded says so, and the list is not blank", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");

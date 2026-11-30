@@ -13,6 +13,8 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
+import { sweepExecutionRetention } from "../../apps/server/src/modules/execution/coordination.ts";
+import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 
@@ -72,9 +74,6 @@ Deno.test("enrollment contract entries round-trip status, cancel and replace", (
     );
     assertEquals(duplicate.status, 409);
     assertEquals(await problemCode(duplicate), "STATE_CONFLICT");
-    // Replacement issues a new one-use token with the same intended config,
-    // but only while the predecessor enrollment is still pending: replacing a
-    // canceled enrollment is a state conflict, not a success.
     const pendingResponse = await enrollWorker(fixture, {
       name: "issue59-contract-enroll",
     });
@@ -110,7 +109,6 @@ Deno.test("enrollment contract entries round-trip status, cancel and replace", (
     );
     assertEquals(inspection.name, "issue59-contract-enroll");
     assertEquals(inspection.state, "canceled");
-    // Replacing an already-canceled enrollment is rejected.
     const replacedConflict = await adminRequest(
       fixture,
       `/v1/worker-enrollments/${pending.enrollmentId}/replacements`,
@@ -119,6 +117,163 @@ Deno.test("enrollment contract entries round-trip status, cancel and replace", (
     );
     assertEquals(replacedConflict.status, 409);
     assertEquals(await problemCode(replacedConflict), "STATE_CONFLICT");
+  }));
+
+async function replaceAndRegister(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  enrollmentId: string,
+  name: string,
+) {
+  const key = crypto.randomUUID();
+  const replacement = await adminRequest(
+    fixture,
+    `/v1/worker-enrollments/${enrollmentId}/replacements`,
+    {},
+    { method: "POST", idempotencyKey: key },
+  );
+  assertEquals(replacement.status, 201);
+  const successor = contractSchemas.WorkerEnrollment.parse(
+    await replacement.json(),
+  );
+  assertEquals(successor.enrollmentId !== enrollmentId, true);
+  const replay = await adminRequest(
+    fixture,
+    `/v1/worker-enrollments/${enrollmentId}/replacements`,
+    {},
+    { method: "POST", idempotencyKey: key },
+  );
+  assertEquals(replay.status, 201);
+  assertEquals(
+    contractSchemas.WorkerEnrollment.parse(await replay.json()).enrollmentId,
+    successor.enrollmentId,
+  );
+  const second = await adminRequest(
+    fixture,
+    `/v1/worker-enrollments/${enrollmentId}/replacements`,
+    {},
+    { method: "POST", idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(second.status, 409);
+  assertEquals(await problemCode(second), "STATE_CONFLICT");
+  const registration = await registerWorker(
+    fixture,
+    successor.enrollmentToken,
+    workerCredential(),
+    { name },
+  );
+  assertEquals(registration.status, 200);
+  return successor;
+}
+
+Deno.test("a canceled setup gets a new working command", () =>
+  withWorkerFixture(async (fixture) => {
+    const enrolled = contractSchemas.WorkerEnrollment.parse(
+      await (await enrollWorker(fixture, { name: "issue1175-canceled" }))
+        .json(),
+    );
+    const cancel = await adminRequest(
+      fixture,
+      `/v1/worker-enrollments/${enrolled.enrollmentId}`,
+      {},
+      { method: "PATCH", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(cancel.status, 200);
+    await replaceAndRegister(
+      fixture,
+      enrolled.enrollmentId,
+      "issue1175-canceled",
+    );
+  }));
+
+Deno.test("an expired setup gets a new working command after the retention sweep", () =>
+  withWorkerFixture(async (fixture) => {
+    const enrolled = contractSchemas.WorkerEnrollment.parse(
+      await (await enrollWorker(fixture, { name: "issue1175-expired" }))
+        .json(),
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.worker_enrollments
+       set expires_at = clock_timestamp() - interval '25 hours'
+       where organization_id = $1 and id = $2`,
+      [fixture.organizationId, enrolled.enrollmentId],
+    );
+    await withPgTransaction(
+      fixture.runtimePgDatabase,
+      (transaction) => sweepExecutionRetention(transaction),
+    );
+    const status = await adminRequest(
+      fixture,
+      `/v1/worker-enrollments/${enrolled.enrollmentId}`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(status.status, 200);
+    assertEquals(
+      contractSchemas.EnrollmentStatus.parse(await status.json()).state,
+      "expired",
+    );
+    await replaceAndRegister(
+      fixture,
+      enrolled.enrollmentId,
+      "issue1175-expired",
+    );
+    await withPgTransaction(
+      fixture.runtimePgDatabase,
+      (transaction) => sweepExecutionRetention(transaction),
+    );
+  }));
+
+Deno.test("an old repair setup cannot get a new command once another repair took over", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1175-old-repair",
+    });
+    const hostId = worker.registration.workerHostId;
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/revocations`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200);
+    const startRepair = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/enrollments`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(response.status, 201);
+      return contractSchemas.WorkerEnrollment.parse(await response.json());
+    };
+    const replaceFirst = (first: string) =>
+      adminRequest(
+        fixture,
+        `/v1/worker-enrollments/${first}/replacements`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+    const first = await startRepair();
+    await fixture.pgDatabase.query(
+      `update bakery.worker_enrollments
+       set expires_at = clock_timestamp() - interval '1 second'
+       where organization_id = $1 and id = $2`,
+      [fixture.organizationId, first.enrollmentId],
+    );
+    const second = await startRepair();
+    const whilePending = await replaceFirst(first.enrollmentId);
+    assertEquals(whilePending.status, 409);
+    assertEquals(await problemCode(whilePending), "STATE_CONFLICT");
+    const registration = await registerWorker(
+      fixture,
+      second.enrollmentToken,
+      workerCredential(),
+      { name: "issue1175-old-repair", protocolVersion: 2 },
+    );
+    assertEquals(registration.status, 200);
+    const afterRepair = await replaceFirst(first.enrollmentId);
+    assertEquals(afterRepair.status, 409);
+    assertEquals(await problemCode(afterRepair), "STATE_CONFLICT");
   }));
 
 Deno.test("inspection schema reports the organization intent before registration", () =>

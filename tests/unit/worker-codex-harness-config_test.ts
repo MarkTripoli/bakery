@@ -226,10 +226,10 @@ Deno.test("the harness config parses model and effort selectors", () => {
     ...base,
     BAKERY_PI_HARNESS: "1",
     BAKERY_PI_HARNESS_REPOSITORY: "/tmp/pi-repo",
-    BAKERY_PI_HARNESS_MODEL: "openai/gpt-5.6-luna",
+    BAKERY_PI_HARNESS_MODEL: "openai/gpt-6-luna",
     BAKERY_PI_HARNESS_EFFORT: "high",
   });
-  assertEquals(piConfig.codingHarness?.model, "openai/gpt-5.6-luna");
+  assertEquals(piConfig.codingHarness?.model, "openai/gpt-6-luna");
   assertEquals(piConfig.codingHarness?.effort, "high");
 });
 

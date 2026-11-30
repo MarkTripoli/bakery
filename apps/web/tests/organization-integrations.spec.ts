@@ -95,6 +95,7 @@ function connectionBody(connection: Connection) {
     secretId: null,
     health: connection.lastCheckedAt === null ? "unknown" : "healthy",
     grantedScopeNames: null,
+    removedBy: null,
     grantedScopes: {
       metadata: "read",
       contents: "write",

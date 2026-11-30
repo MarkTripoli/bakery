@@ -23,7 +23,8 @@ import type {
 
 export const DOCKER_FLAG = "BAKERY_PLUGIN_JOBS_DOCKER";
 /** The image jobs and the probe run in. Never pulled at probe time. */
-export const DEFAULT_JOB_IMAGE = "denoland/deno:2.9.1";
+export const DEFAULT_JOB_IMAGE =
+  "denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0";
 export const IMAGE_ENV = "BAKERY_PLUGIN_JOB_IMAGE";
 
 /**

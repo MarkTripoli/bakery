@@ -5,6 +5,8 @@ import {
   loadPolicy,
   loadReport,
   type Locked,
+  parseDenoLock,
+  parsePnpmLock,
   type Policy,
   type Report,
   summarize,
@@ -62,9 +64,6 @@ const gate = (entries: Entry[], policy: Policy, extra: Locked[] = []) =>
 Deno.test("committed report passes the offline gate (set parity and policy)", async () => {
   const lockText = await Deno.readTextFile(`${root}pnpm-lock.yaml`);
   const denoText = await Deno.readTextFile(`${root}deno.lock`);
-  const { parseDenoLock, parsePnpmLock } = await import(
-    "../../scripts/licences/audit.ts"
-  );
   const result = checkReport({
     report: await loadReport(),
     locked: [...parsePnpmLock(lockText), ...parseDenoLock(denoText)],
@@ -193,7 +192,6 @@ Deno.test("extra lockfile name@version fails and names pnpm licences:audit", () 
 });
 
 Deno.test("same name@version set with different lockfile bytes passes", async () => {
-  const { parsePnpmLock } = await import("../../scripts/licences/audit.ts");
   const text = await Deno.readTextFile(`${root}pnpm-lock.yaml`);
   const changed = text.replace(
     "lockfileVersion: '9.0'",
@@ -203,8 +201,28 @@ Deno.test("same name@version set with different lockfile bytes passes", async ()
   assertEquals(parsePnpmLock(changed), parsePnpmLock(text));
 });
 
-Deno.test("a package key that does not parse fails instead of being skipped", async () => {
-  const { parsePnpmLock } = await import("../../scripts/licences/audit.ts");
+Deno.test("the licence inventory includes dependencies from both pnpm lockfile documents", () => {
+  const lock = [
+    "---",
+    "lockfileVersion: '9.0'",
+    "packages:",
+    "  pnpm@12.23.0:",
+    "    resolution: {integrity: sha512-example}",
+    "snapshots:",
+    "  pnpm@12.23.0: {}",
+    "---",
+    "lockfileVersion: '9.0'",
+    "packages:",
+    "  '@example/library@3.2.1':",
+    "    resolution: {integrity: sha512-example}",
+  ].join("\n");
+  assertEquals(parsePnpmLock(lock), [
+    { ecosystem: "pnpm", name: "pnpm", version: "12.23.0" },
+    { ecosystem: "pnpm", name: "@example/library", version: "3.2.1" },
+  ]);
+});
+
+Deno.test("a package key that does not parse fails instead of being skipped", () => {
   const lock = [
     "lockfileVersion: '9.0'",
     "",
