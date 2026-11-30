@@ -60,12 +60,12 @@ Deno.test("a plain guest still answers every denial as not found", () => {
 });
 
 Deno.test("token scopes still narrow a custom role", () => {
-  const actor = holder(["principal:read", "principal:manage"], {
+  const actor = holder(["principal:read", "artifact:write"], {
     tokenScopes: ["bakery:read"],
   });
   authorize(actor, "principal:read");
   assertEquals(
-    failure(() => authorize(actor, "principal:manage")),
+    failure(() => authorize(actor, "artifact:write")),
     "INSUFFICIENT_SCOPE",
   );
   assertEquals(effectivePermissions(actor), ["principal:read"]);
@@ -88,4 +88,14 @@ Deno.test("the catalog declares the custom-role permissions and rejects unknown 
     new Set(catalogPermissionKeys).size,
     catalogPermissionKeys.length,
   );
+});
+
+Deno.test("a guest's custom role never grants an administrator key", () => {
+  const actor = holder(["principal:read", "automation:manage"]);
+  authorize(actor, "principal:read");
+  assertEquals(
+    failure(() => authorize(actor, "automation:manage")),
+    "AUTH_FORBIDDEN",
+  );
+  assertEquals(effectivePermissions(actor), ["principal:read"]);
 });
