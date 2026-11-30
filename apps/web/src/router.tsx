@@ -2275,13 +2275,18 @@ function OrganizationAccessRoutePage() {
   );
 }
 
-const organizationAccessRoute = createRoute({
+const organizationAccessLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/settings/organization/access",
+  id: "organization-access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
+});
+
+const organizationAccessRoute = createRoute({
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access",
 });
 
 const organizationServiceAccountsRoute = createRoute({
@@ -2294,8 +2299,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => organizationAccessRoute,
-  path: "invitations",
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access/invitations",
 });
 
 const repositoryRoute = createRoute({
@@ -3161,7 +3166,10 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute.addChildren([organizationInvitationsRoute]),
+  organizationAccessLayoutRoute.addChildren([
+    organizationAccessRoute,
+    organizationInvitationsRoute,
+  ]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
