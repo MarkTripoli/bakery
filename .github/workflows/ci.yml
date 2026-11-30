@@ -1424,7 +1424,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1435,6 +1435,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1575,7 +1578,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1586,6 +1589,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1726,7 +1732,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1737,6 +1743,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1877,7 +1886,7 @@ jobs:
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1888,6 +1897,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash

@@ -213,7 +213,11 @@ export async function skillEditorFixture(
     const draftBase = `/v1/skills/${EDIT.skill}/draft`;
     if (path === "/v1/skills" && method === "POST") {
       if (options.createStatus !== undefined) {
-        return problem(route, options.createStatus);
+        return problem(
+          route,
+          options.createStatus,
+          options.createStatus === 409 ? "path_collision" : undefined,
+        );
       }
       const body = request.postDataJSON() as { name: string };
       return json(route, skill(EDIT.created, body.name), 201);

@@ -15,7 +15,12 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NotificationsList } from "./NotificationsList.tsx";
 import { useMarkAllRead } from "./useMarkAllRead.ts";
-import { bellAccessibleName, bellStatusOf } from "./presentation.ts";
+import {
+  BELL_BADGE_CAP,
+  bellAccessibleName,
+  bellStatusOf,
+  bellUnreadName,
+} from "./presentation.ts";
 
 const NOTIFICATIONS_PATH = "/notifications";
 const POPOVER_ROWS = 5;
@@ -57,8 +62,8 @@ export function NotificationBellControl() {
       <UI.NotificationBell
         label={accessibleLabel}
         status={status}
-        unreadLabel={(value) =>
-          translate("notifications.bell.unread", { count: value })}
+        cap={BELL_BADGE_CAP}
+        unreadLabel={(value) => bellUnreadName(value, translate)}
         unknownLabel={translate("notifications.bell.unknown")}
         arrivalAnnouncement={arrival}
         onClick={() => void navigate({ to: NOTIFICATIONS_PATH })}
@@ -70,8 +75,8 @@ export function NotificationBellControl() {
     <UI.NotificationBell
       label={accessibleLabel}
       status={status}
-      unreadLabel={(value) =>
-        translate("notifications.bell.unread", { count: value })}
+      cap={BELL_BADGE_CAP}
+      unreadLabel={(value) => bellUnreadName(value, translate)}
       unknownLabel={translate("notifications.bell.unknown")}
       arrivalAnnouncement={arrival}
       // The popover supplies the control, so its trigger is the bell's drawn
