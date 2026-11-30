@@ -24,6 +24,7 @@ import {
   importedName,
   type ImportFailure,
   importFailureKind,
+  shortAddress,
   type SourceForm,
   sourceProblems,
 } from "./library/skill-source-state.ts";
@@ -415,6 +416,7 @@ export function AddSkillPage() {
 
   const failureValues = {
     ...submitted,
+    address: shortAddress(submitted.address),
     host: httpsAddress(submitted.address)?.host ?? "",
   };
 
