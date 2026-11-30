@@ -39,6 +39,7 @@ export type SignInScreenProps = {
    */
   readonly emailReadOnly?: boolean;
   readonly emailInvalid?: boolean;
+  readonly emailError?: MessageKey;
   readonly passwordInvalid?: boolean;
   /** The message under the fields when a sign-in attempt failed. */
   readonly failure?: MessageKey | null;
@@ -91,6 +92,7 @@ export function SignInScreen(
     context,
     description = "auth.signIn.description",
     email,
+    emailError = "problems.VALIDATION_FAILED.title",
     emailInvalid = false,
     emailReadOnly = false,
     failure = null,
@@ -215,9 +217,7 @@ export function SignInScreen(
       >
         <UI.Stack gap="standard">
           <UI.Field
-            error={emailInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
-              : undefined}
+            error={emailInvalid ? translate(emailError) : undefined}
             htmlFor={SIGN_IN_EMAIL_FIELD_ID}
             label={translate("auth.signIn.email")}
             state={emailReadOnly ? "readonly" : "default"}
