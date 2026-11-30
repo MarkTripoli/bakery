@@ -41,7 +41,6 @@ function ProfileHost(
       image={photo ?? ""}
       errors={{}}
       onChange={() => {}}
-      onChangeEmail={() => {}}
       onRefresh={settle}
       onReload={settle}
       onRetry={settle}
