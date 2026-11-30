@@ -1567,7 +1567,7 @@ test.describe("names, testing a name, and details for support", () => {
     await expect(sheet(page).getByText("also: backend, core")).toBeVisible();
     expect(seen.nameWrites).toHaveLength(1);
     expect(seen.nameWrites[0].method).toBe("PATCH");
-    expect(seen.nameWrites[0].ifMatch).toBe("1");
+    expect(seen.nameWrites[0].ifMatch).toBe('"v1"');
     expect(seen.nameWrites[0].body).toMatchObject({
       expectedVersion: 1,
       role: "api",

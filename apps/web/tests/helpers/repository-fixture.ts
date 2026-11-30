@@ -791,6 +791,9 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         key: request.headers()["idempotency-key"] ?? null,
         body,
       });
+      if (!/^"v\d+"$/.test(request.headers()["if-match"] ?? "")) {
+        return route.fulfill(problem(428, "PRECONDITION_REQUIRED"));
+      }
       if (options.nameWrite === "conflict") {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
       }
