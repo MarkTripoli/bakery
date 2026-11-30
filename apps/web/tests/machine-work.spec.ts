@@ -137,6 +137,8 @@ type Options = {
 
 async function fixture(page: Page, options: Options = {}) {
   await mockAuthenticatedSession(page);
+  const failedCheckIds = options.failedChecks ?? [];
+  const readinessReason = failedCheckIds.length > 0 ? "check_failed" : null;
   const worker = {
     id: MACHINE,
     principalId: "00000000-0000-4000-8000-0000000000d4",
@@ -149,9 +151,9 @@ async function fixture(page: Page, options: Options = {}) {
     status: options.status ?? "online",
     desiredMode: options.status === "revoked" ? "revoked" : "accepting",
     connectivity: options.connectivity ?? "online",
-    readiness: "ready",
-    readinessReason: null,
-    failedCheckIds: options.failedChecks ?? [],
+    readiness: readinessReason === null ? "ready" : "needs_attention",
+    readinessReason,
+    failedCheckIds,
     unsettledAttemptCount: options.occupied ?? 2,
     activeAttemptCount: options.occupied ?? 2,
     lastHeartbeatAt: "2026-11-20T10:00:00.000Z",
@@ -211,11 +213,16 @@ async function fixture(page: Page, options: Options = {}) {
     if (url.pathname.endsWith("/dispatch-blockers")) {
       return route.fulfill(json({
         workerHostId: MACHINE,
-        reason: null,
+        reason: readinessReason,
         connectivity: worker.connectivity,
-        allBlocked: false,
-        blockedCapabilities: [],
-        failedChecks: [],
+        allBlocked: failedCheckIds.some((id) => !id.startsWith("capability:")),
+        blockedCapabilities: failedCheckIds.flatMap((id) =>
+          id.startsWith("capability:") ? [id.slice("capability:".length)] : []
+        ),
+        failedChecks: worker.failedCheckIds.map((checkId) => ({
+          checkId,
+          reason: null,
+        })),
         credentialGeneration: 1,
         inventoryRevision: 1,
         meteredModelReady: false,
@@ -548,13 +555,17 @@ test.describe("machine page: the tab strip on a phone", () => {
     const { gate, release } = late();
     await fixture(page, {
       attentionGate: gate,
-      failedChecks: ["tool:git", "capability:model"],
+      failedChecks: ["capability:git", "capability:model"],
     });
     await page.goto(`/machines/${MACHINE}/checks`);
     await expect.poll(() => selectedInView(page)).toBe(true);
     release();
     await expect(workBadge(page)).toBeAttached();
     await expect.poll(() => selectedInView(page)).toBe(true);
+    const checks = page.getByTestId("machine-checks");
+    await expect(checks.getByText("Git", { exact: true })).toBeVisible();
+    await expect(checks.getByText("Model access", { exact: true }))
+      .toBeVisible();
     await still(page, "machine-tabs");
     await page.setViewportSize({ width: 320, height: 844 });
     await expect.poll(() => selectedInView(page)).toBe(true);
@@ -565,7 +576,7 @@ test.describe("machine page: the tab strip on a phone", () => {
     const { gate, release } = late();
     await fixture(page, {
       attentionGate: gate,
-      failedChecks: ["tool:git", "capability:model"],
+      failedChecks: ["capability:git", "capability:model"],
     });
     await page.goto(`/machines/${MACHINE}/checks`);
     await expect.poll(() => selectedInView(page)).toBe(true);

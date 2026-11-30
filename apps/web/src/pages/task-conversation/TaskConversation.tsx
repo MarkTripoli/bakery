@@ -602,6 +602,10 @@ export function TaskConversation(
       ? `${repository.data.owner}/${repository.data.name}`
       : undefined,
   ].filter((part) => part !== undefined).join(" · ");
+  const compactSubtitle = [
+    repository.data?.name,
+    application.data?.name,
+  ].filter((part) => part !== undefined).join(" · ");
   const reference = references?.[task.id] ?? task.id.slice(0, 8);
   const coordinationLink = (coordination.data?.items.length ?? 0) > 0;
   const showQuestion = (questionId: string) => {
@@ -824,7 +828,9 @@ export function TaskConversation(
         variant={phone ? "sheet" : "rail"}
         title={task.title}
         subtitle={subtitle && (
-          <UI.DataText fit title={subtitle}>{subtitle}</UI.DataText>
+          <UI.DataText fit truncate={phone} title={subtitle}>
+            {phone ? compactSubtitle : subtitle}
+          </UI.DataText>
         )}
         leading={phone
           ? (

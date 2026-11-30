@@ -885,6 +885,20 @@ test("a draft with no brief offers to write one", async ({ page }) => {
 
 async function startRunElsewhere(page: Page, state: World) {
   await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (const read of ["checks", "reviews", "delivery-decisions"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
     `**/v1/runs/${runId}`,
     (route) => route.fulfill({ json: runFixture("running") }),
   );
@@ -1001,6 +1015,9 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
   await page.setViewportSize({ width: 390, height: 844 });
   const title =
     "Add repository onboarding for every team that imports a repository from GitHub";
+  const repositoryName = "onboarding-web-application";
+  const repositoryOwner = "example-organization-with-a-long-name";
+  const applicationName = "Storefront and checkout services";
   const dates = {
     archivedAt: null,
     createdAt: "2026-01-01T00:00:00.000Z",
@@ -1015,7 +1032,7 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
           ...dates,
           id: applicationId,
           slug: "storefront",
-          name: "Storefront and checkout services",
+          name: applicationName,
           description: "",
         },
       }),
@@ -1031,8 +1048,8 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
           slug: "web",
           integrationConnectionId: "00000000-0000-4000-8000-000000000007",
           providerRepoId: "1",
-          owner: "example-organization-with-a-long-name",
-          name: "onboarding-web-application",
+          owner: repositoryOwner,
+          name: repositoryName,
           defaultBranch: "main",
           activeProfileId: profileId,
         },
@@ -1050,16 +1067,26 @@ test("a phone shows the whole title and one line of where it lives", async ({ pa
     ),
   ).toBe(true);
   const where = page.locator(".ui-task-detail__subtitle");
-  const line = await where.evaluate((element) => ({
-    oneLine: element.getBoundingClientRect().height <
-      2 * parseFloat(getComputedStyle(element).lineHeight),
-    overflow: getComputedStyle(element).textOverflow,
-    title: element.querySelector("span")?.getAttribute("title"),
-    text: element.textContent,
-  }));
-  expect(line.oneLine).toBe(true);
-  expect(line.overflow).toBe("ellipsis");
-  expect(line.title).toBe(line.text);
+  const context = where.locator("span");
+  await expect(context).toHaveAttribute(
+    "title",
+    `${applicationName} · ${repositoryOwner}/${repositoryName}`,
+  );
+  expect(
+    await context.evaluate((element, name) => {
+      const text = element.firstChild as Text;
+      const start = text.data.indexOf(name);
+      if (start < 0) return false;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, start + name.length);
+      const repository = range.getBoundingClientRect();
+      const subtitle = element.getBoundingClientRect();
+      return repository.left >= subtitle.left &&
+        repository.right <= subtitle.right &&
+        element.scrollHeight <= element.clientHeight + 1;
+    }, repositoryName),
+  ).toBe(true);
   await still(page, "task-header-phone");
 });
 

@@ -176,7 +176,7 @@ function TaskBriefForm(
             : undefined}
           htmlFor={`${id}-title`}
           label={t("tasks.composer.title")}
-          required
+          required={!locked}
         >
           <UI.TextInput
             autoComplete="off"
@@ -190,7 +190,7 @@ function TaskBriefForm(
           />
         </UI.Field>
         <UI.Field
-          hint={t("tasks.conversation.brief.hint")}
+          hint={locked ? undefined : t("tasks.conversation.brief.hint")}
           htmlFor={`${id}-brief`}
           label={t("tasks.conversation.brief.field")}
           variant="textarea"

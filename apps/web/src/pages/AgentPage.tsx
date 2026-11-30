@@ -566,43 +566,43 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               </UI.AlertBanner>
             )
             : null}
-          <UI.ListSection
-            flush
-            data-testid="agent-details"
-            title={shown === null
-              ? translate("library.agent.versions.none" as never)
-              : translate("library.agent.details.title" as never, {
+          {shown !== null && (
+            <UI.ListSection
+              flush
+              data-testid="agent-details"
+              title={translate("library.agent.details.title" as never, {
                 version: shown.revision,
               })}
-            variant="list"
-          >
-            {summary === null ? null : (
-              <UI.DescriptionList>
-                <UI.DetailRow
-                  labelWidth="wide"
-                  label={translate("library.agent.runsOn" as never)}
-                >
-                  {harnessLabel(summary.harness)}
-                </UI.DetailRow>
-                <UI.DetailRow
-                  labelWidth="wide"
-                  label={translate("library.agent.model" as never)}
-                >
-                  {summary.model ??
-                    translate("library.agent.notSet" as never)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("tools")}>
-                  {names(summary.capabilities)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("prompts")}>
-                  {names(summary.prompts)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("skills")}>
-                  {names(summary.skills)}
-                </UI.DetailRow>
-              </UI.DescriptionList>
-            )}
-          </UI.ListSection>
+              variant="list"
+            >
+              {summary === null ? null : (
+                <UI.DescriptionList>
+                  <UI.DetailRow
+                    labelWidth="wide"
+                    label={translate("library.agent.runsOn" as never)}
+                  >
+                    {harnessLabel(summary.harness)}
+                  </UI.DetailRow>
+                  <UI.DetailRow
+                    labelWidth="wide"
+                    label={translate("library.agent.model" as never)}
+                  >
+                    {summary.model ??
+                      translate("library.agent.notSet" as never)}
+                  </UI.DetailRow>
+                  <UI.DetailRow labelWidth="wide" label={helpLabel("tools")}>
+                    {names(summary.capabilities)}
+                  </UI.DetailRow>
+                  <UI.DetailRow labelWidth="wide" label={helpLabel("prompts")}>
+                    {names(summary.prompts)}
+                  </UI.DetailRow>
+                  <UI.DetailRow labelWidth="wide" label={helpLabel("skills")}>
+                    {names(summary.skills)}
+                  </UI.DetailRow>
+                </UI.DescriptionList>
+              )}
+            </UI.ListSection>
+          )}
           <UI.ListSection
             flush
             data-testid="agent-versions"

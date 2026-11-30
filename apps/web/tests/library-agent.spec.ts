@@ -69,13 +69,19 @@ for (
       page.getByRole("button", { name: "More actions for Code writer" });
 
     test("an agent with a blank name is titled Unnamed agent, muted, and can be renamed", async ({ page }) => {
-      await open(page, { ...WORLD, agents: [{ ...AGENT, name: "" }] });
+      await open(page, {
+        agents: [{ ...AGENT, name: "", activeVersionId: null }],
+      });
       const title = page.getByRole("heading", {
         name: "Unnamed agent",
         level: 1,
       });
       await expect(title).toBeVisible();
       await expect(title).toHaveAttribute("data-tone", "muted");
+      await expect(
+        page.getByText("This agent has no versions yet.", { exact: true }),
+      )
+        .toHaveCount(1);
       await shot(page, "agent-unnamed");
       await page.getByRole("button", { name: "More actions for Unnamed agent" })
         .click();
