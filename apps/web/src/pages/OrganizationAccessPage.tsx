@@ -616,8 +616,6 @@ export function OrganizationAccessPage({
     repositories,
   ].filter((query) => query.isError);
 
-  // Connected clients decide between the empty card and the sections, so an
-  // admin's page waits for them too instead of flashing the empty card.
   const loading = organizationId === null ? restoring : access.isPending;
   const forbidden = !loading && organizationId !== null &&
     (access.isError ||
