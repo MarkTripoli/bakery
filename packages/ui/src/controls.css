@@ -476,9 +476,9 @@ input.ui-one-time-code-input[data-kind="totp"] {
   cursor: not-allowed;
   opacity: .55;
 }
-/* auth.css:8 `input[readonly]` — the attribute, not `:read-only`, which
-   would also tint a disabled input Paper leaves on the plain surface. */
-.ui-text-input[readonly] {
+.ui-text-input[readonly],
+.ui-field--textarea textarea[readonly]:not(.ui-text-input) {
+  border-color: var(--color-border);
   background: var(--color-surface-subtle);
 }
 .ui-password-input {

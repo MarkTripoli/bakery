@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ApiFailure, authProblemCode } from "../api/client.ts";
@@ -87,10 +87,11 @@ export function RevokeSessionsPage(
         void navigate({ to: SIGN_IN_PATH });
         return;
       }
-      await sessions.refetch();
       if (sessionId === null) {
         setDone(true);
+        await sessions.refetch();
       } else {
+        await sessions.refetch();
         returnToSessions(true);
       }
     } catch (error) {
@@ -146,6 +147,18 @@ export function RevokeSessionsPage(
     : sessions.data
     ? otherSessions(sessions.data).length
     : 0;
+  const nothingToRevoke = sessionId === null && revoke.isIdle &&
+    sessions.isSuccess && count === 0;
+
+  useEffect(() => {
+    if (nothingToRevoke) {
+      void navigate({
+        to: SESSIONS_SETTINGS_PATH,
+        search: {},
+        replace: true,
+      });
+    }
+  }, [navigate, nothingToRevoke]);
 
   return (
     <RevokeSessionsScreen
@@ -158,7 +171,7 @@ export function RevokeSessionsPage(
       pending={pending}
       state={done
         ? "success"
-        : sessionId === null && sessions.isPending
+        : nothingToRevoke || sessionId === null && sessions.isPending
         ? "loading"
         : sessionId === null && sessions.isError
         ? "error"

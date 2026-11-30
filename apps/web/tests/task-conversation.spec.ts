@@ -270,6 +270,8 @@ type World = {
   candidatesStatus: number;
   /** The reader may share the conversation (the People added link). */
   canShare: boolean;
+  canWrite: boolean;
+  taskPatchStatus: number;
   /** People a mention opened the conversation to. */
   grants: Record<string, unknown>[];
   /** Taking a grant back answers this status (412 is the version conflict). */
@@ -340,6 +342,8 @@ function world(overrides: Partial<World> = {}): World {
     ],
     candidatesStatus: 200,
     canShare: false,
+    canWrite: false,
+    taskPatchStatus: 200,
     grants: [],
     revokeStatus: 200,
     revokes: [],
@@ -369,7 +373,10 @@ async function mockWorld(page: Page, state: World) {
         json: {
           organizationId,
           role: "developer",
-          capabilities: state.canShare ? ["conversation:share"] : [],
+          capabilities: [
+            ...state.canShare ? ["conversation:share"] : [],
+            ...state.canWrite ? ["task:write"] : [],
+          ],
         },
       }),
   );
@@ -454,6 +461,16 @@ async function mockWorld(page: Page, state: World) {
         ifMatch: request.headers()["if-match"],
         body: request.postDataJSON(),
       });
+      if (state.taskPatchStatus !== 200) {
+        return route.fulfill({
+          status: state.taskPatchStatus,
+          contentType: "application/problem+json",
+          json: problem(
+            state.taskPatchStatus,
+            state.taskPatchStatus === 412 ? "PRECONDITION_FAILED" : "INTERNAL",
+          ),
+        });
+      }
       state.task = {
         ...state.task,
         ...request.postDataJSON(),
@@ -775,6 +792,302 @@ test("the brief is not a synthetic transcript message", async ({ page }) => {
   await expect(
     page.getByRole("log").locator("article", { hasText: "Task brief" }),
   ).toHaveCount(0);
+});
+
+const brief = (page: Page) => page.locator('[data-ui-region="task-brief"]');
+const editBrief = (page: Page) =>
+  page.getByRole("button", { name: "Edit title and brief" });
+const saveBrief = (page: Page) =>
+  brief(page).getByRole("button", { name: "Save", exact: true });
+
+test("a writer renames a draft task and rewrites its brief", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const title = brief(page).getByLabel("Title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Add repository onboarding");
+  await expect(brief(page)).toContainText(
+    "What you want done. The agent reads this when a run starts.",
+  );
+  await expect(brief(page).getByText("Task brief")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await still(page, "task-brief-editing");
+  await title.fill("  Repository onboarding  ");
+  await brief(page).getByLabel("Brief").fill("Show every missing check.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Show every missing check.");
+  await expect(
+    conversation(page).getByRole("heading", { level: 1 }),
+  ).toHaveText("Repository onboarding");
+  expect(state.patches).toEqual([{
+    ifMatch: '"v3"',
+    body: {
+      title: "Repository onboarding",
+      description: "Show every missing check.",
+    },
+  }]);
+});
+
+test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const box = await saveBrief(page).boundingBox();
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  expect(
+    await saveBrief(page).evaluate((save) => {
+      const at = save.getBoundingClientRect();
+      return save.contains(
+        document.elementFromPoint(at.x + at.width / 2, at.bottom - 4),
+      );
+    }),
+    JSON.stringify(box),
+  ).toBe(true);
+});
+
+test("on a short window a refused save keeps its reason and Save in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(
+    brief(page).getByText("Someone changed this task", { exact: false }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("an empty title is said under Title and nothing is sent", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("   ");
+  await saveBrief(page).click();
+  await expect(brief(page).getByText("Enter a title.")).toBeVisible();
+  expect(state.patches).toHaveLength(0);
+  await brief(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(brief(page)).toContainText(
+    "Choose a repository and check the worker toolchain.",
+  );
+});
+
+test("a draft with no brief offers to write one", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, description: "" } }),
+  );
+  await expect(brief(page)).toContainText("No brief yet.");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("");
+});
+
+async function startRunElsewhere(page: Page, state: World) {
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (const read of ["checks", "reviews", "delivery-decisions"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  state.task = { ...state.task, status: "active", currentRunId: runId };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+}
+
+test("a run starting while editing keeps the typed brief and can move it to the message box", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  const message = page.getByRole("textbox", { name: "Message this task" });
+  await message.fill("Already here.");
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Retry twice.");
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toContainText(
+    "A run started, so the title and brief can't change now. This run uses the saved brief.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("Retry twice.");
+  await expect(brief(page).getByLabel("Brief")).not.toBeEditable();
+  await expect(brief(page).getByLabel("Title")).not.toBeEditable();
+  await expect(saveBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-run-started");
+  await brief(page).getByRole("button", { name: "Move to message box" })
+    .click();
+  await expect(message).toHaveValue("Already here.\n\nRetry twice.");
+  await expect(message).toBeFocused();
+  await expect(page.getByLabel("Ask agent", { exact: true })).toBeChecked();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+  expect(state.sent).toHaveLength(0);
+});
+
+test("a run starting under an untouched brief offers only Discard", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toBeVisible();
+  await expect(
+    brief(page).getByRole("button", { name: "Move to message box" }),
+  ).toHaveCount(0);
+  await brief(page).getByRole("button", { name: "Discard" }).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("");
+  await brief(page).getByLabel("Brief").focus();
+  await saveBrief(page).click();
+  await expect(brief(page).getByLabel("Title")).toBeFocused();
+  await expect(brief(page).getByText("Enter a title.")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-title-required");
+});
+
+test("editing goes once a run starts, and for a reader", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, status: "active" } }),
+  );
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("a reader is offered no edit", async ({ page }) => {
+  await open(page);
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("someone else's change keeps your text and asks before replacing", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.task = { ...state.task, description: "Their words.", version: 4 };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Someone changed this task while you were editing. Your text is still here. Save to replace their version, or Cancel to see it.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+  state.taskPatchStatus = 200;
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  expect(state.patches.at(-1)?.ifMatch).toBe('"v4"');
+  await expect(brief(page)).toContainText("My words.");
+});
+
+test("a failed save says so and keeps the form", async ({ page }) => {
+  await open(page, world({ canWrite: true, taskPatchStatus: 500 }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Bakery could not save your changes. Try again.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+});
+
+test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title =
+    "Add repository onboarding for every team that imports a repository from GitHub";
+  const repositoryName = "onboarding-web-application";
+  const repositoryOwner = "example-organization-with-a-long-name";
+  const applicationName = "Storefront and checkout services";
+  const dates = {
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: 1,
+  };
+  await page.route(
+    `**/v1/applications/${applicationId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: applicationId,
+          slug: "storefront",
+          name: applicationName,
+          description: "",
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: repositoryId,
+          applicationId,
+          slug: "web",
+          integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+          providerRepoId: "1",
+          owner: repositoryOwner,
+          name: repositoryName,
+          defaultBranch: "main",
+          activeProfileId: profileId,
+        },
+      }),
+  );
+  await open(page, world({ task: { ...baseTask, title } }));
+  const heading = page.locator(".ui-task-detail__main > header h1");
+  await expect(heading).toHaveText(title);
+  expect(
+    await heading.evaluate((element) =>
+      element.scrollWidth <= element.clientWidth + 1 &&
+      element.scrollHeight <= element.clientHeight + 1 &&
+      element.getBoundingClientRect().bottom <=
+        element.closest("header")!.getBoundingClientRect().bottom + 1
+    ),
+  ).toBe(true);
+  const where = page.locator(".ui-task-detail__subtitle");
+  const context = where.locator("span");
+  await expect(context).toHaveAttribute(
+    "title",
+    `${applicationName} · ${repositoryOwner}/${repositoryName}`,
+  );
+  expect(
+    await context.evaluate((element, name) => {
+      const text = element.firstChild as Text;
+      const start = text.data.indexOf(name);
+      if (start < 0) return false;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, start + name.length);
+      const repository = range.getBoundingClientRect();
+      const subtitle = element.getBoundingClientRect();
+      return repository.left >= subtitle.left &&
+        repository.right <= subtitle.right &&
+        element.scrollHeight <= element.clientHeight + 1;
+    }, repositoryName),
+  ).toBe(true);
+  await still(page, "task-header-phone");
 });
 
 test("the draft persists across reload and is never sent until Send", async ({ page }) => {
@@ -2812,9 +3125,41 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
     await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
   }
   await expect(
-    page.getByText("Stop after the plan. No run starts from this task."),
+    page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
 });
+
+test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
+  await open(page, world({ task: { ...baseTask, planningOnly: true } }));
+  await showPlan(page);
+  await expect(
+    page.getByRole("switch", { name: "Planning only" }),
+  ).toHaveAccessibleDescription(
+    "This task stops after the plan. No run starts from it.",
+  );
+});
+
+for (
+  const [planningOnly, hint] of [
+    [false, "Turn on so no new run starts after the current one."],
+    [true, "The current run finishes. No new run starts after it."],
+  ] as const
+) {
+  test(`with a run current and Planning only ${planningOnly ? "on" : "off"} the hint speaks of that run`, async ({ page }) => {
+    await openRun(page, "running", {
+      task: {
+        ...baseTask,
+        status: "active",
+        currentRunId: runId,
+        planningOnly,
+      },
+    });
+    await showPlan(page);
+    await expect(
+      page.getByRole("switch", { name: "Planning only" }),
+    ).toHaveAccessibleDescription(hint);
+  });
+}
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
@@ -2827,7 +3172,7 @@ test("the Planning only switch never points at a description that is not there",
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
-    "Stop after the plan. No run starts from this task.",
+    "Turn on to stop after the plan, so no run starts.",
   );
 });
 
