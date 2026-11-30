@@ -6551,6 +6551,46 @@
       ],
       "description": "Save as workflow: copies one published version of an unlisted definition into a new listed definition with its own draft, through the same copy writer as Make a copy, whose origin is copy naming the source definition, version and digest. The unlisted source and its runs are unchanged. If-Match is the source definition's version (stale: PRECONDITION_FAILED). Only a person may save; an agent is refused with AUTH_FORBIDDEN, a listed source is STATE_CONFLICT workflow_already_listed, and a source version already copied is STATE_CONFLICT workflow_copy_exists with existingResourceId naming that copy. An Idempotency-Key replay returns the original 201."
     },
+    "WorkflowEditProposalCreate": {
+      "fields": [
+        {
+          "name": "baseDraftVersion",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Draft version the proposal was written against: exactly the version the conversation opened. A draft that has moved on refuses the proposal with PRECONDITION_FAILED."
+        },
+        {
+          "name": "definition",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 100000
+          },
+          "description": "Complete proposed workflow definition document, the same shape a draft saves. It is validated and compared with the current draft, never written to it by this call."
+        },
+        {
+          "name": "conversationId",
+          "type": "uuid",
+          "required": false,
+          "description": "Conversation the proposal came from, when it came from one; it records where the change was asked for and grants nothing."
+        }
+      ],
+      "description": "Proposes a change to a workflow's draft. The proposal is validated against the current draft and stored with a typed change summary and diagnostics; nothing is written to the draft and nothing runs, publishes or activates. Needs the same permission as editing the draft; a catalog workflow is refused with STATE_CONFLICT workflow_locked."
+    },
+    "WorkflowEditProposalDecision": {
+      "fields": [
+        {
+          "name": "decision",
+          "type": "enum(approve|reject)",
+          "required": true,
+          "description": "approve writes the proposed definition into the draft through the editor's draft update, under the proposal's base draft version; reject records the decision and writes nothing."
+        }
+      ],
+      "description": "A person decides one proposed workflow edit under its If-Match version. An agent is refused with AUTH_FORBIDDEN; a decided proposal is STATE_CONFLICT; a draft changed since the proposal is PRECONDITION_FAILED and the proposal stays proposed. Approving never publishes or activates."
+    },
     "WorkflowDefinitionProposalDecision": {
       "fields": [
         {
@@ -24794,6 +24834,146 @@
       "pageOf": "WorkflowDefinitionProposal",
       "description": "Cursor page of one conversation's workflow definition proposals, oldest first (the order the coordinator proposed them), returned by GET /v1/conversations/{id}/workflow-definition-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
     },
+    "Page<WorkflowEditProposal>": {
+      "pageOf": "WorkflowEditProposal",
+      "description": "Cursor page of one workflow's edit proposals, oldest first, returned by GET /v1/workflows/{id}/edit-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
+    },
+    "WorkflowEditIssue": {
+      "fields": [
+        "path",
+        "code",
+        "message"
+      ],
+      "fieldTypes": {
+        "path": "string",
+        "code": "string",
+        "message": "string"
+      },
+      "description": "One validation finding recorded with a workflow edit proposal: a JSON Pointer into the proposed definition, a stable code and safe display text, never the submitted value.",
+      "fieldDescriptions": {
+        "path": "JSON Pointer into the proposed definition, or an empty string for the whole document.",
+        "code": "Stable validation code.",
+        "message": "Human-readable validation message."
+      }
+    },
+    "WorkflowEditDiagnostics": {
+      "fields": [
+        "valid",
+        "errors",
+        "warnings"
+      ],
+      "fieldTypes": {
+        "valid": "boolean",
+        "errors": "WorkflowEditIssue[]",
+        "warnings": "WorkflowEditIssue[]"
+      },
+      "description": "What the workflow validator said about the proposed definition when it was proposed.",
+      "fieldDescriptions": {
+        "valid": "Whether the proposed definition validated without errors.",
+        "errors": "Blocking validation findings, at most 100.",
+        "warnings": "Non-blocking validation findings, at most 100."
+      }
+    },
+    "WorkflowEditChangeSummary": {
+      "fields": [
+        "stepsAdded",
+        "stepsRemoved",
+        "stepsChanged",
+        "requirementChanges",
+        "bindingChanges",
+        "workflowAgentsChanged",
+        "otherChanges",
+        "diagnostics"
+      ],
+      "fieldTypes": {
+        "stepsAdded": "string[]",
+        "stepsRemoved": "string[]",
+        "stepsChanged": "string[]",
+        "requirementChanges": "string[]",
+        "bindingChanges": "string[]",
+        "workflowAgentsChanged": "boolean",
+        "otherChanges": "string[]",
+        "diagnostics": "WorkflowEditDiagnostics"
+      },
+      "description": "Typed difference between the draft a proposal was made against and the proposed definition, with the validator's diagnostics. Steps are named by id, or by JSON Pointer when a step has no id.",
+      "fieldDescriptions": {
+        "stepsAdded": "Steps the proposal adds.",
+        "stepsRemoved": "Steps the proposal removes.",
+        "stepsChanged": "Steps present in both whose content changes.",
+        "requirementChanges": "Changed steps whose requires list changes.",
+        "bindingChanges": "Changed steps whose action or agent binding changes.",
+        "workflowAgentsChanged": "Whether the definition's workflow-level agents map changes.",
+        "otherChanges": "Other top-level definition fields that change, sorted.",
+        "diagnostics": "Validation result of the proposed definition."
+      }
+    },
+    "WorkflowEditProposal": {
+      "fields": [
+        "id",
+        "workflowId",
+        "draftId",
+        "baseDraftVersion",
+        "conversationId",
+        "turnId",
+        "definition",
+        "digest",
+        "changeSummary",
+        "status",
+        "proposedBy",
+        "decidedBy",
+        "decidedAt",
+        "appliedDraftVersion",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "workflowId": "uuid",
+        "draftId": "uuid",
+        "baseDraftVersion": "integer",
+        "conversationId": "uuid|null",
+        "turnId": "uuid|null",
+        "definition": "json",
+        "digest": "string",
+        "changeSummary": "WorkflowEditChangeSummary",
+        "status": "enum(proposed|applied|rejected|superseded)",
+        "proposedBy": "uuid",
+        "decidedBy": "uuid|null",
+        "decidedAt": "timestamp|null",
+        "appliedDraftVersion": "integer|null",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [
+        "conversationId",
+        "turnId",
+        "decidedBy",
+        "decidedAt",
+        "appliedDraftVersion"
+      ],
+      "description": "A proposed change to a workflow's draft, waiting for a person allowed to edit the draft to approve or reject it. Approving writes it through the editor's draft update; nothing runs, publishes or activates.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying the edit proposal.",
+        "workflowId": "Workflow whose draft the proposal changes.",
+        "draftId": "Draft the proposal was made against.",
+        "baseDraftVersion": "Draft version the proposal was made against; approving refuses with PRECONDITION_FAILED when the draft has moved on.",
+        "conversationId": "Conversation the proposal came from, or null.",
+        "turnId": "Coordinator turn that made the proposal, or null.",
+        "definition": "Complete proposed workflow definition, stored as canonical JSON.",
+        "digest": "SHA-256 of the canonical proposed definition.",
+        "changeSummary": "Typed difference from the base draft and the validator's diagnostics.",
+        "status": "proposed until decided; then applied or rejected. superseded is reserved for a proposal whose draft was published first.",
+        "proposedBy": "Principal that made the proposal: a person or an agent.",
+        "decidedBy": "Person who approved or rejected the proposal; null while proposed.",
+        "decidedAt": "When the proposal was decided; null while proposed.",
+        "appliedDraftVersion": "Draft version the approval wrote; null unless applied.",
+        "createdAt": "When the proposal was recorded.",
+        "updatedAt": "When the proposal last changed.",
+        "version": "Optimistic-concurrency version a decision must name in If-Match."
+      }
+    },
     "WorkflowDefinitionProposal": {
       "fields": [
         "id",
@@ -41731,6 +41911,24 @@
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
     "workflows.updated": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "workflowEditProposal.proposed": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "workflowEditProposal.decided": {
       "schemaVersion": 1,
       "payloadFields": {
         "resourceId": "uuid",

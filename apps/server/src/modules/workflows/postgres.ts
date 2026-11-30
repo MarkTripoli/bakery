@@ -69,6 +69,12 @@ import {
   decideWorkflowDefinitionProposal,
   getWorkflowDefinitionProposal,
 } from "./definition-proposals.ts";
+import {
+  createWorkflowEditProposal,
+  createWorkflowEditProposalsListHandler,
+  decideWorkflowEditProposal,
+  getWorkflowEditProposal,
+} from "./edit-proposals.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -722,7 +728,7 @@ const DRAFT_VERSION_SELECT =
      from bakery.workflow_drafts
     where organization_id = $1 and workflow_id = $2`;
 
-async function requireWorkflowVisible(
+export async function requireWorkflowVisible(
   transaction: PgTransactionClient,
   organizationId: string,
   workflowId: string,
@@ -914,7 +920,7 @@ function requireOrganizationMayEdit(originKind: string): void {
 }
 
 /** Locks the definition row; a system-managed definition rejects every authoring mutation. */
-async function lockAuthoringDefinition(
+export async function lockAuthoringDefinition(
   transaction: PgTransactionClient,
   organizationId: string,
   workflowId: string,
@@ -1627,6 +1633,22 @@ export async function validateWorkflow(
     context,
   );
   const { definition } = input as { definition: JsonValue };
+  return await validateWorkflowDocument(transaction, {
+    organizationId,
+    principalId,
+    definition,
+  });
+}
+
+export async function validateWorkflowDocument(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    principalId: string;
+    definition: JsonValue;
+  }>,
+) {
+  const { organizationId, principalId, definition } = facts;
   const calls = await loadCalledWorkflows(
     transaction,
     organizationId,
@@ -1719,6 +1741,10 @@ export function createWorkflowsHandlers(
     createListing: createWorkflowListing,
     getProposal: getWorkflowDefinitionProposal,
     decideProposal: decideWorkflowDefinitionProposal,
+    createEditProposal: createWorkflowEditProposal,
+    listEditProposals: createWorkflowEditProposalsListHandler(secret),
+    getEditProposal: getWorkflowEditProposal,
+    decideEditProposal: decideWorkflowEditProposal,
     createPublishGrant: createDefinitionPublishGrant,
     deletePublishGrant: deleteDefinitionPublishGrant,
     createAgentPowerGrant,
