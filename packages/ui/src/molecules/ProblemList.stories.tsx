@@ -60,7 +60,16 @@ function Examples() {
         tone="danger"
       />
       <output data-testid="problems-jumped">{jumped}</output>
-      <ProblemList status="Ready to publish." tone="success" />
+      <ProblemList
+        status="Ready to publish."
+        toggle={{
+          open: false,
+          showLabel: "Show all",
+          hideLabel: "Hide list",
+          onOpenChange: () => undefined,
+        }}
+        tone="success"
+      />
     </Stack>
   );
 }

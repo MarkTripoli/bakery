@@ -1078,7 +1078,7 @@ test.describe("auth journey", () => {
       .toBeVisible();
     // Two-factor off is a row with a Turn on button, not a link to a page.
     await page.getByRole("button", {
-      name: "Set up two-factor authentication",
+      name: "Turn on two-factor authentication",
       exact: true,
     })
       .click();

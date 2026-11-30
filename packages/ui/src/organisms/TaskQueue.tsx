@@ -1,10 +1,7 @@
 import {
-  createContext,
-  Fragment,
   type HTMLAttributes,
   type MouseEvent,
   type ReactNode,
-  useContext,
   useId,
   useState,
 } from "react";
@@ -121,54 +118,21 @@ function RowLink(
     selected: boolean;
   },
 ) {
-  const id = useId();
   return (
     <a
       aria-current={selected ? "true" : undefined}
-      aria-describedby={`${id}-details`}
-      aria-labelledby={`${id}-title`}
       className="ui-task-queue__link"
       href={row.href}
       onClick={(event) => onOpen?.(event, row)}
       onFocus={() => onPreview?.(row)}
     >
-      <RowIds.Provider value={id}>{children}</RowIds.Provider>
+      {children}
     </a>
   );
 }
 
-const RowIds = createContext("");
-
 function RowTitle({ children }: { children: ReactNode }) {
-  const id = useContext(RowIds);
-  return (
-    <span className="ui-task-queue__title" id={`${id}-title`}>{children}</span>
-  );
-}
-
-function RowDetails(
-  { columns, row }: {
-    columns: TaskQueueProps["columns"];
-    row: TaskQueueRow;
-  },
-) {
-  const id = useContext(RowIds);
-  const parts = [
-    row.reference,
-    columns?.application !== false ? row.application : null,
-    row.stage,
-    row.age,
-  ].filter((part) => part !== null && part !== undefined);
-  return (
-    <span id={`${id}-details`} hidden>
-      {parts.map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 && " · "}
-          {part}
-        </Fragment>
-      ))}
-    </span>
-  );
+  return <span className="ui-task-queue__title">{children}</span>;
 }
 
 function TableQueue(
@@ -232,7 +196,6 @@ function TableQueue(
                         {row.reference}
                       </span>
                     )}
-                    <RowDetails columns={columns} row={row} />
                   </RowLink>
                 </td>
                 {application && <td>{row.application}</td>}
@@ -336,7 +299,6 @@ function ListGroup(
                       {age}
                     </span>
                   )}
-                <RowDetails columns={columns} row={row} />
               </RowLink>
             </li>
           );
