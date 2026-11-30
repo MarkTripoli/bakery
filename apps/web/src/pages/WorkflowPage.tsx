@@ -28,6 +28,7 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -531,7 +532,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 action={
                   <UI.Button
                     variant="secondary"
-                    onClick={() => void navigate({ to: "/library" })}
+                    onClick={() =>
+                      void navigate(leaveDeadEnd({ to: "/library" }))}
                   >
                     {translate("library.workflow.back" as never)}
                   </UI.Button>

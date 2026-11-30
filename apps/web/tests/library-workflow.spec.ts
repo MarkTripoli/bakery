@@ -1,3 +1,4 @@
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { presetRead } from "./helpers/preset-read.ts";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
@@ -911,6 +912,7 @@ for (
         .toBeVisible();
       await page.getByRole("button", { name: "Back to the library" }).click();
       await expect(page).toHaveURL(/\/library$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
   });
 }

@@ -14,6 +14,7 @@ import {
 } from "../api/query.ts";
 import type { DurableSyncConnectivity } from "../api/durable-sync.ts";
 import type { TaskCursorQuery, TaskResponse } from "../api/client.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
   type OrganizationScopeRestore,
@@ -731,7 +732,7 @@ function Detail(
             action={
               <UI.Button
                 variant="secondary"
-                onClick={() => void navigate({ to: "/tasks" })}
+                onClick={() => void navigate(leaveDeadEnd({ to: "/tasks" }))}
               >
                 {t("tasks.detail.unavailable.back")}
               </UI.Button>

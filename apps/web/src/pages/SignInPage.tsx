@@ -9,6 +9,7 @@ import {
   type AuthProviderFailureCode,
 } from "@bakery/contracts/auth-provider-client";
 import { useBakeryApi } from "../api/context.tsx";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { invitationPreviewQueryOptions } from "../api/query.ts";
 import {
@@ -514,7 +515,8 @@ export function SignInPage(
     return (
       <InvitationScreen
         onAccept={() => {}}
-        onBackToSignIn={() => void navigate({ to: SIGN_IN_PATH, search: {} })}
+        onBackToSignIn={() =>
+          void navigate(leaveDeadEnd({ to: SIGN_IN_PATH, search: {} }))}
         onCreateAccount={() => {}}
         onDecline={() => {}}
         onOpenOrganization={() => {}}

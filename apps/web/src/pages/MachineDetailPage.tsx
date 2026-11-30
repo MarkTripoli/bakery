@@ -31,6 +31,7 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -578,7 +579,8 @@ export function MachineDetailPage(
               action={
                 <UI.Button
                   variant="secondary"
-                  onClick={() => void navigate({ to: "/machines" })}
+                  onClick={() =>
+                    void navigate(leaveDeadEnd({ to: "/machines" }))}
                 >
                   {message(translate, "machines.missing.back")}
                 </UI.Button>

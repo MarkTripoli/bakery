@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -119,6 +120,7 @@ for (const status of [404, 403] as const) {
       await empty.getByRole("button", { name: "Back to Work", exact: true })
         .click();
       await expect(page).toHaveURL(/\/tasks$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(taskId));
     },
   );
 }

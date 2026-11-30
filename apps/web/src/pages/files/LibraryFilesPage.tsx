@@ -5,6 +5,7 @@ import * as UI from "@bakery/ui";
 import type { LibraryEntry } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { fileLibraryEntriesQueryOptions } from "../../api/query.ts";
+import { leaveDeadEnd } from "../../app/dead-end.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -276,7 +277,7 @@ export function LibraryFilesPage({ path }: { readonly path: string }) {
               action={
                 <UI.Button
                   variant="secondary"
-                  onClick={() => void navigate({ to: "/files" })}
+                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
                 >
                   {translate("files.notFound.action")}
                 </UI.Button>
