@@ -93,8 +93,31 @@ class ProblemGlyph extends GutterMarker {
       }px`;
       delete wrapper.dataset.dismissed;
     };
-    wrapper.addEventListener("pointerenter", place);
-    trigger.addEventListener("focus", place);
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (!wrapper.isConnected) {
+        document.removeEventListener("keydown", dismissOnEscape);
+        return;
+      }
+      if (event.key !== "Escape") return;
+      wrapper.dataset.dismissed = "true";
+      wrapper.dataset.open = "false";
+    };
+    const listenForEscape = () =>
+      document.addEventListener("keydown", dismissOnEscape);
+    const stopListeningWhenAway = () => {
+      if (!wrapper.matches(":hover, :focus-within")) {
+        document.removeEventListener("keydown", dismissOnEscape);
+      }
+    };
+    wrapper.addEventListener("pointerenter", () => {
+      place();
+      listenForEscape();
+    });
+    wrapper.addEventListener("pointerleave", stopListeningWhenAway);
+    trigger.addEventListener("focus", () => {
+      place();
+      listenForEscape();
+    });
     trigger.addEventListener("click", () => {
       place();
       wrapper.dataset.open = wrapper.dataset.open === "true" ? "false" : "true";
@@ -102,13 +125,8 @@ class ProblemGlyph extends GutterMarker {
     wrapper.addEventListener("focusout", (event) => {
       if (!wrapper.contains(event.relatedTarget as Node | null)) {
         wrapper.dataset.open = "false";
+        stopListeningWhenAway();
       }
-    });
-    wrapper.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      wrapper.dataset.dismissed = "true";
-      wrapper.dataset.open = "false";
     });
     wrapper.append(trigger, content);
     return wrapper;

@@ -75,6 +75,19 @@
   display: inline-grid;
   padding: var(--space-0);
 }
+@media (pointer: coarse) {
+  .ui-code-editor .cm-editor .ui-code-editor__problem-gutter {
+    min-inline-size: var(--target-coarse);
+  }
+  .ui-code-editor__tip-trigger {
+    position: relative;
+  }
+  .ui-code-editor__tip-trigger::after {
+    content: "";
+    inset: calc((100% - var(--target-coarse)) / 2);
+    position: absolute;
+  }
+}
 .ui-code-editor__tip-trigger:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);

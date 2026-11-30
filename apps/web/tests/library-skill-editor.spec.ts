@@ -340,6 +340,87 @@ for (
       await expect(tip).toBeHidden();
     });
 
+    test("Escape closes a tip opened by hovering while the pointer stays and the caret keeps its place", async ({ page }) => {
+      test.skip(viewport.phone, "hovering is a pointer interaction");
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text:
+            "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
+          mediaType: "text/markdown",
+        }],
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "invalid_yaml",
+          message: 'Column 18: The colon after "Use when" starts a new field.',
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByTestId("skill-editor-problems").getByRole("button", {
+        name: /SKILL.md · line 3, column 18/,
+      }).click();
+      const editor = page.getByTestId("skill-editor-text");
+      const tip = editor.getByRole("tooltip");
+      await editor.locator(".ui-code-editor__tip-trigger").hover();
+      await expect(tip).toBeVisible();
+      await editor.locator(".cm-content").focus();
+      await page.keyboard.press("Escape");
+      await expect(tip).toBeHidden();
+      await expect(editor.locator(".cm-content")).toBeFocused();
+    });
+
+    test("the glyph answers a tap over at least 44 by 44 px on a touch screen", async ({ page }) => {
+      test.skip(!viewport.phone, "the larger target is for touch screens");
+      await page.goto("about:blank");
+      test.skip(
+        !(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)),
+        "the larger target is for touch screens",
+      );
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text:
+            "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
+          mediaType: "text/markdown",
+        }],
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "invalid_yaml",
+          message: 'Column 18: The colon after "Use when" starts a new field.',
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByTestId("skill-editor-problems").getByRole("button", {
+        name: /SKILL.md · line 3, column 18/,
+      }).click();
+      const glyph = page.getByTestId("skill-editor-text").locator(
+        ".ui-code-editor__tip-trigger .ui-code-editor__glyph",
+      );
+      await expect(glyph).toBeVisible();
+      const reach = await page.evaluate(() => {
+        const trigger = document.querySelector(".ui-code-editor__tip-trigger")!;
+        const box = trigger.querySelector(".ui-code-editor__glyph")!
+          .getBoundingClientRect();
+        const answers = (x: number, y: number) =>
+          trigger.contains(document.elementFromPoint(x, y));
+        const centreX = box.left + box.width / 2;
+        const centreY = box.top + box.height / 2;
+        let wide = 0;
+        let tall = 0;
+        for (let step = -40; step <= 40; step += 1) {
+          if (answers(centreX + step, centreY)) wide += 1;
+          if (answers(centreX, centreY + step)) tall += 1;
+        }
+        return { wide, tall };
+      });
+      expect(reach.tall).toBeGreaterThanOrEqual(44);
+      expect(reach.wide).toBeGreaterThanOrEqual(44);
+    });
+
     test("a file that is not Markdown has numbered lines and no preview", async ({ page }) => {
       await skillEditorFixture(page, {
         files: [{
