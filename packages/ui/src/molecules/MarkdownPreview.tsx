@@ -235,7 +235,9 @@ export function MarkdownPreview(
     <div
       className="ui-markdown"
       data-cut={cut ? "panel" : undefined}
+      data-state="default"
       data-ui-component="markdownPreview"
+      data-variant="default"
     >
       {split.kind === "unread"
         ? <CodeBox label={labels.code} still={cut} text={split.source} />
