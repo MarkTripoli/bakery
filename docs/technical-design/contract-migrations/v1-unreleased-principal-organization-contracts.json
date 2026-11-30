@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "92e176a74ac85c45e4579f21ec2da9f854e5ae33"
+    "580bbc5c90cbd4d6cb78f926e66516dcd6d9bb71"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:ba1ed0309df8874d5616d274669ace9d6b601473266f5091f1c1c1c004b2a74b",
-  "reason": "Rebound onto main 92e176a7: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced.",
+  "reason": "Rebound onto main 580bbc5c: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
