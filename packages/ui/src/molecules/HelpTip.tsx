@@ -42,27 +42,14 @@ export type HelpTipProps =
     closeLabel?: string;
     /** The button's accessible name, such as "About enforcement". */
     label: string;
-    /**
-     * Where the tooltip opens from 744px up: "auto" (the default) below the
-     * button in the top half of the window and above it in the bottom half;
-     * "above" always above, for a tip whose text would cover the line it explains.
-     */
     placement?: "auto" | "above";
   };
 
 /** Fired on the window when a HelpTip opens, so the others close. */
 const OPENED = "bakery:help-tip-opened";
+const BESIDE_GAP = 8;
+const EDGE = 16;
 
-/**
- * Explains the label it sits after: an information button that shows its help
- * text on hover, on keyboard focus and on a tap. From 744px up the text is a
- * tooltip anchored to the start of the button, at most 320px wide. Below that
- * it is a panel pinned to the bottom of the screen, because a floating tooltip
- * cannot stay inside a narrow screen for every button position: the panel's
- * first line is the button's label and it has a close button. Escape, leaving
- * the button, a tap elsewhere and (on a phone) scrolling close it. It is help,
- * not a dialog: no backdrop, no focus trap, focus stays on the button.
- */
 export function HelpTip(
   {
     children,
@@ -76,36 +63,88 @@ export function HelpTip(
   const id = useId();
   const textId = `${id}-text`;
   const rootRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLSpanElement>(null);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [tapped, setTapped] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const open = !dismissed && (hovered || focused || tapped);
-  // From 744px the text is placed against the window, next to its button, so a
-  // table's or a list's own scrolling cannot clip it; below that it is a panel.
   const [place, setPlace] = useState<CSSProperties | undefined>(undefined);
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const button = rootRef.current?.querySelector("button");
-      if (!button || globalThis.matchMedia("(max-width: 743px)").matches) {
+      const panel = panelRef.current;
+      if (
+        !button || !panel || globalThis.matchMedia("(max-width: 743px)").matches
+      ) {
         setPlace(undefined);
         return;
       }
       const box = button.getBoundingClientRect();
       const rtl = getComputedStyle(button).direction === "rtl";
-      const below = placement === "auto" &&
-        box.top < globalThis.innerHeight / 2;
-      // The start edge of the button, kept 16px inside the window for the widest panel.
       const width = document.documentElement.clientWidth;
-      const room = Math.min(320, width - 32);
-      const start = rtl ? width - box.right : box.left;
-      setPlace({
-        insetInlineStart: Math.max(16, Math.min(start, width - room - 16)),
-        ...(below
-          ? { insetBlockStart: box.bottom }
-          : { insetBlockEnd: globalThis.innerHeight - box.top }),
+      const height = globalThis.innerHeight;
+      const size = panel.getBoundingClientRect();
+      const top = Math.max(
+        EDGE,
+        Math.min(box.top, height - size.height - EDGE),
+      );
+      const room = Math.min(320, width - 2 * EDGE);
+      const start = Math.max(
+        EDGE,
+        Math.min(rtl ? width - box.right : box.left, width - room - EDGE),
+      );
+      const others = [
+        ...document.querySelectorAll(".ui-help-tip > button"),
+      ].filter((other) => other !== button).map((other) =>
+        other.getBoundingClientRect()
+      );
+      const covers = (x: number, y: number) =>
+        others.some((other) =>
+          x < other.right && other.left < x + size.width &&
+          y < other.bottom && other.top < y + size.height
+        );
+      type Candidate = {
+        readonly style: CSSProperties;
+        readonly x: number;
+        readonly y: number;
+      };
+      const beside = (x: number): Candidate => ({
+        style: { left: x, insetBlockStart: top, marginBlock: 0 },
+        x,
+        y: top,
       });
+      const after = box.right + BESIDE_GAP;
+      const before = box.left - BESIDE_GAP - size.width;
+      const fitsAfter = after + size.width <= width - EDGE;
+      const fitsBefore = before >= EDGE;
+      const preferred = rtl
+        ? (fitsBefore ? [beside(before)] : [])
+        : (fitsAfter ? [beside(after)] : []);
+      const last = rtl
+        ? (fitsAfter ? [beside(after)] : [])
+        : (fitsBefore ? [beside(before)] : []);
+      const belowBox: Candidate = {
+        style: { insetInlineStart: start, insetBlockStart: box.bottom },
+        x: start,
+        y: box.bottom + BESIDE_GAP,
+      };
+      const aboveBox: Candidate = {
+        style: { insetInlineStart: start, insetBlockEnd: height - box.top },
+        x: start,
+        y: box.top - BESIDE_GAP - size.height,
+      };
+      const verticals = placement === "auto" && box.top < height / 2
+        ? [belowBox, aboveBox]
+        : [aboveBox];
+      const candidates = placement === "above"
+        ? verticals
+        : [...preferred, ...verticals, ...last];
+      setPlace(
+        (candidates.find((candidate) => !covers(candidate.x, candidate.y)) ??
+          candidates[0]).style,
+      );
     };
     place();
     globalThis.addEventListener("resize", place);
@@ -208,7 +247,18 @@ export function HelpTip(
       >
         <IconGlyph name="info" size="small" />
       </IconButton>
-      <span className="ui-help-tip__panel" style={place}>
+      <span
+        className="ui-help-tip__panel"
+        onPointerDown={() => {
+          if (!globalThis.matchMedia("(max-width: 743px)").matches) {
+            setHovered(false);
+            setTapped(false);
+            setDismissed(true);
+          }
+        }}
+        ref={panelRef}
+        style={place}
+      >
         <span className="ui-help-tip__head">
           <span className="ui-help-tip__title">{label}</span>
           <IconButton label={closeLabel} onClick={close} variant="compact">
