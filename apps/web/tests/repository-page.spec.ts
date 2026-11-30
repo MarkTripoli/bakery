@@ -1604,6 +1604,47 @@ test.describe("names, testing a name, and details for support", () => {
     );
   });
 
+  test("an other name already used says so, not that it was refused", async ({ page }) => {
+    const { seen } = await open(page, { usedRole: "web" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(
+      sheet(page).getByText(
+        "“web” is already used in this application. Names must be unique in an application.",
+      ),
+    ).toBeVisible();
+    await expect(sheet(page).getByText(/can't be used as a name/))
+      .toHaveCount(0);
+    await expect(sheet(page).getByLabel("Other names")).toBeFocused();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual(["web"]);
+  });
+
+  test("removing a saved other name does not send the ones saved before it again", async ({ page }) => {
+    const { seen } = await open(page, { refuseRole: "bad" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    const others = sheet(page).getByLabel("Other names");
+    await others.fill("web, core, bad");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“bad” can't be used as a name."))
+      .toBeVisible();
+    await others.fill("core, bad");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“bad” can't be used as a name."))
+      .toBeVisible();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
+      "web",
+      "core",
+      "bad",
+      "bad",
+    ]);
+    await expect(sheet(page).getByText(/is already used/)).toHaveCount(0);
+  });
+
   test("an other name the server refuses is named under Other names, with focus there and the text kept", async ({ page }) => {
     const { seen } = await open(page, { refuseRole: "web" });
     await card(page).getByRole("button", { name: "Add a name" }).click();

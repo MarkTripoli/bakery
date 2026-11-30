@@ -86,6 +86,7 @@ export type Options = {
   /** What writing a name answers. */
   nameWrite?: "conflict" | "down";
   refuseRole?: string;
+  usedRole?: string;
   /** What testing a name finds. */
   resolve?: "this" | "other" | "none" | "archived" | "ambiguous" | "foreign";
 };
@@ -757,6 +758,9 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         }
         if (options.nameWrite === "down") {
           return route.fulfill(problem(500, "INTERNAL"));
+        }
+        if (body.role === options.usedRole) {
+          return route.fulfill(problem(409, "STATE_CONFLICT"));
         }
         if (body.role === options.refuseRole) {
           return route.fulfill(

@@ -43,7 +43,7 @@ export function NamesSheet(
   const refusedOthers = writes.refusal !== null
     ? writes.refusal
     : tried && refused !== null
-    ? { name: refused, reason: null }
+    ? { name: refused, kind: "refused" as const, reason: null }
     : null;
   const disabled = !canManage || writes.pending;
   const set = (patch: Partial<NameValues>) =>
@@ -244,13 +244,19 @@ export function NamesSheet(
                 hint={translate(
                   "projects.repository.names.form.othersHelp" as never,
                 )}
-                error={refusedOthers === null ? undefined : [
-                  translate(
-                    "projects.repository.names.form.refused" as never,
-                    { name: refusedOthers.name },
-                  ),
-                  refusedOthers.reason,
-                ].filter((part) => part !== null).join(" ")}
+                error={refusedOthers === null
+                  ? undefined
+                  : refusedOthers.kind === "used"
+                  ? translate("projects.repository.names.form.used" as never, {
+                    name: refusedOthers.name,
+                  })
+                  : [
+                    translate(
+                      "projects.repository.names.form.refused" as never,
+                      { name: refusedOthers.name },
+                    ),
+                    refusedOthers.reason,
+                  ].filter((part) => part !== null).join(" ")}
               >
                 <UI.TextInput
                   type="text"

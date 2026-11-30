@@ -36,6 +36,7 @@ type Intent = { readonly signature: string; readonly key: string };
 
 export type NameRefusal = {
   readonly name: string;
+  readonly kind: "used" | "refused";
   readonly reason: string | null;
 };
 
@@ -85,7 +86,8 @@ export function useRepositoryNames(
           if (step.name !== null && (status === 422 || status === 409)) {
             setRefusal({
               name: step.name,
-              reason: problemIssueMessage(result.error),
+              kind: status === 409 ? "used" : "refused",
+              reason: status === 409 ? null : problemIssueMessage(result.error),
             });
           } else {
             setFailure(failureOf(result.error));
@@ -101,8 +103,8 @@ export function useRepositoryNames(
     }
   };
 
-  const createStep = (write: NameWrite, index: number): Step => ({
-    signature: `add:${index}:${JSON.stringify(write.input)}`,
+  const createStep = (write: NameWrite): Step => ({
+    signature: `add:${JSON.stringify(write.input)}`,
     name: write.name,
     send: async (key) => {
       const result = await api.createRepositoryRole({
