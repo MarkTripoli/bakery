@@ -8127,5 +8127,6 @@
   "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
-  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫"
+  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫",
+  "notifications.bell.unreadCapped": "⟪Notifications, {count} unread, {cap}+⟫"
 }

@@ -182,7 +182,16 @@ export function bellStatusOf(
   return count > 0 ? { state: "unread", count } : { state: "none" };
 }
 
-const BELL_BADGE_CAP = 99;
+export const BELL_BADGE_CAP = 99;
+
+export function bellUnreadName(count: number, translate: Translator): string {
+  return count > BELL_BADGE_CAP
+    ? translate("notifications.bell.unreadCapped", {
+      count,
+      cap: BELL_BADGE_CAP,
+    })
+    : translate("notifications.bell.unread", { count });
+}
 
 /**
  * The bell's accessible name for a status.
@@ -198,14 +207,8 @@ export function bellAccessibleName(
   translate: Translator,
 ): string {
   switch (status.state) {
-    case "unread": {
-      const unread = translate("notifications.bell.unread", {
-        count: status.count,
-      });
-      return status.count > BELL_BADGE_CAP
-        ? `${unread}, ${BELL_BADGE_CAP}+`
-        : unread;
-    }
+    case "unread":
+      return bellUnreadName(status.count, translate);
     case "unknown":
       return translate("notifications.bell.unknown");
     default:

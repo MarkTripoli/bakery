@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import {
   bellAccessibleName,
   bellStatusOf,
+  bellUnreadName,
   DAY_GROUP_ORDER,
   dayGroupOf,
   groupByDay,
@@ -140,6 +141,8 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
   const translate = (key: string, values?: Record<string, unknown>) =>
     key === "notifications.bell.unread"
       ? `Notifications, ${values?.count} unread`
+      : key === "notifications.bell.unreadCapped"
+      ? `Notifications, ${values?.count} unread, ${values?.cap}+`
       : key === "notifications.bell.unknown"
       ? "Notifications, count unavailable"
       : key === "notifications.bell.noneUnread"
@@ -161,6 +164,10 @@ Deno.test("the bell's name carries the true count, not the drawn cap", () => {
   assertEquals(
     bellAccessibleName({ state: "unread", count: 120 }, translate),
     "Notifications, 120 unread, 99+",
+  );
+  assertEquals(
+    bellUnreadName(100, translate),
+    "Notifications, 100 unread, 99+",
   );
   assertEquals(
     bellAccessibleName({ state: "unknown" }, translate),

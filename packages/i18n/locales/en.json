@@ -6773,6 +6773,7 @@
   "notifications.bell.label": "Notifications",
   "notifications.bell.noneUnread": "Notifications, none unread",
   "notifications.bell.unread": "Notifications, {count} unread",
+  "notifications.bell.unreadCapped": "Notifications, {count} unread, {cap}+",
   "notifications.bell.unknown": "Notifications, count unavailable",
   "notifications.bell.newArrivals": "{count, plural, one {# new notification} other {# new notifications}}",
   "notifications.title": "Notifications",
