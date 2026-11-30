@@ -775,6 +775,8 @@ test("a task refused because the default branch changed names the cause, keeps t
   );
   await expect(page.getByText("This draft conflicts")).toHaveCount(0);
   await expect(field.retry(page)).toHaveCount(0);
+  await expect(notice).toBeFocused();
+  await expect(notice).toBeInViewport();
   await expect(field.title(page)).toHaveValue(task.title);
   await expect(field.start(page)).toBeEnabled();
   expect(refused).toBe(1);

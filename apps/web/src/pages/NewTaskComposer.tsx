@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
+import { focusAfterPaint } from "../app/focus.ts";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -134,6 +135,12 @@ export function NewTaskComposer(
     () => initial?.submission?.run === null,
   );
   const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
+  const branchNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (branchChangedFor !== null) {
+      focusAfterPaint(() => branchNotice.current);
+    }
+  }, [branchChangedFor]);
   const [titleCount, setTitleCount] = useState<number | null>(null);
   const [titleRefusals, setTitleRefusals] = useState(0);
   const [approval, setApproval] = useState(
@@ -365,20 +372,27 @@ export function NewTaskComposer(
     ? undefined
     : repositories.data?.items.find((item) => item.id === branchChangedFor);
   return (
-    <>
+    <UI.Stack gap="standard">
       {branchChanged !== undefined && (
-        <UI.InlineNotice data-testid="default-branch-changed" tone="error">
-          {t("tasks.composer.refusal.defaultBranchChanged", {
-            repository: `${branchChanged.owner}/${branchChanged.name}`,
-          })}{" "}
-          <RouterLink
-            params={{ repositoryId: branchChanged.id }}
-            search={{ check: undefined, settings: true }}
-            to="/projects/repositories/$repositoryId"
-          >
-            {t("tasks.composer.refusal.openSettings")}
-          </RouterLink>
-        </UI.InlineNotice>
+        <div
+          data-testid="default-branch-changed"
+          ref={branchNotice}
+          role="alert"
+          tabIndex={-1}
+        >
+          <UI.InlineNotice tone="error">
+            {t("tasks.composer.refusal.defaultBranchChanged", {
+              repository: `${branchChanged.owner}/${branchChanged.name}`,
+            })}{" "}
+            <RouterLink
+              params={{ repositoryId: branchChanged.id }}
+              search={{ check: undefined, settings: true }}
+              to="/projects/repositories/$repositoryId"
+            >
+              {t("tasks.composer.refusal.openSettings")}
+            </RouterLink>
+          </UI.InlineNotice>
+        </div>
       )}
       <UI.TaskComposerForm
         approval={declaresGates
@@ -423,6 +437,6 @@ export function NewTaskComposer(
         values={values}
         view={view}
       />
-    </>
+    </UI.Stack>
   );
 }
