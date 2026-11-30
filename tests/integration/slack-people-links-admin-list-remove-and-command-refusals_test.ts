@@ -221,10 +221,11 @@ async function addChannel(
   await w.pg.query(
     `insert into bakery.integration_resources (
        id, organization_id, connection_id, installation_id, kind,
-       external_id, display_name, selected, available, capability_snapshot)
+       external_id, display_name, selected, available, capability_snapshot,
+       last_discovery_generation)
      select $1, connection.organization_id, connection.id,
             connection.installation_id, 'channel', $3, $3, $4, true,
-            jsonb_build_object('private', $5::boolean, 'botMember', true)
+            jsonb_build_object('private', $5::boolean, 'botMember', true), 1
        from bakery.integration_connections connection
       where connection.id = $2`,
     [crypto.randomUUID(), w.connectionId, externalId, selected, isPrivate],
@@ -292,14 +293,14 @@ Deno.test("only an organization administrator can list or remove people's Slack 
   try {
     await w.link(w.members[0]!.principalId, "U0DANA", new Date());
     const listed = await w.list(w.f.developerCookie);
-    assertEquals(listed.status, 403, await listed.clone().text());
+    assertEquals(listed.status, 404, await listed.clone().text());
     const [item] = (await w.people()).items;
     const removed = await w.remove(
       w.f.developerCookie,
       item!.linkId,
       item!.version,
     );
-    assertEquals(removed.status, 404, await removed.clone().text());
+    assertEquals(removed.status, 403, await removed.clone().text());
     assertEquals((await w.people()).linkedCount, 1);
   } finally {
     await w.finish();

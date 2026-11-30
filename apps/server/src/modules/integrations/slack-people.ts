@@ -1,13 +1,13 @@
 import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
-import { contractSchemas, OrganizationRole } from "@bakery/contracts/contracts";
+import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import { IntegrationsImplementedAction as Action } from "@bakery/contracts/implemented-actions";
 import { appendDomainEvent } from "@bakery/persistence";
 import { decodeCursor } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { recordAuthAudit } from "../auth/application/audit.ts";
-import { roleSatisfies } from "../auth/application/authority.ts";
+import { authorizeOrganizationAdministrator } from "../auth/application/authorize.ts";
 import { organizationActor } from "./auth-attempts.ts";
 import { DEFAULT_LIMIT, keysetPage, listBinding } from "./connections.ts";
 import {
@@ -165,15 +165,9 @@ export async function removeLinkedPerson(
     [actor.organizationId, linkId, SLACK_LINK_PROVIDER, teamId],
   );
   const row = current.rows[0];
-  const administrator = actor.role !== undefined &&
-    roleSatisfies(actor.role, OrganizationRole.Admin);
-  const ownLink = row?.principalId === actor.subject.principalId;
-  if (row === undefined || (!administrator && !ownLink)) {
+  if (row === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  const reason = administrator && !ownLink
-    ? "revoked_by_admin"
-    : "unlinked_by_member";
   if (row.version !== expectedVersion) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
@@ -187,7 +181,7 @@ export async function removeLinkedPerson(
     organizationId: actor.organizationId,
     linkId,
     revokedBy: actor.subject.principalId,
-    reason,
+    reason: "revoked_by_admin",
     at: new Date(),
   });
   if (!revoked.ok) throw new StandardError({ code: "INTERNAL" });
@@ -201,7 +195,7 @@ export async function removeLinkedPerson(
       provider: SLACK_LINK_PROVIDER,
       connectionId,
       linkedPrincipalId: row.principalId,
-      reason,
+      reason: "revoked_by_admin",
       version: revoked.link.version,
     },
   });
@@ -214,4 +208,8 @@ export async function removeLinkedPerson(
     traceId: value.traceId,
   });
   return null;
+}
+
+export function authorizeLinkRemoval(context: ActionContext): void {
+  authorizeOrganizationAdministrator(organizationActor(context).actor);
 }

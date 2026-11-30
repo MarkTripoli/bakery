@@ -96,6 +96,7 @@ import {
 } from "./connections.ts";
 import { createGrant, createGrantListHandler, revokeGrant } from "./grants.ts";
 import {
+  authorizeLinkRemoval,
   createLinkedPeopleListHandler,
   removeLinkedPerson,
 } from "./slack-people.ts";
@@ -969,7 +970,11 @@ export function createIntegrationsActionRegistry(
     path: "/v1/integration-connections/:id/identity-links/:linkId",
     input: contractSchemas.Empty,
     output: contractSchemas.NoContent,
-    policy: { ...adminEdit, access: ActionAccess.LinkedPrincipalOrAdmin },
+    policy: {
+      ...adminEdit,
+      access: ActionAccess.LinkedPrincipalOrAdmin,
+      authorize: authorizeLinkRemoval,
+    },
     explicitIdempotency: "key-and-if-match",
     handler: removeLinkedPerson,
   }).register({

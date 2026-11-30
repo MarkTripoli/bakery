@@ -60,6 +60,8 @@ const implementedIntegrationActions = [
   "mySlackLink.get",
   "mySlackLink.delete",
   "mySlackLinkAttempts.create",
+  "externalIdentityLinks.list",
+  "externalIdentityLinks.delete",
 ].sort();
 
 Deno.test("integrations registry implements exactly its listed catalog actions with catalog parity", () => {
