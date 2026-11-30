@@ -25728,6 +25728,7 @@ const transportSchemas = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
@@ -25757,13 +25758,15 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "createdBy": "uuid",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "installationSettingsUrl": "string|null"
       },
       "nullableFields": [
         "secretId",
         "grantedScopeNames",
         "removedBy",
-        "lastCheckedAt"
+        "lastCheckedAt",
+        "installationSettingsUrl"
       ],
       "description": "An organization's binding to one host-verified provider installation, such as a GitHub App installation or Slack workspace: label, validated config, granted provider permissions, and lifecycle status (`pending`/`enabled`/`disabled`/`degraded`/`revoked`), where `degraded` reflects a failed health check rather than an Admin action. Read via GET /v1/integration-connections/{id}; Admins create and update it.",
       "fieldDescriptions": {
@@ -25782,7 +25785,8 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "createdBy": "Principal id of the member who connected it (completed the provider setup), so a client can show who connected the integration and when; resolve the name through the organization member list.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "installationSettingsUrl": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
       }
     },
     "IntegrationGrant": {
@@ -33340,6 +33344,7 @@ const transportSchemas = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",
@@ -33374,7 +33379,8 @@ const transportSchemas = {
         "webhookSecretRevision": "integer|null",
         "registeredByPrincipalId": "uuid|null",
         "registeredAt": "timestamp|null",
-        "version": "integer"
+        "version": "integer",
+        "public": "boolean|null"
       },
       "nullableFields": [
         "appId",
@@ -33391,7 +33397,8 @@ const transportSchemas = {
         "registeredAt",
         "clientSecretRevision",
         "privateKeyRevision",
-        "webhookSecretRevision"
+        "webhookSecretRevision",
+        "public"
       ],
       "optionalFields": [
         "clientSecretRevision",
@@ -33420,7 +33427,8 @@ const transportSchemas = {
         "webhookSecretRevision": "Revision number of the active webhook secret version, or null when none is stored; earlier revisions are kept for audit and never returned.",
         "registeredByPrincipalId": "Installation administrator who stored the registration through the manifest callback or by pasting existing credentials, or null when unregistered.",
         "registeredAt": "UTC timestamp when the registration was stored, or null when unregistered.",
-        "version": "Registration record version; 0 when unregistered."
+        "version": "Registration record version; 0 when unregistered.",
+        "public": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
       }
     },
     "SkillStorageSettings": {

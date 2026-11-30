@@ -49942,6 +49942,20 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
               },
+              "installationSettingsUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+              },
               "config": {
                 "anyOf": [
                   {
@@ -50166,6 +50180,7 @@ export const clientManifest = {
               "provider",
               "label",
               "externalAccountId",
+              "installationSettingsUrl",
               "config",
               "secretId",
               "grantedScopes",
@@ -74181,6 +74196,20 @@ export const clientManifest = {
           "maxLength": 65536,
           "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
         },
+        "installationSettingsUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
+        },
         "config": {
           "anyOf": [
             {
@@ -74405,6 +74434,7 @@ export const clientManifest = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
@@ -103186,6 +103216,19 @@ export const clientManifest = {
           ],
           "description": "IntegrationAppRegistration.ownerType may be null in this transport value."
         },
+        "public": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationAppRegistration.public may be null in this transport value."
+        },
         "htmlUrl": {
           "anyOf": [
             {
@@ -103400,6 +103443,7 @@ export const clientManifest = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",

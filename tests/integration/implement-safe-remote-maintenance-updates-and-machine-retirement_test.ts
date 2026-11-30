@@ -152,6 +152,56 @@ Deno.test("a busy machine waits for idle and its running attempt is untouched", 
     assertEquals(await claimStatus(fixture, worker), 204);
   }));
 
+Deno.test("an Admin cancels an update waiting for idle, and the machine takes work again", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-cancel-wait",
+      slots: 2,
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportMaintenanceInventory(fixture, worker);
+    await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const running = await claimAssignment(fixture, worker);
+    const created = await createMaintenance(fixture, hostId, {
+      verb: "update_component",
+      componentKey: "harness.bakery",
+      targetVersion: "1.1",
+    });
+    const waiting = await created.json() as MaintenanceOperation;
+    assertEquals(waiting.phase, "waiting_for_idle");
+
+    const canceled = await cancelMaintenance(fixture, hostId, waiting.id);
+    assertEquals(canceled.status, 200);
+    assertEquals(
+      (await canceled.json() as MaintenanceOperation).phase,
+      "canceled",
+    );
+    const attempt = await fixture.pgDatabase.query<{ status: string }>(
+      `select status from bakery.job_attempts where id = $1`,
+      [running.attemptId],
+    );
+    assertEquals(attempt.rows[0]?.status, "leased");
+    await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const next = await claimAssignment(fixture, worker);
+    assert(next.attemptId !== running.attemptId);
+
+    const again = await createMaintenance(fixture, hostId, {
+      verb: "update_component",
+      componentKey: "harness.bakery",
+      targetVersion: "1.1",
+    });
+    assertEquals(again.status, 201);
+    await again.body?.cancel();
+  }));
+
 Deno.test("a second mutating request conflicts while read-only verbs still queue", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-serial" });

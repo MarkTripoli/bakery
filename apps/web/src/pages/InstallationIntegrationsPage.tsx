@@ -16,11 +16,13 @@ import {
 import { useSingleFlightSubmit } from "../app/auth-form.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
+  type AppOwner,
   type CreateStatus,
   InstallationIntegrationsScreen,
   type IntegrationsView,
   type ManifestHandoff,
   parseAppName,
+  parseOrganizationLogin,
   type RegisteredApp,
   type RegistrationOutcome,
 } from "../screens/InstallationIntegrationsScreen.tsx";
@@ -94,6 +96,7 @@ function registeredApp(
     ownerLogin,
     ownerType,
     registeredAt: registration.registeredAt,
+    public: registration.public,
     permissions: permissionEntries(registration.permissions),
     secrets: {
       clientSecret: registration.clientSecretRevision ?? null,
@@ -140,6 +143,9 @@ export function InstallationIntegrationsPage(
     defaultAppName(globalThis.location?.hostname ?? "")
   );
   const [handoff, setHandoff] = useState<ManifestHandoff | null>(null);
+  const [owner, setOwner] = useState<AppOwner>("account");
+  const [organizationLogin, setOrganizationLogin] = useState("");
+  const [anyAccount, setAnyAccount] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [existing, setExisting] = useState<ExistingAppValues>(
     EMPTY_EXISTING_APP,
@@ -168,10 +174,18 @@ export function InstallationIntegrationsPage(
   const [, create] = useSingleFlightSubmit(async () => {
     const name = parseAppName(appName);
     if (name === null) return;
+    const organization = owner === "organization"
+      ? parseOrganizationLogin(organizationLogin)
+      : null;
+    if (owner === "organization" && organization === null) return;
     setCreateStatus("starting");
     const started = scope.sessionGeneration;
     const result = await api.integrationAppRegistrations.begin({
-      input: { name },
+      input: {
+        name,
+        public: anyAccount,
+        ...(organization === null ? {} : { organizationLogin: organization }),
+      },
     });
     if (started !== scope.sessionGeneration) return;
     if (result.ok) {
@@ -291,6 +305,14 @@ export function InstallationIntegrationsPage(
           handoff={handoff}
           appName={appName}
           onAppNameChange={setAppName}
+          ownerChoice={{
+            owner,
+            organizationLogin,
+            anyAccount,
+            onOwnerChange: setOwner,
+            onOrganizationLoginChange: setOrganizationLogin,
+            onAnyAccountChange: setAnyAccount,
+          }}
           onCreate={startAgain}
           onDismissOutcome={dismissOutcome}
           onReload={() => void registration.refetch()}

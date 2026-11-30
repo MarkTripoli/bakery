@@ -77,7 +77,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   }, [announced]);
   const connectButton = (
     variant: "primary" | "secondary",
-    label: "connect" | "home.connect",
+    label: "connect" | "home.connect" | "home.connectAnother",
   ) => (
     <UI.Button
       disabled={busy}
@@ -91,6 +91,8 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
           ? "settings.connections.connecting"
           : label === "connect"
           ? "settings.connections.connect"
+          : label === "home.connectAnother"
+          ? "settings.connections.home.connectAnother"
           : "settings.connections.home.connect",
       )}
     </UI.Button>
@@ -268,7 +270,14 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                 <UI.ObjectRow
                   aligned
                   actions={canManage
-                    ? connectButton("secondary", "home.connect")
+                    ? connectButton(
+                      "secondary",
+                      rows.some((row) =>
+                          row.provider === PROVIDER_IDENTITY.slug
+                        )
+                        ? "home.connectAnother"
+                        : "home.connect",
+                    )
                     : undefined}
                   identity={
                     <UI.Inline gap="compact">
