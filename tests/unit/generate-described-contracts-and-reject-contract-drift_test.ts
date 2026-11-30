@@ -884,13 +884,17 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c0bf7912017fdfd9028d41d802b7d07eed703d27",
+    "5832b8f5b942ce69ed09cb5de298cb415acdcd74",
   ];
-  const displacedBase = "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154";
-  const approvedDigest =
+  const displacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
+  const earlierDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
+  const olderRebindBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
+  const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
+  const approvedDigest =
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
   const rejectedPriorDigests = [
-    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+    olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
     "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
     "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
@@ -1335,10 +1339,21 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
+  const [displaced, earlierDisplaced, olderRebind, ...priorApprovals] =
+    migration.priorApprovals;
   assertEquals(
-    migration.priorApprovals.map((approval) =>
-      approval.targetCompatibilityDigest
-    ),
+    [displaced, earlierDisplaced, olderRebind].map((approval) => [
+      approval.fromBaseRefs,
+      approval.targetCompatibilityDigest,
+    ]),
+    [
+      [[displacedBase], approvedDigest],
+      [[earlierDisplacedBase], approvedDigest],
+      [[olderRebindBase], olderRebindDigest],
+    ],
+  );
+  assertEquals(
+    priorApprovals.map((approval) => approval.targetCompatibilityDigest),
     rejectedPriorDigests,
   );
   for (const approvedBase of approvedBases) {
