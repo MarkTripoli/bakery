@@ -1,11 +1,12 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { isUuid } from "@bakery/contracts/contracts";
 import type {
   BakeryApiClient,
   TelemetryDestination,
   TelemetryDestinationTestResult,
 } from "../api/client.ts";
-import { asyncKindForError } from "../app/async-state.ts";
+import { asyncKindForError, failureStatus } from "../app/async-state.ts";
 import type { SaveNotice } from "../screens/InstallationMonitoringScreen.tsx";
 import {
   MonitoringDestinationScreen,
@@ -224,6 +225,7 @@ function DestinationEditor(
         }}
         onRemove={() => void remove()}
         onRemoveAsk={setRemoving}
+        onBack={() => void navigate({ to: LIST, replace: true })}
         onRetry={onRetry}
         onSave={() => void save()}
         onTest={() => void sendTest()}
@@ -252,10 +254,13 @@ function DestinationEditor(
 function ExistingDestination({ id }: { readonly id: string }) {
   const { api, read, destination, kind, provider, measurements, refresh } =
     useMonitoringDestination(id);
-  const state = read.isPending
+  const state = !isUuid(id)
+    ? "notFound"
+    : read.isPending
     ? "loading"
     : read.isError
-    ? ["forbidden", "notFound"].includes(asyncKindForError(read.error))
+    ? ["forbidden", "notFound"].includes(asyncKindForError(read.error)) ||
+        failureStatus(read.error) === 404
       ? "notFound"
       : "error"
     : destination === null

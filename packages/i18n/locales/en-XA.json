@@ -8146,5 +8146,6 @@
   "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧",
   "installation.backups.settings.offsite.destinationRefused": "⟦Ñôŧĥïñĝ ŵàš šàṽëð. Ƒïẋ ŧĥë šëŕṽïçë àððŕëšš àñð šàṽë àĝàïñ. Ÿôûŕ ķëÿš àŕë šŧïļļ ƒïļļëð ïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ŧĥë šëŕṽïçë çôûļð ñôŧ ƀë ŕëàçĥëð. Çĥëçķ ŧĥë šëŕṽïçë àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô Ṁôñïŧôŕïñĝ ŧëšŧ⟧"
 }

@@ -2144,6 +2144,7 @@
   "installation.monitoring.failing.show": "Show them",
   "installation.monitoring.destinationNotFound.title": "Destination not found",
   "installation.monitoring.destinationNotFound.body": "It may have been removed. Go back to the list to see what is there.",
+  "installation.monitoring.destinationNotFound.back": "Back to Monitoring",
   "installation.monitoring.destinationError": "This destination could not be loaded.",
   "installation.monitoring.form.connection": "Connection",
   "installation.monitoring.form.removeHeading": "Remove this destination",

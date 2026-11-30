@@ -8146,5 +8146,6 @@
   "settings.sso.field.metadata.placeholder": "⟪Paste the metadata XML⟫",
   "installation.backups.settings.offsite.destinationRefused": "⟪Nothing was saved. Fix the service address and save again. Your keys are still filled in.⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪The service could not be reached. Check the service address.⟫",
-  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫"
+  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
+  "installation.monitoring.destinationNotFound.back": "⟪Back to Monitoring⟫"
 }

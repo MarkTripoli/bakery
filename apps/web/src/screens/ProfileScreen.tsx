@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -77,6 +78,12 @@ export function ProfileScreen(
   }: ProfileScreenProps,
 ) {
   const { translate } = useI18n();
+  const saveHadFocus = useRef(false);
+  useEffect(() => {
+    if (!saved || !saveHadFocus.current) return;
+    saveHadFocus.current = false;
+    document.getElementById(PROFILE_FIELD_IDS.name)?.focus();
+  }, [saved]);
   const field = (
     name: ProfileField,
     options: {
@@ -121,6 +128,8 @@ export function ProfileScreen(
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
+            saveHadFocus.current =
+              document.activeElement?.getAttribute("type") === "submit";
             onSave();
           }}
         >

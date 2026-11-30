@@ -987,6 +987,19 @@ test.describe("security suite coarse pointer targets", () => {
     },
   );
 
+  test("Enter on Save preferences saves and puts focus back in the form", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+    await expect(page.getByLabel("Language")).toBeFocused();
+  });
+
   test(
     "theme cards are the 44px target and tapping one selects the theme",
     async ({ page }, testInfo) => {
@@ -1801,6 +1814,33 @@ test.describe("profile page", () => {
       name: "Alex M.",
       title: "Staff engineer",
     });
+  });
+
+  test("Enter in a field saves and keeps focus in the form", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    const name = page.getByLabel("Display name");
+    await name.fill("Alex M.");
+    await name.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(name).toBeFocused();
+  });
+
+  test("Enter on Save profile saves and puts focus back in the form", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(page.getByLabel("Display name")).toBeFocused();
   });
 
   test("validation names the field and sends nothing", async ({ page }) => {

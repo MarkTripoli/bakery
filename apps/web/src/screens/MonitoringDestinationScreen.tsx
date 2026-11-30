@@ -60,6 +60,7 @@ export type MonitoringDestinationScreenProps = {
   readonly onRemove: () => void;
   readonly onReload: () => void;
   readonly onRetry: () => void;
+  readonly onBack: () => void;
 };
 
 /**
@@ -90,6 +91,11 @@ export function MonitoringDestinationScreen(
         inset="page"
         layout="centered"
         title={translate("installation.monitoring.destinationNotFound.title")}
+        action={
+          <UI.Button onClick={props.onBack} type="button" variant="secondary">
+            {translate("installation.monitoring.destinationNotFound.back")}
+          </UI.Button>
+        }
         variant="filtered"
       />
     );
