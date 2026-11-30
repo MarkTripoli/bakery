@@ -823,7 +823,9 @@ export function TaskConversation(
         layout="conversation"
         variant={phone ? "sheet" : "rail"}
         title={task.title}
-        subtitle={subtitle && <span title={subtitle}>{subtitle}</span>}
+        subtitle={subtitle && (
+          <UI.DataText fit title={subtitle}>{subtitle}</UI.DataText>
+        )}
         leading={phone
           ? (
             <RouterLink

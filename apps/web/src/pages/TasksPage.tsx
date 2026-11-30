@@ -8,7 +8,7 @@ import {
   artifactsListQueryOptions,
   conversationMessagesQueryOptions,
   questionsQueryOptions,
-  repositoriesListQueryOptions,
+  repositoriesAllQueryOptions,
   taskQueryOptions,
   tasksListQueryOptions,
 } from "../api/query.ts";
@@ -846,7 +846,7 @@ function Inbox(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const repositories = useQuery({
-    ...repositoriesListQueryOptions(api, scope, { limit: 100 }),
+    ...repositoriesAllQueryOptions(api, scope),
     enabled: scope.organizationId !== null,
   });
   const filters = {
@@ -871,7 +871,7 @@ function Inbox(
           layout={layout}
           repository={repository}
           onRepository={setRepository}
-          repositories={(repositories.data?.items ?? []).map((item) => ({
+          repositories={(repositories.data ?? []).map((item) => ({
             id: item.id,
             name: `${item.owner}/${item.name}`,
           }))}

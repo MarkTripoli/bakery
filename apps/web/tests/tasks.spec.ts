@@ -20,13 +20,6 @@ import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
 
 registerPageHealth(test);
 
-/**
- * Work list filter bar: on desktop the search is a field in the toolbar row
- * ("Search tasks"); on a phone it sits behind the "Search" popover, which also
- * holds the status select. Repository scope is the "Repository: ..." menu.
- * Open the owning popover before touching a field; values persist while it is
- * closed.
- */
 async function openSearch(page: Page) {
   // On a phone the Search trigger is named "Search"; once a term is applied it
   // is named "Search filter" and holds "Search: <term>".
@@ -48,30 +41,42 @@ async function searchField(page: Page) {
 const repositoryButton = (page: Page) =>
   page.getByRole("button", { name: /^Repository: / });
 
-async function mockRepositories(page: Page, names: string[]) {
-  await page.route("**/v1/repositories?*", (route) =>
-    route.fulfill({
+async function mockRepositories(
+  page: Page,
+  names: string[],
+  pageSize = names.length,
+) {
+  await page.route("**/v1/repositories?*", (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    const offset = cursor === null ? 0 : Number(cursor);
+    return route.fulfill({
       json: {
-        items: names.map((name, index) => ({
-          id: index === 0
-            ? task.repositoryId
-            : `00000000-0000-4000-8000-00000000009${index}`,
-          applicationId: task.applicationId,
-          slug: name,
-          integrationConnectionId: "00000000-0000-4000-8000-000000000007",
-          providerRepoId: String(index + 1),
-          owner: "example",
-          name,
-          defaultBranch: "main",
-          activeProfileId: null,
-          archivedAt: null,
-          createdAt: "2026-01-01T00:00:00.000Z",
-          updatedAt: "2026-01-01T00:00:00.000Z",
-          version: 1,
-        })),
-        nextCursor: null,
+        items: names.slice(offset, offset + pageSize).map((name, index) => {
+          const position = offset + index;
+          return {
+            id: position === 0
+              ? task.repositoryId
+              : `00000000-0000-4000-8000-${String(position).padStart(12, "0")}`,
+            applicationId: task.applicationId,
+            slug: name,
+            integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+            providerRepoId: String(position + 1),
+            owner: "example",
+            name,
+            defaultBranch: "main",
+            activeProfileId: null,
+            archivedAt: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+            version: 1,
+          };
+        }),
+        nextCursor: offset + pageSize < names.length
+          ? String(offset + pageSize)
+          : null,
       },
-    }));
+    });
+  });
 }
 
 async function chooseRepository(page: Page, name: string) {
@@ -1431,6 +1436,26 @@ test("intercepted wrong-run response suppresses child reads and controls", async
   await expect(page.getByText(step.stepKey, { exact: true })).toHaveCount(0);
   expect(stepReads).toBe(0);
   expect(controlReads).toBe(0);
+});
+
+test("repository filter can select a repository beyond the first page", async ({ page }) => {
+  const requests: URL[] = [];
+  await page.route("**/v1/tasks?*", (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { items: [task], nextCursor: null } });
+  });
+  await mockRepositories(
+    page,
+    Array.from({ length: 101 }, (_, index) => `repo-${index}`),
+    100,
+  );
+  await page.goto("/tasks");
+  await chooseRepository(page, "example/repo-100");
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/repo-100",
+  );
+  await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
+    .toBe("00000000-0000-4000-8000-000000000100");
 });
 
 test("the repository filter is hidden with fewer than two repositories", async ({ page }) => {

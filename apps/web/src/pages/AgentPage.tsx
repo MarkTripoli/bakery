@@ -27,6 +27,7 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   defaultVersion,
+  displayAgentName,
   newestFirst,
   summaryOf,
 } from "./library/agent-state.ts";
@@ -172,9 +173,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     (agent.isPending || versions.isPending);
   const current = agent.data;
   const shownAs = (agentName: string) =>
-    agentName.trim() === ""
-      ? translate("library.agent.unnamed" as never)
-      : agentName;
+    displayAgentName(agentName, translate("library.agent.unnamed" as never));
   const all = newestFirst(versions.data?.items ?? []);
   const versionsTruncated = versions.data?.truncated === true;
   const activeId = current?.activeVersionId ?? null;
