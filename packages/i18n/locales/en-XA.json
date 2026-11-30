@@ -8130,5 +8130,9 @@
   "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "preferences.language.organizationDefault": "⟦Ôŕĝàñïžàŧïôñ ðëƒàûļŧ ({language}) ŧëšŧ çôþÿ⟧",
   "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧"
+  "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧",
+  "settings.orgAccess.invite.alreadyInvited": "⟦{email} àļŕëàðÿ ĥàš àñ ïñṽïŧàŧïôñ. Ïŧ'š ûñðëŕ Ïñṽïŧàŧïôñš. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "settings.orgAccess.invite.alreadyMember": "⟦{email} ïš àļŕëàðÿ à ɱëɱƀëŕ. ŧëšŧ çô⟧",
+  "settings.orgAccess.invite.emailTooLong": "⟦Àñ ëɱàïļ àððŕëšš çàñ ƀë àŧ ɱôšŧ 254 çĥàŕàçŧëŕš. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "settings.orgAccess.member.onlyAdmin": "⟦{name} ïš ŧĥë ôñļÿ àðɱïñ. Ṁàķë šôɱëôñë ëļšë àñ àðɱïñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

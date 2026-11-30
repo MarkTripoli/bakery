@@ -10,6 +10,7 @@ import {
   PrincipalType,
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
+import type { OrganizationInvitationConflictReason } from "@bakery/contracts/organization-invitations";
 import {
   type CursorBinding,
   decodeCursor,
@@ -718,27 +719,35 @@ export class PostgresOrganizationStore {
           [actor.organizationId, values.email],
         );
       }
-      const conflict = await client.query(
-        `select 1
-        from bakery.organization_invitations
-        where organization_id = $1
-          and lower(email) = $2
-          and status = 'pending'
-          and expires_at > current_timestamp
-        union all
-        select 1
-        from bakery.organization_memberships as membership
-        join bakery.principals as principal
-          on principal.id = membership.principal_id
-        join public."user" as provider_user
-          on provider_user.id = principal.provider_user_id
-        where membership.organization_id = $1
-          and lower(btrim(provider_user.email)) = $2
+      const conflict = await client.query<{
+        reason: OrganizationInvitationConflictReason;
+      }>(
+        `select reason from (
+          select 'already_member' as reason, 1 as precedence
+          from bakery.organization_memberships as membership
+          join bakery.principals as principal
+            on principal.id = membership.principal_id
+          join public."user" as provider_user
+            on provider_user.id = principal.provider_user_id
+          where membership.organization_id = $1
+            and lower(btrim(provider_user.email)) = $2
+          union all
+          select 'already_invited' as reason, 2 as precedence
+          from bakery.organization_invitations
+          where organization_id = $1
+            and lower(email) = $2
+            and status = 'pending'
+            and expires_at > current_timestamp
+        ) as conflicts
+        order by precedence
         limit 1`,
         [actor.organizationId, values.email],
       );
       if (conflict.rows.length) {
-        throw new StandardError({ code: "STATE_CONFLICT" });
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: conflict.rows[0].reason },
+        });
       }
       const result = await client.query<InvitationRow>(
         `insert into bakery.organization_invitations (
