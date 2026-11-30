@@ -572,6 +572,31 @@ test("the default-budget server reason clears when the user raises the budget", 
   await expect(field.start(page)).toBeEnabled();
 });
 
+test("a title over 500 characters shows a field error with the count and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.title(page).fill("t".repeat(501));
+  await field.start(page).click();
+  await expect(
+    form(page).getByText("Use 500 characters or fewer. This title has 501."),
+  ).toBeVisible();
+  await expect(field.title(page)).toBeFocused();
+  await expect(field.title(page)).toBeEditable();
+  await expect(field.description(page)).toBeEditable();
+  await expect(
+    page.getByText("The server did not confirm the submission."),
+  ).toHaveCount(0);
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await field.title(page).fill(task.title);
+  await expect(form(page).getByText(/Use 500 characters or fewer/))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+});
+
 test("submit sends one task then one preset run on one scoped intent and opens the task", async ({ page }) => {
   const seen = await mockComposer(page);
   await page.goto("/tasks/new");

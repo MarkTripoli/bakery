@@ -1,5 +1,11 @@
 import type { ClientOutputMap } from "@bakery/contracts/client";
-import { type FormEvent, type ReactNode, useId, useRef } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { Button } from "../atoms/Button.tsx";
 import { Checkbox } from "../atoms/Checkbox.tsx";
 import { Text } from "../atoms/Text.tsx";
@@ -129,6 +135,7 @@ export type TaskComposerFormProps = {
    */
   setupReasons?: readonly TaskComposerSetupReason[];
   values: TaskComposerValues;
+  titleError?: ReactNode;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -165,6 +172,7 @@ export function TaskComposerForm(
     repositories,
     setupReasons = [],
     submitState = "idle",
+    titleError,
     values,
     view = "ready",
   }: TaskComposerFormProps,
@@ -175,6 +183,9 @@ export function TaskComposerForm(
   const noticeId = `${id}-notice`;
   const setupRef = useRef<HTMLDivElement>(null);
   const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
+  useEffect(() => {
+    if (titleError) document.getElementById(`${id}-title`)?.focus();
+  }, [id, titleError]);
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;
@@ -371,10 +382,16 @@ export function TaskComposerForm(
           />
         )
         : null}
-      <Field htmlFor={`${id}-title`} label={labels.title} required>
+      <Field
+        error={titleError}
+        htmlFor={`${id}-title`}
+        label={labels.title}
+        required
+      >
         <TextInput
           autoComplete="off"
           id={`${id}-title`}
+          invalid={Boolean(titleError)}
           name="title"
           onChange={(value) => onChange("title", value)}
           readOnly={inert}
