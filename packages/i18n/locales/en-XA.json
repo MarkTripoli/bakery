@@ -8185,5 +8185,6 @@
   "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧",
   "delivery.figures.loading": "⟦Ļôàðïñĝ ŧĥë ðëļïṽëŕÿ ƒïĝûŕëš… ŧëšŧ çôþ⟧",
   "delivery.quality.loading": "⟦Ļôàðïñĝ šïžë àñð ǫûàļïŧÿ… ŧëšŧ ç⟧",
-  "delivery.time.loading": "⟦Ļôàðïñĝ ĥôŵ ļôñĝ ŧàšķš ŧôôķ… ŧëšŧ çô⟧"
+  "delivery.time.loading": "⟦Ļôàðïñĝ ĥôŵ ļôñĝ ŧàšķš ŧôôķ… ŧëšŧ çô⟧",
+  "settings.orgAccess.regionLoading": "⟦Ļôàðïñĝ ŧĥïš šëçŧïôñ… ŧëšŧŧ⟧"
 }

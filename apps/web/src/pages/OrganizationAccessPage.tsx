@@ -618,13 +618,7 @@ export function OrganizationAccessPage({
 
   // Connected clients decide between the empty card and the sections, so an
   // admin's page waits for them too instead of flashing the empty card.
-  const loading = organizationId === null ? restoring : access.isPending ||
-    (page === "service-accounts"
-      ? principals.isPending || tokens.isPending || members.isPending
-      : isAdmin &&
-        (members.isPending || invitations.isPending ||
-          principals.isPending || tokens.isPending || bindings.isPending ||
-          clients.isPending));
+  const loading = organizationId === null ? restoring : access.isPending;
   const forbidden = !loading && organizationId !== null &&
     (access.isError ||
       (access.data !== undefined && !isAdmin && page === "members"));
@@ -743,6 +737,39 @@ export function OrganizationAccessPage({
   const showSections = !loading && !forbidden &&
     loadFailures.length === 0 &&
     (isAdmin || page === "service-accounts");
+  const regionsLoading: Readonly<Record<string, boolean>> = {
+    "org-access-members": members.isLoading || bindings.isLoading ||
+      principals.isLoading,
+    "org-access-invitations": invitations.isLoading,
+    "org-access-personal-tokens": tokens.isLoading || principals.isLoading,
+    "org-access-accounts": principals.isLoading || tokens.isLoading ||
+      members.isLoading,
+    "org-access-clients": clients.isLoading,
+  };
+  const withRegionLoading = (
+    section: UI.AccessSettingsSection,
+  ): UI.AccessSettingsSection =>
+    regionsLoading[section.id]
+      ? {
+        id: section.id,
+        testId: section.testId,
+        title: section.title,
+        titleHelp: section.titleHelp,
+        titleHelpPhoneOnly: section.titleHelpPhoneOnly,
+        children: (
+          <UI.Stack
+            aria-busy="true"
+            aria-label={translate("settings.orgAccess.regionLoading")}
+            data-testid={`${section.id}-loading`}
+            gap="compact"
+            role="status"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        ),
+      }
+      : section;
   const pageState = loading
     ? "loading"
     : forbidden
@@ -1364,7 +1391,8 @@ export function OrganizationAccessPage({
             { organization: organizationName },
           )
           : undefined}
-        summary={showSections && pageState === "default"
+        summary={showSections && pageState === "default" &&
+            !regionsLoading["org-access-members"]
           ? translate("settings.orgAccess.summary", {
             people: humans.length,
           })
@@ -1641,7 +1669,8 @@ export function OrganizationAccessPage({
             return tab === "invitations"
               ? section.id === "org-access-invitations"
               : section.id !== "org-access-invitations";
-          })}
+          })
+          .map(withRegionLoading)}
       >
       </UI.AccessSettings>
 

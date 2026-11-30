@@ -8185,5 +8185,6 @@
   "shell.states.loadingApp": "⟪Loading Bakery…⟫",
   "delivery.figures.loading": "⟪Loading the delivery figures…⟫",
   "delivery.quality.loading": "⟪Loading size and quality…⟫",
-  "delivery.time.loading": "⟪Loading how long tasks took…⟫"
+  "delivery.time.loading": "⟪Loading how long tasks took…⟫",
+  "settings.orgAccess.regionLoading": "⟪Loading this section…⟫"
 }

@@ -2916,6 +2916,7 @@
   "settings.orgAccess.summary": "{people, plural, one {# person} other {# people}}",
   "settings.orgAccess.dismiss": "Dismiss",
   "settings.orgAccess.description": "Who can use {organization}, and what they can do.",
+  "settings.orgAccess.regionLoading": "Loading this section…",
   "settings.orgAccess.loading": "Loading members and roles…",
   "settings.orgAccess.forbidden": "Only organization admins can manage access. Ask an admin if you need a change.",
   "settings.orgAccess.error.title": "Access could not be loaded",
