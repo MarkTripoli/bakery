@@ -32,9 +32,12 @@ export function SlackAbilities(
             </UI.Text>
             {missing.map((ability) => (
               <UI.Text key={ability.sentence} variant="muted">
-                {translate("integrations.slack.can.notGranted", {
-                  ability: translate(ability.sentence),
-                })}
+                <UI.IconGlyph
+                  label={translate("integrations.slack.can.notAvailable")}
+                  name="close"
+                  size="small"
+                />{" "}
+                {translate(ability.sentence)}
               </UI.Text>
             ))}
           </UI.Stack>
