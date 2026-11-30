@@ -12098,6 +12098,55 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Integration identity",
+      "method": "GET",
+      "path": "/v1/integration-connections/{id}/identity-links",
+      "action": "externalIdentityLinks.list",
+      "access": "Admin",
+      "permission": "externalIdentityLink:read",
+      "input": "CursorQuery",
+      "output": "IdentityLinkedPeople",
+      "event": "",
+      "mcp": "bakery_externalIdentityLinks_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "DELETE",
+      "path": "/v1/integration-connections/{id}/identity-links/{linkId}",
+      "action": "externalIdentityLinks.delete",
+      "access": "Admin",
+      "permission": "integrationConnection:manage",
+      "input": "Empty",
+      "output": "NoContent",
+      "event": "integration.identity_link_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Tickets",
       "method": "GET",
       "path": "/v1/ticket-sources",
@@ -90439,6 +90488,93 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "IdentityLinkedPeople": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "linkedCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Current members with a current link through this connection's workspace, across every page."
+        },
+        "memberCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Current human members of the organization, linked or not."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "linkId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the link; the path parameter an administrator removes it by."
+              },
+              "principalId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the member who linked their Slack account."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The member's name as Bakery shows it."
+              },
+              "linkedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the member proved the Slack account and the link began."
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Optimistic-concurrency version of the link, sent as If-Match to remove it."
+              }
+            },
+            "required": [
+              "linkId",
+              "principalId",
+              "displayName",
+              "linkedAt",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "One page of linked members, oldest link first; a member whose membership ended is not listed. Each array item follows this format."
+          },
+          "description": "One page of linked members, oldest link first; a member whose membership ended is not listed."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque continuation token for the next page, or null when this page is the end."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IdentityLinkedPeople.nextCursor may be null in this transport value."
+        }
+      },
+      "required": [
+        "linkedCount",
+        "memberCount",
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "The organization's current members who linked their Slack account through one connection's workspace, oldest link first, with the count line an administrator reads above them."
     },
     "TicketSource": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
