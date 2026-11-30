@@ -8062,5 +8062,6 @@
   "projects.repository.check.startFailure.action.openMachines": "⟦Ôþëñ Ṁàçĥïñëš ŧë⟧",
   "projects.repository.check.startFailure.action.openIntegrations": "⟦Ôþëñ Ïñŧëĝŕàŧïôñš ŧëš⟧",
   "projects.repository.check.startFailure.sourceTooLarge": "⟦Ŧĥïš ŕëþôšïŧôŕÿ ïš ļàŕĝëŕ ŧĥàñ ŧĥë 256 ṀƁ Ɓàķëŕÿ çàñ çôþÿ ƒôŕ ŧĥë çĥëçķ, šô ŧĥë çĥëçķ çàñ'ŧ ŕûñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "library.skills.editor.failure.storageUnconfigured": "⟦Ŧĥïš Ɓàķëŕÿ šëŕṽëŕ ïšñ'ŧ šëŧ ûþ ŧô šŧôŕë šķïļļ ƒïļëš, šô šķïļļš çàñ'ŧ ƀë þûƀļïšĥëð. Àšķ ŵĥôëṽëŕ ŕûñš ŧĥë šëŕṽëŕ ŧô šëŧ ƁÀĶËŔŸ_ŠĶÏĻĻ_ƑÏĻË_ŔÔÔŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "library.skills.editor.failure.storageUnconfigured": "⟦Ŧĥïš Ɓàķëŕÿ šëŕṽëŕ ïšñ'ŧ šëŧ ûþ ŧô šŧôŕë šķïļļ ƒïļëš, šô šķïļļš çàñ'ŧ ƀë þûƀļïšĥëð. Àšķ ŵĥôëṽëŕ ŕûñš ŧĥë šëŕṽëŕ ŧô šëŧ ƁÀĶËŔŸ_ŠĶÏĻĻ_ƑÏĻË_ŔÔÔŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.skills.editor.failure.unchanged": "⟦Ñôŧĥïñĝ ĥàš çĥàñĝëð šïñçë ṽëŕšïôñ {number}, šô ŧĥëŕë ïš ñôŧĥïñĝ ŧô þûƀļïšĥ. Çĥàñĝë à ƒïļë ôŕ šëŧŧïñĝ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

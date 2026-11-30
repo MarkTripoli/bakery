@@ -3,7 +3,10 @@ import type {
   SkillDraftCheckResponse,
   SkillDraftResponse,
 } from "../../api/client.ts";
-import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
+import {
+  SKILL_DRAFT_UNCHANGED,
+  SKILL_FILE_STORAGE_UNCONFIGURED,
+} from "@bakery/contracts/skill-storage-reasons";
 import {
   asyncKindForError,
   failureStatus,
@@ -285,6 +288,7 @@ export type DraftFailure =
   | "nameTaken"
   | "offline"
   | "storageUnconfigured"
+  | "unchanged"
   | "failed";
 
 export function draftFailure(error: unknown): DraftFailure {
@@ -292,6 +296,7 @@ export function draftFailure(error: unknown): DraftFailure {
   if (problemReason(error) === SKILL_FILE_STORAGE_UNCONFIGURED) {
     return "storageUnconfigured";
   }
+  if (problemReason(error) === SKILL_DRAFT_UNCHANGED) return "unchanged";
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";

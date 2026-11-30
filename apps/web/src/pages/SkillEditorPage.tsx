@@ -60,12 +60,18 @@ type Removed = {
 };
 
 function FailureLine(
-  { failure }: { readonly failure: DraftFailure },
+  { failure, revision = 0 }: {
+    readonly failure: DraftFailure;
+    readonly revision?: number;
+  },
 ) {
   const { translate } = useI18n();
   return (
     <UI.InlineNotice tone="error" role="alert">
-      {translate(`library.skills.editor.failure.${failure}` as never)}
+      {translate(
+        `library.skills.editor.failure.${failure}` as never,
+        { number: revision } as never,
+      )}
     </UI.InlineNotice>
   );
 }
@@ -847,9 +853,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           })}
         </UI.InlineNotice>
       )}
-      {state.writeFailure === null
-        ? null
-        : <FailureLine failure={state.writeFailure} />}
+      {state.writeFailure === null ? null : (
+        <FailureLine
+          failure={state.writeFailure}
+          revision={draft.baseRevision ?? skill.activeRevision ?? 0}
+        />
+      )}
       {state.save.kind === "failed" && state.save.failure !== "conflict"
         ? <FailureLine failure={state.save.failure} />
         : null}

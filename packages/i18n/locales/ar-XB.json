@@ -8062,5 +8062,6 @@
   "projects.repository.check.startFailure.action.openMachines": "⟪Open Machines⟫",
   "projects.repository.check.startFailure.action.openIntegrations": "⟪Open Integrations⟫",
   "projects.repository.check.startFailure.sourceTooLarge": "⟪This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.⟫",
-  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫"
+  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫",
+  "library.skills.editor.failure.unchanged": "⟪Nothing has changed since version {number}, so there is nothing to publish. Change a file or setting first.⟫"
 }

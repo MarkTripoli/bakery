@@ -1,3 +1,4 @@
+import { SKILL_DRAFT_UNCHANGED } from "@bakery/contracts/skill-storage-reasons";
 import { Buffer } from "node:buffer";
 import { skillMdFrontMatterProblems } from "./skill-md-manifest.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
@@ -903,6 +904,17 @@ export async function prepareSkillDraftPublish(
   } catch (error) {
     if (error instanceof SkillUploadInvalid) uploadProblem(error);
     throw error;
+  }
+  const unchanged = await facts.transaction.query(
+    `select 1 from bakery.skill_versions
+      where organization_id = $1 and skill_id = $2 and digest = $3`,
+    [facts.organizationId, facts.skillId, digest],
+  );
+  if (unchanged.rows.length > 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: SKILL_DRAFT_UNCHANGED },
+    });
   }
   const publication = await prepareLocalSkillVersionPublication({
     transaction: facts.transaction,

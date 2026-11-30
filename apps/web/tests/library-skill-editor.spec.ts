@@ -342,6 +342,20 @@ for (
       expect(calls.some((call) => call.path.endsWith("/check"))).toBe(true);
     });
 
+    test("publishing a draft with nothing changed says so and keeps Publish ready", async ({ page }) => {
+      await skillEditorFixture(page, { publishReason: "draft_unchanged" });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Publish" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("alert")).toHaveText(
+        "Nothing has changed since version 2, so there is nothing to publish. Change a file or setting first.",
+      );
+      await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+      await still(page, "skill-editor-publish-unchanged");
+    });
+
     test("typing the licence then pressing Discard changes once asks", async ({ page }) => {
       await skillEditorFixture(page);
       await page.goto(EDITOR);

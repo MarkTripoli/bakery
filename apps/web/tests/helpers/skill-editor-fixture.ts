@@ -42,6 +42,7 @@ export type EditOptions = {
   readonly createStatus?: number;
   readonly saveStatus?: number;
   readonly settingsStatus?: number;
+  readonly publishReason?: string;
   readonly sourceId?: string;
 };
 
@@ -172,7 +173,7 @@ export async function skillEditorFixture(
       contentType: "application/json",
       body: JSON.stringify(body),
     });
-  const problem = (route: Route, status: number) =>
+  const problem = (route: Route, status: number, reason?: string) =>
     route.fulfill({
       status,
       contentType: "application/problem+json",
@@ -181,6 +182,7 @@ export async function skillEditorFixture(
         title: "Problem",
         status,
         detail: "Problem",
+        ...(reason === undefined ? {} : { code: "STATE_CONFLICT", reason }),
       }),
     });
 
@@ -263,6 +265,9 @@ export async function skillEditorFixture(
       });
     }
     if (path === `${draftBase}/publish`) {
+      if (options.publishReason !== undefined) {
+        return problem(route, 409, options.publishReason);
+      }
       state.activeRevision += 1;
       state.open = false;
       state.publishedLicense = state.license;

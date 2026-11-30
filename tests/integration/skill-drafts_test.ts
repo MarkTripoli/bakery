@@ -780,6 +780,14 @@ Deno.test("a publish carries the settings version it saw: a licence saved since 
       (await (await owner.call("GET", draftPath)).json() as Draft).version,
       saved.version,
     );
+    const unchanged = await owner.call("POST", `${draftPath}/publish`, {
+      version: saved.version,
+    });
+    assertEquals(unchanged.status, 409, await unchanged.clone().text());
+    assertEquals(
+      (await unchanged.json() as { reason?: string }).reason,
+      "draft_unchanged",
+    );
     const changed = await owner.call("POST", `${draftPath}/files`, {
       version: saved.version,
       body: {
