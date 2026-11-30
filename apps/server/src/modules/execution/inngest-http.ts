@@ -69,6 +69,10 @@ import {
   createRequestSlackFunction,
   type RequestSlackDependencies,
 } from "../work/request-slack.ts";
+import {
+  createSlackInteractionRecovery,
+  createSlackInteractionWorkflow,
+} from "../integrations/slack-interactions.ts";
 
 import { createOutputArchiveWorkflow } from "./output-archive.ts";
 import {
@@ -332,6 +336,15 @@ export function createDefaultInngestFunctions(options: {
     ...(options.requestSlack === undefined ? [] : [
       createRequestSlackFunction({
         ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackInteractionWorkflow({
+        ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackInteractionRecovery({
         client: options.client,
         database: options.database,
       }),

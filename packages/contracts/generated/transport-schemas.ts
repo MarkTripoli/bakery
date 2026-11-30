@@ -41527,6 +41527,14 @@ const transportSchemas = {
       "inngestTrigger": null,
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
+    "slack.interaction_received": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "receiptId": "uuid"
+      },
+      "inngestTrigger": "bakery/slack.interaction_received.v1",
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
     "skill.version_created": {
       "schemaVersion": 1,
       "payloadFields": {

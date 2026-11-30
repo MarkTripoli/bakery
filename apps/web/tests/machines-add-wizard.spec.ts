@@ -407,6 +407,9 @@ test.describe("add a machine wizard", () => {
     // The machine page opens at that agent with its sign-in ready.
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}`));
     await expect(page.getByTestId("agent-sign-in")).toContainText("Codex");
+    await expect(page.getByTestId("agent-sign-in")).toContainText(
+      "Who can read this sign-in",
+    );
     expect(setup.creates).toHaveLength(1);
   });
 
