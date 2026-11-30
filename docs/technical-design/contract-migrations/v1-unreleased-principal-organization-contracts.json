@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+    "16d390d9f4e29e7553b15d33df68072737dea838"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
-  "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced.",
+  "targetCompatibilityDigest": "sha256:09971bb747fa34c383b39de48be61b2e081ec74129318c8a50d2035e48747fe6",
+  "reason": "Rebound onto main 16d390d9: #72 adds the nullable suggestedByRunStepId, suggestedByStepKey, suggestedByRunId and suggestedByTaskId fields to MemoryRevision and approvedBy, approvedByName and approvedAt to MemoryEntry, so a fact a run step suggested names the step and the person who approved it. The earlier approval for 5832b8f5 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

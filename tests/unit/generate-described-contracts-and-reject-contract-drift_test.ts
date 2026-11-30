@@ -884,15 +884,18 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5832b8f5b942ce69ed09cb5de298cb415acdcd74",
+    "16d390d9f4e29e7553b15d33df68072737dea838",
   ];
+  const latestDisplacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
+  const latestDisplacedDigest =
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
   const displacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
   const earlierDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
   const olderRebindBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
+    "sha256:09971bb747fa34c383b39de48be61b2e081ec74129318c8a50d2035e48747fe6";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1339,16 +1342,24 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
-  const [displaced, earlierDisplaced, olderRebind, ...priorApprovals] =
-    migration.priorApprovals;
+  const [
+    latestDisplaced,
+    displaced,
+    earlierDisplaced,
+    olderRebind,
+    ...priorApprovals
+  ] = migration.priorApprovals;
   assertEquals(
-    [displaced, earlierDisplaced, olderRebind].map((approval) => [
+    [latestDisplaced, displaced, earlierDisplaced, olderRebind].map((
+      approval,
+    ) => [
       approval.fromBaseRefs,
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[displacedBase], approvedDigest],
-      [[earlierDisplacedBase], approvedDigest],
+      [[latestDisplacedBase], latestDisplacedDigest],
+      [[displacedBase], latestDisplacedDigest],
+      [[earlierDisplacedBase], latestDisplacedDigest],
       [[olderRebindBase], olderRebindDigest],
     ],
   );
