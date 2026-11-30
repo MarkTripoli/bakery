@@ -84,6 +84,7 @@ export const ConnectionOutcome = Object.freeze(
     AlreadyConnected: "already_connected",
     Refreshed: "refreshed",
     ReconnectUnavailable: "reconnect_unavailable",
+    ReconnectOtherAccount: "reconnect_other_account",
     HeldElsewhere: "held_elsewhere",
     EnterpriseInstall: "enterprise_install",
     WrongApp: "wrong_app",

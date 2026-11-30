@@ -176,6 +176,11 @@ for (
     ["exchange_failed", "Slack could not confirm the connection", true],
     ["enterprise_install", "Connect again and pick a single workspace.", true],
     ["wrong_app", "Slack answered for a different app", false],
+    [
+      "reconnect_other_account",
+      "You picked a different Slack workspace from the one this connection is for.",
+      true,
+    ],
   ] as const
 ) {
   test(
