@@ -162,6 +162,7 @@ const NOTHING: Omit<
     onRetry: () => {},
   },
   onFix: () => {},
+  onReconnect: () => {},
   onCheck: () => {},
   onTurnOn: () => {},
   onTurnOff: () => {},
@@ -294,6 +295,7 @@ function Loaded(
           if (health.action === "turnOn") void actions.setEnabled(true);
           else reconnect();
         }}
+        onReconnect={reconnect}
         onReload={() => void repositories.refetch()}
         onTurnOff={() => {
           dismissOutcome();
