@@ -247,7 +247,7 @@ test("AC2 Create GitHub App submits the manifest and state to GitHub", async ({ 
   expect(post?.body.get("manifest")).toBe(MANIFEST);
   expect(post?.body.get("state")).toBe("state-from-bakery");
   // The prefilled name is Bakery plus this deployment's host.
-  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: false }]);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: true }]);
   // The single-use state never reaches storage. The click navigates the page to
   // GitHub, so evaluating in the page races that navigation ("Execution context
   // was destroyed") and, when it wins, reads GitHub's storage instead of
@@ -277,7 +277,7 @@ test("the App name the administrator types is the name the manifest asks GitHub 
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await createButton(page).click();
   await expect.poll(() => f.githubPosts.length).toBe(1);
-  expect(f.begins).toEqual([{ name: "Acme Bakery Staging", public: false }]);
+  expect(f.begins).toEqual([{ name: "Acme Bakery Staging", public: true }]);
 });
 
 test("AC3 an unknown or expired state is a recoverable error that changes nothing", async ({ page }) => {
@@ -967,19 +967,17 @@ test("Verify and save is single-flight", async ({ page }) => {
   expect(f.puts).toHaveLength(1);
 });
 
-test("the App's owner is the account by default, and an organization needs its name before anything is sent", async ({ page }) => {
+test("the App's owner is the account and any account can install it by default, and an organization needs its name before anything is sent", async ({ page }) => {
   const f = await integrationsFixture(page);
   await page.goto(PAGE_PATH);
   const owner = page.getByRole("radiogroup", { name: "Who owns the app" });
   await expect(owner.getByRole("radio", { name: "Your GitHub account" }))
     .toBeChecked();
   const install = page.getByRole("radiogroup", { name: "Who can install it" });
-  await expect(install.getByRole("radio", { name: "Only your account" }))
+  await expect(install.getByRole("radio", { name: "Any GitHub account" }))
     .toBeChecked();
-  await expect(
-    install.getByText("Other accounts and organizations can't install it."),
-  )
-    .toBeVisible();
+  await expect(install.getByRole("radio", { name: "Only your account" }))
+    .not.toBeChecked();
   await owner.getByRole("radio", { name: "An organization" }).check();
   const organization = page.getByRole("textbox", { name: "Organization" });
   await expect(
@@ -993,8 +991,7 @@ test("the App's owner is the account by default, and an organization needs its n
   await expect(organization).toBeFocused();
   expect(f.begins).toHaveLength(0);
   await organization.fill(" acme-org ");
-  await expect(install.getByRole("radio", { name: "Only acme-org" }))
-    .toBeChecked();
+  await install.getByRole("radio", { name: "Only acme-org" }).check();
   await createButton(page).click();
   await expect.poll(() => f.githubPosts.length).toBe(1);
   expect(f.begins).toEqual([{
@@ -1008,7 +1005,8 @@ test("an App any GitHub account can install says what that means and sends it as
   const f = await integrationsFixture(page);
   await page.goto(PAGE_PATH);
   const install = page.getByRole("radiogroup", { name: "Who can install it" });
-  await install.getByRole("radio", { name: "Any GitHub account" }).check();
+  await expect(install.getByRole("radio", { name: "Any GitHub account" }))
+    .toBeChecked();
   await expect(
     install.getByText(
       "Bakery uses an installation only after someone in a Bakery organization connects it.",
@@ -1018,6 +1016,19 @@ test("an App any GitHub account can install says what that means and sends it as
   await createButton(page).click();
   await expect.poll(() => f.githubPosts.length).toBe(1);
   expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: true }]);
+});
+
+test("an App only its account can install says so and sends it as private", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await install.getByRole("radio", { name: "Only your account" }).check();
+  await expect(
+    install.getByText("Other accounts and organizations can't install it."),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: false }]);
 });
 
 for (

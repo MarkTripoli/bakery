@@ -145,7 +145,7 @@ export function InstallationIntegrationsPage(
   const [handoff, setHandoff] = useState<ManifestHandoff | null>(null);
   const [owner, setOwner] = useState<AppOwner>("account");
   const [organizationLogin, setOrganizationLogin] = useState("");
-  const [anyAccount, setAnyAccount] = useState(false);
+  const [anyAccount, setAnyAccount] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [existing, setExisting] = useState<ExistingAppValues>(
     EMPTY_EXISTING_APP,
