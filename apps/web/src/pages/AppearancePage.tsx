@@ -90,7 +90,14 @@ export function AppearancePage() {
   const languageName = (tag: string) =>
     LOCALE_NAME_KEYS[tag] ? translate(LOCALE_NAME_KEYS[tag]) : tag;
   const languageOptions: AppearanceOption[] = [
-    { value: "", label: translate("preferences.language.systemDefault") },
+    {
+      value: "",
+      label: organization.data?.defaultLocale
+        ? translate("preferences.language.organizationDefault", {
+          language: languageName(organization.data.defaultLocale),
+        })
+        : translate("preferences.language.systemDefault"),
+    },
     ...installed.map((tag) => ({ value: tag, label: languageName(tag) })),
   ];
   const zones = useMemo(() => {

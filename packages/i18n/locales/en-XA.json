@@ -8133,6 +8133,8 @@
   "projects.repository.earlier.madeFor": "⟦Ṁàðë ƒôŕ {branch}. Ŧĥë ðëƒàûļŧ ƀŕàñçĥ ïš ñôŵ {current}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "projects.repository.names.form.refused": "⟦“{name}” çàñ'ŧ ƀë ûšëð àš à ñàɱë. ŧëšŧ çôþÿ⟧",
   "projects.repository.test.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ñàɱë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "preferences.language.organizationDefault": "⟦Ôŕĝàñïžàŧïôñ ðëƒàûļŧ ({language}) ŧëšŧ çôþÿ⟧",
   "settings.orgAccess.personal.titleAdmin": "⟦Þëŕšôñàļ ŧôķëñš ŧëš⟧",
   "settings.orgAccess.personal.helpAdmin": "⟦Ëṽëŕÿôñë'š þëŕšôñàļ ŧôķëñš ïñ ŧĥïš ôŕĝàñïžàŧïôñ. Ëàçĥ šïĝñš ïñ àš ïŧš ôŵñëŕ, àñð ÿôû çàñ ŕëṽôķë àñÿ ôƒ ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.orgAccess.personal.ownerYou": "⟦Ÿôû⟧",

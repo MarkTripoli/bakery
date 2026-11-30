@@ -1586,9 +1586,18 @@
   min-block-size: var(--target-coarse);
 }
 /* A title that may wrap: no touch frame with negative margins, which would pull the next line up under it. */
-.ui-stacked-row[data-title-lines="wrap"] .ui-link {
+.ui-stacked-row[data-title-lines="wrap"] .ui-link,
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
   margin-block: var(--space-0);
   min-block-size: var(--space-0);
+}
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {

@@ -8133,6 +8133,8 @@
   "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
+  "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫",
+  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫",
   "settings.orgAccess.personal.titleAdmin": "⟪Personal tokens⟫",
   "settings.orgAccess.personal.helpAdmin": "⟪Everyone's personal tokens in this organization. Each signs in as its owner, and you can revoke any of them.⟫",
   "settings.orgAccess.personal.ownerYou": "⟪You⟫",
