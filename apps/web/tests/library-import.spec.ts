@@ -7,6 +7,7 @@ import {
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -203,9 +204,7 @@ for (
     test("text that is not a definition is refused here, with where and why, without asking the server", async ({ page }) => {
       const seen = await open(page);
       await paste(page, "steps: [");
-      await checked(state(page)).toContainText(
-        "The definition is not valid YAML 1.2.",
-      );
+      await checked(state(page)).toContainText(/Line \d+, column \d+:/);
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
       )
@@ -214,6 +213,22 @@ for (
       // Fixing the text checks it again.
       await dialog(page).getByLabel("Or paste the definition").fill(GOOD);
       await checked(state(page)).toContainText("Looks good: 2 steps.");
+    });
+
+    test("a tab in the indent says its line, column and fix, and the editor marks that line", async ({ page }) => {
+      const seen = await open(page);
+      await paste(page, "name: Release\nsteps:\n\t- id: brief\n");
+      await checked(state(page)).toContainText("Line 3, column 1:");
+      await expect(state(page)).toContainText(
+        "This line starts with a tab. YAML only allows spaces for indenting. Replace the tabs with spaces.",
+      );
+      await expect(
+        dialog(page).getByTestId("workflow-import-text").locator(
+          ".ui-code-editor__glyph",
+        ).last(),
+      ).toBeVisible();
+      expect(seen.validations).toHaveLength(0);
+      await still(page, "import-yaml-error");
     });
 
     test("a warning asks to be checked in the editor's words and does not block the import", async ({ page }) => {

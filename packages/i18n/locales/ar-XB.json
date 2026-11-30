@@ -8134,5 +8134,7 @@
   "projects.repository.names.form.refused": "⟪“{name}” can't be used as a name.⟫",
   "projects.repository.test.tooLong": "⟪Use 200 characters or fewer. This name has {count}.⟫",
   "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫",
-  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫"
+  "preferences.language.organizationDefault": "⟪Organization default ({language})⟫",
+  "library.import.atLine": "⟪Line {line}:⟫",
+  "library.import.atColumn": "⟪Line {line}, column {column}:⟫"
 }

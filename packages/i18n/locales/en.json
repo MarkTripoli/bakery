@@ -6038,6 +6038,8 @@
   "library.import.checkFirstSteps": "You can import this: {count, plural, one {# step} other {# steps}}. Check these first.",
   "library.import.invalid": "{count, plural, one {This definition has # problem} other {This definition has # problems}}. It cannot be imported until they are fixed.",
   "library.import.problems": "Problems with the definition",
+  "library.import.atLine": "Line {line}:",
+  "library.import.atColumn": "Line {line}, column {column}:",
   "library.import.warnings": "Worth knowing about the definition",
   "library.import.whole": "The definition",
   "library.import.step": "Step {number}",
