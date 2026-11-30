@@ -42,7 +42,10 @@ export type EditOptions = {
   readonly createStatus?: number;
   readonly saveStatus?: number;
   readonly settingsStatus?: number;
-  readonly publishReason?: string;
+  readonly publishFailure?: {
+    readonly status: 409 | 503;
+    readonly reason?: string;
+  };
   readonly sourceId?: string;
 };
 
@@ -182,7 +185,15 @@ export async function skillEditorFixture(
         title: "Problem",
         status,
         detail: "Problem",
-        ...(reason === undefined ? {} : { code: "STATE_CONFLICT", reason }),
+        ...(status === 503 || reason !== undefined
+          ? {
+            code: status === 503 ? "DEPENDENCY_UNAVAILABLE" : "STATE_CONFLICT",
+            requestId: uuid(713),
+            traceId: uuid(714),
+            retryable: status === 503,
+          }
+          : {}),
+        ...(reason === undefined ? {} : { reason }),
       }),
     });
 
@@ -265,8 +276,12 @@ export async function skillEditorFixture(
       });
     }
     if (path === `${draftBase}/publish`) {
-      if (options.publishReason !== undefined) {
-        return problem(route, 409, options.publishReason);
+      if (options.publishFailure !== undefined) {
+        return problem(
+          route,
+          options.publishFailure.status,
+          options.publishFailure.reason,
+        );
       }
       state.activeRevision += 1;
       state.open = false;

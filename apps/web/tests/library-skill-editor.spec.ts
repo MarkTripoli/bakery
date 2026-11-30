@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { EDIT, skillEditorFixture } from "./helpers/skill-editor-fixture.ts";
@@ -298,6 +299,12 @@ for (
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
         expect(actionSent(calls)).toBe(false);
         if (action === "Publish") {
+          const check = page.getByRole("button", {
+            name: "Check",
+            exact: true,
+          });
+          await check.scrollIntoViewIfNeeded();
+          await expect(check).toBeInViewport({ ratio: 1 });
           await still(page, "skill-editor-licence-refused");
         }
         expect(state.license).toBe("MIT");
@@ -346,7 +353,9 @@ for (
     });
 
     test("publishing a draft with nothing changed says so and keeps Publish ready", async ({ page }) => {
-      await skillEditorFixture(page, { publishReason: "draft_unchanged" });
+      await skillEditorFixture(page, {
+        publishFailure: { status: 409, reason: "draft_unchanged" },
+      });
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
       const dialog = page.getByRole("alertdialog");
@@ -358,6 +367,42 @@ for (
       await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
       await still(page, "skill-editor-publish-unchanged");
     });
+
+    for (
+      const { name, reason, message } of [
+        {
+          name:
+            "missing skill storage names the setup without offering a retry",
+          reason: SKILL_FILE_STORAGE_UNCONFIGURED,
+          message:
+            "This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.",
+        },
+        {
+          name: "an unrelated publish dependency failure keeps the retry hint",
+          reason: "draft_worker_pool_busy",
+          message:
+            "That did not work and nothing changed. Try again in a moment.",
+        },
+      ]
+    ) {
+      test(name, async ({ page }) => {
+        await skillEditorFixture(page, {
+          publishFailure: { status: 503, reason },
+        });
+        await page.goto(EDITOR);
+        const publish = page.getByRole("button", {
+          name: "Publish",
+          exact: true,
+        });
+        await publish.click();
+        const dialog = page.getByRole("alertdialog");
+        await dialog.getByRole("button", { name: "Publish", exact: true })
+          .click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("alert")).toHaveText(message);
+        await expect(publish).toBeEnabled();
+      });
+    }
 
     test("typing the licence then pressing Discard changes once asks", async ({ page }) => {
       await skillEditorFixture(page);
