@@ -60,6 +60,28 @@ function Examples() {
         tone="danger"
       />
       <output data-testid="problems-jumped">{jumped}</output>
+      <ProblemList
+        groups={[
+          {
+            id: "warnings",
+            title: "Warnings · publishing still works",
+            tone: "warning",
+            rows: [{
+              id: "owner",
+              where: "SKILL.md · line 4",
+              sentence: "owner is not a standard field.",
+            }],
+          },
+        ]}
+        status="1 warning."
+        toggle={{
+          open: false,
+          showLabel: "Show all (1)",
+          hideLabel: "Hide list",
+          onOpenChange: () => undefined,
+        }}
+        tone="warning"
+      />
       <ProblemList status="Ready to publish." tone="success" />
     </Stack>
   );
