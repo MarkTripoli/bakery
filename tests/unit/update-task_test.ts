@@ -38,6 +38,8 @@ Deno.test("each refusal of a pause has its own exit code, matching the launcher"
     DRAIN_TIMEOUT: 74,
     INSTALLATION_RESTORING: 75,
     MAINTENANCE_HELD: 76,
+    UPDATE_STATE_MOVED: 77,
+    UPDATE_EFFECT_UNCERTAIN: 78,
   });
 });
 

@@ -245,6 +245,7 @@ function harness(
     failGreen,
     pause,
     resumeFails,
+    resumeBlocked,
     policy,
     answer,
     recordResult,
@@ -317,6 +318,7 @@ function harness(
       },
       resume: (sha) => {
         calls.push(`resume ${sha === green ? "green" : "other"}`);
+        if (resumeBlocked) return Promise.reject(new Error(resumeBlocked));
         if (resumesToFail-- > 0) return Promise.reject(new Error("DB_DOWN"));
         return Promise.resolve({
           released: true,
@@ -406,6 +408,60 @@ test("transition reports its six steps in order, pauses before the snapshot and 
   assert.deepEqual(events, [{
     resumed: { tasks: 4, approvals: 1, questions: 0, outsideActionsUnsure: 0 },
   }]);
+});
+
+test("a resume blocked because state moved keeps the update, keeps work paused and does not continue", async () => {
+  const h = harness(committed, {
+    pause: null,
+    resumeBlocked: "UPDATE_STATE_MOVED",
+  });
+  const events = [];
+  await assert.rejects(
+    run(h, (event) => {
+      if ("resumed" in event) events.push(event);
+    }),
+    /^Error: UPDATE_STATE_MOVED$/,
+  );
+  assert.deepEqual(h.calls, ["pause green", "backup", "resume green"]);
+  assert.equal(h.state().phase, "committed");
+  assert.equal(h.state().active.sha, green, "no rollback on a blocked resume");
+  assert.equal(h.state().paused, green, "the pause record stays");
+  assert.deepEqual(events, [], "work was not reported as resumed");
+
+  await assert.rejects(
+    recover(h.store, h.operations),
+    /UPDATE_STATE_MOVED/,
+  );
+  assert.equal(h.state().paused, green, "recover does not clear a block");
+});
+
+test("an uncertain outside action blocks the resume the same way", async () => {
+  const h = harness(committed, {
+    pause: null,
+    resumeBlocked: "UPDATE_EFFECT_UNCERTAIN",
+  });
+  await assert.rejects(run(h, () => {}), /UPDATE_EFFECT_UNCERTAIN/);
+  assert.equal(h.state().paused, green);
+  assert.equal(h.state().active.sha, green);
+});
+
+test("a blocked resume says it is blocked, that work stays paused, and ends with its code", () => {
+  const moved = failureLines(new Error("UPDATE_STATE_MOVED"), {
+    active: green,
+  });
+  assert.equal(moved[0], "Blocked: state moved during the update.");
+  assert.match(moved.join(" "), /Work stays paused/);
+  assert.equal(moved.at(-1), "[UPDATE_STATE_MOVED]");
+  const unsure = failureLines(new Error("UPDATE_EFFECT_UNCERTAIN"), {
+    active: green,
+  });
+  assert.match(unsure[0], /^Blocked: an outside action/);
+  assert.match(unsure.join(" "), /status --unsure/);
+  assert.equal(unsure.at(-1), "[UPDATE_EFFECT_UNCERTAIN]");
+  for (const lines of [moved, unsure]) {
+    assert.ok(wide(lines.slice(0, -1)), lines.join("|"));
+    assert.equal(isRefusal(lines.at(-1).slice(1, -1)), false);
+  }
 });
 
 test("a refused pause throws before anything is written, with nothing to undo", async () => {

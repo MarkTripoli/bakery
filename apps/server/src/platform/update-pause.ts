@@ -1,5 +1,6 @@
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { observeDrain } from "../modules/backups/maintenance.ts";
+import { fenceClaimedAttempts } from "../modules/backups/restore-fence.ts";
 import {
   readUncertainActions,
   type UncertainActionKind,
@@ -10,6 +11,14 @@ import {
   maintenanceIsActive,
   MaintenanceState,
 } from "./maintenance.ts";
+import {
+  closeUpdateCheckpoint,
+  readUpdateCheckpoint,
+  readUpdateState,
+  type UpdateStateMovement,
+  updateStateMovement,
+  writeUpdateCheckpoint,
+} from "./update-checkpoint.ts";
 
 /**
  * Pausing work around an update (issue #59, server asks 1, 4 and 10).
@@ -44,7 +53,8 @@ export const UPDATE_DRAIN_TIMEOUT_SECONDS = 180;
 export type UpdatePauseRefusalCode =
   | "INSTALLATION_RESTORING"
   | "MAINTENANCE_HELD"
-  | "DRAIN_TIMEOUT";
+  | "DRAIN_TIMEOUT"
+  | UpdateStateMovement;
 
 export class UpdatePauseRefusal extends Error {
   readonly code: UpdatePauseRefusalCode;
@@ -69,6 +79,8 @@ export type CarriedOver = {
 export type UpdatePauseResult = {
   readonly state: "quiesced";
   readonly carriedOver: CarriedOver;
+  readonly checkpointId: string;
+  readonly attemptsFenced: number;
 };
 
 export type UpdateResumeResult = {
@@ -264,9 +276,27 @@ export async function pauseForUpdate(
     await sleep(look.waitSeconds * 1000);
   }
   return await transact(async (transaction) => {
+    const requestId = `update:${crypto.randomUUID()}`;
+    const fenced = await fenceClaimedAttempts(transaction, {
+      requestId,
+      traceId: requestId,
+      reason: MAINTENANCE_REASON_UPDATE,
+    });
+    const checkpointId = await writeUpdateCheckpoint(transaction, {
+      ...(await readUpdateState(transaction)),
+      fencedAttemptIds: fenced.attemptIds,
+    });
     const carriedOver = await readCarriedOver(transaction);
-    await audit(transaction, UPDATE_PAUSE_OPERATION, { ...carriedOver });
-    return { state: MaintenanceState.Quiesced, carriedOver };
+    await audit(transaction, UPDATE_PAUSE_OPERATION, {
+      ...carriedOver,
+      attemptsFenced: fenced.attemptIds.length,
+    });
+    return {
+      state: MaintenanceState.Quiesced,
+      carriedOver,
+      checkpointId,
+      attemptsFenced: fenced.attemptIds.length,
+    };
   });
 }
 
@@ -274,7 +304,30 @@ export async function pauseForUpdate(
 export async function resumeAfterUpdate(
   transact: Transact,
 ): Promise<UpdateResumeResult> {
-  return await transact(async (transaction) => {
+  const outcome = await transact<
+    UpdateResumeResult | { readonly blocked: UpdateStateMovement }
+  >(async (transaction) => {
+    const checkpoint = await readUpdateCheckpoint(transaction);
+    if (checkpoint?.status === "blocked") {
+      return { blocked: checkpoint.blockedCode as UpdateStateMovement };
+    }
+    if (checkpoint?.status === "open") {
+      const moved = updateStateMovement(
+        checkpoint.snapshot,
+        await readUpdateState(transaction),
+      );
+      if (moved !== null) {
+        await closeUpdateCheckpoint(transaction, checkpoint.id, {
+          status: "blocked",
+          code: moved,
+        });
+        await audit(transaction, UPDATE_RESUME_OPERATION, { blocked: moved });
+        return { blocked: moved };
+      }
+      await closeUpdateCheckpoint(transaction, checkpoint.id, {
+        status: "resumed",
+      });
+    }
     const released = await releaseUpdatePause(transaction);
     const carriedOver = await readCarriedOver(transaction);
     if (released) {
@@ -282,6 +335,8 @@ export async function resumeAfterUpdate(
     }
     return { released, carriedOver };
   });
+  if ("blocked" in outcome) throw new UpdatePauseRefusal(outcome.blocked);
+  return outcome;
 }
 
 /**

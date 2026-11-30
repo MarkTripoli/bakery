@@ -27,8 +27,18 @@ import {
   clearInstallationMaintenance,
   holdInstallation,
 } from "../helpers/installation-maintenance.ts";
-import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
-import type { WorkerFixture } from "../helpers/worker-execution.ts";
+import {
+  eventBody,
+  withWorkerFixture,
+} from "../helpers/worker-execution/scenarios.ts";
+import {
+  problemCode,
+  registeredWorker,
+  seedEligibleJob,
+  type WorkerFixture,
+  workerRequest,
+} from "../helpers/worker-execution.ts";
+import { seedLegacyLeasedModelAttempt } from "../helpers/worker-execution/legacy-attempt.ts";
 
 /**
  * #59 (server asks 1, 4 and 10) against real Postgres: the launcher pauses the
@@ -45,6 +55,7 @@ async function reset(fixture: WorkerFixture) {
   await clearInstallationMaintenance(fixture.pgDatabase);
   await removeSeededEffects(fixture.pgDatabase);
   await fixture.pgDatabase.query(`delete from bakery.installation_restores`);
+  await fixture.pgDatabase.query(`delete from bakery.update_checkpoints`);
   await fixture.pgDatabase.query(
     `delete from bakery.audit_events where operation like 'installation.update.%'`,
   );
@@ -247,4 +258,213 @@ Deno.test("the counts and the unsure list name kinds and counts only, never a ta
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(create.since),
       create.since,
     );
+  }));
+
+type Checkpoint = {
+  status: string;
+  blocked_code: string | null;
+  snapshot: {
+    runs: {
+      id: string;
+      status: string;
+      steps: string[];
+      pauseRequested: boolean;
+      cancelRequested: boolean;
+      reservedUsd: string;
+      settledUsd: string;
+      consumedApprovalIds: string[];
+    }[];
+    questionIds: string[];
+    approvalIds: string[];
+    uncertainEffectIds: string[];
+    fencedAttemptIds: string[];
+  };
+};
+
+const checkpoints = async (fixture: WorkerFixture) =>
+  (await fixture.pgDatabase.query<Checkpoint>(
+    `select status, blocked_code, snapshot from bakery.update_checkpoints
+      order by created_at`,
+  )).rows;
+
+async function seedQuestion(
+  fixture: WorkerFixture,
+  job: { conversationId: string; taskId: string; runId: string },
+) {
+  const inserted = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.questions
+       (organization_id, kind, conversation_id, task_id, run_id, generation, prompt)
+     values ($1, 'question', $2, $3, $4, 1, 'Which branch?')
+     returning id`,
+    [fixture.organizationId, job.conversationId, job.taskId, job.runId],
+  );
+  return inserted.rows[0].id;
+}
+
+async function refusedResume(fixture: WorkerFixture): Promise<string> {
+  const refusal = await assertRejects(
+    () => resumeAfterUpdate(transact(fixture.pgDatabase)),
+    UpdatePauseRefusal,
+  );
+  return refusal.code;
+}
+
+async function pausedWithJob(fixture: WorkerFixture) {
+  const job = await seedEligibleJob(
+    fixture.pgDatabase,
+    fixture.organizationId,
+    fixture.principalId,
+  );
+  await pauseForUpdate(transact(fixture.pgDatabase));
+  return job;
+}
+
+Deno.test("a pause fences a claim the old release still holds, so its holder is refused with LEASE_FENCED", () =>
+  withFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "update-fence-holder",
+    });
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const assignment = await seedLegacyLeasedModelAttempt(
+      fixture,
+      worker,
+      job.jobId,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.job_attempts
+          set lease_expires_at = clock_timestamp() - interval '1 second'
+        where id = $1`,
+      [assignment.attemptId],
+    );
+    const paused = await pauseForUpdate(transact(fixture.pgDatabase));
+    assertEquals(paused.attemptsFenced, 1);
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals(checkpoint.snapshot.fencedAttemptIds, [assignment.attemptId]);
+    const fenced = await fixture.pgDatabase.query<{
+      attempt: string;
+      moved: boolean;
+    }>(
+      `select attempt.status as attempt,
+              job.current_fence > attempt.fence as moved
+         from bakery.job_attempts attempt
+         join bakery.jobs job on job.id = attempt.job_id
+        where attempt.id = $1`,
+      [assignment.attemptId],
+    );
+    assertEquals(fenced.rows[0], { attempt: "quarantined", moved: true });
+
+    assertEquals(
+      (await resumeAfterUpdate(transact(fixture.pgDatabase))).released,
+      true,
+    );
+    const eventId = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      `/v1/worker/attempts/${assignment.attemptId}/events`,
+      eventBody(assignment, eventId, "1"),
+      { idempotencyKey: eventId },
+    );
+    assertEquals(await problemCode(response), "LEASE_FENCED");
+  }));
+
+Deno.test("the checkpoint records each run's stage, flags, questions, approvals and consumed authority", () =>
+  withFixture(async (fixture) => {
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const question = await seedQuestion(fixture, job);
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals(checkpoint.status, "open");
+    assertEquals(checkpoint.blocked_code, null);
+    const run = checkpoint.snapshot.runs.find((r) => r.id === job.runId);
+    assert(run !== undefined, "the open run is in the checkpoint");
+    assert(run.status.length > 0);
+    assert(run.steps.length >= 1, "its steps' stages are recorded");
+    assertEquals(run.pauseRequested, false);
+    assertEquals(run.cancelRequested, false);
+    assertEquals(typeof run.reservedUsd, "string");
+    assertEquals(typeof run.settledUsd, "string");
+    assert(Array.isArray(run.consumedApprovalIds));
+    assert(checkpoint.snapshot.questionIds.includes(question));
+    assert(Array.isArray(checkpoint.snapshot.approvalIds));
+  }));
+
+Deno.test("a resume with nothing moved releases the pause and marks the checkpoint resumed", () =>
+  withFixture(async (fixture) => {
+    await pausedWithJob(fixture);
+    const resumed = await resumeAfterUpdate(transact(fixture.pgDatabase));
+    assertEquals(resumed.released, true);
+    assertEquals((await checkpoints(fixture))[0].status, "resumed");
+    assertEquals(await guard(fixture), "open");
+  }));
+
+Deno.test("a run whose stage moved during the pause blocks the resume and keeps the pause", () =>
+  withFixture(async (fixture) => {
+    const job = await pausedWithJob(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps set status = 'succeeded' where id = $1`,
+      [job.runStepId],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals([checkpoint.status, checkpoint.blocked_code], [
+      "blocked",
+      "UPDATE_STATE_MOVED",
+    ]);
+    assertEquals(await updatePaused(fixture.pgDatabase), true);
+    assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
+    assertEquals(
+      await refusedResume(fixture),
+      "UPDATE_STATE_MOVED",
+      "a second resume is refused too",
+    );
+  }));
+
+Deno.test("a new question, an answered question or a changed cancel flag blocks the resume", () =>
+  withFixture(async (fixture) => {
+    const job = await pausedWithJob(fixture);
+    await seedQuestion(fixture, job);
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    await clearInstallationMaintenance(fixture.pgDatabase);
+
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await fixture.pgDatabase.query(
+      `update bakery.questions set status = 'answered'
+        where organization_id = $1 and task_id = $2`,
+      [fixture.organizationId, job.taskId],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    await clearInstallationMaintenance(fixture.pgDatabase);
+
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await fixture.pgDatabase.query(
+      `update bakery.jobs set cancel_requested_at = clock_timestamp()
+        where id = $1`,
+      [job.jobId],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    assertEquals(await updatePaused(fixture.pgDatabase), true);
+  }));
+
+Deno.test("an outside action that became uncertain during the pause blocks the resume with the uncertain code", () =>
+  withFixture(async (fixture) => {
+    await pausedWithJob(fixture);
+    await seedEffect(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      "uncertain",
+      "github.issue.create",
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_EFFECT_UNCERTAIN");
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals(checkpoint.blocked_code, "UPDATE_EFFECT_UNCERTAIN");
+    assertEquals(await updatePaused(fixture.pgDatabase), true);
   }));
