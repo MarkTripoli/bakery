@@ -1,8 +1,10 @@
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertRejects } from "@std/assert";
+import { StandardError } from "../../packages/contracts/src/http.ts";
 import {
   connectedMappingDigest,
   connectedMappingRevision,
   type ConnectedRepositoryRow,
+  fetchConnectedRepositorySnapshot,
   packReachedSizeCap,
   SNAPSHOT_PACK_BYTES,
 } from "../../apps/server/src/modules/projects/connected-source.ts";
@@ -98,4 +100,49 @@ Deno.test("a snapshot pack stopped at the 256 MiB write cap reads as too large, 
   } finally {
     await Deno.remove(directory, { recursive: true });
   }
+});
+
+async function fetchReasonWithPackOf(packBytes: number): Promise<unknown> {
+  const makeTempDir = Deno.makeTempDir;
+  Deno.makeTempDir = async (options?: Deno.MakeTempOptions) => {
+    const directory = await makeTempDir(options);
+    await Deno.mkdir(`${directory}/objects/pack`, { recursive: true });
+    const pack = await Deno.open(
+      `${directory}/objects/pack/tmp_pack_stopped`,
+      { create: true, write: true },
+    );
+    await pack.truncate(packBytes);
+    pack.close();
+    return directory;
+  };
+  try {
+    const error = await assertRejects(
+      () =>
+        fetchConnectedRepositorySnapshot(
+          transactionAnswering(() => [row]),
+          {
+            readToken: () => Promise.resolve("token"),
+            gitOrigin: "http://127.0.0.1:1",
+          },
+          scope,
+          new AbortController().signal,
+        ),
+      StandardError,
+    );
+    assertEquals(error.code, "STATE_CONFLICT");
+    return error.params?.reason;
+  } finally {
+    Deno.makeTempDir = makeTempDir;
+  }
+}
+
+Deno.test("a failed snapshot fetch that left a pack at the 256 MiB cap rejects as too large, and one byte under does not", async () => {
+  assertEquals(
+    await fetchReasonWithPackOf(SNAPSHOT_PACK_BYTES),
+    "source_too_large",
+  );
+  assertEquals(
+    await fetchReasonWithPackOf(SNAPSHOT_PACK_BYTES - 1),
+    "source_unreadable",
+  );
 });
