@@ -26,9 +26,11 @@ const BOT_SCOPES = [
   "channels:read",
   "chat:write",
   "commands",
+  "groups:history",
   "im:history",
   "im:read",
   "im:write",
+  "mpim:history",
 ] as const;
 
 export const slackTokenResponseSchema = z.strictObject({
