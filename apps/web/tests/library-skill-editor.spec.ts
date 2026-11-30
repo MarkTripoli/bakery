@@ -241,6 +241,68 @@ for (
       await expect(box).not.toContainText("## Purpose");
     });
 
+    test("a fenced block in the preview is coloured by its language", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text: '# House style\n\n```sh\necho "hello" # a comment\n```\n',
+          mediaType: "text/markdown",
+        }],
+      });
+      await page.goto(EDITOR);
+      if (viewport.phone) {
+        await openFile(page, "SKILL.md");
+        await page.getByText("Preview", { exact: true }).click();
+      }
+      const code = page.getByTestId("skill-editor-preview").locator("pre code");
+      await expect(code).toContainText('echo "hello" # a comment');
+      await expect(code.locator(".ui-syntax-string")).toHaveText('"hello"');
+      await expect(code.locator(".ui-syntax-comment")).toHaveText(
+        "# a comment",
+      );
+    });
+
+    test("a problem is marked in the gutter and under the text, and its row puts the caret there", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text:
+            "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
+          mediaType: "text/markdown",
+        }],
+        problems: [{
+          file: "SKILL.md",
+          line: 3,
+          code: "invalid_yaml",
+          message: 'Column 18: The colon after "Use when" starts a new field.',
+        }],
+      });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Check", exact: true }).click();
+      const row = page.getByTestId("skill-editor-problems").getByRole(
+        "button",
+        {
+          name: /SKILL.md · line 3, column 18/,
+        },
+      );
+      await expect(row).toContainText("The colon after");
+      await row.click();
+      const editor = page.getByTestId("skill-editor-text");
+      await expect(
+        editor.locator(".ui-code-editor__glyph[data-tone='danger']:visible"),
+      )
+        .toHaveCount(1);
+      const mark = editor.locator(
+        ".ui-code-editor__problem[data-tone='danger']",
+      );
+      await expect(mark).toHaveCSS("text-decoration-line", "underline");
+      await expect(mark).toHaveCSS("text-decoration-style", "wavy");
+      await page.keyboard.type("X");
+      await expect(editor.locator(".cm-line").nth(2)).toContainText(
+        "description: Use Xwhen",
+      );
+    });
+
     test("a file that is not Markdown has numbered lines and no preview", async ({ page }) => {
       await skillEditorFixture(page, {
         files: [{
@@ -276,13 +338,13 @@ for (
       await expect(page.getByTestId("skill-editor-problems")).toHaveCount(
         viewport.phone ? 0 : 1,
       );
-      await expect(box.locator(".ui-document-editor__marked")).toHaveText(
+      await expect(box.locator(".ui-code-editor__problem")).toHaveText(
         "three",
       );
       await still(page, "skill-editor-problem-line");
       await page.keyboard.type("HERE ");
       await expect(box).toContainText("HERE three");
-      await expect(box.locator(".ui-document-editor__marked")).toHaveCount(0);
+      await expect(box.locator(".ui-code-editor__problem")).toHaveCount(0);
     });
 
     test("changing the licence after a check keeps the result and says it is old", async ({ page }) => {

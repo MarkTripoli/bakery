@@ -27,6 +27,20 @@ test("rows jump, fix and hide behind one status line", async ({ page }) => {
     .toHaveAttribute("aria-expanded", "false");
 });
 
+test("one line, with room on both sides, separates adjacent rows", async ({ page }) => {
+  await page.goto(
+    "/iframe.html?id=bakery-molecules-problemlist--contract&viewMode=story",
+  );
+  const rows = page.getByTestId("problems-open").getByRole("listitem");
+  await expect(rows.nth(0)).toHaveCSS("border-bottom-width", "1px");
+  await expect(rows.nth(1)).toHaveCSS("border-top-width", "0px");
+  const above =
+    (await rows.nth(0).locator(".ui-problem-list__words").boundingBox())!;
+  const below =
+    (await rows.nth(1).locator(".ui-problem-list__words").boundingBox())!;
+  expect(below.y - (above.y + above.height)).toBeGreaterThanOrEqual(16);
+});
+
 test("a phone keeps every word and button inside the screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(

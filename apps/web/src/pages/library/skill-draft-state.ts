@@ -24,6 +24,7 @@ export type DraftFile = {
 export type DraftProblem = {
   readonly file: string | null;
   readonly line: number | null;
+  readonly column: number | null;
   readonly code: string;
   readonly message: string;
   readonly missingPath: string | null;
@@ -52,15 +53,16 @@ function asFile(value: unknown): DraftFile | null {
 function asProblem(value: unknown): DraftProblem | null {
   if (!isRecord(value)) return null;
   const { file, line, code, message, missingPath } = value;
-  return typeof message === "string" && typeof code === "string"
-    ? {
-      file: typeof file === "string" ? file : null,
-      line: typeof line === "number" ? line : null,
-      code,
-      message,
-      missingPath: typeof missingPath === "string" ? missingPath : null,
-    }
-    : null;
+  if (typeof message !== "string" || typeof code !== "string") return null;
+  const located = /^Column (\d+): ([\s\S]*)$/.exec(message);
+  return {
+    file: typeof file === "string" ? file : null,
+    line: typeof line === "number" ? line : null,
+    column: located === null ? null : Number(located[1]),
+    code,
+    message: located === null ? message : located[2]!,
+    missingPath: typeof missingPath === "string" ? missingPath : null,
+  };
 }
 
 export function typedDraft(draft: SkillDraftResponse): TypedDraft {
@@ -262,10 +264,19 @@ export function problemWords(
     };
   }
   return {
-    where: problem.line === null ? problem.file : {
-      key: "library.skills.editor.problems.where.line" as MessageKey,
-      values: { file: problem.file, line: problem.line },
-    },
+    where: problem.line === null ? problem.file : problem.column === null
+      ? {
+        key: "library.skills.editor.problems.where.line" as MessageKey,
+        values: { file: problem.file, line: problem.line },
+      }
+      : {
+        key: "library.skills.editor.problems.where.column" as MessageKey,
+        values: {
+          file: problem.file,
+          line: problem.line,
+          column: problem.column,
+        },
+      },
     sentence: problem.message,
   };
 }

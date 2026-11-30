@@ -40,6 +40,37 @@
   background: transparent;
   color: var(--color-fg);
 }
+.ui-code-editor .cm-editor .ui-code-editor__problem-gutter {
+  min-inline-size: var(--space-5);
+}
+.ui-code-editor .cm-editor .ui-code-editor__problem-gutter .cm-gutterElement {
+  display: grid;
+  place-items: center;
+}
+.ui-code-editor__glyph {
+  border-radius: var(--radius-pill);
+  display: inline-grid;
+  block-size: var(--space-4);
+  inline-size: var(--space-4);
+  place-items: center;
+  font-size: var(--space-3);
+  line-height: 1;
+  color: var(--color-surface);
+}
+.ui-code-editor__glyph[data-tone="danger"] {
+  background: var(--color-destructive);
+}
+.ui-code-editor__glyph[data-tone="warning"] {
+  background: var(--color-status-warning);
+}
+.ui-code-editor__problem[data-tone="danger"] {
+  text-decoration: underline wavy var(--color-destructive);
+  text-underline-offset: var(--space-1);
+}
+.ui-code-editor__problem[data-tone="warning"] {
+  text-decoration: underline dotted var(--color-status-warning);
+  text-underline-offset: var(--space-1);
+}
 .ui-syntax-key {
   color: var(--color-syntax-key);
 }

@@ -5504,6 +5504,7 @@
   "library.skills.editor.problems.where.whole": "The whole skill",
   "library.skills.editor.problems.where.settings": "Skill settings · Licence",
   "library.skills.editor.problems.where.line": "{file} · line {line}",
+  "library.skills.editor.problems.where.column": "{file} · line {line}, column {column}",
   "library.skills.editor.conflict.text": "This draft was changed somewhere else, so your last change to {file} was not saved.",
   "library.skills.editor.conflict.load": "Load the latest",
   "library.skills.editor.publish.title": "Publish version {number}?",

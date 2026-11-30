@@ -132,6 +132,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       readonly fileId: string;
       readonly path: string;
       readonly line: number | null;
+      readonly column: number | null;
     } | null
   >(null);
   const editorView = useRef<
@@ -151,7 +152,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     ) {
       return;
     }
-    const { line: wanted } = pendingFocus;
+    const { line: wanted, column } = pendingFocus;
     requestAnimationFrame(() => {
       const view = editorView.current?.view;
       if (view === undefined) return;
@@ -160,7 +161,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           Math.min(Math.max(wanted, 1), view.state.doc.lines),
         );
         view.dispatch({
-          selection: { anchor: line.from },
+          selection: {
+            anchor: line.from +
+              Math.min(Math.max((column ?? 1) - 1, 0), line.length),
+          },
           scrollIntoView: true,
         });
       }
@@ -223,9 +227,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const focusEditor = (
     file: Pick<DraftFile, "id" | "path">,
     line: number | null = null,
+    column: number | null = null,
   ) => {
     setModes((all) => ({ ...all, [file.id]: "write" }));
-    setPendingFocus({ fileId: file.id, path: file.path, line });
+    setPendingFocus({ fileId: file.id, path: file.path, line, column });
   };
   const addMissing = (path: string) =>
     void run(async () => {
@@ -244,7 +249,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       : draft.files.find((item) => item.path === problem.file) ?? null;
     if (target === null) return;
     chooseFile(target);
-    focusEditor(target, problem.line);
+    focusEditor(target, problem.line, problem.column);
   };
   const focusFile = (fileId: string) =>
     focusAfterPaint(() =>
@@ -595,11 +600,15 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     : (
       <UI.CodeEditor
         language={language}
-        markedLines={stale
+        problems={stale
           ? []
           : problems.flatMap((problem) =>
             problem.file === selected.path && problem.line !== null
-              ? [problem.line]
+              ? [{
+                line: problem.line,
+                column: problem.column,
+                tone: "danger" as const,
+              }]
               : []
           )}
         aria-label={translate("library.skills.editor.file.label", {

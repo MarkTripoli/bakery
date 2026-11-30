@@ -8091,5 +8091,6 @@
   "library.skills.editor.problems.where.settings": "⟪Skill settings · Licence⟫",
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
   "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫"
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫",
+  "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫"
 }

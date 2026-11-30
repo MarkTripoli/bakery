@@ -16,6 +16,7 @@ import {
 } from "@codemirror/view";
 import { type CodeLanguage, loadCodeLanguage } from "../code-language.ts";
 import { syntaxHighlighter } from "../code-syntax.ts";
+import { type CodeProblemMark, codeProblemMarks } from "../code-problems.ts";
 import { yamlLiterals } from "../code-yaml-literals.ts";
 import type { DocumentEditorProps } from "../molecules/DocumentEditor.tsx";
 import { useEditorView } from "../use-editor-view.ts";
@@ -24,6 +25,7 @@ import "../code.css";
 export type CodeEditorProps = DocumentEditorProps & {
   language: CodeLanguage;
   lineNumbers?: boolean;
+  problems?: readonly CodeProblemMark[];
 };
 
 const INDENT = "  ";
@@ -50,14 +52,18 @@ export function CodeEditor(
     markedLines,
     onViewChange,
     placeholder,
+    problems = [],
     readOnly = false,
     "data-testid": testId,
   }: CodeEditorProps,
 ) {
   const syntax = useRef(new Compartment());
+  const problemMarks = useRef(new Compartment());
+  const problemKey = JSON.stringify(problems);
   const { host, view } = useEditorView({
     ariaLabel,
     extensions: [
+      problemMarks.current.of([]),
       lineNumbers ? [lineNumberGutter(), highlightActiveLineGutter()] : [],
       history(),
       keymap.of([
@@ -89,6 +95,14 @@ export function CodeEditor(
       current = false;
     };
   }, [language, view]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: problemMarks.current.reconfigure(
+        codeProblemMarks(JSON.parse(problemKey) as readonly CodeProblemMark[]),
+      ),
+    });
+  }, [problemKey, view]);
 
   return (
     <div
