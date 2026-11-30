@@ -329,6 +329,7 @@ export function useSkillActions(
   });
   const [opening, setOpening] = useState(false);
   const startEditing = async () => {
+    clearSkillToast();
     if (draftRead.data === undefined) {
       setOpening(true);
       const result = await api.openSkillDraft({ organizationId, id: skill.id });

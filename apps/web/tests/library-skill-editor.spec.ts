@@ -851,6 +851,31 @@ for (
       await expect(page.getByTestId("skill-toast")).toHaveCount(0);
     });
 
+    test("the published notice goes the moment Edit is pressed, while the draft is still opening", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Publish",
+      }).click();
+      await expect(page.getByTestId("skill-toast")).toContainText(
+        "Published version 3.",
+      );
+      await page.route(
+        (url) => url.pathname.endsWith("/draft"),
+        async (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          await new Promise((resolve) => setTimeout(resolve, 3000));
+          return route.fallback();
+        },
+      );
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page.getByTestId("skill-toast")).toHaveCount(0, {
+        timeout: 1200,
+      });
+      await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
+    });
+
     test("a draft changed somewhere else keeps the typed text until the latest is loaded", async ({ page }) => {
       const fixture = await skillEditorFixture(page);
       await page.goto(EDITOR);
