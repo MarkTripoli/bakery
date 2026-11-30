@@ -206,6 +206,7 @@ export function ProfilePage() {
       onReload={reload}
       onRetry={reload}
       onSave={() => void runSubmit()}
+      dirty={changed.length > 0}
       pending={pending}
       saveFailed={saveState === "failed"}
       saved={saved}

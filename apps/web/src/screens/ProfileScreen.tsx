@@ -42,6 +42,7 @@ export type ProfileScreenProps = {
   readonly saved: boolean;
   /** A save failed for a reason other than a conflict. */
   readonly saveFailed: boolean;
+  readonly dirty: boolean;
   readonly pending: boolean;
   readonly onChange: (field: ProfileField, value: string) => void;
   readonly onSave: () => void;
@@ -58,6 +59,7 @@ export type ProfileScreenProps = {
 export function ProfileScreen(
   {
     async,
+    dirty,
     displayName,
     draft,
     email,
@@ -201,7 +203,9 @@ export function ProfileScreen(
             <UI.Inline gap="compact">
               <UI.Button
                 aria-busy={pending || undefined}
+                aria-disabled={!dirty || undefined}
                 disabled={isDisconnected(async)}
+                state={dirty ? undefined : "disabled"}
                 type="submit"
               >
                 {translate(

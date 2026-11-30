@@ -21,6 +21,7 @@ function ProfileHost(
   return (
     <ProfileScreen
       async={async}
+      dirty
       displayName={long ? LONG_NAME : "Alex Morgan"}
       draft={{
         name: long ? LONG_NAME : "Alex Morgan",
