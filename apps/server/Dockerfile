@@ -12,13 +12,12 @@
 # so far; sizes of both trees are recorded in the P5 evidence.
 
 # ---- shared tooling: Deno base + git + pinned Node/pnpm -------------------
-FROM denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d AS tooling
+FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS tooling
 
 ARG NODE_VERSION=22.22.0
-ARG PNPM_VERSION=10.33.0
-ARG PNPM_SHA512=10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319
 
 USER root
+COPY .devcontainer/install-pnpm.sh /tmp/install-pnpm.sh
 # git: pinned like the original server image. ca-certificates rolls forward (git
 # clones over HTTPS need it). No curl/xz-utils: Debian security updates broke
 # their exact-version pins within weeks, so archives come down through Deno and
@@ -46,10 +45,8 @@ RUN set -eu; \
   download "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${node_arch}.tar.gz" /tmp/node.tar.gz; \
   echo "${node_sha}  /tmp/node.tar.gz" | sha256sum --check --status -; \
   tar --extract --gzip --file /tmp/node.tar.gz --strip-components=1 --directory /usr/local; \
-  download "https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_VERSION}.tgz" /tmp/pnpm.tgz; \
-  echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum --check --status -; \
-  npm install --global --ignore-scripts --no-audit --no-fund /tmp/pnpm.tgz; \
-  rm -f /tmp/node.tar.gz /tmp/pnpm.tgz; \
+  sh /tmp/install-pnpm.sh /usr/local; \
+  rm -f /tmp/node.tar.gz /tmp/install-pnpm.sh; \
   test -x /usr/bin/git && test -x /usr/bin/bash && test -x /usr/bin/prlimit && test -x /usr/bin/stat
 
 # ---- build: install dependencies and warm the Deno cache ------------------

@@ -5,11 +5,14 @@ import {
   assertStrictEquals,
 } from "@std/assert";
 import { catalogVersion } from "../../packages/i18n/src/index.ts";
-import { openPgDatabase } from "../../apps/server/src/platform/database.ts";
+import {
+  assertApplicationDatabase,
+  openPgDatabase,
+} from "../../apps/server/src/platform/database.ts";
 import {
   authBakeryMigrationSource,
   betterAuthMigrationSource,
-  createAuthProvider,
+  createReadyAuthProvider,
   createSuperuser,
 } from "../../apps/server/src/modules/auth/index.ts";
 import { OrganizationRole } from "../../apps/server/src/modules/auth/domain/authorization.ts";
@@ -36,10 +39,26 @@ const persistence: AuthPersistence = {
   upsertHumanPrincipalForProviderUser: () => Promise.resolve(),
 };
 
+Deno.test(
+  "server startup refuses an unreachable application database",
+  async () => {
+    const pgDatabase = openPgDatabase("postgres://127.0.0.1:1/bakery");
+    try {
+      await assertRejects(
+        () => assertApplicationDatabase(pgDatabase),
+        Error,
+        "ECONNREFUSED",
+      );
+    } finally {
+      await pgDatabase.end();
+    }
+  },
+);
+
 Deno.test("the auth module exposes one configured Better Auth factory", async () => {
   const pgDatabase = openPgDatabase("postgres://127.0.0.1:1/bakery");
   try {
-    const auth = createAuthProvider({
+    const auth = await createReadyAuthProvider({
       pgDatabase,
       persistence,
       config: {
@@ -51,12 +70,6 @@ Deno.test("the auth module exposes one configured Better Auth factory", async ()
         ],
       },
     });
-
-    // Plugin `init` seeds the OAuth resource row, so readiness needs the
-    // database. This one is unreachable: each instance must reject its
-    // readiness promise before any assertion can end the test and the pool,
-    // or the pending seed query would outlive the pool as an uncaught error.
-    await assertRejects(() => auth.$context);
 
     assertStrictEquals(auth.options.database, pgDatabase);
     assertEquals(auth.options.baseURL, "http://127.0.0.1:8788");
@@ -111,7 +124,7 @@ Deno.test("the auth module exposes one configured Better Auth factory", async ()
     assert(auth.options.databaseHooks?.user?.create?.after);
     assert(auth.options.databaseHooks?.session?.create?.before);
 
-    const github = createAuthProvider({
+    const github = await createReadyAuthProvider({
       pgDatabase,
       persistence,
       config: {
@@ -121,7 +134,6 @@ Deno.test("the auth module exposes one configured Better Auth factory", async ()
         github: { clientId: "client-id", clientSecret: "client-secret" },
       },
     });
-    await assertRejects(() => github.$context);
     assertEquals(github.options.socialProviders?.github?.clientId, "client-id");
     assertEquals(
       github.options.socialProviders?.github?.clientSecret,

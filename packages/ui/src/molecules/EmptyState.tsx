@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../feedback.css";
 
@@ -20,6 +20,7 @@ export type EmptyStateProps =
     /** `heading` makes the centered title a headline; `quiet` is the default. */
     titleStyle?: "quiet" | "heading";
     title: ReactNode;
+    titleRef?: Ref<HTMLHeadingElement>;
     variant?: "firstUse" | "filtered" | "complete";
   };
 
@@ -34,6 +35,7 @@ export function EmptyState(
     layout = "block",
     span = "content",
     title,
+    titleRef,
     titleStyle = "quiet",
     variant = "firstUse",
     ...props
@@ -56,7 +58,13 @@ export function EmptyState(
       data-variant={variant}
     >
       {icon ? <div className="ui-empty-state__icon">{icon}</div> : null}
-      <h2 className="ui-feedback-title">{title}</h2>
+      <h2
+        className="ui-feedback-title"
+        ref={titleRef}
+        tabIndex={titleRef ? -1 : undefined}
+      >
+        {title}
+      </h2>
       {description
         ? <div className="ui-feedback-description">{description}</div>
         : null}

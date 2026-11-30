@@ -80,7 +80,7 @@ jobs:
           if [ "$FORCE" = true ]; then flags="$flags --force"; fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "flags=${flags# }" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ steps.candidate.outputs.sha }}
           fetch-depth: 1
@@ -107,9 +107,9 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "::notice::$CANDIDATE_SHA has no scripts/deploy/railway-deploy.ts; it predates this workflow, so QA is not deployed from it"
           fi
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
         if: steps.script.outputs.present == 'true'
-        with: { deno-version: v2.9.1 }
+        with: { deno-version: v2.9.8 }
       - name: Stamp the release SHA
         if: steps.script.outputs.present == 'true'
         env:

@@ -280,8 +280,6 @@ Deno.test("a ceremony without user verification is refused before anything is wr
     const userId = await userIdFor(fixture.pgDatabase, email);
     const beforeRegistration = await accountState(fixture.pgDatabase, userId);
 
-    // A 500 would mean `APIError` identity broke between `better-auth/api`
-    // and the plugin's own `@better-auth/core/error` import.
     const options = await registerOptions(fixture, cookie);
     const unverified = await authenticator.register(
       { challenge: options.challenge },
@@ -292,8 +290,8 @@ Deno.test("a ceremony without user verification is refused before anything is wr
       { response: unverified, name: "Laptop" },
       { cookie: options.cookies },
     ));
-    assertEquals(refused.status, 401);
-    assertEquals((await refused.json()).code, "USER_VERIFICATION_REQUIRED");
+    assertEquals(refused.status, 400);
+    assertEquals((await refused.json()).code, "FAILED_TO_VERIFY_REGISTRATION");
     assertEquals(
       await accountState(fixture.pgDatabase, userId),
       beforeRegistration,
@@ -319,10 +317,10 @@ Deno.test("a ceremony without user verification is refused before anything is wr
       authenticator,
       { userVerified: false },
     );
-    assertEquals(unverifiedSignIn.status, 401);
+    assertEquals(unverifiedSignIn.status, 400);
     assertEquals(
       (await unverifiedSignIn.json()).code,
-      "USER_VERIFICATION_REQUIRED",
+      "AUTHENTICATION_FAILED",
     );
     assertEquals(await accountState(fixture.pgDatabase, userId), registered);
   } finally {

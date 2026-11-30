@@ -1279,6 +1279,86 @@ Deno.test("a revoked or archived machine refuses a new sign-in", () =>
     })
   ));
 
+type PlacementListBody = {
+  placements: {
+    id: string;
+    agentKey: string;
+    authGeneration: number;
+    enabled: boolean;
+    signedOut: boolean;
+  }[];
+};
+
+async function readPlacements(
+  fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
+  credential: string,
+) {
+  return await workerRequest(
+    fixture,
+    credential,
+    "/v1/worker/provider-placements",
+    undefined,
+    { method: "GET", headers: PROTOCOL },
+  );
+}
+
+Deno.test("a machine reads only its own placements, each named by its agent", () =>
+  withWorkerFixture(async (fixture) => {
+    const mine = await signInReadyWorker(fixture, "issue1137-placements-mine");
+    const theirs = await signInReadyWorker(
+      fixture,
+      "issue1137-placements-theirs",
+    );
+    const read = await readPlacements(fixture, mine.worker.credential);
+    assertEquals(read.status, 200, await read.clone().text());
+    assertEquals(read.headers.get("cache-control"), "no-store");
+    const body = await read.json() as PlacementListBody;
+    assertEquals(body.placements.map((placement) => placement.id), [
+      mine.binding.id,
+    ]);
+    assertEquals(body.placements[0]!.agentKey, "claude_code");
+    assertEquals(body.placements[0]!.signedOut, false);
+    assert(!JSON.stringify(body).includes(theirs.binding.id));
+  }));
+
+Deno.test("a placement reads signedOut after Sign out until someone asks to sign in again", () =>
+  withWorkerFixture(async (fixture) => {
+    const placement = await signedInPlacement(
+      fixture,
+      "issue1137-placements-signed-out",
+    );
+    const signedOutFlags = async () =>
+      ((await (await readPlacements(fixture, placement.worker.credential))
+        .json()) as PlacementListBody).placements.map((row) => row.signedOut);
+
+    await reportSignInState(
+      fixture,
+      placement.worker,
+      "signed_out",
+      "2026-09-21T00:00:00.000Z",
+    );
+    assertEquals(await signedOutFlags(), [false]);
+
+    const out = await placementRequest(
+      fixture,
+      placement.hostId,
+      placement.binding.id,
+      "sign-outs",
+    );
+    assertEquals(out.status, 200, await out.clone().text());
+    assertEquals(await signedOutFlags(), [true]);
+
+    await createAttempt(fixture, placement.hostId, placement.binding.id);
+    assertEquals(await signedOutFlags(), [false]);
+  }));
+
+Deno.test("the placement list refuses a request without a machine credential", () =>
+  withWorkerFixture(async (fixture) => {
+    const read = await readPlacements(fixture, "not-a-worker-credential");
+    assertEquals(read.status, 403, await read.clone().text());
+    assertEquals(await problemCode(read), "AUTH_FORBIDDEN");
+  }));
+
 async function placementRequest(
   fixture: Parameters<Parameters<typeof withWorkerFixture>[0]>[0],
   hostId: string,

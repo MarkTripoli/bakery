@@ -23,7 +23,7 @@ const policy: RequiredChecksPolicy = {
   workflow: "Bakery CI",
   workflowPath,
   aggregateJob,
-  dependencies: "deno:2.9.1,node:22.22.0,pnpm:10.33.0",
+  dependencies: "deno:2.9.8,node:22.22.0,pnpm:12.23.0",
   lanes: [
     { lane: "rails", job: "fast / backend rails", artifacts: [] },
     { lane: "ui_paper", job: "ui / paper parity", artifacts: [] },

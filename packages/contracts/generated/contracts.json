@@ -6921,6 +6921,25 @@
     },
     {
       "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-placements",
+      "action": "worker.providerPlacements",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderPlacementList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ],
+      "organizationContext": "none",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
       "method": "POST",
       "path": "/v1/worker/provider-auth-attempts/{id}/reports",
       "action": "worker.reportProviderAuth",
@@ -7282,6 +7301,30 @@
       ],
       "organizationContext": "none",
       "implemented": false
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/account-placement",
+      "action": "worker.attemptAccountPlacement",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerAttemptAccountPlacement",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
+      "implemented": true
     },
     {
       "group": "Worker protocol",
@@ -15884,6 +15927,8 @@
     "workerProviderAuth.get",
     "workerProviderAuth.cancel",
     "worker.reportProviderAuth",
+    "worker.providerPlacements",
+    "worker.attemptAccountPlacement",
     "worker.reportMaintenance",
     "workers.update",
     "messages.list",
@@ -35985,6 +36030,36 @@
           }
         }
       },
+      "/v1/worker/provider-placements": {
+        "get": {
+          "operationId": "worker.providerPlacements",
+          "parameters": [],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerProviderPlacementList"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "500": {
+              "description": "Internal server error."
+            }
+          }
+        }
+      },
       "/v1/worker/provider-auth-attempts/{id}/reports": {
         "post": {
           "operationId": "worker.reportProviderAuth",
@@ -36914,6 +36989,57 @@
                   "$ref": "#/components/schemas/SecretIdentityToolRequest"
                 }
               }
+            }
+          }
+        }
+      },
+      "/v1/worker/attempts/{id}/account-placement": {
+        "get": {
+          "operationId": "worker.attemptAccountPlacement",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the path-addressed resource; which entity it identifies is determined by the specific operation invoking this shared schema, not by the field itself."
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Successful response",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/WorkerAttemptAccountPlacement"
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Malformed request."
+            },
+            "401": {
+              "description": "Authentication required (AUTH_REQUIRED)."
+            },
+            "403": {
+              "description": "Forbidden (AUTH_FORBIDDEN)."
+            },
+            "404": {
+              "description": "Resource not found (RESOURCE_NOT_FOUND)."
+            },
+            "409": {
+              "description": "Conflict (STATE_CONFLICT, LEASE_EXPIRED, LEASE_FENCED)."
+            },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
+            "500": {
+              "description": "Internal server error."
             }
           }
         }
@@ -68067,6 +68193,7 @@
                 "workerProviderBindings.check",
                 "workerProviderBindings.signOut",
                 "workerProviderBindings.chooseAccount",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -68082,6 +68209,7 @@
                 "worker.claim",
                 "worker.repositorySource",
                 "worker.tools.secrets",
+                "worker.attemptAccountPlacement",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -122305,6 +122433,7 @@
                 "workerProviderBindings.check",
                 "workerProviderBindings.signOut",
                 "workerProviderBindings.chooseAccount",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -122320,6 +122449,7 @@
                 "worker.claim",
                 "worker.repositorySource",
                 "worker.tools.secrets",
+                "worker.attemptAccountPlacement",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -123039,6 +123169,7 @@
                 "workerProviderBindings.check",
                 "workerProviderBindings.signOut",
                 "workerProviderBindings.chooseAccount",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -123054,6 +123185,7 @@
                 "worker.claim",
                 "worker.repositorySource",
                 "worker.tools.secrets",
+                "worker.attemptAccountPlacement",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -123773,6 +123905,7 @@
                 "workerProviderBindings.check",
                 "workerProviderBindings.signOut",
                 "workerProviderBindings.chooseAccount",
+                "worker.providerPlacements",
                 "worker.reportProviderAuth",
                 "worker.reportMaintenance",
                 "workers.update",
@@ -123788,6 +123921,7 @@
                 "worker.claim",
                 "worker.repositorySource",
                 "worker.tools.secrets",
+                "worker.attemptAccountPlacement",
                 "worker.modelKey",
                 "worker.context",
                 "worker.plugin.broker",
@@ -155332,6 +155466,135 @@
           "additionalProperties": false,
           "description": "The pinned input context of the attempt that asked for it, fenced by the lease it presented: every declared input with its bytes and the server-computed digest, so a worker materializes exactly what admission pinned without re-fetching an artifact."
         },
+        "WorkerProviderPlacement": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+            },
+            "agentKey": {
+              "type": "string",
+              "enum": [
+                "claude_code",
+                "codex",
+                "pi"
+              ],
+              "description": "The coding agent this placement signs in to."
+            },
+            "authGeneration": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+            },
+            "enabled": {
+              "type": "boolean",
+              "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+            },
+            "signedOut": {
+              "type": "boolean",
+              "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+            }
+          },
+          "required": [
+            "id",
+            "agentKey",
+            "authGeneration",
+            "enabled",
+            "signedOut"
+          ],
+          "additionalProperties": false,
+          "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner."
+        },
+        "WorkerProviderPlacementList": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "placements": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+                  },
+                  "agentKey": {
+                    "type": "string",
+                    "enum": [
+                      "claude_code",
+                      "codex",
+                      "pi"
+                    ],
+                    "description": "The coding agent this placement signs in to."
+                  },
+                  "authGeneration": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+                  },
+                  "signedOut": {
+                    "type": "boolean",
+                    "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+                  }
+                },
+                "required": [
+                  "id",
+                  "agentKey",
+                  "authGeneration",
+                  "enabled",
+                  "signedOut"
+                ],
+                "additionalProperties": false,
+                "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+              },
+              "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+            }
+          },
+          "required": [
+            "placements"
+          ],
+          "additionalProperties": false,
+          "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+        },
+        "WorkerAttemptAccountPlacement": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "placementId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the value is unavailable."
+                }
+              ],
+              "description": "WorkerAttemptAccountPlacement.placementId may be null in this transport value."
+            }
+          },
+          "required": [
+            "placementId"
+          ],
+          "additionalProperties": false,
+          "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
+        },
         "WorkerModelKey": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -171754,6 +172017,7 @@
                       "workerProviderBindings.check",
                       "workerProviderBindings.signOut",
                       "workerProviderBindings.chooseAccount",
+                      "worker.providerPlacements",
                       "worker.reportProviderAuth",
                       "worker.reportMaintenance",
                       "workers.update",
@@ -171769,6 +172033,7 @@
                       "worker.claim",
                       "worker.repositorySource",
                       "worker.tools.secrets",
+                      "worker.attemptAccountPlacement",
                       "worker.modelKey",
                       "worker.context",
                       "worker.plugin.broker",
@@ -196365,6 +196630,7 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "string",
           "format": "base64",
+          "contentEncoding": "base64",
           "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
           "description": "MCP-normalized base64 representation of artifact response bytes up to 1 MiB; REST responses use BinaryArtifactBytes for the raw body."
         },
@@ -196378,6 +196644,7 @@
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "string",
           "format": "base64",
+          "contentEncoding": "base64",
           "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
           "description": "An authenticated raw-byte HTTP response, not a JSON envelope, for one file from a published, immutable skill version, verified against that version's manifest digest for this exact path; access is rechecked on every read, including conditional requests. Returned by GET /v1/skill-versions/{id}/files/{path} to a Developer or a worker holding the pinned version and a current lease."
         },
@@ -265461,11 +265728,11 @@
             },
             "truncated": {
               "type": "boolean",
-              "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+              "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
             },
             "content": {
               "type": "string",
-              "maxLength": 65536,
+              "maxLength": 8388608,
               "description": "The JSON Lines document: one AuditEvent JSON object per line."
             }
           },
@@ -315709,6 +315976,7 @@
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -315724,6 +315992,7 @@
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -370131,6 +370400,7 @@
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -370146,6 +370416,7 @@
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -370865,6 +371136,7 @@
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -370880,6 +371152,7 @@
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -371599,6 +371872,7 @@
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -371614,6 +371888,7 @@
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
             "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
@@ -403272,6 +403547,135 @@
       "additionalProperties": false,
       "description": "The pinned input context of the attempt that asked for it, fenced by the lease it presented: every declared input with its bytes and the server-computed digest, so a worker materializes exactly what admission pinned without re-fetching an artifact."
     },
+    "WorkerProviderPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+        },
+        "agentKey": {
+          "type": "string",
+          "enum": [
+            "claude_code",
+            "codex",
+            "pi"
+          ],
+          "description": "The coding agent this placement signs in to."
+        },
+        "authGeneration": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+        },
+        "signedOut": {
+          "type": "boolean",
+          "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+        }
+      },
+      "required": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "additionalProperties": false,
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner."
+    },
+    "WorkerProviderPlacementList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placements": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+              },
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ],
+                "description": "The coding agent this placement signs in to."
+              },
+              "authGeneration": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+              },
+              "signedOut": {
+                "type": "boolean",
+                "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+              }
+            },
+            "required": [
+              "id",
+              "agentKey",
+              "authGeneration",
+              "enabled",
+              "signedOut"
+            ],
+            "additionalProperties": false,
+            "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+          },
+          "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+        }
+      },
+      "required": [
+        "placements"
+      ],
+      "additionalProperties": false,
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+    },
+    "WorkerAttemptAccountPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placementId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerAttemptAccountPlacement.placementId may be null in this transport value."
+        }
+      },
+      "required": [
+        "placementId"
+      ],
+      "additionalProperties": false,
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
+    },
     "WorkerModelKey": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -419730,6 +420134,7 @@
                   "workerProviderBindings.check",
                   "workerProviderBindings.signOut",
                   "workerProviderBindings.chooseAccount",
+                  "worker.providerPlacements",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",
@@ -419745,6 +420150,7 @@
                   "worker.claim",
                   "worker.repositorySource",
                   "worker.tools.secrets",
+                  "worker.attemptAccountPlacement",
                   "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
@@ -444387,6 +444793,7 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "MCP-normalized base64 representation of artifact response bytes up to 1 MiB; REST responses use BinaryArtifactBytes for the raw body."
     },
@@ -444400,6 +444807,7 @@
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "An authenticated raw-byte HTTP response, not a JSON envelope, for one file from a published, immutable skill version, verified against that version's manifest digest for this exact path; access is rechecked on every read, including conditional requests. Returned by GET /v1/skill-versions/{id}/files/{path} to a Developer or a worker holding the pinned version and a current lease."
     },
@@ -513553,11 +513961,11 @@
         },
         "truncated": {
           "type": "boolean",
-          "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+          "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
         },
         "content": {
           "type": "string",
-          "maxLength": 65536,
+          "maxLength": 8388608,
           "description": "The JSON Lines document: one AuditEvent JSON object per line."
         }
       },

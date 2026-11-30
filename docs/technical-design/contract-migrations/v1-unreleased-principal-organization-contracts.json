@@ -1,13 +1,43 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+    "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:070b03f762d972da7f95d6e94d3abc7b27ea51b5f864b49ad2f67c2e0157dace",
-  "reason": "Rebound onto main 5832b8f5: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for c0bf7912 is displaced.",
+  "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+  "reason": "Rebound onto main 5727e380: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for 5832b8f5 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0b3623799c20689eaa9efd75b4a01b0dc016d545"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 0b362379: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 7f7fc040, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7f7fc04050137af9a8aab2218ae62817e370f86b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 7f7fc040: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit the server already cuts at, so a normal export no longer fails its own output check. The earlier approval for c0bf7912 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

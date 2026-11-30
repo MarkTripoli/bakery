@@ -884,14 +884,20 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5832b8f5b942ce69ed09cb5de298cb415acdcd74",
+    "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7",
   ];
-  const displacedBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
+  const displacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
+  const earlierDisplacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
+  const earliestDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
+  const displacedDigest =
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
+  const olderRebindBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
+  const olderRebindDigest =
+    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:070b03f762d972da7f95d6e94d3abc7b27ea51b5f864b49ad2f67c2e0157dace";
+    "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
   const rejectedPriorDigests = [
-    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
-    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+    olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
     "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
     "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
@@ -1336,10 +1342,29 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
+  const [
+    displaced,
+    earlierDisplaced,
+    earliestDisplaced,
+    olderRebind,
+    ...priorApprovals
+  ] = migration.priorApprovals;
   assertEquals(
-    migration.priorApprovals.map((approval) =>
-      approval.targetCompatibilityDigest
-    ),
+    [displaced, earlierDisplaced, earliestDisplaced, olderRebind].map((
+      approval,
+    ) => [
+      approval.fromBaseRefs,
+      approval.targetCompatibilityDigest,
+    ]),
+    [
+      [[displacedBase], displacedDigest],
+      [[earlierDisplacedBase], displacedDigest],
+      [[earliestDisplacedBase], displacedDigest],
+      [[olderRebindBase], olderRebindDigest],
+    ],
+  );
+  assertEquals(
+    priorApprovals.map((approval) => approval.targetCompatibilityDigest),
     rejectedPriorDigests,
   );
   for (const approvedBase of approvedBases) {

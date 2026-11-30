@@ -48,6 +48,7 @@ import type { SealedCredentialOperation } from "@bakery/contracts/secret-identit
 import {
   coveringModelKey,
   hostHoldsModelKey,
+  permittedAccountPlacement,
   readJobKeyScope,
 } from "./model-key-coverage.ts";
 
@@ -628,14 +629,26 @@ export function createClaimsRepository(
           await transaction.query("release savepoint claim_candidate");
           break;
         }
+        const keyScope = requiresModel(row.requirements)
+          ? await readJobKeyScope(transaction, organizationId, row.id)
+          : undefined;
         if (
-          meteredModelOnly && requiresModel(row.requirements) &&
-          !(await coveringModelKey(
-            transaction,
-            organizationId,
-            identity.host.id,
-            await readJobKeyScope(transaction, organizationId, row.id),
-          )).ok
+          keyScope !== undefined &&
+          (
+            (meteredModelOnly &&
+              !(await coveringModelKey(
+                transaction,
+                organizationId,
+                identity.host.id,
+                keyScope,
+              )).ok) ||
+            !(await permittedAccountPlacement(
+              transaction,
+              organizationId,
+              identity.host.id,
+              keyScope,
+            )).ok
+          )
         ) {
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
