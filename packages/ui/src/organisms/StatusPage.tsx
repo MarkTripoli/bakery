@@ -1,4 +1,10 @@
-import { type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
+import {
+  type HTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { scene } from "../brand/scene-assets.ts";
 import { useTheme } from "../atoms/ThemeProvider.tsx";
@@ -29,6 +35,7 @@ export function StatusPage(
   const { resolvedTheme } = useTheme();
   const art = scene(sceneId, { theme: resolvedTheme });
   const heading = useRef<HTMLHeadingElement>(null);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
@@ -39,14 +46,17 @@ export function StatusPage(
       data-ui-component="statusPage"
       data-scene={sceneId}
     >
-      <img
-        alt=""
-        className="ui-status-page__scene"
-        height={art.height}
-        src={art.src}
-        srcSet={art.srcSet}
-        width={art.width}
-      />
+      {failedSource === art.src ? null : (
+        <img
+          alt=""
+          className="ui-status-page__scene"
+          height={art.height}
+          onError={() => setFailedSource(art.src)}
+          src={art.src}
+          srcSet={art.srcSet}
+          width={art.width}
+        />
+      )}
       <h1 className="ui-status-page__title" ref={heading} tabIndex={-1}>
         {title}
       </h1>

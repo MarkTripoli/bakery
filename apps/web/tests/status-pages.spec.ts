@@ -88,6 +88,23 @@ for (
       await expect(page.getByTestId("status-not-found")).toHaveCount(0);
     });
 
+    test("a scene that cannot load leaves no broken picture behind", async ({ page }) => {
+      await organizationsAnswer(page, "ok");
+      await page.route(
+        "**/*",
+        (route) =>
+          route.request().resourceType() === "image"
+            ? route.abort("failed")
+            : route.fallback(),
+      );
+      await page.goto("/no-such-page");
+      const status = page.getByTestId("status-not-found");
+      await expect(heading(page, "That page isn’t here")).toBeVisible();
+      await expect(status.locator("img")).toHaveCount(0);
+      await expect(status.getByRole("button", { name: "Go to Work" }))
+        .toBeVisible();
+    });
+
     test("a server error says so, shows the request ID, copies it and tries again", async ({ page, context }) => {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
       const state = await organizationsAnswer(page, "server");
