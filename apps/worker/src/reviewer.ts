@@ -1013,7 +1013,6 @@ export function createReviewerExecutor(
         assignment,
         options.claude.authSourceDir,
       );
-      if (source === null) return [];
       return await harnessCredentialSecrets(
         join(source, CLAUDE_CREDENTIALS_FILE),
       );

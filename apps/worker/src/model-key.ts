@@ -13,13 +13,21 @@ export type ReadModelKey = (
   proof: AttemptProof,
 ) => Promise<ModelKey>;
 
-export type AttemptModelKeys = Readonly<{
-  read: ReadModelKey;
+export type AttemptReads<T> = Readonly<{
+  read: (attemptId: string, proof: AttemptProof) => Promise<T>;
   forget: (attemptId: string) => void;
 }>;
 
+export type AttemptModelKeys = AttemptReads<ModelKey>;
+
 export function readOncePerAttempt(read: ReadModelKey): AttemptModelKeys {
-  const remembered = new Map<string, Promise<ModelKey>>();
+  return rememberPerAttempt(read);
+}
+
+export function rememberPerAttempt<T>(
+  read: (attemptId: string, proof: AttemptProof) => Promise<T>,
+): AttemptReads<T> {
+  const remembered = new Map<string, Promise<T>>();
   return {
     read: (attemptId, proof) => {
       const key = `${attemptId}:${proof.fence}`;
@@ -40,13 +48,13 @@ export function readOncePerAttempt(read: ReadModelKey): AttemptModelKeys {
 
 export function forgetModelKeyWhenAttemptEnds(
   executor: WorkerExecutor,
-  keys: AttemptModelKeys,
+  ...reads: readonly Pick<AttemptReads<unknown>, "forget">[]
 ): WorkerExecutor {
   return {
     ...executor,
     attemptEnded(attemptId) {
       executor.attemptEnded?.(attemptId);
-      keys.forget(attemptId);
+      for (const remembered of reads) remembered.forget(attemptId);
     },
   };
 }
@@ -129,12 +137,8 @@ export async function redactionSourceDir(
   accountHomeFor: AccountHomeFor | undefined,
   assignment: JobAssignment,
   defaultHome: string,
-): Promise<string | null> {
-  try {
-    return (await accountHomeFor?.(assignment)) ?? defaultHome;
-  } catch {
-    return null;
-  }
+): Promise<string> {
+  return (await accountHomeFor?.(assignment)) ?? defaultHome;
 }
 
 export type HarnessCredentials =

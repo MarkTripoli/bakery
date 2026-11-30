@@ -847,7 +847,6 @@ export function createCodexHarnessExecutor(
         assignment,
         options.authSourceDir,
       );
-      if (source === null) return [];
       return await harnessCredentialSecrets(join(source, CODEX_AUTH_FILE));
     },
     readinessChecks: guard

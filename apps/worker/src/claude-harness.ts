@@ -2168,7 +2168,6 @@ export function createClaudeHarnessExecutor(
         assignment,
         options.authSourceDir,
       );
-      if (source === null) return [];
       return await harnessCredentialSecrets(
         join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );

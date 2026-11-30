@@ -2372,7 +2372,6 @@ export function createPiHarnessExecutor(
         assignment,
         options.piAgentSourceDir,
       );
-      if (source === null) return [];
       return await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
     },
     control: (assignment, action, messageId, body) => {

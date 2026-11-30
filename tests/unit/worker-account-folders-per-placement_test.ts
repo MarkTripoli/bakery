@@ -18,7 +18,12 @@ import {
   type AgentProbeTarget,
   type AgentProgramRunner,
 } from "../../apps/worker/src/agent-detection.ts";
-import { accountSourceDir } from "../../apps/worker/src/model-key.ts";
+import {
+  accountSourceDir,
+  redactionSourceDir,
+  rememberPerAttempt,
+} from "../../apps/worker/src/model-key.ts";
+import type { AttemptProof } from "../../apps/worker/src/client.ts";
 import { createReviewerExecutor } from "../../apps/worker/src/reviewer.ts";
 import { createClaudeHarnessExecutor } from "../../apps/worker/src/claude-harness.ts";
 import { createClaudeJudgeTransport } from "../../apps/worker/src/bounded-judge.ts";
@@ -28,6 +33,7 @@ import type { JobAssignment } from "../../apps/worker/src/types.ts";
 const CLAUDE_A = "0b1c2d3e-0000-4000-8000-00000000000a";
 const CLAUDE_B = "0b1c2d3e-0000-4000-8000-00000000000b";
 const CODEX_A = "0b1c2d3e-0000-4000-8000-00000000000c";
+const CODEX_B = "0b1c2d3e-0000-4000-8000-00000000000d";
 const STRANGER = "0b1c2d3e-0000-4000-8000-0000000000ff";
 
 type Call = { agentKey: string; args: string; environment: unknown };
@@ -463,7 +469,11 @@ Deno.test("an agent's default home is never read, written or logged out by a job
     );
 
     chosen = null;
-    assertEquals(await reviewer.credentialRedactionSecrets?.(review), []);
+    await assertRejects(
+      async () => await reviewer.credentialRedactionSecrets?.(review),
+      Error,
+      "ACCOUNT_FOLDER_NO_PERMITTED_ACCOUNT",
+    );
     assertEquals(await judge(judgeCall), credentialsUnavailable);
   });
 });
@@ -581,5 +591,71 @@ Deno.test("a job refuses to run when the placements cannot be read before the fi
       "ACCOUNT_FOLDER_PLACEMENTS_UNAVAILABLE",
     );
     assertEquals(folders.readinessHomes("claude_code"), []);
+  });
+});
+
+Deno.test("a placement lookup that fails during redaction fails the redaction instead of leaving it without secrets", async () => {
+  await withStateDir(async (stateDir) => {
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("codex")],
+      run: recorder().run,
+      attemptPlacement: () =>
+        Promise.reject(new Error("PLACEMENT_LOOKUP_FAILED")),
+    });
+    await folders.apply([placement(CODEX_A, "codex")]);
+    await assertRejects(
+      () =>
+        redactionSourceDir(
+          (assignment) => folders.accountHomeFor("codex", assignment),
+          ASSIGNMENT,
+          "/home/someone/.codex",
+        ),
+      Error,
+      "PLACEMENT_LOOKUP_FAILED",
+    );
+  });
+});
+
+Deno.test("redaction and credentials resolve one placement per attempt", async () => {
+  await withStateDir(async (stateDir) => {
+    const answers = [CODEX_A, CODEX_B];
+    let lookups = 0;
+    const placements = rememberPerAttempt(() => {
+      lookups += 1;
+      return Promise.resolve(answers.shift() ?? null);
+    });
+    const proof = { fence: 1 } as unknown as AttemptProof;
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("codex")],
+      run: recorder().run,
+      attemptPlacement: (assignment) =>
+        placements.read(assignment.attemptId, proof),
+    });
+    await folders.apply([
+      placement(CODEX_A, "codex"),
+      placement(CODEX_B, "codex"),
+    ]);
+    const resolve = (assignment: JobAssignment) =>
+      folders.accountHomeFor("codex", assignment);
+    const redacted = await redactionSourceDir(
+      resolve,
+      ASSIGNMENT,
+      "/home/someone/.codex",
+    );
+    const used = await accountSourceDir(
+      resolve,
+      ASSIGNMENT,
+      "/home/someone/.codex",
+      "X",
+    )();
+    assertEquals(redacted, used);
+    assertEquals(lookups, 1);
+    placements.forget(ASSIGNMENT.attemptId);
+    assertEquals(
+      await redactionSourceDir(resolve, ASSIGNMENT, "/home/someone/.codex"),
+      join(stateDir, "accounts", "codex", CODEX_B),
+    );
   });
 });

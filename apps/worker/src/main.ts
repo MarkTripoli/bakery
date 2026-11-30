@@ -77,6 +77,7 @@ import {
 import {
   forgetModelKeyWhenAttemptEnds,
   readOncePerAttempt,
+  rememberPerAttempt,
 } from "./model-key.ts";
 
 export type WorkerMainOptions = {
@@ -342,6 +343,9 @@ export async function main(
       codexHome: config.codexAuthSourceDir,
       piAgentDir: piAgentSourceDir,
     });
+    const attemptPlacements = rememberPerAttempt((attemptId, proof) =>
+      client.attemptAccountPlacement(attemptId, proof)
+    );
     const accountFolders = new AccountFolders({
       stateDir: config.stateDir,
       agents: probeTargets,
@@ -351,7 +355,7 @@ export async function main(
         if (proof === null) {
           return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
         }
-        return client.attemptAccountPlacement(assignment.attemptId, proof);
+        return attemptPlacements.read(assignment.attemptId, proof);
       },
     });
     const modelKeys = readOncePerAttempt((attemptId, proof) =>
@@ -548,7 +552,11 @@ export async function main(
     // value. Doing it here rather than per adapter is what keeps "does this
     // harness clean up" from being a per-harness question.
     const sessionAwareExecutor = withSessionCredentialFile(
-      forgetModelKeyWhenAttemptEnds(workerExecutor, modelKeys),
+      forgetModelKeyWhenAttemptEnds(
+        workerExecutor,
+        modelKeys,
+        attemptPlacements,
+      ),
       {
         stateDir: config.stateDir,
       },
