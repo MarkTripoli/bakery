@@ -1499,7 +1499,7 @@ test("a long repository name stays on one line inside the filter bar", async ({ 
     ).toBe(true);
     await (await searchField(page)).fill("repository");
     await dismissFilters(page);
-    const term = page.getByRole("button", { name: /^Search( filter)?$/ });
+    const term = page.getByRole("button", { name: /^Search(: .*)?$/ });
     await expect(term).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Clear search", exact: true })
       .click();
