@@ -541,6 +541,37 @@ test.describe("add a skill from a source", () => {
     });
   });
 
+  for (const width of [1280, 390]) {
+    test(`a very long address is shortened in the failure and never widens the page at ${width}`, async ({ page }) => {
+      const address = `https://example.test/${
+        "a".repeat(497)
+      }/release-notes.git`;
+      expect(address).toHaveLength(536);
+      await page.setViewportSize({ width, height: 900 });
+      await addPage(page, { failureCode: "SOURCE_UNAVAILABLE" });
+      await fillRepository(page);
+      await box(page, /Repository address/).fill(address);
+      await submit(page).click();
+      const alert = page.getByRole("alert");
+      await expect(alert).toContainText(
+        `Bakery could not read v2.1.0 from ${address.slice(0, 40)}…${
+          address.slice(-16)
+        }.`,
+      );
+      await expect(alert).not.toContainText(address);
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll("body *")].filter((e) =>
+          e.getBoundingClientRect().right > innerWidth + 1
+        ).slice(0, 6).map((e) =>
+          e.tagName + "." + e.className + " " +
+          Math.round(e.getBoundingClientRect().right)
+        )
+      );
+      expect(wide).toEqual([]);
+      await still(page, "skill-add-long-address");
+    });
+  }
+
   test("an address already saved says where to find it", async ({ page }) => {
     const { sent } = await addPage(page, { createStatus: 409 });
     await fillRepository(page);

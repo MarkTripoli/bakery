@@ -393,6 +393,7 @@ function InstallationAccountActions({ roleLabel }: {
       label={session.identity.displayName}
       name={session.identity.displayName}
       onSelect={account.onSelect}
+      placement="below"
       variant="compact"
     />
   );
