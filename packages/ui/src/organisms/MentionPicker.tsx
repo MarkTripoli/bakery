@@ -1,5 +1,5 @@
 import type { HTMLAttributes, ReactNode } from "react";
-import { Avatar } from "../atoms/Avatar.tsx";
+import { Avatar, avatarInitials } from "../atoms/Avatar.tsx";
 import { Badge } from "../atoms/Badge.tsx";
 import { Button } from "../atoms/Button.tsx";
 import { Skeleton } from "../atoms/Skeleton.tsx";
@@ -94,7 +94,7 @@ export function MentionPicker(
           >
             {options.map((option) => (
               <li
-                aria-label={option.label}
+                aria-label={`${avatarInitials(option.name)} ${option.label}`}
                 aria-selected={option.id === activeId}
                 className="ui-mention-picker__option"
                 data-kind={option.kind}
@@ -105,10 +105,15 @@ export function MentionPicker(
                 onClick={() => onChoose(option.id)}
                 role="option"
               >
-                <Avatar alt={option.name} size="small" />
+                <Avatar alt={option.name} size="small" />{" "}
                 <span className="ui-mention-picker__name">{option.name}</span>
                 {option.kind === "gains" && option.note !== undefined
-                  ? <Badge tone="warning">{option.note}</Badge>
+                  ? (
+                    <>
+                      {" "}
+                      <Badge tone="warning">{option.note}</Badge>
+                    </>
+                  )
                   : null}
               </li>
             ))}
