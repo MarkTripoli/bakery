@@ -4,6 +4,7 @@ import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
+  MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 
@@ -45,6 +46,8 @@ type World = {
   maintenance: string[];
   maintenanceCreates: unknown[];
   role: "admin" | "developer";
+  canManageOwn: boolean;
+  accounts: Account[];
   script: Script;
   createdBindings: unknown[];
   createdAttempts: string[];
@@ -100,6 +103,8 @@ function world(over: Partial<World> = {}): World {
     maintenance: ["succeeded"],
     maintenanceCreates: [],
     role: "admin",
+    canManageOwn: false,
+    accounts: [],
     script: script(),
     createdBindings: [],
     createdAttempts: [],
@@ -113,6 +118,30 @@ function world(over: Partial<World> = {}): World {
     ...over,
   };
 }
+
+type Account = {
+  id: string;
+  ownerPrincipalId: string;
+  plan: string | null;
+  displayIdentity: string;
+  lastCheckedAt: string | null;
+};
+
+const accountWire = (a: Account) => ({
+  id: a.id,
+  provider: "anthropic",
+  ownerPrincipalId: a.ownerPrincipalId,
+  kind: "subscription",
+  plan: a.plan,
+  billingRoute: "subscription",
+  displayIdentity: a.displayIdentity,
+  verifiedAt: a.lastCheckedAt,
+  authState: "signed_in",
+  lastCheckedAt: a.lastCheckedAt,
+  quotaSource: null,
+  quotaRemaining: null,
+  quotaObservedAt: null,
+});
 
 const binding = (over: Partial<Binding> = {}): Binding => ({
   id: BINDING_ID,
@@ -177,9 +206,13 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
       route.fulfill(json({
         organizationId: MOCK_ORGANIZATION_ID,
         role: w.role,
-        capabilities: [],
+        capabilities: w.canManageOwn ? ["providerAccount:manageOwn"] : [],
       })),
   );
+  await page.route("**/v1/model-provider-accounts**", (route) =>
+    route.fulfill(
+      json({ items: w.accounts.map(accountWire), nextCursor: null }),
+    ));
   await page.route(`**/v1/workers/${MACHINE_ID}/**`, (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -263,7 +296,7 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
     }
     if (path.endsWith("/provider-bindings")) {
       w.listReads += 1;
-      if (w.role !== "admin") {
+      if (w.role !== "admin" && !w.canManageOwn) {
         return route.fulfill({
           status: 403,
           contentType: "application/problem+json",
@@ -1235,6 +1268,7 @@ test.describe("the sign-in dialog", () => {
     });
     await expect(signIn).toBeFocused();
     await signIn.click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await expect(dialog(page).getByText("Closing this cancels the sign-in."))
@@ -1468,6 +1502,8 @@ test.describe("arriving from the wizard", () => {
     );
     // The address has done its job: its search is gone, so a reload cannot start another sign-in.
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await continueSignIn(page);
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     // Closing it does not open it again, nor does a reload.
@@ -1489,5 +1525,137 @@ test.describe("arriving from the wizard", () => {
     await page.waitForTimeout(300);
     await expect(dialog(page)).toHaveCount(0);
     expect(w.createdAttempts).toEqual([]);
+  });
+});
+
+const accountsPath = `/machines/${MACHINE_ID}/accounts`;
+const accountRow = (page: Page, agent: string) =>
+  page.getByTestId(`account-${agent}`);
+const mine = (over: Partial<Account> = {}): Account => ({
+  id: "00000000-0000-4000-8000-0000000000d1",
+  ownerPrincipalId: MOCK_PRINCIPAL_ID,
+  plan: "Claude Max",
+  displayIdentity: "sam@example.com",
+  lastCheckedAt: "2026-11-30T09:00:00.000Z",
+  ...over,
+});
+const signedInWorld = (over: Partial<World> = {}) =>
+  world({
+    bindings: [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:00:00.000Z",
+      }),
+    ],
+    accounts: [mine()],
+    reports: { "harness.claude": { signIn: "signed_in" } },
+    ...over,
+  });
+
+test.describe("the Accounts tab", () => {
+  test("my signed-in account shows its name, plan, status and when it was checked", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Everyone signs in with their own accounts. Your work here uses only yours.",
+    );
+    const line = accountRow(page, "claude");
+    await expect(line).toContainText("Claude Code");
+    await expect(line).toContainText("sam@example.com");
+    await expect(line).toContainText("Claude Max");
+    await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-mine-signed-in");
+  });
+
+  test("a signed-out account counts on the tab and offers Sign in again, which opens on the who-can-read step", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    await expect(page.getByRole("tab", { name: /Accounts/ })).toContainText(
+      "1 signed out",
+    );
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    expect(w.createdAttempts).toEqual([]);
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
+  test("an agent with none of my accounts says my work waits, with one Sign in", async ({ page }) => {
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line).toContainText(
+      "Your Claude Code work waits here until you sign in.",
+    );
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+  });
+
+  test("another person's account on the agent is not mine, so I am not signed in", async ({ page }) => {
+    const w = signedInWorld({
+      accounts: [
+        mine({ ownerPrincipalId: "00000000-0000-4000-8000-0000000000e9" }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line).not.toContainText("sam@example.com");
+  });
+
+  test("a Developer who may manage their own accounts can sign in here", async ({ page }) => {
+    const w = world({ role: "developer", canManageOwn: true });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in", exact: true }).click();
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    expect(w.createdBindings).toHaveLength(1);
+  });
+
+  test("anyone who cannot sign in sees a line saying so and no buttons", async ({ page }) => {
+    const w = world({ role: "developer" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Viewers can't sign in on machines. An administrator can give you the Developer role.",
+    );
+    await expect(page.getByTestId("machine-accounts").getByRole("button"))
+      .toHaveCount(0);
+    expect(w.listReads).toBe(0);
+  });
+
+  test("the tab has no accessibility violations on a desktop", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(accountRow(page, "claude")).toBeVisible();
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test("on a phone the rows stack and Sign in sits under the text", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line).toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth > globalThis.innerWidth
+    );
+    expect(overflow).toBe(false);
+    await still(page, "machine-accounts-phone");
   });
 });
