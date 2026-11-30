@@ -238,8 +238,10 @@ export function AppearanceScreen(
               </UI.Text>
               <UI.Inline gap="compact">
                 <UI.Button
-                  disabled={isDisconnected(async) || !dirty}
-                  loading={pending}
+                  aria-busy={pending || undefined}
+                  aria-disabled={!dirty || undefined}
+                  disabled={isDisconnected(async)}
+                  state={pending ? "loading" : dirty ? undefined : "disabled"}
                   type="submit"
                 >
                   {translate(
