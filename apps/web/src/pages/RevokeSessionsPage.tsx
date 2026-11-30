@@ -20,6 +20,7 @@ import {
 } from "../app/query-scope-context.tsx";
 import { useSessionController } from "../app/session-context.tsx";
 import { RevokeSessionsScreen } from "../screens/RevokeSessionsScreen.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 /**
  * `/settings/sessions/revoke`: confirms signing out browser sessions.
@@ -50,7 +51,7 @@ export function RevokeSessionsPage(
 
   const sessions = useQuery({
     ...browserSessionsListQueryOptions(api, scope),
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
 
   const revoke = useMutation<{ current: boolean }, ApiFailure, void>({

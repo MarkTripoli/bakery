@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { authProblemCode } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { connectedClientsListQueryOptions } from "../api/query.ts";
 import {
@@ -11,6 +10,7 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { RevokeClientScreen } from "../screens/RevokeClientScreen.tsx";
 import type { SecurityAsyncKind } from "../screens/security-async.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 /**
  * Revoke-client confirmation for one grant. The heading names the client and
@@ -33,7 +33,7 @@ export function RevokeClientPage(
   const listOptions = connectedClientsListQueryOptions(api, scope);
   const grants = useQuery({
     ...listOptions,
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
   const connectivity = useConnectivity({
     refetch: grants.refetch,
