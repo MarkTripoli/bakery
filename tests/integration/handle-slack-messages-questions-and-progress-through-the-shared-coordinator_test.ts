@@ -11,6 +11,7 @@ import {
 } from "../../apps/server/src/modules/integrations/slack-intake-routes.ts";
 import { INTAKE_MAX_BODY_BYTES } from "../../apps/server/src/modules/integrations/intake-body.ts";
 import {
+  dueSlackInteractions,
   processSlackInteraction,
   SLACK_INTERACTION_RECEIVED_EVENT,
 } from "../../apps/server/src/modules/integrations/slack-interactions.ts";
@@ -256,6 +257,8 @@ async function world() {
       [asked.approvalId],
     )).rows;
   return {
+    pg,
+    database: f.runtimePgDatabase,
     recipientId,
     requestId,
     mode,
@@ -432,6 +435,109 @@ Deno.test("a reply that fails or times out is recorded on its receipt while the 
       [["failed", "reply_not_shown"], ["failed", "reply_timeout"]],
     );
     assertEquals(await w.decisions(), [{ kind: "rejection" }]);
+    assertEquals((await w.approval()).decision, "reject");
+  } finally {
+    await w.finish();
+  }
+});
+
+const age = (
+  w: Awaited<ReturnType<typeof world>>,
+  id: string,
+  ms: number,
+  set = "",
+) =>
+  w.pg.query(
+    `update bakery.slack_interaction_receipts set ${set}updated_at = now() - ($2::bigint * interval '1 millisecond') where id = $1`,
+    [id, ms],
+  );
+
+Deno.test("a pending receipt left behind is due after a minute and is answered once", async () => {
+  const w = await world();
+  try {
+    assertEquals(
+      await w.post(pressBody(w.requestId, "approve", nextActionTs())),
+      200,
+    );
+    const [r] = await w.receipts();
+    assertEquals(await dueSlackInteractions(w.database), []);
+    await age(w, r!.id, 120_000);
+    assertEquals(await dueSlackInteractions(w.database), [r!.id]);
+    assertEquals(await w.process(r!.id), {
+      kind: "completed",
+      outcome: "decided",
+    });
+    assertEquals(await dueSlackInteractions(w.database), []);
+    assertEquals(await w.process(r!.id), { kind: "skipped" });
+    assertEquals(await w.decisions(), [{ kind: "approval" }]);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a processing receipt is taken over only after ten minutes", async () => {
+  const w = await world();
+  try {
+    assertEquals(
+      await w.post(pressBody(w.requestId, "approve", nextActionTs())),
+      200,
+    );
+    const [r] = await w.receipts();
+    await age(w, r!.id, 60_000, "status = 'processing', attempts = 1, ");
+    assertEquals(await dueSlackInteractions(w.database), []);
+    assertEquals(await w.process(r!.id), { kind: "skipped" });
+    await age(w, r!.id, 11 * 60_000);
+    assertEquals(await dueSlackInteractions(w.database), [r!.id]);
+    assertEquals(await w.process(r!.id), {
+      kind: "completed",
+      outcome: "decided",
+    });
+    const [s] = await w.receipts();
+    assertEquals([s!.status, s!.attempts], ["completed", 2]);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a receipt past its attempt cap fails and decides nothing", async () => {
+  const w = await world();
+  try {
+    assertEquals(
+      await w.post(pressBody(w.requestId, "approve", nextActionTs())),
+      200,
+    );
+    const [r] = await w.receipts();
+    await age(w, r!.id, 11 * 60_000, "status = 'processing', attempts = 5, ");
+    assertEquals(await w.process(r!.id), {
+      kind: "failed",
+      outcome: null,
+      code: "max_attempts",
+    });
+    assertEquals((await w.approval()).status, "open");
+    assertEquals(await dueSlackInteractions(w.database), []);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a receipt whose reply failed is recorded and never due again", async () => {
+  const w = await world();
+  try {
+    assertEquals(
+      await w.post(pressBody(w.requestId, "reject", nextActionTs())),
+      200,
+    );
+    const [first] = await w.receipts();
+    assertEquals((await w.process(first!.id)).kind, "completed");
+    w.mode.current = "fail";
+    assertEquals(
+      await w.post(pressBody(w.requestId, "approve", nextActionTs())),
+      200,
+    );
+    const second = (await w.receipts())[1]!;
+    assertEquals((await w.process(second.id)).kind, "failed");
+    await age(w, second.id, 24 * 3600_000);
+    assertEquals(await dueSlackInteractions(w.database), []);
     assertEquals((await w.approval()).decision, "reject");
   } finally {
     await w.finish();
