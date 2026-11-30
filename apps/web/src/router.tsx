@@ -2780,8 +2780,10 @@ const notificationsRoute = createRoute({
     item?: string;
     open?: string;
     r?: number;
+    missing?: boolean;
   } => ({
     view: isNotificationView(search.view) ? search.view : undefined,
+    missing: searchFlag(search.missing) || undefined,
     item: typeof search.item === "string" && isUuid(search.item)
       ? search.item
       : undefined,
@@ -2796,7 +2798,7 @@ const notificationsRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { view, item, open, r } = notificationsRoute.useSearch();
+    const { view, item, open, r, missing } = notificationsRoute.useSearch();
     const navigate = notificationsRoute.useNavigate();
     const landNavigate = useNavigate();
     if (open !== undefined) {
@@ -2826,12 +2828,21 @@ const notificationsRoute = createRoute({
               search: {},
               replace: true,
             })}
+          onMissing={() =>
+            void navigate({
+              to: NOTIFICATIONS_PATH,
+              search: { missing: true },
+              replace: true,
+            })}
         />
       );
     }
     return (
       <NotificationsPage
         item={item ?? null}
+        missing={missing === true}
+        onMissingShown={() =>
+          void navigate({ to: NOTIFICATIONS_PATH, search: {}, replace: true })}
         view={view ?? "all"}
         onOpenRow={(row) =>
           void navigate({
