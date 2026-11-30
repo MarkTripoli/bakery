@@ -83,7 +83,7 @@ function RepositorySetupButton({ repositoryId }: { repositoryId: string }) {
         void navigate({
           to: "/projects/repositories/$repositoryId",
           params: { repositoryId },
-          search: { check: undefined },
+          search: { check: undefined, settings: undefined },
         })}
     >
       {repository.data === undefined

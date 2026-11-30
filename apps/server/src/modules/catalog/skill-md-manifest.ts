@@ -1,4 +1,5 @@
-import { parse as parseYaml, YAMLParseError } from "yaml";
+import { parse as parseYaml } from "yaml";
+import { classifyYamlFault } from "@bakery/contracts/workflow-compiler";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import {
   compareByCodeUnitPath,
@@ -69,155 +70,60 @@ export type SkillMdProblem = Readonly<{
 
 type YamlFault = Readonly<{ line: number; column: number; message: string }>;
 
-function quotedValueWord(text: string, colon: number): string {
-  const before = text.slice(0, colon).split(/[.!?]\s+/).pop() ?? "";
-  return before.trim().split(/\s+/).slice(-2).join(" ");
-}
-
-function bracketCloses(
-  lines: readonly string[],
-  first: number,
-  column: number,
-): boolean {
-  let depth = 0;
-  let quote = "";
-  let previous = "";
-  for (let index = first; index < lines.length; index++) {
-    const line = lines[index];
-    for (let at = index === first ? column : 0; at < line.length; at++) {
-      const char = line[at];
-      if (quote) {
-        if (char === "\\" && quote === '"') at++;
-        else if (char === quote) quote = "";
-        continue;
-      }
-      if ((char === '"' || char === "'") && "[{,:".includes(previous)) {
-        quote = char;
-      } else if (char === "[" || char === "{") {
-        depth++;
-      } else if ((char === "]" || char === "}") && --depth === 0) {
-        return true;
-      }
-      if (char.trim()) previous = char;
-    }
-  }
-  return false;
-}
-
-function unclosedBracketField(
-  frontMatter: readonly string[],
-  lastLine: number,
-): { index: number; column: number; key: string; bracket: string } | undefined {
-  for (
-    let index = Math.min(lastLine, frontMatter.length) - 1;
-    index >= 0;
-    index--
-  ) {
-    const field = /^([A-Za-z0-9_-]+)\s*:\s*([[{])(.*)$/.exec(
-      frontMatter[index],
-    );
-    if (!field) continue;
-    const bracket = field[2];
-    const opening = frontMatter[index].indexOf(bracket);
-    if (bracketCloses(frontMatter, index, opening)) continue;
-    return {
-      index,
-      column: opening + 1,
-      key: field[1],
-      bracket,
-    };
-  }
-  return undefined;
-}
-
 function yamlFault(
   error: unknown,
   frontMatter: readonly string[],
 ): YamlFault {
-  const position = error instanceof YAMLParseError
-    ? error.linePos?.[0]
-    : undefined;
-  const yamlLine = position?.line ?? 1;
-  const line = yamlLine + 1;
-  const column = position?.col ?? 1;
-  const code = error instanceof YAMLParseError ? error.code : undefined;
-  const text = frontMatter[yamlLine - 1] ?? "";
-  const field = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(text);
-  const at = (message: string, faultColumn = column): YamlFault => ({
+  const fault = classifyYamlFault(error, frontMatter);
+  const line = fault.line + 1;
+  const at = (message: string): YamlFault => ({
     line,
-    column: faultColumn,
-    message: `Column ${faultColumn}: ${message}`,
+    column: fault.column,
+    message: `Column ${fault.column}: ${message}`,
   });
-  const unclosed = unclosedBracketField(frontMatter, yamlLine);
-  if (unclosed) {
-    const kind = unclosed.bracket === "["
-      ? "a list, and the list"
-      : "a group of fields, and the group";
-    return {
-      line: unclosed.index + 2,
-      column: unclosed.column,
-      message:
-        `Column ${unclosed.column}: The ${unclosed.key} starts with "${unclosed.bracket}", so YAML reads it as ${kind} never closes. If the ${unclosed.key} is text, put all of it in quotes.`,
-    };
+  switch (fault.kind) {
+    case "bracket_unclosed": {
+      const kind = fault.bracket === "["
+        ? "a list, and the list"
+        : "a group of fields, and the group";
+      return at(
+        `The ${fault.key} starts with "${fault.bracket}", so YAML reads it as ${kind} never closes. If the ${fault.key} is text, put all of it in quotes.`,
+      );
+    }
+    case "tab_indent":
+      return at(
+        `Line ${line} starts with a tab. YAML only allows spaces for indenting.`,
+      );
+    case "duplicate_key":
+      return at(
+        `"${fault.key}" appears twice, on lines ${
+          fault.firstLine + 1
+        } and ${line}. Keep one and delete the other.`,
+      );
+    case "colon_in_value":
+      return at(
+        `The colon after "${fault.word}" starts a new field, so the ${fault.key} stops there. Put the whole ${fault.key} in quotes.`,
+      );
+    case "colon_space_missing":
+      return at(`Line ${line} needs a space after the colon.`);
+    case "quote_unclosed":
+      return at(
+        `The quote that opens at column ${fault.quoteColumn} never closes. Add the closing quote at the end of the value.`,
+      );
+    case "indent_mismatch":
+      return at(
+        `Line ${line} is indented differently from the lines around it. Line it up with the other fields at its level. Each level is two spaces.`,
+      );
+    case "alias_unsupported":
+    case "tag_unsupported":
+      return at(
+        `Line ${line} uses a YAML feature Bakery does not read. Write the value out in full.`,
+      );
+    case "unreadable":
+      return at(
+        `Bakery can't read line ${line} from column ${fault.column}. Look for a missing colon, quote or bracket just before it.`,
+      );
   }
-  if (code === "TAB_AS_INDENT" || /^\s*\t/.test(text)) {
-    return at(
-      `Line ${line} starts with a tab. YAML only allows spaces for indenting.`,
-      1,
-    );
-  }
-  if (code === "DUPLICATE_KEY" && field) {
-    const first = frontMatter.findIndex((candidate) =>
-      new RegExp(`^${field[1]}\\s*:`).test(candidate)
-    ) + 2;
-    return at(
-      `"${
-        field[1]
-      }" appears twice, on lines ${first} and ${line}. Keep one and delete the other.`,
-    );
-  }
-  if (
-    (code === "BLOCK_AS_IMPLICIT_KEY" || code === "MULTILINE_IMPLICIT_KEY" ||
-      code === "UNEXPECTED_TOKEN") && field && field[2].includes(": ")
-  ) {
-    const valueStart = text.length - field[2].length;
-    const colon = field[2].indexOf(": ");
-    return at(
-      `The colon after "${
-        quotedValueWord(field[2], colon)
-      }" starts a new field, so the ${field[1]} stops there. Put the whole ${
-        field[1]
-      } in quotes.`,
-      valueStart + colon + 1,
-    );
-  }
-  if (code === "MISSING_CHAR" && /^[A-Za-z0-9_-]+:[^\s]/.test(text)) {
-    return at(`Line ${line} needs a space after the colon.`);
-  }
-  if (code === "MISSING_CHAR" && /["']/.test(text)) {
-    const opening = text.search(/["']/) + 1;
-    return at(
-      `The quote that opens at column ${opening} never closes. Add the closing quote at the end of the value.`,
-    );
-  }
-  if (code === "BAD_INDENT") {
-    return at(
-      `Line ${line} is indented differently from the lines around it. Line it up with the other fields at its level. Each level is two spaces.`,
-    );
-  }
-  if (
-    code === "BAD_ALIAS" || code === "ALIAS_PROPS" ||
-    code === "MULTIPLE_ANCHORS" || code === "MULTIPLE_TAGS" ||
-    code === "TAG_RESOLVE_FAILED" ||
-    /alias|anchor/i.test(error instanceof Error ? error.message : "")
-  ) {
-    return at(
-      `Line ${line} uses a YAML feature Bakery does not read. Write the value out in full.`,
-    );
-  }
-  return at(
-    `Bakery can't read line ${line} from column ${column}. Look for a missing colon, quote or bracket just before it.`,
-  );
 }
 
 function textFieldState(

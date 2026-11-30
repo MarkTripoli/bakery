@@ -8125,5 +8125,11 @@
   "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫",
   "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
   "files.search.tooLong": "⟪Use 200 characters or fewer. This search has {count}.⟫",
+  "settings.connections.outcome.reconnectOtherAccount": "⟪Nothing changed. You picked a different account from the one this connection is for. To move to another account, remove this connection first.⟫",
+  "integrations.slack.outcome.reconnectOtherWorkspace": "⟪Nothing changed. You picked a different Slack workspace from the one this connection is for. To move to another workspace, remove this connection first.⟫",
+  "tasks.composer.refusal.defaultBranchChanged": "⟪The default branch of {repository} changed. Save its Working settings again, then create the task. Your draft is kept.⟫",
+  "tasks.composer.refusal.openSettings": "⟪Open Working settings⟫",
+  "projects.repository.failure.madeForOtherBranch": "⟪Version {version} was made for {branch}. Save the Working settings to make a version for {current}.⟫",
+  "projects.repository.earlier.madeFor": "⟪Made for {branch}. The default branch is now {current}.⟫",
   "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫"
 }
