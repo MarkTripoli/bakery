@@ -1587,6 +1587,7 @@ test.describe("the Accounts tab", () => {
     await line.getByRole("button", { name: "Sign in again" }).click();
     await expect(dialog(page)).toContainText("Who can read this sign-in");
     expect(w.createdAttempts).toEqual([]);
+    await still(page, "machine-accounts-before-sign-in", dialog(page));
     await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
   });
@@ -1602,6 +1603,7 @@ test.describe("the Accounts tab", () => {
     await expect(line.getByRole("button", { name: "Sign in", exact: true }))
       .toBeVisible();
     await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-not-signed-in");
   });
 
   test("another person's account on the agent is not mine, so I am not signed in", async ({ page }) => {
@@ -1636,6 +1638,7 @@ test.describe("the Accounts tab", () => {
     await expect(page.getByTestId("machine-accounts").getByRole("button"))
       .toHaveCount(0);
     expect(w.listReads).toBe(0);
+    await still(page, "machine-accounts-viewer");
   });
 
   test("the tab has no accessibility violations on a desktop", async ({ page }) => {
