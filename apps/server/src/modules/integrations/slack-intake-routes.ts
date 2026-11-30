@@ -11,16 +11,11 @@ import {
   verifySlackRequestSignature,
 } from "./slack-request.ts";
 import { isSlackAppId } from "./slack-scope.ts";
-import type {
-  ActiveIntegrationRegistry,
-  ProviderRequestPort,
-} from "../catalog/integration-gate.ts";
 import {
-  answerSlackPress,
-  decideSlackPress,
   readSlackInteractionPayload,
   readSlackPress,
 } from "../work/request-slack-press.ts";
+import { commitSlackInteractionReceipt } from "./slack-interactions.ts";
 import { commitSlackReceipt, findSlackInstallation } from "./slack-receipts.ts";
 import { sha256Hex } from "./intake-signature.ts";
 import {
@@ -186,27 +181,7 @@ async function handleSlackEvent(
   }
 }
 
-export type SlackInteractionRouteOptions = SlackIntakeRouteOptions & {
-  readonly publicBaseUrl: string;
-  readonly registry: ActiveIntegrationRegistry;
-  readonly providerRequests: ProviderRequestPort;
-  readonly defer?: (work: Promise<void>) => void;
-};
-
-async function verifiedInteraction(
-  request: Request,
-  raw: Uint8Array<ArrayBuffer>,
-  options: SlackIntakeRouteOptions,
-  signal: AbortSignal,
-): Promise<Record<string, unknown>> {
-  const payload = readSlackInteractionPayload(raw);
-  const appId = payload?.api_app_id;
-  if (payload === null || !isSlackAppId(appId)) {
-    throw new StandardError({ code: "AUTH_INVALID" });
-  }
-  await verifySlackSignature(request, raw, options, signal, appId, ["active"]);
-  return payload;
-}
+export type SlackInteractionRouteOptions = SlackIntakeRouteOptions;
 
 async function verifySlackSignature(
   request: Request,
@@ -248,10 +223,6 @@ async function verifySlackSignature(
   if (!verified) throw new StandardError({ code: "AUTH_INVALID" });
 }
 
-const ignoreFailure = (work: Promise<void>) => {
-  work.catch(() => undefined);
-};
-
 async function handleSlackInteraction(
   context: Context<{ Variables: AuthVariables }>,
   options: SlackInteractionRouteOptions,
@@ -271,41 +242,50 @@ async function handleSlackInteraction(
       INTAKE_MAX_BODY_BYTES,
       controller.signal,
     );
-    const payload = await verifiedInteraction(
+    const payload = readSlackInteractionPayload(raw);
+    const appId = payload?.api_app_id;
+    if (payload === null || !isSlackAppId(appId)) {
+      throw new StandardError({ code: "AUTH_INVALID" });
+    }
+    await verifySlackSignature(
       request,
       raw,
       options,
       controller.signal,
+      appId,
+      ["active"],
     );
     const reading = readSlackPress(payload);
     if (reading.kind === "ignored") {
       return context.body(null, 200, { "Cache-Control": "no-store" });
     }
-    const installation = await withPgTransaction(
+    const press = reading.press;
+    const payloadDigest = await sha256Hex(raw);
+    const now = options.now ?? Date.now;
+    const committed = await withPgTransaction(
       options.database,
-      (transaction) =>
-        findSlackInstallation(transaction, {
-          appId: reading.press.appId,
-          teamId: reading.press.teamId,
-        }),
+      async (transaction) => {
+        const installation = await findSlackInstallation(transaction, {
+          appId: press.appId,
+          teamId: press.teamId,
+        });
+        if (installation === null) return null;
+        return await commitSlackInteractionReceipt(transaction, {
+          installation,
+          press,
+          payloadDigest,
+          now: new Date(now()),
+        });
+      },
       controller.signal,
-    );
-    if (installation === null) {
-      throw new StandardError({ code: "AUTH_INVALID" });
+    ).catch((error: unknown) => {
+      if (error instanceof StandardError) throw error;
+      throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE", cause: error });
+    });
+    if (committed === null) throw new StandardError({ code: "AUTH_INVALID" });
+    if (committed.kind === "conflict") {
+      throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
     }
-    const outcome = await decideSlackPress(
-      options.database,
-      installation.organizationId,
-      reading.press,
-    );
-    (options.defer ?? ignoreFailure)(
-      answerSlackPress(
-        options,
-        installation.organizationId,
-        reading.press,
-        outcome,
-      ),
-    );
     return context.body(null, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     if (controller.signal.aborted && !request.signal.aborted) {

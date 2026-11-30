@@ -61,6 +61,15 @@ export const INNGEST_EVENT_DEFINITIONS = {
       inboundEventId: payloadUuid("UUID of the persisted inbound event."),
     }).strict().describe("Version 1 intake receipt payload."),
   },
+  "slack.interaction_received": {
+    schemaVersion: 1,
+    name: "bakery/slack.interaction_received.v1",
+    payload: z.object({
+      receiptId: payloadUuid(
+        "UUID of the committed Slack interaction receipt.",
+      ),
+    }).strict().describe("Version 1 Slack interaction receipt payload."),
+  },
   "integration.action_requested": {
     schemaVersion: 1,
     name: "bakery/integration.action.requested.v1",

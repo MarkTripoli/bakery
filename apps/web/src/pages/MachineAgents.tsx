@@ -41,6 +41,7 @@ export function MachineAgents(
     onRetry,
     machineName,
     isAdmin,
+    canSignIn,
     offline,
     lastReportedAt,
     bannerAgent,
@@ -54,6 +55,7 @@ export function MachineAgents(
     onRetry: () => void;
     machineName: string;
     isAdmin: boolean;
+    canSignIn: boolean;
     offline: boolean;
     lastReportedAt: string | null;
     bannerAgent: CodingAgent | null;
@@ -118,7 +120,7 @@ export function MachineAgents(
       <UI.Text key={line} variant="caption">{line}</UI.Text>
     ));
   const action = (row: AgentRow): ReactNode =>
-    isAdmin && !offline && agentStatus(row) === "signIn" &&
+    canSignIn && !offline && agentStatus(row) === "signIn" &&
       row.agent !== bannerAgent &&
       (row.binding !== null || row.componentKey !== null)
       ? (
