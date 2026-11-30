@@ -3,6 +3,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 const ORG = MOCK_ORGANIZATION_ID;
 const ADMIN_PRINCIPAL = "00000000-0000-4000-8000-000000000001";
@@ -65,6 +66,8 @@ type World = {
   /** The caller's connected clients (any organization). */
   clients: Body[];
   lastAdminConflict: boolean;
+  inviteConflict: string | null;
+  roleConflict: boolean;
   seen: Seen[];
 };
 
@@ -171,6 +174,8 @@ function fullWorld(): World {
       lastUsedAt: null,
     }],
     lastAdminConflict: false,
+    inviteConflict: null,
+    roleConflict: false,
     seen: [],
   };
 }
@@ -233,6 +238,12 @@ async function accessFixture(page: Page, world: World) {
         ? route.fulfill(page_(world.memberships))
         : route.fulfill(problem(world.membersStatus, "INTERNAL_ERROR"));
     }
+    if (
+      world.roleConflict &&
+      key.startsWith(`PATCH /v1/organizations/${ORG}/memberships/`)
+    ) {
+      return route.fulfill(problem(409, "STATE_CONFLICT"));
+    }
     if (key === `PATCH /v1/organizations/${ORG}/memberships/${M_DEV}`) {
       const row = world.memberships.find((item) => item.id === M_DEV)!;
       Object.assign(row, body, { version: Number(row.version) + 1 });
@@ -250,6 +261,16 @@ async function accessFixture(page: Page, world: World) {
       return route.fulfill(page_(world.invitations));
     }
     if (key === `POST /v1/organizations/${ORG}/invitations`) {
+      if (world.inviteConflict !== null) {
+        const refusal = problem(409, "STATE_CONFLICT");
+        return route.fulfill({
+          ...refusal,
+          body: JSON.stringify({
+            ...JSON.parse(refusal.body),
+            reason: world.inviteConflict,
+          }),
+        });
+      }
       const created = {
         id: world.invitations.length === 1 ? INV_2 : INV_9,
         organizationId: ORG,
@@ -847,6 +868,87 @@ for (
         sent(world, "DELETE", `/v1/access-bindings/${BIND_2}`)[0]
           .headers["if-match"],
       ).toBe('"v1"');
+    });
+
+    for (
+      const [reason, message] of [
+        [
+          "already_invited",
+          "sam@example.test already has an invitation. It's under Invitations.",
+        ],
+        ["already_member", "sam@example.test is already a member."],
+      ] as const
+    ) {
+      test(`an address refused as ${reason} gets a field error that keeps the address and focus`, async ({ page }) => {
+        const world = fullWorld();
+        await accessFixture(page, world);
+        await page.goto("/settings/organization/access");
+        await page.getByTestId("org-access-invite").click();
+        await page.getByLabel("Email address").fill("first@example.test");
+        await page.getByTestId("org-access-invite-send").click();
+        await expect(page.getByTestId("org-access-notice")).toContainText(
+          "Invitation sent.",
+        );
+        world.inviteConflict = reason;
+        await page.getByTestId("org-access-invite").click();
+        await page.getByLabel("Email address").fill("sam@example.test");
+        await page.getByTestId("org-access-invite-send").click();
+        const form = page.getByTestId("org-access-invite-form");
+        await expect(form).toContainText(message);
+        await expect(page.getByLabel("Email address")).toBeFocused();
+        await expect(page.getByLabel("Email address")).toHaveValue(
+          "sam@example.test",
+        );
+        await expect(page.getByTestId("org-access-notice")).toHaveCount(0);
+        await expect(page.getByText("Invitation sent.")).toHaveCount(0);
+        await page.mouse.move(700, 700);
+        await still(page, `invite-${reason}`);
+      });
+    }
+
+    test("an invitation email over 254 characters is refused before anything is sent", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId("org-access-invite").click();
+      await page.getByLabel("Email address").fill(
+        `${"a".repeat(250)}@example.test`,
+      );
+      await page.getByTestId("org-access-invite-send").click();
+      await expect(page.getByTestId("org-access-invite-form")).toContainText(
+        "An email address can be at most 254 characters.",
+      );
+      expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
+        .toHaveLength(0);
+    });
+
+    test("an invitation's cancel button is named Cancel invitation and described by its email", async ({ page }) => {
+      await accessFixture(page, fullWorld());
+      await page.goto("/settings/organization/access");
+      await page.getByRole("tab", { name: /Invitations/ }).click();
+      const cancel = page.getByTestId(`org-access-cancel-${INV_1}`);
+      await expect(cancel).toHaveAccessibleName("Cancel invitation");
+      await expect(cancel).toHaveAccessibleDescription("sam@example.test");
+    });
+
+    test("making the only admin something else is a field error and the dialog stays open", async ({ page }) => {
+      const world = fullWorld();
+      world.roleConflict = true;
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId(`org-access-edit-${M_ADMIN}`).click();
+      const dialog = page.getByTestId("org-access-edit-dialog");
+      await dialog.getByLabel("Organization role").selectOption("viewer");
+      await dialog.getByTestId("org-access-role-save").click();
+      await expect(dialog).toContainText(
+        /is the only admin\. Make someone else an admin first\./,
+      );
+      await expect(dialog.getByLabel("Organization role")).toHaveValue(
+        "viewer",
+      );
+      await expect(dialog.getByTestId("org-access-notice")).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "role-only-admin");
     });
 
     test("removing the last admin is refused and nothing changes", async ({ page }) => {
