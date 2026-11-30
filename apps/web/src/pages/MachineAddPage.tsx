@@ -62,6 +62,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     finishId ?? null,
   );
   const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
   const [failTick, setFailTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -138,6 +139,13 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     });
     setBusy(false);
     setChanging(false);
+    if (
+      !result.ok && result.error.kind === "problem" &&
+      result.error.problem.code === "RESOURCE_NOT_FOUND"
+    ) {
+      setGone(true);
+      return;
+    }
     if (!result.ok) {
       setFailed(true);
       setFailTick((tick) => tick + 1);
@@ -238,6 +246,34 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           </UI.Button>
         }
         variant="firstUse"
+      />,
+    );
+  }
+
+  if (gone) {
+    return frame(
+      <UI.EmptyState
+        title={translate("machines.add.gone.title" as never)}
+        description={translate("machines.add.gone.description" as never)}
+        action={
+          <UI.Button
+            variant="primary"
+            onClick={() => {
+              setGone(false);
+              setAnswers(initialAddAnswers);
+              setIssued(null);
+              setEnrollmentId(null);
+              setShowProblems(false);
+              createKey.current = null;
+              void navigate({
+                to: "/machines/new",
+                search: { finish: undefined },
+              });
+            }}
+          >
+            {translate("machines.add.gone.startAgain" as never)}
+          </UI.Button>
+        }
       />,
     );
   }

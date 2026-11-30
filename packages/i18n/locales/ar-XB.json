@@ -8039,5 +8039,8 @@
   "library.skills.add.failure.origin": "⟪{host} leads to a private or local address. Bakery only reads skills from public addresses.⟫",
   "library.skills.add.failure.hostNotFound": "⟪Bakery could not find {host}. Check the address for a typo. If it is right, try again in a few minutes.⟫",
   "library.skills.add.hint.address": "⟪The web address you would clone. It must be a public address.⟫",
-  "library.skills.add.hint.webAddress": "⟪The direct address of a .tar.gz archive; an address that redirects elsewhere does not work. It must be a public address.⟫"
+  "library.skills.add.hint.webAddress": "⟪The direct address of a .tar.gz archive; an address that redirects elsewhere does not work. It must be a public address.⟫",
+  "machines.add.gone.title": "⟪This setup has expired⟫",
+  "machines.add.gone.description": "⟪Bakery removes a setup 30 days after it expires, so it can't make a new command for this one.⟫",
+  "machines.add.gone.startAgain": "⟪Start again⟫"
 }

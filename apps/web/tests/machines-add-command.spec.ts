@@ -33,6 +33,7 @@ type Fixture = {
   readFailures: number;
   reads: number;
   list: unknown[];
+  replacementGone: boolean;
 };
 
 function fixture(over: Partial<Fixture> = {}): Fixture {
@@ -49,6 +50,7 @@ function fixture(over: Partial<Fixture> = {}): Fixture {
     readFailures: 0,
     reads: 0,
     list: [],
+    replacementGone: false,
     ...over,
   };
 }
@@ -153,6 +155,20 @@ async function open(
     (url) => url.pathname.endsWith("/replacements"),
     (route) => {
       f.replacements.push(route.request());
+      if (f.replacementGone) {
+        return route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.dev/problems/resource-not-found",
+            title: "Not found",
+            status: 404,
+            code: "RESOURCE_NOT_FOUND",
+            detail: "The resource was not found.",
+            requestId: "00000000-0000-4000-8000-0000000000f1",
+          }),
+        });
+      }
       return route.fulfill(json({
         enrollmentId: SECOND_ENROLLMENT_ID,
         enrollmentToken: "fixture-setup-code-0002",
@@ -424,6 +440,32 @@ test.describe("add a machine with one command", () => {
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       NEW_COMMAND,
     );
+    expect(f.replacements).toHaveLength(1);
+  });
+
+  test("a setup removed after 30 days says it has expired and Start again opens a blank form", async ({ page }) => {
+    const f = fixture({ replacementGone: true });
+    await open(page, f);
+    await page.getByLabel("Name").fill("build-box-01");
+    await getTheCommand(page);
+    f.state = "expired";
+    await expect(page.getByText("This command expired before it was used."))
+      .toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", { name: "Get a new command" }).click();
+    await expect(page.getByText("This setup has expired")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Bakery removes a setup 30 days after it expires, so it can't make a new command for this one.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(page.getByRole("button", { name: "Get the command" }))
+      .toBeVisible();
+    await expect(page.getByLabel("Name")).toHaveValue("");
     expect(f.replacements).toHaveLength(1);
   });
 
