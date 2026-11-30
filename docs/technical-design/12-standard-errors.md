@@ -79,6 +79,8 @@ The initial registry is below. All routes inherit applicable shared parser/route
 | `WORKER_UNAVAILABLE` | 503 | yes |
 | `INSTALLATION_QUIESCED` | 503 | yes |
 | `INSTALLATION_RESTORING` | 503 | no |
+| `UPDATE_STATE_MOVED` | 503 | no |
+| `UPDATE_EFFECT_UNCERTAIN` | 503 | no |
 | `RESTORE_NOT_HELD` | 409 | no |
 | `RESTORE_CONFIRMATION_MISMATCH` | 422 | no |
 | `RESTORE_STEP_OUT_OF_ORDER` | 409 | no |

@@ -10,6 +10,8 @@ import {
 } from "@bakery/persistence/claims";
 import { jsonResponse, noContentResponse, parseContract } from "./http.ts";
 import { assertNotQuiesced } from "../../platform/maintenance.ts";
+import { withPgTransaction } from "../../platform/database.ts";
+import { settleLapsedUpdatePause } from "../../platform/update-checkpoint.ts";
 import { emitAttemptEvent, EXECUTION_TELEMETRY_EVENTS } from "./telemetry.ts";
 import { type ClaimUnitOfWork, executeClaim } from "./claim-application.ts";
 import {
@@ -51,6 +53,7 @@ function persistenceIdentity(
 function createClaimUnitOfWork(database: PgDatabase): ClaimUnitOfWork {
   return {
     async run(headers, workerHostId, work) {
+      await withPgTransaction(database, settleLapsedUpdatePause);
       return await workerTransaction(
         database,
         headers,
