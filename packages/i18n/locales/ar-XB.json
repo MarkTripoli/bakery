@@ -8208,5 +8208,6 @@
   "auth.settings.sessions.revoke.notFoundTitle": "⟪This session wasn't found⟫",
   "auth.settings.sessions.revoke.notFoundDescription": "⟪It may have already signed out.⟫",
   "auth.settings.sessions.revoke.notFoundBack": "⟪Back to sessions⟫",
-  "projects.list.application.slugTaken": "⟪Another application already uses {slug}. Choose a different one.⟫"
+  "projects.list.application.slugTaken": "⟪Another application already uses {slug}. Choose a different one.⟫",
+  "machines.wizard.nameBlank": "⟪Enter a name for this machine.⟫"
 }

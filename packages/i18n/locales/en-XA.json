@@ -8208,5 +8208,6 @@
   "auth.settings.sessions.revoke.notFoundTitle": "⟦Ŧĥïš šëššïôñ ŵàšñ'ŧ ƒôûñð ŧëšŧ ç⟧",
   "auth.settings.sessions.revoke.notFoundDescription": "⟦Ïŧ ɱàÿ ĥàṽë àļŕëàðÿ šïĝñëð ôûŧ. ŧëšŧ çôþ⟧",
   "auth.settings.sessions.revoke.notFoundBack": "⟦Ɓàçķ ŧô šëššïôñš ŧëš⟧",
-  "projects.list.application.slugTaken": "⟦Àñôŧĥëŕ àþþļïçàŧïôñ àļŕëàðÿ ûšëš {slug}. Çĥôôšë à ðïƒƒëŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "projects.list.application.slugTaken": "⟦Àñôŧĥëŕ àþþļïçàŧïôñ àļŕëàðÿ ûšëš {slug}. Çĥôôšë à ðïƒƒëŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "machines.wizard.nameBlank": "⟦Ëñŧëŕ à ñàɱë ƒôŕ ŧĥïš ɱàçĥïñë. ŧëšŧ çôþ⟧"
 }

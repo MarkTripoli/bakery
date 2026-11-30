@@ -29,6 +29,7 @@ type Fixture = {
   cancels: Request[];
   replacements: Request[];
   failures: number;
+  nameRefusals: number;
   agents: { key: string; signIn: "signed_in" | "signed_out" }[] | null;
   readFailures: number;
   reads: number;
@@ -46,6 +47,7 @@ function fixture(over: Partial<Fixture> = {}): Fixture {
     cancels: [],
     replacements: [],
     failures: 0,
+    nameRefusals: 0,
     agents: [{ key: "claude_code", signIn: "signed_out" }],
     readFailures: 0,
     reads: 0,
@@ -127,6 +129,28 @@ async function open(
     (route) => {
       if (route.request().method() === "POST") {
         f.creates.push(route.request());
+        if (f.nameRefusals > 0) {
+          f.nameRefusals -= 1;
+          return route.fulfill({
+            status: 400,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "Validation failed",
+              status: 400,
+              code: "VALIDATION_FAILED",
+              detail: "The request is invalid.",
+              retryable: false,
+              requestId: "00000000-0000-4000-8000-0000000000f2",
+              traceId: "0123456789abcdef0123456789abcdef",
+              issues: [{
+                path: "/name",
+                code: "machine_name_blank",
+                message: "Enter a name for this machine.",
+              }],
+            }),
+          });
+        }
         if (f.failures > 0) {
           f.failures -= 1;
           return route.fulfill({
@@ -573,6 +597,27 @@ test.describe("add a machine with one command", () => {
       .toHaveCount(0);
     await expect(steps(page).nth(1)).toHaveAttribute("data-state", "running");
     await retry.click();
+    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+      COMMAND,
+    );
+    expect(f.creates).toHaveLength(2);
+  });
+
+  test("a name the server refuses is named under its field and the form stays", async ({ page }) => {
+    const f = fixture({ nameRefusals: 1 });
+    await open(page, f);
+    await page.getByLabel("Name", { exact: false }).first().fill("build box");
+    await getTheCommand(page);
+    await expect(page.getByText("Enter a name for this machine."))
+      .toBeVisible();
+    await expect(page.locator("#machine-add-name")).toBeFocused();
+    await expect(page.locator("#machine-add-name")).toHaveValue("build box");
+    await expect(page.getByText("Bakery could not make the command."))
+      .toHaveCount(0);
+    await page.locator("#machine-add-name").fill("build box 2");
+    await expect(page.getByText("Enter a name for this machine."))
+      .toHaveCount(0);
+    await getTheCommand(page);
     await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
       COMMAND,
     );

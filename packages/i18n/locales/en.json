@@ -4794,6 +4794,7 @@
   "machines.wizard.nameHint": "Shown in the list. Example: build-mac-01",
   "machines.wizard.nameRequired": "Enter a name.",
   "machines.wizard.nameTooLong": "Use {max} characters or fewer.",
+  "machines.wizard.nameBlank": "Enter a name for this machine.",
   "machines.wizard.system": "System",
   "machines.wizard.systemHint": "Choose the computer you are adding.",
   "machines.wizard.systemRequired": "Choose the system of the computer you are adding.",
