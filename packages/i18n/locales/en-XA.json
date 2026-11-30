@@ -8039,5 +8039,11 @@
   "library.skills.add.failure.origin": "⟦{host} ļëàðš ŧô à þŕïṽàŧë ôŕ ļôçàļ àððŕëšš. Ɓàķëŕÿ ôñļÿ ŕëàðš šķïļļš ƒŕôɱ þûƀļïç àððŕëššëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "library.skills.add.failure.hostNotFound": "⟦Ɓàķëŕÿ çôûļð ñôŧ ƒïñð {host}. Çĥëçķ ŧĥë àððŕëšš ƒôŕ à ŧÿþô. Ïƒ ïŧ ïš ŕïĝĥŧ, ŧŕÿ àĝàïñ ïñ à ƒëŵ ɱïñûŧëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.add.hint.address": "⟦Ŧĥë ŵëƀ àððŕëšš ÿôû ŵôûļð çļôñë. Ïŧ ɱûšŧ ƀë à þûƀļïç àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "library.skills.add.hint.webAddress": "⟦Ŧĥë ðïŕëçŧ àððŕëšš ôƒ à .ŧàŕ.ĝž àŕçĥïṽë; àñ àððŕëšš ŧĥàŧ ŕëðïŕëçŧš ëļšëŵĥëŕë ðôëš ñôŧ ŵôŕķ. Ïŧ ɱûšŧ ƀë à þûƀļïç àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "library.skills.add.hint.webAddress": "⟦Ŧĥë ðïŕëçŧ àððŕëšš ôƒ à .ŧàŕ.ĝž àŕçĥïṽë; àñ àððŕëšš ŧĥàŧ ŕëðïŕëçŧš ëļšëŵĥëŕë ðôëš ñôŧ ŵôŕķ. Ïŧ ɱûšŧ ƀë à þûƀļïç àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "settings.orgAccess.personal.titleAdmin": "⟦Þëŕšôñàļ ŧôķëñš ŧëš⟧",
+  "settings.orgAccess.personal.helpAdmin": "⟦Ëṽëŕÿôñë'š þëŕšôñàļ ŧôķëñš ïñ ŧĥïš ôŕĝàñïžàŧïôñ. Ëàçĥ šïĝñš ïñ àš ïŧš ôŵñëŕ, àñð ÿôû çàñ ŕëṽôķë àñÿ ôƒ ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "settings.orgAccess.personal.ownerYou": "⟦Ÿôû⟧",
+  "settings.orgAccess.column.owner": "⟦Ôŵñëŕ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟦Ŕëṽôķë {name}'š ŧôķëñ {token}? ŧëšŧ çôþ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟦Šçŕïþŧš ûšïñĝ ïŧ šŧôþ ŵôŕķïñĝ àŧ ôñçë. ŧëšŧ çôþÿ ŧ⟧"
 }

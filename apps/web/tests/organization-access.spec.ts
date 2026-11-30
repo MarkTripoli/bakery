@@ -9,6 +9,9 @@ const ADMIN_PRINCIPAL = "00000000-0000-4000-8000-000000000001";
 const DEVELOPER_PRINCIPAL = "00000000-0000-4000-8000-0000000000d1";
 const VIEWER_PRINCIPAL = "00000000-0000-4000-8000-0000000000e1";
 const BOT_PRINCIPAL = "00000000-0000-4000-8000-0000000000b1";
+const SECOND_BOT = "00000000-0000-4000-8000-0000000000b9";
+const TOK_MINE = "00000000-0000-4000-8000-000000000281";
+const TOK_THEIRS = "00000000-0000-4000-8000-000000000282";
 const APP_ID = "00000000-0000-4000-8000-0000000000a1";
 const REPO_ID = "00000000-0000-4000-8000-0000000000c1";
 const M_ADMIN = "00000000-0000-4000-8000-000000000257";
@@ -99,6 +102,24 @@ function principal(
     createdByPrincipalId,
     displayName,
     disabledAt: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    version: 1,
+  };
+}
+
+function personalToken(id: string, principalId: string, name: string): Body {
+  return {
+    id,
+    organizationId: ORG,
+    principalId,
+    createdByPrincipalId: principalId,
+    name,
+    prefix: "bk_…a11c",
+    scopes: ["bakery:read"],
+    expiresAt: "2026-12-01T00:00:00.000Z",
+    lastUsedAt: null,
+    revokedAt: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     version: 1,
@@ -294,7 +315,7 @@ async function accessFixture(page: Page, world: World) {
       const created = {
         id: TOK_2,
         organizationId: ORG,
-        principalId: body!.principalId,
+        principalId: body!.principalId ?? ADMIN_PRINCIPAL,
         createdByPrincipalId: ADMIN_PRINCIPAL,
         name: body!.name,
         prefix: "bk_…e07a",
@@ -722,6 +743,111 @@ for (
       );
       const revoke = sent(world, "DELETE", `/v1/access-tokens/${TOK_1}`)[0];
       expect(revoke.headers["if-match"]).toBe('"v1"');
+    });
+
+    test("a personal token form has no service account box", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      const form = page.getByTestId("org-access-token-form");
+      await expect(form).toBeVisible();
+      await expect(form.getByLabel("Service account")).toHaveCount(0);
+      await form.getByLabel("Token name").fill("laptop");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      const posted = sent(world, "POST", "/v1/access-tokens")[0];
+      expect(posted.body).not.toHaveProperty("principalId");
+    });
+
+    test("New token after a personal token starts reset", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      const form = page.getByTestId("org-access-token-form");
+      await form.getByLabel("Token name").fill("laptop");
+      await page.getByTestId("org-access-new-token-action").click();
+      await expect(form).toBeVisible();
+      await expect(form.getByLabel("Service account")).toHaveValue(
+        BOT_PRINCIPAL,
+      );
+      await expect(form.getByLabel("Token name")).toHaveValue("");
+    });
+
+    test("a token is created for the service account the form shows", async ({ page }) => {
+      const world = fullWorld();
+      world.principals.push(
+        principal(SECOND_BOT, "nightly-runner", "service", ADMIN_PRINCIPAL),
+      );
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      await page.getByTestId("org-access-new-token-action").click();
+      const form = page.getByTestId("org-access-token-form");
+      const account = form.getByLabel("Service account");
+      const shown = await account.inputValue();
+      expect(shown).toBe(BOT_PRINCIPAL);
+      await form.getByLabel("Token name").fill("release");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      await page.getByTestId("org-access-new-token").getByRole("button", {
+        name: /dismiss/i,
+      }).click();
+      await page.getByTestId("org-access-new-token-action").click();
+      await account.selectOption(SECOND_BOT);
+      await form.getByLabel("Token name").fill("nightly");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      const posts = sent(world, "POST", "/v1/access-tokens");
+      expect(
+        posts.map((item) =>
+          (item.body as { principalId?: string }).principalId
+        ),
+      )
+        .toEqual([BOT_PRINCIPAL, SECOND_BOT]);
+    });
+
+    test("an Admin sees everyone's personal tokens with their owner", async ({ page }) => {
+      const world = fullWorld();
+      world.tokens.push(
+        personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"),
+        personalToken(TOK_THEIRS, DEVELOPER_PRINCIPAL, "jon-cli"),
+      );
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(
+        page.getByRole("heading", { name: "Personal tokens", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Your personal tokens" }),
+      ).toHaveCount(0);
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .toContainText("You");
+      const theirs = page.getByTestId(
+        `org-access-personal-token-${TOK_THEIRS}`,
+      );
+      await expect(theirs).toContainText("Jon Okafor");
+      await page.getByTestId(`org-access-revoke-personal-${TOK_THEIRS}`)
+        .click();
+      const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+      await expect(dialog).toContainText("Revoke Jon Okafor's token jon-cli?");
+      await expect(dialog).toContainText(
+        "Scripts using it stop working at once.",
+      );
+    });
+
+    test("a member sees only their own personal tokens under their own heading", async ({ page }) => {
+      const world = fullWorld();
+      world.role = "developer";
+      world.tokens.push(personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"));
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(
+        page.getByRole("heading", { name: "Your personal tokens" }),
+      ).toBeVisible();
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .toContainText("You");
     });
 
     test("changing a role and adding then removing a scoped role sends the right requests", async ({ page }) => {

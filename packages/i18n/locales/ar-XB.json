@@ -8039,5 +8039,11 @@
   "library.skills.add.failure.origin": "⟪{host} leads to a private or local address. Bakery only reads skills from public addresses.⟫",
   "library.skills.add.failure.hostNotFound": "⟪Bakery could not find {host}. Check the address for a typo. If it is right, try again in a few minutes.⟫",
   "library.skills.add.hint.address": "⟪The web address you would clone. It must be a public address.⟫",
-  "library.skills.add.hint.webAddress": "⟪The direct address of a .tar.gz archive; an address that redirects elsewhere does not work. It must be a public address.⟫"
+  "library.skills.add.hint.webAddress": "⟪The direct address of a .tar.gz archive; an address that redirects elsewhere does not work. It must be a public address.⟫",
+  "settings.orgAccess.personal.titleAdmin": "⟪Personal tokens⟫",
+  "settings.orgAccess.personal.helpAdmin": "⟪Everyone's personal tokens in this organization. Each signs in as its owner, and you can revoke any of them.⟫",
+  "settings.orgAccess.personal.ownerYou": "⟪You⟫",
+  "settings.orgAccess.column.owner": "⟪Owner⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟪Revoke {name}'s token {token}?⟫",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟪Scripts using it stop working at once.⟫"
 }
