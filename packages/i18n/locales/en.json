@@ -358,6 +358,7 @@
   "auth.registration.paused": "New account registration is currently paused.",
   "auth.signIn.title": "Welcome back",
   "auth.signIn.email": "Email",
+  "auth.signIn.emailMalformed": "Enter an email address like name@example.com.",
   "auth.signIn.password": "Password",
   "auth.signIn.showPassword": "Show password",
   "auth.signIn.hidePassword": "Hide password",

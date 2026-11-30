@@ -13,6 +13,7 @@ import { formatWait } from "../app/retry-wait.ts";
 import { invitationPreviewQueryOptions } from "../api/query.ts";
 import {
   focusFirstInvalidField,
+  looksLikeEmail,
   useSingleFlightSubmit,
 } from "../app/auth-form.ts";
 import {
@@ -173,6 +174,7 @@ export function SignInPage(
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [emailInvalid, setEmailInvalid] = useState(false);
+  const [emailMalformed, setEmailMalformed] = useState(false);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
   const [failureCode, setFailureCode] = useState<
     AuthProviderFailureCode | null
@@ -189,6 +191,7 @@ export function SignInPage(
   const mutationAbort = useRef<AbortController | null>(null);
   const resetContinuationState = () => {
     setEmailInvalid(false);
+    setEmailMalformed(false);
     setPasswordInvalid(false);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -387,9 +390,12 @@ export function SignInPage(
       return;
     }
     const trimmedEmail = (invitedEmail ?? email).trim();
-    const emailBad = trimmedEmail.length === 0;
+    const emailEmpty = trimmedEmail.length === 0;
+    const emailShapeBad = !emailEmpty && !looksLikeEmail(trimmedEmail);
+    const emailBad = emailEmpty || emailShapeBad;
     const passwordBad = password.length === 0;
     setEmailInvalid(emailBad);
+    setEmailMalformed(emailShapeBad);
     setPasswordInvalid(passwordBad);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -423,6 +429,15 @@ export function SignInPage(
       } catch (error) {
         if (signal.aborted) return;
         const code = error instanceof AuthProviderError ? error.code : null;
+        if (code === "INVALID_EMAIL") {
+          setEmailInvalid(true);
+          setEmailMalformed(true);
+          focusFirstInvalidField([{
+            id: SIGN_IN_EMAIL_FIELD_ID,
+            invalid: true,
+          }]);
+          return;
+        }
         if (
           code === "INVALID_CREDENTIALS" ||
           code === "RATE_LIMITED" ||
@@ -524,6 +539,9 @@ export function SignInPage(
         ),
       })}
       email={invitedEmail ?? email}
+      emailError={emailMalformed
+        ? "auth.signIn.emailMalformed"
+        : "problems.VALIDATION_FAILED.title"}
       emailInvalid={emailInvalid}
       failure={failureText?.key ?? null}
       failureParams={failureText?.waitSeconds == null

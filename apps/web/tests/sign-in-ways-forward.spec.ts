@@ -30,6 +30,47 @@ async function anonymous(page: import("@playwright/test").Page) {
   );
 }
 
+const EMAIL_FIELD_ERROR = "Enter an email address like name@example.com.";
+
+test("a malformed sign-in email is caught before sending, keeps the password and focuses Email", async ({ page }) => {
+  await anonymous(page);
+  let sent = 0;
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    sent += 1;
+    return route.abort();
+  });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("foo");
+  await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText(EMAIL_FIELD_ERROR)).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "a-long-password-1",
+  );
+  expect(sent).toBe(0);
+});
+
+test("the server's INVALID_EMAIL shows the same field error and keeps the password", async ({ page }) => {
+  await anonymous(page);
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      status: 400,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "INVALID_EMAIL", message: "Invalid email" }),
+    }));
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByLabel("Password", { exact: true }).fill("a-long-password-1");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText(EMAIL_FIELD_ERROR)).toBeVisible();
+  await expect(page.getByLabel("Email")).toBeFocused();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    "a-long-password-1",
+  );
+  await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
+});
+
 test("sign-in offers Forgot password?, and it leads to a page that says what can be done", async ({ page }) => {
   await anonymous(page);
   await page.goto("/sign-in");
