@@ -362,9 +362,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             taken.push(one.name);
             continue;
           }
-          last =
-            await state.addFile(one.name, false, bytesToBase64(one.bytes)) ??
-              last;
+          last = await state.addFile(
+            one.name,
+            false,
+            bytesToBase64(one.bytes),
+            one.mediaType,
+          ) ?? last;
         }
         setSkipped(taken);
         if (last === null) focusAfterPaint(() => opener.current);
@@ -380,7 +383,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       ([picked]) =>
         void run(async () => {
           const content = bytesToBase64(picked!.bytes);
-          const replaced = await state.replaceFile(file, content);
+          const replaced = await state.replaceFile(
+            file,
+            content,
+            picked!.mediaType,
+          );
           if (replaced === null) return;
           if (isTextContent(content)) focusEditor(replaced);
           else focusReplace();
