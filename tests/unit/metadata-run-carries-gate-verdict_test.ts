@@ -141,6 +141,20 @@ Deno.test("an edit while the gate run is still going waits for it to pass", asyn
   assertEquals([verdict.ok, pauses], [true, 2]);
 });
 
+Deno.test("a finished failure fails at once without waiting", async () => {
+  let pauses = 0;
+  const verdict = await awaitPriorGateVerdict(
+    () =>
+      Promise.resolve([
+        gateRun(1, "2026-11-30T12:10:00Z", "failure"),
+        metadataRun(2, "2026-11-30T12:11:00Z"),
+      ]),
+    2,
+    { attempts: 5, pause: () => Promise.resolve(void (pauses += 1)) },
+  );
+  assertEquals([verdict.ok, verdict.pending, pauses], [false, false, 0]);
+});
+
 Deno.test("a gate run that never finishes fails after the last check", async () => {
   const stuck: PriorRun = {
     id: 1,
