@@ -125,10 +125,11 @@ test("Connect Slack without app details says who enters them", async ({ page }) 
   await startsConnect(page, [], 409);
   await page.goto(ORGANIZATION_PATH);
   await page.getByRole("button", { name: "Connect Slack" }).click();
-  const row = page.getByTestId("provider-row-slack");
+  const row = page.getByTestId("unregistered-notice");
   await expect(row).toContainText(
     "Slack is not set up for this Bakery installation yet.",
   );
+  await expect(page.getByTestId("unregistered-focus")).toBeFocused();
   await expect(
     row.getByRole("link", { name: "Open installation integrations" }),
   ).toBeVisible();
@@ -860,7 +861,7 @@ test("someone who cannot open installation settings is offered no link there", a
   await startsConnect(page, [], 409);
   await page.goto(ORGANIZATION_PATH);
   await page.getByRole("button", { name: "Connect Slack" }).click();
-  const row = page.getByTestId("provider-row-slack");
+  const row = page.getByTestId("unregistered-notice");
   await expect(row).toContainText("An installation administrator enters");
   await expect(row.getByRole("link")).toHaveCount(0);
 });
