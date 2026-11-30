@@ -208,6 +208,10 @@ const PROVIDER_CODE_MAP: Readonly<Record<string, AuthProviderFailureCode>> = {
   PASSWORD_NOT_SET: "PASSWORD_NOT_SET",
 };
 
+const SIGN_IN_CODE_MAP: Readonly<
+  Record<string, AuthProviderFailureCode>
+> = { PASSWORD_TOO_LONG: "PASSWORD_TOO_LONG" };
+
 /**
  * `/bakery/reauthenticate` per-call override: a wrong password is a field
  * error for the re-authentication form, not the generic sign-in failure.
@@ -465,6 +469,7 @@ export function createAuthProviderClient(options: {
         "/api/auth/sign-in/email",
         { email: input.email, password: input.password },
         signal,
+        SIGN_IN_CODE_MAP,
       );
       const parsed = signInResponseSchema.safeParse(
         await response.json().catch(() => null),
