@@ -121,7 +121,7 @@ export function ProjectsPage() {
     void navigate({
       to: "/projects/repositories/$repositoryId",
       params: { repositoryId: repository.id },
-      search: { check: undefined },
+      search: { check: undefined, settings: undefined },
     });
 
   const addRepository = async (draft: AddRepositoryDraft) => {

@@ -64,8 +64,11 @@ export function RepositoryPage(
   const phone = useShellViewport() === "phone";
   // The check being shown is in the address, so a reload or a shared link
   // shows the same one; no other check is known to the page.
-  const checkId = (useSearch({ strict: false }) as { check?: string }).check ??
-    null;
+  const address = useSearch({ strict: false }) as {
+    check?: string;
+    settings?: boolean;
+  };
+  const checkId = address.check ?? null;
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const repository = useQuery(repositoryQueryOptions(api, scope, repositoryId));
@@ -110,7 +113,7 @@ export function RepositoryPage(
     if (hasNext && !loadingMore && !moreError) loadMore();
   }, [hasNext, loadingMore, moreError, loadMore]);
 
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(address.settings === true);
   const [menuOpen, setMenuOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [archiving, setArchiving] = useState(false);
@@ -533,7 +536,7 @@ export function RepositoryPage(
                   void navigate({
                     to: "/projects/repositories/$repositoryId",
                     params: { repositoryId: current.id },
-                    search: { check: id },
+                    search: { check: id, settings: undefined },
                     replace: true,
                   })}
               />
