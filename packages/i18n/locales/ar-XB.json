@@ -36,7 +36,6 @@
   "shell.navigation.closeNavigation": "⟪Close navigation⟫",
   "shell.navigation.comingSoon": "⟪Soon⟫",
   "shell.navigation.comingSoonLong": "⟪Coming soon⟫",
-  "shell.navigation.home": "⟪Bakery home⟫",
   "shell.navigation.library": "⟪Library⟫",
   "shell.navigation.menu": "⟪Navigation⟫",
   "shell.navigation.more": "⟪More⟫",
@@ -7897,7 +7896,6 @@
   "library.skill.files.contents": "⟪File contents⟫",
   "library.skill.files.empty": "⟪This file is empty.⟫",
   "tasks.run.given.open": "⟪What it was given⟫",
-  "tasks.run.given.openNamed": "⟪What it was given: {step}⟫",
   "tasks.run.given.title": "⟪Given to the agent · {step}⟫",
   "tasks.run.given.asOf": "⟪As given when this step started, {when}. It does not change afterwards.⟫",
   "tasks.run.given.facts": "⟪Remembered facts · {count}⟫",
@@ -7968,7 +7966,6 @@
   "library.skill.files.versionsKeptPrivate": "⟪A version never changes after it is published.⟫",
   "library.skills.update.aside.keepPrivate": "⟪{workflows, plural, one {# workflow keeps version {number} until someone updates it.} other {# workflows keep version {number} until someone updates them.}}⟫",
   "tasks.run.step.pass": "⟪{step}, pass {pass, number}⟫",
-  "tasks.run.given.openPass": "⟪What it was given: {step}, {time}⟫",
   "machines.signIn.accountNotYours": "⟪This account belongs to another person. Sign in with an account of your own.⟫",
   "machines.signIn.superseded": "⟪Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.⟫",
   "settings.roles.thing.providerAccount": "⟪coding agent accounts⟫",
@@ -8178,5 +8175,8 @@
   "machines.accounts.retry": "⟪Try again⟫",
   "machines.accounts.empty.title": "⟪Nothing to sign in to yet⟫",
   "machines.accounts.empty.body": "⟪Bakery hasn't found a coding agent on {machine}.⟫",
-  "machines.accounts.empty.action": "⟪Go to Overview⟫"
+  "machines.accounts.empty.action": "⟪Go to Overview⟫",
+  "shell.navigation.home": "⟪{product} home⟫",
+  "tasks.run.given.forStep": "⟪{label}: {step}⟫",
+  "tasks.run.given.forStepPass": "⟪{label}: {step}, {time}⟫"
 }

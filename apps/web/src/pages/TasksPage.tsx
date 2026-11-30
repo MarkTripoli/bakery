@@ -1395,6 +1395,7 @@ export function WorkQueueFilters(
               label={t("tasks.queue.filter.search")}
               variant="interactive"
               triggerAppearance="toolbar"
+              triggerNamedByContent={search !== ""}
               // A filter that is on always says so: the search icon and the term,
               // which shrinks to fit; the name stays "Search: {term}".
               trigger={search
