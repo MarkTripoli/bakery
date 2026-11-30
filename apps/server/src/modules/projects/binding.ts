@@ -52,7 +52,11 @@ export type RepositoryBindingUnavailableReason =
   | "repository_archived";
 
 export type RepositoryBindingResolution =
-  | { status: "resolved"; binding: ResolvedRepositoryBinding }
+  | {
+    status: "resolved";
+    binding: ResolvedRepositoryBinding;
+    profileMadeForOtherBranch?: true;
+  }
   | {
     status: "unavailable";
     reason: RepositoryBindingUnavailableReason;
@@ -82,8 +86,6 @@ type BindingRow = {
   admitted?: RepositoryExecutionPins;
   profileMadeForOtherBranch?: boolean;
 };
-
-const bindingsMadeForOtherBranch = new WeakSet<object>();
 
 /**
  * Canonicalizes a binding selector before it reaches SQL. The aliases form is
@@ -241,10 +243,9 @@ async function resolutionFromRows(
     observationDigest: row.admitted?.observationDigest ?? null,
     baseSha: row.admitted?.baseSha ?? null,
   };
-  if (row.profileMadeForOtherBranch === true) {
-    bindingsMadeForOtherBranch.add(binding);
-  }
-  return { status: "resolved", binding };
+  return row.profileMadeForOtherBranch === true
+    ? { status: "resolved", binding, profileMadeForOtherBranch: true }
+    : { status: "resolved", binding };
 }
 
 /**
@@ -405,7 +406,7 @@ export async function resolveExecutableBinding(
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: {
-        reason: bindingsMadeForOtherBranch.has(binding)
+        reason: resolution.profileMadeForOtherBranch === true
           ? "default_branch_changed"
           : "no_active_profile",
       },

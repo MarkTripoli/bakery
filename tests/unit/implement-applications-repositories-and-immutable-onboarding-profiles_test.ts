@@ -400,6 +400,9 @@ Deno.test("repository identity survives missing, invalid, stale and v2 profiles 
         observationDigest: null,
         baseSha: null,
       },
+      ...("default_branch" in changes
+        ? { profileMadeForOtherBranch: true }
+        : {}),
     });
   }
 });
