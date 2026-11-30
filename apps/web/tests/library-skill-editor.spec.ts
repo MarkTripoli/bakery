@@ -384,7 +384,7 @@ for (
       await dialog.getByRole("button", { name: "Publish" }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.getByRole("alert")).toHaveText(
-        "Nothing has changed since version 2, so there is nothing to publish. Change a file or setting first.",
+        "This draft matches a version you already published, so there is nothing to publish. Change a file or setting first.",
       );
       await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
       await still(page, "skill-editor-publish-unchanged");
@@ -833,6 +833,22 @@ for (
       );
       const publish = calls.find((call) => call.path.endsWith("/publish"));
       expect(publish!.ifMatch).toBe('"v1"');
+    });
+
+    test("the published notice is gone once Edit opens the draft", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Publish",
+      }).click();
+      await expect(page).toHaveURL(new RegExp(`${SKILL}$`));
+      await expect(page.getByTestId("skill-toast")).toContainText(
+        "Published version 3.",
+      );
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`${EDITOR}$`));
+      await expect(page.getByTestId("skill-toast")).toHaveCount(0);
     });
 
     test("a draft changed somewhere else keeps the typed text until the latest is loaded", async ({ page }) => {

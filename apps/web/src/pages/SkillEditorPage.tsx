@@ -29,7 +29,11 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import { sayAboutSkill, SkillToast } from "./library/SkillActions.tsx";
+import {
+  clearSkillToast,
+  sayAboutSkill,
+  SkillToast,
+} from "./library/SkillActions.tsx";
 import {
   AddFileDialog,
   RenameFileDialog,
@@ -143,6 +147,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const shownLicense = useRef("");
   const savedLicense = useRef("");
   const queryClient = useQueryClient();
+  useEffect(clearSkillToast, []);
   useEffect(() => {
     const held = editorView.current;
     if (

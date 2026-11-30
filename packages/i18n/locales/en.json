@@ -5516,7 +5516,7 @@
   "library.skills.editor.failure.nameTaken": "That name is already used here. Choose another.",
   "library.skills.editor.failure.offline": "You are offline. Nothing changed. Try again when you are back online.",
   "library.skills.editor.failure.failed": "That did not work and nothing changed. Try again in a moment.",
-  "library.skills.editor.failure.unchanged": "Nothing has changed since version {number}, so there is nothing to publish. Change a file or setting first.",
+  "library.skills.editor.failure.unchanged": "This draft matches a version you already published, so there is nothing to publish. Change a file or setting first.",
   "library.skills.editor.failure.storageUnconfigured": "This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.",
   "library.skill.back": "Skill",
   "library.skill.loading": "Loading the skill.",

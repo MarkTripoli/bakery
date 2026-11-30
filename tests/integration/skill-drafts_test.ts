@@ -874,6 +874,59 @@ Deno.test("a draft whose licence differs from the published one publishes as the
   }
 });
 
+Deno.test("a draft that matches an older version, not the newest, is refused as unchanged", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-1171-older-match-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const owner = api(f, f.ownerCookie);
+    const created = await f.post(f.ownerCookie, "/v1/skills", {
+      slug: "older-match",
+      name: "Older match",
+    }, "skill-older-match");
+    assertEquals(created.status, 201, await created.clone().text());
+    const skill = await created.json() as { id: string };
+    const draftPath = `/v1/skills/${skill.id}/draft`;
+    const first = await f.post(
+      f.ownerCookie,
+      `/v1/skills/${skill.id}/versions`,
+      await upload({ "SKILL.md": withFrontMatter("# Older match\n") }),
+      "older-match-v1",
+    );
+    assertEquals(first.status, 201, await first.clone().text());
+    const opened = await (await owner.call("POST", draftPath)).json() as Draft;
+    const relicensed = await owner.call("PATCH", draftPath, {
+      version: opened.version,
+      body: { license: "Apache-2.0" },
+    });
+    const saved = await relicensed.json() as Draft;
+    const second = await owner.call("POST", `${draftPath}/publish`, {
+      version: saved.version,
+      key: "older-match-v2",
+    });
+    assertEquals(second.status, 201, await second.clone().text());
+    const reopened = await (await owner.call("POST", draftPath))
+      .json() as Draft;
+    const reverted = await owner.call("PATCH", draftPath, {
+      version: reopened.version,
+      body: { license: "MIT" },
+    });
+    assertEquals(reverted.status, 200, await reverted.clone().text());
+    const back = await reverted.json() as Draft;
+    const refused = await owner.call("POST", `${draftPath}/publish`, {
+      version: back.version,
+      key: "older-match-v3",
+    });
+    assertEquals(refused.status, 409, await refused.clone().text());
+    assertEquals(
+      (await refused.json() as { reason?: string }).reason,
+      "draft_unchanged",
+    );
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("an administrator publishes an organization skill's draft with no grant", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-org-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });

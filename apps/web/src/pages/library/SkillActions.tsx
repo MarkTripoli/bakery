@@ -49,6 +49,10 @@ export function sayAboutSkill(message: string): void {
   toastStore.set(message);
 }
 
+export function clearSkillToast(): void {
+  toastStore.set(null);
+}
+
 export function SkillToast() {
   const message = useSyncExternalStore(toastStore.subscribe, toastStore.get);
   if (message === null) return null;
