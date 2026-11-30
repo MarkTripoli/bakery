@@ -158,7 +158,9 @@ export function NotificationBell(
   // its own name.
   const variant = status.state === "none" ? "clear" : status.state;
   const accessibleName = status.state === "unread"
-    ? unreadLabel(status.count)
+    ? status.count > cap
+      ? `${unreadLabel(status.count)}, ${cap}+`
+      : unreadLabel(status.count)
     : status.state === "unknown"
     ? unknownLabel
     : label;

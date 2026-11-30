@@ -951,11 +951,6 @@
   "settings.reauth.passwordError": "⟦Ŵë çôûļðñ’ŧ ṽëŕïƒÿ ŧĥàŧ þàššŵôŕð. ŧëšŧ çôþÿ⟧",
   "settings.reauth.emptyTitle": "⟦Ñôŧĥïñĝ ŧô çôñƒïŕɱ ŧëšŧ⟧",
   "settings.reauth.emptyDescription": "⟦Ñô šëçûŕïŧÿ çĥàñĝë ïš ŵàïŧïñĝ ƒôŕ çôñƒïŕɱàŧïôñ. Ŕëŧûŕñ ŧô ÿôûŕ šëŧŧïñĝš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "settings.security.changePasswordAria": "⟦Çĥàñĝë þàššŵôŕð ŧëš⟧",
-  "settings.security.managePasskeysAria": "⟦Ṁàñàĝë þàššķëÿš ŧëš⟧",
-  "settings.security.manageTwoFactorAria": "⟦Ṁàñàĝë ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "settings.security.setUpTwoFactorAria": "⟦Šëŧ ûþ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "settings.security.manageSessionsAria": "⟦Ṁàñàĝë àçŧïṽë šëššïôñš ŧëšŧŧ⟧",
   "passkeys.add.failedTitle": "⟦Þàššķëÿ ŵàšñ’ŧ šàṽëð ŧëšŧ⟧",
   "shell.navigation.organizationSettings": "⟦Ôŕĝàñïžàŧïôñ šëŧŧïñĝš ŧëšŧŧ⟧",
   "organizationSettings.title": "⟦Ôŕĝàñïžàŧïôñ šëŧŧïñĝš ŧëšŧŧ⟧",
@@ -1114,7 +1109,6 @@
   "auth.consent.expired.description": "⟦Šŧàŕŧ à ñëŵ çôññëçŧïôñ ŕëǫûëšŧ ƒŕôɱ ÿôûŕ çļïëñŧ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "auth.consent.returnToAccount": "⟦Ŕëŧûŕñ ŧô àççôûñŧ ŧëš⟧",
   "auth.consent.reviewClients": "⟦Ŕëṽïëŵ çôññëçŧëð çļïëñŧš ŧëšŧ ç⟧",
-  "settings.security.manageClientsAria": "⟦Ṁàñàĝë çôññëçŧëð çļïëñŧš ŧëšŧ ç⟧",
   "auth.settings.clients.revoke.failed": "⟦Ŧĥë ĝŕàñŧ çôûļð ñôŧ ƀë ŕëṽôķëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧",
   "settings.password.successNotice": "⟦Ÿôûŕ çûŕŕëñŧ šëššïôñ šŧàÿš šïĝñëð ïñ. Ôŧĥëŕ šëššïôñš ŵëŕë šïĝñëð ôûŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "auth.settings.clients.revokedNotice": "⟦Ŧĥë çļïëñŧ’š àççëšš ŵàš ŕëṽôķëð. ŧëšŧ çôþÿ⟧",
@@ -8085,5 +8079,6 @@
   "settings.audit.export.truncated": "⟦Ŧĥë ðôŵñļôàðëð ƒïļë ðôëšñ'ŧ ïñçļûðë ëṽëŕÿ ëṽëñŧ ïñ ŧĥïš ðàŧë ŕàñĝë. Ëàçĥ ëẋþôŕŧ ïš ļïɱïŧëð ŧô 10,000 ëṽëñŧš àñð 8 ṀïƁ. Ŧŕÿ à šĥôŕŧëŕ ðàŧë ŕàñĝë ïƒ ôñë ïš àṽàïļàƀļë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "library.skills.editor.failure.storageUnconfigured": "⟦Ŧĥïš Ɓàķëŕÿ šëŕṽëŕ ïšñ'ŧ šëŧ ûþ ŧô šŧôŕë šķïļļ ƒïļëš, šô šķïļļš çàñ'ŧ ƀë þûƀļïšĥëð. Àšķ ŵĥôëṽëŕ ŕûñš ŧĥë šëŕṽëŕ ŧô šëŧ ƁÀĶËŔŸ_ŠĶÏĻĻ_ƑÏĻË_ŔÔÔŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skills.editor.failure.licenceRejected": "⟦Ŧĥàŧ ļïçëñçë ŵàšñ'ŧ àççëþŧëð. Ûšë 1 ŧô 200 þŕïñŧàƀļë çĥàŕàçŧëŕš, šûçĥ àš ṀÏŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "library.skills.editor.failure.unchanged": "⟦Ŧĥïš ðŕàƒŧ ɱàŧçĥëš à ṽëŕšïôñ ÿôû àļŕëàðÿ þûƀļïšĥëð, šô ŧĥëŕë ïš ñôŧĥïñĝ ŧô þûƀļïšĥ. Çĥàñĝë à ƒïļë ôŕ šëŧŧïñĝ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "library.skills.editor.failure.unchanged": "⟦Ŧĥïš ðŕàƒŧ ɱàŧçĥëš à ṽëŕšïôñ ÿôû àļŕëàðÿ þûƀļïšĥëð, šô ŧĥëŕë ïš ñôŧĥïñĝ ŧô þûƀļïšĥ. Çĥàñĝë à ƒïļë ôŕ šëŧŧïñĝ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧"
 }

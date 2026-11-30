@@ -16,14 +16,14 @@ export const Contract: StoryObj = {
         limit="At most 20 items"
         onSelect={() =>
           undefined}
-        selectLabel="For each item, 2 steps"
+        selectLabel="For each item At most 20 items, 2 steps"
       />
       <StepGroup
         icon={<IconGlyph name="refresh" size="small" />}
         label="Fix until it passes"
         limit="At most 2 tries"
         onSelect={() => undefined}
-        selectLabel="Fix until it passes, 1 step"
+        selectLabel="Fix until it passes At most 2 tries, 1 step"
         selected
       />
       <StepGroup

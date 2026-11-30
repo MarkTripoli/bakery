@@ -953,11 +953,6 @@
   "settings.reauth.passwordError": "⟪We couldn’t verify that password.⟫",
   "settings.reauth.emptyTitle": "⟪Nothing to confirm⟫",
   "settings.reauth.emptyDescription": "⟪No security change is waiting for confirmation. Return to your settings.⟫",
-  "settings.security.changePasswordAria": "⟪Change password⟫",
-  "settings.security.managePasskeysAria": "⟪Manage passkeys⟫",
-  "settings.security.manageTwoFactorAria": "⟪Manage two-factor authentication⟫",
-  "settings.security.setUpTwoFactorAria": "⟪Set up two-factor authentication⟫",
-  "settings.security.manageSessionsAria": "⟪Manage active sessions⟫",
   "passkeys.add.failedTitle": "⟪Passkey wasn’t saved⟫",
   "shell.navigation.organizationSettings": "⟪Organization settings⟫",
   "organizationSettings.title": "⟪Organization settings⟫",
@@ -1116,7 +1111,6 @@
   "auth.consent.expired.description": "⟪Start a new connection request from your client.⟫",
   "auth.consent.returnToAccount": "⟪Return to account⟫",
   "auth.consent.reviewClients": "⟪Review connected clients⟫",
-  "settings.security.manageClientsAria": "⟪Manage connected clients⟫",
   "auth.settings.clients.revoke.failed": "⟪The grant could not be revoked. Try again.⟫",
   "settings.password.successNotice": "⟪Your current session stays signed in. Other sessions were signed out.⟫",
   "auth.settings.clients.revokedNotice": "⟪The client’s access was revoked.⟫",
@@ -8085,5 +8079,6 @@
   "settings.audit.export.truncated": "⟪The downloaded file doesn't include every event in this date range. Each export is limited to 10,000 events and 8 MiB. Try a shorter date range if one is available.⟫",
   "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫",
   "library.skills.editor.failure.licenceRejected": "⟪That licence wasn't accepted. Use 1 to 200 printable characters, such as MIT.⟫",
-  "library.skills.editor.failure.unchanged": "⟪This draft matches a version you already published, so there is nothing to publish. Change a file or setting first.⟫"
+  "library.skills.editor.failure.unchanged": "⟪This draft matches a version you already published, so there is nothing to publish. Change a file or setting first.⟫",
+  "settings.security.setUpTwoFactorAria": "⟪Turn on two-factor authentication⟫"
 }

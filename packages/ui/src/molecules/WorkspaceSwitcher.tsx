@@ -44,6 +44,9 @@ export function WorkspaceSwitcher(
         label={label}
         onOpenChange={setOpen}
         open={open}
+        triggerLabel={typeof workspace === "string"
+          ? `${workspace}, ${label}`
+          : label}
         trigger={
           <span className="bakery-workspace-switcher__trigger">
             {variant === "compact" ? <IconGlyph name="building" /> : null}

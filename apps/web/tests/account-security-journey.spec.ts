@@ -287,10 +287,10 @@ test.describe("account security journey", () => {
     await expect(page.locator("main h1")).toHaveText("Account and security");
     for (
       const name of [
-        "Change password",
-        "Manage passkeys",
-        "Manage active sessions",
-        "Manage connected clients",
+        /^Password\b/,
+        /^Passkeys\b/,
+        /^Active sessions\b/,
+        /^Connected clients\b/,
       ]
     ) {
       await expect(page.getByRole("button", { name })).toBeVisible();
@@ -300,8 +300,7 @@ test.describe("account security journey", () => {
     // The hub row reaches the client list. Connected clients live under
     // Integrations (the issue 233 split); the old /settings/clients address
     // redirects there.
-    await page.getByRole("button", { name: "Manage connected clients" })
-      .click();
+    await page.getByRole("button", { name: /^Connected clients\b/ }).click();
     await expect(page).toHaveURL(
       /\/settings\/organization\/integrations\/clients$/,
     );
