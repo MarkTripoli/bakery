@@ -73,16 +73,24 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
   const returned = useRef<HTMLDivElement>(null);
   const unregisteredBox = useRef<HTMLDivElement>(null);
   const [pressedSlug, setPressedSlug] = useState<string | null>(null);
-  const unregisteredSlug = connectStatus === "unregistered"
-    ? "github"
-    : props.providerConnectStatus === "unregistered"
-    ? pressedSlug
+  const unregistered = connectStatus === "unregistered"
+    ? {
+      message: "settings.connections.connect.unregistered" as MessageKey,
+      link: "settings.connections.connect.unregisteredLink" as MessageKey,
+      hash: undefined,
+    }
+    : props.providerConnectStatus === "unregistered" && pressedSlug !== null
+    ? {
+      message: `integrations.${pressedSlug}.unregistered` as MessageKey,
+      link: `integrations.${pressedSlug}.unregisteredLink` as MessageKey,
+      hash: pressedSlug,
+    }
     : null;
   useEffect(() => {
-    if (unregisteredSlug !== null) {
+    if (unregistered !== null) {
       focusAfterPaint(() => unregisteredBox.current);
     }
-  }, [unregisteredSlug, connectStatus, props.providerConnectStatus]);
+  }, [unregistered?.message, connectStatus, props.providerConnectStatus]);
   const announced = copy !== null || (props.removedName ?? null) !== null;
   useEffect(() => {
     if (announced) focusAfterPaint(() => returned.current);
@@ -118,7 +126,7 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
         title={translate("settings.connections.title")}
         variant="list"
       />
-      {unregisteredSlug === null ? null : (
+      {unregistered === null ? null : (
         <div
           data-testid="unregistered-focus"
           ref={unregisteredBox}
@@ -128,28 +136,16 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
             data-testid="unregistered-notice"
             tone="warning"
           >
-            {unregisteredSlug === "github"
-              ? translate("settings.connections.connect.unregistered")
-              : translate(
-                `integrations.${unregisteredSlug}.unregistered` as MessageKey,
-              )}
+            {translate(unregistered.message)}
             {props.canOpenInstallation === true
               ? (
                 <>
                   {" "}
                   <RouterLink
-                    hash={unregisteredSlug === "github"
-                      ? undefined
-                      : unregisteredSlug}
+                    hash={unregistered.hash}
                     to="/settings/installation/integrations"
                   >
-                    {unregisteredSlug === "github"
-                      ? translate(
-                        "settings.connections.connect.unregisteredLink",
-                      )
-                      : translate(
-                        `integrations.${unregisteredSlug}.unregisteredLink` as MessageKey,
-                      )}
+                    {translate(unregistered.link)}
                   </RouterLink>
                 </>
               )
