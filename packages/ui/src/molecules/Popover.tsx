@@ -31,6 +31,7 @@ export type PopoverProps =
      * reader meets an unnamed control (#67 UX ruling 6934081003 fix 2).
      */
     triggerLabel?: string;
+    triggerNamedByContent?: boolean;
     /** The trigger's tooltip, for when its label is drawn as an icon alone. */
     triggerTitle?: string;
     variant?: "information" | "interactive";
@@ -60,6 +61,7 @@ export function Popover(
     trigger,
     triggerAppearance = "plain",
     triggerLabel,
+    triggerNamedByContent = false,
     triggerTitle,
     variant = "information",
     ...unsafeProps
@@ -286,7 +288,7 @@ export function Popover(
     >
       <button
         aria-expanded={isOpen}
-        aria-label={triggerLabel ??
+        aria-label={triggerNamedByContent ? undefined : triggerLabel ??
           (typeof trigger === "string" ? undefined : label)}
         aria-controls={contentId}
         aria-haspopup="dialog"

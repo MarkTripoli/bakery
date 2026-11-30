@@ -477,6 +477,7 @@ const slackConnection = (extra: Record<string, unknown> = {}) => ({
   provider: "slack",
   label: "Test Workspace",
   externalAccountId: "T0123456",
+  installationSettingsUrl: null,
   grantedScopes: { channels: "read", chat: "write" },
   grantedScopeNames: ["channels:read", "chat:write"],
   removedBy: null,
