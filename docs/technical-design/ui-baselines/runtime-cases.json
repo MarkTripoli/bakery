@@ -2244,6 +2244,13 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.statusPage.contract.desktop-light-fine",
+      "catalogId": "ui.statusPage",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-statuspage--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.spinner.contract.desktop-light-fine",
       "catalogId": "ui.spinner",
       "requiredCaseId": "contract",

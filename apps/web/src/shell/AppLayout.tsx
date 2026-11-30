@@ -59,6 +59,7 @@ import {
   SHELL_FIXTURE_IDENTITY,
 } from "../fixtures/shell-identity.ts";
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
+import { ErrorStatus, NotFoundStatus, OfflineGate } from "./status-pages.tsx";
 
 type ShellNavigate = (
   event: MouseEvent<HTMLAnchorElement>,
@@ -938,15 +939,17 @@ function ShellFrame() {
         data-update-cover=""
         hidden={update.updating}
       >
-        <StartupGate
-          enabled={needsOrganization}
-          failure={restore.failure}
-          onRetry={restore.retry}
-          onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
-          signOutHref={SIGN_OUT_PATH}
-        >
-          <Outlet />
-        </StartupGate>
+        <OfflineGate>
+          <StartupGate
+            enabled={needsOrganization}
+            failure={restore.failure}
+            onRetry={restore.retry}
+            onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
+            signOutHref={SIGN_OUT_PATH}
+          >
+            <Outlet />
+          </StartupGate>
+        </OfflineGate>
       </div>
       <OrganizationSwitchGuard onAsk={() => setNavigationOpen(false)} />
     </UI.AppShell>
@@ -969,24 +972,9 @@ export function RoutePending() {
   );
 }
 
-export function RouteError(_props: ErrorComponentProps) {
-  const { translate } = useI18n();
-  return (
-    <UI.ErrorState
-      description={translate("shell.states.errorDescription")}
-      title={translate("shell.states.errorTitle")}
-      variant="page"
-    />
-  );
+export function RouteError(props: ErrorComponentProps) {
+  return <ErrorStatus {...props} />;
 }
-
 export function RouteNotFound() {
-  const { translate } = useI18n();
-  return (
-    <UI.ErrorState
-      description={translate("shell.states.notFoundDescription")}
-      title={translate("shell.states.notFoundTitle")}
-      variant="page"
-    />
-  );
+  return <NotFoundStatus />;
 }

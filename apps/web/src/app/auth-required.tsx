@@ -9,6 +9,7 @@ import * as UI from "@bakery/ui";
 import { authProblemCode, RouteAuthProblem } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { RouteError } from "../shell/AppLayout.tsx";
+import { ForbiddenStatus } from "../shell/status-pages.tsx";
 import type { SessionController } from "./session.ts";
 import { rememberCurrentReturnTo, rememberDestination } from "./auth-return.ts";
 import {
@@ -45,13 +46,6 @@ export {
   TWO_FACTOR_SETUP_PATH,
 } from "./auth-paths.ts";
 
-/**
- * `beforeLoad` guard for every protected route. Redirects an anonymous or
- * expired session to sign-in (remembering the requested deep link first), a
- * factor-pending session to the second-factor challenge (same deep link
- * kept), and raises `RouteAuthProblem("AUTH_FORBIDDEN")` for a forbidden
- * session so the route's `ProtectedRouteError` renders `ForbiddenState`.
- */
 export function requireSession(
   session: SessionController,
   location: ParsedLocation,
@@ -111,19 +105,6 @@ export function FactorRequiredNotice() {
   );
 }
 
-/** Renders the forbidden-organization copy for an `AUTH_FORBIDDEN` Problem. */
-export function ForbiddenState() {
-  const { translate } = useI18n();
-  return (
-    <UI.ErrorState
-      data-testid="forbidden-state"
-      description={translate("problems.AUTH_FORBIDDEN.description")}
-      title={translate("problems.AUTH_FORBIDDEN.title")}
-      variant="page"
-    />
-  );
-}
-
 /**
  * Route-level boundary: maps an `AUTH_*` Problem thrown during load or render
  * to the same screen `requireSession` would have produced up front — a
@@ -163,7 +144,7 @@ export function ProtectedRouteError({ error, reset }: ErrorComponentProps) {
   }, [code, navigate, pathname, queryScope]);
 
   const notice = code === "AUTH_FORBIDDEN"
-    ? <ForbiddenState />
+    ? <ForbiddenStatus />
     : code === "AUTH_REQUIRED" || code === "AUTH_INVALID" ||
         code === "AUTH_EXPIRED"
     ? <AuthRequiredNotice />

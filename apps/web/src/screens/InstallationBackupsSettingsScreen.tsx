@@ -36,7 +36,11 @@ import { useFormatters } from "./InstallationBackupsScreen.tsx";
 
 export const BACKUPS_PATH = "/installation/backups";
 
-export type SettingsScreenState = "loading" | "error" | "notFound" | "ready";
+export type SettingsScreenState = "notFound" | "ready";
+
+export type SectionLoad = "loading" | "error" | "ready";
+
+export type SectionName = "schedule" | "offsite" | "pointInTime" | "service";
 
 export type SectionStatus = "idle" | "saving" | "saved" | SaveFailure;
 
@@ -97,11 +101,12 @@ export type InstallationBackupsSettingsScreenProps = {
   readonly state: SettingsScreenState;
   readonly offline: boolean;
   readonly nowMs: number;
+  readonly load: Readonly<Record<SectionName, SectionLoad>>;
   readonly schedule: ScheduleSectionProps | null;
   readonly offsite: OffsiteSectionProps | null;
   readonly pointInTime: PointInTimeSectionProps | null;
   readonly service: ServiceSectionProps | null;
-  readonly onRetry: () => void;
+  readonly onRetry: (section: SectionName) => void;
   readonly onNavigate: (path: string) => void;
 };
 
@@ -206,62 +211,121 @@ export function InstallationBackupsSettingsScreen(
             </UI.InlineNotice>
           )
           : null}
-        {state === "loading"
+        {props.load.schedule !== "ready" || props.schedule === null
           ? (
-            <UI.Stack
-              aria-busy="true"
-              aria-label={translate("installation.backups.settings.loading")}
-              gap="standard"
-            >
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
-          )
-          : state === "error" || props.schedule === null ||
-              props.offsite === null || props.pointInTime === null ||
-              props.service === null
-          ? (
-            <UI.InlineNotice
-              action={
-                <UI.Button
-                  disabled={props.offline}
-                  onClick={props.onRetry}
-                  variant="secondary"
-                >
-                  {translate("core.actions.retry")}
-                </UI.Button>
-              }
-              data-result="load-failed"
-              role="alert"
-              tone="error"
-            >
-              {translate("installation.backups.settings.error")}
-            </UI.InlineNotice>
+            <SectionPlaceholder
+              load={props.load.schedule}
+              offline={props.offline}
+              onRetry={() => props.onRetry("schedule")}
+              section="schedule"
+              title={translate(SECTION_NAME.schedule)}
+            />
           )
           : (
-            <>
-              <ScheduleSection
-                {...props.schedule}
-                nowMs={props.nowMs}
-                offline={props.offline}
-              />
-              <OffsiteSection {...props.offsite} offline={props.offline} />
-              <PointInTimeSection
-                {...props.pointInTime}
-                nowMs={props.nowMs}
-                offline={props.offline}
-              />
-              <ServiceSection
-                {...props.service}
-                nowMs={props.nowMs}
-                offline={props.offline}
-              />
-            </>
+            <ScheduleSection
+              {...props.schedule}
+              nowMs={props.nowMs}
+              offline={props.offline}
+            />
+          )}
+        {props.load.offsite !== "ready" || props.offsite === null
+          ? (
+            <SectionPlaceholder
+              load={props.load.offsite}
+              offline={props.offline}
+              onRetry={() => props.onRetry("offsite")}
+              section="offsite"
+              title={translate(SECTION_NAME.offsite)}
+            />
+          )
+          : <OffsiteSection {...props.offsite} offline={props.offline} />}
+        {props.load.pointInTime !== "ready" || props.pointInTime === null
+          ? (
+            <SectionPlaceholder
+              load={props.load.pointInTime}
+              offline={props.offline}
+              onRetry={() => props.onRetry("pointInTime")}
+              section="pitr"
+              title={translate(SECTION_NAME.pitr)}
+            />
+          )
+          : (
+            <PointInTimeSection
+              {...props.pointInTime}
+              nowMs={props.nowMs}
+              offline={props.offline}
+            />
+          )}
+        {props.load.service !== "ready" || props.service === null
+          ? (
+            <SectionPlaceholder
+              load={props.load.service}
+              offline={props.offline}
+              onRetry={() => props.onRetry("service")}
+              section="service"
+              title={translate("installation.backups.service.title")}
+            />
+          )
+          : (
+            <ServiceSection
+              {...props.service}
+              nowMs={props.nowMs}
+              offline={props.offline}
+            />
           )}
       </UI.Stack>
     </UI.SettingsContent>
+  );
+}
+
+function SectionPlaceholder(
+  props: {
+    readonly load: SectionLoad;
+    readonly offline: boolean;
+    readonly onRetry: () => void;
+    readonly section: string;
+    readonly title: string;
+  },
+) {
+  const { translate } = useI18n();
+  return (
+    <UI.SettingsSection
+      data-section={props.section}
+      data-section-load={props.load}
+      title={props.title}
+      variant="stack"
+    >
+      {props.load === "error"
+        ? (
+          <UI.InlineNotice
+            action={
+              <UI.Button
+                disabled={props.offline}
+                onClick={props.onRetry}
+                variant="secondary"
+              >
+                {translate("core.actions.retry")}
+              </UI.Button>
+            }
+            data-result="load-failed"
+            role="alert"
+            tone="error"
+          >
+            {translate("installation.backups.settings.error")}
+          </UI.InlineNotice>
+        )
+        : (
+          <UI.Stack
+            aria-busy="true"
+            aria-label={translate("installation.backups.settings.loading")}
+            gap="standard"
+            role="status"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        )}
+    </UI.SettingsSection>
   );
 }
 

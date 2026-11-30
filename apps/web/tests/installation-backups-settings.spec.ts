@@ -984,7 +984,8 @@ for (
       });
       await fixture(page, { hold });
       await page.goto("/installation/backups/settings");
-      await expect(page.getByLabel("Loading backup settings")).toBeVisible();
+      await expect(page.getByLabel("Loading backup settings").first())
+        .toBeVisible();
       release();
       await expect(schedule(page)).toBeVisible();
     });
@@ -1041,3 +1042,32 @@ for (
     }
   });
 }
+
+test.describe("backup settings: sections load on their own", () => {
+  test("a held schedule and service read leave the other sections showing content", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await fixture(page, { hold });
+    await page.goto("/installation/backups/settings");
+    await expect(schedule(page)).toHaveAttribute(
+      "data-section-load",
+      "loading",
+    );
+    await expect(service(page)).toHaveAttribute("data-section-load", "loading");
+    await expect(pitr(page).getByLabel("Keep a running record")).toBeVisible();
+    await expect(offsite(page).locator("[data-form='offsite']")).toBeVisible();
+    await expect(schedule(page).locator("[data-form='schedule']")).toHaveCount(
+      0,
+    );
+    await still(page, "settings-sections-loading");
+    release();
+    await expect(schedule(page).locator("[data-form='schedule']"))
+      .toBeVisible();
+    await expect(service(page)).not.toHaveAttribute(
+      "data-section-load",
+      "loading",
+    );
+  });
+});
