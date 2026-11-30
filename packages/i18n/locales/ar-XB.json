@@ -8084,5 +8084,6 @@
   "machines.add.gone.startAgain": "⟪Start again⟫",
   "settings.audit.export.truncated": "⟪The downloaded file doesn't include every event in this date range. Each export is limited to 10,000 events and 8 MiB. Try a shorter date range if one is available.⟫",
   "library.skills.editor.failure.unchanged": "⟪Nothing has changed since version {number}, so there is nothing to publish. Change a file or setting first.⟫",
-  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫"
+  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫",
+  "library.skills.editor.failure.licenceRejected": "⟪That licence wasn't accepted. Use 1 to 200 printable characters, such as MIT.⟫"
 }

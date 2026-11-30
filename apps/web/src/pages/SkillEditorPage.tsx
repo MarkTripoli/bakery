@@ -269,6 +269,9 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const saveLicense = (value: string) => {
     const saving = state.changeSettings({ license: value }).then((saved) => {
       if (saved) savedLicense.current = value;
+      else {
+        focusAfterPaint(() => document.getElementById("skill-license"));
+      }
       return saved;
     });
     pendingSave.current = saving;

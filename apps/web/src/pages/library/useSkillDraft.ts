@@ -21,6 +21,7 @@ import {
   isScript,
   isTextContent,
   isTextMedia,
+  licenceFailure,
   mediaTypeFor,
   textToBase64,
   type TypedCheck,
@@ -171,6 +172,7 @@ export function useSkillDraft(
     change: (current: TypedDraft) => Promise<
       { ok: true; data: SkillDraftResponse } | { ok: false; error: unknown }
     >,
+    failureOf: (error: unknown) => DraftFailure = draftFailure,
   ): Promise<TypedDraft | null> => {
     await flush();
     return await enqueue(async () => {
@@ -178,7 +180,7 @@ export function useSkillDraft(
       if (current === undefined) return null;
       const result = await change(current);
       if (!result.ok) {
-        setWriteFailure(draftFailure(result.error));
+        setWriteFailure(failureOf(result.error));
         return null;
       }
       setWriteFailure(null);
@@ -331,14 +333,16 @@ export function useSkillDraft(
   const changeSettings = async (
     input: { license?: string; entryPath?: string },
   ) => {
-    const next = await apply((current) =>
-      api.updateSkillDraft({
-        organizationId,
-        id: skill.id,
-        input,
-        version: current.version,
-        idempotencyKey: crypto.randomUUID(),
-      })
+    const next = await apply(
+      (current) =>
+        api.updateSkillDraft({
+          organizationId,
+          id: skill.id,
+          input,
+          version: current.version,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      input.license === undefined ? draftFailure : licenceFailure,
     );
     return next !== null;
   };

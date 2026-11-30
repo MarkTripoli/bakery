@@ -755,6 +755,7 @@ export async function finalizeSkillVersionPublication(options: {
   }
   const license = requireLicense(validated);
   if (
+    skill.sourceLicense !== preparation.skill.sourceLicense ||
     remote && skill.sourceLicense !== null && skill.sourceLicense !== license
   ) {
     throw new StandardError({ code: "STATE_CONFLICT" });

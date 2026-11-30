@@ -287,11 +287,17 @@ export type DraftFailure =
   | "conflict"
   | "tooLarge"
   | "rejected"
+  | "licenceRejected"
   | "nameTaken"
   | "offline"
   | "storageUnconfigured"
   | "unchanged"
   | "failed";
+
+export function licenceFailure(error: unknown): DraftFailure {
+  const failure = draftFailure(error);
+  return failure === "rejected" ? "licenceRejected" : failure;
+}
 
 export function draftFailure(error: unknown): DraftFailure {
   if (asyncKindForError(error) === "offline") return "offline";

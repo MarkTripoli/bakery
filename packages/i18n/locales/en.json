@@ -5512,6 +5512,7 @@
   "library.skills.editor.failure.conflict": "This draft was changed somewhere else. Load the latest and try again.",
   "library.skills.editor.failure.tooLarge": "This skill would be larger than 10 MB. Remove a file first.",
   "library.skills.editor.failure.rejected": "That change was not accepted. Check it and try again.",
+  "library.skills.editor.failure.licenceRejected": "That licence wasn't accepted. Use 1 to 200 printable characters, such as MIT.",
   "library.skills.editor.failure.nameTaken": "That name is already used here. Choose another.",
   "library.skills.editor.failure.offline": "You are offline. Nothing changed. Try again when you are back online.",
   "library.skills.editor.failure.failed": "That did not work and nothing changed. Try again in a moment.",

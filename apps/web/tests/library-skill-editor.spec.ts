@@ -356,7 +356,10 @@ for (
       await refusedAfterMit(page);
       const field = page.getByRole("textbox", { name: "Licence" });
       await field.press("Tab");
-      await expect(page.getByRole("alert")).toBeVisible();
+      await expect(page.getByRole("alert")).toHaveText(
+        "That licence wasn't accepted. Use 1 to 200 printable characters, such as MIT.",
+      );
+      await expect(field).toBeFocused();
       await field.pressSequentially("A");
       await expect(page.getByRole("alert")).toHaveCount(0);
     });
