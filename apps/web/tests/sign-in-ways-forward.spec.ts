@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { mockBootstrappedInstallation } from "./helpers/mock-session.ts";
+import {
+  mockAuthenticatedSession,
+  mockBootstrappedInstallation,
+} from "./helpers/mock-session.ts";
 import { still } from "./helpers/stills.ts";
 
 // #241. Someone who cannot get in is told the one thing to do next: a visible
@@ -89,7 +92,7 @@ test("a password over the limit names the limit, keeps the password and focuses 
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByText("Use at most 128 characters. Passwords can't be longer."),
+    page.getByText("Use 128 characters or fewer."),
   )
     .toBeVisible();
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
@@ -98,6 +101,10 @@ test("a password over the limit names the limit, keeps the password and focuses 
   );
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await still(page, "sign-in-password-too-long");
+  await page.getByLabel("Password", { exact: true }).fill("p".repeat(20));
+  await expect(page.getByText("Use 128 characters or fewer.")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).not
+    .toHaveAttribute("aria-invalid", "true");
 });
 
 test("a wrong password on re-authentication is a field error under Password, not a banner", async ({ page }) => {
@@ -111,6 +118,30 @@ test("a wrong password on re-authentication is a field error under Password, not
   await expect(page.getByText("We couldn’t complete that request."))
     .toHaveCount(0);
   await still(page, "reauth-password-error");
+});
+
+test("a wrong re-authentication password is cleared and refused under Password", async ({ page }) => {
+  await mockAuthenticatedSession(page);
+  await page.route(
+    "**/api/auth/bakery/reauthenticate",
+    (route) =>
+      route.fulfill({
+        status: 400,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          code: "INVALID_PASSWORD",
+          message: "Invalid password",
+        }),
+      }),
+  );
+  await page.goto("/account/reauthenticate");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("wrong-password-0");
+  await page.getByRole("button", { name: "Confirm identity" }).click();
+  await expect(page.getByText("We couldn’t verify that password."))
+    .toBeVisible();
+  await expect(password).toHaveValue("");
+  await expect(password).toBeFocused();
 });
 
 test("an empty sign-in email says to enter it, focuses Email and sends nothing", async ({ page }) => {

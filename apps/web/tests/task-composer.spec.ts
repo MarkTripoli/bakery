@@ -610,7 +610,7 @@ test("a description over 20000 characters shows a field error with the count and
   await field.start(page).click();
   await expect(
     form(page).getByText(
-      "Use 20000 characters or fewer. This description has 20001.",
+      "Use 20,000 characters or fewer. This has 20,001.",
     ),
   ).toBeVisible();
   await expect(field.description(page)).toBeFocused();
@@ -619,11 +619,22 @@ test("a description over 20000 characters shows a field error with the count and
   expect(seen.runs).toHaveLength(0);
   await still(page, "task-description-too-long");
   await field.description(page).fill(task.description);
-  await expect(form(page).getByText(/Use 20000 characters or fewer/))
+  await expect(form(page).getByText(/Use 20,000 characters or fewer/))
     .toHaveCount(0);
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks).toHaveLength(1);
+});
+
+test("the description counts its characters from 18,000", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.description(page).fill("d".repeat(17_999));
+  await expect(form(page).getByText(/ characters$/)).toHaveCount(0);
+  await field.description(page).fill("d".repeat(18_000));
+  await expect(form(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-description-counter");
 });
 
 test("submit sends one task then one preset run on one scoped intent and opens the task", async ({ page }) => {

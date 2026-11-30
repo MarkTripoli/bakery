@@ -138,6 +138,7 @@ export type TaskComposerFormProps = {
   titleError?: ReactNode;
   titleRefusals?: number;
   descriptionError?: ReactNode;
+  descriptionHint?: ReactNode;
   descriptionRefusals?: number;
   onChange: <Name extends TaskComposerField>(
     field: Name,
@@ -178,6 +179,7 @@ export function TaskComposerForm(
     titleError,
     titleRefusals = 0,
     descriptionError,
+    descriptionHint,
     descriptionRefusals = 0,
     values,
     view = "ready",
@@ -433,6 +435,7 @@ export function TaskComposerForm(
       />
       <Field
         error={descriptionError}
+        hint={descriptionHint}
         htmlFor={`${id}-description`}
         label={labels.description}
         variant="textarea"

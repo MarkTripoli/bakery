@@ -4,7 +4,11 @@ import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
 import { problemReason } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
-import { TASK_DESCRIPTION_LIMIT } from "../app/task-limits.ts";
+import {
+  formatTaskCount,
+  TASK_DESCRIPTION_COUNTER_FROM,
+  TASK_DESCRIPTION_LIMIT,
+} from "../app/task-limits.ts";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -441,9 +445,16 @@ export function NewTaskComposer(
         descriptionError={descriptionCount === null
           ? undefined
           : t("tasks.composer.descriptionTooLong", {
-            count: descriptionCount,
-            limit: TASK_DESCRIPTION_LIMIT,
+            count: formatTaskCount(locale, descriptionCount),
+            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
           })}
+        descriptionHint={values.description.length >=
+            TASK_DESCRIPTION_COUNTER_FROM
+          ? t("tasks.composer.descriptionCount", {
+            count: formatTaskCount(locale, values.description.length),
+            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+          })
+          : undefined}
         descriptionRefusals={descriptionRefusals}
         titleError={titleCount === null
           ? undefined

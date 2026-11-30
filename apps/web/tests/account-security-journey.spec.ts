@@ -350,6 +350,7 @@ test.describe("account security journey", () => {
       "aria-invalid",
       "true",
     );
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Confirm identity" }).click();
     await expect(page).toHaveURL(/\/settings\/security\/passkeys$/);

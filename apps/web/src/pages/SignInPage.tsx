@@ -566,7 +566,11 @@ export function SignInPage(
         setEmail(value);
         setEmailProblem(null);
       }}
-      onPasswordChange={setPassword}
+      onPasswordChange={(value) => {
+        setPassword(value);
+        setPasswordInvalid(false);
+        if (failureCode === "PASSWORD_TOO_LONG") setFailureCode(null);
+      }}
       onRegister={onRegister}
       onRetry={() => void run()}
       onSignInAgain={() => {

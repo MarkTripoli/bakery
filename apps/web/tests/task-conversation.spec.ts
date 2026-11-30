@@ -829,6 +829,21 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
   }]);
 });
 
+test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const field = brief(page).getByLabel("Brief");
+  await field.fill("b".repeat(17_999));
+  await expect(brief(page).getByText(/characters$/)).toHaveCount(0);
+  await field.fill("b".repeat(18_000));
+  await expect(brief(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await field.fill("b".repeat(20_001));
+  await expect(brief(page).getByText("20,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-brief-counter");
+});
+
 test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, world({ canWrite: true }));
