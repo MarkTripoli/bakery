@@ -8127,6 +8127,7 @@
   "projects.repository.earlier.madeFor": "⟦Ṁàðë ƒôŕ {branch}. Ŧĥë ðëƒàûļŧ ƀŕàñçĥ ïš ñôŵ {current}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "projects.repository.names.form.refused": "⟦“{name}” çàñ'ŧ ƀë ûšëð àš à ñàɱë. ŧëšŧ çôþÿ⟧",
   "projects.repository.test.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ñàɱë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
-  "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧"
+  "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧",
+  "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧"
 }
