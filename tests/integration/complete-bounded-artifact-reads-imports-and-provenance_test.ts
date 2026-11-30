@@ -2160,7 +2160,7 @@ Deno.test("human import and worker publication commit real scoped facts", async 
         assertEquals(await importFactCounts(fixture, ids), zeroFacts);
       }
       const key = `issue44-import-${crypto.randomUUID()}`;
-      const requestId = `issue44-request-${crypto.randomUUID()}`;
+      const requestId = crypto.randomUUID();
       const importedRequest = importRequest(
         cookie,
         ids.organizationId,

@@ -1,3 +1,4 @@
+import { suppliedCorrelationId } from "@bakery/contracts/http";
 import { type Context, Hono } from "hono";
 import {
   createTranslator,
@@ -362,8 +363,9 @@ export function createDesktopSignInPages(options: {
     if (!session || !principal) {
       return render(locale, signInPage(locale, request));
     }
-    const requestId = context.req.header("x-request-id") ||
-      crypto.randomUUID();
+    const requestId =
+      suppliedCorrelationId(context.req.header("x-request-id")) ??
+        crypto.randomUUID();
     const result = await decideDesktopSignIn(
       options.database,
       {

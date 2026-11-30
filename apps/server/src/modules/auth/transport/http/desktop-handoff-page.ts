@@ -1,3 +1,4 @@
+import { suppliedCorrelationId } from "@bakery/contracts/http";
 import { Hono } from "hono";
 import type { PgDatabase } from "../../../../platform/database.ts";
 import { redeemDesktopHandoff } from "../../adapters/desktop-handoff-postgres.ts";
@@ -64,7 +65,8 @@ export function createDesktopHandoffPage(options: {
         headers: baseHeaders(SIGN_IN_PATH),
       });
     }
-    const requestId = headers.get("x-request-id") || crypto.randomUUID();
+    const requestId = suppliedCorrelationId(headers.get("x-request-id")) ??
+      crypto.randomUUID();
     const outcome = await redeemDesktopHandoff(
       options.database,
       context.req.query("code"),

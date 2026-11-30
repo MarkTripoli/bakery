@@ -171,13 +171,13 @@ Deno.test("request and trace IDs are reused by action and problem response", asy
   const response = await createApiRouter({ registry }).fetch(
     new Request("http://test/v1/fail", {
       headers: {
-        "x-request-id": "req-fixed",
+        "x-request-id": "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d",
         traceparent: "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01",
       },
     }),
   );
   const body = await response.json();
-  assertEquals(body.requestId, "req-fixed");
+  assertEquals(body.requestId, "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d");
   assertEquals(body.traceId, "0123456789abcdef0123456789abcdef");
 });
 
@@ -509,8 +509,9 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
   );
 
   const app = createApiRouter({ registry });
-  for (const [name, request] of httpCases) {
-    request.headers.set("x-request-id", `request-${name}`);
+  for (const [, request] of httpCases) {
+    const requestId = crypto.randomUUID();
+    request.headers.set("x-request-id", requestId);
     request.headers.set("traceparent", traceparent);
     const response = await app.fetch(request);
     const body = await response.json();
@@ -524,7 +525,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
       body.detail,
       englishCatalog["problems.AUTH_FORBIDDEN.description"],
     );
-    assertEquals(body.requestId, `request-${name}`);
+    assertEquals(body.requestId, requestId);
     assertEquals(body.traceId, "0123456789abcdef0123456789abcdef");
     assertEquals(JSON.stringify(body).includes("TASK_HANDLER_INVOKED"), false);
   }

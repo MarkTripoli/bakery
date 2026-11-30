@@ -178,3 +178,29 @@ Deno.test("a session holding the scope is still refused when the person lacks th
 });
 
 const ADMIN_ID = "00000000-0000-4000-8000-0000000000ad";
+
+Deno.test("the dispatched context keeps only an id-shaped request and trace id", () => {
+  const request = new Request("http://test/v1/tasks", {
+    headers: {
+      "x-request-id": "ProbeSessionReq1130",
+      traceparent: "ProbeSessionTrace1130",
+    },
+  });
+  const context = dispatchedContext(request, "attempt", claim());
+  assert(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
+      context.requestId,
+    ),
+  );
+  assert(/^[0-9a-f]{32}$/.test(context.traceId));
+  const traced = dispatchedContext(
+    new Request("http://test/v1/tasks", {
+      headers: {
+        traceparent: "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01",
+      },
+    }),
+    "attempt",
+    claim(),
+  );
+  assertEquals(traced.traceId, "0123456789abcdef0123456789abcdef");
+});

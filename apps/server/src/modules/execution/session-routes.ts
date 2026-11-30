@@ -24,7 +24,11 @@
 import { Hono } from "hono";
 import { type ActionContext } from "@bakery/contracts/action-registry";
 import type { AuthVariables } from "../auth/middleware.ts";
-import { StandardError } from "@bakery/contracts/http";
+import {
+  getTraceId,
+  StandardError,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
 import {
   callSessionTool,
   listSessionToolsForCredential,
@@ -159,8 +163,9 @@ export function dispatchedContext(
     // Route parameters come from the agent's arguments, per the operation's own
     // path (see splitCallArguments); the attempt id is not one of them.
     params: {},
-    requestId: request.headers.get("x-request-id") ?? crypto.randomUUID(),
-    traceId: request.headers.get("traceparent") ?? crypto.randomUUID(),
+    requestId: suppliedCorrelationId(request.headers.get("x-request-id")) ??
+      crypto.randomUUID(),
+    traceId: getTraceId(request),
     signal: request.signal,
     // The action's own authority guard runs as the person the run is for, so a
     // session can never reach further than that person could. The credential's
