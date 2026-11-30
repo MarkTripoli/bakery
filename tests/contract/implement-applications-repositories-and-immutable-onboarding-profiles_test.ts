@@ -429,6 +429,7 @@ Deno.test("observation projection cannot relabel its immutable profile or source
     mappingDigest: "b".repeat(64),
     baseSha: "c".repeat(40),
     manifestDigest: "d".repeat(64),
+    skipped: { count: 0, entries: [] },
     envelopeDigest: "e".repeat(64),
     envelopeBytes: 1024,
     decodedBytes: 128,

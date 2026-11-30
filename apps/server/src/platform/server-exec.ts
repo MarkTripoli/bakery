@@ -20,6 +20,21 @@ export const SERVER_DISPATCH_LAUNCHER =
 export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
   new URL("infra/server-exec/draft-systemd.sh", repositoryRoot).pathname;
 
+export async function makeRepositoryCheckDirectory(): Promise<string> {
+  const directory = await Deno.makeTempDir({
+    prefix: "bakery-repository-check-",
+  });
+  const made = await Deno.lstat(directory);
+  if (
+    !made.isDirectory || made.uid !== Deno.uid() ||
+    ((made.mode ?? 0o777) & 0o777) !== 0o700
+  ) {
+    await Deno.remove(directory, { recursive: true });
+    throw new Error("REPOSITORY_CHECK_DIRECTORY_UNSAFE");
+  }
+  return directory;
+}
+
 export class UnsupportedGitInvocationError extends Error {
   constructor() {
     super("GIT_INVOCATION_UNSUPPORTED");
@@ -39,6 +54,7 @@ const FETCH_CONFIG = [
   "protocol.version=2",
 ];
 const FETCH_FLAGS = ["fetch", "--no-tags", "--depth=1", "--filter=blob:none"];
+const FETCH_SNAPSHOT_FLAGS = ["fetch", "--no-tags", "--depth=1", "--"];
 const FETCH_BLOBS_FLAGS = [
   "-c",
   "fetch.negotiationAlgorithm=noop",
@@ -130,6 +146,14 @@ export function gitLauncherArgs(
   ) {
     const [url, revision] = args.slice(-2) as [string, string];
     return ["fetch", gitDirectory, url, pin, revision];
+  }
+  if (
+    pin !== undefined &&
+    same(args, REMOTE_PREFIX, FETCH_SNAPSHOT_FLAGS) &&
+    args.length === REMOTE_PREFIX + FETCH_SNAPSHOT_FLAGS.length + 2
+  ) {
+    const [url, revision] = args.slice(-2) as [string, string];
+    return ["fetch-snapshot", gitDirectory, url, pin, revision];
   }
   if (pin !== undefined && same(args, REMOTE_PREFIX, FETCH_BLOBS_FLAGS)) {
     const [url, ...objects] = args.slice(

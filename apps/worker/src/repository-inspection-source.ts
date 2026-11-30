@@ -133,6 +133,7 @@ export async function loadRepositoryInspectionSource(options: {
           mappingDigest: input.source.mappingDigest,
           baseSha: input.source.baseSha,
           manifestDigest: input.source.manifestDigest,
+          skipped: input.source.skipped,
         }) ||
       envelope.entries.length !== input.source.entryCount
     ) throw new Error("INSPECTION_SOURCE_IDENTITY_INVALID");

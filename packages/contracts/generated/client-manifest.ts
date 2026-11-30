@@ -63526,6 +63526,55 @@ export const clientManifest = {
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "Lowercase SHA-256 canonical digest."
                 },
+                "skipped": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000,
+                      "description": "How many tree entries the check did not read."
+                    },
+                    "entries": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512,
+                            "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "symlink",
+                              "submodule",
+                              "too_large",
+                              "over_limit"
+                            ],
+                            "description": "Why the check did not read this entry."
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One named entry the check did not read."
+                      },
+                      "description": "The first skipped entries the check needed or could name, in tree order."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "entries"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the check left unread: links, submodules and files past a limit."
+                },
                 "envelopeDigest": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
@@ -63555,6 +63604,7 @@ export const clientManifest = {
                 "mappingDigest",
                 "baseSha",
                 "manifestDigest",
+                "skipped",
                 "envelopeDigest",
                 "envelopeBytes",
                 "decodedBytes",
@@ -63625,6 +63675,55 @@ export const clientManifest = {
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "Lowercase SHA-256 canonical digest."
                     },
+                    "skipped": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000,
+                          "description": "How many tree entries the check did not read."
+                        },
+                        "entries": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512,
+                                "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "symlink",
+                                  "submodule",
+                                  "too_large",
+                                  "over_limit"
+                                ],
+                                "description": "Why the check did not read this entry."
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One named entry the check did not read."
+                          },
+                          "description": "The first skipped entries the check needed or could name, in tree order."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "entries"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the check left unread: links, submodules and files past a limit."
+                    },
                     "envelopeDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
@@ -63654,6 +63753,7 @@ export const clientManifest = {
                     "mappingDigest",
                     "baseSha",
                     "manifestDigest",
+                    "skipped",
                     "envelopeDigest",
                     "envelopeBytes",
                     "decodedBytes",
@@ -63921,6 +64021,46 @@ export const clientManifest = {
                 "description": "One coherent result for exactly one server-owned check."
               },
               "description": "Exactly one result per policy check; verified independently on publication."
+            },
+            "checkFiles": {
+              "description": "Absent on observations made before unsupported checks named their files.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9._-]+$",
+                    "description": "Unique server-owned check identity."
+                  },
+                  "paths": {
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                    },
+                    "description": "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names."
+                  },
+                  "count": {
+                    "description": "Absent on observations made before the total was recorded.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "paths"
+                ],
+                "additionalProperties": false,
+                "description": "The package files one unsupported check names, from its policy."
+              }
             },
             "readiness": {
               "type": "string",
@@ -82203,7 +82343,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -85552,7 +85692,7 @@ export const clientManifest = {
           "maxLength": 65536
         },
         "existingResourceId": {
-          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -85914,7 +86054,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -86380,7 +86520,7 @@ export const clientManifest = {
                         "maxLength": 65536
                       },
                       "existingResourceId": {
-                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
