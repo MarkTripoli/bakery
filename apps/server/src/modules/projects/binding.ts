@@ -283,9 +283,11 @@ export async function resolveRepositoryBinding(
     if (selector.kind === "role" && selector.alias !== null) {
       values.push(selector.alias);
       predicate += " and b.alias = $4";
-    } else if (selector.kind === "role") {
-      predicate += " and b.alias is null";
     }
+    const bareName = selector.kind === "role" && selector.alias === null;
+    const preference = bareName
+      ? "(b.alias is not null), b.id asc"
+      : "b.id asc";
     source += `
       join lateral (
         select b.id, b.role, b.alias, b.provenance
@@ -295,7 +297,7 @@ export async function resolveRepositoryBinding(
            and b.repository_id = r.id
            and b.archived_at is null
            and ${predicate}
-         order by b.id asc
+         order by ${preference}
          limit 1
       ) b on true`;
     predicate =

@@ -105,6 +105,33 @@ Deno.test("role resolution reports unavailable for zero candidates", async () =>
   });
 });
 
+Deno.test("a bare name matches a binding that also has other names, and prefers one without", async () => {
+  const { transaction, calls } = fakeTransaction([{ rows: [] }]);
+  await resolveRepositoryBinding(
+    transaction,
+    ORGANIZATION_ID,
+    APPLICATION_ID,
+    { role: "source" },
+  );
+  const sql = calls[0]?.sql ?? "";
+  assertEquals(sql.includes("b.alias is null"), false);
+  assertEquals(sql.includes("order by (b.alias is not null), b.id asc"), true);
+  assertEquals(calls[0]?.values, [ORGANIZATION_ID, APPLICATION_ID, "source"]);
+});
+
+Deno.test("a name with an exact other name still matches that other name only", async () => {
+  const { transaction, calls } = fakeTransaction([{ rows: [] }]);
+  await resolveRepositoryBinding(
+    transaction,
+    ORGANIZATION_ID,
+    APPLICATION_ID,
+    { role: "source", alias: "primary" },
+  );
+  const sql = calls[0]?.sql ?? "";
+  assertEquals(sql.includes("b.alias = $4"), true);
+  assertEquals(sql.includes("order by b.id asc"), true);
+});
+
 Deno.test("malformed v2 without a canonical policy and authorized publication cannot execute", async () => {
   const { transaction } = fakeTransaction([{ rows: [observedBindingRow()] }]);
   const resolution = await resolveRepositoryBinding(
