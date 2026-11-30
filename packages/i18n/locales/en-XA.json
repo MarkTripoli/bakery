@@ -8143,5 +8143,9 @@
   "settings.sso.field.metadata.isLink": "⟦Ŧĥïš ïš à ļïñķ. Ôþëñ ïŧ, çôþÿ ŧĥë ẊṀĻ ïŧ šĥôŵš àñð þàšŧë ŧĥàŧ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "settings.sso.field.issuer.notAddress": "⟦Ëñŧëŕ ŧĥë àððŕëšš ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ ĝïṽëš ÿôû, šŧàŕŧïñĝ ŵïŧĥ ĥŧŧþ:// ôŕ ĥŧŧþš://. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "settings.sso.field.issuer.unresolved": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ƒïñð šïĝñ-ïñ šëŧŧïñĝš àŧ ŧĥïš àððŕëšš. Çĥëçķ ŧĥë ïššûëŕ ÛŔĻ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ šĥôŵš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧"
+  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧",
+  "auth.signIn.passwordRequired": "⟦Ëñŧëŕ ÿôûŕ þàššŵôŕð. ŧëšŧ⟧",
+  "tasks.composer.descriptionCount": "⟦{count} ôƒ {limit} çĥàŕàçŧëŕš ŧëšŧ çôþ⟧",
+  "auth.signIn.passwordTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. ŧëšŧ çôþÿ⟧",
+  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

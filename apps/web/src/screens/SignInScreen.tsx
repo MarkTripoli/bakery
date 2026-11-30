@@ -41,6 +41,8 @@ export type SignInScreenProps = {
   readonly emailInvalid?: boolean;
   readonly emailError?: MessageKey;
   readonly passwordInvalid?: boolean;
+  readonly passwordError?: MessageKey;
+  readonly passwordErrorParams?: Readonly<Record<string, string>>;
   /** The message under the fields when a sign-in attempt failed. */
   readonly failure?: MessageKey | null;
   /** Values for the failure message, such as the wait before another try. */
@@ -112,6 +114,8 @@ export function SignInScreen(
     onSubmit,
     onUseDifferentAccount,
     password,
+    passwordError = "auth.signIn.passwordRequired",
+    passwordErrorParams,
     passwordInvalid = false,
     pending = false,
     registerHref,
@@ -239,7 +243,7 @@ export function SignInScreen(
           </UI.Field>
           <UI.Field
             error={passwordInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
+              ? translate(passwordError, passwordErrorParams)
               : undefined}
             htmlFor={SIGN_IN_PASSWORD_FIELD_ID}
             label={translate("auth.signIn.password")}
