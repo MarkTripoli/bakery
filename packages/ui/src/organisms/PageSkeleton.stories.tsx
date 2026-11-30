@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { PageSkeleton, Stack } from "@bakery/ui";
+import { PageHeader, PageSkeleton, Stack } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Organisms/PageSkeleton",
@@ -13,6 +13,14 @@ export const Contract: StoryObj = {
       <PageSkeleton
         data-testid="skeleton-table"
         label="Loading"
+        heading={
+          <PageHeader
+            flush
+            subtitle="The computers that run your agents."
+            title="Machines"
+            variant="list"
+          />
+        }
         variant="table"
       />
       <PageSkeleton

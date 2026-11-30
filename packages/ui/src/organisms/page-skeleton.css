@@ -4,6 +4,9 @@
   gap: var(--space-3);
   min-inline-size: var(--space-0);
 }
+.ui-page-skeleton__title {
+  margin-block-end: var(--space-3);
+}
 .ui-page-skeleton__filters {
   display: flex;
   flex-wrap: wrap;

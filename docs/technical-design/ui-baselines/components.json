@@ -1,5 +1,5 @@
 {
-  "revision": "462813080385caa4fa19cab9f8d0f1ca6f11afca7c1c2a895963ba637adac961",
+  "revision": "8f8979ff5d5c0a93a6c067e11b36dfafabf117b7e52d78c2b534b17947a54f57",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -6988,7 +6988,7 @@
     {
       "id": "ui.pageSkeleton",
       "name": "PageSkeleton",
-      "description": "Draws the shape of a page while its data loads, in four layouts, so nothing moves when the content arrives.",
+      "description": "Draws the shape of a page while its data loads, in four layouts, under the page's own title when it is known, so nothing moves when the content arrives.",
       "level": "organism",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Organisms/PageSkeleton",

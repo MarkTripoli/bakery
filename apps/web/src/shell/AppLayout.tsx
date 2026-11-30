@@ -17,7 +17,7 @@ import {
 } from "../api/query.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { OrganizationSwitchGuard } from "./OrganizationSwitchGuard.tsx";
-import { pageSkeletonVariantFor } from "./page-skeleton-variant.ts";
+import { RouteSkeleton } from "./RouteSkeleton.tsx";
 import { StartupGate } from "./StartupGate.tsx";
 import {
   SETTINGS_HOME,
@@ -723,7 +723,10 @@ function ShellFrame() {
     onNavigate(event, item);
   };
   const productName = translate("shell.navigation.productName");
-  const title = pageTitle ?? productName;
+  const title = pageTitle ??
+    (pathname.startsWith("/tasks/")
+      ? translate("shell.navigation.work")
+      : productName);
   const destinations = primaryDestinations.filter((item) =>
     item.id === "work" || item.id === "applications" ||
     item.id === "projects" || item.id === "sessions"
@@ -957,16 +960,10 @@ function ShellFrame() {
 }
 
 export function RoutePending() {
-  const { translate } = useI18n();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  return (
-    <UI.PageSkeleton
-      label={translate("shell.states.loadingTitle")}
-      variant={pageSkeletonVariantFor(pathname)}
-    />
-  );
+  return <RouteSkeleton pathname={pathname} />;
 }
 
 export function AppLoadingScreen() {

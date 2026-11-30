@@ -73,6 +73,72 @@ test.describe("loading states", () => {
     });
   }
 
+  test("a skeleton keeps the page's own title, and the title does not move when the page arrives", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await page.route("**/v1/me/profile", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          principalId: "00000000-0000-4000-8000-000000000001",
+          name: "Alex Morgan",
+          firstName: "Alex",
+          lastName: "Morgan",
+          title: null,
+          image: null,
+          email: "alex.morgan@example.com",
+          emailVerified: true,
+          version: 3,
+          updatedAt: "2026-01-02T00:00:00.000Z",
+        }),
+      }));
+    await slowOrganizations(page, 1500);
+    await page.goto("/settings/profile");
+    await expect(skeleton(page)).toBeVisible();
+    const title = page.getByRole("heading", { name: "Profile", level: 1 });
+    await expect(title).toBeVisible();
+    const before = (await title.boundingBox())!.y;
+    await expect(page.getByLabel("Display name")).toBeVisible();
+    await expect(skeleton(page)).toHaveCount(0);
+    const after = (await title.boundingBox())!.y;
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+
+  test("a list skeleton shows the list's title and line, and a record page holds a place for its name", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await slowOrganizations(page, 1500);
+    await page.goto("/machines");
+    await expect(skeleton(page)).toBeVisible();
+    await expect(
+      skeleton(page).getByRole("heading", {
+        name: "Machines",
+        level: 1,
+      }),
+    ).toBeVisible();
+    await expect(skeleton(page)).toContainText(
+      "The computers that run your agents.",
+    );
+    const record = await page.context().newPage();
+    await mockAuthenticatedSession(record);
+    await slowOrganizations(record, 1500);
+    await record.goto("/machines/m-1");
+    await expect(skeleton(record)).toBeVisible();
+    await expect(skeleton(record).locator(".ui-page-skeleton__title"))
+      .toBeVisible();
+    await expect(skeleton(record).getByRole("heading")).toHaveCount(0);
+  });
+
+  test("on a phone the top bar names the area while a task page waits", async ({ page }) => {
+    const size = page.viewportSize();
+    test.skip(size === null || size.width > 743, "phone only");
+    await mockAuthenticatedSession(page);
+    await slowOrganizations(page, 1500);
+    await page.goto("/tasks/t-1");
+    await expect(skeleton(page)).toBeVisible();
+    await expect(page.getByRole("banner")).toContainText("Work");
+    await expect(page.getByRole("banner")).not.toContainText("Bakery");
+  });
+
   test("a fast page shows no skeleton at all", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await slowOrganizations(page, 0);

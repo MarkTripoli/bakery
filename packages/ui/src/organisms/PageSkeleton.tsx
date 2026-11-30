@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import { Skeleton } from "../atoms/Skeleton.tsx";
 import "./page-skeleton.css";
@@ -10,6 +10,7 @@ export type PageSkeletonProps =
   & {
     variant: PageSkeletonVariant;
     label: string;
+    heading?: ReactNode;
   };
 
 const TABLE_ROWS = 8;
@@ -81,7 +82,9 @@ const BODIES: Record<PageSkeletonVariant, () => React.JSX.Element> = {
 };
 
 /** The shape of a page while its data loads, so nothing shifts when it arrives. */
-export function PageSkeleton({ variant, label, ...props }: PageSkeletonProps) {
+export function PageSkeleton(
+  { variant, label, heading, ...props }: PageSkeletonProps,
+) {
   const Body = BODIES[variant];
   return (
     <div
@@ -94,6 +97,13 @@ export function PageSkeleton({ variant, label, ...props }: PageSkeletonProps) {
       data-state="loading"
       data-variant={variant}
     >
+      {heading === undefined
+        ? (
+          <div className="ui-page-skeleton__title">
+            <Skeleton shape="control" />
+          </div>
+        )
+        : heading}
       <Body />
     </div>
   );
