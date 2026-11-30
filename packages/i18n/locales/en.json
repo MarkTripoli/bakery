@@ -7125,6 +7125,7 @@
   "files.search.none.both.folder": "Try fewer letters, another filter, or All files.",
   "files.search.none.both.all": "Try fewer letters or another filter.",
   "files.search.error": "The search did not run.",
+  "files.search.tooLong": "Use 200 characters or fewer. This search has {count}.",
   "files.search.library": "Library",
   "tasks.delivery.afterApproval.merge.refused": "GitHub refused the merge.",
   "tasks.delivery.afterApproval.merge.moved": "Bakery did not merge. The pull request no longer matches what was checked.",

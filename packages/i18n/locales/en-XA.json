@@ -8108,5 +8108,6 @@
   "settings.connections.repositories.emptyAdd": "⟦ĜïŧĤûƀ ļïšŧš ñô ŕëþôšïŧôŕïëš ÿôû àðɱïñïšŧëŕ ïñ ŧĥïš ïñšŧàļļàŧïôñ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.connections.outcome.repositoriesAdded": "⟦{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "tasks.composer.titleTooLong": "⟦Ûšë 500 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ŧïŧļë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "tasks.composer.titleTooLong": "⟦Ûšë 500 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ŧïŧļë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "files.search.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš šëàŕçĥ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

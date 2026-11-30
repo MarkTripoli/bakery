@@ -44,7 +44,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
+  const ownPage = viewport !== "desktop";
   const { translate, locale, timeZone } = useI18n();
   const ready = scope.organizationId !== null;
   const atTop = path === "";
@@ -253,11 +255,11 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     (atTop || (entries.isSuccess && !entries.hasNextPage));
   const fileFinding = wanted && !fileMissing && !searching && !loading &&
     !entries.isError;
-  const filePage = selected !== null && phone && !searching;
+  const filePage = selected !== null && ownPage && !searching;
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
-      phone={phone}
+      phone={ownPage}
       backLabel={translate("files.back", {
         name: (chain.data?.at(-1) ? nameOf(chain.data.at(-1)!) : "") ||
           translate("files.breadcrumb.root"),
@@ -283,7 +285,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {detailsPanel !== null && !phone
+      {detailsPanel !== null && !ownPage
         ? (
           <ShellSlot name="inspector">
             <UI.InspectorPanel
@@ -413,7 +415,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
           )
           : loading
           ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
-          : detailsPanel !== null && phone
+          : detailsPanel !== null && ownPage
           ? detailsPanel
           : search.view === "open" && selected !== null
           ? (
