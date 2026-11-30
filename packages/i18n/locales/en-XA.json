@@ -8124,5 +8124,6 @@
   "library.skills.editor.problems.where.line": "⟦{file} · ļïñë {line} ŧëšŧ⟧",
   "library.skills.editor.problems.where.column": "⟦{file} · ļïñë {line}, çôļûɱñ {column} ŧëšŧ çôþÿŧ⟧",
   "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧",
-  "files.search.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš šëàŕçĥ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "files.search.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš šëàŕçĥ ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
 }

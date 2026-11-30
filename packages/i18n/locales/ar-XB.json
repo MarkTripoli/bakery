@@ -8124,5 +8124,6 @@
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
   "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫",
   "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
-  "files.search.tooLong": "⟪Use 200 characters or fewer. This search has {count}.⟫"
+  "files.search.tooLong": "⟪Use 200 characters or fewer. This search has {count}.⟫",
+  "delivery.repository.notFound": "⟪That repository wasn't found, so this shows all repositories.⟫"
 }

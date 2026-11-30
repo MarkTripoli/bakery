@@ -65,6 +65,7 @@ export type DeliveryScreenProps = {
   readonly hiddenCount: number;
   readonly repositories: readonly DeliveryRepository[];
   readonly repositoryId: string | null;
+  readonly repositoryNotFound: boolean;
   readonly period: DeliveryPeriod;
   readonly periodProblem: DeliveryPeriodProblem | null;
   readonly custom: { readonly from: string; readonly to: string };
@@ -214,6 +215,13 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
         ? (
           <UI.InlineNotice id={PERIOD_NOTICE_ID} tone="warning">
             {translate(PERIOD_PROBLEMS[props.periodProblem].message)}
+          </UI.InlineNotice>
+        )
+        : null}
+      {props.repositoryNotFound
+        ? (
+          <UI.InlineNotice tone="information">
+            {translate("delivery.repository.notFound" as never)}
           </UI.InlineNotice>
         )
         : null}
