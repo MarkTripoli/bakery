@@ -539,3 +539,47 @@ Deno.test("the model and reviewer readiness checks read the placement folders, n
     );
   });
 });
+
+Deno.test("a job claimed before the first sync reads the placements first, never the default home", async () => {
+  await withStateDir(async (stateDir) => {
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code")],
+      run: recorder().run,
+      placements: () =>
+        Promise.resolve({ placements: [placement(CLAUDE_A, "claude_code")] }),
+      attemptPlacement: () => Promise.resolve(CLAUDE_A),
+    });
+    assertEquals(folders.readinessHomes("claude_code"), []);
+    assertEquals(folders.signInTargets("claude_code"), []);
+    assertEquals(
+      await folders.accountHomeFor(
+        "claude_code",
+        { attemptId: "attempt-1" } as unknown as JobAssignment,
+      ),
+      join(stateDir, "accounts", "claude_code", CLAUDE_A),
+    );
+  });
+});
+
+Deno.test("a job refuses to run when the placements cannot be read before the first sync", async () => {
+  await withStateDir(async (stateDir) => {
+    const folders = new AccountFolders({
+      stateDir,
+      agents: [target("claude_code")],
+      run: recorder().run,
+      placements: () => Promise.reject(new Error("offline")),
+      attemptPlacement: () => Promise.resolve(CLAUDE_A),
+    });
+    await assertRejects(
+      () =>
+        folders.accountHomeFor(
+          "claude_code",
+          { attemptId: "attempt-1" } as unknown as JobAssignment,
+        ),
+      Error,
+      "ACCOUNT_FOLDER_PLACEMENTS_UNAVAILABLE",
+    );
+    assertEquals(folders.readinessHomes("claude_code"), []);
+  });
+});

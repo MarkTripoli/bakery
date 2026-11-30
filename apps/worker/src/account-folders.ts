@@ -175,6 +175,7 @@ export class AccountFolders {
     agentKey: CodingAgentKey,
     assignment: JobAssignment,
   ): Promise<string | null> {
+    await this.#syncBeforeFirstUse();
     const placements =
       this.#synced?.filter((placement) => placement.agentKey === agentKey) ??
         [];
@@ -192,6 +193,7 @@ export class AccountFolders {
   }
 
   readinessHomes(agentKey: CodingAgentKey): string[] | null {
+    if (this.#awaitingFirstSync()) return [];
     const placements =
       this.#synced?.filter((placement) => placement.agentKey === agentKey) ??
         [];
@@ -202,6 +204,7 @@ export class AccountFolders {
   }
 
   signInTargets(agentKey: CodingAgentKey): AgentProbeTarget[] | null {
+    if (this.#awaitingFirstSync()) return [];
     const placements =
       this.#synced?.filter((placement) => placement.agentKey === agentKey) ??
         [];
@@ -211,6 +214,19 @@ export class AccountFolders {
     return placements.filter((placement) => !placement.signedOut).map((
       placement,
     ) => this.#targetIn(agent, this.folderOf(agentKey, placement.id)));
+  }
+
+  #awaitingFirstSync(): boolean {
+    return this.#placements !== null && this.#synced === null;
+  }
+
+  async #syncBeforeFirstUse(): Promise<void> {
+    if (!this.#awaitingFirstSync()) return;
+    try {
+      await this.sync(new AbortController().signal);
+    } catch {
+      throw new Error("ACCOUNT_FOLDER_PLACEMENTS_UNAVAILABLE");
+    }
   }
 
   #targetIn(agent: CodingAgentTarget, folder: string): AgentProbeTarget {
