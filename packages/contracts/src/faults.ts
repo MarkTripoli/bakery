@@ -67,6 +67,8 @@ export const FAULTS = {
   // run and every door stays closed until an administrator completes the
   // ordered steps. Asking again does not help, so it is not retryable.
   INSTALLATION_RESTORING: [503, false, "installation-restoring"],
+  UPDATE_STATE_MOVED: [503, false, "update-state-moved"],
+  UPDATE_EFFECT_UNCERTAIN: [503, false, "update-effect-uncertain"],
   // The ordered re-enable of a restored installation (#64 slice E3). Each is a
   // refusal an administrator can act on, named so a script can tell them apart.
   RESTORE_NOT_HELD: [409, false, "restore-not-held"],
