@@ -297,6 +297,9 @@ for (
         await expect(page.getByRole("alert")).toBeVisible();
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
         expect(actionSent(calls)).toBe(false);
+        if (action === "Publish") {
+          await still(page, "skill-editor-licence-refused");
+        }
         expect(state.license).toBe("MIT");
       });
 
