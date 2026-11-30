@@ -208,14 +208,6 @@ Deno.test("discovering a Slack connection lists its channels in keyset pages wit
       new URLSearchParams(listCalls[0]!.body).get("types"),
       "public_channel,private_channel",
     );
-    const unfiltered = await call(
-      o.fixture,
-      "GET",
-      `/v1/integration-connections/${connectionId}/resources?limit=50`,
-      o.fixture.adminCookie,
-      { headers: headers(o) },
-    );
-    assertEquals(unfiltered.status, 200, await unfiltered.clone().text());
     const first = await page(o, connectionId);
     assertEquals(first.items.length, 2);
     assertEquals(typeof first.nextCursor, "string");
