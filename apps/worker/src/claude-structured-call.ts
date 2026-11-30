@@ -28,6 +28,7 @@ const CREDENTIAL_FAILURE_PATTERN =
 export type ClaudeStructuredCallOptions = Pick<
   ClaudeHarnessOptions,
   | "authSourceDir"
+  | "accountHomeFor"
   | "claudeExecutable"
   | "model"
   | "stateDir"
@@ -154,10 +155,12 @@ export async function runClaudeStructuredCall(
         CLAUDE_MODEL_KEY_VARIABLES,
       );
       if (metered === null) {
-        if (!options.authSourceDir) {
+        const source = (await options.accountHomeFor?.(assignment)) ??
+          options.authSourceDir;
+        if (!source) {
           throw new Error("CLAUDE_HARNESS_AUTH_UNAVAILABLE");
         }
-        await prepareClaudeAuth(options.authSourceDir, config.path);
+        await prepareClaudeAuth(source, config.path);
       }
     } catch {
       return { kind: "credential_unavailable" };

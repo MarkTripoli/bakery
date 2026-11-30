@@ -58,11 +58,14 @@ import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
+  type AccountHomeFor,
+  accountSourceDir,
   type HarnessCredentials,
   harnessCredentials,
   meteredModelKey,
   type ModelKeyVariables,
   type ReadModelKey,
+  redactionSourceDir,
 } from "./model-key.ts";
 
 /**
@@ -149,6 +152,7 @@ export type CodexHarnessOptions = {
    * child. Required: a run without credentials fails closed before spawn.
    */
   readonly authSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
   /**
    * Fixed harness repository. With `stateDir`, a durable restore marker lets a
    * restarted worker recover an interrupted run and report a dirty clone.
@@ -761,13 +765,19 @@ function codexCredentials(
   destination: string,
   assignment: JobAssignment,
 ): Promise<HarnessCredentials> {
+  const source = accountSourceDir(
+    options.accountHomeFor,
+    assignment,
+    options.authSourceDir,
+    "CODEX_HARNESS_AUTH_UNAVAILABLE",
+  );
   return harnessCredentials({
     assignment,
     readModelKey: options.readModelKey,
     variables: CODEX_MODEL_KEY_VARIABLES,
-    prepareNative: () => prepareCodexAuth(options.authSourceDir, destination),
-    nativeSecrets: () =>
-      harnessCredentialSecrets(join(options.authSourceDir, CODEX_AUTH_FILE)),
+    prepareNative: async () => prepareCodexAuth(await source(), destination),
+    nativeSecrets: async () =>
+      harnessCredentialSecrets(join(await source(), CODEX_AUTH_FILE)),
     unavailable: () =>
       harnessCredentialUnavailable(
         "CODEX",
@@ -832,9 +842,12 @@ export function createCodexHarnessExecutor(
         CODEX_MODEL_KEY_VARIABLES,
       );
       if (metered !== null) return metered.secrets;
-      return await harnessCredentialSecrets(
-        join(options.authSourceDir, CODEX_AUTH_FILE),
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.authSourceDir,
       );
+      return await harnessCredentialSecrets(join(source, CODEX_AUTH_FILE));
     },
     readinessChecks: guard
       ? async () =>

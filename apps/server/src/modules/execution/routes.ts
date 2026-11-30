@@ -78,6 +78,7 @@ import {
 } from "./local-mcp-discovery.ts";
 import { inputReadRoute } from "./input-read.ts";
 import { heartbeat } from "./heartbeat.ts";
+import { listWorkerProviderPlacements } from "./provider-placements.ts";
 import { enrollWorker, registerWorker } from "./registration.ts";
 import {
   approveLinkRequest,
@@ -108,6 +109,7 @@ import { createSessionRoutes } from "./session-routes.ts";
 import { createOutputReadApp } from "./output-read.ts";
 import { secretIdentityToolRoute } from "./secret-identity.ts";
 import { workerModelKeyRoute } from "./model-key.ts";
+import { workerAttemptAccountPlacementRoute } from "./attempt-account-placement.ts";
 import { rejectMalformedWorkerIds } from "./worker-route-ids.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import type { SkillSourceAdapter } from "../catalog/source-adapters.ts";
@@ -497,6 +499,13 @@ export function createExecutionRoutes(
     "/v1/worker/registration",
     workerRouteHandler(options, (context) => registerWorker(context, options)),
   );
+  app.get(
+    "/v1/worker/provider-placements",
+    workerRouteHandler(
+      options,
+      (context) => listWorkerProviderPlacements(context, options),
+    ),
+  );
   app.post(
     "/v1/worker/heartbeat",
     workerRouteHandler(options, (context) => heartbeat(context, options)),
@@ -515,6 +524,13 @@ export function createExecutionRoutes(
   app.get(
     "/v1/worker/attempts/:id/context",
     workerRouteHandler(options, (context) => inputReadRoute(context, options)),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/account-placement",
+    workerRouteHandler(
+      options,
+      (context) => workerAttemptAccountPlacementRoute(context, options),
+    ),
   );
   app.get(
     "/v1/worker/attempts/:id/model-key",

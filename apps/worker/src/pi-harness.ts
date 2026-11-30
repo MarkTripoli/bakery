@@ -68,11 +68,14 @@ import type { JobAssignment, JsonValue } from "./types.ts";
 import { WORKER_RESULT_MAX_BYTES } from "./types.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
+  type AccountHomeFor,
+  accountSourceDir,
   type HarnessCredentials,
   harnessCredentials,
   meteredModelKey,
   type ModelKeyVariables,
   type ReadModelKey,
+  redactionSourceDir,
 } from "./model-key.ts";
 
 const PI_ACTION = "harness.implement";
@@ -165,6 +168,7 @@ export type PiHarnessOptions = {
    * Required: a run without credentials fails closed before the CLI starts.
    */
   readonly piAgentSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
   /** Worker-advertised control capabilities. */
   readonly capabilities?: readonly string[];
   readonly eventRecorder?: PiHarnessEventRecorder;
@@ -2287,13 +2291,19 @@ function piCredentials(
   destination: string,
   assignment: JobAssignment,
 ): Promise<HarnessCredentials> {
+  const source = accountSourceDir(
+    options.accountHomeFor,
+    assignment,
+    options.piAgentSourceDir,
+    "PI_HARNESS_AUTH_UNAVAILABLE",
+  );
   return harnessCredentials({
     assignment,
     readModelKey: options.readModelKey,
     variables: PI_MODEL_KEY_VARIABLES,
-    prepareNative: () => preparePiAuth(options.piAgentSourceDir, destination),
-    nativeSecrets: () =>
-      harnessCredentialSecrets(join(options.piAgentSourceDir, PI_AUTH_FILE)),
+    prepareNative: async () => preparePiAuth(await source(), destination),
+    nativeSecrets: async () =>
+      harnessCredentialSecrets(join(await source(), PI_AUTH_FILE)),
     unavailable: () =>
       harnessCredentialUnavailable(
         "PI",
@@ -2357,9 +2367,12 @@ export function createPiHarnessExecutor(
         PI_MODEL_KEY_VARIABLES,
       );
       if (metered !== null) return metered.secrets;
-      return await harnessCredentialSecrets(
-        join(options.piAgentSourceDir, PI_AUTH_FILE),
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.piAgentSourceDir,
       );
+      return await harnessCredentialSecrets(join(source, PI_AUTH_FILE));
     },
     control: (assignment, action, messageId, body) => {
       if (!isHarnessEditAction(assignment.action) || !activeControl) {

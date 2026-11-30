@@ -371,6 +371,8 @@ const MAY_NAME_PATH: Record<string, string> = {
     "resolves paths from literal environment maps with fake directories like /home/bakery; touches no real environment",
   "tests/unit/worker-codex-harness_test.ts":
     "builds a temporary 'operator home' with a .codex in it and proves the Codex child never sees it",
+  "tests/unit/worker-account-folders-per-placement_test.ts":
+    "names /home/someone/.codex, an invented default home, to prove placement jobs never read or log it out",
 };
 
 // Files that mention the two login variables without reading the operator's
@@ -396,6 +398,8 @@ const MAY_NAME_VARIABLES: Record<string, string> = {
     "names CODEX_HOME as the variable the harness sets for its child, and probes inside the child's own home",
   "tests/provider/harness-credential-isolation_test.ts":
     "lists the variable names a harness must scrub from a child's environment",
+  "tests/unit/worker-account-folders-per-placement_test.ts":
+    "sets CODEX_HOME to a temporary placement folder it creates and asserts the harness child gets that folder",
   "tests/security/run-one-real-bounded-codex-harness-through-the-worker_test.ts":
     "reads CODEX_HOME from the environment a child process reported, and asks the door whether it is the login",
   "tests/unit/worker-codex-harness-config_test.ts":

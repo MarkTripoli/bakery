@@ -21621,6 +21621,57 @@ const transportSchemas = {
         "inputs": "Every input pinned for this attempt's run, ordered as the pins were created."
       }
     },
+    "WorkerProviderPlacement": {
+      "fields": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "agentKey": "enum(claude_code|codex|pi)",
+        "authGeneration": "integer",
+        "enabled": "boolean",
+        "signedOut": "boolean"
+      },
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner.",
+      "fieldDescriptions": {
+        "id": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it.",
+        "agentKey": "The coding agent this placement signs in to.",
+        "authGeneration": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once.",
+        "enabled": "False while an Admin has turned the placement off; the worker keeps its folder.",
+        "signedOut": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+      }
+    },
+    "WorkerProviderPlacementList": {
+      "fields": [
+        "placements"
+      ],
+      "fieldTypes": {
+        "placements": "WorkerProviderPlacement[]"
+      },
+      "bounds": {
+        "placementsMaxItems": 500
+      },
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included.",
+      "fieldDescriptions": {
+        "placements": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted."
+      }
+    },
+    "WorkerAttemptAccountPlacement": {
+      "fields": [
+        "placementId"
+      ],
+      "fieldTypes": {
+        "placementId": "uuid|null"
+      },
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential.",
+      "fieldDescriptions": {
+        "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+      }
+    },
     "WorkerModelKey": {
       "fields": [
         "provider",

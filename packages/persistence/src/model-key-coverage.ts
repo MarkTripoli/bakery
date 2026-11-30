@@ -169,3 +169,58 @@ export function meteredModelWorkOnly(
     gate.blockedCapabilities.length > 0 &&
     gate.blockedCapabilities.every((capability) => capability === "model");
 }
+
+export const SIGNED_OUT_PROBLEM = "signed_out_on_request";
+
+export type AccountPlacementChoice =
+  | Readonly<{ ok: true; placementId: string | null }>
+  | Readonly<{ ok: false; reason: "no_permitted_account" }>;
+
+export async function permittedAccountPlacement(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workerHostId: string,
+  job: JobKeyScope | null,
+): Promise<AccountPlacementChoice> {
+  const componentKey = job?.harness == null
+    ? undefined
+    : HARNESS_COMPONENT_KEYS[job.harness];
+  if (
+    job === null || componentKey === undefined || job.billingRoute === "api"
+  ) {
+    return { ok: true, placementId: null };
+  }
+  const placements = await transaction.query<
+    { id: string; permitted: boolean }
+  >(
+    `select binding.id,
+            coalesce(
+              binding.enabled
+                and binding.safe_problem is distinct from $4
+                and account.owner_principal_id = $5,
+              false
+            ) as permitted
+       from bakery.worker_provider_bindings binding
+       left join bakery.model_provider_accounts account
+         on account.organization_id = binding.organization_id
+        and account.id = binding.model_provider_account_id
+      where binding.organization_id = $1
+        and binding.worker_host_id = $2
+        and binding.component_key = $3
+      order by permitted desc, binding.id asc
+      limit 1`,
+    [
+      organizationId,
+      workerHostId,
+      componentKey,
+      SIGNED_OUT_PROBLEM,
+      job.requestedBy,
+    ],
+  );
+  const lowest = placements.rows[0];
+  if (lowest === undefined) return { ok: true, placementId: null };
+  if (!lowest.permitted || !job.requesterActive) {
+    return { ok: false, reason: "no_permitted_account" };
+  }
+  return { ok: true, placementId: lowest.id };
+}
