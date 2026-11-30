@@ -125,6 +125,7 @@ export async function skillEditorFixture(
     })),
     nextFile: 50,
     conflictOnce: false,
+    publishedLicense: undefined as string | null | undefined,
   };
   const draft = () => ({
     id: uuid(703),
@@ -239,6 +240,11 @@ export async function skillEditorFixture(
         entryPath?: string;
         license?: string;
       };
+      if (
+        body.license !== undefined && !/^[\x20-\x7e]{1,200}$/.test(body.license)
+      ) {
+        return problem(route, 422);
+      }
       if (body.entryPath !== undefined) state.entryPath = body.entryPath;
       if (body.license !== undefined) state.license = body.license;
       state.version += 1;
@@ -259,6 +265,7 @@ export async function skillEditorFixture(
     if (path === `${draftBase}/publish`) {
       state.activeRevision += 1;
       state.open = false;
+      state.publishedLicense = state.license;
       return json(route, published(state.activeRevision));
     }
     if (path === `${draftBase}/files` && method === "POST") {

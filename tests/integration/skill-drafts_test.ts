@@ -740,6 +740,67 @@ Deno.test("a draft publishes as the next version once; a stale or flawed draft p
   }
 });
 
+Deno.test("a publish carries the settings version it saw: a licence saved since is refused, the current one publishes it", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-1171-licence-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const owner = api(f, f.ownerCookie);
+    const created = await f.post(f.ownerCookie, "/v1/skills", {
+      slug: "licensed",
+      name: "Licensed",
+    }, "skill-licensed");
+    assertEquals(created.status, 201, await created.clone().text());
+    const skill = await created.json() as { id: string };
+    const draftPath = `/v1/skills/${skill.id}/draft`;
+    const first = await f.post(
+      f.ownerCookie,
+      `/v1/skills/${skill.id}/versions`,
+      await upload({ "SKILL.md": withFrontMatter("# Licensed\n") }),
+      "licensed-v1",
+    );
+    assertEquals(first.status, 201, await first.clone().text());
+    const opened = await (await owner.call("POST", draftPath)).json() as Draft;
+    const mit = await owner.call("PATCH", draftPath, {
+      version: opened.version,
+      body: { license: "MIT" },
+    });
+    assertEquals(mit.status, 200, await mit.clone().text());
+    const saved = await mit.json() as Draft;
+    assert(saved.version > opened.version);
+    const refusedLicence = await owner.call("PATCH", draftPath, {
+      version: saved.version,
+      body: { license: "Acme © 2026" },
+    });
+    assertEquals(
+      refusedLicence.status,
+      422,
+      await refusedLicence.clone().text(),
+    );
+    assertEquals(
+      (await (await owner.call("GET", draftPath)).json() as Draft).version,
+      saved.version,
+    );
+    const stale = await owner.call("POST", `${draftPath}/publish`, {
+      version: opened.version,
+    });
+    assertEquals(stale.status, 412, await stale.clone().text());
+    const published = await owner.call("POST", `${draftPath}/publish`, {
+      version: saved.version,
+      key: "licensed-v2",
+    });
+    assertEquals(published.status, 201, await published.clone().text());
+    const version = await published.json() as { id: string };
+    const manifest = await f.fixture.pgDatabase.query<{ license: string }>(
+      "select manifest->>'license' as license from bakery.skill_versions where id = $1",
+      [version.id],
+    );
+    assertEquals(manifest.rows[0].license, "MIT");
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("an administrator publishes an organization skill's draft with no grant", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-org-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });

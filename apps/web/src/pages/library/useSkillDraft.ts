@@ -176,12 +176,12 @@ export function useSkillDraft(
     return await enqueue(async () => {
       const current = latest.current;
       if (current === undefined) return null;
-      setWriteFailure(null);
       const result = await change(current);
       if (!result.ok) {
         setWriteFailure(draftFailure(result.error));
         return null;
       }
+      setWriteFailure(null);
       putDraft(result.data);
       return typedDraft(result.data);
     });
@@ -346,7 +346,6 @@ export function useSkillDraft(
   const check = async (): Promise<TypedCheck | null> => {
     await flush();
     return await enqueue(async () => {
-      setWriteFailure(null);
       const result = await api.checkSkillDraft({
         organizationId,
         id: skill.id,
@@ -356,6 +355,7 @@ export function useSkillDraft(
         setWriteFailure(draftFailure(result.error));
         return null;
       }
+      setWriteFailure(null);
       const typed = typedCheck(result.data);
       setChecked({ result: typed });
       return typed;
@@ -367,7 +367,6 @@ export function useSkillDraft(
     return await enqueue(async () => {
       const current = latest.current;
       if (current === undefined) return null;
-      setWriteFailure(null);
       const result = await api.publishSkillDraft({
         organizationId,
         id: skill.id,
@@ -378,6 +377,7 @@ export function useSkillDraft(
         setWriteFailure(draftFailure(result.error));
         return null;
       }
+      setWriteFailure(null);
       return result.data;
     });
   };
@@ -386,7 +386,6 @@ export function useSkillDraft(
     await enqueue(() => Promise.resolve());
     const current = latest.current;
     if (current === undefined) return false;
-    setWriteFailure(null);
     const result = await api.discardSkillDraft({
       organizationId,
       id: skill.id,
@@ -397,6 +396,7 @@ export function useSkillDraft(
       setWriteFailure(draftFailure(result.error));
       return false;
     }
+    setWriteFailure(null);
     buffered.current = {};
     setBuffers({});
     return true;
