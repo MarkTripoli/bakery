@@ -50,6 +50,25 @@ Deno.test("workspace declares the server, worker, contracts, and config packages
   }
 });
 
+Deno.test("the integration lane may read network interfaces for the DNS helper", async () => {
+  const runner = await read("scripts/run-tests.ts");
+  assert(
+    runner.includes(
+      'lane === "integration"\n    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]',
+    ),
+  );
+  assert(
+    !/lane === "unit"[^\n]*\n\s+\? \["--allow-sys=[^"]*networkInterfaces/.test(
+      runner,
+    ),
+  );
+});
+
+Deno.test("packageManager pins the exact pnpm an older pnpm switches to", async () => {
+  const rootPackage = JSON.parse(await read("package.json"));
+  assertEquals(rootPackage.packageManager, "pnpm@12.23.0");
+});
+
 Deno.test("lint gate names every workspace package directory", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   const directories: string[] = [];

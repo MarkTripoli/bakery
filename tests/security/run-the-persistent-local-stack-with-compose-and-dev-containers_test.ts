@@ -284,6 +284,32 @@ Deno.test("local stack pins services and isolates worker credentials", async () 
   assert(dockerfile.includes("denoland/deno:2.9.8@sha256:"));
   assert(dockerfile.includes("NODE_VERSION=22.22.0"));
   assert(dockerfile.includes("sha256sum --check --status"));
+  const pnpmInstaller = await Deno.readTextFile(
+    ".devcontainer/install-pnpm.sh",
+  );
+  assert(pnpmInstaller.includes("sha512sum --check --status -"));
+  assertEquals(
+    [...pnpmInstaller.matchAll(/^\s+sha512=([0-9a-f]{128})$/gm)].map((
+      match,
+    ) => match[1]),
+    [
+      "beefcdd67509c4b034208ba66f12ffad1ea578603efbe4906345cbfb928f2753b6932bf32682d060bd626cb18eed346ab19f74c1c95ba047612085afaf742c8a",
+      "44b6f2f13d0221601b963adb9a3697e92dcf6213079cb6d4a7e20370e999218d7ffb0cbc849a10a6330f66557854920697c9592945edc4970b2765d9d73d9257",
+    ],
+  );
+  for (
+    const path of [
+      ".devcontainer/Dockerfile",
+      "apps/server/Dockerfile",
+      "apps/web/Dockerfile",
+    ]
+  ) {
+    const image = await Deno.readTextFile(path);
+    assert(
+      /sh \/tmp\/install-pnpm\.sh \/usr\/local/.test(image),
+      `${path} must install pnpm through the checksum-verifying installer`,
+    );
+  }
   const override = await Deno.readTextFile(
     ".devcontainer/docker-compose.override.yml",
   );
