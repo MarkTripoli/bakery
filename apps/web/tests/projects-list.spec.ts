@@ -452,6 +452,52 @@ for (
         .toBeVisible();
     });
 
+    test("a taken short name is named under its field, keeps what was typed and takes focus", async ({ page }) => {
+      const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
+      await page.getByRole("button", { name: "New application" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "New application" });
+      await dialog.getByLabel(/^Name\b/).fill("Payments");
+      await dialog.getByRole("button", { name: "Create application" }).click();
+      await expect.poll(() => seen.createdApplications.length).toBe(1);
+      await expect(dialog.getByText(
+        "Another application already uses payments. Choose a different one.",
+      )).toBeVisible();
+      await expect(dialog.getByLabel("Short name")).toHaveValue("payments");
+      await expect(dialog.getByLabel("Short name")).toBeFocused();
+      await expect(dialog.getByLabel("Short name")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await expect(dialog.getByText("That did not work. Try again."))
+        .toHaveCount(0);
+      await dialog.getByLabel("Short name").fill("payments-core");
+      await expect(dialog.getByText("Another application already uses"))
+        .toHaveCount(0);
+    });
+
+    test("a taken application short name inside Add repository is named under that field", async ({ page }) => {
+      const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
+      await dialog.getByRole("combobox").selectOption({
+        label: "New application…",
+      });
+      await dialog.getByLabel("Application name").fill("Payments");
+      await dialog.getByRole("button", { name: "Add repository" }).click();
+      await expect.poll(() => seen.createdApplications.length).toBe(1);
+      await expect(dialog.getByText(
+        "Another application already uses payments. Choose a different one.",
+      )).toBeVisible();
+      await expect(dialog.getByLabel("Application short name")).toHaveValue(
+        "payments",
+      );
+      await expect(dialog.getByLabel("Application short name")).toBeFocused();
+      expect(seen.createdRepositories).toEqual([]);
+    });
+
     test("Rename sends the new name with the version it saw", async ({ page }) => {
       const seen = await open(page);
       await section(page, "Payments").getByRole("button", {

@@ -8207,5 +8207,6 @@
   "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟦Àñ ôûŧšïðë àçŧïôñ ɱàÿ ôŕ ɱàÿ ñôŧ ĥàṽë ĥàþþëñëð ŵĥïļë Ɓàķëŕÿ ŵàš þàûšëð ƒôŕ àñ ûþðàŧë, šô ŵôŕķ šŧàÿš ĥëļð ûñŧïļ àñ àðɱïñïšŧŕàŧôŕ çĥëçķš ïŧ àñð ŕëšûɱëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "auth.settings.sessions.revoke.notFoundTitle": "⟦Ŧĥïš šëššïôñ ŵàšñ'ŧ ƒôûñð ŧëšŧ ç⟧",
   "auth.settings.sessions.revoke.notFoundDescription": "⟦Ïŧ ɱàÿ ĥàṽë àļŕëàðÿ šïĝñëð ôûŧ. ŧëšŧ çôþ⟧",
-  "auth.settings.sessions.revoke.notFoundBack": "⟦Ɓàçķ ŧô šëššïôñš ŧëš⟧"
+  "auth.settings.sessions.revoke.notFoundBack": "⟦Ɓàçķ ŧô šëššïôñš ŧëš⟧",
+  "projects.list.application.slugTaken": "⟦Àñôŧĥëŕ àþþļïçàŧïôñ àļŕëàðÿ ûšëš {slug}. Çĥôôšë à ðïƒƒëŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

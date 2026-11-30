@@ -4080,6 +4080,7 @@
   "projects.list.application.nameEmpty": "Enter a name.",
   "projects.list.application.description": "One line about it",
   "projects.list.application.create": "Create application",
+  "projects.list.application.slugTaken": "Another application already uses {slug}. Choose a different one.",
   "projects.list.application.rename": "Rename",
   "projects.list.application.archive": "Archive",
   "projects.list.application.restore": "Restore",
