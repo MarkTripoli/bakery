@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import { monitoringFixture } from "./helpers/monitoring-fixture.ts";
@@ -447,8 +448,7 @@ for (
         await page.getByRole("button", { name: "Back to destinations" })
           .click();
         await expect(page).toHaveURL(/\/installation\/monitoring$/);
-        await page.goBack();
-        await expect(page).toHaveURL(/\/installation\/monitoring$/);
+        await expectBackSkipsDeadEnd(page, new RegExp(id));
       });
     }
 
