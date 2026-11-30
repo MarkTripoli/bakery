@@ -7792,7 +7792,6 @@
   "integrations.slack.can.channels": "⟦Šëë çĥàññëļ ñàɱëš ŧëš⟧",
   "integrations.slack.can.post": "⟦Þôšŧ þŕôĝŕëšš ïñ çĥàññëļš ŧëšŧ ç⟧",
   "integrations.slack.can.mentions": "⟦Ñôŧïçë ŵĥëñ šôɱëôñë ɱëñŧïôñš @Ɓàķëŕÿ ŧëšŧ çôþÿŧ⟧",
-  "integrations.slack.can.replies": "⟦Ŕëàð ŕëþļïëš ïñ þûƀļïç çĥàññëļš ŧëšŧ çôþ⟧",
   "integrations.slack.can.commands": "⟦Ŧàķë šļàšĥ çôɱɱàñðš ŧëšŧ⟧",
   "integrations.slack.can.messages": "⟦Šëñð àñð ŕëàð ðïŕëçŧ ɱëššàĝëš ŵïŧĥ þëôþļë ŧëšŧ çôþÿ ŧë⟧",
   "integrations.slack.can.notAvailable": "⟦Ñôŧ àṽàïļàƀļë ŧë⟧",
@@ -8182,12 +8181,13 @@
   "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô ðëšŧïñàŧïôñš ŧëšŧ⟧",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "integrations.slack.can.replies": "⟦Ŕëàð ŧĥŕëàð ŕëþļïëš ïñ þûƀļïç çĥàññëļš, þŕïṽàŧë çĥàññëļš ïŧ'š àððëð ŧô àñð ĝŕôûþ ɱëššàĝëš ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧",
   "delivery.figures.loading": "⟦Ļôàðïñĝ ŧĥë ðëļïṽëŕÿ ƒïĝûŕëš… ŧëšŧ çôþ⟧",
   "delivery.quality.loading": "⟦Ļôàðïñĝ šïžë àñð ǫûàļïŧÿ… ŧëšŧ ç⟧",
   "delivery.time.loading": "⟦Ļôàðïñĝ ĥôŵ ļôñĝ ŧàšķš ŧôôķ… ŧëšŧ çô⟧",
   "settings.orgAccess.regionLoading": "⟦Ļôàðïñĝ ŧĥïš šëçŧïôñ… ŧëšŧŧ⟧",
+  "tasks.conversation.sections.loading": "⟦Ļôàðïñĝ ŧĥë þļàñ àñð ǫûëšŧïôñš… ŧëšŧ çôþ⟧",
   "issues.card.loading": "⟦Çĥëçķïñĝ ŵĥëŧĥëŕ ŧĥïš ïššûë çàñ šŧàŕŧ… ŧëšŧ çôþÿ ŧ⟧",
-  "projects.repository.status.loading": "⟦Ļôàðïñĝ…⟧",
-  "tasks.conversation.sections.loading": "⟦Ļôàðïñĝ ŧĥë þļàñ àñð ǫûëšŧïôñš… ŧëšŧ çôþ⟧"
+  "projects.repository.status.loading": "⟦Ļôàðïñĝ…⟧"
 }

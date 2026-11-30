@@ -7792,7 +7792,6 @@
   "integrations.slack.can.channels": "⟪See channel names⟫",
   "integrations.slack.can.post": "⟪Post progress in channels⟫",
   "integrations.slack.can.mentions": "⟪Notice when someone mentions @Bakery⟫",
-  "integrations.slack.can.replies": "⟪Read replies in public channels⟫",
   "integrations.slack.can.commands": "⟪Take slash commands⟫",
   "integrations.slack.can.messages": "⟪Send and read direct messages with people⟫",
   "integrations.slack.can.notAvailable": "⟪Not available⟫",
@@ -8182,12 +8181,13 @@
   "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫",
   "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
+  "integrations.slack.can.replies": "⟪Read thread replies in public channels, private channels it's added to and group messages⟫",
   "shell.states.loadingApp": "⟪Loading Bakery…⟫",
   "delivery.figures.loading": "⟪Loading the delivery figures…⟫",
   "delivery.quality.loading": "⟪Loading size and quality…⟫",
   "delivery.time.loading": "⟪Loading how long tasks took…⟫",
   "settings.orgAccess.regionLoading": "⟪Loading this section…⟫",
+  "tasks.conversation.sections.loading": "⟪Loading the plan and questions…⟫",
   "issues.card.loading": "⟪Checking whether this issue can start…⟫",
-  "projects.repository.status.loading": "⟪Loading⟫",
-  "tasks.conversation.sections.loading": "⟪Loading the plan and questions…⟫"
+  "projects.repository.status.loading": "⟪Loading⟫"
 }

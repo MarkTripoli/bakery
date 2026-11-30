@@ -41338,6 +41338,30 @@ const transportSchemas = {
       "inngestTrigger": null,
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
+    "conversation.slack_copy_delivered": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer",
+        "conversationId": "uuid",
+        "sourceId": "uuid",
+        "kind": "enum(reply|question|progress|progress_close)"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "conversation.slack_copy_failed": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer",
+        "conversationId": "uuid",
+        "sourceId": "uuid",
+        "kind": "enum(reply|question|progress|progress_close)"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
     "conversations.created": {
       "schemaVersion": 1,
       "payloadFields": {
@@ -41705,6 +41729,14 @@ const transportSchemas = {
         "messageId": "uuid"
       },
       "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "slack.outbound_queued": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "outboundId": "uuid"
+      },
+      "inngestTrigger": "bakery/slack.outbound_queued.v1",
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
     "slack.interaction_received": {

@@ -26,6 +26,10 @@ const HISTORY_REQUEST = {
   version: 1,
 } as const;
 const UPDATE_REQUEST = { id: "slack.chat.update", version: 1 } as const;
+const REPLIES_REQUEST = {
+  id: "slack.conversations.replies",
+  version: 1,
+} as const;
 const EPHEMERAL_REQUEST = {
   id: "slack.chat.post_ephemeral",
   version: 1,
@@ -37,6 +41,7 @@ const LIST_IMS_REQUEST = {
 const RECONCILE_IM_LIMIT = 200;
 
 const RECONCILE_HISTORY_LIMIT = 50;
+const RECONCILE_REPLIES_LIMIT = 200;
 
 const slackUserId = z.string().regex(/^[UW][A-Z0-9]+$/).describe(
   "The Slack user id of the person the direct message goes to.",
@@ -103,7 +108,7 @@ const actionsBlock = z.strictObject({
   block_id: z.string().regex(/^[a-z_]{1,32}$/).describe(
     "The name of the row of buttons.",
   ),
-  elements: z.array(actionButton).min(1).max(5).describe(
+  elements: z.array(actionButton).min(1).max(25).describe(
     "The buttons in the row, left to right.",
   ),
 }).describe("A row of buttons.");
@@ -148,6 +153,9 @@ const openResponse = z.object({
 
 const postBody = z.strictObject({
   channel: channelId,
+  thread_ts: messageTs.optional().describe(
+    "The thread to reply in; absent for a new top-level message.",
+  ),
   text: messageText,
   blocks: optionalBlocks,
 }).describe(
@@ -183,6 +191,33 @@ const historyResponse = z.object({
     "The newest messages, read when a post is uncertain; absent on failure.",
   ),
 }).describe("Slack's conversations.history answer for one page.");
+
+const repliesInput = z.strictObject({
+  channel: channelId,
+  ts: messageTs,
+  limit: z.number().int().min(1).max(1000).describe(
+    "How many messages of the thread Slack returns, oldest first.",
+  ),
+}).describe("conversations.replies arguments for one thread page.");
+const repliesResponse = z.object({
+  ok: slackOk,
+  error: slackError,
+  messages: z.array(
+    z.object({
+      ts: messageTs,
+      text: z.string().describe("The message text as Slack stored it.")
+        .optional().describe(
+          "The message text; absent for some attachment-only messages.",
+        ),
+    }).describe(
+      "One message of the thread, reduced to its timestamp and text.",
+    ),
+  ).max(1000).describe(
+    "The thread's parent message and its replies, oldest first.",
+  ).optional().describe(
+    "The thread's messages, read when a thread post is uncertain; absent on failure.",
+  ),
+}).describe("Slack's conversations.replies answer for one thread page.");
 
 const listImsInput = z.strictObject({
   types: z.literal("im").describe(
@@ -245,6 +280,9 @@ const dmOpenOutput = z.strictObject({ channelId }).describe(
 );
 const postInput = z.strictObject({
   channelId,
+  threadTs: messageTs.optional().describe(
+    "The thread to reply in; absent for a new top-level message.",
+  ),
   text: messageText,
   blocks: optionalBlocks,
   marker: z.string().min(8).max(200).describe(
@@ -330,8 +368,8 @@ const messagePost = defineAction({
   effect: "reconcile",
   resourceKind: SLACK_WORKSPACE_KIND,
   requests: [POST_REQUEST],
-  reconcileRequests: [HISTORY_REQUEST],
-  providerPermissions: { chat: "write", im: "read" },
+  reconcileRequests: [HISTORY_REQUEST, REPLIES_REQUEST],
+  providerPermissions: { chat: "write", im: "read", channels: "read" },
   async execute(ctx, input) {
     if (!input.text.includes(input.marker)) {
       throw new SlackApiError("chat.postMessage", "marker_missing");
@@ -339,6 +377,7 @@ const messagePost = defineAction({
     const answer = postResponse.parse(
       await ctx.provider.request(POST_REQUEST, {
         channel: input.channelId,
+        ...(input.threadTs === undefined ? {} : { thread_ts: input.threadTs }),
         text: input.text,
         ...(input.blocks === undefined ? {} : { blocks: input.blocks }),
       }),
@@ -349,12 +388,20 @@ const messagePost = defineAction({
     return { channelId: answer.channel ?? input.channelId, ts: answer.ts };
   },
   async reconcile(ctx) {
-    const answer = historyResponse.parse(
-      await ctx.provider.request(HISTORY_REQUEST, {
-        channel: ctx.input.channelId,
-        limit: RECONCILE_HISTORY_LIMIT,
-      }),
-    );
+    const answer = ctx.input.threadTs === undefined
+      ? historyResponse.parse(
+        await ctx.provider.request(HISTORY_REQUEST, {
+          channel: ctx.input.channelId,
+          limit: RECONCILE_HISTORY_LIMIT,
+        }),
+      )
+      : repliesResponse.parse(
+        await ctx.provider.request(REPLIES_REQUEST, {
+          channel: ctx.input.channelId,
+          ts: ctx.input.threadTs,
+          limit: RECONCILE_REPLIES_LIMIT,
+        }),
+      );
     const found = (answer.messages ?? []).find((message) =>
       message.text?.includes(ctx.input.marker) ?? false
     );
@@ -508,6 +555,18 @@ export const slackGateSource = {
       query: ["channel", "limit"],
       response: historyResponse,
       providerPermissions: { im: "read" },
+    },
+    {
+      ...REPLIES_REQUEST,
+      ...template,
+      method: "GET",
+      effect: "read",
+      idempotent: true,
+      pathTemplate: "/api/conversations.replies",
+      input: repliesInput,
+      query: ["channel", "ts", "limit"],
+      response: repliesResponse,
+      providerPermissions: { channels: "read" },
     },
     {
       ...LIST_IMS_REQUEST,
