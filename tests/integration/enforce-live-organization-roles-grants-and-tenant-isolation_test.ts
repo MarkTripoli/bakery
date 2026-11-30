@@ -91,6 +91,7 @@ const DEVELOPER_MINIMUM_ACCESS = [
   "Authorized owner/member+install grant",
   "Current member",
   "Current member linking self",
+  "Any member linking self",
   "Developer+admission authority",
   "Developer+deploy grant",
   "Developer+exact external action grant",
