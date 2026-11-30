@@ -23880,6 +23880,348 @@ const transportSchemas = {
         "version": "Always 1 because a repair try is derived from immutable records."
       }
     },
+    "RunDelivery": {
+      "fields": [
+        "runId",
+        "issue",
+        "run",
+        "candidate",
+        "checks",
+        "review",
+        "repairs",
+        "mergeBlocked",
+        "missingEvidence",
+        "pullRequest",
+        "merge",
+        "deployment",
+        "pendingApproval",
+        "allowedActions"
+      ],
+      "fieldTypes": {
+        "runId": "uuid",
+        "issue": "RunDeliveryIssue",
+        "run": "RunDeliveryRun",
+        "candidate": "RunDeliveryCandidate",
+        "checks": "RunDeliveryCheck[]",
+        "review": "RunDeliveryReview",
+        "repairs": "RunDeliveryRepairs",
+        "mergeBlocked": "boolean",
+        "missingEvidence": "string[]",
+        "pullRequest": "RunDeliveryPullRequest",
+        "merge": "RunDeliveryMerge",
+        "deployment": "RunDeliveryDeployment",
+        "pendingApproval": "RunDeliveryApproval",
+        "allowedActions": "enum(merge|reconcile_merge|decide_approval|allow_more_tries|accept_review|deploy|rollback|pause|resume|cancel|interrupt)[]"
+      },
+      "fieldBounds": {
+        "checks": {
+          "maxItems": 64
+        },
+        "missingEvidence": {
+          "maxItems": 16
+        },
+        "allowedActions": {
+          "maxItems": 11
+        }
+      },
+      "nullableFields": [
+        "issue",
+        "candidate",
+        "review",
+        "pullRequest",
+        "deployment",
+        "pendingApproval"
+      ],
+      "description": "The whole delivery trace of one workflow run in one read, returned by GET /v1/runs/{id}/delivery: the linked issue, the run, its current candidate, the required checks judged now, the latest review, the repair tries, the pull request, the merge, the deployment, any approval waiting on a person, and the actions the caller may take next. Everything is derived on the server from stored facts with the same gate a merge uses, so a page needs no state machine of its own. A merge or deployment whose answer was lost reads unknown until it is reconciled; the pull request's own status is never used in its place.",
+      "fieldDescriptions": {
+        "runId": "Stable UUID of the workflow run this trace describes.",
+        "issue": "The issue the run's task was admitted from, or null when the task is not linked to one.",
+        "run": "The run itself: its id, its task and its current status.",
+        "candidate": "The commit the run would deliver now and the base and policy its checks were judged under, or null while no step has reported a commit.",
+        "checks": "Each required or warning check of the policy, judged against the current candidate right now. Guidance-only checks are left out. At most 64 entries.",
+        "review": "The newest review of the current candidate, or null when that commit has not been reviewed.",
+        "repairs": "How many repair tries the run has used and how many it may still use.",
+        "mergeBlocked": "True when the candidate may not merge now; the same answer the merge gate gives right before a merge.",
+        "missingEvidence": "Why the candidate may not merge, in the gate's own reason codes such as no_decision, checks_blocked, review_missing, candidate_moved or approval_pending. Empty when nothing is missing. At most 16 entries.",
+        "pullRequest": "The run's newest tracked pull request, or null when the run has none.",
+        "merge": "What the newest merge attempt of that pull request says, read only from Bakery's own attempts.",
+        "deployment": "The run's newest deployment, or null when the run was never deployed.",
+        "pendingApproval": "The approval a person still has to decide before the candidate may merge, or null when nothing waits on a person.",
+        "allowedActions": "Actions the caller may take on this run now, derived on the server from the gate, the run's control capabilities and the caller's own permissions. A missing action is not available; the page offers nothing else. At most 11 entries."
+      }
+    },
+    "RunDeliveryIssue": {
+      "fields": [
+        "id",
+        "key",
+        "url",
+        "state"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "key": "string",
+        "url": "string",
+        "state": "string"
+      },
+      "nullableFields": [],
+      "description": "The issue a run's task was admitted from, as the ticket source last observed it. Only a safe link and the provider's key are shown, never the issue's body.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of Bakery's record of the external issue.",
+        "key": "The provider's short name for the issue, such as owner/repo#7.",
+        "url": "Safe link that opens the issue at its provider.",
+        "state": "The issue's state as the provider last reported it, such as open or closed."
+      }
+    },
+    "RunDeliveryRun": {
+      "fields": [
+        "id",
+        "taskId",
+        "status"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "taskId": "uuid",
+        "status": "string"
+      },
+      "nullableFields": [],
+      "description": "The workflow run a delivery trace belongs to: its id, the task it works on and its current status.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the workflow run.",
+        "taskId": "Stable UUID of the task the run works on.",
+        "status": "The run's current status, such as running, completed or failed."
+      }
+    },
+    "RunDeliveryCandidate": {
+      "fields": [
+        "headSha",
+        "baseSha",
+        "policyDigest"
+      ],
+      "fieldTypes": {
+        "headSha": "gitSha",
+        "baseSha": "gitSha",
+        "policyDigest": "string"
+      },
+      "nullableFields": [
+        "baseSha",
+        "policyDigest"
+      ],
+      "description": "The commit a run would deliver now, with the base and the policy its checks and review were judged under. When the commit moved after the last decision, the checks of the earlier commit read stale.",
+      "fieldDescriptions": {
+        "headSha": "Commit the run's latest step reported; the commit a merge would deliver.",
+        "baseSha": "Base commit the policy pinned when the candidate was judged, or null before any decision.",
+        "policyDigest": "Digest of the policy the candidate was judged under, or null before any decision."
+      }
+    },
+    "RunDeliveryCheck": {
+      "fields": [
+        "checkId",
+        "kind",
+        "mode",
+        "status",
+        "blocking",
+        "checkRunId"
+      ],
+      "fieldTypes": {
+        "checkId": "string",
+        "kind": "enum(command|commits|title|description|merge_message)",
+        "mode": "enum(require|warn)",
+        "status": "enum(passed|failed|stale|pending|unknown)",
+        "blocking": "boolean",
+        "checkRunId": "uuid"
+      },
+      "nullableFields": [
+        "checkRunId"
+      ],
+      "description": "One check the policy requires of the candidate, judged now by the same verdict the merge gate uses. A pass recorded for another commit, base or policy reads stale, never passed.",
+      "fieldDescriptions": {
+        "checkId": "Stable id of the check: the policy's command id or the rule key of a metadata check.",
+        "kind": "What kind of check it is: a command, or a check of the commits, title, description or merge message.",
+        "mode": "require when the check blocks delivery, warn when its findings are only kept.",
+        "status": "passed for a fresh pass, failed for a recorded failure, stale for a pass of something that has changed since, pending while no result is recorded, unknown when the result could not be read or the check could not run.",
+        "blocking": "True when this check keeps the candidate from merging.",
+        "checkRunId": "Stable UUID of the recorded check run the status came from, or null when there is none."
+      }
+    },
+    "RunDeliveryReview": {
+      "fields": [
+        "cycleId",
+        "status",
+        "findingCount",
+        "blockingFindings",
+        "accepted"
+      ],
+      "fieldTypes": {
+        "cycleId": "uuid",
+        "status": "enum(approved|changes_requested)",
+        "findingCount": "integer",
+        "blockingFindings": "integer",
+        "accepted": "boolean"
+      },
+      "fieldBounds": {
+        "findingCount": {
+          "min": 0
+        },
+        "blockingFindings": {
+          "min": 0
+        }
+      },
+      "nullableFields": [],
+      "description": "The newest independent review of the candidate and a summary of its findings.",
+      "fieldDescriptions": {
+        "cycleId": "Stable UUID of the review cycle; its findings are read with GET /v1/reviews/{id}/findings.",
+        "status": "approved when the reviewer found nothing blocking, changes_requested otherwise.",
+        "findingCount": "How many findings the review reported in all.",
+        "blockingFindings": "How many of those findings block delivery.",
+        "accepted": "True when an owner accepted this review with a reason, overruling the reviewer."
+      }
+    },
+    "RunDeliveryRepairs": {
+      "fields": [
+        "tries",
+        "remaining",
+        "exhausted"
+      ],
+      "fieldTypes": {
+        "tries": "integer",
+        "remaining": "integer",
+        "exhausted": "boolean"
+      },
+      "fieldBounds": {
+        "tries": {
+          "min": 0
+        },
+        "remaining": {
+          "min": 0
+        }
+      },
+      "nullableFields": [],
+      "description": "How far the run's review and repair loop has gone: the tries used, the tries left under the limit in force and whether the loop stopped because it ran out.",
+      "fieldDescriptions": {
+        "tries": "Repair tries the run has used; the first review before any repair is not a try.",
+        "remaining": "Repair tries still allowed under the policy frozen at admission plus every allowance a person gave since.",
+        "exhausted": "True when the loop stopped because the run ran out of repair tries; a person may then allow more."
+      }
+    },
+    "RunDeliveryPullRequest": {
+      "fields": [
+        "id",
+        "url",
+        "providerNumber"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "url": "string",
+        "providerNumber": "integer"
+      },
+      "fieldBounds": {
+        "providerNumber": {
+          "min": 1
+        }
+      },
+      "nullableFields": [],
+      "description": "The pull request a run delivers through, as Bakery tracks it.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of Bakery's record of the pull request.",
+        "url": "Link that opens the pull request at its provider.",
+        "providerNumber": "The pull request's number at its provider."
+      }
+    },
+    "RunDeliveryMerge": {
+      "fields": [
+        "state",
+        "mergedSha",
+        "attemptId"
+      ],
+      "fieldTypes": {
+        "state": "enum(merged|refused|unknown|none)",
+        "mergedSha": "gitSha",
+        "attemptId": "uuid"
+      },
+      "nullableFields": [
+        "mergedSha",
+        "attemptId"
+      ],
+      "description": "What Bakery's newest merge attempt of the pull request says. An attempt whose answer was lost stays unknown until mergeAttempts.reconcile reads the provider; the pull request's own status is never used in its place.",
+      "fieldDescriptions": {
+        "state": "merged or refused once the provider answered, unknown while an answer is lost and not yet reconciled, none when Bakery never tried to merge.",
+        "mergedSha": "Commit the merge produced, or null unless the state is merged.",
+        "attemptId": "Stable UUID of the merge attempt the state came from, or null when there is none."
+      }
+    },
+    "RunDeliveryDeployment": {
+      "fields": [
+        "id",
+        "environment",
+        "revision",
+        "status",
+        "health",
+        "rollback"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "environment": "enum(preview|staging|production)",
+        "revision": "gitSha",
+        "status": "enum(queued|deploying|verifying|healthy|degraded|failed|unknown|rolling_back|rolled_back)",
+        "health": "enum(pending|healthy|degraded|failed|unknown|rolled_back)",
+        "rollback": "RunDeliveryRollback"
+      },
+      "nullableFields": [],
+      "description": "The run's newest deployment. A deploy or rollback whose answer was lost reads unknown until it is read back; it is never assumed to have worked.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the deployment.",
+        "environment": "Environment the release went to: preview, staging or production.",
+        "revision": "Commit the deployed release was built from.",
+        "status": "Where the deployment is in its lifecycle, including unknown while a lost answer is not yet read back.",
+        "health": "What the release's health says: pending until verified, healthy, degraded or failed after, unknown while the answer is lost, rolled_back once the release before it was restored.",
+        "rollback": "Whether the release can be rolled back and whether a rollback of it failed."
+      }
+    },
+    "RunDeliveryRollback": {
+      "fields": [
+        "available",
+        "failed",
+        "previousRevision"
+      ],
+      "fieldTypes": {
+        "available": "boolean",
+        "failed": "boolean",
+        "previousRevision": "gitSha"
+      },
+      "nullableFields": [
+        "previousRevision"
+      ],
+      "description": "The rollback side of a deployment: whether it can be rolled back now and what a rollback would restore.",
+      "fieldDescriptions": {
+        "available": "True when the release served or failed and so may be rolled back.",
+        "failed": "True when a rollback of this release ended in failure; the release before it may not run.",
+        "previousRevision": "Commit of the release a rollback would restore, or null when there was none before it."
+      }
+    },
+    "RunDeliveryApproval": {
+      "fields": [
+        "id",
+        "stage",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "stage": "string",
+        "version": "integer"
+      },
+      "fieldBounds": {
+        "version": {
+          "min": 1
+        }
+      },
+      "nullableFields": [],
+      "description": "An approval a person still has to decide for the run's current delivery decision. It is decided with POST /v1/approvals/{id}/decision: approve, request_changes or reject.",
+      "fieldDescriptions": {
+        "id": "Stable UUID of the approval to decide.",
+        "stage": "The workflow stage the approval holds, such as review.",
+        "version": "Approval version a decision must name as expectedVersion."
+      }
+    },
     "Application": {
       "projection": "applications",
       "fields": [

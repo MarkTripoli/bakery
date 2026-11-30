@@ -74,6 +74,10 @@ export type DeliveryActionHandlers = {
     context: ActionContext,
     input: CursorQuery,
   ) => Promise<z.output<typeof contractSchemas["Page<DeliveryDecision>"]>>;
+  runDeliveryGet: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.RunDelivery>>;
   runRepairTriesList: (
     context: ActionContext,
     input: CursorQuery,
@@ -202,6 +206,16 @@ export function createDeliveryActionRegistry(
     policy: queryPolicy,
     transactionIsolation: TransactionIsolation.RepeatableRead,
     handler: handlers.runRepairTriesList,
+  });
+  registry.register({
+    name: DeliveryImplementedAction.RunDeliveryGet,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/delivery",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.RunDelivery,
+    policy: queryPolicy,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: handlers.runDeliveryGet,
   });
   registry.register({
     name: DeliveryImplementedAction.RunRepairAllowancesCreate,

@@ -8345,6 +8345,27 @@
     {
       "group": "Delivery",
       "method": "GET",
+      "path": "/v1/runs/{id}/delivery",
+      "action": "runDelivery.get",
+      "access": "Developer",
+      "permission": "check:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "IdPath",
+      "output": "RunDelivery",
+      "event": "",
+      "mcp": "bakery_runDelivery_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Delivery",
+      "method": "GET",
       "path": "/v1/runs/{id}/delivery-decisions",
       "action": "runDeliveryDecisions.list",
       "access": "Developer",
