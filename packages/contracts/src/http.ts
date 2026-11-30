@@ -182,6 +182,18 @@ function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
     };
   });
 }
+const CORRELATION_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$/i;
+
+export function suppliedCorrelationId(
+  value: string | null | undefined,
+): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && CORRELATION_ID.test(trimmed)
+    ? trimmed
+    : undefined;
+}
+
 export function getTraceId(request: Request): string {
   const value = request.headers.get("traceparent") ?? "";
   return /^[\da-f]{2}-([\da-f]{32})-[\da-f]{16}-[\da-f]{2}$/i.exec(value)
@@ -615,7 +627,8 @@ export function problemResponse(
     locale?: SupportedLocale;
   },
 ): Response {
-  const requestId = options.requestId ?? context.req.header("x-request-id") ??
+  const requestId = options.requestId ??
+    suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
   const locale = options.locale ??
     resolveLocale(parseAcceptLanguage(context.req.header("accept-language")));
@@ -945,8 +958,9 @@ export function createApiRouter(
     const handler = async (context: Context) => {
       const controller = new AbortController();
       const request = context.req.raw;
-      const requestId = context.req.header("x-request-id") ??
-        crypto.randomUUID();
+      const requestId =
+        suppliedCorrelationId(context.req.header("x-request-id")) ??
+          crypto.randomUUID();
       const traceId = getTraceId(request);
       const abort = () => controller.abort(request.signal.reason);
       if (request.signal.aborted) abort();

@@ -25,6 +25,32 @@ import {
 } from "./constants.ts";
 import type { RequestMetadata } from "./types.ts";
 import { recordDetectedAgentSettings } from "./worker-agent-settings.ts";
+
+const PLACEMENT_UNIQUE_CONSTRAINT = "worker_provider_bindings_unique";
+const UNIQUE_VIOLATION = "23505";
+
+async function refuseDuplicatePlacement<T>(
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const { code, constraint } = (error ?? {}) as {
+      code?: unknown;
+      constraint?: unknown;
+    };
+    if (
+      code === UNIQUE_VIOLATION && constraint === PLACEMENT_UNIQUE_CONSTRAINT
+    ) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "placement_already_exists" },
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
 export {
   type AgentSettingChange,
   updateWorkerAgentSetting,
@@ -2196,23 +2222,25 @@ export function createMachineReadinessWorkflows(
           });
         }
       }
-      const inserted = await transaction.query<{ id: string }>(
-        `insert into bakery.worker_provider_bindings (
+      const inserted = await refuseDuplicatePlacement(() =>
+        transaction.query<{ id: string }>(
+          `insert into bakery.worker_provider_bindings (
            organization_id, worker_host_id, component_key, provider,
            billing_route, enabled, auth_mode, credential_location, secret_id
          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          returning id`,
-        [
-          organizationId,
-          workerHostId,
-          input.componentKey,
-          input.provider,
-          input.billingRoute,
-          input.enabled ?? true,
-          input.authMode,
-          input.credentialLocation,
-          input.secretId ?? null,
-        ],
+          [
+            organizationId,
+            workerHostId,
+            input.componentKey,
+            input.provider,
+            input.billingRoute,
+            input.enabled ?? true,
+            input.authMode,
+            input.credentialLocation,
+            input.secretId ?? null,
+          ],
+        )
       );
       const bindingId = inserted.rows[0]?.id;
       if (!bindingId) throw new Error("WORKER_PROVIDER_BINDING_INSERT_FAILED");
@@ -2762,18 +2790,20 @@ export function createMachineReadinessWorkflows(
         });
       }
       await cancelOpenAttempts(transaction, bindingId);
-      await transaction.query(
-        `update bakery.worker_provider_bindings
+      await refuseDuplicatePlacement(() =>
+        transaction.query(
+          `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, safe_problem = $4,
              last_checked_at = null, updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2`,
-        [
-          organizationId,
-          bindingId,
-          modelProviderAccountId,
-          PLACEMENT_NOT_SIGNED_IN,
-        ],
+          [
+            organizationId,
+            bindingId,
+            modelProviderAccountId,
+            PLACEMENT_NOT_SIGNED_IN,
+          ],
+        )
       );
       await appendDomainEvent(transaction, {
         organizationId,
@@ -3261,17 +3291,23 @@ export function createMachineReadinessWorkflows(
         );
       }
       if (!accountId) throw new Error("MODEL_PROVIDER_ACCOUNT_UPSERT_FAILED");
-      const bindingUpdate = await transaction.query<
-        { auth_generation: number }
-      >(
-        `update bakery.worker_provider_bindings
+      const bindingUpdate = await refuseDuplicatePlacement(() =>
+        transaction.query<
+          { auth_generation: number }
+        >(
+          `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, auth_generation = auth_generation + 1,
              last_checked_at = clock_timestamp(), safe_problem = null,
              updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2
          returning auth_generation`,
-        [hostRow.organizationId, attempt.worker_provider_binding_id, accountId],
+          [
+            hostRow.organizationId,
+            attempt.worker_provider_binding_id,
+            accountId,
+          ],
+        )
       );
       const safeResult = {
         accountId,

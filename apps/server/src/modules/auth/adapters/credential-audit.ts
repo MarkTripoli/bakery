@@ -1,3 +1,4 @@
+import { suppliedCorrelationId } from "@bakery/contracts/http";
 import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import type { PgDatabase } from "../../../platform/database.ts";
@@ -88,7 +89,9 @@ export function credentialAuditPlugin(
           await recordCredentialAudit(deps, {
             providerUserId,
             operation: CREDENTIAL_AUDIT_OPERATIONS[ctx.path],
-            requestId: ctx.request?.headers.get("x-request-id"),
+            requestId: suppliedCorrelationId(
+              ctx.request?.headers.get("x-request-id"),
+            ),
           });
         }),
       }],

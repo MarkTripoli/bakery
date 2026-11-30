@@ -184,7 +184,7 @@ Deno.test("attempt usage requires a matching authoritative provider receipt", ()
       usageFactId: "attempt-read-usage",
       provider: "openai",
       billingAccountId: "budget-test-account",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       billingRoute: "api" as const,
       pricingMetadataSnapshot: "budget-test-price-v1",
       inputTokens: "11",

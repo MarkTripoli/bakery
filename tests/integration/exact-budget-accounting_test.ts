@@ -1028,7 +1028,7 @@ Deno.test("real model admission and worker receipts preserve exact paired accoun
     assertEquals(rolloverSummary.byProvider, [{
       provider: "openai",
       billingType: "api",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       knownCostUsd: "0.1",
       unverifiedCostUsd: "0",
       unknownCount: 0,
@@ -1086,7 +1086,7 @@ Deno.test("real model admission and worker receipts preserve exact paired accoun
     assertEquals(legacyMeasuredSummary.byProvider, [{
       provider: "openai",
       billingType: "api",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       knownCostUsd: "0",
       unverifiedCostUsd: "0.1",
       unknownCount: 0,

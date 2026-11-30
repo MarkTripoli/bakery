@@ -39,7 +39,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PNPM_VERSION: 10.33.0
+  PNPM_VERSION: 12.23.0
   NODE_VERSION: 22.22.0
   CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -62,12 +62,12 @@ jobs:
       base_sha: ${{ steps.base.outputs.base_sha }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Resolve the comparison base
         id: base
         shell: bash
@@ -113,15 +113,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}" }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir packages/ui build-storybook
@@ -166,12 +166,12 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Run git diff check
         run: git diff --check "${{ github.event.pull_request.base.sha || github.sha }}...${{ env.CANDIDATE_SHA }}"
       - name: Write git diff check evidence
@@ -205,12 +205,12 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Validate pull request title
         if: github.event_name == 'pull_request'
         env:
@@ -292,13 +292,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm lint
@@ -333,13 +333,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm typecheck
@@ -388,15 +388,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
@@ -490,15 +490,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
@@ -574,15 +574,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
@@ -644,13 +644,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
@@ -693,13 +693,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm test:provider
@@ -734,13 +734,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
@@ -807,11 +807,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -819,7 +819,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -892,13 +892,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -975,13 +975,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -1059,13 +1059,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -1121,13 +1121,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm exec playwright install chromium
@@ -1169,13 +1169,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir apps/web build
@@ -1214,15 +1214,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm ui:tokens:check
@@ -1263,15 +1263,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       # One 2400-line Node test file dominates this suite (~8 minutes on a gate
@@ -1315,11 +1315,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1327,7 +1327,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick a free Storybook port
         shell: bash
@@ -1411,11 +1411,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1423,7 +1423,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Plan this shard's browser work
         id: plan
@@ -1562,11 +1562,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1574,7 +1574,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Plan this shard's browser work
         id: plan
@@ -1713,11 +1713,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1725,7 +1725,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Plan this shard's browser work
         id: plan
@@ -1864,11 +1864,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1876,7 +1876,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Plan this shard's browser work
         id: plan
@@ -2012,13 +2012,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2026,7 +2026,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2203,13 +2203,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2217,7 +2217,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2402,13 +2402,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2416,7 +2416,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2596,13 +2596,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Verify native bubblewrap namespace prerequisite
@@ -2700,11 +2700,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2712,7 +2712,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -2766,12 +2766,12 @@ jobs:
     if: ${{ needs.changes.result == 'success' && needs.changes.outputs.route == 'docs' && needs.git_diff_check.result == 'success' && needs.semantic_metadata.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Validate documentation XML and metadata
         run: deno run --allow-read --allow-run=python3 scripts/ci/validate-docs.ts
       - name: Test documentation routing classifier
@@ -3018,7 +3018,7 @@ jobs:
       # checkout is only host-local cleanup; it is not trusted policy execution.
       - name: Check out cleanup script
         if: always()
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.workflow_sha }}
           path: trusted-policy
@@ -3067,9 +3067,9 @@ jobs:
       # ref it is signalling about, and `tests/rails/every-job-that-runs-a-
       # repository-script-checks-out_test.ts` fails if a job that runs a repo
       # script stops doing so.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Record the nightly outcome as a tracking issue
         # A signal bug must never turn a green nightly red, so this step cannot
         # fail the workflow. It reports its own failure in the log instead.

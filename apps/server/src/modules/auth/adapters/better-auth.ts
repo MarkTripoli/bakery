@@ -300,13 +300,6 @@ export function createAuthProvider(dependencies: AuthProviderDependencies) {
   return betterAuth(buildBetterAuthOptions(dependencies));
 }
 
-/**
- * Builds the provider and waits for its plugin `init` hooks. `betterAuth()`
- * starts them in the background and the OAuth provider's hook queries the
- * database, so a caller that closes the pool (or boots a server) without
- * awaiting `$context` leaves an unhandled rejection. A failed init rejects
- * here instead.
- */
 export async function createReadyAuthProvider(
   dependencies: AuthProviderDependencies,
 ) {

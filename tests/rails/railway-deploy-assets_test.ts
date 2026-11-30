@@ -179,11 +179,24 @@ Deno.test("every FROM is pinned by digest and shared pins agree", async () => {
   const devcontainer = await read(".devcontainer/Dockerfile");
   const deno = [...digests.get("denoland/deno")!][0];
   assert(devcontainer.includes(deno), "Deno digest must match .devcontainer");
-  const compose = await read("infra/compose.yaml");
-  const inngest = [...digests.get("inngest/inngest")!][0];
-  assert(
-    compose.includes(inngest),
-    "Inngest digest must match infra/compose.yaml",
+  const railwayInngest = await read("infra/railway/inngest.Dockerfile");
+  const hostedImage = /^FROM (inngest\/inngest:\S+)$/m.exec(railwayInngest)
+    ?.[1];
+  assert(hostedImage);
+  const production = await read("infra/production/compose.yaml");
+  const productionImage = /^\s+image: (inngest\/inngest:\S+)$/m.exec(
+    production,
+  )?.[1];
+  assertEquals(
+    productionImage,
+    hostedImage,
+    "Railway and production Compose must use the same Inngest image",
+  );
+  const local = await read("infra/compose.yaml");
+  assertMatch(
+    local,
+    /^\s+image: inngest\/inngest:v[0-9.]+@sha256:[0-9a-f]{64}$/m,
+    "Local Compose must pin its Inngest image by tag and digest",
   );
 });
 

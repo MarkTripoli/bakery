@@ -42,6 +42,9 @@ export type SupervisorAgentDetection = {
   detectWhenDue(): Promise<void> | null;
   firstDetection(): Promise<void>;
 };
+export type SupervisorAccountFolders = {
+  sync(signal: AbortSignal): Promise<boolean>;
+};
 
 export type SupervisorState = {
   config: WorkerConfig;
@@ -54,6 +57,7 @@ export type SupervisorState = {
   skillRecoveryComplete: boolean;
   maintenance: SupervisorMaintenance | null;
   agentDetection: SupervisorAgentDetection | null;
+  accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
   processSessionId: string;
   processSessionGeneration: string;
@@ -117,6 +121,7 @@ export function createSupervisorState(options: {
   skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
   maintenance?: SupervisorMaintenance;
   agentDetection?: SupervisorAgentDetection;
+  accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
   monotonicNow?: () => number;
 }): SupervisorState {
@@ -132,6 +137,7 @@ export function createSupervisorState(options: {
     skillRecoveryComplete: false,
     maintenance: options.maintenance ?? null,
     agentDetection: options.agentDetection ?? null,
+    accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
     processSessionId: crypto.randomUUID(),
     processSessionGeneration: "0",

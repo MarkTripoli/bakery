@@ -1,5 +1,9 @@
 import { Hono, type MiddlewareHandler } from "hono";
-import { createApiRouter, problemResponse } from "@bakery/contracts/http";
+import {
+  createApiRouter,
+  problemResponse,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
 import { coerceQueryInput } from "@bakery/contracts/action-registry";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts";
@@ -65,9 +69,11 @@ export function createPluginInstallRoutes(
           {
             request: context.req.raw,
             params,
-            requestId: context.req.header("x-request-id") ??
+            requestId:
+              suppliedCorrelationId(context.req.header("x-request-id")) ??
+                crypto.randomUUID(),
+            traceId: suppliedCorrelationId(context.req.header("x-trace-id")) ??
               crypto.randomUUID(),
-            traceId: context.req.header("x-trace-id") ?? crypto.randomUUID(),
             signal: context.req.raw.signal,
             ...createActionContext(context),
           },
