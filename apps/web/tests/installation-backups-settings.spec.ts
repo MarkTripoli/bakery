@@ -705,12 +705,9 @@ for (
       await expect(address).toBeFocused();
       await expect.poll(() => said(page, "[data-section='offsite']"))
         .toContain(
-          "The service could not be reached. Check the service address.",
+          "Bakery couldn't reach this address. Check it and save again.",
         );
-      await expect(
-        offsite(page).locator("[data-result='destinationUnreachable']"),
-      )
-        .toContainText("Nothing was saved.");
+      await expect(offsite(page).locator("[data-result]")).toHaveCount(0);
       await expect(offsite(page).getByLabel("Access key ID")).toHaveValue(
         SECRET_ID,
       );
@@ -723,7 +720,7 @@ for (
       await still(page, "settings-offsite-unreachable");
       await address.fill("https://s3.example.org");
       await expect.poll(() => said(page, "[data-section='offsite']"))
-        .not.toContain("could not be reached");
+        .not.toContain("couldn't reach");
     });
 
     test("off-site: someone else saved first, their values are shown", async ({ page }) => {

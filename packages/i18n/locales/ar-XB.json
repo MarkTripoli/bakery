@@ -8144,8 +8144,7 @@
   "settings.sso.field.issuer.notAddress": "⟪Enter the address your identity provider gives you, starting with http:// or https://.⟫",
   "settings.sso.field.issuer.unresolved": "⟪Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.⟫",
   "settings.sso.field.metadata.placeholder": "⟪Paste the metadata XML⟫",
-  "installation.backups.settings.offsite.destinationRefused": "⟪Nothing was saved. Fix the service address and save again. Your keys are still filled in.⟫",
-  "installation.backups.settings.offsite.endpoint.unreachable": "⟪The service could not be reached. Check the service address.⟫",
   "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
-  "installation.monitoring.destinationNotFound.back": "⟪Back to Monitoring⟫"
+  "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
+  "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫"
 }

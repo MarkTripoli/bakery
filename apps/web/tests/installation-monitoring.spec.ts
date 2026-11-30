@@ -423,7 +423,7 @@ for (
         ["a malformed id", "not-an-id", "malformed"],
       ] as const
     ) {
-      test(`${label} shows the not-found page and Back to Monitoring replaces it`, async ({ page }) => {
+      test(`${label} shows the not-found page and Back to destinations replaces it`, async ({ page }) => {
         await monitoringFixture(page);
         await page.route(
           (url) => url.pathname.endsWith(`/telemetry-destinations/${id}`),
@@ -444,7 +444,8 @@ for (
           .toHaveCount(0);
         await page.mouse.move(5, 5);
         await still(page, `monitoring-destination-not-found-${status}`);
-        await page.getByRole("button", { name: "Back to Monitoring" }).click();
+        await page.getByRole("button", { name: "Back to destinations" })
+          .click();
         await expect(page).toHaveURL(/\/installation\/monitoring$/);
         await page.goBack();
         await expect(page).toHaveURL(/\/installation\/monitoring$/);

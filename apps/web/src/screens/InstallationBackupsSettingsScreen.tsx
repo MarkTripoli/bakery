@@ -130,16 +130,20 @@ function SaveToast(
   },
 ) {
   const { translate } = useI18n();
-  if (status === "idle" || status === "saving") return null;
-  const failure: Readonly<Record<SaveFailure, MessageKey>> = {
+  if (
+    status === "idle" || status === "saving" ||
+    status === "destinationUnreachable" || status === "destinationPrivate"
+  ) return null;
+  const failure: Readonly<
+    Record<
+      Exclude<SaveFailure, "destinationUnreachable" | "destinationPrivate">,
+      MessageKey
+    >
+  > = {
     stale: "installation.backups.settings.stale",
     invalid: "installation.backups.settings.invalid",
     credentialsRequired:
       "installation.backups.settings.offsite.credentialsRequired",
-    destinationUnreachable:
-      "installation.backups.settings.offsite.destinationRefused",
-    destinationPrivate:
-      "installation.backups.settings.offsite.destinationRefused",
     unavailable: section === "offsite"
       ? "installation.backups.settings.offsite.unavailable"
       : "installation.backups.settings.failed",

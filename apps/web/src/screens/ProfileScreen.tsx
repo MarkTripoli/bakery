@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -43,7 +42,6 @@ export type ProfileScreenProps = {
   readonly saved: boolean;
   /** A save failed for a reason other than a conflict. */
   readonly saveFailed: boolean;
-  readonly dirty: boolean;
   readonly pending: boolean;
   readonly onChange: (field: ProfileField, value: string) => void;
   readonly onSave: () => void;
@@ -60,7 +58,6 @@ export type ProfileScreenProps = {
 export function ProfileScreen(
   {
     async,
-    dirty,
     displayName,
     draft,
     email,
@@ -78,12 +75,6 @@ export function ProfileScreen(
   }: ProfileScreenProps,
 ) {
   const { translate } = useI18n();
-  const saveHadFocus = useRef(false);
-  useEffect(() => {
-    if (!saved || !saveHadFocus.current) return;
-    saveHadFocus.current = false;
-    document.getElementById(PROFILE_FIELD_IDS.name)?.focus();
-  }, [saved]);
   const field = (
     name: ProfileField,
     options: {
@@ -128,8 +119,6 @@ export function ProfileScreen(
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            saveHadFocus.current =
-              document.activeElement?.getAttribute("type") === "submit";
             onSave();
           }}
         >
@@ -211,8 +200,8 @@ export function ProfileScreen(
             </UI.Field>
             <UI.Inline gap="compact">
               <UI.Button
-                disabled={isDisconnected(async) || !dirty}
-                loading={pending}
+                aria-busy={pending || undefined}
+                disabled={isDisconnected(async)}
                 type="submit"
               >
                 {translate(

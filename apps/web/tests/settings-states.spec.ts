@@ -987,7 +987,7 @@ test.describe("security suite coarse pointer targets", () => {
     },
   );
 
-  test("Enter on Save preferences saves and puts focus back in the form", async ({ page }) => {
+  test("Enter on Save preferences saves and keeps focus on the button", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await mockUserPreferences(page);
     await page.goto("/settings/appearance");
@@ -997,7 +997,7 @@ test.describe("security suite coarse pointer targets", () => {
     await save.focus();
     await save.press("Enter");
     await expect(page.getByText("Preferences saved.")).toBeVisible();
-    await expect(page.getByLabel("Language")).toBeFocused();
+    await expect(save).toBeFocused();
   });
 
   test(
@@ -1829,7 +1829,7 @@ test.describe("profile page", () => {
     await expect(name).toBeFocused();
   });
 
-  test("Enter on Save profile saves and puts focus back in the form", async ({ page }) => {
+  test("Enter on Save profile saves and keeps focus on the button", async ({ page }) => {
     const profile = await mockProfile(page);
     await page.goto("/settings/profile");
     await page.getByLabel("Display name").fill("Alex M.");
@@ -1840,7 +1840,7 @@ test.describe("profile page", () => {
       page.getByRole("status").filter({ hasText: "Profile saved." }),
     ).toBeVisible();
     expect(profile.patches).toHaveLength(1);
-    await expect(page.getByLabel("Display name")).toBeFocused();
+    await expect(save).toBeFocused();
   });
 
   test("validation names the field and sends nothing", async ({ page }) => {

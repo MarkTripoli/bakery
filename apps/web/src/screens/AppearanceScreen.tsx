@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react";
 import * as UI from "@bakery/ui";
 import { ORGANIZATIONS_PATH } from "../app/auth-paths.ts";
 import { RouterLink } from "../app/router-link.tsx";
@@ -95,12 +94,6 @@ export function AppearanceScreen(
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
-  const saveHadFocus = useRef(false);
-  useEffect(() => {
-    if (!saved || !saveHadFocus.current) return;
-    saveHadFocus.current = false;
-    document.getElementById(APPEARANCE_FIELD_IDS.language)?.focus();
-  }, [saved]);
   const statusKey = theme === "system"
     ? resolvedTheme === "dark"
       ? "preferences.theme.status.systemDark"
@@ -202,8 +195,6 @@ export function AppearanceScreen(
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              saveHadFocus.current =
-                document.activeElement?.getAttribute("type") === "submit";
               onSave();
             }}
           >
@@ -247,8 +238,8 @@ export function AppearanceScreen(
               </UI.Text>
               <UI.Inline gap="compact">
                 <UI.Button
-                  disabled={isDisconnected(async) || !dirty}
-                  loading={pending}
+                  aria-busy={pending || undefined}
+                  disabled={isDisconnected(async)}
                   type="submit"
                 >
                   {translate(
