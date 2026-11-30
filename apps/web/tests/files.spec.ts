@@ -65,6 +65,53 @@ test.describe("desktop: a refusal belongs to one file", () => {
   });
 });
 
+test.describe("phone: long file names", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a long name stops at two lines and the details sit under it", async ({ page }) => {
+    const spaced = "quarterly " + "delivery review notes ".repeat(10) +
+      "final.md";
+    const unbroken = "x".repeat(240) + ".md";
+    const base = TREE.find((entry) => entry.id === 41)!;
+    const tree = [
+      ...TREE,
+      { ...base, id: 90, name: spaced, path: `/projects/web-app/${spaced}` },
+      {
+        ...base,
+        id: 91,
+        name: unbroken,
+        path: `/projects/web-app/${unbroken}`,
+      },
+    ];
+    await filesFixture(page, { tree });
+    await page.goto("/files/projects/web-app");
+    for (const name of [spaced, unbroken]) {
+      const row = page.getByRole("listitem").filter({
+        has: page.getByRole("link", { name, exact: true }),
+      });
+      await expect(row).toHaveCount(1);
+      const link = row.getByRole("link", { name, exact: true });
+      const details = row.locator(".ui-text");
+      await expect(details).toBeVisible();
+      const linkBox = (await link.boundingBox())!;
+      const detailsBox = (await details.boundingBox())!;
+      const lineHeight = await link.evaluate((element) =>
+        Number.parseFloat(getComputedStyle(element).lineHeight)
+      );
+      expect(linkBox.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+      expect(detailsBox.y).toBeGreaterThanOrEqual(
+        linkBox.y + linkBox.height - 1,
+      );
+    }
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth - globalThis.innerWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    await page.mouse.move(380, 800);
+    await still(page, "files-long-names-phone");
+  });
+});
+
 /** The files browser (#445): folders, a file's details, its versions and uses. */
 for (
   const viewport of [

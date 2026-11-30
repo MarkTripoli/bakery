@@ -8134,6 +8134,7 @@
   "projects.repository.names.form.refused": "⟦“{name}” çàñ'ŧ ƀë ûšëð àš à ñàɱë. ŧëšŧ çôþÿ⟧",
   "projects.repository.test.tooLong": "⟦Ûšë 200 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ñàɱë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "delivery.repository.notFound": "⟦Ŧĥàŧ ŕëþôšïŧôŕÿ ŵàšñ'ŧ ƒôûñð, šô ŧĥïš šĥôŵš àļļ ŕëþôšïŧôŕïëš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "preferences.language.organizationDefault": "⟦Ôŕĝàñïžàŧïôñ ðëƒàûļŧ ({language}) ŧëšŧ çôþÿ⟧",
   "settings.orgAccess.invite.alreadyInvited": "⟦{email} àļŕëàðÿ ĥàš àñ ïñṽïŧàŧïôñ. Ïŧ'š ûñðëŕ Ïñṽïŧàŧïôñš. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "settings.orgAccess.invite.alreadyMember": "⟦{email} ïš àļŕëàðÿ à ɱëɱƀëŕ. ŧëšŧ çô⟧",
   "settings.orgAccess.invite.emailTooLong": "⟦Àñ ëɱàïļ àððŕëšš çàñ ƀë àŧ ɱôšŧ 254 çĥàŕàçŧëŕš. ŧëšŧ çôþÿ ŧëšŧ⟧",

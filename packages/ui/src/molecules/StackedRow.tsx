@@ -20,7 +20,7 @@ export type StackedRowProps =
      * its own height, instead of the one-line 44px touch frame whose negative
      * margins would pull the line below up under a wrapped title.
      */
-    titleLines?: "one" | "wrap";
+    titleLines?: "one" | "wrap" | "clamp";
   };
 
 /**
@@ -45,7 +45,7 @@ export function StackedRow(
       data-inset={flush ? "none" : undefined}
       data-selected={selected ? "true" : undefined}
       data-state="default"
-      data-title-lines={titleLines === "wrap" ? "wrap" : undefined}
+      data-title-lines={titleLines === "one" ? undefined : titleLines}
       data-ui-component="stackedRow"
       data-variant="default"
     >
