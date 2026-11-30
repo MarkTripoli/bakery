@@ -186,6 +186,36 @@ function refusalOutcome(refusal: ConnectRefusal): ConnectionOutcome {
   }
 }
 
+async function revokeRefusedGrant(
+  fetcher: OAuth2Fetch,
+  profile: OAuth2Profile,
+  tokenResponse: unknown,
+  signal: AbortSignal,
+): Promise<void> {
+  const token = (tokenResponse as { access_token?: unknown } | null)
+    ?.access_token;
+  if (
+    profile.refusedGrantRevokeUrl === undefined || typeof token !== "string" ||
+    token.length === 0
+  ) {
+    return;
+  }
+  try {
+    const response = await fetcher(profile.refusedGrantRevokeUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        authorization: `Bearer ${token}`,
+      },
+      redirect: "error",
+      signal: deadline(signal),
+    });
+    await readBounded(response, TOKEN_RESPONSE_MAX_BYTES);
+  } catch {
+    return;
+  }
+}
+
 export async function exchangeOAuth2Code(
   fetcher: OAuth2Fetch,
   profile: OAuth2Profile,
@@ -221,7 +251,10 @@ export async function exchangeOAuth2Code(
   }
   const raw: unknown = JSON.parse(new TextDecoder().decode(body));
   const refusal = profile.refusal?.(raw) ?? null;
-  if (refusal !== null) throw new ConnectRefused(refusal);
+  if (refusal !== null) {
+    await revokeRefusedGrant(fetcher, profile, raw, signal);
+    throw new ConnectRefused(refusal);
+  }
   const parsed = providerSchema(profile).parse(raw);
   return { ...GrantedTokensSchema.parse(parsed), providerResponse: parsed };
 }
@@ -391,6 +424,7 @@ export type OAuth2BindingPreparation = Readonly<{
   grantedScopeNames: readonly string[];
   secretSlots: string;
   connectedResource: ConnectedResource | null;
+  oneAccountPerOrganization: boolean;
 }>;
 
 const preparationSlot = Symbol("private OAuth2 binding preparation");
@@ -581,6 +615,8 @@ export function createOAuth2CallbackRunner(
     }
     const prepared: OAuth2BindingPreparation = {
       connectedResource,
+      oneAccountPerOrganization:
+        provider.profile.oneAccountPerOrganization === true,
       attemptId: claim.id,
       provider: provider.slug,
       registrationId: client.registrationId,
@@ -708,6 +744,9 @@ export async function bindOAuth2Connection(
         row.status === "revoked" ? "restored" : "refreshed",
       );
     }
+    if (prepared.oneAccountPerOrganization) {
+      return await fail(ConnectionOutcome.ReconnectOtherAccount);
+    }
   }
 
   const live = await transaction.query<{ id: string; status: string }>(
@@ -728,6 +767,17 @@ export async function bindOAuth2Connection(
   }
   if (live.rows.length > 0) {
     return await fail(ConnectionOutcome.AlreadyConnected);
+  }
+  if (prepared.oneAccountPerOrganization) {
+    const other = await transaction.query(
+      `select 1 from bakery.integration_connections
+        where organization_id = $1 and provider = $2 and archived_at is null
+        limit 1`,
+      [attempt.organizationId, provider],
+    );
+    if (other.rows.length > 0) {
+      return await fail(ConnectionOutcome.AlreadyConnected);
+    }
   }
   const installationId = await storeInstallation();
   const connection = await transaction.query<{ id: string }>(

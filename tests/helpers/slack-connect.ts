@@ -62,6 +62,9 @@ export function fakeSlack(
         ...answers.tokenResponse,
       });
     }
+    if (input.href === "https://slack.com/api/auth.revoke") {
+      return Response.json({ ok: true, revoked: true });
+    }
     if (input.href === "https://slack.com/api/auth.test") {
       if (answers.authTest !== null) return answers.authTest();
       const ok = headers.get("authorization") === `Bearer ${issued.token}`;
