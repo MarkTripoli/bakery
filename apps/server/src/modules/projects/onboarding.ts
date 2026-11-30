@@ -11,18 +11,29 @@ import {
   appendDomainEvent,
 } from "@bakery/persistence/event-audit";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
-import { createTrustedRepositoryResolver } from "../knowledge/import.ts";
+import {
+  createTrustedRepositoryResolver,
+  hasOperatorRepositoryEntry,
+} from "../knowledge/import.ts";
 import {
   deriveRepositoryInspectionConfig,
   inspectTrustedRepositorySource,
+  RepositoryInspectionError,
   repositoryInspectionSourceMetadata,
 } from "./repository-inspect.ts";
+import {
+  type ConnectedRepositoryDependencies,
+  fetchConnectedRepositorySnapshot,
+} from "./connected-source.ts";
 import {
   encodedByteLength,
   inspectionInputWithinBudget,
 } from "./inspection-budget.ts";
 import { profileDigest } from "./postgres.ts";
-import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  type PgTransactionClient,
+  WORKER_OFFLINE_AFTER_SECONDS,
+} from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 
 type LockedRepository = {
@@ -78,7 +89,99 @@ function pathId(context: ActionContext): string {
   if (!id) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   return id;
 }
-export async function onboardRepository(context: ActionContext) {
+async function requireInspectionMachine(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<void> {
+  const machines = (await transaction.query<{
+    linked: number;
+    ready: number;
+  }>(
+    `select count(*)::int as linked,
+            count(*) filter (
+              where status = 'online' and desired_mode = 'accepting'
+                and capabilities ? 'git'
+                and last_heartbeat_at >=
+                  clock_timestamp() - ($2::integer * interval '1 second')
+            )::int as ready
+       from bakery.worker_hosts
+      where organization_id = $1 and archived_at is null
+        and status <> 'revoked'`,
+    [organizationId, WORKER_OFFLINE_AFTER_SECONDS],
+  )).rows[0];
+  if (!machines || machines.linked === 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "no_machine_linked" },
+    });
+  }
+  if (machines.ready === 0) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "no_machine_ready" },
+    });
+  }
+}
+
+function inspectionRefusal(error: RepositoryInspectionError): never {
+  if (error.code === "deadline") {
+    throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+  }
+  if (error.code === "source_limit") {
+    throw new StandardError({
+      code: "UNPROCESSABLE",
+      params: { reason: "source_limit" },
+    });
+  }
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "source_unreadable" },
+  });
+}
+
+function deriveObservedConfig(
+  ...args: Parameters<typeof deriveRepositoryInspectionConfig>
+): ReturnType<typeof deriveRepositoryInspectionConfig> {
+  try {
+    return deriveRepositoryInspectionConfig(...args);
+  } catch (error) {
+    if (error instanceof RepositoryInspectionError) inspectionRefusal(error);
+    throw error;
+  }
+}
+
+function logRefusal(context: ActionContext, error: unknown): void {
+  console.warn(JSON.stringify({
+    component: "projects",
+    event: "repository_check_refused",
+    code: error instanceof StandardError ? error.code : null,
+    reason: error instanceof StandardError
+      ? error.params?.reason ?? null
+      : null,
+    errorClass: error instanceof Error ? error.name : typeof error,
+    repositoryId: context.params.id ?? null,
+    requestId: context.requestId,
+    traceId: context.traceId,
+  }));
+}
+
+export function createOnboardRepository(
+  dependencies: ConnectedRepositoryDependencies,
+) {
+  return async (context: ActionContext) => {
+    try {
+      return await onboardRepository(context, dependencies);
+    } catch (error) {
+      logRefusal(context, error);
+      throw error;
+    }
+  };
+}
+
+async function onboardRepository(
+  context: ActionContext,
+  dependencies: ConnectedRepositoryDependencies,
+) {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
@@ -88,7 +191,7 @@ export async function onboardRepository(context: ActionContext) {
     organizationId,
     repositoryId,
   );
-  const inflight = await transaction.query(
+  const inflight = await transaction.query<{ id: string }>(
     `select o.id from bakery.repository_onboardings o
        join bakery.jobs j on j.organization_id = o.organization_id and j.id = o.job_id
       where o.organization_id = $1 and o.repository_id = $2
@@ -98,7 +201,10 @@ export async function onboardRepository(context: ActionContext) {
   if (inflight.rows.length !== 0) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "inspection_in_flight" },
+      params: {
+        reason: "inspection_in_flight",
+        existingResourceId: inflight.rows[0].id,
+      },
     });
   }
   if (repository.active_profile_id === null) {
@@ -146,20 +252,25 @@ export async function onboardRepository(context: ActionContext) {
     applicationId: repository.application_id,
     repositoryId,
   };
-  const mapping = await createTrustedRepositoryResolver().resolve({
+  const trustedScope = {
     organizationId,
     applicationId: repository.application_id,
     repositoryUuid: repositoryId,
-  });
-  const envelope = await inspectTrustedRepositorySource(
-    scope,
-    mapping,
-    context.signal,
-  );
-  const observedConfig = deriveRepositoryInspectionConfig(
-    config.data,
-    envelope,
-  );
+  };
+  await requireInspectionMachine(transaction, organizationId);
+  const envelope = hasOperatorRepositoryEntry(trustedScope)
+    ? await inspectTrustedRepositorySource(
+      scope,
+      await createTrustedRepositoryResolver().resolve(trustedScope),
+      context.signal,
+    )
+    : await inspectConnectedRepository(
+      transaction,
+      dependencies,
+      scope,
+      context.signal,
+    );
+  const observedConfig = deriveObservedConfig(config.data, envelope);
   const id = crypto.randomUUID();
   const jobId = crypto.randomUUID();
   const input = RepositoryInspectionJobInputSchema.parse({
@@ -255,6 +366,37 @@ export async function onboardRepository(context: ActionContext) {
     ...context,
     params: { ...context.params, id },
   });
+}
+
+async function inspectConnectedRepository(
+  transaction: PgTransactionClient,
+  dependencies: ConnectedRepositoryDependencies,
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  },
+  signal: AbortSignal,
+) {
+  const snapshot = await fetchConnectedRepositorySnapshot(
+    transaction,
+    dependencies,
+    scope,
+    signal,
+  );
+  try {
+    return await inspectTrustedRepositorySource(
+      scope,
+      snapshot,
+      signal,
+      "snapshot",
+    );
+  } catch (error) {
+    if (error instanceof RepositoryInspectionError) inspectionRefusal(error);
+    throw error;
+  } finally {
+    await snapshot.cleanup();
+  }
 }
 
 export async function getRepositoryOnboarding(context: ActionContext) {

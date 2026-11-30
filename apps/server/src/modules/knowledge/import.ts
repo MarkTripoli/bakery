@@ -359,6 +359,20 @@ async function validateTrustedRepositorySource(
   return source;
 }
 
+export function hasOperatorRepositoryEntry(
+  scope: TrustedRepositoryScope,
+  operatorConfig?: unknown,
+): boolean {
+  try {
+    const config = parseOperatorConfig(
+      operatorConfig === undefined ? readEnvironmentConfig() : operatorConfig,
+    );
+    return config.has(configKey(scope));
+  } catch {
+    return false;
+  }
+}
+
 export function createTrustedRepositoryResolver(
   operatorConfig?: unknown,
 ): TrustedRepositoryResolver {

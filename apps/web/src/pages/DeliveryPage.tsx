@@ -30,8 +30,7 @@ import {
   sizeAndQualityOf,
 } from "../screens/delivery/delivery-display.ts";
 import {
-  deliveryWindow,
-  deliveryWindowTooLong,
+  deliveryRange,
   formatDay,
   isDeliveryPeriod,
 } from "../screens/delivery/delivery-window.ts";
@@ -80,19 +79,19 @@ export function DeliveryPage() {
   // The clock is read once per mount: a `new Date()` in render would mint a new
   // window every pass, change every query key and refetch forever.
   const [now] = useState(() => new Date());
-  const window = useMemo(
-    () => deliveryWindow(period, now, custom),
+  const range = useMemo(
+    () => deliveryRange(period, now, custom),
     [period, now, custom.from, custom.to],
   );
-  const rangeReversed = window.from.getTime() > window.to.getTime();
-  const tooLong = deliveryWindowTooLong(window) || rangeReversed;
+  const periodProblem = range.problem;
+  const window = range.window ?? { from: now, to: now };
   const base = {
     from: window.from.toISOString(),
     to: window.to.toISOString(),
     resolution: "day" as const,
     ...(repositoryId === null ? {} : { repositoryId }),
   };
-  const enabled = !tooLong;
+  const enabled = periodProblem === null;
   const metric = SHOW_METRIC[show ?? "merged"];
   const chartMetric = show === null || show === "merged"
     ? "prs.merged"
@@ -132,7 +131,7 @@ export function DeliveryPage() {
   const failed = queries.find((query) => query.isError);
   const forbidden = failed !== undefined &&
     isForbiddenFailure(failed.error as never);
-  const loading = queries.some((query) => query.isPending) || tooLong;
+  const loading = queries.some((query) => query.isPending);
   const data = [merged.data, closed.data, open.data, tasks.data, lines.data];
 
   const mergedCount = countFigure(merged.data);
@@ -144,6 +143,8 @@ export function DeliveryPage() {
 
   const state: DeliveryScreenProps["state"] = forbidden
     ? "notFound"
+    : periodProblem !== null
+    ? "badPeriod"
     : loading
     ? "loading"
     : failed !== undefined
@@ -186,12 +187,7 @@ export function DeliveryPage() {
       <DeliveryScreen
         canReconnect={access.data?.role === "admin"}
         connectHref="/projects"
-        custom={custom.from === "" && custom.to === ""
-          ? {
-            from: formatDay(window.from),
-            to: formatDay(new Date(window.to.getTime() - 1)),
-          }
-          : custom}
+        custom={custom}
         chart={{
           status: chart.isError
             ? "error"
@@ -253,8 +249,7 @@ export function DeliveryPage() {
         onShowLast30Days={() =>
           write({ [PERIOD]: "last30", [FROM]: undefined, [TO]: undefined })}
         period={period}
-        periodTooLong={tooLong}
-        rangeReversed={rangeReversed}
+        periodProblem={periodProblem}
         reconnectHref={INSTALLATION_INTEGRATIONS_PATH}
         records={{
           status: rowsStatus,
@@ -288,7 +283,6 @@ type SeriesBase = {
   readonly repositoryId?: string;
 };
 
-/** One metric over the page's window; a refused or too-long window is not asked. */
 function useSeries(
   metric: MetricsQuery["metric"],
   base: SeriesBase,

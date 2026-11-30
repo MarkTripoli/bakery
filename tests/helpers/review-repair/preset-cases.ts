@@ -1110,6 +1110,7 @@ function registerProfileAndCopyCases(): void {
         mappingRevision: "rev-1",
         mappingDigest: "a".repeat(64),
         baseSha: "b".repeat(40),
+        skipped: { count: 0, entries: [] },
         manifestDigest: await sha256Hex(canonicalJson([])),
       },
       entries: [],

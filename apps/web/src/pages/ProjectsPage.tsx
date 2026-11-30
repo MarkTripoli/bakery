@@ -555,6 +555,7 @@ export function ProjectsPage() {
             applications={applicationItems}
             candidates={candidates}
             failure={failure}
+            githubMissing={connection.isSuccess && !githubConnected}
             loadFailed={connection.isError}
             loading={connection.isPending}
             pending={mutations.createRepository.isPending ||

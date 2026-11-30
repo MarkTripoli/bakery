@@ -793,6 +793,18 @@ Deno.test("real provider registration and session boundaries fail closed", async
     const expiredBody = await expired.text();
     failureBodies.push(expiredBody);
     assert(expiredBody.includes(AuthProblemCode.Expired));
+    const overExpiredCookie = await fixture.app.fetch(authRequest(
+      "/api/auth/sign-in/email",
+      { email: invitedEmail, password },
+      { cookie: invitedCookie },
+    ));
+    assertEquals(overExpiredCookie.status, 200);
+    const signedInAgain = await fixture.app.fetch(
+      new Request(`${authTestOrigin}/v1/me`, {
+        headers: { cookie: sessionCookie(overExpiredCookie) },
+      }),
+    );
+    assertEquals(signedInAgain.status, 200);
 
     const revokedSignIn = await fixture.app.fetch(authRequest(
       "/api/auth/sign-in/email",

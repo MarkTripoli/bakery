@@ -142,6 +142,13 @@ export const INSPECTION_PUBLISH_OVERHEAD_BYTES = encodedByteLength(
       mappingDigest: HEX64,
       baseSha: HEX64,
       manifestDigest: HEX64,
+      skipped: {
+        count: 1_000_000,
+        entries: Array.from({ length: 8 }, () => ({
+          path: "a".repeat(INSPECTION_MAX_PATH_LENGTH),
+          reason: "over_limit" as const,
+        })),
+      },
       envelopeDigest: HEX64,
       envelopeBytes: 8 * 1024 * 1024,
       decodedBytes: 4 * 1024 * 1024,
@@ -149,6 +156,12 @@ export const INSPECTION_PUBLISH_OVERHEAD_BYTES = encodedByteLength(
     },
   }),
 );
+
+export const INSPECTION_GROUP_CHECKS = 2;
+
+export const INSPECTION_GROUP_PATH_BYTES_MAX =
+  INSPECTION_DERIVED_CHECK_ALLOWANCE *
+  INSPECTION_MAX_PATH_LENGTH / INSPECTION_GROUP_CHECKS;
 
 /** Check count the publish bound charges report room for. */
 export const INSPECTION_PUBLISH_CHECK_COUNT = INSPECTION_FIXED_CHECKS +

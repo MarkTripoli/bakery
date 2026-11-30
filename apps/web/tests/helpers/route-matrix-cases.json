@@ -108,6 +108,10 @@
     "path": "/machines/new"
   },
   {
+    "id": "machine-link",
+    "path": "/machines/link"
+  },
+  {
     "id": "machine-new-by-hand",
     "path": "/machines/new/by-hand"
   },

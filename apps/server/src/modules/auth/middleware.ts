@@ -305,13 +305,6 @@ export function createBrowserSessionMiddleware(options: {
     if (token) {
       try {
         state = await options.store.findSessionState(token);
-        if (state && state.expiresAt.getTime() <= now().getTime()) {
-          return problemResponse(
-            context,
-            new StandardError({ code: AuthProblemCode.Expired }),
-            { publicBaseUrl: options.publicBaseUrl },
-          );
-        }
       } catch (cause) {
         return problemResponse(
           context,
@@ -319,6 +312,17 @@ export function createBrowserSessionMiddleware(options: {
           { publicBaseUrl: options.publicBaseUrl },
         );
       }
+    }
+    const refuseExpired = () =>
+      problemResponse(
+        context,
+        new StandardError({ code: AuthProblemCode.Expired }),
+        { publicBaseUrl: options.publicBaseUrl },
+      );
+    if (state && state.expiresAt.getTime() <= now().getTime()) {
+      if (!options.allowAnonymous) return refuseExpired();
+      await next();
+      return;
     }
     let session: Awaited<ReturnType<typeof options.auth.api.getSession>>;
     try {
@@ -356,11 +360,9 @@ export function createBrowserSessionMiddleware(options: {
       );
     }
     if (expiresAt <= now().getTime()) {
-      return problemResponse(
-        context,
-        new StandardError({ code: AuthProblemCode.Expired }),
-        { publicBaseUrl: options.publicBaseUrl },
-      );
+      if (!options.allowAnonymous) return refuseExpired();
+      await next();
+      return;
     }
 
     if (options.assurance !== "skip") {

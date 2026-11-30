@@ -17,6 +17,7 @@ import {
 } from "../app/auth-form.ts";
 import {
   isDesktopSignInReturn,
+  peekReturnTo,
   postSignInDestination,
   rememberReturnTo,
   safeSessionStorage,
@@ -531,6 +532,7 @@ export function SignInPage(
       failureTone={failureText?.tone ?? "error"}
       focusRecoveryHeading
       onForgotPassword={onForgotPassword}
+      returnKept={peekReturnTo() !== null}
       notice={reason === "factor" ? "auth.factorRequired.description" : null}
       onBackToSignIn={() => {
         abortContinuation();

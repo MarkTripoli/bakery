@@ -12,10 +12,11 @@ import {
 } from "./roles.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
+  createOnboardRepository,
   getRepositoryObservation,
   getRepositoryOnboarding,
-  onboardRepository,
 } from "./onboarding.ts";
+import type { ConnectedRepositoryDependencies } from "./connected-source.ts";
 
 export { assertNextRevision, profileDigest } from "./postgres.ts";
 export {
@@ -156,7 +157,13 @@ async function resolveRole(
   return resolution;
 }
 
-export function createProjectsHandlers(secret: string): ProjectsActionHandlers {
+export function createProjectsHandlers(
+  secret: string,
+  connected: ConnectedRepositoryDependencies = {
+    readToken: null,
+    gitOrigin: "",
+  },
+): ProjectsActionHandlers {
   return {
     listApplications: createApplicationsListHandler(secret),
     getApplication,
@@ -170,7 +177,7 @@ export function createProjectsHandlers(secret: string): ProjectsActionHandlers {
     createProfile,
     getEffectiveRules: getEffectiveRepositoryRules,
     previewRepositoryRules: previewRepositoryRuleOverrides,
-    onboardRepository,
+    onboardRepository: createOnboardRepository(connected),
     getRepositoryOnboarding,
     getRepositoryObservation,
     listRoles: createRolesListHandler(secret),

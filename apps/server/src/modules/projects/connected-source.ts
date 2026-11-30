@@ -1,0 +1,256 @@
+import { StandardError } from "@bakery/contracts/http";
+import type { PgTransactionClient } from "../../platform/database.ts";
+import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
+import {
+  gitLauncherArgs,
+  makeRepositoryCheckDirectory,
+  SERVER_GIT_LAUNCHER,
+} from "../../platform/server-exec.ts";
+import type { TrustedRepositorySource } from "../knowledge/import.ts";
+import { approveAddress } from "../catalog/source-adapters.ts";
+import { nodeResolver } from "../../platform/telemetry-destinations/address-policy.ts";
+
+export const CONNECTED_MAPPING_PREFIX = "connection:";
+const FETCH_DEADLINE_MS = 60_000;
+const FETCH_CONFIG = [
+  "-c",
+  "credential.helper=",
+  "-c",
+  "core.askPass=",
+  "-c",
+  "http.followRedirects=false",
+  "-c",
+  "protocol.version=2",
+];
+
+export type ConnectedRepositoryTokenSource = (
+  transaction: PgTransactionClient,
+  repository: ConnectedRepositoryRow,
+  signal: AbortSignal,
+) => Promise<string>;
+
+export type ConnectedRepositoryDependencies = {
+  readToken: ConnectedRepositoryTokenSource | null;
+  gitOrigin: string;
+};
+
+export type ConnectedRepositorySnapshot = TrustedRepositorySource & {
+  cleanup(): Promise<void>;
+};
+
+export type ConnectedRepositoryRow = {
+  owner: string;
+  name: string;
+  defaultBranch: string;
+  providerRepoId: string;
+  connectionId: string;
+  connectionStatus: string;
+  installationStatus: string;
+  installationExternalId: string;
+  registrationId: string;
+};
+
+function dependencyUnavailable(): never {
+  throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+}
+
+function sourceUnreadable(): never {
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "source_unreadable" },
+  });
+}
+
+export async function connectedMappingDigest(
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  },
+  mappingRevision: string,
+  snapshotSha: string,
+): Promise<string> {
+  return await sha256Hex(canonicalJson({
+    applicationId: scope.applicationId.toLowerCase(),
+    mappingRevision,
+    organizationId: scope.organizationId.toLowerCase(),
+    repositoryUuid: scope.repositoryId.toLowerCase(),
+    snapshotSha,
+    source: "provider_connection",
+  }));
+}
+
+export function connectedMappingRevision(providerRepoId: string): string {
+  return `${CONNECTED_MAPPING_PREFIX}${providerRepoId}`;
+}
+
+export async function loadConnectedRepository(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<ConnectedRepositoryRow> {
+  const row = (await transaction.query<ConnectedRepositoryRow>(
+    `select r.owner, r.name, r.default_branch as "defaultBranch",
+            r.provider_repo_id as "providerRepoId",
+            c.id as "connectionId", c.status as "connectionStatus",
+            i.status as "installationStatus",
+            i.external_authorization_id as "installationExternalId",
+            i.registration_id as "registrationId"
+       from bakery.repositories r
+       join bakery.integration_connections c
+         on c.organization_id = r.organization_id
+        and c.id = r.integration_connection_id
+        and c.archived_at is null
+       join bakery.integration_installations i on i.id = c.installation_id
+      where r.organization_id = $1 and r.id = $2`,
+    [organizationId, repositoryId],
+  )).rows[0];
+  if (!row) sourceUnreadable();
+  return row;
+}
+
+async function runLauncher(
+  directory: string,
+  args: string[],
+  signal: AbortSignal,
+): Promise<string> {
+  signal.throwIfAborted();
+  const child = new Deno.Command(SERVER_GIT_LAUNCHER, {
+    args: gitLauncherArgs(directory, args),
+    cwd: directory,
+    clearEnv: true,
+    env: {},
+    stdin: "null",
+    stdout: "piped",
+    stderr: "null",
+  }).spawn();
+  let stopped = false;
+  const kill = () => {
+    stopped = true;
+    try {
+      child.kill("SIGTERM");
+    } catch {
+      return;
+    }
+  };
+  const timer = setTimeout(kill, FETCH_DEADLINE_MS);
+  signal.addEventListener("abort", kill, { once: true });
+  try {
+    const output = await child.output();
+    if (stopped) dependencyUnavailable();
+    if (!output.success) sourceUnreadable();
+    return new TextDecoder().decode(output.stdout).trim();
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", kill);
+  }
+}
+
+export const SNAPSHOT_PACK_BYTES = 268_435_456;
+
+export async function packReachedSizeCap(directory: string): Promise<boolean> {
+  try {
+    for await (const entry of Deno.readDir(`${directory}/objects/pack`)) {
+      if (!entry.isFile || !entry.name.startsWith("tmp_pack_")) continue;
+      const { size } = await Deno.stat(
+        `${directory}/objects/pack/${entry.name}`,
+      );
+      if (size >= SNAPSHOT_PACK_BYTES) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+function sourceTooLarge(): never {
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "source_too_large" },
+  });
+}
+
+function basicAuthorization(token: string): string {
+  return btoa(`x-access-token:${token}`);
+}
+
+export async function fetchConnectedRepositorySnapshot(
+  transaction: PgTransactionClient,
+  dependencies: ConnectedRepositoryDependencies,
+  scope: {
+    organizationId: string;
+    applicationId: string;
+    repositoryId: string;
+  },
+  signal: AbortSignal,
+): Promise<ConnectedRepositorySnapshot> {
+  const row = await loadConnectedRepository(
+    transaction,
+    scope.organizationId,
+    scope.repositoryId,
+  );
+  if (dependencies.readToken === null) sourceUnreadable();
+  const token = await dependencies.readToken(transaction, row, signal);
+  const origin = dependencies.gitOrigin;
+  const url = `${origin}/${encodeURIComponent(row.owner)}/${
+    encodeURIComponent(row.name)
+  }.git`;
+  const approved = await approveAddress(
+    { resolveHost: nodeResolver, publicAddressesOnly: false },
+    url,
+  ).catch(() => sourceUnreadable());
+  const directory = await makeRepositoryCheckDirectory();
+  const cleanup = () => Deno.remove(directory, { recursive: true });
+  try {
+    await runLauncher(directory, ["init", "--bare"], signal);
+    const configPath = `${directory}/config`;
+    const config = await Deno.readTextFile(configPath);
+    await Deno.writeTextFile(
+      configPath,
+      `${config}[http]\n\textraHeader = Authorization: Basic ${
+        basicAuthorization(token)
+      }\n`,
+    );
+    try {
+      await runLauncher(directory, [
+        ...FETCH_CONFIG,
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
+        "fetch",
+        "--no-tags",
+        "--depth=1",
+        "--",
+        url,
+        `refs/heads/${row.defaultBranch}`,
+      ], signal).catch(async (error) => {
+        if (await packReachedSizeCap(directory)) sourceTooLarge();
+        throw error;
+      });
+    } finally {
+      await Deno.writeTextFile(configPath, config);
+    }
+    const snapshotSha = await runLauncher(
+      directory,
+      ["rev-parse", "--verify", "FETCH_HEAD^{commit}"],
+      signal,
+    );
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(snapshotSha)) {
+      sourceUnreadable();
+    }
+    const mappingRevision = connectedMappingRevision(row.providerRepoId);
+    return {
+      bareRepositoryPath: await Deno.realPath(directory),
+      mappingRevision,
+      mappingDigest: await connectedMappingDigest(
+        scope,
+        mappingRevision,
+        snapshotSha,
+      ),
+      snapshotSha,
+      cleanup,
+    };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+}

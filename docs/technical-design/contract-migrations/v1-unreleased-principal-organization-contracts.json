@@ -1,13 +1,53 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+    "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:ea843a46d86435b2af51fad1d665d0f1c98ec43c1e7d1026f9a3f6c8b859d2d0",
-  "reason": "Rebound onto main 7937063c: the GitHub App registration read gains public (who can install the App) and each integration connection read gains installationSettingsUrl. The earlier approval for 6bd9003a is displaced.",
+  "targetCompatibilityDigest": "sha256:070b03f762d972da7f95d6e94d3abc7b27ea51b5f864b49ad2f67c2e0157dace",
+  "reason": "Rebound onto main 5832b8f5: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for c0bf7912 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c0bf7912017fdfd9028d41d802b7d07eed703d27"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main c0bf7912: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 7937063c is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread. The earlier approval for 6bd9003a is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -55,6 +55,9 @@
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
+.ui-heading[data-tone="muted"] {
+  color: var(--color-fg-muted);
+}
 .ui-heading[data-tone="danger"] {
   align-items: flex-start;
   color: var(--color-destructive);
