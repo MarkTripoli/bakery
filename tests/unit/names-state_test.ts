@@ -2,10 +2,12 @@ import { assertEquals } from "@std/assert";
 import {
   archiveInput,
   changed,
-  createInput,
+  createInputs,
+  editInputs,
   nameProblem,
   namesOf,
-  updateInput,
+  otherNames,
+  refusedOther,
   valuesOf,
 } from "../../apps/web/src/pages/projects/names-state.ts";
 
@@ -45,21 +47,65 @@ Deno.test("a name is required and each field is bounded", () => {
   assertEquals(nameProblem({ ...ok, note: "x".repeat(200) }), null);
 });
 
-Deno.test("empty other names and note are sent as null, and text is trimmed", () => {
+Deno.test("other names split on commas, trimmed, without blanks or repeats", () => {
+  assertEquals(otherNames("web, api, , Web ,api"), ["web", "api"]);
+  assertEquals(otherNames("  "), []);
+});
+
+Deno.test("adding writes the name, then each other name as a name of its own", () => {
+  const writes = createInputs("a", "r1", {
+    name: " api ",
+    others: "web, API, core",
+    note: " n ",
+  });
   assertEquals(
-    createInput("a", "r1", { name: " api ", others: " ", note: " n " }),
-    {
-      applicationId: "a",
-      repositoryId: "r1",
-      role: "api",
-      alias: null,
-      provenance: "n",
-    },
+    writes.map((write) => [write.name, write.input.role, write.input.alias]),
+    [[null, "api", null], ["web", "web", null], ["core", "core", null]],
   );
+  assertEquals(writes[1]!.input, {
+    applicationId: "a",
+    repositoryId: "r1",
+    role: "web",
+    alias: null,
+    provenance: "n",
+  });
   assertEquals(
-    updateInput(binding(), { name: "api", others: "backend", note: "" }),
-    { expectedVersion: 3, role: "api", alias: "backend", provenance: null },
+    createInputs("a", "r1", { name: "api", others: " ", note: "" }).length,
+    1,
   );
+});
+
+Deno.test("editing keeps a saved alias and writes only the other names not yet saved", () => {
+  const { update, creates } = editInputs(binding({ alias: "backend" }), {
+    name: "api",
+    others: "backend, core",
+    note: "",
+  });
+  assertEquals(update, {
+    expectedVersion: 3,
+    role: "api",
+    alias: "backend",
+    provenance: null,
+  });
+  assertEquals(creates.map((write) => write.input.role), ["core"]);
+  assertEquals(
+    editInputs(binding({ alias: "backend" }), {
+      name: "api",
+      others: "",
+      note: "",
+    }).update.alias,
+    null,
+  );
+});
+
+Deno.test("an other name the server would refuse is found before anything is sent", () => {
+  const ok = { name: "api", others: "web", note: "" };
+  assertEquals(refusedOther(ok), null);
+  assertEquals(
+    refusedOther({ ...ok, others: "web, my service" }),
+    "my service",
+  );
+  assertEquals(refusedOther({ ...ok, others: "-web" }), "-web");
 });
 
 Deno.test("archive and restore switch the same name off and on, carrying the version", () => {
@@ -79,4 +125,9 @@ Deno.test("a name is changed only when a value differs from what is saved", () =
   assertEquals(changed(saved, valuesOf(saved)), false);
   assertEquals(changed(saved, { ...valuesOf(saved), note: "other" }), true);
   assertEquals(changed(saved, { ...valuesOf(saved), name: " api " }), false);
+  assertEquals(
+    changed(saved, { ...valuesOf(saved), others: "backend, core" }),
+    true,
+  );
+  assertEquals(changed(saved, { ...valuesOf(saved), others: "" }), true);
 });

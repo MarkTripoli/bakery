@@ -1523,17 +1523,21 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByLabel(/^Name\*?$/).fill("  api  ");
     await sheet(page).getByLabel("Other names").fill("backend");
     await sheet(page).getByRole("button", { name: "Save name" }).click();
-    await expect(card(page).getByTestId("name-api")).toContainText(
-      "also: backend",
-    );
-    expect(seen.nameWrites).toHaveLength(1);
+    await expect(card(page).getByTestId("name-backend")).toBeVisible();
+    expect(seen.nameWrites).toHaveLength(2);
     expect(seen.nameWrites[0].body).toMatchObject({
       role: "api",
-      alias: "backend",
+      alias: null,
       provenance: null,
       repositoryId: REPOSITORY_ID,
     });
+    expect(seen.nameWrites[1].body).toMatchObject({
+      role: "backend",
+      alias: null,
+      repositoryId: REPOSITORY_ID,
+    });
     expect(seen.nameWrites[0].key).not.toBeNull();
+    expect(seen.nameWrites[1].key).not.toBe(seen.nameWrites[0].key);
   });
 
   test("a name is required, and nothing is sent without one", async ({ page }) => {
@@ -1564,15 +1568,74 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByLabel("Other names").fill("backend, core");
     await expect(save).toBeEnabled();
     await save.click();
-    await expect(sheet(page).getByText("also: backend, core")).toBeVisible();
-    expect(seen.nameWrites).toHaveLength(1);
-    expect(seen.nameWrites[0].method).toBe("PATCH");
+    await expect(sheet(page).getByTestId("name-row-core")).toBeVisible();
+    expect(seen.nameWrites.map((write) => write.method)).toEqual([
+      "PATCH",
+      "POST",
+    ]);
     expect(seen.nameWrites[0].ifMatch).toBe("1");
     expect(seen.nameWrites[0].body).toMatchObject({
       expectedVersion: 1,
       role: "api",
-      alias: "backend, core",
+      alias: "backend",
     });
+    expect(seen.nameWrites[1].body).toMatchObject({
+      role: "core",
+      alias: null,
+      repositoryId: REPOSITORY_ID,
+    });
+  });
+
+  test("other names with commas are saved as separate names, without blanks or repeats", async ({ page }) => {
+    const { seen } = await open(page);
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web, api2, , web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByTestId("name-row-api2")).toBeVisible();
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
+      "api",
+      "web",
+      "api2",
+    ]);
+    expect(seen.nameWrites.every((write) => write.body.alias === null)).toBe(
+      true,
+    );
+  });
+
+  test("an other name the server refuses is named under Other names, with focus there and the text kept", async ({ page }) => {
+    const { seen } = await open(page, { refuseRole: "web" });
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    const others = sheet(page).getByLabel("Other names");
+    await others.fill("web");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“web” can't be used as a name."))
+      .toBeVisible();
+    await expect(sheet(page).getByText("Refused.")).toBeVisible();
+    await expect(others).toBeFocused();
+    await expect(others).toHaveValue("web");
+    await expect(sheet(page).getByText("The change could not be saved."))
+      .toHaveCount(0);
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
+      "api",
+      "web",
+    ]);
+  });
+
+  test("an other name with a space is named before anything is sent", async ({ page }) => {
+    const { seen } = await open(page);
+    await card(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByRole("button", { name: "Add a name" }).click();
+    await sheet(page).getByLabel(/^Name\*?$/).fill("api");
+    await sheet(page).getByLabel("Other names").fill("web, my service");
+    await sheet(page).getByRole("button", { name: "Save name" }).click();
+    await expect(sheet(page).getByText("“my service” can't be used as a name."))
+      .toBeVisible();
+    await expect(sheet(page).getByLabel("Other names")).toBeFocused();
+    expect(seen.nameWrites).toHaveLength(0);
   });
 
   test("archiving a name takes it off the card and Restore brings it back", async ({ page }) => {
@@ -1715,6 +1778,16 @@ test.describe("names, testing a name, and details for support", () => {
     await expect(dialog.getByTestId("test-name-result")).toContainText(
       "That name points to a repository that is archived.",
     );
+  });
+
+  test("a name over 200 characters gets a length error, not Enter a name", async ({ page }) => {
+    const { seen } = await open(page);
+    const dialog = await test_(page, "x".repeat(201));
+    await expect(
+      dialog.getByText("Use 200 characters or fewer. This name has 201."),
+    ).toBeVisible();
+    await expect(dialog.getByText("Enter a name.")).toHaveCount(0);
+    expect(seen.resolves).toHaveLength(0);
   });
 
   test("a name from another application is its own answer", async ({ page }) => {

@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryResponse,
   RoleBindingResponse,
 } from "../../api/client.ts";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   changed,
@@ -11,6 +12,7 @@ import {
   isActive,
   nameProblem,
   type NameValues,
+  refusedOther,
   valuesOf,
 } from "./names-state.ts";
 import { useRepositoryNames } from "./use-repository-names.ts";
@@ -37,6 +39,12 @@ export function NamesSheet(
   const [tried, setTried] = useState(false);
 
   const problem = nameProblem(values);
+  const refused = refusedOther(values);
+  const refusedOthers = writes.refusal !== null
+    ? writes.refusal
+    : tried && refused !== null
+    ? { name: refused, reason: null }
+    : null;
   const disabled = !canManage || writes.pending;
   const set = (patch: Partial<NameValues>) =>
     setValues({ ...values, ...patch });
@@ -53,9 +61,18 @@ export function NamesSheet(
     setTried(false);
     writes.clearFailure();
   };
+  const focusOthers = () =>
+    focusAfterPaint(() => globalThis.document.getElementById(`${id}-others`));
+  useEffect(() => {
+    if (writes.refusal !== null) focusOthers();
+  }, [writes.refusal]);
   const submit = async () => {
     setTried(true);
     if (problem !== null || disabled) return;
+    if (refused !== null) {
+      focusOthers();
+      return;
+    }
     const saved = editing === null
       ? await writes.add(values)
       : await writes.edit(editing, values);
@@ -227,6 +244,13 @@ export function NamesSheet(
                 hint={translate(
                   "projects.repository.names.form.othersHelp" as never,
                 )}
+                error={refusedOthers === null ? undefined : [
+                  translate(
+                    "projects.repository.names.form.refused" as never,
+                    { name: refusedOthers.name },
+                  ),
+                  refusedOthers.reason,
+                ].filter((part) => part !== null).join(" ")}
               >
                 <UI.TextInput
                   type="text"
@@ -234,6 +258,7 @@ export function NamesSheet(
                   name="others"
                   autoComplete="off"
                   disabled={disabled}
+                  invalid={refusedOthers !== null}
                   value={values.others}
                   onChange={(others) => set({ others })}
                 />

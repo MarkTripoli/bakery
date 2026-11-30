@@ -85,6 +85,7 @@ export type Options = {
   names?: Name[];
   /** What writing a name answers. */
   nameWrite?: "conflict" | "down";
+  refuseRole?: string;
   /** What testing a name finds. */
   resolve?: "this" | "other" | "none" | "archived" | "ambiguous" | "foreign";
 };
@@ -756,6 +757,11 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         }
         if (options.nameWrite === "down") {
           return route.fulfill(problem(500, "INTERNAL"));
+        }
+        if (body.role === options.refuseRole) {
+          return route.fulfill(
+            problem(422, "UNPROCESSABLE", "binding_key_invalid"),
+          );
         }
         const row = {
           id: uuid(5500 + nameRows.length),
