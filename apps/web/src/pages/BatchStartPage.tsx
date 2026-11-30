@@ -439,6 +439,47 @@ export function BatchStartPage() {
     />
   );
 
+  if (lookups.sourcesReady && choices.length === 0) {
+    return (
+      <>
+        <ShellActiveNavigation id="issues" />
+        <BatchBreadcrumbs current={translate("batches.start.title" as never)} />
+        <UI.Stack gap="spacious" data-testid="batch-start-page">
+          <UI.PageHeader
+            variant="list"
+            flush
+            title={translate("batches.start.title" as never)}
+            subtitle={translate("batches.start.description" as never)}
+          />
+          <UI.EmptyState
+            title={translate("batches.start.empty.title" as never)}
+            description={lookups.accessSettled
+              ? translate(
+                (lookups.isAdmin
+                  ? "batches.start.empty.description"
+                  : "batches.start.empty.descriptionMember") as never,
+              )
+              : undefined}
+            action={lookups.isAdmin
+              ? (
+                <UI.Link
+                  href="/issues/settings"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void navigate({ to: "/issues/settings" });
+                  }}
+                >
+                  {translate("batches.start.spend.blocked.link" as never)}
+                </UI.Link>
+              )
+              : undefined}
+            variant="firstUse"
+          />
+        </UI.Stack>
+      </>
+    );
+  }
+
   return (
     <>
       <ShellActiveNavigation id="issues" />
@@ -554,81 +595,73 @@ export function BatchStartPage() {
             <UI.Heading level="section">
               {translate("batches.start.repository.heading" as never)}
             </UI.Heading>
-            {lookups.sourcesReady && choices.length === 0
-              ? (
-                <UI.InlineNotice tone="information">
-                  {translate("batches.start.repository.none" as never)}
-                </UI.InlineNotice>
-              )
-              : (
-                <UI.Stack gap="tight">
-                  <UI.Combobox
-                    id="batch-repository"
-                    label={translate(
-                      "batches.start.repository.label" as never,
-                    )}
-                    aria-describedby="batch-repository-note"
-                    aria-invalid={repositoryProblem !== null || undefined}
-                    value={form.repositoryId}
-                    onChange={(event) => {
-                      setRepositoryTouched(true);
-                      change({ repositoryId: event.target.value });
-                    }}
-                    options={[
-                      {
-                        value: "",
-                        label: translate(
-                          "batches.start.repository.placeholder" as never,
-                        ),
-                      },
-                      ...choices.map((repository) => ({
-                        value: repository.id,
-                        label: repository.name,
-                      })),
-                    ]}
-                  />
-                  <UI.Text
-                    id="batch-repository-note"
-                    variant={repositoryProblem === null ? "hint" : "error"}
-                    role={repositoryProblem === null ? undefined : "alert"}
-                  >
-                    {repositoryProblem ??
-                      translate("batches.start.repository.help" as never)}
-                  </UI.Text>
-                  {form.repositoryId !== "" && startable.isSuccess &&
-                      smallest === null && setupReasons.length === 0
-                    ? (
-                      <UI.InlineNotice tone="warning">
-                        <UI.Stack gap="tight">
-                          <UI.Text variant="strong">
-                            {translate(
-                              "batches.start.spend.blocked.title" as never,
-                              { repository: repositoryName ?? "" },
-                            )}
-                          </UI.Text>
-                          <UI.Text>
-                            {translate(
-                              "batches.start.spend.blocked.body" as never,
-                            )}
-                          </UI.Text>
-                          <UI.Link
-                            href="/issues/settings"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              void navigate({ to: "/issues/settings" });
-                            }}
-                          >
-                            {translate(
-                              "batches.start.spend.blocked.link" as never,
-                            )}
-                          </UI.Link>
-                        </UI.Stack>
-                      </UI.InlineNotice>
-                    )
-                    : null}
-                  {startableSection}
-                </UI.Stack>
-              )}
+            <UI.Stack gap="tight">
+              <UI.Combobox
+                id="batch-repository"
+                label={translate(
+                  "batches.start.repository.label" as never,
+                )}
+                aria-describedby="batch-repository-note"
+                aria-invalid={repositoryProblem !== null || undefined}
+                value={form.repositoryId}
+                onChange={(event) => {
+                  setRepositoryTouched(true);
+                  change({ repositoryId: event.target.value });
+                }}
+                options={[
+                  {
+                    value: "",
+                    label: translate(
+                      "batches.start.repository.placeholder" as never,
+                    ),
+                  },
+                  ...choices.map((repository) => ({
+                    value: repository.id,
+                    label: repository.name,
+                  })),
+                ]}
+              />
+              <UI.Text
+                id="batch-repository-note"
+                variant={repositoryProblem === null ? "hint" : "error"}
+                role={repositoryProblem === null ? undefined : "alert"}
+              >
+                {repositoryProblem ??
+                  translate("batches.start.repository.help" as never)}
+              </UI.Text>
+              {form.repositoryId !== "" && startable.isSuccess &&
+                  smallest === null && setupReasons.length === 0
+                ? (
+                  <UI.InlineNotice tone="warning">
+                    <UI.Stack gap="tight">
+                      <UI.Text variant="strong">
+                        {translate(
+                          "batches.start.spend.blocked.title" as never,
+                          { repository: repositoryName ?? "" },
+                        )}
+                      </UI.Text>
+                      <UI.Text>
+                        {translate(
+                          "batches.start.spend.blocked.body" as never,
+                        )}
+                      </UI.Text>
+                      <UI.Link
+                        href="/issues/settings"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          void navigate({ to: "/issues/settings" });
+                        }}
+                      >
+                        {translate(
+                          "batches.start.spend.blocked.link" as never,
+                        )}
+                      </UI.Link>
+                    </UI.Stack>
+                  </UI.InlineNotice>
+                )
+                : null}
+              {startableSection}
+            </UI.Stack>
           </UI.Stack>
           <UI.Divider />
           <UI.Stack gap="compact" data-testid="batch-workflow-choice">

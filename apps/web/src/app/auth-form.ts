@@ -27,6 +27,12 @@ export function useSingleFlightSubmit<T>(
   return [submitting, run] as const;
 }
 
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function looksLikeEmail(value: string): boolean {
+  return EMAIL_SHAPE.test(value);
+}
+
 /**
  * Focuses the first invalid field, in the caller's declared (DOM) order,
  * after a validation or provider failure has set field-level errors. A
