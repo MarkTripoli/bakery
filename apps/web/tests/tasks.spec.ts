@@ -21,9 +21,7 @@ import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
 registerPageHealth(test);
 
 async function openSearch(page: Page) {
-  // On a phone the Search trigger is named "Search"; once a term is applied it
-  // is named "Search filter" and holds "Search: <term>".
-  const trigger = page.getByRole("button", { name: /^Search( filter)?$/ });
+  const trigger = page.getByRole("button", { name: /^Search(: .*)?$/ });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
@@ -534,10 +532,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     for (const term of terms) {
       await (await searchField(page)).fill(term);
       await dismissFilters(page);
-      // The button's name is "Search filter" and it holds "Search: <term>"; what
-      // is drawn is the search icon and the term, which shrinks (ellipsis) only
-      // when it is itself too long.
-      const trigger = searchButton("Search filter");
+      const trigger = searchButton(`Search: ${term}`);
       await expect(trigger).toBeVisible();
       // The button says which term it holds, to a screen reader as well as to the eye.
       await expect(trigger).toContainText(`Search: ${term}`);
@@ -639,6 +634,35 @@ test("still: the Work list with a search term", async ({ page }) => {
   await search.fill("repository");
   await dismissFilters(page);
   await still(page, "work-list-search");
+});
+
+test("the phone's Search panel stays 16px inside both screen edges", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) > 743,
+    "on a wider screen the field itself is in the toolbar",
+  );
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: stillTasks, nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openSearch(page);
+    const panel = page.getByRole("dialog", { name: "Search" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
+    if (width === 390) await still(page, "work-search-panel");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  }
 });
 
 test("still: the phone with a search term applied", async ({ page }) => {
@@ -1504,7 +1528,7 @@ test("a long repository name stays on one line inside the filter bar", async ({ 
     ).toBe(true);
     await (await searchField(page)).fill("repository");
     await dismissFilters(page);
-    const term = page.getByRole("button", { name: /^Search( filter)?$/ });
+    const term = page.getByRole("button", { name: /^Search(: .*)?$/ });
     await expect(term).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Clear search", exact: true })
       .click();
