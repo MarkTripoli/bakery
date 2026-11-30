@@ -166,6 +166,8 @@ async function open(
             code: "RESOURCE_NOT_FOUND",
             detail: "The resource was not found.",
             requestId: "00000000-0000-4000-8000-0000000000f1",
+            traceId: "0123456789abcdef0123456789abcdef",
+            retryable: false,
           }),
         });
       }
