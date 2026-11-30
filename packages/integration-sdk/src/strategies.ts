@@ -75,6 +75,8 @@ export type OAuth2Profile = {
   >;
   connectedResource?(input: ConnectedResourceInput): ConnectedResource;
   refusal?(tokenResponse: unknown): ConnectRefusal | null;
+  refusedGrantRevokeUrl?: URL;
+  oneAccountPerOrganization?: boolean;
 };
 
 export type ConnectRefusal = "enterprise_install";

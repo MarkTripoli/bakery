@@ -233,6 +233,9 @@ export function AddRepositoryDialog(
             onSubmit={(event) => {
               event.preventDefault();
               setTried(true);
+              if (errors.branch === "tooLong") {
+                globalThis.document.getElementById(`${id}-branch`)?.focus();
+              }
               if (Object.keys(errors).length > 0) return;
               onSubmit({
                 candidate: picked,
@@ -342,6 +345,8 @@ export function AddRepositoryDialog(
                   ? translate(
                     (errors.branch === "empty"
                       ? "projects.list.add.branchEmpty"
+                      : errors.branch === "tooLong"
+                      ? "projects.repository.settings.branchesTooLong"
                       : "projects.list.add.branchInvalid") as never,
                   )
                   : undefined}
@@ -354,7 +359,7 @@ export function AddRepositoryDialog(
                   value={branch}
                   invalid={tried && errors.branch !== undefined ||
                     undefined}
-                  onChange={(value) => setBranch(value.slice(0, 255))}
+                  onChange={setBranch}
                 />
               </UI.Field>
               <UI.Field

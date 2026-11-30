@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { RepositoryResponse } from "../../api/client.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { NAME_LIMIT } from "./repository-state.ts";
 import { useEditRepository } from "./use-edit-repository.ts";
 
 /**
@@ -23,12 +24,19 @@ export function EditRepositoryDialog(
   const change = useEditRepository(repository);
   const [branch, setBranch] = useState(repository.defaultBranch);
   const [tried, setTried] = useState(false);
-  const branchError = branch.trim() === "";
+  const branchError = branch.trim() === ""
+    ? "empty"
+    : branch.trim().length > NAME_LIMIT
+    ? "tooLong"
+    : null;
   const changed = branch.trim() !== repository.defaultBranch;
   const pending = change.pending;
   const save = () => {
     setTried(true);
-    if (branchError || !changed || pending) return;
+    if (branchError === "tooLong") {
+      globalThis.document.getElementById(`${id}-branch`)?.focus();
+    }
+    if (branchError !== null || !changed || pending) return;
     void change.run({ defaultBranch: branch.trim() }).then((done) => {
       if (done) onSaved();
     });
@@ -72,8 +80,12 @@ export function EditRepositoryDialog(
             htmlFor={`${id}-branch`}
             required
             hint={translate("projects.repository.edit.branchHelp" as never)}
-            error={tried && branchError
-              ? translate("projects.repository.edit.branchEmpty" as never)
+            error={tried && branchError !== null
+              ? translate(
+                (branchError === "empty"
+                  ? "projects.repository.edit.branchEmpty"
+                  : "projects.repository.settings.branchesTooLong") as never,
+              )
               : undefined}
           >
             <UI.TextInput
@@ -82,8 +94,8 @@ export function EditRepositoryDialog(
               type="text"
               autoComplete="off"
               value={branch}
-              invalid={tried && branchError || undefined}
-              onChange={(value) => setBranch(value.slice(0, 255))}
+              invalid={tried && branchError !== null || undefined}
+              onChange={setBranch}
             />
           </UI.Field>
           {change.failure === "conflict"

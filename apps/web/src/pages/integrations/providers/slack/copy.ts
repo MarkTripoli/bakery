@@ -44,6 +44,11 @@ export const SLACK_OUTCOMES: Readonly<
     "integrations.slack.outcome.reconnectUnavailable",
     true,
   ),
+  reconnect_other_account: said(
+    "error",
+    "integrations.slack.outcome.reconnectOtherWorkspace",
+    true,
+  ),
   enterprise_install: said(
     "error",
     "integrations.slack.outcome.enterpriseInstall",

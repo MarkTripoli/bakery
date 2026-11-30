@@ -49,6 +49,13 @@ export function problemReason(error: unknown): string | null {
   return null;
 }
 
+export function problemIssueMessage(error: unknown): string | null {
+  if (isApiFailure(error) && error.kind === "problem") {
+    return error.problem.issues?.[0]?.message ?? null;
+  }
+  return null;
+}
+
 /** True when the transport itself failed: nothing reached the server. */
 export function isNetworkFailure(error: unknown): boolean {
   if (error instanceof AuthProviderError) return error.code === "NETWORK";

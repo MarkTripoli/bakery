@@ -2816,6 +2816,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -2827,6 +2828,21 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the prior gate verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/prior-gate-verdict.ts
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { deno-version: v2.9.8 }
+      - name: Carry the checked run's verdict to a metadata run
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: deno run --allow-env --allow-net=api.github.com scripts/ci/prior-gate-verdict.ts
       - name: Reject invalid direct lane results
         if: always()
         env:
