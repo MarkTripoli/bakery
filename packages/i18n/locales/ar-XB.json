@@ -999,7 +999,6 @@
   "profile.photoPlaceholder": "⟪https://example.com/photo.jpg⟫",
   "profile.email": "⟪Email address⟫",
   "profile.emailVerified": "⟪Verified⟫",
-  "profile.changeEmail": "⟪Change email⟫",
   "profile.save": "⟪Save profile⟫",
   "profile.saved": "⟪Profile saved.⟫",
   "profile.saveError": "⟪We couldn’t save your profile. Nothing was changed. Try again in a moment.⟫",
@@ -8108,8 +8107,9 @@
   "settings.connections.repositories.emptyAdd": "⟪GitHub lists no repositories you administer in this installation yet.⟫",
   "settings.connections.outcome.repositoriesAdded": "⟪{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}}⟫",
   "settings.connections.outcome.repositoriesNone": "⟪No new repositories that you administer came back from GitHub.⟫",
+  "tasks.composer.titleTooLong": "⟪Use 500 characters or fewer. This title has {count}.⟫",
+  "notifications.missing": "⟪That notification wasn't found. It may have been removed.⟫",
   "batches.start.empty.title": "⟪No repository is taking issues⟫",
   "batches.start.empty.description": "⟪A batch works through issues from one repository. Turn issues on for a repository first.⟫",
-  "batches.start.empty.descriptionMember": "⟪Ask an administrator to turn issues on for a repository.⟫",
-  "notifications.missing": "⟪That notification wasn't found. It may have been removed.⟫"
+  "batches.start.empty.descriptionMember": "⟪Ask an administrator to turn issues on for a repository.⟫"
 }

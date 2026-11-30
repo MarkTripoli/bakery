@@ -997,7 +997,6 @@
   "profile.photoPlaceholder": "⟦ĥŧŧþš://ëẋàɱþļë.çôɱ/þĥôŧô.ĵþĝ ŧëšŧ çôþ⟧",
   "profile.email": "⟦Ëɱàïļ àððŕëšš ŧë⟧",
   "profile.emailVerified": "⟦Ṽëŕïƒïëð…⟧",
-  "profile.changeEmail": "⟦Çĥàñĝë ëɱàïļ ŧë⟧",
   "profile.save": "⟦Šàṽë þŕôƒïļë ŧë⟧",
   "profile.saved": "⟦Þŕôƒïļë šàṽëð. ŧë⟧",
   "profile.saveError": "⟦Ŵë çôûļðñ’ŧ šàṽë ÿôûŕ þŕôƒïļë. Ñôŧĥïñĝ ŵàš çĥàñĝëð. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
@@ -8108,8 +8107,9 @@
   "settings.connections.repositories.emptyAdd": "⟦ĜïŧĤûƀ ļïšŧš ñô ŕëþôšïŧôŕïëš ÿôû àðɱïñïšŧëŕ ïñ ŧĥïš ïñšŧàļļàŧïôñ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.connections.outcome.repositoriesAdded": "⟦{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.titleTooLong": "⟦Ûšë 500 çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ŧïŧļë ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "notifications.missing": "⟦Ŧĥàŧ ñôŧïƒïçàŧïôñ ŵàšñ'ŧ ƒôûñð. Ïŧ ɱàÿ ĥàṽë ƀëëñ ŕëɱôṽëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "batches.start.empty.title": "⟦Ñô ŕëþôšïŧôŕÿ ïš ŧàķïñĝ ïššûëš ŧëšŧ çôþ⟧",
   "batches.start.empty.description": "⟦À ƀàŧçĥ ŵôŕķš ŧĥŕôûĝĥ ïššûëš ƒŕôɱ ôñë ŕëþôšïŧôŕÿ. Ŧûŕñ ïššûëš ôñ ƒôŕ à ŕëþôšïŧôŕÿ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "batches.start.empty.descriptionMember": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ŧûŕñ ïššûëš ôñ ƒôŕ à ŕëþôšïŧôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "notifications.missing": "⟦Ŧĥàŧ ñôŧïƒïçàŧïôñ ŵàšñ'ŧ ƒôûñð. Ïŧ ɱàÿ ĥàṽë ƀëëñ ŕëɱôṽëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "batches.start.empty.descriptionMember": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ŧûŕñ ïššûëš ôñ ƒôŕ à ŕëþôšïŧôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

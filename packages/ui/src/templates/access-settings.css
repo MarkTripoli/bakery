@@ -86,6 +86,9 @@
   color: var(--color-fg-muted);
   font: var(--type-hint);
 }
+.ui-access-settings__before {
+  padding-block-end: var(--space-4);
+}
 .ui-access-settings__section-actions {
   display: flex;
   flex-wrap: wrap;
