@@ -1407,7 +1407,6 @@
   "settings.audit.export.cancel": "⟪Cancel⟫",
   "settings.audit.export.download": "⟪Download JSON Lines⟫",
   "settings.audit.export.error": "⟪The export could not be created. Try again.⟫",
-  "settings.audit.export.truncated": "⟪The range holds more events than one export carries. The file has the oldest events; choose a shorter range for the rest.⟫",
   "settings.audit.retention.forever": "⟪Forever⟫",
   "settings.audit.retention.days": "⟪{count} days⟫",
   "settings.audit.retention.saved": "⟪Retention saved.⟫",
@@ -8062,7 +8061,8 @@
   "projects.repository.check.startFailure.action.openMachines": "⟪Open Machines⟫",
   "projects.repository.check.startFailure.action.openIntegrations": "⟪Open Integrations⟫",
   "projects.repository.check.startFailure.sourceTooLarge": "⟪This repository is larger than the 256 MB Bakery can copy for the check, so the check can't run.⟫",
-  "machines.add.gone.title": "⟪This setup has expired⟫",
-  "machines.add.gone.description": "⟪Bakery removes a setup 30 days after it expires, so it can't make a new command for this one.⟫",
-  "machines.add.gone.startAgain": "⟪Start again⟫"
+  "machines.add.gone.startAgain": "⟪Start again⟫",
+  "settings.audit.export.truncated": "⟪The downloaded file doesn't include every event in this date range. Each export is limited to 10,000 events and 8 MiB. Try a shorter date range if one is available.⟫",
+  "machines.add.gone.title": "⟪This setup is no longer available⟫",
+  "machines.add.gone.description": "⟪Bakery removes a setup 30 days after it expires or is canceled. This command can't be replaced.⟫"
 }

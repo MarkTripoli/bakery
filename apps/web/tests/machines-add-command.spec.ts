@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -445,31 +445,52 @@ test.describe("add a machine with one command", () => {
     expect(f.replacements).toHaveLength(1);
   });
 
-  test("a setup removed after 30 days says it has expired and Start again opens a blank form", async ({ page }) => {
-    const f = fixture({ replacementGone: true });
+  test("a canceled setup before the sweep makes a new command", async ({ page }) => {
+    const f = fixture();
     await open(page, f);
-    await page.getByLabel("Name").fill("build-box-01");
     await getTheCommand(page);
-    f.state = "expired";
-    await expect(page.getByText("This command expired before it was used."))
-      .toBeVisible({ timeout: 20_000 });
+    f.state = "canceled";
     await page.getByRole("button", { name: "Get a new command" }).click();
-    await expect(page.getByText("This setup has expired")).toBeVisible();
-    await expect(
-      page.getByText(
-        "Bakery removes a setup 30 days after it expires, so it can't make a new command for this one.",
-      ),
-    ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
-      0,
+    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+      NEW_COMMAND,
     );
-    await expect(page.getByRole("alert")).toHaveCount(0);
-    await page.getByRole("button", { name: "Start again" }).click();
-    await expect(page.getByRole("button", { name: "Get the command" }))
-      .toBeVisible();
-    await expect(page.getByLabel("Name")).toHaveValue("");
     expect(f.replacements).toHaveLength(1);
   });
+
+  for (const state of ["expired", "canceled"] as const) {
+    test(`a ${state} setup removed after 30 days opens a blank form`, async ({ page }) => {
+      const f = fixture({ replacementGone: true });
+      await open(page, f);
+      await page.getByLabel("Name").fill("build-box-01");
+      await getTheCommand(page);
+      f.state = state;
+      await page.getByRole("button", { name: "Get a new command" }).click();
+      const title = page.getByRole("heading", {
+        name: "This setup is no longer available",
+      });
+      await expect(title).toBeVisible();
+      await expect(title).toBeFocused();
+      await expect(page.getByText(
+        "Bakery removes a setup 30 days after it expires or is canceled. This command can't be replaced.",
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+        0,
+      );
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
+        0,
+      );
+      const startAgain = page.getByRole("button", { name: "Start again" });
+      await startAgain.focus();
+      await startAgain.press("Enter");
+      await expect(page).toHaveURL(/\/machines\/new$/);
+      await expect(page.getByRole("button", { name: "Get the command" }))
+        .toBeVisible();
+      await expect(page.getByLabel("Name")).toHaveValue("");
+      await expect(page.getByLabel("Name")).toBeFocused();
+      expect(f.replacements).toHaveLength(1);
+    });
+  }
 
   test("Change warns, cancels the old command, and asks again", async ({ page }) => {
     const f = fixture();

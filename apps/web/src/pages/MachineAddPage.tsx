@@ -69,6 +69,21 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
   const [now, setNow] = useState(() => Date.now());
   const waitingSince = useRef(Date.now());
   const createKey = useRef<string | null>(null);
+  const goneTitle = useRef<HTMLHeadingElement>(null);
+  const focusNameAfterRestart = useRef(false);
+  useEffect(() => {
+    if (gone) {
+      goneTitle.current?.focus();
+    } else if (
+      focusNameAfterRestart.current && !finishId && enrollmentId === null
+    ) {
+      const field = document.getElementById("machine-add-name");
+      if (field) {
+        field.focus();
+        focusNameAfterRestart.current = false;
+      }
+    }
+  }, [gone, finishId, enrollmentId]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
@@ -254,11 +269,13 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     return frame(
       <UI.EmptyState
         title={translate("machines.add.gone.title" as never)}
+        titleRef={goneTitle}
         description={translate("machines.add.gone.description" as never)}
         action={
           <UI.Button
             variant="primary"
             onClick={() => {
+              focusNameAfterRestart.current = true;
               setGone(false);
               setAnswers(initialAddAnswers);
               setIssued(null);
