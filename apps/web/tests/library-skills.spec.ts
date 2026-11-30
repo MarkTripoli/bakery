@@ -428,7 +428,14 @@ for (
       await page.goto(skillPage(IDS.houseStyle));
       const files = page.getByTestId("skill-files");
       await files.getByRole("button", { name: "long.sh" }).click();
-      await expect(files).toContainText("xxxxxxxxxx");
+      const script = files.getByRole("textbox", {
+        name: "Contents of long.sh",
+      });
+      await expect(script).toContainText("xxxxxxxxxx");
+      await expect(script).toHaveAttribute("aria-readonly", "true");
+      await expect(files.locator(".ui-syntax-comment").first()).toContainText(
+        "#!/bin/sh",
+      );
       expect(
         await page.evaluate(() =>
           document.documentElement.scrollWidth - globalThis.innerWidth
