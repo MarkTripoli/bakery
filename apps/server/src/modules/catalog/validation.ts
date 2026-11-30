@@ -194,7 +194,8 @@ function normalizePath(raw: string, fileIndex?: number): string {
   const segments = path.split("/");
   if (
     segments.some((segment) =>
-      segment === "" || segment === "." || segment === ".."
+      segment === "" || segment === "." || segment === ".." ||
+      segment !== segment.trim()
     )
   ) {
     fail("PATH_UNSAFE", fileIndex);
