@@ -12,6 +12,7 @@
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
     "./client": "./src/client.ts",
+    "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
     "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",

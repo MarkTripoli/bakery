@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7"
+    "16d390d9f4e29e7553b15d33df68072737dea838"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
-  "reason": "Rebound onto main 5727e380: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for 5832b8f5 is displaced.",
+  "reason": "Rebound onto main 16d390d9: the contract delta is unchanged from 5727e380, whose approval is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+      "reason": "Rebound onto main 5727e380: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for 5832b8f5 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

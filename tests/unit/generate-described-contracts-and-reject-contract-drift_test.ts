@@ -884,8 +884,9 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7",
+    "16d390d9f4e29e7553b15d33df68072737dea838",
   ];
+  const latestDisplacedBase = "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7";
   const displacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
   const earlierDisplacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
   const earliestDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
@@ -1343,6 +1344,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    latestDisplaced,
     displaced,
     earlierDisplaced,
     earliestDisplaced,
@@ -1350,13 +1352,20 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
     ...priorApprovals
   ] = migration.priorApprovals;
   assertEquals(
-    [displaced, earlierDisplaced, earliestDisplaced, olderRebind].map((
+    [
+      latestDisplaced,
+      displaced,
+      earlierDisplaced,
+      earliestDisplaced,
+      olderRebind,
+    ].map((
       approval,
     ) => [
       approval.fromBaseRefs,
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[latestDisplacedBase], approvedDigest],
       [[displacedBase], displacedDigest],
       [[earlierDisplacedBase], displacedDigest],
       [[earliestDisplacedBase], displacedDigest],
@@ -1386,8 +1395,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   );
   assertEquals(
     isApprovedCompatibilityMigration(migration, {
-      baseRef: displacedBase,
-      resolvedBaseRef: displacedBase,
+      baseRef: latestDisplacedBase,
+      resolvedBaseRef: latestDisplacedBase,
       compatibilityDigest: approvedDigest,
     }),
     false,

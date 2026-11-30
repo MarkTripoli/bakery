@@ -383,7 +383,6 @@ export async function prepareSkillVersionPublication(options: {
   }
   const license = requireLicense(validated);
   if (
-    skill.sourceLicense !== null && skill.sourceLicense !== license ||
     sourceType !== "local_bundle" && skill.sourceLicense !== license ||
     options.requireEnabled === true && !skill.sourceEnabled
   ) {
@@ -755,7 +754,10 @@ export async function finalizeSkillVersionPublication(options: {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
   const license = requireLicense(validated);
-  if (skill.sourceLicense !== null && skill.sourceLicense !== license) {
+  if (
+    skill.sourceLicense !== preparation.skill.sourceLicense ||
+    remote && skill.sourceLicense !== null && skill.sourceLicense !== license
+  ) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
   const final = await transaction.query<SkillVersionRow>(
@@ -811,9 +813,9 @@ export async function finalizeSkillVersionPublication(options: {
       `update bakery.skill_sources
           set license = $3, updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2
-          and (license is null or license = $3)
+          and ($4::boolean or license is null or license = $3)
         returning id`,
-      [organizationId, skill.sourceId, license],
+      [organizationId, skill.sourceId, license, !remote],
     );
     if (source.rows.length !== 1) {
       throw new StandardError({ code: "STATE_CONFLICT" });

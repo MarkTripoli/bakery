@@ -29,7 +29,11 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
-import { sayAboutSkill, SkillToast } from "./library/SkillActions.tsx";
+import {
+  clearSkillToast,
+  sayAboutSkill,
+  SkillToast,
+} from "./library/SkillActions.tsx";
 import {
   AddFileDialog,
   RenameFileDialog,
@@ -60,12 +64,18 @@ type Removed = {
 };
 
 function FailureLine(
-  { failure }: { readonly failure: DraftFailure },
+  { failure, revision = 0 }: {
+    readonly failure: DraftFailure;
+    readonly revision?: number;
+  },
 ) {
   const { translate } = useI18n();
   return (
     <UI.InlineNotice tone="error" role="alert">
-      {translate(`library.skills.editor.failure.${failure}` as never)}
+      {translate(
+        `library.skills.editor.failure.${failure}` as never,
+        { number: revision } as never,
+      )}
     </UI.InlineNotice>
   );
 }
@@ -133,7 +143,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     }
     | null
   >(null);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const shownLicense = useRef("");
+  const savedLicense = useRef("");
   const queryClient = useQueryClient();
+  useEffect(clearSkillToast, []);
   useEffect(() => {
     const held = editorView.current;
     if (
@@ -198,6 +212,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     );
 
   if (draft === undefined) return null;
+  savedLicense.current = draft.license ?? "";
+  shownLicense.current = license ?? draft.license ?? "";
   const { entry, others } = groupFiles(draft);
   const problems = state.checked?.result.problems ?? [];
   const stale = state.checked !== null &&
@@ -248,11 +264,37 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const run = async (task: () => Promise<unknown>) => {
     setWorking(true);
     try {
+      await pendingSave.current;
       await task();
     } finally {
       setWorking(false);
     }
   };
+
+  const saveLicense = (value: string) => {
+    const saving = state.changeSettings({ license: value }).then((saved) => {
+      if (saved) savedLicense.current = value;
+      else {
+        focusAfterPaint(() => document.getElementById("skill-license"));
+      }
+      return saved;
+    });
+    pendingSave.current = saving;
+    void saving.finally(() => {
+      if (pendingSave.current === saving) pendingSave.current = null;
+    });
+    return saving;
+  };
+  const settingsSaved = async () => {
+    await pendingSave.current;
+    const shown = shownLicense.current;
+    if (shown === savedLicense.current) return true;
+    return await saveLicense(shown);
+  };
+  const act = (task: () => Promise<unknown>) =>
+    run(async () => {
+      if (await settingsSaved()) await task();
+    });
 
   const showCheckResult = () => {
     setShowProblems(true);
@@ -260,7 +302,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   };
 
   const publish = () =>
-    void run(async () => {
+    void act(async () => {
       const result = await state.check();
       if (result === null) return;
       if (!result.ok) {
@@ -378,7 +420,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         variant="secondary"
         disabled={working}
         onClick={() =>
-          void run(async () => {
+          void act(async () => {
             const result = await state.check();
             if (result !== null) showCheckResult();
           })}
@@ -560,10 +602,13 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           type="text"
           autoComplete="off"
           value={license ?? draft.license ?? ""}
-          onChange={(value) => setLicense(value.slice(0, 200))}
+          onChange={(value) => {
+            state.clearWriteFailure();
+            setLicense(value.slice(0, 200));
+          }}
           onBlur={() => {
-            if (license === null || license === (draft.license ?? "")) return;
-            void run(() => state.changeSettings({ license }));
+            if (license === null || license === savedLicense.current) return;
+            void saveLicense(license);
           }}
         />
       </UI.Field>
@@ -779,7 +824,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 <UI.Button
                   variant="secondary"
                   disabled={working}
-                  onClick={() => void run(() => state.check())}
+                  onClick={() => void act(() => state.check())}
                 >
                   {translate("core.actions.checkAgain")}
                 </UI.Button>
@@ -819,9 +864,12 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           })}
         </UI.InlineNotice>
       )}
-      {state.writeFailure === null
-        ? null
-        : <FailureLine failure={state.writeFailure} />}
+      {state.writeFailure === null ? null : (
+        <FailureLine
+          failure={state.writeFailure}
+          revision={draft.baseRevision ?? skill.activeRevision ?? 0}
+        />
+      )}
       {state.save.kind === "failed" && state.save.failure !== "conflict"
         ? <FailureLine failure={state.save.failure} />
         : null}
