@@ -12,7 +12,11 @@ import {
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { OrganizationActor } from "./authority.ts";
-import { roleHasPermission, rolePermissions } from "./permissions.ts";
+import {
+  accessMinimumRole,
+  roleHasPermission,
+  rolePermissions,
+} from "./permissions.ts";
 import { minimalScopes, scopeAllows } from "./scopes.ts";
 
 type PermissionPrincipal = Readonly<{
@@ -172,6 +176,24 @@ export function authorizeOrganizationAction(
     );
   }
   authorize(actor, permissionForAction(action.name), { action: action.name });
+  if (viewerReachesDeveloperChange(action, actor)) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
+}
+
+const readMethods = new Set(["GET", "HEAD"]);
+
+function viewerReachesDeveloperChange(
+  action: ActionDefinition,
+  actor: OrganizationActor,
+): boolean {
+  return actor.role === OrganizationRole.Viewer &&
+    !readMethods.has(action.method.toUpperCase()) &&
+    accessMinimumRole(action.policy.access) === OrganizationRole.Developer &&
+    !actor.capabilities.includes(action.name) &&
+    !(actor.customRole?.permissions.includes(
+      permissionForAction(action.name),
+    ) ?? false);
 }
 
 /** Permission keys the catalog assigns to an exact action, or undefined for an unknown or keyless one. */
