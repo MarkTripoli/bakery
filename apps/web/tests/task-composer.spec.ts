@@ -751,6 +751,39 @@ test("a refused task shows the definitive copy and keeps no stale intent", async
     .toBeNull();
 });
 
+test("a task refused because the default branch changed names the cause, keeps the draft and links to the settings", async ({ page }) => {
+  let refused = 0;
+  await mockComposer(page, {
+    taskReply: (route) => {
+      refused += 1;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(409, "STATE_CONFLICT"),
+          reason: "default_branch_changed",
+        },
+      });
+    },
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  const notice = page.getByTestId("default-branch-changed");
+  await expect(notice).toContainText(
+    "The default branch of example/web changed. Save its Working settings again, then create the task. Your draft is kept.",
+  );
+  await expect(page.getByText("This draft conflicts")).toHaveCount(0);
+  await expect(field.retry(page)).toHaveCount(0);
+  await expect(field.title(page)).toHaveValue(task.title);
+  await expect(field.start(page)).toBeEnabled();
+  expect(refused).toBe(1);
+  await notice.getByRole("link", { name: "Open Working settings" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/repositories/${repositoryId}\\?settings=true`),
+  );
+});
+
 test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup copy", async ({ page }) => {
   let refused = false;
   const seen = await mockComposer(page, {

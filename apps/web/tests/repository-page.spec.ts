@@ -330,6 +330,51 @@ test.describe("when a change does not go through", () => {
     await expect(page.getByTestId("profile-version-3")).toBeVisible();
   });
 
+  test("a version made for another branch has no Use version button and says which branch it was made for", async ({ page }) => {
+    await open(page, {
+      defaultBranch: "develop",
+      profiles: [
+        { revision: 1, branches: ["main"], base: "main" },
+        { revision: 2, branches: ["develop"] },
+        { revision: 3, branches: ["main"], base: "main" },
+      ],
+      active: 2,
+    });
+    await page.getByRole("button", { name: "Change" }).click();
+    const line = "Made for main. The default branch is now develop.";
+    await expect(page.getByTestId("profile-version-1")).toContainText(line);
+    await expect(page.getByTestId("profile-version-3")).toContainText(line);
+    await expect(page.getByTestId("profile-version-2")).toContainText("In use");
+    await expect(page.getByTestId("profile-version-2")).not.toContainText(
+      "Made for",
+    );
+    await expect(page.getByRole("button", { name: /^Use version/ }))
+      .toHaveCount(
+        0,
+      );
+  });
+
+  test("Use version refused because the default branch changed names the cause and refreshes the rows", async ({ page }) => {
+    await open(page, { profiles: SETTINGS, active: 2, use: "stale" });
+    await page.getByRole("button", { name: "Change" }).click();
+    await page.getByRole("button", { name: "Use version 1" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Use version 1?" });
+    await confirm.getByRole("button", { name: "Use version 1" }).click();
+    await expect(
+      confirm.getByText(
+        "Version 1 was made for main. Save the Working settings to make a version for develop.",
+      ),
+    ).toBeVisible();
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("profile-version-1")).toContainText(
+      "Made for main. The default branch is now develop.",
+    );
+    await expect(page.getByRole("button", { name: "Use version 1" }))
+      .toHaveCount(
+        0,
+      );
+  });
+
   test("Use version that fails says so and keeps the sheet", async ({ page }) => {
     await open(page, { profiles: SETTINGS, active: 2, use: "down" });
     await page.getByRole("button", { name: "Change" }).click();
