@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "0b3623799c20689eaa9efd75b4a01b0dc016d545"
+    "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
-  "reason": "Rebound onto main 0b362379: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 7f7fc040, whose approval is displaced.",
+  "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0b3623799c20689eaa9efd75b4a01b0dc016d545"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 0b362379: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 7f7fc040, whose approval is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
