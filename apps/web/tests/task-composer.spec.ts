@@ -395,6 +395,21 @@ test(
   },
 );
 
+test(
+  "opening New task on desktop puts focus in Title; the phone page does not",
+  async ({ page }, testInfo) => {
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await expect(form(page)).toBeVisible();
+    if (testInfo.project.name === "mobile") {
+      await expect(field.title(page)).not.toBeFocused();
+    } else {
+      await expect(field.title(page)).toBeFocused();
+    }
+    await still(page, "new-task-title-focused");
+  },
+);
+
 test("still: the New task panel", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await mockComposer(page);
@@ -600,6 +615,41 @@ test("a title over 500 characters shows a field error with the count and sends n
   await field.start(page).click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.tasks).toHaveLength(1);
+});
+
+test("a description over 20000 characters shows a field error with the count and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.description(page).fill("d".repeat(20_001));
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Use 20,000 characters or fewer. This has 20,001.",
+    ),
+  ).toBeVisible();
+  await expect(field.description(page)).toBeFocused();
+  await expect(field.description(page)).toHaveAttribute("aria-invalid", "true");
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await still(page, "task-description-too-long");
+  await field.description(page).fill(task.description);
+  await expect(form(page).getByText(/Use 20,000 characters or fewer/))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+});
+
+test("the description counts its characters from 18,000", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.description(page).fill("d".repeat(17_999));
+  await expect(form(page).getByText(/ characters$/)).toHaveCount(0);
+  await field.description(page).fill("d".repeat(18_000));
+  await expect(form(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-description-counter");
 });
 
 test("submit sends one task then one preset run on one scoped intent and opens the task", async ({ page }) => {

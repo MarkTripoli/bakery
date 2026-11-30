@@ -829,6 +829,21 @@ test("a writer renames a draft task and rewrites its brief", async ({ page }) =>
   }]);
 });
 
+test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const field = brief(page).getByLabel("Brief");
+  await field.fill("b".repeat(17_999));
+  await expect(brief(page).getByText(/characters$/)).toHaveCount(0);
+  await field.fill("b".repeat(18_000));
+  await expect(brief(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await field.fill("b".repeat(20_001));
+  await expect(brief(page).getByText("20,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-brief-counter");
+});
+
 test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, world({ canWrite: true }));
@@ -3816,7 +3831,7 @@ test("typing @ opens the people you can mention: quiet rows, and one badge for a
   await messageBox(page).fill("@");
   const list = page.getByRole("listbox", { name: "People you can mention" });
   await expect(list).toBeVisible();
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toBeVisible();
   await expect(
     list.getByRole("option", { name: "Sam Patel, no access yet" }),
@@ -3844,7 +3859,7 @@ test("typing @ opens the people you can mention: quiet rows, and one badge for a
   await still(page, "mentions-picker");
   await messageBox(page).fill("Hi @sa");
   await expect.poll(() => state.searches).toContain("sa");
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toHaveCount(0);
 });
 
@@ -3928,7 +3943,7 @@ test("editing the inserted name drops its chip; the chip's button takes the @ na
   const state = await open(page);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
   ).toBeVisible();
@@ -3937,7 +3952,7 @@ test("editing the inserted name drops its chip; the chip's button takes the @ na
     page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
   ).toHaveCount(0);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Remove mention of Ana Ruiz" })
     .click();
   await expect(box).toHaveValue("Hi Ana Ruiz ");
@@ -4040,7 +4055,7 @@ test("a refusal that says the person has no access after all brings the offer ba
   await open(page, state);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     page.getByText(
@@ -4073,7 +4088,7 @@ test("the Not sent wording goes when the refused person is swapped for someone e
   await open(page, state);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     page.getByText(
@@ -4162,7 +4177,7 @@ test("the other refusals use their own sentence, and several are counted", async
     });
   await box.press("End");
   await box.pressSequentially("@an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Remove mention of Sam Patel" })
     .click();
   await box.press("End");
@@ -4558,7 +4573,7 @@ test("a send that gave no access to anyone has no Undo, and typing ends the line
   const state = await open(page);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => state.sent.length).toBe(1);
   await expect(page.getByRole("button", { name: "Undo access" }))

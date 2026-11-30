@@ -24,10 +24,12 @@ import { installationStatus } from "./app/installation-status-cache.ts";
 import type { SessionController } from "./app/session.ts";
 import {
   AppLayout,
+  AppLoadingScreen,
   RouteError,
   RouteNotFound,
   RoutePending,
 } from "./shell/AppLayout.tsx";
+import { ROUTE_PENDING_MS } from "./shell/page-skeleton-variant.ts";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { IssuePage } from "./pages/IssuePage.tsx";
 import { ProjectsPage } from "./pages/ProjectsPage.tsx";
@@ -593,6 +595,21 @@ export const routeCoverage = [
       "offline",
       "long-copy",
       "detail",
+    ],
+  },
+  {
+    id: "machine-accounts",
+    path: "/machines/$machineId/accounts",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
     ],
   },
   {
@@ -1427,7 +1444,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppLayout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
-  pendingComponent: RoutePending,
+  pendingComponent: AppLoadingScreen,
+  pendingMs: ROUTE_PENDING_MS,
 });
 
 const projectsRoute = createRoute({
@@ -1901,6 +1919,20 @@ const machineChecksRoute = createRoute({
       machineId={machineChecksRoute.useParams().machineId}
       tab="checks"
       focusChecks={machineChecksRoute.useSearch().focus === "checks"}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineAccountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/accounts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineAccountsRoute.useParams().machineId}
+      tab="accounts"
     />
   ),
   errorComponent: ProtectedRouteError,
@@ -3159,6 +3191,7 @@ const routeTree = rootRoute.addChildren([
   machineLinkRoute,
   machineDetailRoute,
   machineChecksRoute,
+  machineAccountsRoute,
   machineWorkRoute,
   machineModelsRoute,
   machineModelNewRoute,
@@ -3241,7 +3274,8 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 
 export const router = createRouter({
   routeTree,
-  defaultPendingMs: 0,
+  defaultPendingComponent: RoutePending,
+  defaultPendingMs: ROUTE_PENDING_MS,
   // Populated per render by `<RouterProvider context={{ api, session }} />`
   // in `main.tsx`, once those singletons exist; `createRouter` only needs a
   // value satisfying the type.

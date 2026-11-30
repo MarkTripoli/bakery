@@ -1,3 +1,4 @@
+import { escapeSlack } from "./request-slack.ts";
 import { z } from "zod";
 import {
   organizationId as toOrganizationId,
@@ -28,6 +29,11 @@ import {
   slackLinkButton,
 } from "./request-slack.ts";
 import { EMAIL_LINK_ORGANIZATION_PARAM } from "./request-email.ts";
+import {
+  decodeSlackQuestionButton,
+  SLACK_QUESTION_BUTTON_ACTIONS,
+  type SlackQuestionButtonAction,
+} from "../integrations/slack-question-buttons.ts";
 
 export const SLACK_PRESS_NOT_LINKED =
   "Nothing was decided. Your Slack account is not linked to a Bakery account, so Bakery cannot tell who is deciding. Link your account, then press the button again.";
@@ -84,6 +90,8 @@ export const SlackBlockActionsSchema = z.object({
 
 export type SlackPressDecision = "approve" | "reject";
 
+export type SlackPressAction = SlackPressDecision | SlackQuestionButtonAction;
+
 export type SlackPress = Readonly<{
   appId: string;
   teamId: string;
@@ -91,10 +99,15 @@ export type SlackPress = Readonly<{
   channelId: string;
   messageTs: string;
   actionTs: string;
-  decision: SlackPressDecision;
+  decision: SlackPressAction;
   requestId: string;
 }>;
 
+export type SlackApprovalPress =
+  & SlackPress
+  & Readonly<{
+    decision: SlackPressDecision;
+  }>;
 export type SlackPressReading =
   | Readonly<{ kind: "press"; press: SlackPress }>
   | Readonly<{ kind: "ignored" }>;
@@ -121,11 +134,21 @@ export function readSlackInteractionPayload(
   }
 }
 
+function questionButtonAction(
+  actionId: string,
+  value: string | undefined,
+): SlackQuestionButtonAction | undefined {
+  const action = SLACK_QUESTION_BUTTON_ACTIONS[actionId];
+  if (action === undefined || value === undefined) return undefined;
+  return decodeSlackQuestionButton(action, value) === null ? undefined : action;
+}
+
 export function readSlackPress(payload: unknown): SlackPressReading {
   const parsed = SlackBlockActionsSchema.safeParse(payload);
   if (!parsed.success) return { kind: "ignored" };
   const action = parsed.data.actions[0]!;
-  const decision = DECISION_OF[action.action_id];
+  const decision = DECISION_OF[action.action_id] ??
+    questionButtonAction(action.action_id, action.value);
   if (decision === undefined || action.value === undefined) {
     return { kind: "ignored" };
   }
@@ -212,7 +235,7 @@ async function mayDecideApproval(
 async function checkPress(
   transaction: PgTransactionClient,
   organizationId: string,
-  press: SlackPress,
+  press: SlackApprovalPress,
 ): Promise<Pressed> {
   const done = (outcome: SlackPressOutcome): Pressed => ({
     kind: "outcome",
@@ -283,7 +306,7 @@ async function checkPress(
 export async function decideSlackPress(
   database: PgDatabase,
   organizationId: string,
-  press: SlackPress,
+  press: SlackApprovalPress,
 ): Promise<SlackPressOutcome> {
   try {
     const pressed = await withPgTransaction(
@@ -315,13 +338,6 @@ export async function decideSlackPress(
       ? { kind: "not_recorded" }
       : settledOutcome(approval);
   }
-}
-
-function escapeSlack(value: string): string {
-  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
-    ">",
-    "&gt;",
-  );
 }
 
 export function slackAlreadyDecided(name: string): string {
@@ -359,27 +375,36 @@ export function slackPressReply(
     case "not_recorded":
       return { text: SLACK_PRESS_NOT_RECORDED };
     case "not_linked":
-      return {
-        text: SLACK_PRESS_NOT_LINKED,
-        blocks: [
-          {
-            type: "section",
-            text: { type: "mrkdwn", text: SLACK_PRESS_NOT_LINKED },
-          },
-          {
-            type: "actions",
-            block_id: LINK_ACCOUNT_BLOCK,
-            elements: [
-              slackLinkButton(
-                LINK_ACCOUNT_ACTION,
-                SLACK_LINK_ACCOUNT_LABEL,
-                slackLinkAccountUrl(publicBaseUrl, organizationId),
-              ),
-            ],
-          },
-        ],
-      };
+      return slackLinkAccountReply(
+        publicBaseUrl,
+        organizationId,
+        SLACK_PRESS_NOT_LINKED,
+      );
   }
+}
+
+export function slackLinkAccountReply(
+  publicBaseUrl: string,
+  organizationId: string,
+  text: string,
+): SlackPressReply {
+  return {
+    text,
+    blocks: [
+      { type: "section", text: { type: "mrkdwn", text } },
+      {
+        type: "actions",
+        block_id: LINK_ACCOUNT_BLOCK,
+        elements: [
+          slackLinkButton(
+            LINK_ACCOUNT_ACTION,
+            SLACK_LINK_ACCOUNT_LABEL,
+            slackLinkAccountUrl(publicBaseUrl, organizationId),
+          ),
+        ],
+      },
+    ],
+  };
 }
 
 export async function answerSlackPress(
@@ -387,7 +412,7 @@ export async function answerSlackPress(
   organizationId: string,
   press: SlackPress,
   outcome: SlackPressOutcome,
-): Promise<void> {
+): Promise<"shown" | "not_shown" | "none"> {
   if ("approvalId" in outcome) {
     await rewriteClosedRequestSlackMessages({
       ...options,
@@ -395,8 +420,8 @@ export async function answerSlackPress(
     });
   }
   const reply = slackPressReply(options.publicBaseUrl, organizationId, outcome);
-  if (reply === null) return;
-  await sendRequestSlackEphemeral(options, {
+  if (reply === null) return "none";
+  return await sendRequestSlackEphemeral(options, {
     organizationId,
     teamId: press.teamId,
     channelId: press.channelId,

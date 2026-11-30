@@ -4,6 +4,7 @@ import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
+  MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 
@@ -45,6 +46,8 @@ type World = {
   maintenance: string[];
   maintenanceCreates: unknown[];
   role: "admin" | "developer";
+  canManageOwn: boolean;
+  accounts: Account[];
   script: Script;
   createdBindings: unknown[];
   createdAttempts: string[];
@@ -100,6 +103,8 @@ function world(over: Partial<World> = {}): World {
     maintenance: ["succeeded"],
     maintenanceCreates: [],
     role: "admin",
+    canManageOwn: false,
+    accounts: [],
     script: script(),
     createdBindings: [],
     createdAttempts: [],
@@ -113,6 +118,30 @@ function world(over: Partial<World> = {}): World {
     ...over,
   };
 }
+
+type Account = {
+  id: string;
+  ownerPrincipalId: string;
+  plan: string | null;
+  displayIdentity: string;
+  lastCheckedAt: string | null;
+};
+
+const accountWire = (a: Account) => ({
+  id: a.id,
+  provider: "anthropic",
+  ownerPrincipalId: a.ownerPrincipalId,
+  kind: "subscription",
+  plan: a.plan,
+  billingRoute: "subscription",
+  displayIdentity: a.displayIdentity,
+  verifiedAt: a.lastCheckedAt,
+  authState: "signed_in",
+  lastCheckedAt: a.lastCheckedAt,
+  quotaSource: null,
+  quotaRemaining: null,
+  quotaObservedAt: null,
+});
 
 const binding = (over: Partial<Binding> = {}): Binding => ({
   id: BINDING_ID,
@@ -177,9 +206,13 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
       route.fulfill(json({
         organizationId: MOCK_ORGANIZATION_ID,
         role: w.role,
-        capabilities: [],
+        capabilities: w.canManageOwn ? ["providerAccount:manageOwn"] : [],
       })),
   );
+  await page.route("**/v1/model-provider-accounts**", (route) =>
+    route.fulfill(
+      json({ items: w.accounts.map(accountWire), nextCursor: null }),
+    ));
   await page.route(`**/v1/workers/${MACHINE_ID}/**`, (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -263,7 +296,7 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
     }
     if (path.endsWith("/provider-bindings")) {
       w.listReads += 1;
-      if (w.role !== "admin") {
+      if (w.role !== "admin" && !w.canManageOwn) {
         return route.fulfill({
           status: 403,
           contentType: "application/problem+json",
@@ -368,6 +401,18 @@ const row = (page: Page, agent: string) =>
   page.getByTestId(`coding-agent-${agent}`);
 const banner = (page: Page) => page.getByTestId("agent-banner");
 const dialog = (page: Page) => page.getByTestId("agent-sign-in");
+const continueSignIn = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Continue" }).click();
+const startSignIn = async (page: Page, agent = "claude") => {
+  const line = page.getByTestId(`account-${agent}`);
+  if (!(await line.isVisible())) {
+    await banner(page).getByRole("button", {
+      name: "Go to Accounts",
+      exact: true,
+    }).click();
+  }
+  await line.getByRole("button", { name: /^Sign in/ }).click();
+};
 const header = (page: Page) => page.locator(".bakery-page-header");
 
 /** One agent in each badge state: Claude Code ready, Codex signed out, Pi not checked. */
@@ -418,7 +463,7 @@ test.describe("the Coding agents rows", () => {
       "Sign in with a Claude Code subscription on this machine so it can take Claude Code work.",
     );
     await expect(
-      banner(page).getByRole("button", { name: "Sign in", exact: true }),
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Paying with an API key is not available yet."))
       .toHaveCount(0);
@@ -541,7 +586,9 @@ test.describe("the Coding agents rows", () => {
     await expect(banner(page)).toContainText(
       "Work that needs Codex is waiting. Other work continues.",
     );
-    await expect(banner(page).getByRole("button", { name: "Sign in again" }))
+    await expect(
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
+    )
       .toBeVisible();
     await expect(header(page).getByText("Needs attention", { exact: true }))
       .toHaveCount(1);
@@ -609,7 +656,9 @@ test.describe("the Coding agents rows", () => {
     await expect(banner(page)).toContainText(
       "Claude Code is signed out on this machine.",
     );
-    await expect(banner(page).getByRole("button", { name: "Sign in again" }))
+    await expect(
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
+    )
       .toBeVisible();
     // No other coding agent here is Ready, so it does not say other work continues.
     await expect(banner(page)).toContainText(
@@ -829,11 +878,34 @@ test.describe("the Coding agents rows", () => {
 });
 
 test.describe("the sign-in dialog", () => {
+  test("the first step says who can read the sign-in and why; nothing starts until Continue", async ({ page }) => {
+    const w = world({ script: script({ reads: ["challenge_issued"] }) });
+    await open(page, w);
+    await startSignIn(page);
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await expect(dialog(page)).toContainText(
+      "Anyone with full (root) access to this machine can read what you sign in with.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Anthropic requires a Claude sign-in on each machine. Bakery never copies your sign-in to another machine.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Only your work uses this account.",
+    );
+    expect(w.createdBindings).toEqual([]);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(w.createdBindings).toEqual([]);
+    await startSignIn(page);
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
   test("a code and an address: the steps, the code to copy, the wait and the expiry; then Signed in and Done", async ({ page }) => {
     const w = world({ script: script({ reads: ["completed"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText(
       "Sign in to Claude Code on fixture-host",
@@ -852,16 +924,16 @@ test.describe("the sign-in dialog", () => {
     });
     await dialog(page).getByRole("button", { name: "Done" }).first().click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(row(page, "claude").getByText("Ready", { exact: true }))
-      .toBeVisible();
-    await expect(page.getByRole("button", { name: "Check now" })).toBeFocused();
+    await expect(
+      page.locator('[data-testid="account-claude"]:focus-within'),
+    ).toHaveCount(1);
   });
 
   test("the code and the address are shown as steps, with a Copy and the expiry", async ({ page }) => {
     const w = world({ script: script({ reads: ["challenge_issued"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     const link = dialog(page).getByRole("link", {
       name: "claude.ai/device",
@@ -896,8 +968,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     const openPage = dialog(page).getByRole("link", {
       name: "Open the sign-in page",
     });
@@ -928,8 +1000,8 @@ test.describe("the sign-in dialog", () => {
         }),
       });
       await open(page, w);
-      await banner(page).getByRole("button", { name: "Sign in", exact: true })
-        .click();
+      await startSignIn(page);
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText("Sign-in did not work. Try again."),
       ).toBeVisible();
@@ -952,8 +1024,8 @@ test.describe("the sign-in dialog", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -973,8 +1045,8 @@ test.describe("the sign-in dialog", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -994,8 +1066,8 @@ test.describe("the sign-in dialog", () => {
           }),
         }),
       );
-      await banner(page).getByRole("button", { name: "Sign in", exact: true })
-        .click();
+      await startSignIn(page);
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText(
           "Finish signing in from a terminal on the machine.",
@@ -1021,8 +1093,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -1046,8 +1118,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in on the machine itself. Run this in a terminal there:",
@@ -1075,8 +1147,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -1094,8 +1166,8 @@ test.describe("the sign-in dialog", () => {
   test("a sign-in that failed offers Try again, which starts a new attempt", async ({ page }) => {
     const w = world({ script: script({ reads: ["failed"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await shot(page, "machine-agents-dialog-failed", [], { windowOnly: true });
@@ -1112,8 +1184,8 @@ test.describe("the sign-in dialog", () => {
       script: script({ reads: ["challenge_issued"] }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     expect(w.createdBindings.length).toBe(1);
@@ -1132,8 +1204,8 @@ test.describe("the sign-in dialog", () => {
         script: script({ reads: ["challenge_issued"] }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     const again = dialog(page).getByRole("button", { name: "Try again" });
     await expect(again).toBeEnabled();
     await context.setOffline(true);
@@ -1153,8 +1225,8 @@ test.describe("the sign-in dialog", () => {
       script: script({ reads: ["challenge_issued"] }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
@@ -1168,8 +1240,8 @@ test.describe("the sign-in dialog", () => {
   test("an expired sign-in offers Start again", async ({ page }) => {
     const w = world({ script: script({ reads: ["expired"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("The sign-in expired.")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Start again" }))
       .toBeVisible();
@@ -1179,19 +1251,20 @@ test.describe("the sign-in dialog", () => {
   test("Cancel sign-in calls cancel and closes; Escape does the same; focus returns to Sign in", async ({ page }) => {
     const w = world();
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => w.cancels.length).toBe(1);
-    const signIn = banner(page).getByRole("button", {
+    const signIn = page.getByTestId("account-claude").getByRole("button", {
       name: "Sign in",
       exact: true,
     });
     await expect(signIn).toBeFocused();
     await signIn.click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await expect(dialog(page).getByText("Closing this cancels the sign-in."))
@@ -1231,8 +1304,8 @@ test.describe("how a new sign-in is paid for", () => {
       .toHaveCount(0);
     expect(w.createdBindings).toHaveLength(0);
     await shot(page, "machine-agents-pi-per-use");
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page, "pi");
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(sentence);
     await shot(page, "machine-agents-pi-per-use-dialog", [], {
       windowOnly: true,
@@ -1260,8 +1333,8 @@ test.describe("the dialog while it starts", () => {
       if (route.request().method() === "POST") await held;
       await route.fallback();
     });
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Cancel sign-in" }))
       .toBeVisible();
@@ -1353,8 +1426,8 @@ test.describe("an account that belongs to another person", () => {
     const w = world({});
     await open(page, w);
     await refuseAsNotYours(page);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(
       "This account belongs to another person. Sign in with an account of your own.",
     );
@@ -1371,8 +1444,8 @@ test.describe("an account that belongs to another person", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page)).toContainText(
       "This account belongs to another person. Sign in with an account of your own.",
     );
@@ -1393,8 +1466,8 @@ test.describe("a sign-in another person superseded", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     w.script = script({
       reads: ["canceled"],
@@ -1420,6 +1493,8 @@ test.describe("arriving from the wizard", () => {
     );
     // The address has done its job: its search is gone, so a reload cannot start another sign-in.
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await continueSignIn(page);
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     // Closing it does not open it again, nor does a reload.
@@ -1441,5 +1516,202 @@ test.describe("arriving from the wizard", () => {
     await page.waitForTimeout(300);
     await expect(dialog(page)).toHaveCount(0);
     expect(w.createdAttempts).toEqual([]);
+  });
+});
+
+const accountsPath = `/machines/${MACHINE_ID}/accounts`;
+const accountRow = (page: Page, agent: string) =>
+  page.getByTestId(`account-${agent}`);
+const mine = (over: Partial<Account> = {}): Account => ({
+  id: "00000000-0000-4000-8000-0000000000d1",
+  ownerPrincipalId: MOCK_PRINCIPAL_ID,
+  plan: "Claude Max",
+  displayIdentity: "sam@example.com",
+  lastCheckedAt: "2026-11-30T09:00:00.000Z",
+  ...over,
+});
+const signedInWorld = (over: Partial<World> = {}) =>
+  world({
+    bindings: [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:00:00.000Z",
+      }),
+    ],
+    accounts: [mine()],
+    reports: { "harness.claude": { signIn: "signed_in" } },
+    ...over,
+  });
+
+test.describe("the Accounts tab", () => {
+  test("a retired machine has no Accounts tab, and its address opens Overview", async ({ page }) => {
+    const w = signedInWorld({ status: "revoked" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-detail-page")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Accounts/ })).toHaveCount(0);
+    await expect(page.getByTestId("machine-accounts")).toHaveCount(0);
+  });
+
+  test("my signed-in account shows its name, plan, status and when it was checked", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Everyone signs in with their own accounts. Your work here uses only yours.",
+    );
+    const line = accountRow(page, "claude");
+    await expect(line).toContainText("Claude Code");
+    await expect(line).toContainText("sam@example.com");
+    await expect(line).toContainText("Claude Max");
+    await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-mine-signed-in");
+  });
+
+  test("a signed-out account is said once, by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /signed out/ })).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(1);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    expect(w.createdAttempts).toEqual([]);
+    await still(page, "machine-accounts-before-sign-in", dialog(page));
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
+  test("after Done on a row that no longer needs a Sign in button, focus rests on that row", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+      script: script({ reads: ["completed"] }),
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    w.bindings = [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:30:00.000Z",
+      }),
+    ];
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText("Signed in.");
+    await dialog(page).getByRole("button", { name: "Done" }).first().click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(line).toBeFocused();
+  });
+
+  test("an agent with none of my accounts says my work waits, with one Sign in", async ({ page }) => {
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    const waits = "Your Claude Code work waits here until you sign in.";
+    if (page.viewportSize()!.width > 743) {
+      await expect(line).toContainText(waits);
+    } else {
+      await expect(line).not.toContainText(waits);
+    }
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-not-signed-in");
+  });
+
+  test("on another tab the banner points to Accounts, and an account never checked says so", async ({ page }) => {
+    const w = world();
+    await open(page, w);
+    await expect(banner(page)).toBeVisible();
+    await still(page, "machine-accounts-banner-elsewhere");
+    await banner(page).getByRole("button", {
+      name: "Go to Accounts",
+      exact: true,
+    })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/machines/${MACHINE_ID}/accounts$`),
+    );
+    await expect(banner(page)).toHaveCount(0);
+    if (page.viewportSize()!.width > 743) {
+      await expect(accountRow(page, "claude")).toContainText("Not checked yet");
+    }
+    await still(page, "machine-accounts-one-signal");
+  });
+
+  test("another person's account on the agent is not mine, so I am not signed in", async ({ page }) => {
+    const w = signedInWorld({
+      accounts: [
+        mine({ ownerPrincipalId: "00000000-0000-4000-8000-0000000000e9" }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line).not.toContainText("sam@example.com");
+  });
+
+  test("a Developer who may manage their own accounts can sign in here", async ({ page }) => {
+    const w = world({ role: "developer", canManageOwn: true });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in", exact: true }).click();
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    expect(w.createdBindings).toHaveLength(1);
+  });
+
+  test("anyone who cannot sign in sees a line saying so and no buttons", async ({ page }) => {
+    const w = world({ role: "developer" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Viewers can't sign in on machines. An administrator can give you the Developer role.",
+    );
+    await expect(page.getByTestId("machine-accounts").getByRole("button"))
+      .toHaveCount(0);
+    expect(w.listReads).toBe(0);
+    await still(page, "machine-accounts-viewer");
+  });
+
+  test("the tab has no accessibility violations on a desktop", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(accountRow(page, "claude")).toBeVisible();
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test("on a phone the rows stack and Sign in sits under the text", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line).toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth > globalThis.innerWidth
+    );
+    expect(overflow).toBe(false);
+    await still(page, "machine-accounts-phone");
   });
 });

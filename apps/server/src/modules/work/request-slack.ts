@@ -135,7 +135,7 @@ export function requestSlackMarker(requestId: string): string {
   return `${REQUEST_SLACK_MARKER_PARAM}=${requestId}`;
 }
 
-function escapeSlack(value: string): string {
+export function escapeSlack(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
     ">",
     "&gt;",
@@ -988,21 +988,14 @@ export async function rewriteClosedRequestSlackMessages(
   return outcomes;
 }
 
-export type SlackEphemeralNote = Readonly<{
-  organizationId: string;
-  teamId: string;
-  channelId: string;
-  userId: string;
-  text: string;
-  blocks?: readonly SlackBlock[];
-  idempotencyKey: string;
-}>;
+export type SlackDeliveryTarget = Target & { organization_id: string };
 
-export async function sendRequestSlackEphemeral(
-  options: RequestSlackDependencies & { database: PgDatabase },
-  note: SlackEphemeralNote,
-): Promise<"shown" | "not_shown"> {
-  const found = await options.database.query<Target>(
+export async function findSlackDeliveryTarget(
+  database: PgDatabase,
+  organizationId: string,
+  teamId: string,
+): Promise<SlackDeliveryTarget | null> {
+  const found = await database.query<Target>(
     `select connection.id as connection_id,
             connection.external_account_id as team_id,
             resource.id as resource_id,
@@ -1025,17 +1018,47 @@ export async function sendRequestSlackEphemeral(
       order by connection.created_at, connection.id
       limit 1`,
     [
-      note.organizationId,
-      note.teamId,
+      organizationId,
+      teamId,
       SLACK_WORKSPACE_KIND,
       SLACK_DELIVERY_PURPOSE,
       SLACK_PROVIDER,
     ],
   );
   const target = found.rows[0];
-  if (target === undefined) return "not_shown";
+  return target === undefined
+    ? null
+    : { ...target, organization_id: organizationId };
+}
+
+export function createSlackSender(
+  options: RequestSlackDependencies & { database: PgDatabase },
+) {
+  return createSender(options);
+}
+
+export type SlackEphemeralNote = Readonly<{
+  organizationId: string;
+  teamId: string;
+  channelId: string;
+  userId: string;
+  text: string;
+  blocks?: readonly SlackBlock[];
+  idempotencyKey: string;
+}>;
+
+export async function sendRequestSlackEphemeral(
+  options: RequestSlackDependencies & { database: PgDatabase },
+  note: SlackEphemeralNote,
+): Promise<"shown" | "not_shown"> {
+  const target = await findSlackDeliveryTarget(
+    options.database,
+    note.organizationId,
+    note.teamId,
+  );
+  if (target === null) return "not_shown";
   const shown = await createSender(options)(
-    { ...target, organization_id: note.organizationId },
+    target,
     MESSAGE_EPHEMERAL,
     {
       channelId: note.channelId,

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
@@ -180,6 +181,31 @@ test("installation administrator changes policy with CAS and persisted reload", 
   await expect(page.getByRole("radio", { name: /^Closed/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /^Any user/ })).toBeChecked();
 });
+
+for (
+  const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]
+) {
+  test(`the account menu on an installation page opens under the top bar at ${viewport.width}`, async ({ page }) => {
+    await settingsFixture(page);
+    await page.setViewportSize(viewport);
+    await page.goto("/installation/settings");
+    const trigger = page.locator(
+      '.bakery-top-bar [data-ui-component="userMenu"] .ui-popover__trigger',
+    );
+    await trigger.click();
+    const menu = page.getByRole("dialog", { name: "Fixture Admin" });
+    await expect(menu).toBeVisible();
+    const triggerBox = (await trigger.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
+    await expect(
+      menu.getByRole("button", { name: "Sign out" }),
+    ).toBeInViewport();
+    await still(page, "installation-account-menu");
+  });
+}
 
 test("save error preserves edits and retries identical immutable request", async ({ page }) => {
   const f = await settingsFixture(page);

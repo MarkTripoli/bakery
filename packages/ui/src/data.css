@@ -563,6 +563,7 @@
 .ui-description-item__title {
   color: var(--color-fg);
   font: var(--type-heading-subsection);
+  overflow-wrap: anywhere;
 }
 /* A name with a help tip keeps the tip beside its text, however far the text wraps.
    When the name and its tip cannot share the line (a long name in a narrow row),
@@ -579,6 +580,7 @@
 .ui-description-item__description {
   color: var(--color-fg-muted);
   font: var(--type-auth-hint); /* auth.css:8 .hint 13px on the root's 1.5 */
+  overflow-wrap: anywhere;
 }
 .ui-description-item__action {
   flex: none;

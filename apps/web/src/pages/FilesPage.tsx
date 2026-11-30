@@ -10,6 +10,7 @@ import {
   storageFolderEntriesQueryOptions,
   storageRootsQueryOptions,
 } from "../api/query.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -159,7 +160,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
 
   const open = (target: string) =>
     void navigate({ to: "/files/$", params: { _splat: target.slice(1) } });
-  const goTop = () => void navigate({ to: "/files" });
+  const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
 
   const nameOf = (item: StorageFolderItem) => {
     if (item.policy === "personal" && item.parentId === null) {
@@ -414,7 +415,19 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             </UI.AlertBanner>
           )
           : loading
-          ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
+          ? (
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("files.loading")}
+              data-testid="files-loading"
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          )
           : detailsPanel !== null && ownPage
           ? detailsPanel
           : search.view === "open" && selected !== null

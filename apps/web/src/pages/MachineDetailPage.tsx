@@ -18,6 +18,7 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   dispatchBlockersQueryOptions,
   effectiveAccessQueryOptions,
+  modelProviderAccountsQueryOptions,
   workerAttemptsQueryOptions,
   workerComponentsListQueryOptions,
   workerEnrollmentQueryOptions,
@@ -31,8 +32,10 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
+import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { formatMachineDate } from "./MachinesPage.tsx";
@@ -46,8 +49,10 @@ import {
 import { MachineRepair, type RepairIssued } from "./MachineRepair.tsx";
 import { issueRepair } from "./machine-repair.ts";
 import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
+import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
+import { accountLines } from "./machine-accounts.ts";
 import { MachineWork } from "./MachineWork.tsx";
 import {
   agentNeedingSignIn,
@@ -117,7 +122,7 @@ export function MachineDetailPage(
     justAdded = false,
     focusChecks = false,
   }: {
-    readonly tab?: "overview" | "models" | "checks" | "work";
+    readonly tab?: "overview" | "accounts" | "models" | "checks" | "work";
     readonly focusChecks?: boolean;
     /** True when the Models tab was reached by saving a new model, which it says once. */
     readonly justAdded?: boolean;
@@ -134,6 +139,9 @@ export function MachineDetailPage(
   const worker = useQuery(workerQueryOptions(api, scope, machineId));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
+  const canSignIn = isAdmin ||
+    access.data?.capabilities.includes("providerAccount:manageOwn") === true;
+  const me = useSession().identity?.principalId ?? null;
   const blockers = useQuery(
     dispatchBlockersQueryOptions(api, scope, machineId),
   );
@@ -165,11 +173,15 @@ export function MachineDetailPage(
     scope,
     machineId,
   );
-  // Only an administrator reads the sign-ins, and only for a machine that is still in use.
   const providers = useQuery({
     ...providersOptions,
-    enabled: isAdmin && worker.data !== undefined &&
+    enabled: canSignIn && worker.data !== undefined &&
       worker.data.status !== "revoked" && providersOptions.enabled,
+  });
+  const accounts = useQuery({
+    ...modelProviderAccountsQueryOptions(api, scope),
+    enabled: canSignIn && worker.data !== undefined &&
+      worker.data.status !== "revoked",
   });
   useEffect(() => {
     setComponentCursor(null);
@@ -311,11 +323,11 @@ export function MachineDetailPage(
     hasReportedInventory(workerData),
   );
   const agentsRead: AgentsRead = components.isError ||
-      isAdmin && providers.isError
-    ? isAdmin && providers.isError && isForbiddenFailure(providers.error)
+      canSignIn && providers.isError
+    ? canSignIn && providers.isError && isForbiddenFailure(providers.error)
       ? "forbidden"
       : "failed"
-    : components.isPending || isAdmin && providers.isPending
+    : components.isPending || canSignIn && providers.isPending
     ? "loading"
     : "ready";
   const [checking, setChecking] = useState(false);
@@ -345,9 +357,17 @@ export function MachineDetailPage(
       });
     },
   };
+  const accountLinesNow = accountLines(agents, accounts.data?.items ?? [], me);
+  const accountsRead = !canSignIn
+    ? "ready"
+    : accounts.isError || providers.isError
+    ? "failed"
+    : accounts.isPending || providers.isPending || components.isPending
+    ? "loading"
+    : "ready";
   const agentAccess = workerData?.status === "revoked"
     ? "readOnly"
-    : isAdmin
+    : canSignIn
     ? "full"
     : "adminOnly";
   const navigate = useNavigate();
@@ -385,8 +405,6 @@ export function MachineDetailPage(
   const bannerAgent = agentAccess === "full"
     ? agentNeedingSignIn(agents)
     : null;
-  // Only an administrator reads the sign-ins, so only then (and once they and
-  // the machine's software have loaded) can an agent be called not signed in.
   const componentsRead = !components.isLoading && !components.isError;
   const agentsKnown = agentAccess === "full" && !providers.isLoading &&
     !providers.isError && componentsRead;
@@ -448,6 +466,16 @@ export function MachineDetailPage(
   const reason = workerData ? machineReason(workerData) : null;
   // A retired machine shows its header, the one banner and what Bakery knows about it: no empty Checks or Coding agents.
   const isRetired = reason?.kind === "retired";
+  useEffect(() => {
+    if (tab === "accounts" && isRetired) {
+      void navigate({
+        to: "/machines/$machineId",
+        params: { machineId },
+        search: {},
+        replace: true,
+      });
+    }
+  }, [tab, isRetired, machineId, navigate]);
   // One problem, one banner: failed checks that are only an agent's sign-in are that agent's banner.
   const signInBanner = agentsKnown && reason?.kind === "checkFailed" &&
       workerData && Array.isArray(workerData.failedCheckIds)
@@ -578,7 +606,8 @@ export function MachineDetailPage(
               action={
                 <UI.Button
                   variant="secondary"
-                  onClick={() => void navigate({ to: "/machines" })}
+                  onClick={() =>
+                    void navigate(leaveDeadEnd({ to: "/machines" }))}
                 >
                   {message(translate, "machines.missing.back")}
                 </UI.Button>
@@ -700,13 +729,17 @@ export function MachineDetailPage(
                   </UI.Text>
                 )
                 : null}
-              {(!reason && bannerAgent) || signInBanner
+              {tab !== "accounts" && ((!reason && bannerAgent) || signInBanner)
                 ? (
                   <CodingAgentBanner
                     row={signInBanner ?? bannerAgent!}
                     translate={translate}
-                    signIn={signIn}
-                    offline={offline}
+                    onGoToAccounts={isRetired ? null : () =>
+                      void navigate({
+                        to: "/machines/$machineId/accounts",
+                        params: { machineId },
+                        search: {},
+                      })}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
                       canTakeWork(entry)
@@ -796,7 +829,13 @@ export function MachineDetailPage(
                 selectedId={tab}
                 onSelect={(id) =>
                   void navigate(
-                    id === "work"
+                    id === "accounts"
+                      ? {
+                        to: "/machines/$machineId/accounts",
+                        params: { machineId },
+                        search: {},
+                      }
+                      : id === "work"
                       ? {
                         to: "/machines/$machineId/work",
                         params: { machineId },
@@ -838,6 +877,7 @@ export function MachineDetailPage(
                                 }}
                                 machineName={machineTitle}
                                 isAdmin={isAdmin}
+                                canSignIn={canSignIn}
                                 offline={offline ||
                                   machineBadge(workerData) === "offline"}
                                 lastReportedAt={workerData.lastHeartbeatAt ??
@@ -1023,6 +1063,29 @@ export function MachineDetailPage(
                       )
                       : null,
                   },
+                  ...(isRetired ? [] : [{
+                    id: "accounts",
+                    label: message(translate, "machines.tabs.accounts"),
+                    content: tab === "accounts"
+                      ? (
+                        <MachineAccounts
+                          machineId={machineId}
+                          machineName={machineTitle}
+                          lines={accountLinesNow}
+                          read={accountsRead}
+                          retry={() => {
+                            void accounts.refetch();
+                            void providers.refetch();
+                            void components.refetch();
+                          }}
+                          canSignIn={canSignIn}
+                          offline={offline ||
+                            machineBadge(workerData) === "offline"}
+                          signIn={signIn}
+                        />
+                      )
+                      : null,
+                  }]),
                   {
                     id: "models",
                     label: message(translate, "machines.tabs.models"),

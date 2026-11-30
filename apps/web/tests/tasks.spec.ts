@@ -16,14 +16,12 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
-import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
+import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 
 registerPageHealth(test);
 
 async function openSearch(page: Page) {
-  // On a phone the Search trigger is named "Search"; once a term is applied it
-  // is named "Search filter" and holds "Search: <term>".
-  const trigger = page.getByRole("button", { name: /^Search( filter)?$/ });
+  const trigger = page.getByRole("button", { name: /^Search(: .*)?$/ });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
@@ -534,10 +532,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     for (const term of terms) {
       await (await searchField(page)).fill(term);
       await dismissFilters(page);
-      // The button's name is "Search filter" and it holds "Search: <term>"; what
-      // is drawn is the search icon and the term, which shrinks (ellipsis) only
-      // when it is itself too long.
-      const trigger = searchButton("Search filter");
+      const trigger = searchButton(`Search: ${term}`);
       await expect(trigger).toBeVisible();
       // The button says which term it holds, to a screen reader as well as to the eye.
       await expect(trigger).toContainText(`Search: ${term}`);
@@ -639,6 +634,35 @@ test("still: the Work list with a search term", async ({ page }) => {
   await search.fill("repository");
   await dismissFilters(page);
   await still(page, "work-list-search");
+});
+
+test("the phone's Search panel stays 16px inside both screen edges", async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 1280) > 743,
+    "on a wider screen the field itself is in the toolbar",
+  );
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: stillTasks, nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openSearch(page);
+    const panel = page.getByRole("dialog", { name: "Search" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
+    if (width === 390) await still(page, "work-search-panel");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  }
 });
 
 test("still: the phone with a search term applied", async ({ page }) => {
@@ -1504,7 +1528,7 @@ test("a long repository name stays on one line inside the filter bar", async ({ 
     ).toBe(true);
     await (await searchField(page)).fill("repository");
     await dismissFilters(page);
-    const term = page.getByRole("button", { name: /^Search( filter)?$/ });
+    const term = page.getByRole("button", { name: /^Search(: .*)?$/ });
     await expect(term).toBeInViewport({ ratio: 1 });
     await page.getByRole("button", { name: "Clear search", exact: true })
       .click();
@@ -3080,3 +3104,139 @@ for (
     );
   });
 }
+
+async function mockWorkPages(page: Page) {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    const second = url.searchParams.has("cursor");
+    return route.fulfill({
+      json: {
+        items: [{ ...task, title: second ? "Second page" : task.title }],
+        nextCursor: second ? null : "opaque-next",
+      },
+    });
+  });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+}
+
+test("Work keeps its filters and page in the address through a reload and Back from a task", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks");
+  await (await searchField(page)).fill("needle");
+  await (await statusField(page)).selectOption("draft");
+  await dismissFilters(page);
+  await chooseRepository(page, "example/web");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+  await expect(page).toHaveURL(/q=needle/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page).toHaveURL(new RegExp(`repository=${task.repositoryId}`));
+  await expect(page).toHaveURL(/pages=/);
+  const keptAsLeft = async () => {
+    await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+    await expect(await searchField(page)).toHaveValue("needle");
+    await expect(await statusField(page)).toHaveValue("draft");
+    await dismissFilters(page);
+    await expect(repositoryButton(page)).toHaveAccessibleName(
+      "Repository: example/web",
+    );
+  };
+  await page.reload();
+  await keptAsLeft();
+  await page.getByRole("link", { name: "Second page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+  await page.goBack();
+  await keptAsLeft();
+});
+
+test("Clear filters on Work clears them from the address too", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: {
+        items: url.searchParams.has("search") ? [] : [task],
+        nextCursor: null,
+      },
+    });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks?q=zzz&status=draft");
+  await page.getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/q=|status=/);
+  await expect(await searchField(page)).toHaveValue("");
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("a saved Work page the server refuses starts again from the first page, filters kept", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.get("cursor") === "gone"
+      ? route.fulfill(problem(400, "INVALID_CURSOR"))
+      : route.fulfill({ json: { items: [task], nextCursor: "opaque-next" } });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto(
+    `/tasks?status=draft&pages=${encodeURIComponent('["gone"]')}`,
+  );
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/pages=/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(await statusField(page)).toHaveValue("draft");
+  await expect(page.locator('[data-ui-component="taskInbox"]')).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+});
+
+test("a Work status the page does not know leaves the address", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks?status=bogus");
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/status=/);
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("Work returns to the same scroll position after Back from a task", async ({ page }) => {
+  const rows = Array.from({ length: 25 }, (_, position) => ({
+    ...task,
+    id: `00000000-0000-4000-8000-${String(position + 100).padStart(12, "0")}`,
+    title: `Row ${position}`,
+  }));
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: rows, nextCursor: null } }),
+  );
+  await page.route(
+    /\/v1\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeVisible();
+  await page.evaluate(() => globalThis.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY)).toBe(400);
+  await page.getByRole("link", { name: /^Row 14\b/ }).click();
+  await expect(page).toHaveURL(
+    /\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+  );
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY))
+    .toBeGreaterThan(
+      300,
+    );
+});

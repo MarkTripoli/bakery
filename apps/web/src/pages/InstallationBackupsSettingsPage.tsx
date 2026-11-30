@@ -1,3 +1,4 @@
+import type { MessageKey } from "@bakery/i18n";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -22,12 +23,15 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   BACKUPS_PATH,
   InstallationBackupsSettingsScreen,
+  type SectionLoad,
+  type SectionName,
   type SectionStatus,
   type SettingsScreenState,
   type VerifyView,
 } from "../screens/InstallationBackupsSettingsScreen.tsx";
 import {
   classifySaveFailure,
+  endpointRefusalOf,
   type OffsiteDraft,
   offsiteDraftOf,
   offsiteInput,
@@ -139,6 +143,9 @@ export function InstallationBackupsSettingsPage() {
   );
   const [offsiteDraft, setOffsiteDraft] = useState<OffsiteDraft | null>(null);
   const [keysCleared, setKeysCleared] = useState(false);
+  const [endpointRefusal, setEndpointRefusal] = useState<
+    MessageKey | null
+  >(null);
   const [verify, setVerify] = useState<VerifyView>({ state: "idle" });
   const [confirmingOff, setConfirmingOff] = useState(false);
   const [pitrTarget, setPitrTarget] = useState(true);
@@ -147,6 +154,7 @@ export function InstallationBackupsSettingsPage() {
     setScheduleDraft(null);
     setOffsiteDraft(null);
     setKeysCleared(false);
+    setEndpointRefusal(null);
     setVerify({ state: "idle" });
     setConfirmingOff(false);
     setConfirmingReplace(false);
@@ -172,16 +180,23 @@ export function InstallationBackupsSettingsPage() {
     const typedKeys = shownOffsite.accessKeyId !== "" ||
       shownOffsite.secretAccessKey !== "";
     const input = offsiteInput(shownOffsite);
-    setOffsiteDraft({ ...shownOffsite, accessKeyId: "", secretAccessKey: "" });
-    setKeysCleared(typedKeys);
+    setEndpointRefusal(null);
+    setKeysCleared(false);
     setVerify({ state: "idle" });
     const outcome = await offsite.settle((options) =>
       api.backups.putOffsite({ input, ...options })
     );
     if (outcome === "saved" || outcome === "stale") {
       setOffsiteDraft(null);
-      setKeysCleared(false);
+      return;
     }
+    const refusal = endpointRefusalOf(outcome);
+    if (refusal !== null) {
+      setEndpointRefusal(refusal);
+      return;
+    }
+    setOffsiteDraft({ ...shownOffsite, accessKeyId: "", secretAccessKey: "" });
+    setKeysCleared(typedKeys);
   });
 
   const [, verifyOffsite] = useSingleFlightSubmit(async () => {
@@ -217,27 +232,28 @@ export function InstallationBackupsSettingsPage() {
   const forbidden = schedule.forbidden || offsite.forbidden ||
     pointInTime.forbidden ||
     (status.isError && isForbiddenFailure(status.error));
-  const failedLoad = schedule.query.isError || offsite.query.isError ||
-    pointInTime.query.isError || status.isError;
-  const loading = schedule.query.isPending || offsite.query.isPending ||
-    pointInTime.query.isPending || status.isPending;
-  const state: SettingsScreenState = forbidden
-    ? "notFound"
-    : failedLoad
-    ? "error"
-    : loading
-    ? "loading"
-    : "ready";
+  const loadOf = (
+    query: { readonly isError: boolean; readonly isPending: boolean },
+  ): SectionLoad =>
+    query.isError ? "error" : query.isPending ? "loading" : "ready";
+  const load = {
+    schedule: loadOf(schedule.query),
+    offsite: loadOf(offsite.query),
+    pointInTime: loadOf(pointInTime.query),
+    service: loadOf(status),
+  };
+  const state: SettingsScreenState = forbidden ? "notFound" : "ready";
+  const retry: Record<SectionName, () => void> = {
+    schedule: () => void schedule.query.refetch(),
+    offsite: () => void offsite.query.refetch(),
+    pointInTime: () => void pointInTime.query.refetch(),
+    service: () => void status.refetch(),
+  };
 
   const replaceKey = () => {
     setConfirmingReplace(false);
     void key.issue();
   };
-
-  const ready = state === "ready" && shownSchedule !== null &&
-    shownOffsite !== null && schedule.saved !== null &&
-    offsite.saved !== null && pointInTime.saved !== null &&
-    status.data !== undefined;
 
   return (
     <InstallationBreadcrumbs
@@ -248,15 +264,18 @@ export function InstallationBackupsSettingsPage() {
       <InstallationBackupsSettingsScreen
         nowMs={nowMs}
         offline={offline}
-        offsite={ready
+        load={load}
+        offsite={shownOffsite !== null && offsite.saved !== null
           ? {
             saved: offsite.saved as BackupOffsite,
             draft: shownOffsite,
             status: offsite.status,
             keysCleared,
+            endpointRefusal,
             verify,
             onChange: (field, value) => {
               setOffsiteDraft({ ...shownOffsite, [field]: value });
+              if (field === "endpoint") setEndpointRefusal(null);
               setVerify({ state: "idle" });
               if (offsite.status !== "saving") offsite.setStatus("idle");
             },
@@ -266,13 +285,8 @@ export function InstallationBackupsSettingsPage() {
           }
           : null}
         onNavigate={(path) => void navigate({ to: path })}
-        onRetry={() => {
-          void schedule.query.refetch();
-          void offsite.query.refetch();
-          void pointInTime.query.refetch();
-          void status.refetch();
-        }}
-        pointInTime={ready
+        onRetry={(section) => retry[section]()}
+        pointInTime={pointInTime.saved !== null
           ? {
             saved: pointInTime.saved as NonNullable<typeof pointInTime.saved>,
             status: pointInTime.status,
@@ -285,7 +299,7 @@ export function InstallationBackupsSettingsPage() {
             onDismiss: () => pointInTime.setStatus("idle"),
           }
           : null}
-        schedule={ready
+        schedule={shownSchedule !== null && schedule.saved !== null
           ? {
             saved: schedule.saved as NonNullable<typeof schedule.saved>,
             draft: shownSchedule,
@@ -298,7 +312,7 @@ export function InstallationBackupsSettingsPage() {
             onDismiss: () => schedule.setStatus("idle"),
           }
           : null}
-        service={ready
+        service={status.data !== undefined
           ? {
             status: status.data as NonNullable<typeof status.data>,
             runnerKey: key.runnerKey,

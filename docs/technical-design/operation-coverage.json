@@ -68,25 +68,21 @@
       "owner": "#12",
       "reason": "Verified identity links arrive with Slack installation."
     },
-    "externalIdentityLinks.delete": {
-      "state": "unbuilt",
-      "owner": "#12",
-      "reason": "Verified identity links arrive with Slack installation."
-    },
-    "externalIdentityLinks.list": {
-      "state": "unbuilt",
-      "owner": "#12",
-      "reason": "Verified identity links arrive with Slack installation."
-    },
     "intake.external": {
       "state": "unbuilt",
       "owner": "#21",
       "reason": "Signed inbound webhooks are not mounted yet."
     },
     "intake.slack.commands": {
-      "state": "unbuilt",
-      "owner": "#27",
-      "reason": "Slack command intake arrives with the shared coordinator."
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/integrations/slack-intake-routes.ts",
+        "literal": "/v1/webhooks/slack/commands"
+      },
+      "test": {
+        "file": "tests/integration/slack-people-links-admin-list-remove-and-command-refusals_test.ts",
+        "contains": "SLACK_COMMANDS_PATH"
+      }
     },
     "intake.slack.events": {
       "state": "served-outside-registry",
@@ -1037,6 +1033,14 @@
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0368_slack_installations_and_receipts.sql"
       },
+      "slack_interaction_receipts": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0394_slack_interaction_receipts.sql"
+      },
+      "slack_outbound_messages": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0395_slack_outbound_messages.sql"
+      },
       "slack_thread_bindings": {
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0368_slack_installations_and_receipts.sql"
@@ -1101,6 +1105,10 @@
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0004_two_factor_assurance.sql"
       },
+      "update_checkpoints": {
+        "module": "auth",
+        "migration": "apps/server/src/modules/auth/migrations/bakery/0397_update_checkpoints.sql"
+      },
       "user": {
         "module": "auth",
         "migration": "apps/server/src/modules/auth/migrations/provider/0001_better_auth.sql"
@@ -1160,6 +1168,10 @@
       "workflow_drafts": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0126_workflow_drafts.sql"
+      },
+      "workflow_edit_proposals": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0396_workflow_edit_proposals.sql"
       },
       "workflow_skill_slots": {
         "module": "work",

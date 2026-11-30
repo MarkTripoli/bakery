@@ -12,6 +12,7 @@ import {
 } from "../api/query.ts";
 import { isUuid } from "@bakery/contracts/contracts";
 import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -305,10 +306,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                   <UI.Button
                     variant="secondary"
                     onClick={() =>
-                      void navigate({
+                      void navigate(leaveDeadEnd({
                         to: "/issues",
                         search: { choose: undefined },
-                      })}
+                      }))}
                   >
                     {translate("issues.back" as never)}
                   </UI.Button>

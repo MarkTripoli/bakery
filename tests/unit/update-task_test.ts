@@ -18,6 +18,18 @@ Deno.test("one known subcommand is accepted", () => {
   }
 });
 
+Deno.test("resume takes --accept-moved, the way out after a blocked update", () => {
+  assertEquals(parseUpdateArgs(["resume", "--accept-moved"]), {
+    name: "resume",
+    acceptMoved: true,
+  });
+  assertThrows(
+    () => parseUpdateArgs(["pause", "--accept-moved"]),
+    Error,
+    "UPDATE_ARGUMENT_INVALID",
+  );
+});
+
 Deno.test("no subcommand, an unknown one, or anything after it is refused", () => {
   assertThrows(() => parseUpdateArgs([]), Error, "UPDATE_SUBCOMMAND_INVALID");
   assertThrows(
@@ -38,6 +50,8 @@ Deno.test("each refusal of a pause has its own exit code, matching the launcher"
     DRAIN_TIMEOUT: 74,
     INSTALLATION_RESTORING: 75,
     MAINTENANCE_HELD: 76,
+    UPDATE_STATE_MOVED: 77,
+    UPDATE_EFFECT_UNCERTAIN: 78,
   });
 });
 

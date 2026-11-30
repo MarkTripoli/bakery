@@ -400,6 +400,8 @@ export const IntegrationsImplementedAction = Object.freeze(
     MySlackLinkGet: "mySlackLink.get",
     MySlackLinkDelete: "mySlackLink.delete",
     MySlackLinkAttemptsCreate: "mySlackLinkAttempts.create",
+    ExternalIdentityLinksList: "externalIdentityLinks.list",
+    ExternalIdentityLinksDelete: "externalIdentityLinks.delete",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const integrationsImplementedActions = Object.freeze(
@@ -565,6 +567,10 @@ export const WorkflowImplementedAction = Object.freeze(
     WorkflowDefinitionProposalsGet: "workflowDefinitionProposals.get",
     WorkflowDefinitionProposalDecisionsCreate:
       "workflowDefinitionProposalDecisions.create",
+    WorkflowEditProposalsCreate: "workflowEditProposals.create",
+    WorkflowEditProposalsList: "workflowEditProposals.list",
+    WorkflowEditProposalsGet: "workflowEditProposals.get",
+    WorkflowEditProposalDecisionsCreate: "workflowEditProposalDecisions.create",
     DefinitionPublishGrantsCreate: "definitionPublishGrants.create",
     DefinitionPublishGrantsDelete: "definitionPublishGrants.delete",
     AgentPowerGrantsCreate: "agentPowerGrants.create",

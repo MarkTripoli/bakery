@@ -1,0 +1,33 @@
+.ui-page-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: var(--space-0);
+}
+.ui-page-skeleton__title {
+  margin-block-end: var(--space-3);
+}
+.ui-page-skeleton__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.ui-page-skeleton__fact,
+.ui-page-skeleton__setting {
+  align-items: center;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%,
+    var(--layout-field-label)), 1fr));
+}
+.ui-page-skeleton__task {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%,
+    var(--layout-inspector)), 1fr));
+}
+.ui-page-skeleton__conversation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

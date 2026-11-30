@@ -116,7 +116,7 @@ export function ProfilePage() {
   };
 
   const submit = async () => {
-    if (current === undefined || base === null) return;
+    if (current === undefined || base === null || changed.length === 0) return;
     const found = validate();
     setErrors(found);
     const first = FIELDS.find((field) => found[field] !== undefined);
@@ -190,7 +190,6 @@ export function ProfilePage() {
   return (
     <ProfileScreen
       async={async}
-      dirty={changed.length > 0}
       displayName={current?.name ?? ""}
       draft={draft}
       email={current?.email ?? ""}
@@ -207,6 +206,7 @@ export function ProfilePage() {
       onReload={reload}
       onRetry={reload}
       onSave={() => void runSubmit()}
+      dirty={changed.length > 0}
       pending={pending}
       saveFailed={saveState === "failed"}
       saved={saved}

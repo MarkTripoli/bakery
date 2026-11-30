@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { mockBootstrappedInstallation } from "./helpers/mock-session.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
+import {
+  mockAuthenticatedSession,
+  mockBootstrappedInstallation,
+} from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 // #241. Someone who cannot get in is told the one thing to do next: a visible
 // "Forgot password?" that leads to a page which tells the truth, a register
@@ -71,6 +76,75 @@ test("the server's INVALID_EMAIL shows the same field error and keeps the passwo
   await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
 });
 
+test("a password over the limit names the limit, keeps the password and focuses it", async ({ page }) => {
+  await anonymous(page);
+  await page.route("**/api/auth/sign-in/email", (route) =>
+    route.fulfill({
+      status: 400,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        code: "PASSWORD_TOO_LONG",
+        message: "Password too long",
+      }),
+    }));
+  await page.goto("/sign-in");
+  const password = "p".repeat(129);
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByText("Use 128 characters or fewer."),
+  )
+    .toBeVisible();
+  await expect(page.getByTestId("sign-in-failure")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toHaveValue(
+    password,
+  );
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
+  await still(page, "sign-in-password-too-long");
+  await page.getByLabel("Password", { exact: true }).fill("p".repeat(20));
+  await expect(page.getByText("Use 128 characters or fewer.")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).not
+    .toHaveAttribute("aria-invalid", "true");
+});
+
+test("a wrong password on re-authentication is a field error under Password, not a banner", async ({ page }) => {
+  await page.goto("/__fixtures__/auth/reauth-invalid");
+  await expect(page.getByText("We couldn’t verify that password."))
+    .toBeVisible();
+  await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page.getByText("We couldn’t complete that request."))
+    .toHaveCount(0);
+  await still(page, "reauth-password-error");
+});
+
+test("a wrong re-authentication password is cleared and refused under Password", async ({ page }) => {
+  await mockAuthenticatedSession(page);
+  await page.route(
+    "**/api/auth/bakery/reauthenticate",
+    (route) =>
+      route.fulfill({
+        status: 400,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          code: "INVALID_PASSWORD",
+          message: "Invalid password",
+        }),
+      }),
+  );
+  await page.goto("/account/reauthenticate");
+  const password = page.getByLabel("Password", { exact: true });
+  await password.fill("wrong-password-0");
+  await page.getByRole("button", { name: "Confirm identity" }).click();
+  await expect(page.getByText("We couldn’t verify that password."))
+    .toBeVisible();
+  await expect(password).toHaveValue("");
+  await expect(password).toBeFocused();
+});
+
 test("an empty sign-in email says to enter it, focuses Email and sends nothing", async ({ page }) => {
   await anonymous(page);
   let sent = 0;
@@ -84,6 +158,22 @@ test("an empty sign-in email says to enter it, focuses Email and sends nothing",
   await expect(page.getByText("Enter your email address.")).toBeVisible();
   await expect(page.getByText("Validation failed")).toHaveCount(0);
   await expect(page.getByLabel("Email")).toBeFocused();
+  expect(sent).toBe(0);
+});
+
+test("an empty sign-in password says to enter it, focuses Password and sends nothing", async ({ page }) => {
+  await anonymous(page);
+  let sent = 0;
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    sent += 1;
+    return route.abort();
+  });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill("a@b.co");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("Enter your password.")).toBeVisible();
+  await expect(page.getByText("Validation failed")).toHaveCount(0);
+  await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   expect(sent).toBe(0);
 });
 
@@ -146,6 +236,62 @@ test("sign-in says that accounts start from an invitation, and how to get one", 
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Back to sign in" }))
     .toBeVisible();
+});
+
+test("an unknown invitation says so, and Back to sign in replaces it in history", async ({ page }) => {
+  await anonymous(page);
+  await page.route(
+    (url) => url.pathname.includes("/invitations/"),
+    (route) =>
+      route.fulfill({
+        status: 404,
+        headers: { "content-type": "application/problem+json" },
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/resource-not-found",
+          title: "Not found",
+          status: 404,
+          detail: "Not found.",
+          code: "RESOURCE_NOT_FOUND",
+          requestId: "00000000-0000-4000-8000-000000000212",
+          traceId: "00000000-0000-4000-8000-000000000213",
+          retryable: false,
+        }),
+      }),
+  );
+  await page.goto("/sign-in");
+  await page.goto("/sign-in?invitation=00000000-0000-4000-8000-000000000214");
+  await page.getByRole("button", { name: "Back to sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expectBackSkipsDeadEnd(page, /invitation=/);
+});
+
+test("an unknown invitation link says so, and Back to sign in replaces it in history", async ({ page }) => {
+  await anonymous(page);
+  await page.route(
+    (url) =>
+      url.pathname.startsWith("/v1/") &&
+      url.pathname.includes("/invitations/"),
+    (route) =>
+      route.fulfill({
+        status: 404,
+        headers: { "content-type": "application/problem+json" },
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/resource-not-found",
+          title: "Not found",
+          status: 404,
+          detail: "Not found.",
+          code: "RESOURCE_NOT_FOUND",
+          requestId: "00000000-0000-4000-8000-000000000212",
+          traceId: "00000000-0000-4000-8000-000000000213",
+          retryable: false,
+        }),
+      }),
+  );
+  await page.goto("/sign-in");
+  await page.goto("/invitations/00000000-0000-4000-8000-000000000215");
+  await page.getByRole("button", { name: "Back to sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expectBackSkipsDeadEnd(page, /\/invitations\//);
 });
 
 // One test per state: a slow first load fails one named case, not a loop of five.

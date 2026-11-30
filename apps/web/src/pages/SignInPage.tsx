@@ -3,12 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import { type AuthProblemCode, authProblemCode } from "../api/client.ts";
 import {
   AuthProviderError,
   type AuthProviderFailureCode,
 } from "@bakery/contracts/auth-provider-client";
 import { useBakeryApi } from "../api/context.tsx";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { invitationPreviewQueryOptions } from "../api/query.ts";
 import {
@@ -83,6 +85,8 @@ function failureMessage(
         };
     case "LOCKED":
       return { key: "auth.signIn.locked", tone: "error", waitSeconds: null };
+    case "PASSWORD_TOO_LONG":
+      return null;
     case "CROSS_ORIGIN_BLOCKED":
       return {
         key: "auth.signIn.crossOrigin",
@@ -378,7 +382,7 @@ export function SignInPage(
     if (failureCode === null) return;
     // The message is announced under the form; focus goes back to the fields.
     document.getElementById(
-      invitedEmail === null
+      invitedEmail === null && failureCode !== "PASSWORD_TOO_LONG"
         ? SIGN_IN_EMAIL_FIELD_ID
         : SIGN_IN_PASSWORD_FIELD_ID,
     )?.focus();
@@ -440,9 +444,11 @@ export function SignInPage(
           code === "INVALID_CREDENTIALS" ||
           code === "RATE_LIMITED" ||
           code === "LOCKED" ||
-          code === "CROSS_ORIGIN_BLOCKED"
+          code === "CROSS_ORIGIN_BLOCKED" ||
+          code === "PASSWORD_TOO_LONG"
         ) {
           if (code === "INVALID_CREDENTIALS") setPassword("");
+          if (code === "PASSWORD_TOO_LONG") setPasswordInvalid(true);
           setFailureCode(code ?? "UNAVAILABLE");
           setRetryAfterSeconds(
             error instanceof AuthProviderError ? error.retryAfterSeconds : null,
@@ -514,7 +520,8 @@ export function SignInPage(
     return (
       <InvitationScreen
         onAccept={() => {}}
-        onBackToSignIn={() => void navigate({ to: SIGN_IN_PATH, search: {} })}
+        onBackToSignIn={() =>
+          void navigate(leaveDeadEnd({ to: SIGN_IN_PATH, search: {} }))}
         onCreateAccount={() => {}}
         onDecline={() => {}}
         onOpenOrganization={() => {}}
@@ -561,7 +568,11 @@ export function SignInPage(
         setEmail(value);
         setEmailProblem(null);
       }}
-      onPasswordChange={setPassword}
+      onPasswordChange={(value) => {
+        setPassword(value);
+        setPasswordInvalid(false);
+        if (failureCode === "PASSWORD_TOO_LONG") setFailureCode(null);
+      }}
       onRegister={onRegister}
       onRetry={() => void run()}
       onSignInAgain={() => {
@@ -576,6 +587,10 @@ export function SignInPage(
         setDismissedExpired(true);
       }}
       password={password}
+      passwordError={failureCode === "PASSWORD_TOO_LONG"
+        ? "auth.signIn.passwordTooLong"
+        : "auth.signIn.passwordRequired"}
+      passwordErrorParams={{ limit: String(PASSWORD_POLICY.maxLength) }}
       passwordInvalid={passwordInvalid}
       pending={submitting}
       registerHref={registerHref}

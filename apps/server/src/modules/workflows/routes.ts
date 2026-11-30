@@ -37,6 +37,7 @@ export function createWorkflowsRoutes(options: {
     "/v1/workflow-definition-proposals/*",
     options.tokenSession ?? options.browserSession,
   );
+  app.use("/v1/workflow-edit-proposals/*", authoring);
   app.route(
     "/",
     createApiRouter({

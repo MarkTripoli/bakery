@@ -3,10 +3,14 @@ import * as UI from "@bakery/ui";
 import type { TaskResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import {
+  formatTaskCount,
+  TASK_DESCRIPTION_COUNTER_FROM,
+  TASK_DESCRIPTION_LIMIT,
+} from "../../app/task-limits.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 
 const TITLE_LIMIT = 500;
-const BRIEF_LIMIT = 20_000;
 
 type TaskBriefProps = {
   readonly editable: boolean;
@@ -52,6 +56,22 @@ export function TaskBrief(props: TaskBriefProps) {
   );
 }
 
+function briefHint(
+  t: ReturnType<typeof useI18n>["translate"],
+  locale: string,
+  locked: boolean,
+  length: number,
+) {
+  if (locked) return undefined;
+  if (length >= TASK_DESCRIPTION_COUNTER_FROM) {
+    return t("tasks.composer.descriptionCount", {
+      count: formatTaskCount(locale, length),
+      limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+    });
+  }
+  return t("tasks.conversation.brief.hint");
+}
+
 function TaskBriefForm(
   {
     canMoveToMessage,
@@ -68,7 +88,7 @@ function TaskBriefForm(
 ) {
   const api = useBakeryApi();
   const organizationId = useProtectedScope().organizationId;
-  const { translate: t } = useI18n();
+  const { translate: t, locale } = useI18n();
   const id = useId();
   const [opened] = useState(task);
   const [title, setTitle] = useState(task.title);
@@ -190,14 +210,14 @@ function TaskBriefForm(
           />
         </UI.Field>
         <UI.Field
-          hint={locked ? undefined : t("tasks.conversation.brief.hint")}
+          hint={briefHint(t, locale, locked, brief.length)}
           htmlFor={`${id}-brief`}
           label={t("tasks.conversation.brief.field")}
           variant="textarea"
         >
           <textarea
             id={`${id}-brief`}
-            maxLength={BRIEF_LIMIT}
+            maxLength={TASK_DESCRIPTION_LIMIT}
             onChange={(event) => setBrief(event.target.value)}
             readOnly={locked}
             rows={4}

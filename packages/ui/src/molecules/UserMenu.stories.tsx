@@ -24,6 +24,13 @@ export const Contract: StoryObj = {
       />
       <UserMenu
         items={items}
+        label="Account, top bar"
+        name="Alex Morgan"
+        placement="below"
+        variant="compact"
+      />
+      <UserMenu
+        items={items}
         label="Account, open"
         name="Sam Lee"
         state="open"

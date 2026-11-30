@@ -2244,6 +2244,27 @@
       "context": "desktop-light-fine"
     },
     {
+      "id": "ui.statusPage.contract.desktop-light-fine",
+      "catalogId": "ui.statusPage",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-statuspage--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.pageSkeleton.contract.desktop-light-fine",
+      "catalogId": "ui.pageSkeleton",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-pageskeleton--contract",
+      "context": "desktop-light-fine"
+    },
+    {
+      "id": "ui.loadingScreen.contract.desktop-light-fine",
+      "catalogId": "ui.loadingScreen",
+      "requiredCaseId": "contract",
+      "storyId": "bakery-organisms-loadingscreen--contract",
+      "context": "desktop-light-fine"
+    },
+    {
       "id": "ui.spinner.contract.desktop-light-fine",
       "catalogId": "ui.spinner",
       "requiredCaseId": "contract",

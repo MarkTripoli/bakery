@@ -14,6 +14,7 @@ import {
   mountSlackInteractionRoute,
   SLACK_INTERACTIONS_PATH,
 } from "../../apps/server/src/modules/integrations/slack-intake-routes.ts";
+import { processSlackInteraction } from "../../apps/server/src/modules/integrations/slack-interactions.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { addMember, seedRun } from "../helpers/run-requests.ts";
 import {
@@ -148,7 +149,6 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
     taskId: task.taskId,
   });
   const gate = slackGateDeps(f.runtimePgDatabase, slackAnswer());
-  const deferred: Promise<void>[] = [];
   const deps = {
     database: f.runtimePgDatabase,
     publicBaseUrl: BASE_URL,
@@ -160,12 +160,20 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
     problemResponse(context, error, { publicBaseUrl: BASE_URL })
   );
   mountSlackInteractionRoute(app, {
-    ...deps,
+    database: deps.database,
     secretsKey: o.secretsKey,
-    defer: (work) => {
-      deferred.push(work);
-    },
   });
+  const processReceipts = async () => {
+    const pending = await pg.query<{ id: string }>(
+      `select id from bakery.slack_interaction_receipts
+        where organization_id = $1 and status = 'pending'
+        order by received_at, id`,
+      [f.organizationId],
+    );
+    for (const row of pending.rows) {
+      await processSlackInteraction(deps, row.id);
+    }
+  };
   const link = (principalId: string, userId: string) =>
     withPgTransaction(f.runtimePgDatabase, (tx) =>
       linkSlackIdentity(tx, {
@@ -253,7 +261,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
         body,
       }),
     );
-    await Promise.all(deferred.splice(0));
+    await processReceipts();
     return response;
   };
   const approval = async (
@@ -345,6 +353,7 @@ async function worldIn(o: Awaited<ReturnType<typeof open>>) {
               "run_power_grants",
               "person_requests",
               "decisions_ledger",
+              "slack_interaction_receipts",
             ]
           ) {
             await pg.query(

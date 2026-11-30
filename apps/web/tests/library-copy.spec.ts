@@ -6,6 +6,7 @@ import {
   uuid,
   type VersionRow,
 } from "./helpers/library-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 
@@ -159,6 +160,7 @@ for (
       );
       await page.getByRole("button", { name: "Back to the library" }).click();
       await expect(page).toHaveURL("/library");
+      await expectBackSkipsDeadEnd(page, /\/library\/built-in\/nope/);
     });
 
     test("Make a copy from the page asks for a name, says it starts as a draft, creates the workflow and its steps, and opens it", async ({ page }) => {
