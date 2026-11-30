@@ -270,7 +270,7 @@ test("typing @ in the comment box offers people: a quiet row, and one badge for 
   await commentBox(page).fill("@");
   const list = page.getByRole("listbox", { name: "People you can mention" });
   await expect(list).toBeVisible();
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toBeVisible();
   // Anyone can be chosen: the person without access is not muted.
   const samir = list.getByRole("option", {
@@ -290,7 +290,7 @@ test("someone who can already read: the comment carries the mention and nothing 
   const box = commentBox(page);
   await box.fill("Looks right @an");
   await expect.poll(() => searches).toContain("an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await expect(box).toHaveValue("Looks right @Ana Ruiz ");
   await expect(page.getByText("Will be notified")).toBeVisible();
   await expect(page.locator('[data-ui-component="accessOffer"]')).toHaveCount(
@@ -465,7 +465,7 @@ test("a mention of someone who left is refused in red: the draft stays and Post 
     world({ postStatus: 422, postIssues: refusal("mention_not_member") }),
   );
   await commentBox(page).fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await post(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "Not posted." }))
     .toContainText(
