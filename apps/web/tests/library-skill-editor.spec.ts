@@ -352,6 +352,25 @@ for (
       expect(calls.some((call) => call.path.endsWith("/check"))).toBe(true);
     });
 
+    test("typing in a refused licence field clears its alert", async ({ page }) => {
+      await refusedAfterMit(page);
+      const field = page.getByRole("textbox", { name: "Licence" });
+      await field.press("Tab");
+      await expect(page.getByRole("alert")).toBeVisible();
+      await field.pressSequentially("A");
+      await expect(page.getByRole("alert")).toHaveCount(0);
+    });
+
+    test("a publish conflict that is not a name does not blame the name", async ({ page }) => {
+      await skillEditorFixture(page, { publishFailure: { status: 409 } });
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Publish" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Publish" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByRole("alert")).not.toContainText("name");
+    });
+
     test("publishing a draft with nothing changed says so and keeps Publish ready", async ({ page }) => {
       await skillEditorFixture(page, {
         publishFailure: { status: 409, reason: "draft_unchanged" },

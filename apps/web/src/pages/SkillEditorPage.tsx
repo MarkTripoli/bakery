@@ -594,7 +594,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           type="text"
           autoComplete="off"
           value={license ?? draft.license ?? ""}
-          onChange={(value) => setLicense(value.slice(0, 200))}
+          onChange={(value) => {
+            state.clearWriteFailure();
+            setLicense(value.slice(0, 200));
+          }}
           onBlur={() => {
             if (license === null || license === savedLicense.current) return;
             void saveLicense(license);

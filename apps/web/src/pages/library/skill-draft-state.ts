@@ -4,8 +4,10 @@ import type {
   SkillDraftResponse,
 } from "../../api/client.ts";
 import {
+  SKILL_DRAFT_TOO_LARGE,
   SKILL_DRAFT_UNCHANGED,
   SKILL_FILE_STORAGE_UNCONFIGURED,
+  SKILL_PATH_COLLISION,
 } from "@bakery/contracts/skill-storage-reasons";
 import {
   asyncKindForError,
@@ -301,7 +303,14 @@ export function draftFailure(error: unknown): DraftFailure {
     case 403:
       return "forbidden";
     case 409:
-      return "nameTaken";
+      switch (problemReason(error)) {
+        case SKILL_PATH_COLLISION:
+          return "nameTaken";
+        case SKILL_DRAFT_TOO_LARGE:
+          return "tooLarge";
+        default:
+          return "conflict";
+      }
     case 412:
       return "conflict";
     case 413:

@@ -819,6 +819,61 @@ Deno.test("a publish carries the settings version it saw: a licence saved since 
   }
 });
 
+Deno.test("a draft whose licence differs from the published one publishes as the next version under the new licence", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-1171-relicence-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const owner = api(f, f.ownerCookie);
+    const created = await f.post(f.ownerCookie, "/v1/skills", {
+      slug: "relicensed",
+      name: "Relicensed",
+    }, "skill-relicensed");
+    assertEquals(created.status, 201, await created.clone().text());
+    const skill = await created.json() as { id: string };
+    const draftPath = `/v1/skills/${skill.id}/draft`;
+    const first = await f.post(
+      f.ownerCookie,
+      `/v1/skills/${skill.id}/versions`,
+      await upload({ "SKILL.md": withFrontMatter("# Relicensed\n") }),
+      "relicensed-v1",
+    );
+    assertEquals(first.status, 201, await first.clone().text());
+    const opened = await (await owner.call("POST", draftPath)).json() as Draft;
+    assertEquals(opened.license, "MIT");
+    const relicensed = await owner.call("PATCH", draftPath, {
+      version: opened.version,
+      body: { license: "Apache-2.0" },
+    });
+    assertEquals(relicensed.status, 200, await relicensed.clone().text());
+    const saved = await relicensed.json() as Draft;
+    const published = await owner.call("POST", `${draftPath}/publish`, {
+      version: saved.version,
+      key: "relicensed-v2",
+    });
+    assertEquals(published.status, 201, await published.clone().text());
+    const version = await published.json() as { id: string; revision: number };
+    assertEquals(version.revision, 2);
+    const stored = await f.fixture.pgDatabase.query<
+      { version_license: string; source_license: string }
+    >(
+      `select version.manifest->>'license' as version_license,
+              source.license as source_license
+         from bakery.skill_versions as version
+         join bakery.skills as skill on skill.id = version.skill_id
+         join bakery.skill_sources as source on source.id = skill.source_id
+        where version.id = $1`,
+      [version.id],
+    );
+    assertEquals(stored.rows[0], {
+      version_license: "Apache-2.0",
+      source_license: "Apache-2.0",
+    });
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
 Deno.test("an administrator publishes an organization skill's draft with no grant", async () => {
   const root = await Deno.makeTempDir({ prefix: "bakery-74-org-publish-" });
   const f = await openPersonalSkillFixture({ skillFileRoot: root });
