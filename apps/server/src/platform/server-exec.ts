@@ -20,6 +20,21 @@ export const SERVER_DISPATCH_LAUNCHER =
 export const SERVER_DRAFT_SYSTEMD_LAUNCHER =
   new URL("infra/server-exec/draft-systemd.sh", repositoryRoot).pathname;
 
+export async function makeRepositoryCheckDirectory(): Promise<string> {
+  const directory = await Deno.makeTempDir({
+    prefix: "bakery-repository-check-",
+  });
+  const made = await Deno.lstat(directory);
+  if (
+    !made.isDirectory || made.uid !== Deno.uid() ||
+    ((made.mode ?? 0o777) & 0o777) !== 0o700
+  ) {
+    await Deno.remove(directory, { recursive: true });
+    throw new Error("REPOSITORY_CHECK_DIRECTORY_UNSAFE");
+  }
+  return directory;
+}
+
 export class UnsupportedGitInvocationError extends Error {
   constructor() {
     super("GIT_INVOCATION_UNSUPPORTED");
@@ -39,6 +54,7 @@ const FETCH_CONFIG = [
   "protocol.version=2",
 ];
 const FETCH_FLAGS = ["fetch", "--no-tags", "--depth=1", "--filter=blob:none"];
+const FETCH_SNAPSHOT_FLAGS = ["fetch", "--no-tags", "--depth=1", "--"];
 const FETCH_BLOBS_FLAGS = [
   "-c",
   "fetch.negotiationAlgorithm=noop",
@@ -50,6 +66,8 @@ const FETCH_BLOBS_FLAGS = [
 ];
 const OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 export const MAX_FETCH_BLOB_OBJECTS = 257;
+const CURL_RESOLVE = "http.curloptResolve=";
+const REMOTE_PREFIX = FETCH_CONFIG.length + 2;
 const LS_TREE = ["ls-tree", "-r", "-z", "--full-tree", "FETCH_HEAD", "--"];
 
 function same(
@@ -111,39 +129,56 @@ export function gitLauncherArgs(
   if (same(args, 0, LS_TREE) && args.length <= LS_TREE.length + 1) {
     return ["ls-tree", gitDirectory, ...args.slice(LS_TREE.length)];
   }
+  const pin = remotePin(args);
   if (
-    same(args, 0, FETCH_CONFIG) &&
-    same(args, FETCH_CONFIG.length, ["ls-remote", "--"]) &&
-    args.length === FETCH_CONFIG.length + 4
+    pin !== undefined &&
+    same(args, REMOTE_PREFIX, ["ls-remote", "--"]) &&
+    args.length === REMOTE_PREFIX + 4
   ) {
     const [url, revision] = args.slice(-2) as [string, string];
-    return ["ls-remote", gitDirectory, url, revision];
+    return ["ls-remote", gitDirectory, url, pin, revision];
   }
   if (
-    same(args, 0, FETCH_CONFIG) &&
-    same(args, FETCH_CONFIG.length, FETCH_FLAGS) &&
-    args[FETCH_CONFIG.length + FETCH_FLAGS.length] === "--" &&
-    args.length === FETCH_CONFIG.length + FETCH_FLAGS.length + 3
+    pin !== undefined &&
+    same(args, REMOTE_PREFIX, FETCH_FLAGS) &&
+    args[REMOTE_PREFIX + FETCH_FLAGS.length] === "--" &&
+    args.length === REMOTE_PREFIX + FETCH_FLAGS.length + 3
   ) {
     const [url, revision] = args.slice(-2) as [string, string];
-    return ["fetch", gitDirectory, url, revision];
+    return ["fetch", gitDirectory, url, pin, revision];
   }
   if (
-    same(args, 0, FETCH_CONFIG) &&
-    same(args, FETCH_CONFIG.length, FETCH_BLOBS_FLAGS)
+    pin !== undefined &&
+    same(args, REMOTE_PREFIX, FETCH_SNAPSHOT_FLAGS) &&
+    args.length === REMOTE_PREFIX + FETCH_SNAPSHOT_FLAGS.length + 2
   ) {
+    const [url, revision] = args.slice(-2) as [string, string];
+    return ["fetch-snapshot", gitDirectory, url, pin, revision];
+  }
+  if (pin !== undefined && same(args, REMOTE_PREFIX, FETCH_BLOBS_FLAGS)) {
     const [url, ...objects] = args.slice(
-      FETCH_CONFIG.length + FETCH_BLOBS_FLAGS.length,
+      REMOTE_PREFIX + FETCH_BLOBS_FLAGS.length,
     );
     if (
       url !== undefined && objects.length >= 1 &&
       objects.length <= MAX_FETCH_BLOB_OBJECTS &&
       objects.every((object) => OBJECT_ID.test(object))
     ) {
-      return ["fetch-blobs", gitDirectory, url, ...objects];
+      return ["fetch-blobs", gitDirectory, url, pin, ...objects];
     }
   }
   throw new UnsupportedGitInvocationError();
+}
+
+function remotePin(args: readonly string[]): string | undefined {
+  const setting = args[FETCH_CONFIG.length + 1];
+  if (
+    !same(args, 0, FETCH_CONFIG) || args[FETCH_CONFIG.length] !== "-c" ||
+    setting === undefined || !setting.startsWith(CURL_RESOLVE)
+  ) {
+    return undefined;
+  }
+  return setting.slice(CURL_RESOLVE.length);
 }
 
 const DRAFT_UNIT =

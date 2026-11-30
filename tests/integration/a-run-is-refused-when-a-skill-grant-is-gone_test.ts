@@ -1,6 +1,9 @@
 import { assert, assertEquals } from "@std/assert";
-import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
-import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
+import {
+  readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
+} from "../../packages/config/src/env.ts";
+import { resetToMigratedBaseline } from "../helpers/migrated-database.ts";
 import {
   closeDatabase,
   closePgDatabase,
@@ -8,28 +11,6 @@ import {
   openPgDatabase,
   withPgTransaction,
 } from "../../apps/server/src/platform/database.ts";
-import {
-  bakeryPlatformMigrationSource,
-  loadMigrations,
-  migrate,
-  migrateProvider,
-} from "../../apps/server/src/platform/migrate.ts";
-import {
-  authBakeryMigrationSource,
-  betterAuthMigrationSource,
-  preserveProviderInvitationState,
-} from "../../apps/server/src/modules/auth/migrations.ts";
-import { workBakeryMigrationSource } from "../../apps/server/src/modules/work/migrations.ts";
-import { projectsBakeryMigrationSource } from "../../apps/server/src/modules/projects/migrations.ts";
-import { agentsBakeryMigrationSource } from "../../apps/server/src/modules/agents/migrations.ts";
-import { repositoryRulesBakeryMigrationSource } from "../../apps/server/src/modules/repository-rules/migrations.ts";
-import { artifactKindsBakeryMigrationSource } from "../../apps/server/src/modules/artifact-kinds/migrations.ts";
-import { integrationsBakeryMigrationSource } from "../../apps/server/src/modules/integrations/migrations.ts";
-import { deliveryBakeryMigrationSource } from "../../apps/server/src/modules/delivery/migrations.ts";
-import { mcpBakeryMigrationSource } from "../../apps/server/src/modules/mcp/migrations.ts";
-import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/knowledge/migrations.ts";
-import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
-import { migrateData } from "../../apps/server/src/platform/data-migrate.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -44,6 +25,10 @@ import type {
 import { StandardError } from "../../packages/contracts/src/http.ts";
 
 const { databaseUrl } = readTestDatabaseConfig();
+const resetOptions = {
+  targetUrl: databaseUrl,
+  ...readTestDatabaseResetOptions(),
+};
 const now = new Date("2026-11-23T00:00:00.000Z");
 
 async function digest(value: unknown): Promise<string> {
@@ -55,26 +40,7 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
   const authDb = openPgDatabase(databaseUrl);
   const sql = openDatabase(databaseUrl);
   try {
-    await migrateProvider(
-      authDb,
-      await loadMigrations(betterAuthMigrationSource),
-      { beforeApply: preserveProviderInvitationState },
-    );
-    await migrate(sql, [
-      ...await loadMigrations(bakeryPlatformMigrationSource),
-      ...await loadMigrations(authBakeryMigrationSource),
-      ...await loadMigrations(workBakeryMigrationSource),
-      ...await loadMigrations(projectsBakeryMigrationSource),
-      ...await loadMigrations(agentsBakeryMigrationSource),
-      ...await loadMigrations(repositoryRulesBakeryMigrationSource),
-      ...await loadMigrations(artifactKindsBakeryMigrationSource),
-      ...await loadMigrations(integrationsBakeryMigrationSource),
-      ...await loadMigrations(deliveryBakeryMigrationSource),
-      ...await loadMigrations(mcpBakeryMigrationSource),
-      ...await loadMigrations(knowledgeBakeryMigrationSource),
-      ...await loadMigrations(catalogBakeryMigrationSource),
-    ]);
-    await migrateData(sql, bakeryDataMigrations);
+    await resetToMigratedBaseline(sql, authDb, resetOptions);
 
     const organizationId = crypto.randomUUID();
     const userId = crypto.randomUUID();
@@ -293,7 +259,12 @@ Deno.test("a run is refused when a step's skill grant is gone", async () => {
     assertEquals(stopped.params?.reason, "step_skill_stopped");
     assertEquals(await runCount(), 1, "a refused run left a row behind");
   } finally {
-    await closeDatabase(sql);
-    await closePgDatabase(authDb);
+    try {
+      await resetToMigratedBaseline(sql, authDb, resetOptions);
+    } finally {
+      await closeDatabase(sql);
+      await closePgDatabase(authDb);
+      await closePgDatabase(owner);
+    }
   }
 });

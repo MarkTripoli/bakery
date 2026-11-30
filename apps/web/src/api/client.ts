@@ -40,6 +40,7 @@ export type SafeProblem = Readonly<{
    * `source_policy_changed`; never free text.
    */
   reason?: string;
+  existingResourceId?: string;
   /** Stable issue codes of a 422, such as a storage probe outcome. */
   issueCodes?: readonly string[];
   /** A 422's field paths (JSON Pointers) and plain messages. */
@@ -3121,6 +3122,10 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
         problem.code === "AUTH_FORBIDDEN" &&
           problem.reason === ACCOUNT_NOT_YOURS_REASON
       ? { reason: problem.reason }
+      : {}),
+    ...(problem.code === "STATE_CONFLICT" &&
+        typeof problem.existingResourceId === "string"
+      ? { existingResourceId: problem.existingResourceId }
       : {}),
     ...(problem.issueCodes ? { issueCodes: problem.issueCodes } : {}),
     ...(problem.issues ? { issues: problem.issues } : {}),
