@@ -54,13 +54,25 @@ export type Options = {
     | "ready"
     | "blocked"
     | "optional"
+    | "grouped"
+    | "scriptsOnly"
+    | "scriptsCut"
     | "failed"
     | "canceled"
     | "stuck"
     | "unreadable"
     | "stale";
   /** What starting a check answers instead of the check. */
-  start?: "forbidden" | "conflict" | "down";
+  start?:
+    | "forbidden"
+    | "conflict"
+    | "down"
+    | "no_machine_linked"
+    | "no_machine_ready"
+    | "source_unreadable"
+    | "source_too_large"
+    | "inspection_in_flight"
+    | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */
   existingCheck?: boolean;
   /**
@@ -98,6 +110,7 @@ const SOURCE = {
   mappingDigest: "e".repeat(64),
   baseSha: "c".repeat(40),
   manifestDigest: "f".repeat(64),
+  skipped: { count: 0, entries: [] },
   envelopeDigest: "9".repeat(64),
   envelopeBytes: 100,
   decodedBytes: 200,
@@ -133,8 +146,44 @@ const PASSING: CheckRow[] = [
     reason: "verified",
   },
 ];
+const unsupportedRow = (id: string, required: boolean): CheckRow => ({
+  id,
+  template: "unsupported.v1",
+  required,
+  status: "unsupported",
+  reason: "unsupported_command",
+});
+const SCRIPT_FILES = Array.from(
+  { length: 5 },
+  (_, index) => `packages/app-${index + 1}/package.json`,
+);
+const CUT_FILES = Array.from(
+  { length: 36 },
+  (_, index) => `packages/p${String(index).padStart(2, "0")}/package.json`,
+);
+const UNREADABLE_FILES = ["vendor/huge/package.json"];
+const filesFor = (mode: string) =>
+  mode === "grouped"
+    ? [
+      { id: "manifest.unreadable", paths: UNREADABLE_FILES },
+      { id: "manifest.unsupported", paths: SCRIPT_FILES },
+    ]
+    : mode === "scriptsOnly"
+    ? [{ id: "manifest.unsupported", paths: SCRIPT_FILES.slice(0, 2) }]
+    : mode === "scriptsCut"
+    ? [{ id: "manifest.unsupported", paths: CUT_FILES, count: 75 }]
+    : [];
 const rowsFor = (mode: string): CheckRow[] =>
-  mode === "blocked"
+  mode === "grouped"
+    ? [
+      ...PASSING,
+      unsupportedRow("manifest.unsupported", false),
+      unsupportedRow("manifest.unreadable", true),
+      unsupportedRow("manifest.overflow", true),
+    ]
+    : mode === "scriptsOnly" || mode === "scriptsCut"
+    ? [...PASSING, unsupportedRow("manifest.unsupported", false)]
+    : mode === "blocked"
     ? [
       PASSING[0],
       { ...PASSING[1], status: "missing", reason: "tool_missing" },
@@ -164,6 +213,21 @@ const json = (body: unknown, status = 200) => ({
   status,
   contentType: "application/json",
   body: JSON.stringify(body),
+});
+const refusal = (reason: string, requestId = crypto.randomUUID()) => ({
+  status: 409,
+  contentType: "application/problem+json",
+  body: JSON.stringify({
+    type: "https://bakery.example/problems/test",
+    title: "Problem",
+    detail: "Problem.",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason,
+    retryable: false,
+    requestId,
+    traceId: crypto.randomUUID(),
+  }),
 });
 const problem = (status: number, code: string, issueCode?: string) => ({
   status,
@@ -378,6 +442,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         grantedScopes: { metadata: "read", contents: "write" },
         createdBy: uuid(1),
         status: options.connection ?? "enabled",
+        removedBy: null,
         lastCheckedAt: STAMP,
         createdAt: STAMP,
         updatedAt: STAMP,
@@ -514,7 +579,27 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
         return route.fulfill(problem(403, "AUTH_FORBIDDEN"));
       }
       if (options.start === "conflict") {
-        return route.fulfill(problem(409, "STATE_CONFLICT"));
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.start === "unknown_refusal") {
+        return route.fulfill(
+          refusal("mystery_reason", "00000000-0000-4000-8000-000000001166"),
+        );
+      }
+      if (options.start === "inspection_in_flight") {
+        checkState.started = true;
+        checkState.polls = 0;
+        const refused = refusal("inspection_in_flight");
+        return route.fulfill({
+          ...refused,
+          body: JSON.stringify({
+            ...JSON.parse(refused.body),
+            existingResourceId: CHECK_ID,
+          }),
+        });
+      }
+      if (options.start !== undefined && options.start !== "down") {
+        return route.fulfill(refusal(options.start));
       }
       if (options.start === "down") {
         return route.fulfill(problem(500, "INTERNAL"));
@@ -642,7 +727,10 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
             outputDigest: null,
             durationMs: 12,
           })),
-          readiness: mode === "blocked" ? "blocked" : "eligible",
+          checkFiles: filesFor(mode),
+          readiness: mode === "blocked" || mode === "grouped"
+            ? "blocked"
+            : "eligible",
           observedAt: "2026-01-02T10:05:00.000Z",
         },
       }));

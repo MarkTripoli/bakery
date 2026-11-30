@@ -28,6 +28,12 @@ import type {
 import { lockInspectionRepository } from "./onboarding.ts";
 import { profileDigest } from "./postgres.ts";
 import { createTrustedRepositoryResolver } from "../knowledge/import.ts";
+import {
+  CONNECTED_MAPPING_PREFIX,
+  connectedMappingDigest,
+  connectedMappingRevision,
+  loadConnectedRepository,
+} from "./connected-source.ts";
 
 type InspectionRow = {
   id: string;
@@ -46,6 +52,20 @@ type InspectionRow = {
   published_profile_id: string | null;
   observation_id: string | null;
 };
+
+function checkFilesOf(
+  checks:
+    RepositoryInspectionJobInput["profile"]["config"]["checkPolicy"]["checks"],
+) {
+  const checkFiles = checks.filter((check) =>
+    check.template === "unsupported.v1" && check.paths.length > 0
+  ).map(({ id, paths, count }) => ({
+    id,
+    paths,
+    ...(count === undefined ? {} : { count }),
+  }));
+  return checkFiles.length === 0 ? {} : { checkFiles };
+}
 
 export async function loadInspection(
   transaction: PgTransactionClient,
@@ -125,6 +145,37 @@ export async function inspectionReceipt(
   });
 }
 
+export async function sourceStillTrusted(
+  transaction: PgTransactionClient,
+  input: RepositoryInspectionJobInput,
+): Promise<boolean> {
+  if (input.source.mappingRevision.startsWith(CONNECTED_MAPPING_PREFIX)) {
+    const repository = await loadConnectedRepository(
+      transaction,
+      input.organizationId,
+      input.repositoryId,
+    ).catch(() => undefined);
+    return repository !== undefined &&
+      repository.connectionStatus === "enabled" &&
+      repository.installationStatus === "enabled" &&
+      connectedMappingRevision(repository.providerRepoId) ===
+        input.source.mappingRevision &&
+      await connectedMappingDigest(
+          input,
+          input.source.mappingRevision,
+          input.source.baseSha,
+        ) === input.source.mappingDigest;
+  }
+  const mapping = await createTrustedRepositoryResolver().resolve({
+    organizationId: input.organizationId,
+    applicationId: input.applicationId,
+    repositoryUuid: input.repositoryId,
+  });
+  return mapping.mappingRevision === input.source.mappingRevision &&
+    mapping.mappingDigest === input.source.mappingDigest &&
+    mapping.snapshotSha === input.source.baseSha;
+}
+
 function invalidReport(): never {
   throw new StandardError({ code: "VALIDATION_FAILED" });
 }
@@ -177,16 +228,7 @@ export async function publishInspection(
   ) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
-  const mapping = await createTrustedRepositoryResolver().resolve({
-    organizationId: input.organizationId,
-    applicationId: input.applicationId,
-    repositoryUuid: input.repositoryId,
-  });
-  if (
-    mapping.mappingRevision !== input.source.mappingRevision ||
-    mapping.mappingDigest !== input.source.mappingDigest ||
-    mapping.snapshotSha !== input.source.baseSha
-  ) {
+  if (!await sourceStillTrusted(transaction, input)) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
   const baseline = await transaction.query<
@@ -239,6 +281,7 @@ export async function publishInspection(
     receipt,
     host: report.host,
     checks: report.checks,
+    ...checkFilesOf(input.profile.config.checkPolicy.checks),
     readiness,
     observedAt: report.completedAt,
   });
