@@ -8046,5 +8046,6 @@
   "library.skills.editor.preview.empty": "⟦Ñôŧĥïñĝ ŧô þŕëṽïëŵ ÿëŧ. ŧëšŧ ç⟧",
   "library.skills.editor.mode": "⟦Ŵŕïŧë ôŕ þŕëṽïëŵ ŧëš⟧",
   "library.skills.editor.keys.label": "⟦Àƀôûŧ ŧĥë ëðïŧïñĝ ķëÿš ŧëšŧŧ⟧",
-  "library.skills.editor.keys.help": "⟦Ŧàƀ àððš ŧŵô šþàçëš. Ŧô ļëàṽë ŧĥë ëðïŧôŕ, þŕëšš Ëšçàþë, ŧĥëñ Ŧàƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "library.skills.editor.keys.help": "⟦Ŧàƀ àððš ŧŵô šþàçëš. Ŧô ļëàṽë ŧĥë ëðïŧôŕ, þŕëšš Ëšçàþë, ŧĥëñ Ŧàƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧"
 }
