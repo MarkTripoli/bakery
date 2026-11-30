@@ -80,7 +80,10 @@ type BindingRow = {
   profile_config: unknown;
   default_branch: string;
   admitted?: RepositoryExecutionPins;
+  profileMadeForOtherBranch?: boolean;
 };
+
+const bindingsMadeForOtherBranch = new WeakSet<object>();
 
 /**
  * Canonicalizes a binding selector before it reaches SQL. The aliases form is
@@ -185,6 +188,7 @@ async function retainExecutableProfile(
         row.admitted = admitted;
         return;
       }
+      row.profileMadeForOtherBranch = true;
     } catch (error) {
       if (
         !(error instanceof StandardError) || error.code !== "STATE_CONFLICT"
@@ -226,20 +230,21 @@ async function resolutionFromRows(
     return { status: "unavailable", reason: "repository_archived" };
   }
   await retainExecutableProfile(transaction, row);
-  return {
-    status: "resolved",
-    binding: {
-      organizationId: row.organization_id,
-      applicationId: row.application_id,
-      repositoryId: row.repository_id,
-      repositoryProfileId: row.profile_id,
-      repositoryProfileRevision: row.profile_revision,
-      repositoryProfileDigest: row.profile_digest,
-      observationId: row.admitted?.observationId ?? null,
-      observationDigest: row.admitted?.observationDigest ?? null,
-      baseSha: row.admitted?.baseSha ?? null,
-    },
+  const binding = {
+    organizationId: row.organization_id,
+    applicationId: row.application_id,
+    repositoryId: row.repository_id,
+    repositoryProfileId: row.profile_id,
+    repositoryProfileRevision: row.profile_revision,
+    repositoryProfileDigest: row.profile_digest,
+    observationId: row.admitted?.observationId ?? null,
+    observationDigest: row.admitted?.observationDigest ?? null,
+    baseSha: row.admitted?.baseSha ?? null,
   };
+  if (row.profileMadeForOtherBranch === true) {
+    bindingsMadeForOtherBranch.add(binding);
+  }
+  return { status: "resolved", binding };
 }
 
 /**
@@ -399,7 +404,11 @@ export async function resolveExecutableBinding(
   ) {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "no_active_profile" },
+      params: {
+        reason: bindingsMadeForOtherBranch.has(binding)
+          ? "default_branch_changed"
+          : "no_active_profile",
+      },
     });
   }
   return {
