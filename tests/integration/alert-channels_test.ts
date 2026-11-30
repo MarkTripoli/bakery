@@ -384,7 +384,7 @@ Deno.test("an administrator manages signed webhook alert channels that really re
     assertEquals(await count(), before19);
   } finally {
     await hook.close();
-    await f.close();
+    await f.finish();
     await Deno.remove(keyFile);
   }
 });
