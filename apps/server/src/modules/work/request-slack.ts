@@ -135,7 +135,7 @@ export function requestSlackMarker(requestId: string): string {
   return `${REQUEST_SLACK_MARKER_PARAM}=${requestId}`;
 }
 
-function escapeSlack(value: string): string {
+export function escapeSlack(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(
     ">",
     "&gt;",
