@@ -17,6 +17,11 @@ import {
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
+import {
+  queueSlackThreadCopy,
+  SlackOutboundKind,
+} from "../integrations/slack-outbound-queue.ts";
+import { slackQuestionBlocks } from "../integrations/slack-question-buttons.ts";
 import { mayActOnQuestion } from "../auth/application/run-grants.ts";
 import { completeRequestsOnQuestion } from "../work/run-requests.ts";
 import type { CoordinatorEffect } from "./coordinator.ts";
@@ -206,13 +211,13 @@ export async function createQuestionsForTurn(
   );
   for (const question of questions) {
     const options = question.options ?? null;
-    const inserted = await transaction.query<{ id: string }>(
+    const inserted = await transaction.query<{ id: string; version: number }>(
       `insert into bakery.questions (
          organization_id, kind, conversation_id, task_id, turn_id, generation,
          prompt, options, allow_free_text, audience, expires_at
        ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
          now() + ($10 || ' seconds')::interval)
-       returning id`,
+       returning id, version`,
       [
         facts.organizationId,
         facts.conversationId,
@@ -228,6 +233,19 @@ export async function createQuestionsForTurn(
     );
     const id = inserted.rows[0]?.id;
     if (!id) throw new Error("QUESTION_INSERT_FAILED");
+    await queueSlackThreadCopy(transaction, {
+      organizationId: facts.organizationId,
+      conversationId: facts.conversationId,
+      kind: SlackOutboundKind.Question,
+      sourceId: id,
+      body: question.prompt,
+      blocks: slackQuestionBlocks({
+        id,
+        version: inserted.rows[0]!.version,
+        prompt: question.prompt,
+        options: options ?? [],
+      }),
+    });
     await appendDomainEvent(transaction, {
       organizationId: facts.organizationId,
       applicationId: scope.application_id,

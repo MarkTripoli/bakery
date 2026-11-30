@@ -1037,6 +1037,10 @@
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0394_slack_interaction_receipts.sql"
       },
+      "slack_outbound_messages": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0395_slack_outbound_messages.sql"
+      },
       "slack_thread_bindings": {
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0368_slack_installations_and_receipts.sql"

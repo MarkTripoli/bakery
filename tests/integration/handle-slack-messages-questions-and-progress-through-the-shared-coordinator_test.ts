@@ -18,6 +18,7 @@ import {
 import type { ProviderRequestPort } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { seedRun } from "../helpers/run-requests.ts";
+import { openSlackThreadWorld } from "../helpers/slack-thread-world.ts";
 import {
   APP_ID,
   connectOnce,
@@ -539,6 +540,85 @@ Deno.test("a receipt whose reply failed is recorded and never due again", async 
     await age(w, second.id, 24 * 3600_000);
     assertEquals(await dueSlackInteractions(w.database), []);
     assertEquals((await w.approval()).decision, "reject");
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("two first mentions in one thread at the same moment make one binding, and each mention is admitted once", async () => {
+  const w = await openSlackThreadWorld();
+  try {
+    const first = `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const second = `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const answers = await Promise.all([
+      w.mention({ eventId: first, ts: "1800000300.000300", text: "first" }),
+      w.mention({
+        eventId: second,
+        ts: "1800000300.000301",
+        threadTs: "1800000300.000300",
+        text: "second",
+      }),
+      w.mention({ eventId: first, ts: "1800000300.000300", text: "first" }),
+    ]);
+    assertEquals(answers.map((answer) => answer.status), [200, 200, 200]);
+    const bindings = await w.binding();
+    assertEquals(bindings.length, 1);
+    const admitted = await w.pg.query<
+      { client_message_id: string; conversation_id: string }
+    >(
+      `select client_message_id, conversation_id from bakery.messages
+        where organization_id = $1 and client_message_id like 'slack:%'
+        order by client_message_id`,
+      [w.f.organizationId],
+    );
+    assertEquals(admitted.rows.length, 2);
+    assert(
+      admitted.rows.every((row) =>
+        row.conversation_id === bindings[0]!.conversation_id
+      ),
+    );
+    const conversations = await w.pg.query<{ count: number }>(
+      `select count(*)::int as count from bakery.conversations
+        where organization_id = $1 and title = 'Slack thread'`,
+      [w.f.organizationId],
+    );
+    assertEquals(conversations.rows[0]!.count, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("a thread post whose answer was lost is found in the thread's replies, marked delivered and never posted twice", async () => {
+  const w = await openSlackThreadWorld();
+  try {
+    const answered = await w.mention({
+      eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+      ts: "1800000500.000500",
+      text: "<@U0TESTBOT> anything blocked?",
+    });
+    assertEquals(answered.status, 200);
+    const [binding] = await w.binding();
+    assert(binding !== undefined);
+    await w.runTurn(binding.conversation_id, []);
+    w.mode.current = "lost";
+    const first = await w.sendDue();
+    assertEquals(first.map((result) => result.kind)[0], "retrying");
+    assertEquals(w.posts().length, 1);
+    for (let round = 0; round < 3; round++) {
+      await w.makeDue();
+      await w.sendDue();
+    }
+    const progress = (await w.outbound()).find((row) =>
+      row.kind === "progress"
+    )!;
+    assertEquals(progress.state, "delivered");
+    assert(progress.slack_ts !== null);
+    assertEquals(w.posts().length, 1);
+    assert(
+      (await w.copyEvents("conversation.slack_copy_delivered")).some((event) =>
+        event.aggregate_id === progress.id
+      ),
+    );
   } finally {
     await w.finish();
   }
