@@ -53,9 +53,11 @@ export function ReauthPage({ returnTo }: { readonly returnTo: string | null }) {
       router.history.push(destination);
     } catch (error) {
       const next = securityFailure(error);
-      setFailure(
-        next.kind === "reauthRequired" ? { kind: "invalidPassword" } : next,
-      );
+      const shown: SecurityFailure = next.kind === "reauthRequired"
+        ? { kind: "invalidPassword" }
+        : next;
+      if (shown.kind === "invalidPassword") setPassword("");
+      setFailure(shown);
       focusFirstInvalidField([
         {
           id: REAUTH_PASSWORD_INPUT_ID,
