@@ -40,7 +40,7 @@ async function sign(timestamp: string, body: string, secret: string) {
 
 type Workspace = SlackInstallation & { secret: string; secretId: string };
 
-async function world() {
+async function world(appCount = 2) {
   const directory = await Deno.makeTempDir({
     prefix: "bakery-slack-interactions-",
   });
@@ -51,17 +51,16 @@ async function world() {
   const fixture = await openInstallationFixture(true, {
     secretsKey: { file: keyFile, keyId: "slack-interactions-key-v1" },
   });
-  const suffix = crypto.randomUUID().replaceAll("-", "").toUpperCase();
   const workspaces: Workspace[] = [];
   try {
-    for (
-      const [index, secret] of ["app-one-secret", "app-two-secret"].entries()
-    ) {
+    for (let index = 0; index < appCount; index++) {
+      const secret = `app-${index}-secret`;
+      const suffix = crypto.randomUUID().replaceAll("-", "").toUpperCase();
       const installation: SlackInstallation = {
         kind: "workspace",
-        appId: `A${suffix.slice(index, index + 10)}`,
-        teamId: `T${suffix.slice(index + 10, index + 20)}`,
-        botUserId: `U${suffix.slice(index + 20, index + 30)}`,
+        appId: `A${suffix.slice(0, 10)}`,
+        teamId: `T${suffix.slice(10, 20)}`,
+        botUserId: `U${suffix.slice(20, 30)}`,
         scopes: [],
       };
       const sealed = await sealInstallationSecret(
@@ -131,6 +130,7 @@ async function world() {
     )).rows[0]!.id;
   return {
     fixture,
+    workspaces,
     one: workspaces[0]!,
     two: workspaces[1]!,
     post,
@@ -201,12 +201,12 @@ Deno.test("an interaction signed by one Slack app cannot act for another app", a
   }
 });
 
-Deno.test("an interaction signed with a secret no active installation holds is refused before its form is read", async () => {
+Deno.test("an interaction signed with a secret no active installation holds is refused", async () => {
   const w = await world();
   try {
     assertEquals(await w.post("payload=%7Bnot-json", "unknown-secret"), 401);
     assertEquals(await w.post("not a form at all", "unknown-secret"), 401);
-    assertEquals(await w.post("payload=%7Bnot-json", w.one.secret), 400);
+    assertEquals(await w.post("payload=%7Bnot-json", w.one.secret), 401);
     assertEquals(await w.receipts(), []);
   } finally {
     await w.finish();
@@ -222,6 +222,27 @@ Deno.test("a disabled installation's secret no longer admits an interaction", as
     );
     assertEquals(await w.post(press(w.one, "1700000002.1"), w.one.secret), 401);
     assertEquals(await w.receipts(), []);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("every active Slack app's press is admitted, however many apps are active", async () => {
+  const w = await world(18);
+  try {
+    for (const [index, workspace] of w.workspaces.entries()) {
+      assertEquals(
+        await w.post(
+          press(workspace, `1700000001.${index + 1}`),
+          workspace.secret,
+        ),
+        200,
+      );
+    }
+    assertEquals(
+      new Set((await w.receipts()).map((receipt) => receipt.app_id)),
+      new Set(w.workspaces.map((workspace) => workspace.appId)),
+    );
   } finally {
     await w.finish();
   }

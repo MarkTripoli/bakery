@@ -345,13 +345,13 @@ Deno.test("a retry with the same press key but different bytes is refused and st
   }
 });
 
-Deno.test("an interaction is verified over its raw bytes before its form is read", async () => {
+Deno.test("an interaction whose app cannot be read is refused and nothing is stored", async () => {
   const w = await world();
   try {
     const unreadable = "payload=%7Bnot-json";
     assertEquals(await w.post(unreadable, "not-the-secret"), 401);
     assertEquals(await w.post(unreadable, null), 401);
-    assertEquals(await w.post(unreadable), 400);
+    assertEquals(await w.post(unreadable), 401);
     assertEquals(await w.receipts(), []);
     assertEquals(await w.wakeEvents(), 0);
   } finally {

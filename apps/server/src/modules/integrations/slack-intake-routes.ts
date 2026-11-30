@@ -30,7 +30,6 @@ export const SLACK_INTERACTIONS_PATH = "/v1/webhooks/slack/interactions";
 export const SLACK_COMMANDS_PATH = "/v1/webhooks/slack/commands";
 const SLACK_INTAKE_DEADLINE_MS = 2_500;
 const MAX_SLACK_SIGNING_SECRET_CANDIDATES = 4;
-const MAX_SLACK_INTERACTION_SECRET_CANDIDATES = 16;
 
 type SlackIntakeRouteOptions = {
   readonly database: PgDatabase;
@@ -184,64 +183,6 @@ async function handleSlackEvent(
 
 export type SlackInteractionRouteOptions = SlackIntakeRouteOptions;
 
-async function readEverySlackSigningSecret(
-  options: SlackIntakeRouteOptions,
-  signal: AbortSignal,
-): Promise<readonly SlackSigningSecret[]> {
-  return await withPgTransaction(options.database, async (transaction) => {
-    const result = await transaction.query<SlackSecretRow>(
-      `select distinct app_id as "appId",
-         signing_secret_id as "signingSecretId"
-         from bakery.slack_installations
-        where status = 'active' and signing_secret_id is not null
-        order by app_id, signing_secret_id
-        limit $1`,
-      [MAX_SLACK_INTERACTION_SECRET_CANDIDATES],
-    );
-    const candidates: SlackSigningSecret[] = [];
-    for (const row of result.rows) {
-      const candidate = await readSlackSigningSecret(
-        transaction,
-        options,
-        row,
-      );
-      if (candidate !== null) candidates.push(candidate);
-    }
-    return candidates;
-  }, signal);
-}
-
-async function signingAppIds(
-  request: Request,
-  raw: Uint8Array<ArrayBuffer>,
-  options: SlackIntakeRouteOptions,
-  signal: AbortSignal,
-): Promise<ReadonlySet<string>> {
-  const headers = readSlackRequestHeaders({
-    signatureHeader: request.headers.get("x-slack-signature"),
-    timestampHeader: request.headers.get("x-slack-request-timestamp"),
-    nowMs: (options.now ?? Date.now)(),
-  });
-  if (!headers.ok) throw new StandardError({ code: "AUTH_INVALID" });
-  const candidates = await readEverySlackSigningSecret(options, signal);
-  const signers = new Set<string>();
-  try {
-    for (const candidate of candidates) {
-      if (
-        await verifySlackRequestSignature({
-          secret: candidate.secret,
-          headers,
-          raw,
-        })
-      ) signers.add(candidate.appId);
-    }
-  } finally {
-    for (const candidate of candidates) candidate.secret.fill(0);
-  }
-  if (signers.size === 0) throw new StandardError({ code: "AUTH_INVALID" });
-  return signers;
-}
-
 async function verifySlackSignature(
   request: Request,
   raw: Uint8Array<ArrayBuffer>,
@@ -301,20 +242,19 @@ async function handleSlackInteraction(
       INTAKE_MAX_BODY_BYTES,
       controller.signal,
     );
-    const signers = await signingAppIds(
+    const payload = readSlackInteractionPayload(raw);
+    const appId = payload?.api_app_id;
+    if (payload === null || !isSlackAppId(appId)) {
+      throw new StandardError({ code: "AUTH_INVALID" });
+    }
+    await verifySlackSignature(
       request,
       raw,
       options,
       controller.signal,
+      appId,
+      ["active"],
     );
-    const payload = readSlackInteractionPayload(raw);
-    if (payload === null) {
-      throw new StandardError({ code: "MALFORMED_REQUEST" });
-    }
-    const appId = payload.api_app_id;
-    if (!isSlackAppId(appId) || !signers.has(appId)) {
-      throw new StandardError({ code: "AUTH_INVALID" });
-    }
     const reading = readSlackPress(payload);
     if (reading.kind === "ignored") {
       return context.body(null, 200, { "Cache-Control": "no-store" });
