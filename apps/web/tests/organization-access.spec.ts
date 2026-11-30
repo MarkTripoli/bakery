@@ -520,10 +520,12 @@ for (
         .toHaveText("Service accounts & tokens");
       await expect(page.getByTestId("org-access-account-" + BOT_PRINCIPAL))
         .toContainText("ci-deployer");
-      // A token reads as a labelled value, never a bare prefix
-      // (issue 233, fix 7).
       await expect(page.getByTestId(`org-access-token-${TOK_1}`))
         .toContainText("ending 9d2f");
+      await expect(
+        page.getByTestId(`org-access-token-${TOK_1}`).getByText("ending 9d2f")
+          .filter({ visible: true }).first(),
+      ).toBeVisible();
       await page.goto("/settings/organization/access");
       await expect(page.getByTestId("org-access-clients"))
         .toContainText("Bakery CLI");

@@ -929,82 +929,71 @@ export function OrganizationAccessPage({
           translate("settings.orgAccess.account.createdByUnknown")
         : null;
       if (mine.length === 0) {
+        const none = translate("settings.orgAccess.token.none");
         return [{
           id: account.id,
-          identity: named,
+          identity: isAdmin ? <>{named}{` · ${none}`}</> : named,
           emphasis: true,
           cells: [
             grantCell,
-            ...(isAdmin ? [createdBy ?? ""] : []),
-            translate("settings.orgAccess.token.none"),
+            ...(isAdmin ? [createdBy ?? ""] : [none]),
           ],
         }];
       }
-      return mine.map((token, index) => ({
-        id: token.id,
-        testId: `org-access-token-${token.id}`,
-        identity: index === 0
-          ? named
-          : <UI.VisuallyHidden>{account.displayName}</UI.VisuallyHidden>,
-        emphasis: true,
-        cells: [
-          index === 0 ? grantCell : "",
-          // A token's row shows the same Created by value as its account, so
-          // the two rows keep one grid (issue 233, round 3).
-          ...(isAdmin ? [index === 0 ? createdBy ?? "" : ""] : []),
-          <span
-            key="prefix"
-            title={`${
-              token.scopes.map((scopeName) =>
-                TOKEN_SCOPE_KEYS[scopeName]
-                  ? translate(TOKEN_SCOPE_KEYS[scopeName])
-                  : scopeName
-              ).join(", ")
-            } · ${
-              translate("settings.orgAccess.token.expiresOn", {
-                date: when.format(new Date(token.expiresAt)),
-              })
-            }`}
-          >
+      return mine.map((token, index) => {
+        const tokenFacts = `${
+          token.scopes.map((scopeName) =>
+            TOKEN_SCOPE_KEYS[scopeName]
+              ? translate(TOKEN_SCOPE_KEYS[scopeName])
+              : scopeName
+          ).join(", ")
+        } · ${
+          translate("settings.orgAccess.token.expiresOn", {
+            date: when.format(new Date(token.expiresAt)),
+          })
+        }`;
+        const ending = (
+          <span key="prefix" title={tokenFacts}>
             {translate("settings.orgAccess.token.endingShort", {
               ending: tokenEnding(token.prefix),
             })}
-            <UI.VisuallyHidden>
-              {` · ${
-                token.scopes.map((scopeName) =>
-                  TOKEN_SCOPE_KEYS[scopeName]
-                    ? translate(TOKEN_SCOPE_KEYS[scopeName])
-                    : scopeName
-                ).join(", ")
-              } · ${
-                translate("settings.orgAccess.token.expiresOn", {
-                  date: when.format(new Date(token.expiresAt)),
-                })
-              }`}
-            </UI.VisuallyHidden>
-          </span>,
-        ],
-        phoneCells: [
-          grant,
-          translate("settings.orgAccess.token.ending", {
-            ending: tokenEnding(token.prefix),
-          }),
-        ],
-        actionTone: "destructive",
-        action: (
-          <UI.Button
-            aria-label={`${
-              translate("settings.orgAccess.token.revoke")
-            } ${token.name}`}
-            data-testid={`org-access-revoke-${token.id}`}
-            onClick={() => setConfirm({ kind: "revokeToken", token })}
-            type="button"
-            variant="secondary"
-          >
-            {translate("settings.orgAccess.token.revoke")}
-          </UI.Button>
-        ),
-      }));
+            <UI.VisuallyHidden>{` · ${tokenFacts}`}</UI.VisuallyHidden>
+          </span>
+        );
+        const accountName = index === 0
+          ? named
+          : <UI.VisuallyHidden>{account.displayName}</UI.VisuallyHidden>;
+        return {
+          id: token.id,
+          testId: `org-access-token-${token.id}`,
+          identity: isAdmin ? <>{accountName}{" · "}{ending}</> : accountName,
+          emphasis: true,
+          cells: [
+            index === 0 ? grantCell : "",
+            ...(isAdmin ? [index === 0 ? createdBy ?? "" : ""] : [ending]),
+          ],
+          phoneCells: [
+            grant,
+            translate("settings.orgAccess.token.ending", {
+              ending: tokenEnding(token.prefix),
+            }),
+          ],
+          actionTone: "destructive",
+          action: (
+            <UI.Button
+              aria-label={`${
+                translate("settings.orgAccess.token.revoke")
+              } ${token.name}`}
+              data-testid={`org-access-revoke-${token.id}`}
+              onClick={() => setConfirm({ kind: "revokeToken", token })}
+              type="button"
+              variant="secondary"
+            >
+              {translate("settings.orgAccess.token.revoke")}
+            </UI.Button>
+          ),
+        };
+      });
     },
   );
   const clientRows: UI.AccessSettingsRow[] = myClients.map((client) => ({
@@ -1462,8 +1451,7 @@ export function OrganizationAccessPage({
             translate("settings.orgAccess.column.role"),
             ...(isAdmin
               ? [translate("settings.orgAccess.column.createdBy")]
-              : []),
-            translate("settings.orgAccess.column.token"),
+              : [translate("settings.orgAccess.column.token")]),
             "",
           ],
           titleHelp: (
