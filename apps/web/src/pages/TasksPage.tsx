@@ -65,12 +65,11 @@ import {
   WORK_STATUSES,
   type WorkSearch,
   workSearch,
+  type WorkStatus,
 } from "./work-address.ts";
 import { type LandingSearch, parseLanding } from "../notifications/landing.ts";
 import { useLandingArrival } from "../notifications/useLandingArrival.ts";
 import { useTaskLanding } from "../notifications/useTaskLanding.ts";
-
-const statuses = WORK_STATUSES;
 
 /** Restore the same authenticated organization used by the existing composer. */
 export function TasksPage(
@@ -164,7 +163,7 @@ function useOnline() {
   return useConnectivity() === "online";
 }
 
-type TaskStatus = (typeof statuses)[number];
+type TaskStatus = WorkStatus;
 
 /** Queue group order: what needs a person first, then live, then waiting. */
 const groupOrder: readonly TaskStatus[] = [
@@ -947,7 +946,7 @@ function Inbox(
           onSearch={onSearch}
           status={status}
           onStatus={(next) => write({ status: next, pages: undefined })}
-          statuses={statuses}
+          statuses={WORK_STATUSES}
         />
       }
     />
