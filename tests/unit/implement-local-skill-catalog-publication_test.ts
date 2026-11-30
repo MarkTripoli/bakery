@@ -344,6 +344,7 @@ Deno.test("Bakery migrations follow the globally unique migration sequence", asy
       "0392_integration_app_registration_public",
       "0393_memory_suggestions",
       "0394_slack_interaction_receipts",
+      "0395_slack_outbound_messages",
       "0396_workflow_edit_proposals",
     ],
   );

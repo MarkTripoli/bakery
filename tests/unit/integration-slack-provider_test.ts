@@ -116,18 +116,19 @@ Deno.test("the app registration is the client pair plus the signing secret the h
   );
 });
 
-Deno.test("the bot asks for the features that exist, direct messages included, and no private-channel history", () => {
+Deno.test("the bot asks for the features that exist, direct messages included, and thread history wherever it is invited", () => {
   assertEquals([...SLACK_BOT_SCOPES], [
     "app_mentions:read",
     "channels:history",
     "channels:read",
     "chat:write",
     "commands",
+    "groups:history",
     "im:history",
     "im:read",
     "im:write",
+    "mpim:history",
   ]);
-  assertEquals(SLACK_BOT_SCOPES.includes("groups:history" as never), false);
   assertEquals(
     [...slackServerProvider.impl.connect.scopes],
     [...SLACK_BOT_SCOPES],

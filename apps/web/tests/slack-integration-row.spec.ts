@@ -785,7 +785,9 @@ test("a Slack connection missing a permission reads Limited and offers Reconnect
   await expect(problem.getByRole("button", { name: "Reconnect" }))
     .toBeVisible();
   const notAvailable = page.getByTestId("abilities-not-available");
-  await expect(notAvailable).toContainText("Read replies in public channels");
+  await expect(notAvailable).toContainText(
+    "Read thread replies in public channels, private channels it's added to and group messages",
+  );
   await expect(notAvailable).not.toContainText("Slack did not grant this");
   await expect(notAvailable).not.toContainText("Slack didn't grant these");
   await expect(notAvailable.getByRole("img", { name: "Not available" }))

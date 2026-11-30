@@ -16,7 +16,7 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
-import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
+import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 
 registerPageHealth(test);
 
@@ -3104,3 +3104,139 @@ for (
     );
   });
 }
+
+async function mockWorkPages(page: Page) {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    const second = url.searchParams.has("cursor");
+    return route.fulfill({
+      json: {
+        items: [{ ...task, title: second ? "Second page" : task.title }],
+        nextCursor: second ? null : "opaque-next",
+      },
+    });
+  });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+}
+
+test("Work keeps its filters and page in the address through a reload and Back from a task", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks");
+  await (await searchField(page)).fill("needle");
+  await (await statusField(page)).selectOption("draft");
+  await dismissFilters(page);
+  await chooseRepository(page, "example/web");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+  await expect(page).toHaveURL(/q=needle/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page).toHaveURL(new RegExp(`repository=${task.repositoryId}`));
+  await expect(page).toHaveURL(/pages=/);
+  const keptAsLeft = async () => {
+    await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+    await expect(await searchField(page)).toHaveValue("needle");
+    await expect(await statusField(page)).toHaveValue("draft");
+    await dismissFilters(page);
+    await expect(repositoryButton(page)).toHaveAccessibleName(
+      "Repository: example/web",
+    );
+  };
+  await page.reload();
+  await keptAsLeft();
+  await page.getByRole("link", { name: "Second page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+  await page.goBack();
+  await keptAsLeft();
+});
+
+test("Clear filters on Work clears them from the address too", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: {
+        items: url.searchParams.has("search") ? [] : [task],
+        nextCursor: null,
+      },
+    });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks?q=zzz&status=draft");
+  await page.getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/q=|status=/);
+  await expect(await searchField(page)).toHaveValue("");
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("a saved Work page the server refuses starts again from the first page, filters kept", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.get("cursor") === "gone"
+      ? route.fulfill(problem(400, "INVALID_CURSOR"))
+      : route.fulfill({ json: { items: [task], nextCursor: "opaque-next" } });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto(
+    `/tasks?status=draft&pages=${encodeURIComponent('["gone"]')}`,
+  );
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/pages=/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(await statusField(page)).toHaveValue("draft");
+  await expect(page.locator('[data-ui-component="taskInbox"]')).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+});
+
+test("a Work status the page does not know leaves the address", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks?status=bogus");
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/status=/);
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("Work returns to the same scroll position after Back from a task", async ({ page }) => {
+  const rows = Array.from({ length: 25 }, (_, position) => ({
+    ...task,
+    id: `00000000-0000-4000-8000-${String(position + 100).padStart(12, "0")}`,
+    title: `Row ${position}`,
+  }));
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: rows, nextCursor: null } }),
+  );
+  await page.route(
+    /\/v1\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeVisible();
+  await page.evaluate(() => globalThis.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY)).toBe(400);
+  await page.getByRole("link", { name: /^Row 14\b/ }).click();
+  await expect(page).toHaveURL(
+    /\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+  );
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY))
+    .toBeGreaterThan(
+      300,
+    );
+});
