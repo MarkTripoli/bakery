@@ -633,6 +633,14 @@ function ProviderForm({
     setIssuerError(null);
     setMetadataError(null);
     setProblem(null);
+    if (
+      kind === "oidc" && issuer.trim() !== "" &&
+      !LINK_PATTERN.test(issuer.trim())
+    ) {
+      setIssuerError("settings.sso.field.issuer.notAddress");
+      document.getElementById(ids.issuer)?.focus();
+      return;
+    }
     if (kind === "saml" && LINK_PATTERN.test(metadata.trim())) {
       setMetadataError("settings.sso.field.metadata.isLink");
       document.getElementById(ids.metadata)?.focus();

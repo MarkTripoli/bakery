@@ -379,6 +379,23 @@ test.describe("single sign-on settings", () => {
     await still(page, "sso-issuer-unresolved");
   });
 
+  test("an issuer that is not a web address is a field error on Issuer URL and nothing is sent", async ({ page }) => {
+    const state = await ssoFixture(page);
+    await page.goto("/settings/organization/sso");
+    await page.getByRole("button", { name: "Add provider" }).click();
+    await page.getByLabel("Provider name").fill("okta");
+    await page.getByLabel("Issuer URL").fill("acme okta");
+    await page.getByLabel("Client ID").fill("0oa8k2m4n6p");
+    await page.getByLabel("Client secret", { exact: true }).fill("shh");
+    await page.getByLabel("Email domain").fill("acme.example");
+    await page.getByRole("button", { name: "Save provider" }).click();
+    await expect(page.getByText(
+      "Enter the address your identity provider gives you, starting with https://.",
+    )).toBeVisible();
+    await expect(page.getByLabel("Issuer URL")).toBeFocused();
+    expect(state.registered).toEqual([]);
+  });
+
   test("a link in the SAML metadata field is a field error and nothing is sent", async ({ page }) => {
     const state = await ssoFixture(page);
     await page.goto("/settings/organization/sso");
