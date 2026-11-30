@@ -8181,5 +8181,7 @@
   "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô ðëšŧïñàŧïôñš ŧëšŧ⟧",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧"
+  "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧",
+  "integrations.slack.can.notGrantedReconnect": "⟦Šļàçķ ðïðñ'ŧ ĝŕàñŧ ŧĥëšë. Ŕëçôññëçŧ ŧô àþþŕôṽë ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "integrations.slack.can.notGrantedAdmin": "⟦Šļàçķ ðïðñ'ŧ ĝŕàñŧ ŧĥëšë. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ ŕëçôññëçŧ ŧô àþþŕôṽë ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

@@ -8103,6 +8103,8 @@
   "integrations.slack.can.commands": "Take slash commands",
   "integrations.slack.can.messages": "Send and read direct messages with people",
   "integrations.slack.can.notAvailable": "Not available",
+  "integrations.slack.can.notGrantedReconnect": "Slack didn't grant these. Reconnect to approve them.",
+  "integrations.slack.can.notGrantedAdmin": "Slack didn't grant these. An organization administrator can reconnect to approve them.",
   "integrations.slack.can.scopeNames": "Show Slack permission names",
   "integrations.slack.can.scopeLine": "{ability}: {scopes}",
   "integrations.slack.banner.accessRefused": "Slack no longer accepts Bakery's access. Nothing is posted, and approvals and messages from Slack do not work. Reconnect to continue.",

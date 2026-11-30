@@ -544,7 +544,13 @@ test("a Slack connection's page speaks only of Slack and offers no GitHub contro
   await expect(notAvailable).toContainText("Take slash commands");
   await expect(notAvailable).not.toContainText("Slack did not grant this");
   await expect(notAvailable.getByRole("img", { name: "Not available" }))
-    .toHaveCount((await notAvailable.locator("p").count()) - 1);
+    .toHaveCount(4);
+  await expect(notAvailable).toContainText(
+    "Slack didn't grant these. Reconnect to approve them.",
+  );
+  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+    .toBeVisible();
+  await still(page, "slack-not-checked-yet");
   await body.getByText("Show Slack permission names").click();
   await expect(body).toContainText("chat:write");
   await expect(body).not.toContainText("GitHub");
@@ -712,6 +718,34 @@ test("a refused Slack connection reads Needs reconnecting", async ({ page }) => 
   await connected(page, { status: "degraded", health: "auth_required" });
   await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
   await expect(connectionBody(page)).toContainText("Needs reconnecting");
+  const notAvailable = page.getByTestId("abilities-not-available");
+  await expect(notAvailable).toContainText(
+    "Slack didn't grant these. Reconnect to approve them.",
+  );
+  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+    .toBeVisible();
+});
+
+test("someone who cannot reconnect is told an administrator can", async ({ page }) => {
+  await connected(page, { lastCheckedAt: checked, health: "healthy" });
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "member",
+          capabilities: [],
+        },
+      }),
+  );
+  await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
+  const notAvailable = page.getByTestId("abilities-not-available");
+  await expect(notAvailable).toContainText(
+    "Slack didn't grant these. An organization administrator can reconnect to approve them.",
+  );
+  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+    .toHaveCount(0);
 });
 
 test("a Slack connection missing a permission reads Limited and offers Reconnect", async ({ page }) => {
@@ -728,8 +762,11 @@ test("a Slack connection missing a permission reads Limited and offers Reconnect
   const notAvailable = page.getByTestId("abilities-not-available");
   await expect(notAvailable).toContainText("Read replies in public channels");
   await expect(notAvailable).not.toContainText("Slack did not grant this");
+  await expect(notAvailable).not.toContainText("Slack didn't grant these");
   await expect(notAvailable.getByRole("img", { name: "Not available" }))
-    .toHaveCount((await notAvailable.locator("p").count()) - 1);
+    .toHaveCount(4);
+  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+    .toHaveCount(0);
   await still(page, "slack-limited");
   await page.goto(ORGANIZATION_PATH);
   await expect(page.getByTestId(`connection-${CONNECTION_ID}`))

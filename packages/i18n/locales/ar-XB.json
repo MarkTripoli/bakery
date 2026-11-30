@@ -8181,5 +8181,7 @@
   "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫",
   "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
-  "shell.states.loadingApp": "⟪Loading Bakery…⟫"
+  "shell.states.loadingApp": "⟪Loading Bakery…⟫",
+  "integrations.slack.can.notGrantedReconnect": "⟪Slack didn't grant these. Reconnect to approve them.⟫",
+  "integrations.slack.can.notGrantedAdmin": "⟪Slack didn't grant these. An organization administrator can reconnect to approve them.⟫"
 }
