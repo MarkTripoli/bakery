@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useState,
+} from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import type {
@@ -63,6 +69,7 @@ export type OffsiteSectionProps = {
   readonly draft: OffsiteDraft;
   readonly status: SectionStatus;
   readonly keysCleared: boolean;
+  readonly endpointRefusal: MessageKey | null;
   readonly verify: VerifyView;
   readonly onChange: (field: keyof OffsiteDraft, value: string) => void;
   readonly onSave: () => void;
@@ -123,8 +130,16 @@ function SaveToast(
   },
 ) {
   const { translate } = useI18n();
-  if (status === "idle" || status === "saving") return null;
-  const failure: Readonly<Record<SaveFailure, MessageKey>> = {
+  if (
+    status === "idle" || status === "saving" ||
+    status === "destinationUnreachable" || status === "destinationPrivate"
+  ) return null;
+  const failure: Readonly<
+    Record<
+      Exclude<SaveFailure, "destinationUnreachable" | "destinationPrivate">,
+      MessageKey
+    >
+  > = {
     stale: "installation.backups.settings.stale",
     invalid: "installation.backups.settings.invalid",
     credentialsRequired:
@@ -541,12 +556,19 @@ function OffsiteSection(
     show: translate("installation.backups.settings.offsite.keys.show"),
     hide: translate("installation.backups.settings.offsite.keys.hide"),
   };
+  useEffect(() => {
+    if (props.endpointRefusal !== null) {
+      document.getElementById(ids.endpoint)?.focus();
+    }
+  }, [props.endpointRefusal, ids.endpoint]);
   const text = (
     field: "endpoint" | "region" | "bucket" | "prefix",
     label: MessageKey,
     hint?: MessageKey,
   ) => {
-    const problem = problems[field];
+    const problem = field === "endpoint"
+      ? problems.endpoint ?? props.endpointRefusal ?? undefined
+      : problems[field];
     return (
       <UI.Field
         error={problem === undefined ? undefined : translate(problem)}

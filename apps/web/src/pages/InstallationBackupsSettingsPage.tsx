@@ -1,3 +1,4 @@
+import type { MessageKey } from "@bakery/i18n";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -28,6 +29,7 @@ import {
 } from "../screens/InstallationBackupsSettingsScreen.tsx";
 import {
   classifySaveFailure,
+  endpointRefusalOf,
   type OffsiteDraft,
   offsiteDraftOf,
   offsiteInput,
@@ -139,6 +141,9 @@ export function InstallationBackupsSettingsPage() {
   );
   const [offsiteDraft, setOffsiteDraft] = useState<OffsiteDraft | null>(null);
   const [keysCleared, setKeysCleared] = useState(false);
+  const [endpointRefusal, setEndpointRefusal] = useState<
+    MessageKey | null
+  >(null);
   const [verify, setVerify] = useState<VerifyView>({ state: "idle" });
   const [confirmingOff, setConfirmingOff] = useState(false);
   const [pitrTarget, setPitrTarget] = useState(true);
@@ -147,6 +152,7 @@ export function InstallationBackupsSettingsPage() {
     setScheduleDraft(null);
     setOffsiteDraft(null);
     setKeysCleared(false);
+    setEndpointRefusal(null);
     setVerify({ state: "idle" });
     setConfirmingOff(false);
     setConfirmingReplace(false);
@@ -172,16 +178,23 @@ export function InstallationBackupsSettingsPage() {
     const typedKeys = shownOffsite.accessKeyId !== "" ||
       shownOffsite.secretAccessKey !== "";
     const input = offsiteInput(shownOffsite);
-    setOffsiteDraft({ ...shownOffsite, accessKeyId: "", secretAccessKey: "" });
-    setKeysCleared(typedKeys);
+    setEndpointRefusal(null);
+    setKeysCleared(false);
     setVerify({ state: "idle" });
     const outcome = await offsite.settle((options) =>
       api.backups.putOffsite({ input, ...options })
     );
     if (outcome === "saved" || outcome === "stale") {
       setOffsiteDraft(null);
-      setKeysCleared(false);
+      return;
     }
+    const refusal = endpointRefusalOf(outcome);
+    if (refusal !== null) {
+      setEndpointRefusal(refusal);
+      return;
+    }
+    setOffsiteDraft({ ...shownOffsite, accessKeyId: "", secretAccessKey: "" });
+    setKeysCleared(typedKeys);
   });
 
   const [, verifyOffsite] = useSingleFlightSubmit(async () => {
@@ -254,9 +267,11 @@ export function InstallationBackupsSettingsPage() {
             draft: shownOffsite,
             status: offsite.status,
             keysCleared,
+            endpointRefusal,
             verify,
             onChange: (field, value) => {
               setOffsiteDraft({ ...shownOffsite, [field]: value });
+              if (field === "endpoint") setEndpointRefusal(null);
               setVerify({ state: "idle" });
               if (offsite.status !== "saving") offsite.setStatus("idle");
             },

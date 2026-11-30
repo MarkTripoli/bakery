@@ -417,6 +417,41 @@ for (
       await expect(page).toHaveURL(/\/installation\/monitoring$/);
     });
 
+    for (
+      const [label, id, status] of [
+        ["an unknown id", "00000000-0000-4000-8000-000000000000", "unknown"],
+        ["a malformed id", "not-an-id", "malformed"],
+      ] as const
+    ) {
+      test(`${label} shows the not-found page and Back to destinations replaces it`, async ({ page }) => {
+        await monitoringFixture(page);
+        await page.route(
+          (url) => url.pathname.endsWith(`/telemetry-destinations/${id}`),
+          (route) =>
+            route.fulfill({
+              status: 404,
+              contentType: "application/problem+json",
+              body: JSON.stringify(problem(404, "NOT_FOUND")),
+            }),
+        );
+        await page.goto(LIST);
+        await page.goto(`${LIST}/${id}`);
+        await expect(
+          page.getByRole("heading", { name: "Destination not found" }),
+        )
+          .toBeVisible();
+        await expect(page.getByText("This destination could not be loaded."))
+          .toHaveCount(0);
+        await page.mouse.move(5, 5);
+        await still(page, `monitoring-destination-not-found-${status}`);
+        await page.getByRole("button", { name: "Back to destinations" })
+          .click();
+        await expect(page).toHaveURL(/\/installation\/monitoring$/);
+        await page.goBack();
+        await expect(page).toHaveURL(/\/installation\/monitoring$/);
+      });
+    }
+
     test("leaving with unsaved changes asks first", async ({ page }) => {
       await monitoringFixture(page);
       await page.goto(LIST);
