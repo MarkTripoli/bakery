@@ -26,12 +26,12 @@ export const MEDIA_GROUPS = [
 ] as const;
 export type MediaGroup = typeof MEDIA_GROUPS[number];
 
-/** What a search asks for, as the address carries it. */
 const SEARCH_TEXT_LIMIT = 200;
 
 const isOverSearchLimit = (text: string) =>
   text.trim().length > SEARCH_TEXT_LIMIT;
 
+/** What a search asks for, as the address carries it. */
 export type SearchState = {
   readonly q: string;
   readonly type: MediaGroup | undefined;
