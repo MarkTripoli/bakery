@@ -122,6 +122,34 @@ for (
       await still(page, "files-top");
     });
 
+    test("inside your personal folder every file shows its own name, and only the top reads Your files", async ({ page }) => {
+      const mine = ["notes.md", "budget.csv", "trip.pdf"].map((
+        name,
+        index,
+      ) => ({
+        id: 70 + index,
+        parent: 12,
+        path: `/users/me/${name}`,
+        name,
+        kind: "file" as const,
+        policy: "personal" as const,
+        sizeBytes: 100,
+      }));
+      await filesFixture(page, { tree: [...TREE, ...mine] });
+      await page.goto("/files/users/me");
+      const files = page.getByTestId("files-page");
+      for (const entry of mine) {
+        await expect(
+          files.locator(`[data-entry-id="${uuid(entry.id)}"]`),
+        ).toContainText(entry.name);
+      }
+      await expect(
+        files.locator(`[data-entry-id="${uuid(70)}"]`).getByText(
+          "Your files",
+        ),
+      ).toHaveCount(0);
+    });
+
     test("a folder lists its folders first, then its files, with kind, size and date", async ({ page }) => {
       await filesFixture(page);
       await page.goto("/files/projects/web-app");
@@ -304,6 +332,37 @@ for (
       await expect(page).not.toHaveURL(/version=/);
       await expect(page.getByText("The current plan: fix the redirect"))
         .toBeVisible();
+    });
+
+    test("Details for an older version describe that version, and the current one describes the file", async ({ page }) => {
+      await filesFixture(page, {
+        versions: [
+          { revision: 2, isCurrent: true, sizeBytes: 4200 },
+          {
+            revision: 1,
+            isCurrent: false,
+            sizeBytes: 14,
+            mediaType: "text/plain",
+            createdAt: "2026-02-03T10:00:00.000Z",
+          },
+        ],
+      });
+      await page.goto(
+        `/files/projects/web-app?file=${uuid(40)}&tab=details&version=1`,
+      );
+      const details = page.getByTestId("file-details");
+      const row = (title: string) =>
+        details
+          .locator("[data-ui-component=descriptionItem]")
+          .filter({ has: page.getByText(title, { exact: true }) })
+          .locator(".ui-description-item__description");
+      await expect(row("Type")).toHaveText("text/plain");
+      await expect(row("Size")).toHaveText("14 B");
+      await expect(row("Changed")).toContainText("Feb 3, 2026");
+      await page.goto(`/files/projects/web-app?file=${uuid(40)}&tab=details`);
+      await expect(row("Type")).toHaveText("text/markdown");
+      await expect(row("Size")).toHaveText("4.1 KB");
+      await expect(row("Changed")).toContainText("Jan 2, 2026");
     });
 
     test("a version in the address opens that version", async ({ page }) => {

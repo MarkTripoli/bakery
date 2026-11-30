@@ -160,7 +160,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const goTop = () => void navigate({ to: "/files" });
 
   const nameOf = (item: StorageFolderItem) => {
-    if (item.policy === "personal") return translate("files.root.yoursName");
+    if (item.policy === "personal" && item.parentId === null) {
+      return translate("files.root.yoursName");
+    }
     const designed = item.parentId === null ? rootNameKey(item) : null;
     return designed !== null
       ? translate(designed)

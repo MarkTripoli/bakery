@@ -290,15 +290,19 @@ export function FileDetails(
         />
         <UI.DescriptionItem
           title={translate("files.detail.type")}
-          description={file.mediaType ?? "—"}
+          description={shown?.mediaType ?? file.mediaType ?? "—"}
         />
         <UI.DescriptionItem
           title={translate("files.detail.size")}
-          description={file.sizeBytes === null ? "—" : size(file.sizeBytes)}
+          description={shown
+            ? size(shown.sizeBytes)
+            : file.sizeBytes === null
+            ? "—"
+            : size(file.sizeBytes)}
         />
         <UI.DescriptionItem
           title={translate("files.detail.changed")}
-          description={when(file.updatedAt)}
+          description={when(shown?.createdAt ?? file.updatedAt)}
         />
         <UI.DescriptionItem
           title={translate("files.detail.madeBy")}
