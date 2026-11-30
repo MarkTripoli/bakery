@@ -11,7 +11,7 @@
 }
 .ui-loading-screen__scene {
   block-size: auto;
-  inline-size: min(60vw, calc(var(--layout-inspector) + var(--space-10)));
+  inline-size: min(70%, calc(var(--layout-inspector) + var(--space-10)));
   max-inline-size: 100%;
 }
 .ui-loading-screen__message {
