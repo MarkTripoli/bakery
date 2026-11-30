@@ -31,6 +31,8 @@ import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
 import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "./skill-storage-reasons.ts";
+export { SKILL_FILE_STORAGE_UNCONFIGURED };
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
@@ -237,6 +239,7 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
   "plugin_authoring_unavailable",
+  SKILL_FILE_STORAGE_UNCONFIGURED,
   ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {

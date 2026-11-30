@@ -41,6 +41,11 @@ export type EditOptions = {
   readonly draftStatus?: number;
   readonly createStatus?: number;
   readonly saveStatus?: number;
+  readonly settingsStatus?: number;
+  readonly publishFailure?: {
+    readonly status: 409 | 503;
+    readonly reason?: string;
+  };
   readonly sourceId?: string;
 };
 
@@ -124,6 +129,7 @@ export async function skillEditorFixture(
     })),
     nextFile: 50,
     conflictOnce: false,
+    publishedLicense: undefined as string | null | undefined,
   };
   const draft = () => ({
     id: uuid(703),
@@ -170,7 +176,7 @@ export async function skillEditorFixture(
       contentType: "application/json",
       body: JSON.stringify(body),
     });
-  const problem = (route: Route, status: number) =>
+  const problem = (route: Route, status: number, reason?: string) =>
     route.fulfill({
       status,
       contentType: "application/problem+json",
@@ -179,6 +185,15 @@ export async function skillEditorFixture(
         title: "Problem",
         status,
         detail: "Problem",
+        ...(status === 503 || reason !== undefined
+          ? {
+            code: status === 503 ? "DEPENDENCY_UNAVAILABLE" : "STATE_CONFLICT",
+            requestId: uuid(713),
+            traceId: uuid(714),
+            retryable: status === 503,
+          }
+          : {}),
+        ...(reason === undefined ? {} : { reason }),
       }),
     });
 
@@ -231,10 +246,18 @@ export async function skillEditorFixture(
       return json(route, draft());
     }
     if (path === draftBase && method === "PATCH") {
+      if (options.settingsStatus !== undefined) {
+        return problem(route, options.settingsStatus);
+      }
       const body = request.postDataJSON() as {
         entryPath?: string;
         license?: string;
       };
+      if (
+        body.license !== undefined && !/^[\x20-\x7e]{1,200}$/.test(body.license)
+      ) {
+        return problem(route, 422);
+      }
       if (body.entryPath !== undefined) state.entryPath = body.entryPath;
       if (body.license !== undefined) state.license = body.license;
       state.version += 1;
@@ -253,8 +276,16 @@ export async function skillEditorFixture(
       });
     }
     if (path === `${draftBase}/publish`) {
+      if (options.publishFailure !== undefined) {
+        return problem(
+          route,
+          options.publishFailure.status,
+          options.publishFailure.reason,
+        );
+      }
       state.activeRevision += 1;
       state.open = false;
+      state.publishedLicense = state.license;
       return json(route, published(state.activeRevision));
     }
     if (path === `${draftBase}/files` && method === "POST") {

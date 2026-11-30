@@ -269,10 +269,11 @@ services:
           # anything through `deno eval`.
           repository_check_parent="$$(mktemp -d)"
           export TMPDIR="$$repository_check_parent"
-          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=$$repository_check_parent" "--allow-write=$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.sh,/usr/bin/stat apps/server/src/main.ts
+          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=apps/server/src/modules/catalog/bundled-skills,$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" "--allow-write=$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.sh,/usr/bin/stat apps/server/src/main.ts
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_SERVER_HOST: 0.0.0.0
+      BAKERY_SKILL_FILE_ROOT: /var/lib/bakery/skills
       BAKERY_DRAFT_ISOLATION: process
       # Isolated draft workers at once (#243, #297); empty = the default (4).
       BAKERY_DRAFT_WORKER_POOL_SIZE: ${BAKERY_DRAFT_WORKER_POOL_SIZE:-}
@@ -310,6 +311,7 @@ services:
       BAKERY_INNGEST_LOCAL_COMPOSE: "1"
     volumes:
       - ..:/workspace:ro
+      - skill-files:/var/lib/bakery
     depends_on:
       postgres:
         condition: service_healthy
@@ -418,6 +420,7 @@ volumes:
   postgres-data:
   redis-data:
   worker-state:
+  skill-files:
 
 networks:
   app:

@@ -10,6 +10,7 @@ import type { Context } from "hono";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import {
   createApiRouter,
+  SKILL_FILE_STORAGE_UNCONFIGURED,
   StandardError,
   suppliedCorrelationId,
 } from "@bakery/contracts/http";
@@ -259,7 +260,10 @@ export function createCatalogRoutes(options: {
         throw new Error("SKILL_VERSION_PUBLICATION_PREPARATION_MISSING");
       }
       if (!store) {
-        throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+        throw new StandardError({
+          code: "DEPENDENCY_UNAVAILABLE",
+          params: { reason: SKILL_FILE_STORAGE_UNCONFIGURED },
+        });
       }
       stage.proof = await storeLocalSkillVersionPublication(
         stage.preparation,
