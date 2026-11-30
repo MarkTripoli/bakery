@@ -980,6 +980,7 @@ const RESUME_REFUSALS = {
 };
 export const BLOCKED_RESUMES = new Set(Object.values(RESUME_REFUSALS));
 export const BLOCKED_EXIT_CODE = 3;
+export const ACCEPT_MOVED = "--accept-moved";
 
 async function hostAction(name, ...args) {
   try {
@@ -1280,7 +1281,10 @@ export function gateApprovalDeps({ yes = false } = {}, io = {}) {
   };
 }
 
-export function hostOperations(config, { yes = false } = {}) {
+export function hostOperations(
+  config,
+  { yes = false, acceptMoved = false } = {},
+) {
   const action = hostAction;
   const switchProxy = async (active) => {
     const path = "/etc/bakery/Caddyfile.next";
@@ -1289,7 +1293,8 @@ export function hostOperations(config, { yes = false } = {}) {
   };
   return {
     pause: (sha) => updateTask(sha, "pause"),
-    resume: (sha) => updateTask(sha, "resume"),
+    resume: (sha) =>
+      updateTask(sha, "resume", ...(acceptMoved ? [ACCEPT_MOVED] : [])),
     policy: (sha) => updateTask(sha, "policy"),
     gate: (activeSha, sha) => gateReview(activeSha, sha),
     ask: (context) => askAtTerminal(context, { yes }),
@@ -1376,7 +1381,10 @@ async function main() {
   // approve-gate refuses it: a change to the checks or the launcher is approved
   // by a person who has read the files it shows, never by a script.
   const yes = args.includes("--yes");
-  const [command, sha, checksum] = args.filter((arg) => arg !== "--yes");
+  const acceptMoved = args.includes(ACCEPT_MOVED);
+  const [command, sha, checksum] = args.filter((arg) =>
+    arg !== "--yes" && arg !== ACCEPT_MOVED
+  );
   let lastStep = 0;
   // `resumed` is what waited through an update: counts, null when work could
   // not be resumed, undefined when nothing was paused.
@@ -1394,7 +1402,7 @@ async function main() {
     console.log(stepLine(event));
   };
   try {
-    await run(command, sha, checksum, progress, notes, { yes });
+    await run(command, sha, checksum, progress, notes, { yes, acceptMoved });
   } catch (error) {
     const state = await readState();
     const code = error instanceof Error ? error.message.split(":")[0] : "";

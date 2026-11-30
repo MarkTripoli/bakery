@@ -47,8 +47,9 @@ export const UPDATE_REFUSAL_EXIT_CODES: Readonly<
 
 export type UpdateCommand =
   | {
-    readonly name: "pause" | "resume" | "counts" | "unsure" | "policy";
+    readonly name: "pause" | "counts" | "unsure" | "policy";
   }
+  | { readonly name: "resume"; readonly acceptMoved?: true }
   | { readonly name: "record"; readonly event: UpdateEventInput };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -64,6 +65,7 @@ const DETAIL = {
     }),
 };
 const NONE = "-";
+const ACCEPT_MOVED = "--accept-moved";
 const KINDS: ReadonlySet<string> = new Set(Object.values(UpdateEventKind));
 
 const optional = (
@@ -107,6 +109,10 @@ export function parseUpdateArgs(args: readonly string[]): UpdateCommand {
     return { name: "record", event: parseEvent(rest) };
   }
   if (
+    subcommand === "resume" && rest.length === 1 &&
+    rest[0] === ACCEPT_MOVED
+  ) return { name: "resume", acceptMoved: true };
+  if (
     subcommand !== "pause" && subcommand !== "resume" &&
     subcommand !== "counts" && subcommand !== "unsure" &&
     subcommand !== "policy"
@@ -127,7 +133,9 @@ export async function runUpdateTask(
       case "pause":
         return await pauseForUpdate(transact);
       case "resume":
-        return await resumeAfterUpdate(transact);
+        return await resumeAfterUpdate(transact, {
+          acceptMoved: command.acceptMoved === true,
+        });
       case "unsure":
         return await readUnsureActions(transact);
       case "policy":

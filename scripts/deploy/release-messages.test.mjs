@@ -451,6 +451,7 @@ test("a blocked resume says it is blocked, that work stays paused, and ends with
   });
   assert.equal(moved[0], "Blocked: state moved during the update.");
   assert.match(moved.join(" "), /Work stays paused/);
+  assert.match(moved.join(" "), /recover --accept-moved/);
   assert.equal(moved.at(-1), "[UPDATE_STATE_MOVED]");
   const unsure = failureLines(new Error("UPDATE_EFFECT_UNCERTAIN"), {
     active: green,

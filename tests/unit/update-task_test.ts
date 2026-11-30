@@ -18,6 +18,18 @@ Deno.test("one known subcommand is accepted", () => {
   }
 });
 
+Deno.test("resume takes --accept-moved, the way out after a blocked update", () => {
+  assertEquals(parseUpdateArgs(["resume", "--accept-moved"]), {
+    name: "resume",
+    acceptMoved: true,
+  });
+  assertThrows(
+    () => parseUpdateArgs(["pause", "--accept-moved"]),
+    Error,
+    "UPDATE_ARGUMENT_INVALID",
+  );
+});
+
 Deno.test("no subcommand, an unknown one, or anything after it is refused", () => {
   assertThrows(() => parseUpdateArgs([]), Error, "UPDATE_SUBCOMMAND_INVALID");
   assertThrows(

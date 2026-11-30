@@ -303,30 +303,35 @@ export async function pauseForUpdate(
 /** Resumes work after the update and reports what was carried over. */
 export async function resumeAfterUpdate(
   transact: Transact,
+  options: { readonly acceptMoved?: boolean } = {},
 ): Promise<UpdateResumeResult> {
   const outcome = await transact<
     UpdateResumeResult | { readonly blocked: UpdateStateMovement }
   >(async (transaction) => {
     const checkpoint = await readUpdateCheckpoint(transaction);
-    if (checkpoint?.status === "blocked") {
-      return { blocked: checkpoint.blockedCode as UpdateStateMovement };
-    }
-    if (checkpoint?.status === "open") {
-      const moved = updateStateMovement(
-        checkpoint.snapshot,
-        await readUpdateState(transaction),
-      );
-      if (moved !== null) {
-        await closeUpdateCheckpoint(transaction, checkpoint.id, {
-          status: "blocked",
-          code: moved,
-        });
-        await audit(transaction, UPDATE_RESUME_OPERATION, { blocked: moved });
+    if (checkpoint !== undefined && checkpoint.status !== "resumed") {
+      const moved = checkpoint.status === "blocked"
+        ? checkpoint.blockedCode as UpdateStateMovement
+        : updateStateMovement(
+          checkpoint.snapshot,
+          await readUpdateState(transaction),
+        );
+      if (moved !== null && options.acceptMoved !== true) {
+        if (checkpoint.status === "open") {
+          await closeUpdateCheckpoint(transaction, checkpoint.id, {
+            status: "blocked",
+            code: moved,
+          });
+          await audit(transaction, UPDATE_RESUME_OPERATION, { blocked: moved });
+        }
         return { blocked: moved };
       }
       await closeUpdateCheckpoint(transaction, checkpoint.id, {
         status: "resumed",
       });
+      if (moved !== null) {
+        await audit(transaction, UPDATE_RESUME_OPERATION, { accepted: moved });
+      }
     }
     const released = await releaseUpdatePause(transaction);
     const carriedOver = await readCarriedOver(transaction);

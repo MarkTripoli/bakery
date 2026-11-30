@@ -36,8 +36,10 @@ import {
   registeredWorker,
   seedEligibleJob,
   type WorkerFixture,
+  workerFixtureCapabilities,
   workerRequest,
 } from "../helpers/worker-execution.ts";
+import { settleLapsedUpdatePause } from "../../apps/server/src/platform/update-checkpoint.ts";
 import { seedLegacyLeasedModelAttempt } from "../helpers/worker-execution/legacy-attempt.ts";
 
 /**
@@ -218,7 +220,17 @@ Deno.test("a pause whose lease lapsed leaves nothing stuck, and a second pause t
       `update bakery.installation_maintenance
           set lease_expires_at = clock_timestamp() - interval '1 second'`,
     );
-    assertEquals(await guard(fixture), "open", "the lapse is the way out");
+    assertEquals(
+      await guard(fixture),
+      "INSTALLATION_QUIESCED",
+      "an unchecked lapse still holds",
+    );
+    await transact(fixture.pgDatabase)(settleLapsedUpdatePause);
+    assertEquals(
+      await guard(fixture),
+      "open",
+      "the checked lapse is the way out",
+    );
     const again = await pauseForUpdate(transact(fixture.pgDatabase));
     assertEquals(again.state, "quiesced");
   }));
@@ -467,4 +479,69 @@ Deno.test("an outside action that became uncertain during the pause blocks the r
     const [checkpoint] = await checkpoints(fixture);
     assertEquals(checkpoint.blocked_code, "UPDATE_EFFECT_UNCERTAIN");
     assertEquals(await updatePaused(fixture.pgDatabase), true);
+  }));
+
+const lapse = (fixture: WorkerFixture) =>
+  fixture.pgDatabase.query(
+    `update bakery.installation_maintenance
+        set lease_expires_at = clock_timestamp() - interval '1 second'`,
+  );
+
+async function claimAfterLapse(fixture: WorkerFixture, name: string) {
+  const worker = await registeredWorker(fixture, { name });
+  const claimKey = crypto.randomUUID();
+  return await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/claims",
+    {
+      claimKey,
+      workerHostId: worker.registration.workerHostId,
+      capabilities: workerFixtureCapabilities,
+    },
+    { idempotencyKey: claimKey },
+  );
+}
+
+Deno.test("a lapsed pause whose run moved refuses claims with the typed code and blocks the checkpoint", () =>
+  withFixture(async (fixture) => {
+    const job = await pausedWithJob(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.run_steps set status = 'succeeded' where id = $1`,
+      [job.runStepId],
+    );
+    await lapse(fixture);
+    const response = await claimAfterLapse(fixture, "update-lapse-moved");
+    assertEquals(response.status, 503);
+    assertEquals(await problemCode(response), "UPDATE_STATE_MOVED");
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals([checkpoint.status, checkpoint.blocked_code], [
+      "blocked",
+      "UPDATE_STATE_MOVED",
+    ]);
+    const attempts = await fixture.pgDatabase.query(
+      `select 1 from bakery.job_attempts where job_id = $1`,
+      [job.jobId],
+    );
+    assertEquals(attempts.rows.length, 0, "no claim was granted");
+    assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+
+    const accepted = await resumeAfterUpdate(transact(fixture.pgDatabase), {
+      acceptMoved: true,
+    });
+    assertEquals(accepted.released, true, "a person can still let work go");
+    assertEquals(await guard(fixture), "open");
+  }));
+
+Deno.test("a lapsed pause with nothing moved resumes cleanly on the next claim", () =>
+  withFixture(async (fixture) => {
+    await pausedWithJob(fixture);
+    await lapse(fixture);
+    const response = await claimAfterLapse(fixture, "update-lapse-clean");
+    assert(response.status !== 503, `${response.status}`);
+    await response.body?.cancel();
+    assertEquals((await checkpoints(fixture))[0].status, "resumed");
+    assertEquals((await switchRow(fixture)).state, "off");
+    assertEquals(await guard(fixture), "open");
   }));

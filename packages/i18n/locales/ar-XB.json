@@ -8181,5 +8181,9 @@
   "tasks.run.given.forStepPass": "⟪{label}: {step}, {time}⟫",
   "installation.monitoring.destinationNotFound.back": "⟪Back to destinations⟫",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟪Bakery couldn't reach this address. Check it and save again.⟫",
-  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫"
+  "installation.backups.settings.offsite.endpoint.private": "⟪This service address is inside a private network. Use a public https address.⟫",
+  "problems.UPDATE_STATE_MOVED.title": "⟪Work held after an update⟫",
+  "problems.UPDATE_STATE_MOVED.description": "⟪Tasks, questions or budgets changed while Bakery was paused for an update, so work stays held until an administrator checks them and resumes it.⟫",
+  "problems.UPDATE_EFFECT_UNCERTAIN.title": "⟪Work held: an outside action is unsure⟫",
+  "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟪An outside action may or may not have happened while Bakery was paused for an update, so work stays held until an administrator checks it and resumes it.⟫"
 }

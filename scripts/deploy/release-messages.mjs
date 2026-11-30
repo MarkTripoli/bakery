@@ -154,8 +154,8 @@ export function failureLines(error, context = {}) {
         "Blocked: state moved during the update.",
         `${running(context)} Work stays paused, because tasks, questions`,
         "or budgets changed while Bakery was paused. A person has to check",
-        "them before work resumes.",
-        `Then run: ${COMMAND} recover`,
+        "them before work resumes. When they are fine, run:",
+        `  ${COMMAND} recover --accept-moved`,
       );
     case "UPDATE_EFFECT_UNCERTAIN":
       return lines(
@@ -163,6 +163,7 @@ export function failureLines(error, context = {}) {
         `update. ${running(context)} Work stays paused until a person`,
         "checks it.",
         `See it: ${COMMAND} status --unsure`,
+        `When it is fine, run: ${COMMAND} recover --accept-moved`,
       );
     case "DRAIN_TIMEOUT":
       return lines(

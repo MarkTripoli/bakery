@@ -8181,5 +8181,9 @@
   "tasks.run.given.forStepPass": "⟦{label}: {step}, {time} ŧëšŧ ç⟧",
   "installation.monitoring.destinationNotFound.back": "⟦Ɓàçķ ŧô ðëšŧïñàŧïôñš ŧëšŧ⟧",
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧"
+  "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "problems.UPDATE_STATE_MOVED.title": "⟦Ŵôŕķ ĥëļð àƒŧëŕ àñ ûþðàŧë ŧëšŧ ç⟧",
+  "problems.UPDATE_STATE_MOVED.description": "⟦Ŧàšķš, ǫûëšŧïôñš ôŕ ƀûðĝëŧš çĥàñĝëð ŵĥïļë Ɓàķëŕÿ ŵàš þàûšëð ƒôŕ àñ ûþðàŧë, šô ŵôŕķ šŧàÿš ĥëļð ûñŧïļ àñ àðɱïñïšŧŕàŧôŕ çĥëçķš ŧĥëɱ àñð ŕëšûɱëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "problems.UPDATE_EFFECT_UNCERTAIN.title": "⟦Ŵôŕķ ĥëļð: àñ ôûŧšïðë àçŧïôñ ïš ûñšûŕë ŧëšŧ çôþÿ ŧ⟧",
+  "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟦Àñ ôûŧšïðë àçŧïôñ ɱàÿ ôŕ ɱàÿ ñôŧ ĥàṽë ĥàþþëñëð ŵĥïļë Ɓàķëŕÿ ŵàš þàûšëð ƒôŕ àñ ûþðàŧë, šô ŵôŕķ šŧàÿš ĥëļð ûñŧïļ àñ àðɱïñïšŧŕàŧôŕ çĥëçķš ïŧ àñð ŕëšûɱëš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧"
 }

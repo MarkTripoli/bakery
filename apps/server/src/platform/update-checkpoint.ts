@@ -182,3 +182,43 @@ export async function closeUpdateCheckpoint(
     [id, outcome.status, outcome.status === "blocked" ? outcome.code : null],
   );
 }
+
+export async function settleLapsedUpdatePause(
+  transaction: Query,
+): Promise<void> {
+  const lapsed = `select 1 from bakery.installation_maintenance hold
+     join bakery.update_checkpoints checkpoint
+       on checkpoint.pause_entered_at = hold.entered_at
+    where hold.id = true and hold.reason = 'update' and hold.state <> 'off'
+      and hold.lease_expires_at <= clock_timestamp()
+      and checkpoint.status = 'open'`;
+  if ((await transaction.query(lapsed)).rows.length === 0) return;
+  const held = await transaction.query(
+    `select 1 from bakery.installation_maintenance hold
+      where hold.id = true and hold.reason = 'update' and hold.state <> 'off'
+        and hold.lease_expires_at <= clock_timestamp()
+      for update`,
+  );
+  if (held.rows.length === 0) return;
+  const checkpoint = await readUpdateCheckpoint(transaction);
+  if (checkpoint?.status !== "open") return;
+  const moved = updateStateMovement(
+    checkpoint.snapshot,
+    await readUpdateState(transaction),
+  );
+  if (moved !== null) {
+    await closeUpdateCheckpoint(transaction, checkpoint.id, {
+      status: "blocked",
+      code: moved,
+    });
+    return;
+  }
+  await closeUpdateCheckpoint(transaction, checkpoint.id, {
+    status: "resumed",
+  });
+  await transaction.query(
+    `update bakery.installation_maintenance
+        set state = 'off', version = version + 1
+      where id = true and reason = 'update' and state <> 'off'`,
+  );
+}
