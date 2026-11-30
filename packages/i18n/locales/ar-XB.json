@@ -8200,5 +8200,7 @@
   "shell.states.statusReconnectingDescription": "⟪This usually takes a few seconds.⟫",
   "shell.states.statusTryNow": "⟪Try now⟫",
   "shell.states.statusMaintenanceTitle": "⟪Bakery is being updated⟫",
-  "shell.states.statusMaintenanceDescription": "⟪This page reloads by itself when it’s done.⟫"
+  "shell.states.statusMaintenanceDescription": "⟪This page reloads by itself when it’s done.⟫",
+  "library.workflow.versions.paused": "⟪Paused⟫",
+  "library.workflow.versions.pausedHelp": "⟪New tasks get this version again when the workflow is turned on. Tasks already running keep their version.⟫"
 }

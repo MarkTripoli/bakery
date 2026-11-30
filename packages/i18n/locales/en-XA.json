@@ -8200,5 +8200,7 @@
   "shell.states.statusReconnectingDescription": "⟦Ŧĥïš ûšûàļļÿ ŧàķëš à ƒëŵ šëçôñðš. ŧëšŧ çôþÿ⟧",
   "shell.states.statusTryNow": "⟦Ŧŕÿ ñôŵ…⟧",
   "shell.states.statusMaintenanceTitle": "⟦Ɓàķëŕÿ ïš ƀëïñĝ ûþðàŧëð ŧëšŧ ç⟧",
-  "shell.states.statusMaintenanceDescription": "⟦Ŧĥïš þàĝë ŕëļôàðš ƀÿ ïŧšëļƒ ŵĥëñ ïŧ’š ðôñë. ŧëšŧ çôþÿ ŧëš⟧"
+  "shell.states.statusMaintenanceDescription": "⟦Ŧĥïš þàĝë ŕëļôàðš ƀÿ ïŧšëļƒ ŵĥëñ ïŧ’š ðôñë. ŧëšŧ çôþÿ ŧëš⟧",
+  "library.workflow.versions.paused": "⟦Þàûšëð…⟧",
+  "library.workflow.versions.pausedHelp": "⟦Ñëŵ ŧàšķš ĝëŧ ŧĥïš ṽëŕšïôñ àĝàïñ ŵĥëñ ŧĥë ŵôŕķƒļôŵ ïš ŧûŕñëð ôñ. Ŧàšķš àļŕëàðÿ ŕûññïñĝ ķëëþ ŧĥëïŕ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }
