@@ -1610,9 +1610,10 @@ test.describe("the Accounts tab", () => {
   });
 
   test("on another tab the banner points to Accounts, and an account never checked says so", async ({ page }) => {
-    test.skip(page.viewportSize()!.width <= 743, "the column is the table's");
     const w = world();
     await open(page, w);
+    await expect(banner(page)).toBeVisible();
+    await still(page, "machine-accounts-banner-elsewhere");
     await banner(page).getByRole("button", {
       name: "Go to Accounts",
       exact: true,
@@ -1622,7 +1623,10 @@ test.describe("the Accounts tab", () => {
       new RegExp(`/machines/${MACHINE_ID}/accounts$`),
     );
     await expect(banner(page)).toHaveCount(0);
-    await expect(accountRow(page, "claude")).toContainText("Not checked yet");
+    if (page.viewportSize()!.width > 743) {
+      await expect(accountRow(page, "claude")).toContainText("Not checked yet");
+    }
+    await still(page, "machine-accounts-one-signal");
   });
 
   test("another person's account on the agent is not mine, so I am not signed in", async ({ page }) => {
