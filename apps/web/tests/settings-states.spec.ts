@@ -8,6 +8,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
+import { still } from "./helpers/stills.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 registerPageHealth(test);
@@ -1788,6 +1789,22 @@ test.describe("profile page", () => {
     await expect(page.getByText("Verified", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Change email" }))
       .toHaveCount(0);
+  });
+
+  test("a clean Save profile reads as dimmed in the dark theme", async ({ page }) => {
+    await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.emulateMedia({ colorScheme: "dark" });
+    const save = page.getByRole("button", { name: "Save profile" });
+    const fill = () =>
+      save.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAttribute("aria-disabled", "true");
+    await still(page, "settings-profile-save-clean");
+    const clean = await fill();
+    await page.getByLabel("Display name").fill("Alex M.");
+    await expect(save).toBeEnabled();
+    await expect.poll(fill).not.toBe(clean);
   });
 
   test("saves only the changed fields with the version it read", async ({ page }) => {
