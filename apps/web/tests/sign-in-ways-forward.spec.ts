@@ -265,6 +265,35 @@ test("an unknown invitation says so, and Back to sign in replaces it in history"
   await expectBackSkipsDeadEnd(page, /invitation=/);
 });
 
+test("an unknown invitation link says so, and Back to sign in replaces it in history", async ({ page }) => {
+  await anonymous(page);
+  await page.route(
+    (url) =>
+      url.pathname.startsWith("/v1/") &&
+      url.pathname.includes("/invitations/"),
+    (route) =>
+      route.fulfill({
+        status: 404,
+        headers: { "content-type": "application/problem+json" },
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/resource-not-found",
+          title: "Not found",
+          status: 404,
+          detail: "Not found.",
+          code: "RESOURCE_NOT_FOUND",
+          requestId: "00000000-0000-4000-8000-000000000212",
+          traceId: "00000000-0000-4000-8000-000000000213",
+          retryable: false,
+        }),
+      }),
+  );
+  await page.goto("/sign-in");
+  await page.goto("/invitations/00000000-0000-4000-8000-000000000215");
+  await page.getByRole("button", { name: "Back to sign in" }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expectBackSkipsDeadEnd(page, /\/invitations\//);
+});
+
 // One test per state: a slow first load fails one named case, not a loop of five.
 for (
   const [state, message] of [
