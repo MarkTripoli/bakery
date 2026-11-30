@@ -820,8 +820,15 @@ for (
       await accessFixture(page, world);
       await page.goto("/settings/organization/service-accounts");
       await page.getByTestId("org-access-new-personal-token").click();
-      const form = page.getByTestId("org-access-token-form");
+      const sectionOf = (testId: string) =>
+        page.locator("section").filter({ has: page.getByTestId(testId) });
+      const form = sectionOf("org-access-personal-tokens").getByTestId(
+        "org-access-token-form",
+      );
       await expect(form).toBeVisible();
+      await expect(
+        sectionOf("org-access-accounts").getByTestId("org-access-token-form"),
+      ).toHaveCount(0);
       await expect(form.getByLabel("Service account")).toHaveCount(0);
       await form.getByLabel("Token name").fill("laptop");
       await page.getByTestId("org-access-token-create").click();
@@ -918,6 +925,9 @@ for (
       ).toBeVisible();
       await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
         .toContainText("You");
+      await expect(
+        page.getByTestId("org-access-accounts-columns").locator(":scope > div"),
+      ).toHaveText(["Account", "Role", "Token", ""]);
     });
 
     test("changing a role and adding then removing a scoped role sends the right requests", async ({ page }) => {

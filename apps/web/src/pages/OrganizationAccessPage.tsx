@@ -1086,6 +1086,19 @@ export function OrganizationAccessPage({
       </form>
     )
     : null;
+  const personalDraft = tokenDraft.principalId === SELF_TOKEN_OWNER;
+  const createdCallout = created === null ? undefined : {
+    testId: "org-access-new-token",
+    text: translate("settings.orgAccess.token.shownOnce"),
+    textShort: translate("settings.orgAccess.token.shownOnceShort"),
+    value: (
+      <span data-testid="org-access-token-secret">
+        {created.secret}
+      </span>
+    ),
+    onDismiss: () => setCreated(null),
+    dismissLabel: translate("settings.orgAccess.dismiss"),
+  };
   const tokenForm = tokenDraft.open
     ? (
       <form
@@ -1434,6 +1447,10 @@ export function OrganizationAccessPage({
             </UI.Button>
           ),
           rows: personalTokenRows,
+          callout: created !== null && !serviceIds.has(created.principalId)
+            ? createdCallout
+            : undefined,
+          children: personalDraft ? tokenForm : null,
           empty: translate("settings.orgAccess.personal.none"),
           emptyHelp: translate("settings.orgAccess.personal.emptyHelp"),
         }, {
@@ -1443,7 +1460,9 @@ export function OrganizationAccessPage({
           columnHeaders: [
             translate("settings.orgAccess.column.account"),
             translate("settings.orgAccess.column.role"),
-            isAdmin ? translate("settings.orgAccess.column.createdBy") : "",
+            ...(isAdmin
+              ? [translate("settings.orgAccess.column.createdBy")]
+              : []),
             translate("settings.orgAccess.column.token"),
             "",
           ],
@@ -1508,24 +1527,13 @@ export function OrganizationAccessPage({
           ),
           rows: accountRows,
           empty: translate("settings.orgAccess.accounts.none"),
-          callout: created
-            ? {
-              testId: "org-access-new-token",
-              text: translate("settings.orgAccess.token.shownOnce"),
-              textShort: translate("settings.orgAccess.token.shownOnceShort"),
-              value: (
-                <span data-testid="org-access-token-secret">
-                  {created.secret}
-                </span>
-              ),
-              onDismiss: () => setCreated(null),
-              dismissLabel: translate("settings.orgAccess.dismiss"),
-            }
+          callout: created !== null && serviceIds.has(created.principalId)
+            ? createdCallout
             : undefined,
           children: (
             <>
               {accountForm}
-              {tokenForm}
+              {personalDraft ? null : tokenForm}
             </>
           ),
         }, {
