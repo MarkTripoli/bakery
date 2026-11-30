@@ -18,6 +18,7 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -364,10 +365,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                   <UI.Button
                     variant="secondary"
                     onClick={() =>
-                      void navigate({
+                      void navigate(leaveDeadEnd({
                         to: "/library",
                         search: { tab: "agents" },
-                      })}
+                      }))}
                   >
                     {translate("library.workflow.back" as never)}
                   </UI.Button>

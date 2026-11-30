@@ -1,6 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { still } from "./helpers/stills.ts";
 import { EDIT, skillEditorFixture } from "./helpers/skill-editor-fixture.ts";
 
@@ -41,6 +42,17 @@ for (
 ) {
   test.describe(`${viewport.name}: editing a skill`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test("a skill that is not there says so, and Back to Skills leaves the dead end", async ({ page }) => {
+      await skillEditorFixture(page);
+      const missing = "00000000-0000-4000-8000-000000009999";
+      await page.goto(SKILL);
+      await page.goto(`/library/skills/${missing}/edit`);
+      await expect(page.getByText("This skill is not here")).toBeVisible();
+      await page.getByRole("button", { name: "Back to Skills" }).click();
+      await expect(page).toHaveURL(new RegExp(`/library/skills/${missing}$`));
+      await expectBackSkipsDeadEnd(page, new RegExp(missing));
+    });
 
     test("the editor says what the draft is based on, groups its files and counts its size", async ({ page }) => {
       await skillEditorFixture(page);
