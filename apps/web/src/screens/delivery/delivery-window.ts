@@ -38,34 +38,54 @@ export function formatDay(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/**
- * The window for one choice. A custom range runs from the start of its first
- * day to the end of its last day, so picking one day asks for that day; a
- * custom choice with no usable range falls back to the last 30 days rather
- * than to a window the server would refuse.
- */
-export function deliveryWindow(
+export type DeliveryPeriodProblem =
+  | "missingFrom"
+  | "missingTo"
+  | "missingBoth"
+  | "reversed"
+  | "tooLong";
+
+type DeliveryWindow = Readonly<{ from: Date; to: Date }>;
+
+export type DeliveryRange =
+  | Readonly<{ window: DeliveryWindow; problem: "reversed" | "tooLong" | null }>
+  | Readonly<
+    { window: null; problem: "missingFrom" | "missingTo" | "missingBoth" }
+  >;
+
+function windowProblem(window: DeliveryWindow): "tooLong" | null {
+  return usageWindowTooLong(window) ? "tooLong" : null;
+}
+
+export function deliveryRange(
   period: DeliveryPeriod,
   now: Date,
   custom?: Readonly<{ from?: string; to?: string }>,
-): Readonly<{ from: Date; to: Date }> {
-  if (period === "custom") {
-    const from = parseDay(custom?.from);
-    const last = parseDay(custom?.to);
-    if (from !== null && last !== null) {
-      const to = new Date(
-        last.getFullYear(),
-        last.getMonth(),
-        last.getDate() + 1,
-      );
-      return { from, to };
-    }
+): DeliveryRange {
+  if (period !== "custom") {
+    const window = usageWindow(period, now);
+    return { window, problem: windowProblem(window) };
   }
-  return usageWindow(period === "custom" ? "last30" : period, now);
-}
-
-export function deliveryWindowTooLong(
-  window: Readonly<{ from: Date; to: Date }>,
-): boolean {
-  return usageWindowTooLong(window);
+  const from = parseDay(custom?.from);
+  const last = parseDay(custom?.to);
+  if (from === null || last === null) {
+    return {
+      window: null,
+      problem: from !== null
+        ? "missingTo"
+        : last !== null
+        ? "missingFrom"
+        : "missingBoth",
+    };
+  }
+  const to = new Date(
+    last.getFullYear(),
+    last.getMonth(),
+    last.getDate() + 1,
+  );
+  const window = { from, to };
+  return {
+    window,
+    problem: from > last ? "reversed" : windowProblem(window),
+  };
 }

@@ -11,8 +11,20 @@ export type StageStripProps = Readonly<{
   planningOnly: boolean;
   planningOnlyDisabled: boolean;
   planningOnlyFailed: boolean;
+  runCurrent: boolean;
   onPlanningOnly: (value: boolean) => void;
 }>;
+
+export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
+  if (on) {
+    return runCurrent
+      ? "tasks.conversation.stage.planningOnlyHint.onRunning"
+      : "tasks.conversation.stage.planningOnlyHint.on";
+  }
+  return runCurrent
+    ? "tasks.conversation.stage.planningOnlyHint.offRunning"
+    : "tasks.conversation.stage.planningOnlyHint.off";
+}
 
 /**
  * The fixed build workflow stages with the policy each waits on, and the
@@ -28,6 +40,7 @@ export function StageStrip(
     planningOnly,
     planningOnlyDisabled,
     planningOnlyFailed,
+    runCurrent,
     onPlanningOnly,
   }: StageStripProps,
 ) {
@@ -94,7 +107,7 @@ export function StageStrip(
       />
       {!compact && (
         <UI.Text id="stage-planning-only-hint" variant="hint">
-          {t("tasks.conversation.stage.planningOnlyHint")}
+          {t(planningOnlyHintKey(planningOnly, runCurrent))}
         </UI.Text>
       )}
       {planningOnlyFailed && (

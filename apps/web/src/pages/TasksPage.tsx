@@ -8,6 +8,7 @@ import {
   artifactsListQueryOptions,
   conversationMessagesQueryOptions,
   questionsQueryOptions,
+  repositoriesAllQueryOptions,
   taskQueryOptions,
   tasksListQueryOptions,
 } from "../api/query.ts";
@@ -26,6 +27,7 @@ import { useShellViewport } from "../app/responsive.ts";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { NewTaskComposer } from "./NewTaskComposer.tsx";
+import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
 import { StepApprovalPane } from "./task-step-approval/StepApprovalPane.tsx";
@@ -207,7 +209,6 @@ function InboxResults(
     onClear,
     onStatus,
     scopeRestore,
-    valid,
   }: {
     composer?: ReactNode;
     scopeRestore: OrganizationScopeRestore;
@@ -217,7 +218,6 @@ function InboxResults(
     /** Drops the search, the repository and the status in one step. */
     onClear: () => void;
     onStatus: (status: TaskCursorQuery["status"]) => void;
-    valid: boolean;
   },
 ) {
   const { translate: t } = useI18n();
@@ -242,11 +242,11 @@ function InboxResults(
       cursor: cursors.at(-1),
       limit: 25,
     }),
-    enabled: scope.organizationId !== null && valid,
+    enabled: scope.organizationId !== null,
     placeholderData: (previous) => previous,
   });
   const connectivity = useConnectivity({
-    refetch: valid && scope.organizationId !== null ? query.refetch : undefined,
+    refetch: scope.organizationId !== null ? query.refetch : undefined,
     refetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
   });
@@ -255,9 +255,7 @@ function InboxResults(
   const cursorBusy = query.isFetching || query.isPlaceholderData ||
     query.isError || connectivity !== "online";
   const scopeFailure = scopeFailureState(scope, scopeRestore);
-  const state = !valid
-    ? "empty"
-    : scopeFailure !== null
+  const state = scopeFailure !== null
     ? scopeFailure
     : forbidden
     ? "forbidden"
@@ -277,7 +275,7 @@ function InboxResults(
     (scopeFailure !== null && scopeFailure !== "forbidden");
   // Nothing is filtered, so "no tasks" means none exist yet, not "none match".
   const noFilters = !filters.search && !filters.repositoryId && !filters.status;
-  const items = valid && !query.isError ? query.data?.items ?? [] : [];
+  const items = query.isError ? [] : query.data?.items ?? [];
   const rows = items.map((task) => ({
     id: task.id,
     status: task.status,
@@ -356,14 +354,6 @@ function InboxResults(
         variant="firstUse"
       />
     )
-    : !valid
-    ? (
-      <UI.EmptyState
-        title={t("tasks.queue.invalidRepository.title")}
-        action={clearFilters}
-        variant="firstUse"
-      />
-    )
     : state === "offline" || state === "reconnecting"
     ? hasRows
       ? (
@@ -415,7 +405,7 @@ function InboxResults(
   // Nothing to filter yet, or nothing at all: no controls above the block.
   const hideFilters = failed || state === "forbidden" ||
     ((state === "loading" || state === "offline") && !hasRows) ||
-    (state === "empty" && noFilters && valid);
+    (state === "empty" && noFilters);
   return (
     <WorkQueueView
       layout={layout}
@@ -853,7 +843,12 @@ function Inbox(
   const [search, setSearch] = useState("");
   const [repository, setRepository] = useState("");
   const [status, setStatus] = useState<TaskCursorQuery["status"]>();
-  const valid = repository === "" || isUuid(repository);
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const repositories = useQuery({
+    ...repositoriesAllQueryOptions(api, scope),
+    enabled: scope.organizationId !== null,
+  });
   const filters = {
     search: search || undefined,
     repositoryId: repository || undefined,
@@ -871,13 +866,15 @@ function Inbox(
         setRepository("");
         setStatus(undefined);
       }}
-      valid={valid}
       filtersContent={
         <WorkQueueFilters
           layout={layout}
           repository={repository}
           onRepository={setRepository}
-          repositoryValid={valid}
+          repositories={(repositories.data ?? []).map((item) => ({
+            id: item.id,
+            name: `${item.owner}/${item.name}`,
+          }))}
           search={search}
           onSearch={setSearch}
           status={status}
@@ -1301,26 +1298,21 @@ export type WorkQueueFiltersProps = {
   onRepository: (value: string) => void;
   onSearch: (value: string) => void;
   onStatus: (value: TaskStatus | undefined) => void;
+  repositories: readonly { id: string; name: string }[];
   repository: string;
-  repositoryValid: boolean;
   search: string;
   status: TaskStatus | undefined;
   statuses: readonly TaskStatus[];
 };
 
-/**
- * Paper filter bar: application scope and free-text search open from their
- * toolbar buttons; status is a toolbar select on wide layouts and joins the
- * search sheet on phones.
- */
 export function WorkQueueFilters(
   {
     layout,
     onRepository,
     onSearch,
     onStatus,
+    repositories,
     repository,
-    repositoryValid,
     search,
     status,
     statuses,
@@ -1348,42 +1340,43 @@ export function WorkQueueFilters(
       ]}
     />
   );
+  const chosen = repositories.find((item) => item.id === repository);
+  const repositoryName = chosen?.name ??
+    t("tasks.queue.filter.allRepositories");
+  const repositoryLabel = `${
+    t("tasks.queue.filter.repository")
+  }: ${repositoryName}`;
   return (
     <>
-      <UI.Popover
-        label={t("tasks.queue.filter.repository")}
-        variant="interactive"
-        triggerAppearance="toolbar"
-        trigger={
-          <>
-            <UI.IconGlyph name="applications" />
-            {/* With a search applied, the narrowest phones draw the icon alone. */}
-            <UI.DataText data-collapse-narrow={search ? "" : undefined}>
-              {t("tasks.queue.filter.applications")}
-            </UI.DataText>
-          </>
-        }
-        triggerLabel={t("tasks.queue.filter.applications")}
-        triggerTitle={search ? t("tasks.queue.filter.applications") : undefined}
-      >
-        <UI.Field
-          label={t("tasks.live.repository")}
-          htmlFor="tasks-repository"
-          error={repositoryValid
-            ? undefined
-            : t("tasks.live.invalidRepository")}
+      {repositories.length > 1 && (
+        <MenuPicker
+          align="start"
+          items={[
+            {
+              id: "",
+              label: t("tasks.queue.filter.allRepositories"),
+              selected: chosen === undefined,
+            },
+            ...repositories.map((item) => ({
+              id: item.id,
+              label: item.name,
+              selected: item.id === repository,
+            })),
+          ]}
+          label={repositoryLabel}
+          onSelect={onRepository}
+          title={search || chosen ? repositoryLabel : undefined}
+          word={t("tasks.queue.filter.repository")}
         >
-          <UI.TextInput
-            id="tasks-repository"
-            name="repository"
-            type="text"
-            autoComplete="off"
-            value={repository}
-            onChange={onRepository}
-            aria-invalid={!repositoryValid || undefined}
-          />
-        </UI.Field>
-      </UI.Popover>
+          <UI.IconGlyph name="applications" />
+          <UI.DataText
+            data-collapse-narrow={search ? "" : undefined}
+            truncate
+          >
+            {layout === "sheet" && search ? repositoryName : repositoryLabel}
+          </UI.DataText>
+        </MenuPicker>
+      )}
       {layout === "rail" && statusFilter}
       {layout === "rail"
         ? (

@@ -48,6 +48,7 @@ export type SignInScreenProps = {
   readonly failureTone?: "error" | "warning";
   /** Informational notice above the form (a second factor was demanded). */
   readonly notice?: MessageKey | null;
+  readonly returnKept?: boolean;
   /** Submit is disabled, `aria-busy`, and reads "Working…". */
   readonly pending?: boolean;
   readonly title?: MessageKey;
@@ -112,6 +113,7 @@ export function SignInScreen(
     passwordInvalid = false,
     pending = false,
     registerHref,
+    returnKept = false,
     state,
     submitLabel = "auth.signIn.submit",
     title = "auth.signIn.title",
@@ -136,9 +138,13 @@ export function SignInScreen(
           description={translate("auth.sessionExpired.description")}
           title={translate("auth.sessionExpired.title")}
         />
-        <UI.InlineNotice tone="information">
-          {translate("auth.expired.notice")}
-        </UI.InlineNotice>
+        {returnKept
+          ? (
+            <UI.InlineNotice tone="information">
+              {translate("auth.expired.notice")}
+            </UI.InlineNotice>
+          )
+          : null}
         <UI.Button onClick={onSignInAgain}>
           {translate("auth.expired.signInAgain")}
         </UI.Button>

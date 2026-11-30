@@ -190,7 +190,10 @@ export function WorkQueueFixture() {
           layout={layout}
           repository={repository}
           onRepository={setRepository}
-          repositoryValid
+          repositories={[
+            { id: "bakery", name: "example/bakery" },
+            { id: "web", name: "example/web" },
+          ]}
           search={search}
           onSearch={setSearch}
           status={status}

@@ -19,6 +19,7 @@ function Default() {
       onUseDifferentAccount={() => {}}
       password=""
       registerHref={REGISTER_PATH}
+      returnKept
       state="expired"
       variant="brand"
     />

@@ -1,5 +1,6 @@
 import type { WorkflowVersionCreate } from "../../api/client.ts";
 import { clip, NAME_LIMIT } from "./copy-workflow.ts";
+import { countSteps, treeOf } from "./workflow-tree.ts";
 
 /** Where in the file a problem is, in terms a person can find. */
 export type ProblemWhere =
@@ -175,7 +176,9 @@ export async function readImport(text: string): Promise<ImportRead> {
   return {
     ok: true,
     definition: value as WorkflowVersionCreate["definition"],
-    steps: Array.isArray(record.steps) ? record.steps.length : null,
+    steps: Array.isArray(record.steps)
+      ? treeOf(value).nodes.reduce((all, node) => all + countSteps(node), 0)
+      : null,
     name: typeof record.name === "string" && record.name.trim() !== ""
       ? clip(record.name.trim(), NAME_LIMIT)
       : null,
