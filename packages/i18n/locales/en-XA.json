@@ -5490,7 +5490,6 @@
   "batches.start.repository.label": "⟦Ŕëþôšïŧôŕÿ ŧ⟧",
   "batches.start.repository.placeholder": "⟦Çĥôôšë à ŕëþôšïŧôŕÿ ŧëšŧ⟧",
   "batches.start.repository.help": "⟦Ôñļÿ ŕëþôšïŧôŕïëš ŧĥàŧ àŕë ŧàķïñĝ ïššûëš àŕë ļïšŧëð. Ôñë ƀàŧçĥ çàñ ŕûñ ïñ à ŕëþôšïŧôŕÿ àŧ à ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "batches.start.repository.none": "⟦Ñô ŕëþôšïŧôŕÿ ïš ŧàķïñĝ ïššûëš ÿëŧ. Ŧûŕñ ôñë ôñ ïñ Ïššûë šëŧŧïñĝš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "batches.start.limits.heading": "⟦Šŧôþ ŵĥëñ àñÿ ôƒ ŧĥëšë ïš ŕëàçĥëð ŧëšŧ çôþÿ⟧",
   "batches.start.limits.issues": "⟦Ïššûëš ɱëŕĝëð ŧë⟧",
   "batches.start.limits.issuesUnit": "⟦ïššûëš…⟧",
@@ -8108,5 +8107,9 @@
   "settings.connections.repositories.addOnProviderHint": "⟦ĜïŧĤûƀ ôþëñš ïñ ŧĥïš ŧàƀ. Çĥôôšë ŧĥë ŕëþôšïŧôŕïëš ŧĥëŕë àñð šàṽë, àñð ÿôû çôɱë ƀàçķ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "settings.connections.repositories.emptyAdd": "⟦ĜïŧĤûƀ ļïšŧš ñô ŕëþôšïŧôŕïëš ÿôû àðɱïñïšŧëŕ ïñ ŧĥïš ïñšŧàļļàŧïôñ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.connections.outcome.repositoriesAdded": "⟦{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"
+  "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "batches.start.empty.title": "⟦Ñô ŕëþôšïŧôŕÿ ïš ŧàķïñĝ ïššûëš ŧëšŧ çôþ⟧",
+  "batches.start.empty.description": "⟦À ƀàŧçĥ ŵôŕķš ŧĥŕôûĝĥ ïššûëš ƒŕôɱ ôñë ŕëþôšïŧôŕÿ. Ŧûŕñ ïššûëš ôñ ƒôŕ à ŕëþôšïŧôŕÿ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "batches.start.empty.descriptionMember": "⟦Àšķ àñ àðɱïñïšŧŕàŧôŕ ŧô ŧûŕñ ïššûëš ôñ ƒôŕ à ŕëþôšïŧôŕÿ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "notifications.missing": "⟦Ŧĥàŧ ñôŧïƒïçàŧïôñ ŵàšñ'ŧ ƒôûñð. Ïŧ ɱàÿ ĥàṽë ƀëëñ ŕëɱôṽëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }

@@ -5489,7 +5489,6 @@
   "batches.start.repository.label": "⟪Repository⟫",
   "batches.start.repository.placeholder": "⟪Choose a repository⟫",
   "batches.start.repository.help": "⟪Only repositories that are taking issues are listed. One batch can run in a repository at a time.⟫",
-  "batches.start.repository.none": "⟪No repository is taking issues yet. Turn one on in Issue settings.⟫",
   "batches.start.limits.heading": "⟪Stop when any of these is reached⟫",
   "batches.start.limits.issues": "⟪Issues merged⟫",
   "batches.start.limits.issuesUnit": "⟪issues⟫",
@@ -8108,5 +8107,9 @@
   "settings.connections.repositories.addOnProviderHint": "⟪GitHub opens in this tab. Choose the repositories there and save, and you come back here.⟫",
   "settings.connections.repositories.emptyAdd": "⟪GitHub lists no repositories you administer in this installation yet.⟫",
   "settings.connections.outcome.repositoriesAdded": "⟪{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}}⟫",
-  "settings.connections.outcome.repositoriesNone": "⟪No new repositories that you administer came back from GitHub.⟫"
+  "settings.connections.outcome.repositoriesNone": "⟪No new repositories that you administer came back from GitHub.⟫",
+  "batches.start.empty.title": "⟪No repository is taking issues⟫",
+  "batches.start.empty.description": "⟪A batch works through issues from one repository. Turn issues on for a repository first.⟫",
+  "batches.start.empty.descriptionMember": "⟪Ask an administrator to turn issues on for a repository.⟫",
+  "notifications.missing": "⟪That notification wasn't found. It may have been removed.⟫"
 }

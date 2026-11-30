@@ -27,6 +27,7 @@ export type NotificationsPageProps = {
   readonly onOpenRow?: (row: NotificationResponse) => void;
   /** The row to outline once, from `/notifications?item=`. */
   readonly item?: string | null;
+  readonly missing?: boolean;
 };
 
 const SCROLL_MEMORY_KEY = "bakery.notifications.scroll";
@@ -37,7 +38,8 @@ const PAGE_SIZE = 30;
  * a reload return to the tab the person was reading.
  */
 export function NotificationsPage(
-  { item = null, onOpenRow, onViewChange, view }: NotificationsPageProps,
+  { item = null, missing = false, onOpenRow, onViewChange, view }:
+    NotificationsPageProps,
 ) {
   const { translate } = useI18n();
   const client = useBakeryApi();
@@ -223,6 +225,13 @@ export function NotificationsPage(
           {toast.message}
         </UI.Toast>
       )}
+      {missing
+        ? (
+          <UI.InlineNotice tone="information">
+            {translate("notifications.missing")}
+          </UI.InlineNotice>
+        )
+        : null}
       {offline
         ? (
           <UI.InlineNotice tone="information">

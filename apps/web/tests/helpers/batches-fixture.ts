@@ -191,6 +191,8 @@ export type Options = {
   >;
   /** More repositories taking issues than one page of issue sources holds (100). */
   extraRepositories?: number;
+  noSources?: boolean;
+  role?: "admin" | "developer";
   /**
    * What the startable read answers (`GET /v1/batches/startable`): the issue
    * numbers it lists, the smallest spend ("null" when the repository cannot run
@@ -270,7 +272,7 @@ export async function batchesFixture(page: Page, options: Options = {}) {
     (route) =>
       route.fulfill(json({
         organizationId: MOCK_ORGANIZATION_ID,
-        role: "developer",
+        role: options.role ?? "developer",
         capabilities: [
           ...(options.canRead === false ? [] : ["batch:read"]),
           ...(options.canControl === false ? [] : ["batch:control"]),
@@ -320,7 +322,7 @@ export async function batchesFixture(page: Page, options: Options = {}) {
     updatedAt: STAMP,
     version: 1,
   });
-  const allSources = [
+  const allSources = options.noSources === true ? [] : [
     ...[WEB, STOREFRONT].map((repo, index) =>
       sourceFor(repo.id, `${repo.owner}/${repo.name}`, index)
     ),
