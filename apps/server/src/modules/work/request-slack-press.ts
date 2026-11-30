@@ -328,7 +328,7 @@ export function slackAlreadyDecided(name: string): string {
   return `Nothing changed. ${escapeSlack(name)} already decided this.`;
 }
 
-export function slackLinkAccountUrl(
+function slackLinkAccountUrl(
   publicBaseUrl: string,
   organizationId: string,
 ): string {

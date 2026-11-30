@@ -970,11 +970,7 @@ export function createIntegrationsActionRegistry(
     path: "/v1/integration-connections/:id/identity-links/:linkId",
     input: contractSchemas.Empty,
     output: contractSchemas.NoContent,
-    policy: {
-      ...adminEdit,
-      access: ActionAccess.LinkedPrincipalOrAdmin,
-      authorize: authorizeLinkRemoval,
-    },
+    policy: { ...adminEdit, authorize: authorizeLinkRemoval },
     explicitIdempotency: "key-and-if-match",
     handler: removeLinkedPerson,
   }).register({

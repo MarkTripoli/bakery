@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:d806291fe3e6f3846caac35217b97eb1585ba97453cb0342f6d42c6cb161fa18",
+  "targetCompatibilityDigest": "sha256:c43e515e710412d3e6b08b16f14406752248c83ccd57abb30bdbc392f52ac6bd",
   "reason": "Rebound onto main 92e176a7: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced.",
   "priorApprovals": [
     {

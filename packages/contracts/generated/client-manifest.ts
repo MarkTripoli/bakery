@@ -12125,7 +12125,7 @@ export const clientManifest = {
       "method": "DELETE",
       "path": "/v1/integration-connections/{id}/identity-links/{linkId}",
       "action": "externalIdentityLinks.delete",
-      "access": "Linked principal or Admin",
+      "access": "Admin",
       "permission": "externalIdentityLink:write",
       "input": "Empty",
       "output": "NoContent",
