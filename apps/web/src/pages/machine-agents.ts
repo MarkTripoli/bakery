@@ -223,6 +223,14 @@ export const PROVIDER_OF_AGENT: Readonly<Record<CodingAgent, string>> = {
   pi: "pi",
 };
 
+export const SIGN_IN_WORDS: Readonly<
+  Record<CodingAgent, Readonly<{ provider: string; family: string }>>
+> = {
+  claude: { provider: "Anthropic", family: "Claude" },
+  codex: { provider: "OpenAI", family: "ChatGPT" },
+  pi: { provider: "Pi", family: "Pi" },
+};
+
 /** The first row that needs the person: signed out before not signed in, in the machine's own order. */
 export function agentNeedingSignIn(rows: readonly AgentRow[]): AgentRow | null {
   return rows.find((row) => row.state === "signedOut") ??
