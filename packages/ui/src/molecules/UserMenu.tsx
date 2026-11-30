@@ -14,6 +14,7 @@ export type UserMenuProps = {
   onSelect?: (id: string) => void;
   state?: "default" | "open";
   variant?: "full" | "compact";
+  placement?: "above" | "below";
 };
 
 /**
@@ -26,6 +27,7 @@ export function UserMenu(
     label,
     name,
     onSelect,
+    placement = "above",
     state = "default",
     variant = "full",
   }: UserMenuProps,
@@ -34,11 +36,13 @@ export function UserMenu(
   return (
     <div
       className={`bakery-user-menu bakery-user-menu--${variant}`}
+      data-placement={placement}
       data-state={open ? "open" : "default"}
       data-ui-component="userMenu"
       data-variant={variant}
     >
       <Popover
+        align={placement === "below" ? "end" : "start"}
         label={label}
         triggerNamedByContent
         onOpenChange={setOpen}
