@@ -689,6 +689,43 @@ for (
       await noSecretsInPage(page);
     });
 
+    test("off-site: an unreachable service address is named and the typed keys stay", async ({ page }) => {
+      const { next, sent } = await fixture(page);
+      next.offsiteAnswer = problem(422, "UNPROCESSABLE", {
+        issueCode: "destination_unreachable",
+      });
+      await open(page);
+      await offsite(page).getByLabel("Service address").fill(
+        "https://s3.nowhere.example",
+      );
+      await fillKeys(page);
+      await offsite(page).getByRole("button", { name: "Save off-site copy" })
+        .click();
+      const address = offsite(page).getByLabel("Service address");
+      await expect(address).toBeFocused();
+      await expect.poll(() => said(page, "[data-section='offsite']"))
+        .toContain(
+          "The service could not be reached. Check the service address.",
+        );
+      await expect(
+        offsite(page).locator("[data-result='destinationUnreachable']"),
+      )
+        .toContainText("Nothing was saved.");
+      await expect(offsite(page).getByLabel("Access key ID")).toHaveValue(
+        SECRET_ID,
+      );
+      await expect(offsite(page).getByLabel("Secret access key")).toHaveValue(
+        SECRET_KEY,
+      );
+      await expect(offsite(page).getByText("Enter both keys.")).toHaveCount(0);
+      expect(sent.offsite).toHaveLength(1);
+      await page.mouse.move(5, 5);
+      await still(page, "settings-offsite-unreachable");
+      await address.fill("https://s3.example.org");
+      await expect.poll(() => said(page, "[data-section='offsite']"))
+        .not.toContain("could not be reached");
+    });
+
     test("off-site: someone else saved first, their values are shown", async ({ page }) => {
       const { next } = await fixture(page);
       next.staleOffsite = true;
