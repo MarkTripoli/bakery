@@ -369,13 +369,7 @@ const messagePost = defineAction({
   resourceKind: SLACK_WORKSPACE_KIND,
   requests: [POST_REQUEST],
   reconcileRequests: [HISTORY_REQUEST, REPLIES_REQUEST],
-  providerPermissions: {
-    chat: "write",
-    im: "read",
-    channels: "read",
-    groups: "read",
-    mpim: "read",
-  },
+  providerPermissions: { chat: "write", im: "read", channels: "read" },
   async execute(ctx, input) {
     if (!input.text.includes(input.marker)) {
       throw new SlackApiError("chat.postMessage", "marker_missing");
@@ -572,12 +566,7 @@ export const slackGateSource = {
       input: repliesInput,
       query: ["channel", "ts", "limit"],
       response: repliesResponse,
-      providerPermissions: {
-        channels: "read",
-        groups: "read",
-        im: "read",
-        mpim: "read",
-      },
+      providerPermissions: { channels: "read" },
     },
     {
       ...LIST_IMS_REQUEST,

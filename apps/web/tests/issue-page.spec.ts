@@ -7,6 +7,7 @@ import {
   type Seed,
   uuid,
 } from "./helpers/issues-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
@@ -760,6 +761,7 @@ for (
       )).toBeVisible();
       await page.getByRole("button", { name: "Back to issues" }).click();
       await expect(page).toHaveURL(/\/issues$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("from the list, closing the confirmation returns focus to that row's Start work", async ({ page }) => {

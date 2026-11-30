@@ -18,6 +18,7 @@ import {
 import type { ProviderRequestPort } from "../../apps/server/src/modules/catalog/integration-gate.ts";
 import type { AuthVariables } from "../../apps/server/src/modules/auth/middleware.ts";
 import { seedRun } from "../helpers/run-requests.ts";
+import { SLACK_BOT_SCOPES } from "../../packages/integration-slack/src/server/provider.ts";
 import {
   openSlackThreadWorld,
   SLACK_DIRECT_MESSAGE,
@@ -595,8 +596,11 @@ Deno.test("two first mentions in one thread at the same moment make one binding,
   }
 });
 
-async function postLostThenCheck(place: SlackThreadPlace) {
-  const w = await openSlackThreadWorld(place);
+async function postLostThenCheck(
+  place: SlackThreadPlace,
+  scopes: readonly string[] = SLACK_BOT_SCOPES,
+) {
+  const w = await openSlackThreadWorld(place, scopes);
   const answered = await w.mention({
     eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
     ts: "1800000500.000500",
@@ -663,6 +667,63 @@ Deno.test("a lost thread post whose replies check Slack refuses ends failed as u
         event.aggregate_id === progress.id
       ),
     );
+  } finally {
+    await w.finish();
+  }
+});
+
+const SCOPES_BEFORE_PRIVATE_THREADS = SLACK_BOT_SCOPES.filter((scope) =>
+  scope !== "groups:history" && scope !== "mpim:history"
+);
+
+Deno.test("an install from before private-thread scopes still posts in a public thread", async () => {
+  const w = await openSlackThreadWorld(
+    SLACK_PUBLIC_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const answered = await w.mention({
+      eventId: `Ev${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`,
+      ts: "1800000600.000600",
+      text: "<@U0TESTBOT> anything blocked?",
+    });
+    assertEquals(answered.status, 200);
+    const [binding] = await w.binding();
+    assert(binding !== undefined);
+    await w.runTurn(binding.conversation_id, []);
+    const sent = await w.sendDue();
+    assertEquals(sent.map((result) => result.kind)[0], "delivered");
+    assertEquals(w.posts().length, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("an install from before private-thread scopes whose public post was lost finds it in the thread and never posts twice", async () => {
+  const w = await postLostThenCheck(
+    SLACK_PUBLIC_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "delivered");
+    assert(progress.slack_ts !== null);
+    assertEquals(w.posts().length, 1);
+  } finally {
+    await w.finish();
+  }
+});
+
+Deno.test("an install from before private-thread scopes whose private post was lost ends failed as uncertain and never posts twice", async () => {
+  const w = await postLostThenCheck(
+    SLACK_PRIVATE_CHANNEL,
+    SCOPES_BEFORE_PRIVATE_THREADS,
+  );
+  try {
+    const progress = await checkUntilSettled(w);
+    assertEquals(progress.state, "failed");
+    assertEquals(progress.failure_code, "uncertain");
+    assertEquals(w.posts().length, 1);
   } finally {
     await w.finish();
   }

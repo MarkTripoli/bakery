@@ -93,6 +93,22 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowDefinitionProposalDecision>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowDefinitionProposal>>;
+  createEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowEditProposalCreate>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
+  listEditProposals: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<WorkflowEditProposal>"]>>;
+  getEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
+  decideEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowEditProposalDecision>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
   createPublishGrant: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.DefinitionPublishGrantCreate>,
@@ -312,6 +328,45 @@ export function createWorkflowsActionRegistry(
     explicitIdempotency: "key-and-if-match",
     successStatus: 200,
     handler: handlers.decideProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflows/:id/edit-proposals",
+    input: contractSchemas.WorkflowEditProposalCreate,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: commandPolicy,
+    successStatus: 201,
+    handler: handlers.createEditProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsList,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/edit-proposals",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<WorkflowEditProposal>"],
+    policy: queryPolicy,
+    handler: handlers.listEditProposals,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsGet,
+    method: HttpMethod.Get,
+    path: "/v1/workflow-edit-proposals/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: queryPolicy,
+    handler: handlers.getEditProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalDecisionsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflow-edit-proposals/:id/decisions",
+    input: contractSchemas.WorkflowEditProposalDecision,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: commandPolicy,
+    explicitIdempotency: "key-and-if-match",
+    successStatus: 200,
+    handler: handlers.decideEditProposal,
   });
   // Granting an agent the publish power is a person's act (O51), so these
   // need a browser session; a token never reaches them.

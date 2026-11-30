@@ -90,6 +90,7 @@ function slackAnswer(
   mode: { current: SlackThreadMode },
   thread: { ts: string; text: string }[],
   place: SlackThreadPlace,
+  scopes: readonly string[],
 ): unknown {
   if (request.path === "/api/chat.postMessage") {
     posted += 1;
@@ -104,9 +105,7 @@ function slackAnswer(
     };
   }
   if (request.path === "/api/conversations.replies") {
-    const granted = (SLACK_BOT_SCOPES as readonly string[]).includes(
-      place.historyScope,
-    );
+    const granted = scopes.includes(place.historyScope);
     return mode.current === "refused" || !granted
       ? { ok: false, error: "missing_scope", needed: place.historyScope }
       : { ok: true, messages: thread };
@@ -123,10 +122,14 @@ function slackAnswer(
 
 export async function openSlackThreadWorld(
   place: SlackThreadPlace = SLACK_PUBLIC_CHANNEL,
+  scopes: readonly string[] = SLACK_BOT_SCOPES,
 ) {
-  const o = await open(fakeSlack(), {
-    signingSecret: SLACK_THREAD_SIGNING_SECRET,
-  });
+  const o = await open(
+    fakeSlack({ tokenResponse: { scope: scopes.join(",") } }),
+    {
+      signingSecret: SLACK_THREAD_SIGNING_SECRET,
+    },
+  );
   try {
     await connectOnce(o);
   } catch (error) {
@@ -180,7 +183,7 @@ export async function openSlackThreadWorld(
   const thread: { ts: string; text: string }[] = [];
   const gate = slackGateDeps(
     f.runtimePgDatabase,
-    (request) => slackAnswer(request, mode, thread, place),
+    (request) => slackAnswer(request, mode, thread, place, scopes),
   );
   const base = gate.deps.providerRequests!;
   const providerRequests: ProviderRequestPort = {

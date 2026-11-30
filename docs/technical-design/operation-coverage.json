@@ -1165,6 +1165,10 @@
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0126_workflow_drafts.sql"
       },
+      "workflow_edit_proposals": {
+        "module": "work",
+        "migration": "apps/server/src/modules/work/migrations/bakery/0396_workflow_edit_proposals.sql"
+      },
       "workflow_skill_slots": {
         "module": "work",
         "migration": "apps/server/src/modules/work/migrations/bakery/0256_workflow_skill_slots.sql"

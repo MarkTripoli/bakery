@@ -860,6 +860,25 @@ for (
       expect(posted.body).not.toHaveProperty("principalId");
     });
 
+    test("a new token form takes focus, and Cancel closes it and returns focus to its button", async ({ page }) => {
+      await accessFixture(page, fullWorld());
+      await page.goto("/settings/organization/service-accounts");
+      const form = page.getByTestId("org-access-token-form");
+      const personal = page.getByTestId("org-access-new-personal-token");
+      await personal.click();
+      await expect(form.getByLabel("Token name")).toBeFocused();
+      await still(page, "personal-token-form");
+      await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(personal).toBeFocused();
+      const service = page.getByTestId("org-access-new-token-action");
+      await service.click();
+      await expect(form.getByLabel("Service account")).toBeFocused();
+      await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(service).toBeFocused();
+    });
+
     test("New token after a personal token starts reset", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);

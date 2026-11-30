@@ -7,6 +7,7 @@ import type {
   TelemetryDestinationTestResult,
 } from "../api/client.ts";
 import { asyncKindForError, failureStatus } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import type { SaveNotice } from "../screens/InstallationMonitoringScreen.tsx";
 import {
   MonitoringDestinationScreen,
@@ -225,7 +226,7 @@ function DestinationEditor(
         }}
         onRemove={() => void remove()}
         onRemoveAsk={setRemoving}
-        onBack={() => void navigate({ to: LIST, replace: true })}
+        onBack={() => void navigate(leaveDeadEnd({ to: LIST }))}
         onRetry={onRetry}
         onSave={() => void save()}
         onTest={() => void sendTest()}
