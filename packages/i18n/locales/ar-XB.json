@@ -8177,6 +8177,6 @@
   "machines.accounts.empty.body": "⟪Bakery hasn't found a coding agent on {machine}.⟫",
   "machines.accounts.empty.action": "⟪Go to Overview⟫",
   "shell.navigation.home": "⟪{product} home⟫",
-  "tasks.run.given.forStep": "⟪: {step}⟫",
-  "tasks.run.given.forStepPass": "⟪: {step}, {time}⟫"
+  "tasks.run.given.forStep": "⟪{label}: {step}⟫",
+  "tasks.run.given.forStepPass": "⟪{label}: {step}, {time}⟫"
 }

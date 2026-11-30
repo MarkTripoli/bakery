@@ -575,13 +575,16 @@ export function TaskRunSection(
           <UI.Inline>
             <UI.Button
               aria-haspopup="dialog"
-              aria-label={t("tasks.run.given.open") +
-                (repeated.has(offer.step.stepKey)
-                  ? t("tasks.run.given.forStepPass", {
-                    step: row.title,
-                    time: row.timeLabel ?? "",
-                  })
-                  : t("tasks.run.given.forStep", { step: row.title }))}
+              aria-label={repeated.has(offer.step.stepKey)
+                ? t("tasks.run.given.forStepPass", {
+                  label: t("tasks.run.given.open"),
+                  step: row.title,
+                  time: row.timeLabel ?? "",
+                })
+                : t("tasks.run.given.forStep", {
+                  label: t("tasks.run.given.open"),
+                  step: row.title,
+                })}
               data-given-step={row.id}
               onClick={() => {
                 setGivenStepId(row.id);

@@ -8177,6 +8177,6 @@
   "machines.accounts.empty.body": "⟦Ɓàķëŕÿ ĥàšñ'ŧ ƒôûñð à çôðïñĝ àĝëñŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "machines.accounts.empty.action": "⟦Ĝô ŧô Ôṽëŕṽïëŵ ŧë⟧",
   "shell.navigation.home": "⟦{product} ĥôɱë ŧë⟧",
-  "tasks.run.given.forStep": "⟦: {step}…⟧",
-  "tasks.run.given.forStepPass": "⟦: {step}, {time} ŧëš⟧"
+  "tasks.run.given.forStep": "⟦{label}: {step} ŧëš⟧",
+  "tasks.run.given.forStepPass": "⟦{label}: {step}, {time} ŧëšŧ ç⟧"
 }
