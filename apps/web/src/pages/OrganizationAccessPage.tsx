@@ -245,6 +245,25 @@ export function OrganizationAccessPage({
     { open: boolean; name: string; role: Role | "none" }
   >({ open: false, name: "", role: "developer" });
   const [tokenDraft, setTokenDraft] = useState<TokenDraft>(CLOSED_TOKEN_DRAFT);
+  const tokenFormOpen = tokenDraft.open;
+  useEffect(() => {
+    if (!tokenFormOpen) return;
+    document
+      .querySelector<HTMLElement>(
+        '[data-testid="org-access-token-form"] input, [data-testid="org-access-token-form"] select',
+      )
+      ?.focus();
+  }, [tokenFormOpen]);
+  const cancelTokenForm = () => {
+    const opener = tokenDraft.principalId === SELF_TOKEN_OWNER
+      ? "org-access-new-personal-token"
+      : "org-access-new-token-action";
+    setTokenDraft(CLOSED_TOKEN_DRAFT);
+    queueMicrotask(() =>
+      document.querySelector<HTMLElement>(`[data-testid="${opener}"]`)
+        ?.focus()
+    );
+  };
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -1196,13 +1215,23 @@ export function OrganizationAccessPage({
           }))}
           value={String(tokenDraft.days)}
         />
-        <UI.Button
-          data-testid="org-access-token-create"
-          loading={busy}
-          type="submit"
-        >
-          {translate("settings.orgAccess.token.create")}
-        </UI.Button>
+        <UI.Inline gap="compact">
+          <UI.Button
+            data-testid="org-access-token-create"
+            loading={busy}
+            type="submit"
+          >
+            {translate("settings.orgAccess.token.create")}
+          </UI.Button>
+          <UI.Button
+            data-testid="org-access-token-cancel"
+            onClick={cancelTokenForm}
+            type="button"
+            variant="secondary"
+          >
+            {translate("settings.orgAccess.cancel")}
+          </UI.Button>
+        </UI.Inline>
       </form>
     )
     : null;

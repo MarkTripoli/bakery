@@ -146,6 +146,12 @@ export function NewTaskComposer(
       focusAfterPaint(() => branchNotice.current);
     }
   }, [branchChangedFor]);
+  useEffect(() => {
+    if (layout !== "rail") return;
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>('input[name="title"]')
+    );
+  }, [layout]);
   const [titleCount, setTitleCount] = useState<number | null>(null);
   const [titleRefusals, setTitleRefusals] = useState(0);
   const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
