@@ -390,10 +390,11 @@ test.describe("single sign-on settings", () => {
     await page.getByLabel("Email domain").fill("acme.example");
     await page.getByRole("button", { name: "Save provider" }).click();
     await expect(page.getByText(
-      "Enter the address your identity provider gives you, starting with https://.",
+      "Enter the address your identity provider gives you, starting with http:// or https://.",
     )).toBeVisible();
     await expect(page.getByLabel("Issuer URL")).toBeFocused();
     expect(state.registered).toEqual([]);
+    await still(page, "sso-issuer-not-address");
   });
 
   test("a link in the SAML metadata field is a field error and nothing is sent", async ({ page }) => {

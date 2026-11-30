@@ -3548,7 +3548,7 @@
   "settings.sso.field.metadata": "Identity provider metadata",
   "settings.sso.field.metadata.hint": "Paste the metadata XML from your identity provider.",
   "settings.sso.field.metadata.isLink": "This is a link. Open it, copy the XML it shows and paste that here.",
-  "settings.sso.field.issuer.notAddress": "Enter the address your identity provider gives you, starting with https://.",
+  "settings.sso.field.issuer.notAddress": "Enter the address your identity provider gives you, starting with http:// or https://.",
   "settings.sso.field.issuer.unresolved": "Bakery couldn't find sign-in settings at this address. Check the issuer URL your identity provider shows.",
   "settings.sso.dialog.cancel": "Cancel",
   "settings.sso.dialog.save": "Save provider",

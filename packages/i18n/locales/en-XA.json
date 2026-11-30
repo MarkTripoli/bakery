@@ -8130,8 +8130,8 @@
   "settings.security.setUpTwoFactorAria": "⟦Ŧûŕñ ôñ ŧŵô-ƒàçŧôŕ àûŧĥëñŧïçàŧïôñ ŧëšŧ çôþÿ⟧",
   "notifications.bell.unreadCapped": "⟦Ñôŧïƒïçàŧïôñš, {count} ûñŕëàð, {cap}+ ŧëšŧ çôþÿŧ⟧",
   "settings.sso.field.metadata.isLink": "⟦Ŧĥïš ïš à ļïñķ. Ôþëñ ïŧ, çôþÿ ŧĥë ẊṀĻ ïŧ šĥôŵš àñð þàšŧë ŧĥàŧ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "settings.sso.field.issuer.notAddress": "⟦Ëñŧëŕ ŧĥë àððŕëšš ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ ĝïṽëš ÿôû, šŧàŕŧïñĝ ŵïŧĥ ĥŧŧþš://. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "settings.sso.field.issuer.unresolved": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ƒïñð šïĝñ-ïñ šëŧŧïñĝš àŧ ŧĥïš àððŕëšš. Çĥëçķ ŧĥë ïššûëŕ ÛŔĻ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ šĥôŵš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "settings.sso.field.metadata.hint": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ƒŕôɱ ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧"
+  "settings.sso.field.metadata.placeholder": "⟦Þàšŧë ŧĥë ɱëŧàðàŧà ẊṀĻ ŧëšŧŧ⟧",
+  "settings.sso.field.issuer.notAddress": "⟦Ëñŧëŕ ŧĥë àððŕëšš ÿôûŕ ïðëñŧïŧÿ þŕôṽïðëŕ ĝïṽëš ÿôû, šŧàŕŧïñĝ ŵïŧĥ ĥŧŧþ:// ôŕ ĥŧŧþš://. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }
