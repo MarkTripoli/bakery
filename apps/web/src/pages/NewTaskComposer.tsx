@@ -38,6 +38,8 @@ import {
 
 type Values = UI.TaskComposerValues;
 
+const TASK_TITLE_LIMIT = 500;
+
 const EMPTY: Values = {
   repositoryId: "",
   presetId: "",
@@ -129,6 +131,8 @@ export function NewTaskComposer(
   const [planFirst, setPlanFirst] = useState(
     () => initial?.submission?.run === null,
   );
+  const [titleCount, setTitleCount] = useState<number | null>(null);
+  const [titleRefusals, setTitleRefusals] = useState(0);
   const [approval, setApproval] = useState(
     () => initial?.submission?.run?.gates !== "none",
   );
@@ -163,6 +167,7 @@ export function NewTaskComposer(
   const [budgetTyped, setBudgetTyped] = useState(false);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
+    if (field === "title") setTitleCount(null);
     setValues((current) => {
       if (field !== "presetId") return { ...current, [field]: value };
       const picked = presets.data?.items.find((item) => item.id === value);
@@ -272,6 +277,11 @@ export function NewTaskComposer(
     ) {
       return setPhase("error");
     }
+    const titleLength = values.title.trim().length;
+    if (titleLength > TASK_TITLE_LIMIT) {
+      setTitleRefusals((count) => count + 1);
+      return setTitleCount(titleLength);
+    }
     const profileId = repository.activeProfileId;
     if (
       (!planFirst && preset !== undefined &&
@@ -379,6 +389,10 @@ export function NewTaskComposer(
       }))}
       setupReasons={setupReasons}
       submitState={phase}
+      titleError={titleCount === null
+        ? undefined
+        : t("tasks.composer.titleTooLong", { count: titleCount })}
+      titleRefusals={titleRefusals}
       values={values}
       view={view}
     />
