@@ -30602,6 +30602,55 @@ const transportSchemas = {
     "Page<ExternalIdentityLink>": {
       "pageOf": "ExternalIdentityLink"
     },
+    "IdentityLinkedPerson": {
+      "fields": [
+        "linkId",
+        "principalId",
+        "displayName",
+        "linkedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "linkId": "uuid",
+        "principalId": "uuid",
+        "displayName": "string",
+        "linkedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [],
+      "description": "One current organization member whose own Slack account is linked to them through this connection's workspace, as an organization administrator sees it.",
+      "fieldDescriptions": {
+        "linkId": "UUID of the link; the path parameter an administrator removes it by.",
+        "principalId": "UUID of the member who linked their Slack account.",
+        "displayName": "The member's name as Bakery shows it.",
+        "linkedAt": "UTC time the member proved the Slack account and the link began.",
+        "version": "Optimistic-concurrency version of the link, sent as If-Match to remove it."
+      }
+    },
+    "IdentityLinkedPeople": {
+      "fields": [
+        "linkedCount",
+        "memberCount",
+        "items",
+        "nextCursor"
+      ],
+      "fieldTypes": {
+        "linkedCount": "integer",
+        "memberCount": "integer",
+        "items": "IdentityLinkedPerson[]",
+        "nextCursor": "string|null"
+      },
+      "nullableFields": [
+        "nextCursor"
+      ],
+      "description": "The organization's current members who linked their Slack account through one connection's workspace, oldest link first, with the count line an administrator reads above them.",
+      "fieldDescriptions": {
+        "linkedCount": "Current members with a current link through this connection's workspace, across every page.",
+        "memberCount": "Current human members of the organization, linked or not.",
+        "items": "One page of linked members, oldest link first; a member whose membership ended is not listed.",
+        "nextCursor": "Opaque continuation token for the next page, or null when this page is the end."
+      }
+    },
     "TicketSource": {
       "projection": "ticket_sources",
       "fields": [

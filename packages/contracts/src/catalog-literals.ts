@@ -1537,6 +1537,8 @@ export type ContractOutputName =
   | "Groups"
   | "HandoffContinuation"
   | "HandoffManifestRecord"
+  | "IdentityLinkedPeople"
+  | "IdentityLinkedPerson"
   | "InstallationAdministrator"
   | "InstallationCapabilities"
   | "InstallationRestore"

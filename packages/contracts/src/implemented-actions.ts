@@ -400,6 +400,8 @@ export const IntegrationsImplementedAction = Object.freeze(
     MySlackLinkGet: "mySlackLink.get",
     MySlackLinkDelete: "mySlackLink.delete",
     MySlackLinkAttemptsCreate: "mySlackLinkAttempts.create",
+    ExternalIdentityLinksList: "externalIdentityLinks.list",
+    ExternalIdentityLinksDelete: "externalIdentityLinks.delete",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const integrationsImplementedActions = Object.freeze(

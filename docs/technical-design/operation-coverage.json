@@ -68,25 +68,21 @@
       "owner": "#12",
       "reason": "Verified identity links arrive with Slack installation."
     },
-    "externalIdentityLinks.delete": {
-      "state": "unbuilt",
-      "owner": "#12",
-      "reason": "Verified identity links arrive with Slack installation."
-    },
-    "externalIdentityLinks.list": {
-      "state": "unbuilt",
-      "owner": "#12",
-      "reason": "Verified identity links arrive with Slack installation."
-    },
     "intake.external": {
       "state": "unbuilt",
       "owner": "#21",
       "reason": "Signed inbound webhooks are not mounted yet."
     },
     "intake.slack.commands": {
-      "state": "unbuilt",
-      "owner": "#27",
-      "reason": "Slack command intake arrives with the shared coordinator."
+      "state": "served-outside-registry",
+      "route": {
+        "file": "apps/server/src/modules/integrations/slack-intake-routes.ts",
+        "literal": "/v1/webhooks/slack/commands"
+      },
+      "test": {
+        "file": "tests/integration/slack-people-links-admin-list-remove-and-command-refusals_test.ts",
+        "contains": "SLACK_COMMANDS_PATH"
+      }
     },
     "intake.slack.events": {
       "state": "served-outside-registry",
