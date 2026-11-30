@@ -205,7 +205,7 @@ export function ProfileScreen(
                 aria-busy={pending || undefined}
                 aria-disabled={!dirty || undefined}
                 disabled={isDisconnected(async)}
-                state={dirty ? undefined : "disabled"}
+                state={pending ? "loading" : dirty ? undefined : "disabled"}
                 type="submit"
               >
                 {translate(

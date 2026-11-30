@@ -988,6 +988,31 @@ test.describe("security suite coarse pointer targets", () => {
     },
   );
 
+  test("Save preferences shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/user-preferences", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+  });
+
   test("Enter on Save preferences saves and keeps focus on the button", async ({ page }) => {
     await mockAuthenticatedSession(page);
     await mockUserPreferences(page);
