@@ -8147,5 +8147,6 @@
   "auth.signIn.passwordRequired": "⟦Ëñŧëŕ ÿôûŕ þàššŵôŕð. ŧëšŧ⟧",
   "tasks.composer.descriptionCount": "⟦{count} ôƒ {limit} çĥàŕàçŧëŕš ŧëšŧ çôþ⟧",
   "auth.signIn.passwordTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. ŧëšŧ çôþÿ⟧",
-  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "tasks.composer.descriptionTooLong": "⟦Ûšë {limit} çĥàŕàçŧëŕš ôŕ ƒëŵëŕ. Ŧĥïš ĥàš {count}. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧"
 }

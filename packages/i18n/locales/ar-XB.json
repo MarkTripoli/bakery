@@ -8147,5 +8147,6 @@
   "auth.signIn.passwordRequired": "⟪Enter your password.⟫",
   "tasks.composer.descriptionCount": "⟪{count} of {limit} characters⟫",
   "auth.signIn.passwordTooLong": "⟪Use {limit} characters or fewer.⟫",
-  "tasks.composer.descriptionTooLong": "⟪Use {limit} characters or fewer. This has {count}.⟫"
+  "tasks.composer.descriptionTooLong": "⟪Use {limit} characters or fewer. This has {count}.⟫",
+  "shell.states.loadingApp": "⟪Loading Bakery…⟫"
 }

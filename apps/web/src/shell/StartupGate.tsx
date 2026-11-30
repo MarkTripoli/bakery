@@ -17,6 +17,7 @@ import {
   useQueryScopeController,
 } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { pageSkeletonVariantFor } from "./page-skeleton-variant.ts";
 
 /** A fast start shows no skeleton: it appears only when the wait passes this. */
 export const STARTUP_SKELETON_DELAY_MS = 200;
@@ -251,23 +252,21 @@ export function StartupGate(
 
   return (
     <div aria-busy="true" data-testid="startup-pending">
-      {phase === "quiet"
-        ? null
-        : (
-          <UI.Stack data-testid="startup-skeleton" gap="standard">
-            <UI.Skeleton shape="text" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
-            {phase === "slow"
-              ? (
-                <UI.Text role="status" variant="muted">
-                  {translate("shell.startup.slow")}
-                </UI.Text>
-              )
-              : null}
-          </UI.Stack>
-        )}
+      {phase === "quiet" ? null : (
+        <div data-testid="startup-skeleton">
+          <UI.PageSkeleton
+            label={translate("shell.states.loadingTitle")}
+            variant={pageSkeletonVariantFor(location.pathname)}
+          />
+          {phase === "slow"
+            ? (
+              <UI.Text role="status" variant="muted">
+                {translate("shell.startup.slow")}
+              </UI.Text>
+            )
+            : null}
+        </div>
+      )}
     </div>
   );
 }

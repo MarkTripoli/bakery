@@ -1,0 +1,28 @@
+.ui-loading-screen {
+  align-items: center;
+  background: var(--color-surface);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  justify-content: center;
+  min-block-size: 100dvh;
+  padding: var(--space-6);
+}
+.ui-loading-screen__scene {
+  block-size: auto;
+  inline-size: min(60vw, calc(var(--layout-inspector) + var(--space-10)));
+  max-inline-size: 100%;
+}
+.ui-loading-screen__message {
+  animation: ui-skeleton-pulse var(--duration-disclosure) var(--ease-standard)
+    infinite alternate;
+  color: var(--color-fg-muted);
+  font: var(--type-body);
+  margin: var(--space-0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-loading-screen__message {
+    animation: none;
+  }
+}

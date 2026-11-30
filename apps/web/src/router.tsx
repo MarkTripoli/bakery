@@ -24,10 +24,12 @@ import { installationStatus } from "./app/installation-status-cache.ts";
 import type { SessionController } from "./app/session.ts";
 import {
   AppLayout,
+  AppLoadingScreen,
   RouteError,
   RouteNotFound,
   RoutePending,
 } from "./shell/AppLayout.tsx";
+import { ROUTE_PENDING_MS } from "./shell/page-skeleton-variant.ts";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { IssuePage } from "./pages/IssuePage.tsx";
 import { ProjectsPage } from "./pages/ProjectsPage.tsx";
@@ -1427,7 +1429,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppLayout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
-  pendingComponent: RoutePending,
+  pendingComponent: AppLoadingScreen,
+  pendingMs: ROUTE_PENDING_MS,
 });
 
 const projectsRoute = createRoute({
@@ -3241,7 +3244,8 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 
 export const router = createRouter({
   routeTree,
-  defaultPendingMs: 0,
+  defaultPendingComponent: RoutePending,
+  defaultPendingMs: ROUTE_PENDING_MS,
   // Populated per render by `<RouterProvider context={{ api, session }} />`
   // in `main.tsx`, once those singletons exist; `createRouter` only needs a
   // value satisfying the type.

@@ -17,6 +17,7 @@ import {
 } from "../api/query.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { OrganizationSwitchGuard } from "./OrganizationSwitchGuard.tsx";
+import { pageSkeletonVariantFor } from "./page-skeleton-variant.ts";
 import { StartupGate } from "./StartupGate.tsx";
 import {
   SETTINGS_HOME,
@@ -955,18 +956,20 @@ function ShellFrame() {
 
 export function RoutePending() {
   const { translate } = useI18n();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   return (
-    <UI.Stack
-      aria-label={translate("shell.states.loadingTitle")}
-      gap="spacious"
-    >
-      <UI.Heading level="page" tabIndex={-1}>
-        {translate("shell.states.loadingTitle")}
-      </UI.Heading>
-      <UI.Skeleton shape="text" />
-      <UI.Skeleton shape="surface" />
-    </UI.Stack>
+    <UI.PageSkeleton
+      label={translate("shell.states.loadingTitle")}
+      variant={pageSkeletonVariantFor(pathname)}
+    />
   );
+}
+
+export function AppLoadingScreen() {
+  const { translate } = useI18n();
+  return <UI.LoadingScreen message={translate("shell.states.loadingApp")} />;
 }
 
 export function RouteError(_props: ErrorComponentProps) {
