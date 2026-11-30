@@ -132,6 +132,7 @@ export function NewTaskComposer(
     () => initial?.submission?.run === null,
   );
   const [titleCount, setTitleCount] = useState<number | null>(null);
+  const [titleRefusals, setTitleRefusals] = useState(0);
   const [approval, setApproval] = useState(
     () => initial?.submission?.run?.gates !== "none",
   );
@@ -277,7 +278,10 @@ export function NewTaskComposer(
       return setPhase("error");
     }
     const titleLength = values.title.trim().length;
-    if (titleLength > TASK_TITLE_LIMIT) return setTitleCount(titleLength);
+    if (titleLength > TASK_TITLE_LIMIT) {
+      setTitleRefusals((count) => count + 1);
+      return setTitleCount(titleLength);
+    }
     const profileId = repository.activeProfileId;
     if (
       (!planFirst && preset !== undefined &&
@@ -388,6 +392,7 @@ export function NewTaskComposer(
       titleError={titleCount === null
         ? undefined
         : t("tasks.composer.titleTooLong", { count: titleCount })}
+      titleRefusals={titleRefusals}
       values={values}
       view={view}
     />

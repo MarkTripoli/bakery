@@ -136,6 +136,7 @@ export type TaskComposerFormProps = {
   setupReasons?: readonly TaskComposerSetupReason[];
   values: TaskComposerValues;
   titleError?: ReactNode;
+  titleRefusals?: number;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -173,6 +174,7 @@ export function TaskComposerForm(
     setupReasons = [],
     submitState = "idle",
     titleError,
+    titleRefusals = 0,
     values,
     view = "ready",
   }: TaskComposerFormProps,
@@ -185,7 +187,7 @@ export function TaskComposerForm(
   const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
   useEffect(() => {
     if (titleError) document.getElementById(`${id}-title`)?.focus();
-  }, [id, titleError]);
+  }, [id, titleError, titleRefusals]);
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;

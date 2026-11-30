@@ -589,6 +589,11 @@ test("a title over 500 characters shows a field error with the count and sends n
   ).toHaveCount(0);
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
+  await field.description(page).click();
+  await expect(field.title(page)).not.toBeFocused();
+  await field.start(page).click();
+  await expect(field.title(page)).toBeFocused();
+  expect(seen.tasks).toHaveLength(0);
   await field.title(page).fill(task.title);
   await expect(form(page).getByText(/Use 500 characters or fewer/))
     .toHaveCount(0);
