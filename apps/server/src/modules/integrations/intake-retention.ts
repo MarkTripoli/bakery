@@ -3,6 +3,7 @@ import type { PgDatabase } from "../../platform/database.ts";
 import { RouteStatus } from "./intake-receipts.ts";
 import type { ReconcileDependencies } from "./reconcile.ts";
 import { sweepExpiredSlackReceipts } from "./slack-receipts.ts";
+import { sweepExpiredSlackInteractionReceipts } from "./slack-interactions.ts";
 
 /**
  * Receipt retention.
@@ -134,7 +135,11 @@ export function createIntegrationIntakeRetention(
             limit: RECEIPT_SWEEP_BATCH,
             maxBatches: RECEIPT_SWEEP_MAX_BATCHES,
           });
-          return { inbound, slack };
+          const slackInteractions = await sweepExpiredSlackInteractionReceipts(
+            options.database,
+            { now: new Date(), limit: RECEIPT_SWEEP_BATCH },
+          );
+          return { inbound, slack, slackInteractions };
         },
       ),
   );
