@@ -1,6 +1,7 @@
 import { assert, assertEquals } from "@std/assert";
 import { seedOrganization } from "../helpers/coordinator-turns.ts";
 import {
+  agentToken,
   countRows,
   currentDraft,
   factsFor,
@@ -457,6 +458,50 @@ Deno.test("reject records the decision and leaves the draft untouched", () =>
     assertEquals(rejected.status, "rejected");
     assertEquals(rejected.decidedBy, seed.principalId);
     assertEquals(rejected.appliedDraftVersion, null);
+    const stored = await draftRow(fixture, workflowId);
+    assertEquals(stored.version, draft.version);
+    assertEquals(stored.definition, PUBLISHABLE);
+    await nothingRan(fixture, seed.organizationId, workflowId);
+  }));
+
+Deno.test("an agent may propose an edit but can neither approve nor reject it", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-agent", {
+      role: "admin",
+    });
+    const person = { seed };
+    const agent = { seed, agent: await agentToken(fixture, seed) };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "edit-agent-flow",
+    );
+    const proposal = await json<EditProposal>(
+      await propose(fixture, agent, workflowId, {
+        baseDraftVersion: draft.version,
+        definition: PROPOSED,
+      }),
+      201,
+    );
+    assertEquals(proposal.proposedBy, agent.agent.principalId);
+    for (const decision of ["approve", "reject"] as const) {
+      assertEquals(
+        await refusal(await decide(fixture, agent, proposal, decision)),
+        { status: 403, code: "AUTH_FORBIDDEN" },
+      );
+    }
+    const unchanged = (await fixture.pgDatabase.query<
+      { status: string; version: number; decided_by: string | null }
+    >(
+      `select status, version, decided_by from bakery.workflow_edit_proposals
+        where id = $1`,
+      [proposal.id],
+    )).rows[0];
+    assertEquals(unchanged, {
+      status: "proposed",
+      version: proposal.version,
+      decided_by: null,
+    });
     const stored = await draftRow(fixture, workflowId);
     assertEquals(stored.version, draft.version);
     assertEquals(stored.definition, PUBLISHABLE);
