@@ -31,6 +31,8 @@ import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
 import { FAULTS } from "./faults.ts";
 import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "./skill-storage-reasons.ts";
+export { SKILL_FILE_STORAGE_UNCONFIGURED };
 
 export { FAULTS };
 const ISSUE_PATH_MAX = 200;
@@ -180,6 +182,18 @@ function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
     };
   });
 }
+const CORRELATION_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$/i;
+
+export function suppliedCorrelationId(
+  value: string | null | undefined,
+): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && CORRELATION_ID.test(trimmed)
+    ? trimmed
+    : undefined;
+}
+
 export function getTraceId(request: Request): string {
   const value = request.headers.get("traceparent") ?? "";
   return /^[\da-f]{2}-([\da-f]{32})-[\da-f]{16}-[\da-f]{2}$/i.exec(value)
@@ -225,6 +239,7 @@ const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
   "plugin_authoring_unavailable",
+  SKILL_FILE_STORAGE_UNCONFIGURED,
   ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {
@@ -612,7 +627,8 @@ export function problemResponse(
     locale?: SupportedLocale;
   },
 ): Response {
-  const requestId = options.requestId ?? context.req.header("x-request-id") ??
+  const requestId = options.requestId ??
+    suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
   const locale = options.locale ??
     resolveLocale(parseAcceptLanguage(context.req.header("accept-language")));
@@ -942,8 +958,9 @@ export function createApiRouter(
     const handler = async (context: Context) => {
       const controller = new AbortController();
       const request = context.req.raw;
-      const requestId = context.req.header("x-request-id") ??
-        crypto.randomUUID();
+      const requestId =
+        suppliedCorrelationId(context.req.header("x-request-id")) ??
+          crypto.randomUUID();
       const traceId = getTraceId(request);
       const abort = () => controller.abort(request.signal.reason);
       if (request.signal.aborted) abort();

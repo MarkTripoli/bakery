@@ -25,6 +25,7 @@ import {
   parseStrongIfMatch,
   problemResponse,
   StandardError,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import {
   ArtifactImplementedAction,
@@ -317,8 +318,10 @@ function actionContext(
   return {
     request: context.req.raw,
     params: context.req.param(),
-    requestId: context.req.header("x-request-id") ?? crypto.randomUUID(),
-    traceId: context.req.header("x-trace-id") ?? crypto.randomUUID(),
+    requestId: suppliedCorrelationId(context.req.header("x-request-id")) ??
+      crypto.randomUUID(),
+    traceId: suppliedCorrelationId(context.req.header("x-trace-id")) ??
+      crypto.randomUUID(),
     signal: context.req.raw.signal,
     ...createActionContext(context),
   };

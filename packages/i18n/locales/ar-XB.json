@@ -7971,6 +7971,7 @@
   "library.skills.editor.publish.pinned": "⟪Workflows that use this skill keep the version they have. To give a workflow version {number}, update its step; you will be asked to allow the new version.⟫",
   "library.skill.access.share": "⟪Share a copy with the organization…⟫",
   "library.skill.turnOff.body": "⟪Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again. Nothing is deleted.⟫",
+  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix this to publish} other {Fix these to publish}}⟫",
   "library.skill.turnOff.nonePrivate": "⟪No workflow uses it.⟫",
   "library.skills.editor.noDraft.private": "⟪Start a draft to change this skill. Nothing changes for workflows until you publish.⟫",
   "library.skills.editor.untilPublishPrivate": "⟪Nothing changes for workflows until you publish.⟫",
@@ -8078,6 +8079,9 @@
   "machines.add.gone.description": "⟪Bakery removes a setup 30 days after it expires or is canceled. This command can't be replaced.⟫",
   "machines.add.gone.startAgain": "⟪Start again⟫",
   "settings.audit.export.truncated": "⟪The downloaded file doesn't include every event in this date range. Each export is limited to 10,000 events and 8 MiB. Try a shorter date range if one is available.⟫",
+  "library.skills.editor.failure.storageUnconfigured": "⟪This Bakery server isn't set up to store skill files, so skills can't be published. Ask whoever runs the server to set BAKERY_SKILL_FILE_ROOT.⟫",
+  "library.skills.editor.failure.licenceRejected": "⟪That licence wasn't accepted. Use 1 to 200 printable characters, such as MIT.⟫",
+  "library.skills.editor.failure.unchanged": "⟪This draft matches a version you already published, so there is nothing to publish. Change a file or setting first.⟫",
   "library.skills.editor.write": "⟪Write⟫",
   "library.skills.editor.preview": "⟪Preview⟫",
   "library.skills.editor.preview.empty": "⟪Nothing to preview yet.⟫",
@@ -8090,7 +8094,6 @@
   "library.skills.editor.problems.where.whole": "⟪The whole skill⟫",
   "library.skills.editor.problems.where.settings": "⟪Skill settings · Licence⟫",
   "library.skills.editor.problems.where.line": "⟪{file} · line {line}⟫",
-  "library.skill.files.contentsOf": "⟪Contents of {file}⟫",
-  "library.skills.editor.problems.title": "⟪{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}}⟫",
-  "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫"
+  "library.skills.editor.problems.where.column": "⟪{file} · line {line}, column {column}⟫",
+  "library.skill.files.contentsOf": "⟪Contents of {file}⟫"
 }

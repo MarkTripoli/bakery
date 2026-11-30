@@ -7971,6 +7971,7 @@
   "library.skills.editor.publish.pinned": "⟦Ŵôŕķƒļôŵš ŧĥàŧ ûšë ŧĥïš šķïļļ ķëëþ ŧĥë ṽëŕšïôñ ŧĥëÿ ĥàṽë. Ŧô ĝïṽë à ŵôŕķƒļôŵ ṽëŕšïôñ {number}, ûþðàŧë ïŧš šŧëþ; ÿôû ŵïļļ ƀë àšķëð ŧô àļļôŵ ŧĥë ñëŵ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "library.skill.access.share": "⟦Šĥàŕë à çôþÿ ŵïŧĥ ŧĥë ôŕĝàñïžàŧïôñ… ŧëšŧ çôþÿŧ⟧",
   "library.skill.turnOff.body": "⟦Ŧûŕñïñĝ ïŧ ôƒƒ šŧôþš ïŧ ëṽëŕÿŵĥëŕë, àñð ïŧ çàññôŧ ƀë àððëð ŧô àñÿŧĥïñĝ ñëŵ, ûñŧïļ ÿôû ŧûŕñ ïŧ ôñ àĝàïñ. Ñôŧĥïñĝ ïš ðëļëŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix this to publish} other {Fix these to publish}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "library.skill.turnOff.nonePrivate": "⟦Ñô ŵôŕķƒļôŵ ûšëš ïŧ. ŧëšŧ⟧",
   "library.skills.editor.noDraft.private": "⟦Šŧàŕŧ à ðŕàƒŧ ŧô çĥàñĝë ŧĥïš šķïļļ. Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skills.editor.untilPublishPrivate": "⟦Ñôŧĥïñĝ çĥàñĝëš ƒôŕ ŵôŕķƒļôŵš ûñŧïļ ÿôû þûƀļïšĥ. ŧëšŧ çôþÿ ŧëšŧ⟧",
@@ -8078,6 +8079,9 @@
   "machines.add.gone.description": "⟦Ɓàķëŕÿ ŕëɱôṽëš à šëŧûþ 30 ðàÿš àƒŧëŕ ïŧ ëẋþïŕëš ôŕ ïš çàñçëļëð. Ŧĥïš çôɱɱàñð çàñ'ŧ ƀë ŕëþļàçëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "machines.add.gone.startAgain": "⟦Šŧàŕŧ àĝàïñ ŧ⟧",
   "settings.audit.export.truncated": "⟦Ŧĥë ðôŵñļôàðëð ƒïļë ðôëšñ'ŧ ïñçļûðë ëṽëŕÿ ëṽëñŧ ïñ ŧĥïš ðàŧë ŕàñĝë. Ëàçĥ ëẋþôŕŧ ïš ļïɱïŧëð ŧô 10,000 ëṽëñŧš àñð 8 ṀïƁ. Ŧŕÿ à šĥôŕŧëŕ ðàŧë ŕàñĝë ïƒ ôñë ïš àṽàïļàƀļë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.skills.editor.failure.storageUnconfigured": "⟦Ŧĥïš Ɓàķëŕÿ šëŕṽëŕ ïšñ'ŧ šëŧ ûþ ŧô šŧôŕë šķïļļ ƒïļëš, šô šķïļļš çàñ'ŧ ƀë þûƀļïšĥëð. Àšķ ŵĥôëṽëŕ ŕûñš ŧĥë šëŕṽëŕ ŧô šëŧ ƁÀĶËŔŸ_ŠĶÏĻĻ_ƑÏĻË_ŔÔÔŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.skills.editor.failure.licenceRejected": "⟦Ŧĥàŧ ļïçëñçë ŵàšñ'ŧ àççëþŧëð. Ûšë 1 ŧô 200 þŕïñŧàƀļë çĥàŕàçŧëŕš, šûçĥ àš ṀÏŦ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.skills.editor.failure.unchanged": "⟦Ŧĥïš ðŕàƒŧ ɱàŧçĥëš à ṽëŕšïôñ ÿôû àļŕëàðÿ þûƀļïšĥëð, šô ŧĥëŕë ïš ñôŧĥïñĝ ŧô þûƀļïšĥ. Çĥàñĝë à ƒïļë ôŕ šëŧŧïñĝ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.skills.editor.write": "⟦Ŵŕïŧë⟧",
   "library.skills.editor.preview": "⟦Þŕëṽïëŵ…⟧",
   "library.skills.editor.preview.empty": "⟦Ñôŧĥïñĝ ŧô þŕëṽïëŵ ÿëŧ. ŧëšŧ ç⟧",
@@ -8090,7 +8094,6 @@
   "library.skills.editor.problems.where.whole": "⟦Ŧĥë ŵĥôļë šķïļļ ŧëš⟧",
   "library.skills.editor.problems.where.settings": "⟦Šķïļļ šëŧŧïñĝš · Ļïçëñçë ŧëšŧ ç⟧",
   "library.skills.editor.problems.where.line": "⟦{file} · ļïñë {line} ŧëšŧ⟧",
-  "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧",
-  "library.skills.editor.problems.title": "⟦{count, plural, one {Fix 1 problem to publish.} other {Fix # problems to publish.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.skills.editor.problems.where.column": "⟦{file} · ļïñë {line}, çôļûɱñ {column} ŧëšŧ çôþÿŧ⟧"
+  "library.skills.editor.problems.where.column": "⟦{file} · ļïñë {line}, çôļûɱñ {column} ŧëšŧ çôþÿŧ⟧",
+  "library.skill.files.contentsOf": "⟦Çôñŧëñŧš ôƒ {file} ŧëšŧ⟧"
 }

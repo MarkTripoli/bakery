@@ -3,7 +3,17 @@ import type {
   SkillDraftCheckResponse,
   SkillDraftResponse,
 } from "../../api/client.ts";
-import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
+import {
+  SKILL_DRAFT_TOO_LARGE,
+  SKILL_DRAFT_UNCHANGED,
+  SKILL_FILE_STORAGE_UNCONFIGURED,
+  SKILL_PATH_COLLISION,
+} from "@bakery/contracts/skill-storage-reasons";
+import {
+  asyncKindForError,
+  failureStatus,
+  problemReason,
+} from "../../app/async-state.ts";
 import type { Words } from "./skills-state.ts";
 
 export const SKILL_BYTES_LIMIT = 10 * 1024 * 1024;
@@ -290,17 +300,36 @@ export type DraftFailure =
   | "conflict"
   | "tooLarge"
   | "rejected"
+  | "licenceRejected"
   | "nameTaken"
   | "offline"
+  | "storageUnconfigured"
+  | "unchanged"
   | "failed";
+
+export function licenceFailure(error: unknown): DraftFailure {
+  const failure = draftFailure(error);
+  return failure === "rejected" ? "licenceRejected" : failure;
+}
 
 export function draftFailure(error: unknown): DraftFailure {
   if (asyncKindForError(error) === "offline") return "offline";
+  if (problemReason(error) === SKILL_FILE_STORAGE_UNCONFIGURED) {
+    return "storageUnconfigured";
+  }
+  if (problemReason(error) === SKILL_DRAFT_UNCHANGED) return "unchanged";
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";
     case 409:
-      return "nameTaken";
+      switch (problemReason(error)) {
+        case SKILL_PATH_COLLISION:
+          return "nameTaken";
+        case SKILL_DRAFT_TOO_LARGE:
+          return "tooLarge";
+        default:
+          return "conflict";
+      }
     case 412:
       return "conflict";
     case 413:
