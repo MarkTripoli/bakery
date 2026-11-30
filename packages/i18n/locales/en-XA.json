@@ -8153,7 +8153,6 @@
   "machines.signIn.before.cancel": "⟦Çàñçëļ…⟧",
   "machines.signIn.before.close": "⟦Çļôšë⟧",
   "machines.tabs.accounts": "⟦Àççôûñŧš…⟧",
-  "machines.tabs.accountsSignedOut": "⟦{count} šïĝñëð ôûŧ ŧëšŧ⟧",
   "machines.accounts.lead": "⟦Ëṽëŕÿôñë šïĝñš ïñ ŵïŧĥ ŧĥëïŕ ôŵñ àççôûñŧš. Ÿôûŕ ŵôŕķ ĥëŕë ûšëš ôñļÿ ÿôûŕš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "machines.accounts.caption": "⟦Ÿôûŕ çôðïñĝ àĝëñŧ àççôûñŧš ôñ ŧĥïš ɱàçĥïñë ŧëšŧ çôþÿ ŧë⟧",
   "machines.accounts.col.agent": "⟦Çôðïñĝ àĝëñŧ ŧë⟧",
@@ -8173,5 +8172,7 @@
   "machines.accounts.retry": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
   "machines.accounts.empty.title": "⟦Ñôŧĥïñĝ ŧô šïĝñ ïñ ŧô ÿëŧ ŧëšŧ ç⟧",
   "machines.accounts.empty.body": "⟦Ɓàķëŕÿ ĥàšñ'ŧ ƒôûñð à çôðïñĝ àĝëñŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "machines.accounts.empty.action": "⟦Ĝô ŧô Ôṽëŕṽïëŵ ŧë⟧"
+  "machines.accounts.empty.action": "⟦Ĝô ŧô Ôṽëŕṽïëŵ ŧë⟧",
+  "machines.accounts.neverChecked": "⟦Ñôŧ çĥëçķëð ÿëŧ ŧëš⟧",
+  "machines.agents.goToAccounts": "⟦Ĝô ŧô Àççôûñŧš ŧë⟧"
 }

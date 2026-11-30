@@ -662,13 +662,12 @@ function CopyBlock(
 export type AgentAccess = "full" | "readOnly" | "adminOnly";
 
 export function CodingAgentBanner(
-  { row, translate, signIn, otherAgentReady, offline = false }: {
+  { row, translate, onGoToAccounts, otherAgentReady }: {
     row: AgentRow;
     translate: Translator;
-    signIn: AgentSignIn;
+    onGoToAccounts: (() => void) | null;
     /** Another coding agent on the machine is Ready: only then does the banner say other work continues. */
     otherAgentReady: boolean;
-    offline?: boolean;
   },
 ) {
   const name = agentName(translate, row.agent);
@@ -678,20 +677,10 @@ export function CodingAgentBanner(
     <UI.AlertBanner
       tone="warning"
       data-testid="agent-banner"
-      action={canSignIn
+      action={canSignIn && onGoToAccounts !== null
         ? (
-          <UI.Button
-            variant="secondary"
-            data-agent-signin={row.agent}
-            disabled={offline}
-            onClick={() => signIn.signIn(row)}
-          >
-            {message(
-              translate,
-              kind === "signedOut"
-                ? "machines.agents.signInAgain"
-                : "machines.agents.signIn",
-            )}
+          <UI.Button variant="secondary" onClick={onGoToAccounts}>
+            {message(translate, "machines.agents.goToAccounts")}
           </UI.Button>
         )
         : undefined}

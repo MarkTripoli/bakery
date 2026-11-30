@@ -8153,7 +8153,6 @@
   "machines.signIn.before.cancel": "⟪Cancel⟫",
   "machines.signIn.before.close": "⟪Close⟫",
   "machines.tabs.accounts": "⟪Accounts⟫",
-  "machines.tabs.accountsSignedOut": "⟪{count} signed out⟫",
   "machines.accounts.lead": "⟪Everyone signs in with their own accounts. Your work here uses only yours.⟫",
   "machines.accounts.caption": "⟪Your coding agent accounts on this machine⟫",
   "machines.accounts.col.agent": "⟪Coding agent⟫",
@@ -8173,5 +8172,7 @@
   "machines.accounts.retry": "⟪Try again⟫",
   "machines.accounts.empty.title": "⟪Nothing to sign in to yet⟫",
   "machines.accounts.empty.body": "⟪Bakery hasn't found a coding agent on {machine}.⟫",
-  "machines.accounts.empty.action": "⟪Go to Overview⟫"
+  "machines.accounts.empty.action": "⟪Go to Overview⟫",
+  "machines.accounts.neverChecked": "⟪Not checked yet⟫",
+  "machines.agents.goToAccounts": "⟪Go to Accounts⟫"
 }

@@ -66,10 +66,6 @@ export function accountLines(
   });
 }
 
-export function signedOutCount(lines: readonly AccountLine[]): number {
-  return lines.filter((line) => line.status === "signedOut").length;
-}
-
 export const ACCOUNT_STATUS_TONE: Readonly<
   Record<AccountStatus, "success" | "warning" | "neutral">
 > = {

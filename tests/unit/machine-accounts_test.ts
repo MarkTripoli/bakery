@@ -2,7 +2,6 @@ import { assertEquals } from "@std/assert";
 import {
   type AccountFacts,
   accountLines,
-  signedOutCount,
 } from "../../apps/web/src/pages/machine-accounts.ts";
 import type { AgentRow } from "../../apps/web/src/pages/machine-agents.ts";
 
@@ -118,5 +117,5 @@ Deno.test("the tab count is only my signed-out accounts, never agents I have not
     [account("a1", ME), account("a2", ME)],
     ME,
   );
-  assertEquals(signedOutCount(lines), 1);
+  assertEquals(lines.filter((line) => line.status === "signedOut").length, 1);
 });

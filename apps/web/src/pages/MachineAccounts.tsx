@@ -129,7 +129,9 @@ export function MachineAccounts(
                   title={nameOf(line)}
                   status={badge(line)}
                 >
-                  <UI.Text variant="caption">{accountText(line)}</UI.Text>
+                  {line.account === null
+                    ? null
+                    : <UI.Text variant="caption">{accountText(line)}</UI.Text>}
                   {line.account?.plan
                     ? <UI.Text variant="caption">{line.account.plan}</UI.Text>
                     : null}
@@ -194,7 +196,9 @@ export function MachineAccounts(
                 width: "18%",
                 header: say("machines.accounts.col.checked"),
                 cell: (line) =>
-                  line.checkedAt === null ? "—" : time(line.checkedAt),
+                  line.checkedAt === null
+                    ? say("machines.accounts.neverChecked")
+                    : time(line.checkedAt),
               },
               {
                 id: "action",

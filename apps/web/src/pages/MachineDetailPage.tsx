@@ -51,7 +51,7 @@ import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
 import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
-import { accountLines, signedOutCount } from "./machine-accounts.ts";
+import { accountLines } from "./machine-accounts.ts";
 import { MachineWork } from "./MachineWork.tsx";
 import {
   agentNeedingSignIn,
@@ -357,7 +357,6 @@ export function MachineDetailPage(
     },
   };
   const accountLinesNow = accountLines(agents, accounts.data?.items ?? [], me);
-  const accountsSignedOut = signedOutCount(accountLinesNow);
   const accountsRead = !canSignIn
     ? "ready"
     : accounts.isError || providers.isError
@@ -728,13 +727,17 @@ export function MachineDetailPage(
                   </UI.Text>
                 )
                 : null}
-              {(!reason && bannerAgent) || signInBanner
+              {tab !== "accounts" && ((!reason && bannerAgent) || signInBanner)
                 ? (
                   <CodingAgentBanner
                     row={signInBanner ?? bannerAgent!}
                     translate={translate}
-                    signIn={signIn}
-                    offline={offline}
+                    onGoToAccounts={isRetired ? null : () =>
+                      void navigate({
+                        to: "/machines/$machineId/accounts",
+                        params: { machineId },
+                        search: {},
+                      })}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
                       canTakeWork(entry)
@@ -1061,19 +1064,6 @@ export function MachineDetailPage(
                   ...(isRetired ? [] : [{
                     id: "accounts",
                     label: message(translate, "machines.tabs.accounts"),
-                    badge: accountsSignedOut === 0
-                      ? undefined
-                      : (
-                        <UI.Badge tone="warning">
-                          {message(
-                            translate,
-                            "machines.tabs.accountsSignedOut",
-                            {
-                              count: accountsSignedOut,
-                            },
-                          )}
-                        </UI.Badge>
-                      ),
                     content: tab === "accounts"
                       ? (
                         <MachineAccounts
