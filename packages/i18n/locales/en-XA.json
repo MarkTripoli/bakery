@@ -8134,5 +8134,11 @@
   "settings.orgAccess.invite.alreadyInvited": "⟦{email} àļŕëàðÿ ĥàš àñ ïñṽïŧàŧïôñ. Ïŧ'š ûñðëŕ Ïñṽïŧàŧïôñš. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "settings.orgAccess.invite.alreadyMember": "⟦{email} ïš àļŕëàðÿ à ɱëɱƀëŕ. ŧëšŧ çô⟧",
   "settings.orgAccess.invite.emailTooLong": "⟦Àñ ëɱàïļ àððŕëšš çàñ ƀë àŧ ɱôšŧ 254 çĥàŕàçŧëŕš. ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "settings.orgAccess.member.onlyAdmin": "⟦{name} ïš ŧĥë ôñļÿ àðɱïñ. Ṁàķë šôɱëôñë ëļšë àñ àðɱïñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "settings.orgAccess.member.onlyAdmin": "⟦{name} ïš ŧĥë ôñļÿ àðɱïñ. Ṁàķë šôɱëôñë ëļšë àñ àðɱïñ ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "settings.orgAccess.personal.titleAdmin": "⟦Þëŕšôñàļ ŧôķëñš ŧëš⟧",
+  "settings.orgAccess.personal.helpAdmin": "⟦Ëṽëŕÿôñë'š þëŕšôñàļ ŧôķëñš ïñ ŧĥïš ôŕĝàñïžàŧïôñ. Ëàçĥ šïĝñš ïñ àš ïŧš ôŵñëŕ, àñð ÿôû çàñ ŕëṽôķë àñÿ ôƒ ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "settings.orgAccess.personal.ownerYou": "⟦Ÿôû⟧",
+  "settings.orgAccess.column.owner": "⟦Ôŵñëŕ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.title": "⟦Ŕëṽôķë {name}'š ŧôķëñ {token}? ŧëšŧ çôþ⟧",
+  "settings.orgAccess.confirm.revokePersonalToken.body": "⟦Šçŕïþŧš ûšïñĝ ïŧ šŧôþ ŵôŕķïñĝ àŧ ôñçë. ŧëšŧ çôþÿ ŧ⟧"
 }
