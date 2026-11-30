@@ -466,6 +466,59 @@ Deno.test("a new question, an answered question or a changed cancel flag blocks 
     assertEquals(await updatePaused(fixture.pgDatabase), true);
   }));
 
+Deno.test("a run's budget or a consumed approval that changed during the pause blocks the resume and keeps the pause", () =>
+  withFixture(async (fixture) => {
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const account = (await fixture.pgDatabase.query<{ id: string }>(
+      `insert into bakery.budget_accounts (
+         organization_id, scope, run_id, period_start, period_end, limit_usd,
+         reserved_usd, settled_usd
+       ) values ($1, 'run', $2, now() - interval '1 day',
+         now() + interval '1 day', 10, 1, 0)
+       returning id`,
+      [fixture.organizationId, job.runId],
+    )).rows[0].id;
+    const approval = await seedQuestion(fixture, job);
+    await fixture.pgDatabase.query(
+      `update bakery.questions set status = 'answered' where id = $1`,
+      [approval],
+    );
+
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await fixture.pgDatabase.query(
+      `update bakery.budget_accounts set reserved_usd = 2 where id = $1`,
+      [account],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    assertEquals(await updatePaused(fixture.pgDatabase), true);
+    await clearInstallationMaintenance(fixture.pgDatabase);
+
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await fixture.pgDatabase.query(
+      `update bakery.budget_accounts set settled_usd = 1 where id = $1`,
+      [account],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    await clearInstallationMaintenance(fixture.pgDatabase);
+
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await fixture.pgDatabase.query(
+      `update bakery.questions set consumed_by_run_id = $2 where id = $1`,
+      [approval, job.runId],
+    );
+    assertEquals(await refusedResume(fixture), "UPDATE_STATE_MOVED");
+    const blocked = (await checkpoints(fixture)).at(-1)!;
+    assertEquals([blocked.status, blocked.blocked_code], [
+      "blocked",
+      "UPDATE_STATE_MOVED",
+    ]);
+    assertEquals(await updatePaused(fixture.pgDatabase), true);
+  }));
+
 Deno.test("an outside action that became uncertain during the pause blocks the resume with the uncertain code", () =>
   withFixture(async (fixture) => {
     await pausedWithJob(fixture);
