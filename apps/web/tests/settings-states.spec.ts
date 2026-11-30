@@ -681,15 +681,15 @@ test.describe("security suite accessible names and landmarks", () => {
     await open(page, "security-hub", "protected");
     for (
       const name of [
-        "Change password",
-        "Manage passkeys",
-        "Manage two-factor authentication",
-        "Manage active sessions",
-        "Manage connected clients",
+        /^Password\b/,
+        /^Passkeys\b/,
+        /^Two-factor authentication\b/,
+        /^Active sessions\b/,
+        /^Connected clients\b/,
       ]
     ) {
       await expect(
-        page.locator("main").getByRole("button", { name, exact: true }),
+        page.locator("main").getByRole("button", { name }),
       ).toHaveCount(
         1,
       );

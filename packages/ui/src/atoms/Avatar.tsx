@@ -18,6 +18,11 @@ export type AvatarProps =
     variant?: "image" | "initials" | "icon";
   };
 
+export function avatarInitials(name: string): string {
+  return name.split(/\s+/).map((word) => word[0]).join("").slice(0, 2)
+    .toUpperCase();
+}
+
 export function Avatar(
   {
     alt,
@@ -33,8 +38,7 @@ export function Avatar(
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   useEffect(() => setFailedSrc(null), [src]);
   const broken = src !== undefined && failedSrc === src;
-  const initials = alt.split(/\s+/).map((word) => word[0]).join("").slice(0, 2)
-    .toUpperCase();
+  const initials = avatarInitials(alt);
   return (
     <span
       aria-label={alt}

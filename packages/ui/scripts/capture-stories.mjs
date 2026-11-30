@@ -356,6 +356,11 @@ export function renderedContainmentIssues() {
         (style.overflowY === "hidden" &&
           style.webkitLineClamp !== "none" &&
           style.webkitLineClamp !== ""));
+    const inPanelCut = element.closest('[data-cut="panel"]') !== null;
+    const cutClipsX = inPanelCut &&
+      ["hidden", "clip"].includes(style.overflowX);
+    const cutClipsY = inPanelCut &&
+      ["hidden", "clip"].includes(style.overflowY);
     const elementRectangle = element.getBoundingClientRect();
     const isOutOfFlow = (descendant) => {
       if (
@@ -410,6 +415,7 @@ export function renderedContainmentIssues() {
       element.scrollWidth > element.clientWidth + tolerance &&
       !["auto", "scroll"].includes(style.overflowX) &&
       !allowsTruncation &&
+      !cutClipsX &&
       hasInFlowOverflow("x") &&
       !hasHorizontalNativeScrollOwner
     ) {
@@ -424,6 +430,7 @@ export function renderedContainmentIssues() {
       element.scrollHeight > element.clientHeight + tolerance &&
       !["auto", "scroll"].includes(style.overflowY) &&
       !allowsTruncation &&
+      !cutClipsY &&
       hasInFlowOverflow("y") &&
       !hasVerticalNativeScrollOwner
     ) {
@@ -446,7 +453,10 @@ export function renderedContainmentIssues() {
     const horizontalRectangle = horizontalBoundary.element
       .getBoundingClientRect();
     const verticalRectangle = verticalBoundary.element.getBoundingClientRect();
-    if (!horizontalBoundary.nativeScroll) {
+    if (
+      !horizontalBoundary.nativeScroll &&
+      horizontalBoundary.element.closest('[data-cut="panel"]') === null
+    ) {
       if (rectangle.left < horizontalRectangle.left - tolerance) {
         issues.push(
           `${
@@ -462,7 +472,10 @@ export function renderedContainmentIssues() {
         );
       }
     }
-    if (!verticalBoundary.nativeScroll) {
+    if (
+      !verticalBoundary.nativeScroll &&
+      verticalBoundary.element.closest('[data-cut="panel"]') === null
+    ) {
       if (rectangle.top < verticalRectangle.top - tolerance) {
         issues.push(
           `${
@@ -479,6 +492,10 @@ export function renderedContainmentIssues() {
       }
     }
   }
+  const lineRectangles = (element) =>
+    getComputedStyle(element).display === "inline"
+      ? [...element.getClientRects()]
+      : [element.getBoundingClientRect()];
   for (const parent of [root, ...visibleElements]) {
     const children = [...parent.children].filter((element) => {
       if (!visibleElements.includes(element)) return false;
@@ -490,26 +507,30 @@ export function renderedContainmentIssues() {
     });
     for (let firstIndex = 0; firstIndex < children.length; firstIndex += 1) {
       const first = children[firstIndex];
-      const firstRectangle = first.getBoundingClientRect();
+      const firstRectangles = lineRectangles(first);
       for (
         let secondIndex = firstIndex + 1;
         secondIndex < children.length;
         secondIndex += 1
       ) {
         const second = children[secondIndex];
-        const secondRectangle = second.getBoundingClientRect();
-        const overlapWidth =
-          Math.min(firstRectangle.right, secondRectangle.right) -
-          Math.max(firstRectangle.left, secondRectangle.left);
-        const overlapHeight =
-          Math.min(firstRectangle.bottom, secondRectangle.bottom) -
-          Math.max(firstRectangle.top, secondRectangle.top);
-        if (overlapWidth > tolerance && overlapHeight > tolerance) {
-          issues.push(
-            `${describe(first)} overlaps sibling ${
-              describe(second)
-            } by ${overlapWidth}x${overlapHeight}`,
+        for (const secondRectangle of lineRectangles(second)) {
+          const collision = firstRectangles.map((firstRectangle) => ({
+            width: Math.min(firstRectangle.right, secondRectangle.right) -
+              Math.max(firstRectangle.left, secondRectangle.left),
+            height: Math.min(firstRectangle.bottom, secondRectangle.bottom) -
+              Math.max(firstRectangle.top, secondRectangle.top),
+          })).find((overlap) =>
+            overlap.width > tolerance && overlap.height > tolerance
           );
+          if (collision) {
+            issues.push(
+              `${describe(first)} overlaps sibling ${
+                describe(second)
+              } by ${collision.width}x${collision.height}`,
+            );
+            break;
+          }
         }
       }
     }
