@@ -60,9 +60,9 @@ Deno.test("adding writes the name, then each other name as a name of its own", (
   });
   assertEquals(
     writes.map((write) => [write.name, write.input.role, write.input.alias]),
-    [[null, "api", null], ["web", "web", null], ["core", "core", null]],
+    [["web", "web", null], ["core", "core", null], [null, "api", null]],
   );
-  assertEquals(writes[1]!.input, {
+  assertEquals(writes[0]!.input, {
     applicationId: "a",
     repositoryId: "r1",
     role: "web",

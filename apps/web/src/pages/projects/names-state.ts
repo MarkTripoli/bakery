@@ -46,7 +46,6 @@ export type NameProblem = "empty" | "tooLong";
 
 const NAME_SHAPE = /^[a-z0-9][a-z0-9._-]{0,199}$/;
 
-/** The other names typed, split on commas, trimmed, without blanks or repeats. */
 export function otherNames(text: string): string[] {
   const seen = new Set<string>();
   const names: string[] = [];
@@ -59,7 +58,6 @@ export function otherNames(text: string): string[] {
   return names;
 }
 
-/** The first other name the server would refuse, or null. */
 export function refusedOther(values: NameValues): string | null {
   return otherNames(values.others).find((name) =>
     !NAME_SHAPE.test(name.toLowerCase())
@@ -81,7 +79,6 @@ const orNull = (text: string) => text.trim() === "" ? null : text.trim();
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-/** One name written for the repository: its role, never an alias. */
 export type NameWrite = {
   readonly name: string | null;
   readonly input: RoleBindingCreate;
@@ -107,13 +104,13 @@ function createsFor(
     }));
 }
 
-/** Adding a name: the name itself, then each other name as a name of its own. */
 export function createInputs(
   applicationId: string,
   repositoryId: string,
   values: NameValues,
 ): NameWrite[] {
   return [
+    ...createsFor(applicationId, repositoryId, values, () => false),
     {
       name: null,
       input: {
@@ -124,11 +121,9 @@ export function createInputs(
         provenance: orNull(values.note),
       },
     },
-    ...createsFor(applicationId, repositoryId, values, () => false),
   ];
 }
 
-/** Editing a name: the change to it, and each other name not already saved as a name of its own. */
 export function editInputs(
   binding: RoleBindingResponse,
   values: NameValues,

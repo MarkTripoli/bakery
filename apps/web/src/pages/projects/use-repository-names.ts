@@ -34,7 +34,6 @@ function failureOf(error: unknown): NamesFailure {
 
 type Intent = { readonly signature: string; readonly key: string };
 
-/** The other name a write was refused for, and the server's reason when it gave one. */
 export type NameRefusal = {
   readonly name: string;
   readonly reason: string | null;
@@ -50,10 +49,9 @@ type Step = {
 
 /**
  * The writes behind a repository's names: add, edit, archive and restore.
- * Each write keeps one idempotency key while its outcome is unknown (no answer,
- * or a server fault), so a retry after a lost answer cannot add a name twice; a
- * definite refusal takes a new key. A save that writes several names remembers
- * the ones already written, so a retry writes only what is left.
+ * Each keeps one idempotency key while its outcome is unknown (no answer, or a
+ * server fault), so a retry after a lost answer cannot add a name twice; a
+ * definite refusal takes a new key.
  */
 export function useRepositoryNames(
   applicationId: string,
@@ -133,6 +131,7 @@ export function useRepositoryNames(
     ) => {
       const { update, creates } = editInputs(binding, values);
       return run([
+        ...creates.map(createStep),
         {
           signature: `edit:${binding.id}:${binding.version}:${
             JSON.stringify(update)
@@ -151,7 +150,6 @@ export function useRepositoryNames(
               : { ok: false, error: result.error };
           },
         },
-        ...creates.map(createStep),
       ]);
     },
   });

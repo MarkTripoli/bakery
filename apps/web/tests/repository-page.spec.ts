@@ -1525,13 +1525,13 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByRole("button", { name: "Save name" }).click();
     await expect(card(page).getByTestId("name-backend")).toBeVisible();
     expect(seen.nameWrites).toHaveLength(2);
-    expect(seen.nameWrites[0].body).toMatchObject({
+    expect(seen.nameWrites[1].body).toMatchObject({
       role: "api",
       alias: null,
       provenance: null,
       repositoryId: REPOSITORY_ID,
     });
-    expect(seen.nameWrites[1].body).toMatchObject({
+    expect(seen.nameWrites[0].body).toMatchObject({
       role: "backend",
       alias: null,
       repositoryId: REPOSITORY_ID,
@@ -1570,16 +1570,16 @@ test.describe("names, testing a name, and details for support", () => {
     await save.click();
     await expect(sheet(page).getByTestId("name-row-core")).toBeVisible();
     expect(seen.nameWrites.map((write) => write.method)).toEqual([
-      "PATCH",
       "POST",
+      "PATCH",
     ]);
-    expect(seen.nameWrites[0].ifMatch).toBe("1");
-    expect(seen.nameWrites[0].body).toMatchObject({
+    expect(seen.nameWrites[1].ifMatch).toBe("1");
+    expect(seen.nameWrites[1].body).toMatchObject({
       expectedVersion: 1,
       role: "api",
       alias: "backend",
     });
-    expect(seen.nameWrites[1].body).toMatchObject({
+    expect(seen.nameWrites[0].body).toMatchObject({
       role: "core",
       alias: null,
       repositoryId: REPOSITORY_ID,
@@ -1595,9 +1595,9 @@ test.describe("names, testing a name, and details for support", () => {
     await sheet(page).getByRole("button", { name: "Save name" }).click();
     await expect(sheet(page).getByTestId("name-row-api2")).toBeVisible();
     expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
-      "api",
       "web",
       "api2",
+      "api",
     ]);
     expect(seen.nameWrites.every((write) => write.body.alias === null)).toBe(
       true,
@@ -1619,10 +1619,9 @@ test.describe("names, testing a name, and details for support", () => {
     await expect(others).toHaveValue("web");
     await expect(sheet(page).getByText("The change could not be saved."))
       .toHaveCount(0);
-    expect(seen.nameWrites.map((write) => write.body.role)).toEqual([
-      "api",
-      "web",
-    ]);
+    expect(seen.nameWrites.map((write) => write.body.role)).toEqual(["web"]);
+    await expect(sheet(page).getByTestId("name-row-api")).toHaveCount(0);
+    await expect(card(page).getByTestId("name-api")).toHaveCount(0);
   });
 
   test("an other name with a space is named before anything is sent", async ({ page }) => {
