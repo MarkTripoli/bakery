@@ -614,6 +614,34 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
     const alreadyMemberProblem = await alreadyMember.json();
     assertEquals(alreadyMemberProblem.code, "STATE_CONFLICT");
     assertEquals(alreadyMemberProblem.reason, "already_member");
+    const memberInvitationId = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.organization_invitations (
+        id, organization_id, email, role, status, expires_at,
+        inviter_principal_id, inviter_membership_id,
+        created_at, updated_at, version
+      ) values ($1, $2, $3, 'developer', 'pending',
+        current_timestamp + interval '1 day', $4,
+        (select id from bakery.organization_memberships
+         where organization_id = $2 and principal_id = $4),
+        current_timestamp, current_timestamp, 1)`,
+      [
+        memberInvitationId,
+        organizationB.id,
+        founderEmail,
+        founderPrincipal.rows[0].id,
+      ],
+    );
+    const memberAndInvited = await createInvitation(
+      organizationB.id,
+      founderEmail,
+    );
+    assertEquals(memberAndInvited.status, 409);
+    assertEquals((await memberAndInvited.json()).reason, "already_member");
+    await fixture.pgDatabase.query(
+      `delete from bakery.organization_invitations where id = $1`,
+      [memberInvitationId],
+    );
     const explicitInvitationResponse = await createInvitation(
       organizationD.id,
       memberEmail,
