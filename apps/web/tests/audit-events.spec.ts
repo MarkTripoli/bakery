@@ -205,7 +205,12 @@ function orgRow(
 
 async function organizationAuditFixture(
   page: Page,
-  options: { items?: Row[]; failReads?: boolean; retentionDays?: number } = {},
+  options: {
+    items?: Row[];
+    failReads?: boolean;
+    retentionDays?: number;
+    exportTruncated?: boolean;
+  } = {},
 ) {
   await mockAuthenticatedSession(page);
   const state = {
@@ -223,7 +228,7 @@ async function organizationAuditFixture(
         filename: "audit-events.jsonl",
         contentType: "application/x-ndjson",
         lineCount: 0,
-        truncated: false,
+        truncated: options.exportTruncated === true,
         content: "",
       }),
     });
@@ -492,5 +497,22 @@ test.describe("organization audit export and retention", () => {
     await save.click();
     await expect(page.getByText("Retention saved.")).toBeVisible();
     expect(state.retentionDays).toBe(90);
+  });
+
+  test("a partial download explains both limits and keeps the dialog open", async ({ page }) => {
+    await organizationAuditFixture(page, { exportTruncated: true });
+    await page.goto("/settings/audit");
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByLabel("Range").selectOption("7");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download JSON Lines" }).click();
+    await download;
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveText(
+      "The downloaded file doesn't include every event in this date range. Each export is limited to 10,000 events and 8 MiB. Try a shorter date range if one is available.",
+    );
+    await expect(page.getByLabel("Range")).toHaveValue("7");
+    await expect(page.getByRole("button", { name: "Download JSON Lines" }))
+      .toBeEnabled();
   });
 });

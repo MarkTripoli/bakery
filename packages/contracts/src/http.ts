@@ -427,6 +427,38 @@ export function stepWriteLimitDetail(
 }
 let problemErrorReporter: ((error: unknown) => void) | undefined;
 
+function reportServerProblemSafely(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  try {
+    logServerProblem(error, code, status, options);
+    problemErrorReporter?.(error);
+  } catch {
+    return;
+  }
+}
+
+function logServerProblem(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  console.error(JSON.stringify({
+    event: "http.problem",
+    status,
+    code,
+    requestId: options.requestId,
+    traceId: options.traceId,
+    error: error instanceof Error
+      ? `${error.name}: ${error.message}`.slice(0, 500)
+      : typeof error,
+  }));
+}
+
 export function installProblemErrorReporter(
   reporter: (error: unknown) => void,
 ): () => void {
@@ -532,11 +564,7 @@ export function toProblem(
     ? status
     : defaultStatus;
   if (safeStatus >= 500) {
-    try {
-      problemErrorReporter?.(error);
-    } catch {
-      // Telemetry failure must preserve the original safe HTTP response.
-    }
+    reportServerProblemSafely(error, code, safeStatus, options);
   }
   return {
     type: `${options.publicBaseUrl.replace(/\/$/, "")}/problems/${slug}`,
