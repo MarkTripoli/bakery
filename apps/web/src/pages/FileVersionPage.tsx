@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../api/context.tsx";
 import { storageFileAtVersionQueryOptions } from "../api/query.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
@@ -51,7 +52,7 @@ export function FileVersionPage({ versionId }: { readonly versionId: string }) {
               action={
                 <UI.Button
                   variant="secondary"
-                  onClick={() => void navigate({ to: "/files" })}
+                  onClick={() => void navigate(leaveDeadEnd({ to: "/files" }))}
                 >
                   {translate("files.notFound.action")}
                 </UI.Button>

@@ -395,6 +395,21 @@ test(
   },
 );
 
+test(
+  "opening New task on desktop puts focus in Title; the phone page does not",
+  async ({ page }, testInfo) => {
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await expect(form(page)).toBeVisible();
+    if (testInfo.project.name === "mobile") {
+      await expect(field.title(page)).not.toBeFocused();
+    } else {
+      await expect(field.title(page)).toBeFocused();
+    }
+    await still(page, "new-task-title-focused");
+  },
+);
+
 test("still: the New task panel", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await mockComposer(page);

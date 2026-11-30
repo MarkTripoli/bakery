@@ -218,6 +218,7 @@
   "shell.states.forbiddenDescription": "You do not have access to this Bakery page.",
   "shell.states.forbiddenTitle": "Access denied",
   "shell.states.navigationPrevented": "Navigation prevented because the profile draft is dirty.",
+  "shell.states.loadingApp": "Loading Bakery…",
   "shell.states.loadingTitle": "Loading",
   "shell.startup.slow": "This is taking longer than usual.",
   "shell.startup.organizationError.title": "Bakery could not load your organization",

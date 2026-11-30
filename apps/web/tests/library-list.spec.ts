@@ -162,9 +162,15 @@ for (
 
     test("a failed read is an error with Try again, and Try again recovers", async ({ page }) => {
       const seen = await open(page, { ...WORLD, failing: "workflows" });
-      await expect(page.getByText("The library could not be loaded."))
-        .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(section(page, "library-organization")).toContainText(
+        "The library could not be loaded.",
+      );
+      await expect(
+        section(page, "library-organization").locator("[data-library-id]"),
+      ).toHaveCount(0);
+      await expect(
+        section(page, "library-built-in").locator("[data-library-id]").first(),
+      ).toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "library-error");
       seen.failing = null;
@@ -180,30 +186,40 @@ for (
       const seen = await libraryFixture(page, { ...WORLD, hold: true });
       await page.goto("/library");
       await expect(
-        page.getByRole("status").filter({
-          hasText: "Loading the library.",
+        section(page, "library-organization").getByRole("status", {
+          name: "Loading the library.",
         }),
       ).toBeVisible();
-      await expect(page.locator("[data-ui-component=skeleton]").first())
-        .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(
+        section(page, "library-organization").locator(
+          "[data-ui-component=skeleton]",
+        ).first(),
+      ).toBeVisible();
+      await expect(
+        section(page, "library-organization").locator("[data-library-id]"),
+      ).toHaveCount(0);
+      await expect(
+        section(page, "library-built-in").locator("[data-library-id]").first(),
+      ).toBeVisible();
       seen.release();
       await expect(section(page, "library-organization")).toContainText(
         "Release train",
       );
-      await expect(page.getByText("Loading the library.")).toHaveCount(0);
+      await expect(page.getByRole("status", { name: "Loading the library." }))
+        .toHaveCount(0);
     });
 
     test("an unreachable read says the device is offline, with Try again and no rows", async ({ page }) => {
       await libraryFixture(page, { ...WORLD, offline: true });
       await page.goto("/library");
-      await expect(page.getByText("You are offline")).toBeVisible();
-      await expect(page.getByText(
+      const region = section(page, "library-organization");
+      await expect(region).toContainText("You are offline");
+      await expect(region).toContainText(
         "Bakery will load the library when you are back online.",
-      )).toBeVisible();
-      await expect(page.getByRole("button", { name: "Try again" }))
+      );
+      await expect(region.getByRole("button", { name: "Try again" }))
         .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(region.locator("[data-library-id]")).toHaveCount(0);
     });
 
     test("a list longer than five pages says it was cut short; one that ends early does not", async ({ page }) => {
