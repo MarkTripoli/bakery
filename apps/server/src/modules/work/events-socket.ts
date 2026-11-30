@@ -17,6 +17,7 @@ import {
   type Problem,
   problemResponse,
   StandardError,
+  suppliedCorrelationId,
   toProblem,
 } from "@bakery/contracts/http";
 import { contractSchemas } from "@bakery/contracts/contracts";
@@ -687,10 +688,9 @@ export function createEventsSocketHandler(
     const request = context.req.raw;
     const traceId = getTraceId(request);
     const connectionId = crypto.randomUUID();
-    const requestHeader = context.req.header("x-request-id");
-    const requestId = requestHeader && UUID.test(requestHeader)
-      ? requestHeader
-      : connectionId;
+    const requestId =
+      suppliedCorrelationId(context.req.header("x-request-id")) ??
+        connectionId;
     const fail = (error: unknown) =>
       problemResponse(context as never, error, {
         publicBaseUrl: options.publicBaseUrl,

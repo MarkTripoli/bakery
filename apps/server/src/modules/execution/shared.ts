@@ -13,7 +13,11 @@ import {
   type OrganizationId,
   organizationId,
 } from "@bakery/contracts/contracts";
-import { parseIdempotencyKey, StandardError } from "@bakery/contracts/http";
+import {
+  parseIdempotencyKey,
+  StandardError,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
 import type { AuthVariables } from "../auth/middleware.ts";
 import {
   resolveOrganizationActor,
@@ -644,9 +648,10 @@ type RequestMetadata = {
 };
 
 function requestMetadata(context: Context): RequestMetadata {
-  const requestId = context.req.header("x-request-id")?.trim() ||
+  const requestId = suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
-  const traceId = context.req.header("x-trace-id")?.trim() || requestId;
+  const traceId = suppliedCorrelationId(context.req.header("x-trace-id")) ??
+    requestId;
   return { requestId, traceId };
 }
 type ExecutionEventScope = {

@@ -1,3 +1,4 @@
+import { suppliedCorrelationId } from "@bakery/contracts/http";
 import type { BetterAuthPlugin } from "better-auth";
 import {
   APIError,
@@ -349,8 +350,9 @@ export function createSsoAuthPlugins(
             }
             return;
           }
-          const requestId = ctx.headers?.get("x-request-id") ||
-            crypto.randomUUID();
+          const requestId =
+            suppliedCorrelationId(ctx.headers?.get("x-request-id")) ??
+              crypto.randomUUID();
           const operation = SSO_PROVIDER_MUTATION_PATHS[pending.path];
           try {
             await withPgTransaction(database, async (transaction) => {

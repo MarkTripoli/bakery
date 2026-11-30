@@ -10,7 +10,7 @@ import {
   attemptCredentialPrincipal,
   revokeAttemptCredentials,
 } from "./session-credential-store.ts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, suppliedCorrelationId } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import { canonicalExecutionInputDigest } from "@bakery/persistence/repository-admission";
@@ -83,8 +83,9 @@ export type ClaimApplicationOptions = {
 };
 
 function requestMetadata(headers: Headers): RequestMetadata {
-  const requestId = headers.get("x-request-id")?.trim() || crypto.randomUUID();
-  const traceId = headers.get("x-trace-id")?.trim() || requestId;
+  const requestId = suppliedCorrelationId(headers.get("x-request-id")) ??
+    crypto.randomUUID();
+  const traceId = suppliedCorrelationId(headers.get("x-trace-id")) ?? requestId;
   return { requestId, traceId };
 }
 
