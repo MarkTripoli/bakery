@@ -8101,8 +8101,8 @@
   "settings.integrations.whoCanInstall.unknown": "⟦Ñôŧ ķñôŵñ ŧ⟧",
   "settings.integrations.whoCanInstall.change": "⟦Çĥàñĝë ôñ ĜïŧĤûƀ ŧëš⟧",
   "settings.connections.home.connectAnother": "⟦Çôññëçŧ àñôŧĥëŕ ĜïŧĤûƀ àççôûñŧ ŧëšŧ çôþ⟧",
-  "settings.connections.repositories.addOnGitHub": "⟦Àðð ŕëþôšïŧôŕïëš ôñ ĜïŧĤûƀ ŧëšŧ çô⟧",
-  "settings.connections.repositories.addOnGitHubHint": "⟦ĜïŧĤûƀ ôþëñš ïñ ŧĥïš ŧàƀ. Çĥôôšë ŧĥë ŕëþôšïŧôŕïëš ŧĥëŕë àñð šàṽë, àñð ÿôû çôɱë ƀàçķ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "settings.connections.repositories.addOnProvider": "⟦Àðð ŕëþôšïŧôŕïëš ôñ ĜïŧĤûƀ ŧëšŧ çô⟧",
+  "settings.connections.repositories.addOnProviderHint": "⟦ĜïŧĤûƀ ôþëñš ïñ ŧĥïš ŧàƀ. Çĥôôšë ŧĥë ŕëþôšïŧôŕïëš ŧĥëŕë àñð šàṽë, àñð ÿôû çôɱë ƀàçķ ĥëŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "settings.connections.repositories.emptyAdd": "⟦ĜïŧĤûƀ ļïšŧš ñô ŕëþôšïŧôŕïëš ÿôû àðɱïñïšŧëŕ ïñ ŧĥïš ïñšŧàļļàŧïôñ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "settings.connections.outcome.repositoriesAdded": "⟦{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.connections.outcome.repositoriesNone": "⟦Ñô ñëŵ ŕëþôšïŧôŕïëš ŧĥàŧ ÿôû àðɱïñïšŧëŕ çàɱë ƀàçķ ƒŕôɱ ĜïŧĤûƀ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧"

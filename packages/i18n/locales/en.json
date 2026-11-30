@@ -8101,8 +8101,8 @@
   "settings.integrations.whoCanInstall.unknown": "Not known",
   "settings.integrations.whoCanInstall.change": "Change on GitHub",
   "settings.connections.home.connectAnother": "Connect another GitHub account",
-  "settings.connections.repositories.addOnGitHub": "Add repositories on GitHub",
-  "settings.connections.repositories.addOnGitHubHint": "GitHub opens in this tab. Choose the repositories there and save, and you come back here.",
+  "settings.connections.repositories.addOnProvider": "Add repositories on GitHub",
+  "settings.connections.repositories.addOnProviderHint": "GitHub opens in this tab. Choose the repositories there and save, and you come back here.",
   "settings.connections.repositories.emptyAdd": "GitHub lists no repositories you administer in this installation yet.",
   "settings.connections.outcome.repositoriesAdded": "{count, plural, one {Added # repository from GitHub. Tick the ones Bakery may work in.} other {Added # repositories from GitHub. Tick the ones Bakery may work in.}}",
   "settings.connections.outcome.repositoriesNone": "No new repositories that you administer came back from GitHub."

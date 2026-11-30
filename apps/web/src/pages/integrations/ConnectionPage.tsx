@@ -333,7 +333,7 @@ function Loaded(
             void repositories.refetch();
           },
           ...(guided && canManage && status !== "revoked"
-            ? { onAddOnGitHub: reconnect }
+            ? { onAddOnProvider: reconnect }
             : {}),
         }}
         state="ready"

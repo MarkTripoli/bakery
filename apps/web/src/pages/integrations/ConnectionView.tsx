@@ -61,7 +61,7 @@ export type RepositoriesProps = {
   readonly onDiscard: () => void;
   readonly onLoadMore: () => void;
   readonly onRetry: () => void;
-  readonly onAddOnGitHub?: () => void;
+  readonly onAddOnProvider?: () => void;
 };
 
 export type ConnectionViewProps = {
@@ -663,7 +663,7 @@ function RepositoriesSection(
         ? (
           <UI.Text>
             {translate(
-              repositories.onAddOnGitHub
+              repositories.onAddOnProvider
                 ? "settings.connections.repositories.emptyAdd"
                 : "settings.connections.repositories.empty",
             )}
@@ -738,21 +738,21 @@ function RepositoriesSection(
       {notice
         ? <UI.InlineNotice tone="warning">{translate(notice)}</UI.InlineNotice>
         : null}
-      {canManage && !removed && repositories.onAddOnGitHub
+      {canManage && !removed && repositories.onAddOnProvider
         ? (
           <UI.Stack gap="tight">
             <div>
               <UI.Button
-                data-testid="add-repositories-on-github"
-                onClick={repositories.onAddOnGitHub}
+                data-testid="add-repositories-on-provider"
+                onClick={repositories.onAddOnProvider}
                 type="button"
                 variant="secondary"
               >
-                {translate("settings.connections.repositories.addOnGitHub")}
+                {translate("settings.connections.repositories.addOnProvider")}
               </UI.Button>
             </div>
             <UI.Text variant="muted">
-              {translate("settings.connections.repositories.addOnGitHubHint")}
+              {translate("settings.connections.repositories.addOnProviderHint")}
             </UI.Text>
           </UI.Stack>
         )

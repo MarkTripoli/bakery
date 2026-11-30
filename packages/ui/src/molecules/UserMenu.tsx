@@ -40,6 +40,7 @@ export function UserMenu(
     >
       <Popover
         label={label}
+        triggerNamedByContent
         onOpenChange={setOpen}
         open={open}
         trigger={
