@@ -13,6 +13,12 @@ import { principalId as toPrincipalId } from "@bakery/contracts/contracts";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import { lockConversationScope } from "./postgres.ts";
+import {
+  queueSlackProgressClose,
+  queueSlackThreadCopy,
+  SlackOutboundKind,
+} from "../integrations/slack-outbound-queue.ts";
+import { slackStopTurnBlock } from "../integrations/slack-question-buttons.ts";
 import { allocateConversationFeedSequence } from "./feed-sequence.ts";
 import {
   definitionProposalProblem,
@@ -37,6 +43,8 @@ import type {
 
 export const TURN_EVENT = "bakery/conversation.turn_changed.v1";
 const DEFAULT_LEASE_MS = 120_000;
+export const SLACK_WORKING_ON_IT =
+  "Working on it. Press Stop to stop this work.";
 const DEFAULT_HEARTBEAT_MS = 5_000;
 const MAX_CONTEXT_MESSAGES = 1_000;
 
@@ -193,6 +201,12 @@ async function finishTurn(
   );
   const version = updated.rows[0]?.version;
   if (!version) throw new Error("CONVERSATION_TURN_UPDATE_FAILED");
+  await queueSlackProgressClose(transaction, {
+    organizationId,
+    conversationId,
+    turnId: turn.id,
+    status,
+  });
   const queued = await remainingQueued(
     transaction,
     organizationId,
@@ -362,6 +376,20 @@ export async function claimNextTurn(
     );
     const version = claimed.rows[0]?.version;
     if (!version) throw new Error("CONVERSATION_TURN_CLAIM_FAILED");
+    await queueSlackThreadCopy(transaction, {
+      organizationId,
+      conversationId,
+      kind: SlackOutboundKind.Progress,
+      sourceId: turn.id,
+      body: SLACK_WORKING_ON_IT,
+      blocks: [
+        {
+          type: "section",
+          text: { type: "mrkdwn", text: SLACK_WORKING_ON_IT },
+        },
+        slackStopTurnBlock({ id: turn.id, version }),
+      ],
+    });
     await emitTurnChanged(transaction, {
       organizationId,
       conversationId,
@@ -621,6 +649,13 @@ async function applyOutcome(
         const messageId = inserted.rows[0]?.id;
         if (!messageId) throw new Error("MESSAGE_INSERT_FAILED");
         outputMessageId ??= messageId;
+        await queueSlackThreadCopy(transaction, {
+          organizationId,
+          conversationId,
+          kind: SlackOutboundKind.Reply,
+          sourceId: messageId,
+          body: reply.body,
+        });
         await appendDomainEvent(transaction, {
           organizationId,
           applicationId: scope.applicationId,

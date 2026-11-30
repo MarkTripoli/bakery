@@ -73,6 +73,10 @@ import {
   createSlackInteractionRecovery,
   createSlackInteractionWorkflow,
 } from "../integrations/slack-interactions.ts";
+import {
+  createSlackOutboundRecovery,
+  createSlackOutboundWorkflow,
+} from "../integrations/slack-outbound.ts";
 
 import { createOutputArchiveWorkflow } from "./output-archive.ts";
 import {
@@ -345,6 +349,15 @@ export function createDefaultInngestFunctions(options: {
         database: options.database,
       }),
       createSlackInteractionRecovery({
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackOutboundWorkflow({
+        ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackOutboundRecovery({
         client: options.client,
         database: options.database,
       }),

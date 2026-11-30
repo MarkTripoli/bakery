@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { authProblemCode } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { connectedClientsListQueryOptions } from "../api/query.ts";
 import {
@@ -12,6 +11,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ConnectedClientsScreen } from "../screens/ConnectedClientsScreen.tsx";
 import type { SecurityAsyncKind } from "../screens/security-async.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 /**
  * Connected clients list. Reads through the typed `connectedClients.list`
@@ -30,7 +30,7 @@ export function ConnectedClientsPage(
   const scope = useProtectedScope();
   const grants = useQuery({
     ...connectedClientsListQueryOptions(api, scope),
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
   const connectivity = useConnectivity({
     refetch: grants.refetch,
