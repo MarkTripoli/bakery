@@ -261,6 +261,7 @@ for (
       await expect(code.locator(".ui-syntax-comment")).toHaveText(
         "# a comment",
       );
+      await still(page, "skill-editor-preview-code");
     });
 
     test("a problem is marked in the gutter and under the text, and its row puts the caret there", async ({ page }) => {
@@ -298,6 +299,7 @@ for (
       );
       await expect(mark).toHaveCSS("text-decoration-line", "underline");
       await expect(mark).toHaveCSS("text-decoration-style", "wavy");
+      await still(page, "skill-editor-problem-marks");
       await page.keyboard.type("X");
       await expect(editor.locator(".cm-line").nth(2)).toContainText(
         "description: Use Xwhen",
