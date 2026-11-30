@@ -197,6 +197,13 @@ for (
       await expect(page.getByTestId("status-offline")).toContainText(
         "Bakery reconnects by itself when your connection is back.",
       );
+      const scene = page.getByTestId("status-offline").locator("img");
+      await expect(scene).toHaveCount(1);
+      await expect.poll(() =>
+        scene.evaluate((image: HTMLImageElement) =>
+          image.complete && image.naturalWidth > 0
+        )
+      ).toBe(true);
       await still(page, "status-offline");
       state.mode = "ok";
       await context.setOffline(false);

@@ -18,6 +18,7 @@ import {
   type StatusKind,
   statusOfError,
 } from "./status-page-kind.ts";
+import { preloadOfflineScenes } from "./status-scene-preload.ts";
 
 const MAINTENANCE_RETRY_MS = 15_000;
 const RECONNECTING_RETRY_MS = 5_000;
@@ -150,6 +151,9 @@ export function OfflineGate({ children }: { readonly children: ReactNode }) {
   const { translate } = useI18n();
   const router = useRouter();
   const waitingForConnection = usePausedWithoutData();
+  useEffect(() => {
+    preloadOfflineScenes();
+  }, []);
   if (!waitingForConnection) return <>{children}</>;
   return (
     <OfflineStatus
