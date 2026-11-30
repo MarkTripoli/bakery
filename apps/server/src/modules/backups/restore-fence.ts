@@ -188,7 +188,8 @@ export async function fenceClaimedAttempts(
             ended_at = clock_timestamp(),
             updated_at = clock_timestamp(),
             version = version + 1
-      where status in ('leased', 'running', 'canceling')      returning id, organization_id as "organizationId", job_id as "jobId",
+      where status in ('leased', 'running', 'canceling')
+  returning id, organization_id as "organizationId", job_id as "jobId",
                 fence::text as fence`,
   );
   let jobsFenced = 0;
