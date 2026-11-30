@@ -8186,5 +8186,7 @@
   "delivery.figures.loading": "⟪Loading the delivery figures…⟫",
   "delivery.quality.loading": "⟪Loading size and quality…⟫",
   "delivery.time.loading": "⟪Loading how long tasks took…⟫",
-  "settings.orgAccess.regionLoading": "⟪Loading this section…⟫"
+  "settings.orgAccess.regionLoading": "⟪Loading this section…⟫",
+  "issues.card.loading": "⟪Checking whether this issue can start…⟫",
+  "projects.repository.status.loading": "⟪Loading⟫"
 }
