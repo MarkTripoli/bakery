@@ -1832,6 +1832,31 @@ test.describe("profile page", () => {
     await expect.poll(fill).not.toBe(clean);
   });
 
+  test("Save profile shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockProfile(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/me/profile", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+  });
+
   test("saves only the changed fields with the version it read", async ({ page }) => {
     const profile = await mockProfile(page);
     await page.goto("/settings/profile");
