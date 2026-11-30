@@ -240,6 +240,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-field__error {
   color: var(--color-destructive);
   font: var(--type-hint);
+  overflow-wrap: anywhere;
 }
 .ui-search-field {
   position: relative;

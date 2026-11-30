@@ -318,6 +318,10 @@ a.bakery-application-rail__link:hover {
   inset-block-end: 100%;
   inset-block-start: auto;
 }
+.bakery-user-menu[data-placement="below"] .ui-popover__content {
+  inset-block-end: auto;
+  inset-block-start: calc(100% + var(--space-2));
+}
 
 /* Top bar: 64px, 24px inline padding, 12px gap (5J-0); phone title row is
    44px controls around a 20/28 title with 12px below (E8-0). */
