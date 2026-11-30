@@ -250,10 +250,13 @@ export async function projectsFixture(page: Page, options: Options = {}) {
           provider: "github",
           label: "acme-org",
           externalAccountId: "7000001",
+          installationSettingsUrl:
+            "https://github.com/organizations/acme-org/settings/installations/7000001",
           config: {},
           secretId: null,
           health: "healthy",
           grantedScopeNames: null,
+          removedBy: null,
           grantedScopes: { metadata: "read", contents: "write" },
           createdBy: uuid(1),
           status: "enabled",

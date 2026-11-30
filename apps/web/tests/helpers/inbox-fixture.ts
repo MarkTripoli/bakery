@@ -15,6 +15,7 @@ export type InboxOptions = {
   failMarkAll?: boolean;
   unavailable?: readonly number[];
   targetGone?: boolean;
+  targetMissing?: boolean;
 };
 
 const KINDS = [
@@ -116,22 +117,37 @@ export async function inboxFixture(page: Page, options: InboxOptions = {}) {
   await page.route(
     /\/v1\/notifications\/[0-9a-f-]{36}\/target$/,
     (route) =>
-      json(
-        route,
-        options.targetGone
-          ? {
-            status: "unavailable",
-            targetKind: "run",
-            path: null,
-            anchor: null,
-          }
-          : {
-            status: "available",
-            targetKind: "run",
-            path: `/tasks/${uuid(12)}`,
-            anchor: null,
-          },
-      ),
+      options.targetMissing
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/test",
+            title: "Not found",
+            detail: "Not found.",
+            status: 404,
+            code: "RESOURCE_NOT_FOUND",
+            retryable: false,
+            requestId: crypto.randomUUID(),
+            traceId: crypto.randomUUID(),
+          }),
+        })
+        : json(
+          route,
+          options.targetGone
+            ? {
+              status: "unavailable",
+              targetKind: "run",
+              path: null,
+              anchor: null,
+            }
+            : {
+              status: "available",
+              targetKind: "run",
+              path: `/tasks/${uuid(12)}`,
+              anchor: null,
+            },
+        ),
   );
   await page.route(
     "**/v1/notifications/count*",

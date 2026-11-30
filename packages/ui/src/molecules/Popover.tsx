@@ -1,5 +1,5 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   type SemanticNativeProps,
@@ -31,6 +31,7 @@ export type PopoverProps =
      * reader meets an unnamed control (#67 UX ruling 6934081003 fix 2).
      */
     triggerLabel?: string;
+    triggerNamedByContent?: boolean;
     /** The trigger's tooltip, for when its label is drawn as an icon alone. */
     triggerTitle?: string;
     variant?: "information" | "interactive";
@@ -38,6 +39,14 @@ export type PopoverProps =
 
 const REACHABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const SCREEN_EDGE = 16;
+
+function shiftOnScreen(left: number, right: number, width: number) {
+  return Math.round(
+    Math.max(SCREEN_EDGE - left, Math.min(width - SCREEN_EDGE - right, 0)),
+  );
+}
 
 /** Shows compact secondary content from an explicit trigger. */
 export function Popover(
@@ -52,6 +61,7 @@ export function Popover(
     trigger,
     triggerAppearance = "plain",
     triggerLabel,
+    triggerNamedByContent = false,
     triggerTitle,
     variant = "information",
     ...unsafeProps
@@ -117,6 +127,27 @@ export function Popover(
     };
   }, [isOpen, floating]);
 
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!isOpen || floating || !content) return;
+    const keepOnScreen = () => {
+      content.style.left = "";
+      content.style.right = "";
+      const { left, right } = content.getBoundingClientRect();
+      const shift = shiftOnScreen(
+        left,
+        right,
+        globalThis.document.documentElement.clientWidth,
+      );
+      if (shift === 0) return;
+      content.style.left = `${content.offsetLeft + shift}px`;
+      content.style.right = "auto";
+    };
+    keepOnScreen();
+    globalThis.addEventListener("resize", keepOnScreen);
+    return () => globalThis.removeEventListener("resize", keepOnScreen);
+  }, [isOpen, floating]);
+
   const [floatingStyle, setFloatingStyle] = useState<CSSProperties>({
     position: "fixed",
     visibility: "hidden",
@@ -150,8 +181,8 @@ export function Popover(
         const height = Math.min(wanted, room);
         const width = content.offsetWidth;
         const x = Math.min(
-          Math.max(anchor.left, left + GAP),
-          Math.max(right - width - GAP, left + GAP),
+          Math.max(anchor.left, left + SCREEN_EDGE),
+          Math.max(right - width - SCREEN_EDGE, left + SCREEN_EDGE),
         );
         const y = opensBelow ? anchor.bottom + GAP : anchor.top - GAP - height;
         setFloatingStyle((was) => {
@@ -257,7 +288,7 @@ export function Popover(
     >
       <button
         aria-expanded={isOpen}
-        aria-label={triggerLabel ??
+        aria-label={triggerNamedByContent ? undefined : triggerLabel ??
           (typeof trigger === "string" ? undefined : label)}
         aria-controls={contentId}
         aria-haspopup="dialog"

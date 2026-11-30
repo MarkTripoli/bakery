@@ -49,6 +49,10 @@ export function sayAboutSkill(message: string): void {
   toastStore.set(message);
 }
 
+export function clearSkillToast(): void {
+  toastStore.set(null);
+}
+
 export function SkillToast() {
   const message = useSyncExternalStore(toastStore.subscribe, toastStore.get);
   if (message === null) return null;
@@ -325,6 +329,7 @@ export function useSkillActions(
   });
   const [opening, setOpening] = useState(false);
   const startEditing = async () => {
+    clearSkillToast();
     if (draftRead.data === undefined) {
       setOpening(true);
       const result = await api.openSkillDraft({ organizationId, id: skill.id });

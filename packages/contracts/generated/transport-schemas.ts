@@ -2799,10 +2799,10 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 8000
           },
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted."
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike."
         }
       ],
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede."
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active."
     },
     "MemoryRevisionCreate": {
       "fields": [
@@ -5440,7 +5440,7 @@ const transportSchemas = {
       "fields": [],
       "rules": [
         "The predecessor's intended name/OS/architecture/slot ceiling/capabilities are copied unchanged into the successor.",
-        "A still-pending predecessor is atomically canceled; an expired predecessor remains an expired audit record; a consumed enrollment never yields another usable token."
+        "A pending or expired predecessor is atomically canceled, so an expired or canceled setup can always get a new command; a predecessor that is consumed or already has a successor never yields another usable token."
       ],
       "description": "Empty Admin replacement body for POST /v1/worker-enrollments/{id}/replacements: atomically invalidates the unused predecessor enrollment and issues a new one-use token with the same intended machine configuration."
     },
@@ -21621,6 +21621,57 @@ const transportSchemas = {
         "inputs": "Every input pinned for this attempt's run, ordered as the pins were created."
       }
     },
+    "WorkerProviderPlacement": {
+      "fields": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "agentKey": "enum(claude_code|codex|pi)",
+        "authGeneration": "integer",
+        "enabled": "boolean",
+        "signedOut": "boolean"
+      },
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner.",
+      "fieldDescriptions": {
+        "id": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it.",
+        "agentKey": "The coding agent this placement signs in to.",
+        "authGeneration": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once.",
+        "enabled": "False while an Admin has turned the placement off; the worker keeps its folder.",
+        "signedOut": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+      }
+    },
+    "WorkerProviderPlacementList": {
+      "fields": [
+        "placements"
+      ],
+      "fieldTypes": {
+        "placements": "WorkerProviderPlacement[]"
+      },
+      "bounds": {
+        "placementsMaxItems": 500
+      },
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included.",
+      "fieldDescriptions": {
+        "placements": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted."
+      }
+    },
+    "WorkerAttemptAccountPlacement": {
+      "fields": [
+        "placementId"
+      ],
+      "fieldTypes": {
+        "placementId": "uuid|null"
+      },
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential.",
+      "fieldDescriptions": {
+        "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+      }
+    },
     "WorkerModelKey": {
       "fields": [
         "provider",
@@ -25677,6 +25728,7 @@ const transportSchemas = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
@@ -25706,13 +25758,15 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "createdBy": "uuid",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "installationSettingsUrl": "string|null"
       },
       "nullableFields": [
         "secretId",
         "grantedScopeNames",
         "removedBy",
-        "lastCheckedAt"
+        "lastCheckedAt",
+        "installationSettingsUrl"
       ],
       "description": "An organization's binding to one host-verified provider installation, such as a GitHub App installation or Slack workspace: label, validated config, granted provider permissions, and lifecycle status (`pending`/`enabled`/`disabled`/`degraded`/`revoked`), where `degraded` reflects a failed health check rather than an Admin action. Read via GET /v1/integration-connections/{id}; Admins create and update it.",
       "fieldDescriptions": {
@@ -25731,7 +25785,8 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "createdBy": "Principal id of the member who connected it (completed the provider setup), so a client can show who connected the integration and when; resolve the name through the organization member list.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "installationSettingsUrl": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
       }
     },
     "IntegrationGrant": {
@@ -26204,7 +26259,10 @@ const transportSchemas = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26217,11 +26275,17 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "currentRevision": "MemoryRevision|null"
+        "currentRevision": "MemoryRevision|null",
+        "approvedBy": "uuid|null",
+        "approvedByName": "string|null",
+        "approvedAt": "timestamp|null"
       },
       "nullableFields": [
         "currentRevisionId",
-        "currentRevision"
+        "currentRevision",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
       "fieldDescriptions": {
@@ -26235,7 +26299,10 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
+        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision.",
+        "approvedBy": "The person who approved a suggested entry and made it active, or null for an entry a person created directly.",
+        "approvedByName": "The approver's display name, or null when there is no approver or no name.",
+        "approvedAt": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
       }
     },
     "MemoryRevision": {
@@ -26257,7 +26324,11 @@ const transportSchemas = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26276,7 +26347,11 @@ const transportSchemas = {
         "reason": "string|null",
         "sourceName": "string|null",
         "sourceRevision": "integer|null",
-        "createdByName": "string|null"
+        "createdByName": "string|null",
+        "suggestedByRunStepId": "uuid|null",
+        "suggestedByStepKey": "string|null",
+        "suggestedByRunId": "uuid|null",
+        "suggestedByTaskId": "uuid|null"
       },
       "nullableFields": [
         "supersedesId",
@@ -26285,7 +26360,11 @@ const transportSchemas = {
         "sourceArtifactVersionId",
         "sourceName",
         "sourceRevision",
-        "createdByName"
+        "createdByName",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access.",
       "fieldDescriptions": {
@@ -26305,7 +26384,11 @@ const transportSchemas = {
         "reason": "Caller-supplied justification for a manually submitted revision, shown in revision history; null for revisions produced by workflow promotion. Never used for retrieval ranking.",
         "sourceName": "Name of the artifact whose version this revision cites, so a reader sees which document it came from without a second read. Null unless sourceState is available or deleted: a reader who cannot read artifact versions, or a version that cannot be found, is never given a name.",
         "sourceRevision": "Revision number of the cited artifact version, shown as the document's version. Null exactly when sourceName is null.",
-        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record."
+        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record.",
+        "suggestedByRunStepId": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted.",
+        "suggestedByStepKey": "The workflow step key of the step that suggested this wording, or null when a person wrote it.",
+        "suggestedByRunId": "The run the suggesting step belongs to, or null when a person wrote this wording.",
+        "suggestedByTaskId": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
       },
       "optionalFields": [
         "reason"
@@ -29383,7 +29466,7 @@ const transportSchemas = {
         "retainedFrom": "Earliest retained event sequence that can be used to establish a fresh sync position.",
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
-        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem."
+        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
@@ -32591,14 +32674,14 @@ const transportSchemas = {
         "contentType": "string",
         "lineCount": "integer",
         "truncated": "boolean",
-        "content": "string"
+        "content": "auditExportContent"
       },
       "description": "A bounded JSON Lines export of the organization's audit events, oldest first, one redacted AuditEvent object per line.",
       "fieldDescriptions": {
         "filename": "Suggested download file name for the export.",
         "contentType": "Media type of content, always application/x-ndjson.",
         "lineCount": "Number of audit events, one per line, in content.",
-        "truncated": "True when more events matched the window than the row limit allowed; narrow the window and export again.",
+        "truncated": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest.",
         "content": "The JSON Lines document: one AuditEvent JSON object per line."
       }
     },
@@ -33261,6 +33344,7 @@ const transportSchemas = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",
@@ -33295,7 +33379,8 @@ const transportSchemas = {
         "webhookSecretRevision": "integer|null",
         "registeredByPrincipalId": "uuid|null",
         "registeredAt": "timestamp|null",
-        "version": "integer"
+        "version": "integer",
+        "public": "boolean|null"
       },
       "nullableFields": [
         "appId",
@@ -33312,7 +33397,8 @@ const transportSchemas = {
         "registeredAt",
         "clientSecretRevision",
         "privateKeyRevision",
-        "webhookSecretRevision"
+        "webhookSecretRevision",
+        "public"
       ],
       "optionalFields": [
         "clientSecretRevision",
@@ -33341,7 +33427,8 @@ const transportSchemas = {
         "webhookSecretRevision": "Revision number of the active webhook secret version, or null when none is stored; earlier revisions are kept for audit and never returned.",
         "registeredByPrincipalId": "Installation administrator who stored the registration through the manifest callback or by pasting existing credentials, or null when unregistered.",
         "registeredAt": "UTC timestamp when the registration was stored, or null when unregistered.",
-        "version": "Registration record version; 0 when unregistered."
+        "version": "Registration record version; 0 when unregistered.",
+        "public": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
       }
     },
     "SkillStorageSettings": {

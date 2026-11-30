@@ -15,6 +15,8 @@ export type FormWithSummaryProps =
      */
     actions?: ReactNode;
     asideAt?: "start" | "end";
+    /** With the aside at the start, the form takes all the width beside a 248px aside. */
+    fill?: boolean;
   };
 
 /**
@@ -29,7 +31,8 @@ export type FormWithSummaryProps =
  * there is no buttons row and no rule under the form.
  */
 export function FormWithSummary(
-  { children, aside, actions, asideAt = "end", ...props }: FormWithSummaryProps,
+  { children, aside, actions, asideAt = "end", fill, ...props }:
+    FormWithSummaryProps,
 ) {
   return (
     <div
@@ -37,6 +40,7 @@ export function FormWithSummary(
       {...props}
       data-actions={actions === undefined ? "absent" : undefined}
       data-aside={asideAt === "start" ? "start" : undefined}
+      data-fill={fill ? "true" : undefined}
       data-state="default"
       data-ui-component="formWithSummary"
       data-variant="default"

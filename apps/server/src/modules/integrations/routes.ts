@@ -11,6 +11,7 @@ import {
   createApiRouter,
   getTraceId,
   problemResponse,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import type { SecretsKeyConfig } from "@bakery/config";
 import type { PgDatabase } from "../../platform/database.ts";
@@ -47,7 +48,8 @@ async function redirectAction(
   input: (query: Record<string, string>) => unknown,
 ): Promise<Response> {
   const request = context.req.raw;
-  const requestId = context.req.header("x-request-id") ?? crypto.randomUUID();
+  const requestId = suppliedCorrelationId(context.req.header("x-request-id")) ??
+    crypto.randomUUID();
   const traceId = getTraceId(request);
   const seed = createActionContext(context);
   try {

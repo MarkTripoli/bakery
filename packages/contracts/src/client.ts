@@ -20,6 +20,7 @@ export type ApiProblem = {
   retryWithoutAfter?: boolean;
   /** Which state rule a 409 STATE_CONFLICT refused on, e.g. `approval_required`. */
   reason?: string;
+  existingResourceId?: string;
   /** Stable `code` of each reported issue, in order, e.g. a probe outcome. */
   issueCodes?: readonly string[];
   /** Each reported issue's field path (a JSON Pointer) and plain message, bounded. */
@@ -645,6 +646,9 @@ function safeProblem(value: unknown): ApiProblem | undefined {
       ? { retryWithoutAfter: declared.retryWithoutAfter }
       : {}),
     ...(typeof declared.reason === "string" ? { reason: declared.reason } : {}),
+    ...(typeof declared.existingResourceId === "string"
+      ? { existingResourceId: declared.existingResourceId }
+      : {}),
     ...(issueCodes(declared.issues)
       ? { issueCodes: issueCodes(declared.issues) }
       : {}),

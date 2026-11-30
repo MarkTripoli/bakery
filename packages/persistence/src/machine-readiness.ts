@@ -25,6 +25,32 @@ import {
 } from "./constants.ts";
 import type { RequestMetadata } from "./types.ts";
 import { recordDetectedAgentSettings } from "./worker-agent-settings.ts";
+
+const PLACEMENT_UNIQUE_CONSTRAINT = "worker_provider_bindings_unique";
+const UNIQUE_VIOLATION = "23505";
+
+async function refuseDuplicatePlacement<T>(
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const { code, constraint } = (error ?? {}) as {
+      code?: unknown;
+      constraint?: unknown;
+    };
+    if (
+      code === UNIQUE_VIOLATION && constraint === PLACEMENT_UNIQUE_CONSTRAINT
+    ) {
+      throw new StandardError({
+        code: "STATE_CONFLICT",
+        params: { reason: "placement_already_exists" },
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
 export {
   type AgentSettingChange,
   updateWorkerAgentSetting,
@@ -1258,6 +1284,118 @@ export function createMachineReadinessWorkflows(
     });
   }
 
+  async function lockRepairTargetBeforeEnrollment(
+    organizationId: string,
+    enrollmentId: string,
+  ): Promise<void> {
+    const targets = await transaction.query<
+      { target_worker_host_id: string | null }
+    >(
+      `select target_worker_host_id from bakery.worker_enrollments
+       where organization_id = $1 and id = $2`,
+      [organizationId, enrollmentId],
+    );
+    const workerHostId = targets.rows[0]?.target_worker_host_id ?? null;
+    if (workerHostId === null) return;
+    await transaction.query(
+      `select pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
+      [`worker-repair:${organizationId}:${workerHostId}`],
+    );
+    await transaction.query(
+      `select id from bakery.worker_hosts
+       where organization_id = $1 and id = $2
+       for update`,
+      [organizationId, workerHostId],
+    );
+  }
+
+  async function assertRepairTargetStillOpen(options: {
+    organizationId: string;
+    principalId: string;
+    enrollmentId: string;
+    workerHostId: string;
+    expectedCredentialGeneration: number | null;
+    metadata: RequestMetadata;
+  }): Promise<void> {
+    await transaction.query(
+      `select pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
+      [`worker-repair:${options.organizationId}:${options.workerHostId}`],
+    );
+    const hosts = await transaction.query<
+      { status: string; credential_generation: number }
+    >(
+      `select status, credential_generation
+       from bakery.worker_hosts
+       where organization_id = $1 and id = $2
+       for update`,
+      [options.organizationId, options.workerHostId],
+    );
+    const host = hosts.rows[0];
+    if (!host) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+    if (
+      host.status !== "revoked" ||
+      options.expectedCredentialGeneration !== host.credential_generation
+    ) {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+    await closeExpiredRepairsAndRejectPending({
+      organizationId: options.organizationId,
+      principalId: options.principalId,
+      workerHostId: options.workerHostId,
+      exceptEnrollmentId: options.enrollmentId,
+      metadata: options.metadata,
+    });
+  }
+
+  async function closeExpiredRepairsAndRejectPending(options: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    exceptEnrollmentId: string | null;
+    metadata: RequestMetadata;
+  }): Promise<void> {
+    const { organizationId, principalId, workerHostId, metadata } = options;
+    const expired = await transaction.query<{ id: string }>(
+      `update bakery.worker_enrollments
+          set canceled_at = clock_timestamp(),
+              updated_at = clock_timestamp(), version = version + 1
+        where organization_id = $1 and target_worker_host_id = $2
+          and consumed_at is null and canceled_at is null
+          and expires_at <= clock_timestamp()
+          and id is distinct from $3::uuid
+        returning id`,
+      [organizationId, workerHostId, options.exceptEnrollmentId],
+    );
+    for (const row of expired.rows) {
+      await appendEnrollmentEvent(
+        organizationId,
+        row.id,
+        "canceled",
+        workerHostId,
+        metadata,
+      );
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: "workerEnrollments.cancel",
+        resourceType: "worker_enrollment",
+        resourceId: row.id,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+      });
+    }
+    const pendingRepair = await transaction.query<{ id: string }>(
+      `select id from bakery.worker_enrollments
+       where organization_id = $1 and target_worker_host_id = $2
+         and consumed_at is null and canceled_at is null
+         and id is distinct from $3::uuid`,
+      [organizationId, workerHostId, options.exceptEnrollmentId],
+    );
+    if (pendingRepair.rows.length > 0) {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+  }
+
   async function insertEnrollment(options: {
     organizationId: string;
     principalId: string;
@@ -1497,24 +1635,44 @@ export function createMachineReadinessWorkflows(
         `select pg_advisory_xact_lock(hashtextextended($1::text, 0))`,
         [`worker-enrollment-cancel:${enrollmentId}`],
       );
+      await lockRepairTargetBeforeEnrollment(organizationId, enrollmentId);
       const predecessor = await loadEnrollmentForUpdate(
         organizationId,
         enrollmentId,
         now,
       );
-      if (
-        predecessor.state === "consumed" || predecessor.state === "canceled" ||
-        predecessor.state === "expired"
-      ) {
+      if (predecessor.state === "consumed") {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
-      await transaction.query(
-        `update bakery.worker_enrollments
-         set canceled_at = current_timestamp, updated_at = current_timestamp,
-             version = version + 1
-         where organization_id = $1 and id = $2`,
+      const successors = await transaction.query(
+        `select 1 from bakery.worker_enrollments
+         where organization_id = $1 and replacement_of_id = $2
+         limit 1`,
         [organizationId, predecessor.id],
       );
+      if (successors.rows.length > 0) {
+        throw new StandardError({ code: "STATE_CONFLICT" });
+      }
+      if (predecessor.targetWorkerHostId !== null) {
+        await assertRepairTargetStillOpen({
+          organizationId,
+          principalId,
+          enrollmentId: predecessor.id,
+          workerHostId: predecessor.targetWorkerHostId,
+          expectedCredentialGeneration:
+            predecessor.expectedCredentialGeneration,
+          metadata,
+        });
+      }
+      if (predecessor.canceledAt === null) {
+        await transaction.query(
+          `update bakery.worker_enrollments
+           set canceled_at = current_timestamp, updated_at = current_timestamp,
+               version = version + 1
+           where organization_id = $1 and id = $2`,
+          [organizationId, predecessor.id],
+        );
+      }
       const successor = await insertEnrollment({
         organizationId,
         principalId,
@@ -1531,13 +1689,15 @@ export function createMachineReadinessWorkflows(
         metadata,
         now,
       });
-      await appendEnrollmentEvent(
-        organizationId,
-        predecessor.id,
-        "canceled",
-        null,
-        metadata,
-      );
+      if (predecessor.state === "pending") {
+        await appendEnrollmentEvent(
+          organizationId,
+          predecessor.id,
+          "canceled",
+          null,
+          metadata,
+        );
+      }
       await appendAudit(transaction, {
         organizationId,
         principalId,
@@ -1635,43 +1795,13 @@ export function createMachineReadinessWorkflows(
       if (host.status !== "revoked") {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
-      const expired = await transaction.query<{ id: string }>(
-        `update bakery.worker_enrollments
-            set canceled_at = clock_timestamp(),
-                updated_at = clock_timestamp(), version = version + 1
-          where organization_id = $1 and target_worker_host_id = $2
-            and consumed_at is null and canceled_at is null
-            and expires_at <= clock_timestamp()
-          returning id`,
-        [organizationId, workerHostId],
-      );
-      for (const row of expired.rows) {
-        await appendEnrollmentEvent(
-          organizationId,
-          row.id,
-          "canceled",
-          workerHostId,
-          metadata,
-        );
-        await appendAudit(transaction, {
-          organizationId,
-          principalId,
-          operation: "workerEnrollments.cancel",
-          resourceType: "worker_enrollment",
-          resourceId: row.id,
-          requestId: metadata.requestId,
-          traceId: metadata.traceId,
-        });
-      }
-      const pendingRepair = await transaction.query<{ id: string }>(
-        `select id from bakery.worker_enrollments
-         where organization_id = $1 and target_worker_host_id = $2
-           and consumed_at is null and canceled_at is null`,
-        [organizationId, workerHostId],
-      );
-      if (pendingRepair.rows.length > 0) {
-        throw new StandardError({ code: "STATE_CONFLICT" });
-      }
+      await closeExpiredRepairsAndRejectPending({
+        organizationId,
+        principalId,
+        workerHostId,
+        exceptEnrollmentId: null,
+        metadata,
+      });
       const enrollment = await insertEnrollment({
         organizationId,
         principalId,
@@ -2092,23 +2222,25 @@ export function createMachineReadinessWorkflows(
           });
         }
       }
-      const inserted = await transaction.query<{ id: string }>(
-        `insert into bakery.worker_provider_bindings (
+      const inserted = await refuseDuplicatePlacement(() =>
+        transaction.query<{ id: string }>(
+          `insert into bakery.worker_provider_bindings (
            organization_id, worker_host_id, component_key, provider,
            billing_route, enabled, auth_mode, credential_location, secret_id
          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
          returning id`,
-        [
-          organizationId,
-          workerHostId,
-          input.componentKey,
-          input.provider,
-          input.billingRoute,
-          input.enabled ?? true,
-          input.authMode,
-          input.credentialLocation,
-          input.secretId ?? null,
-        ],
+          [
+            organizationId,
+            workerHostId,
+            input.componentKey,
+            input.provider,
+            input.billingRoute,
+            input.enabled ?? true,
+            input.authMode,
+            input.credentialLocation,
+            input.secretId ?? null,
+          ],
+        )
       );
       const bindingId = inserted.rows[0]?.id;
       if (!bindingId) throw new Error("WORKER_PROVIDER_BINDING_INSERT_FAILED");
@@ -2658,18 +2790,20 @@ export function createMachineReadinessWorkflows(
         });
       }
       await cancelOpenAttempts(transaction, bindingId);
-      await transaction.query(
-        `update bakery.worker_provider_bindings
+      await refuseDuplicatePlacement(() =>
+        transaction.query(
+          `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, safe_problem = $4,
              last_checked_at = null, updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2`,
-        [
-          organizationId,
-          bindingId,
-          modelProviderAccountId,
-          PLACEMENT_NOT_SIGNED_IN,
-        ],
+          [
+            organizationId,
+            bindingId,
+            modelProviderAccountId,
+            PLACEMENT_NOT_SIGNED_IN,
+          ],
+        )
       );
       await appendDomainEvent(transaction, {
         organizationId,
@@ -3157,17 +3291,23 @@ export function createMachineReadinessWorkflows(
         );
       }
       if (!accountId) throw new Error("MODEL_PROVIDER_ACCOUNT_UPSERT_FAILED");
-      const bindingUpdate = await transaction.query<
-        { auth_generation: number }
-      >(
-        `update bakery.worker_provider_bindings
+      const bindingUpdate = await refuseDuplicatePlacement(() =>
+        transaction.query<
+          { auth_generation: number }
+        >(
+          `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, auth_generation = auth_generation + 1,
              last_checked_at = clock_timestamp(), safe_problem = null,
              updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2
          returning auth_generation`,
-        [hostRow.organizationId, attempt.worker_provider_binding_id, accountId],
+          [
+            hostRow.organizationId,
+            attempt.worker_provider_binding_id,
+            accountId,
+          ],
+        )
       );
       const safeResult = {
         accountId,

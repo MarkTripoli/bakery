@@ -5,8 +5,13 @@ import {
   agentProbeTargets,
   programOnPath,
 } from "./agent-detection.ts";
+import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
-import { type AttemptProof, WorkerApiClient } from "./client.ts";
+import {
+  type AttemptProof,
+  attemptProofOf,
+  WorkerApiClient,
+} from "./client.ts";
 import {
   disabledMonitoring,
   initializeDenoMonitoring,
@@ -72,6 +77,7 @@ import {
 import {
   forgetModelKeyWhenAttemptEnds,
   readOncePerAttempt,
+  rememberPerAttempt,
 } from "./model-key.ts";
 
 export type WorkerMainOptions = {
@@ -331,6 +337,27 @@ export async function main(
     // test executor keeps exactly the actions it declares. The score judge
     // makes its one model call through the configured Claude Code CLI; any
     // other harness leaves it without a transport, so scores are unscored.
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const attemptPlacements = rememberPerAttempt((attemptId, proof) =>
+      client.attemptAccountPlacement(attemptId, proof)
+    );
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+      attemptPlacement: (assignment) => {
+        const proof = attemptProofOf(assignment);
+        if (proof === null) {
+          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
+        }
+        return attemptPlacements.read(assignment.attemptId, proof);
+      },
+    });
     const modelKeys = readOncePerAttempt((attemptId, proof) =>
       client.attemptModelKey(attemptId, proof)
     );
@@ -347,6 +374,8 @@ export async function main(
               readModelKey,
               authSourceDir: config.claudeAuthSourceDir ??
                 join(home!, ".claude"),
+              accountHomeFor: (assignment) =>
+                accountFolders.accountHomeFor("claude_code", assignment),
               claudeExecutable: claudeHarness.executable,
               model: claudeHarness.model,
               stateDir: config.stateDir,
@@ -407,6 +436,9 @@ export async function main(
         gatewayUrl: config.serverUrl,
         redactionSecrets: config.outputRedactionSecrets,
         authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("claude_code", assignment),
+        accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
         readModelKey,
         // The design tool is a capability binding (#436): a Paper connection
@@ -443,6 +475,8 @@ export async function main(
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         piAgentSourceDir: piAgentSourceDir!,
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("pi", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         capabilities: config.adapterCapabilities,
         readAttemptContext,
@@ -461,6 +495,8 @@ export async function main(
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         authSourceDir: config.codexAuthSourceDir ?? join(home!, ".codex"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("codex", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         readAttemptContext,
         readModelKey,
@@ -479,6 +515,9 @@ export async function main(
         stateDir: config.stateDir,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+          accountHomeFor: (assignment) =>
+            accountFolders.accountHomeFor("claude_code", assignment),
+          accountHomes: () => accountFolders.readinessHomes("claude_code"),
           claudeExecutable: claudeHarness.executable,
           model: claudeHarness.model,
           effort: claudeHarness.effort,
@@ -513,7 +552,11 @@ export async function main(
     // value. Doing it here rather than per adapter is what keeps "does this
     // harness clean up" from being a per-harness question.
     const sessionAwareExecutor = withSessionCredentialFile(
-      forgetModelKeyWhenAttemptEnds(workerExecutor, modelKeys),
+      forgetModelKeyWhenAttemptEnds(
+        workerExecutor,
+        modelKeys,
+        attemptPlacements,
+      ),
       {
         stateDir: config.stateDir,
       },
@@ -531,12 +574,8 @@ export async function main(
       }));
     }
     const agentDetection = new AgentDetector({
-      targets: agentProbeTargets(codingHarnesses, {
-        home,
-        claudeConfigDir: config.claudeAuthSourceDir,
-        codexHome: config.codexAuthSourceDir,
-        piAgentDir: piAgentSourceDir,
-      }),
+      targets: probeTargets,
+      placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
       acpLocations: {
         home: home ?? config.stateDir,
         findProgram: programOnPath,
@@ -555,6 +594,7 @@ export async function main(
       monitoring: options.monitoring,
       maintenance,
       agentDetection,
+      accountFolders,
       config,
       client,
       registrationStore,

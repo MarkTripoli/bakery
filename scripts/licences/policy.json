@@ -16,13 +16,13 @@
   "pendingOwnerDecision": [
     {
       "name": "axe-core",
-      "versions": ["4.13.0"],
+      "versions": ["4.13.0", "4.14.1"],
       "licence": "MPL-2.0",
       "reason": "weak copyleft, used unmodified as a test-time dependency"
     },
     {
       "name": "@axe-core/playwright",
-      "versions": ["4.13.0"],
+      "versions": ["4.14.1"],
       "licence": "MPL-2.0",
       "reason": "weak copyleft, used unmodified as a test-time dependency"
     },
@@ -58,7 +58,7 @@
     },
     {
       "name": "elkjs",
-      "versions": ["0.12.1"],
+      "versions": ["0.12.2"],
       "licence": "EPL-2.0 OR GPL-3.0-or-later",
       "reason": "dual licence, used unmodified under GPL-3.0-or-later with the AGPL and under EPL-2.0 with a commercial licence: the workflow canvas lays out its boxes in a lazily loaded browser worker; listed in NOTICE with its source location"
     }
@@ -146,7 +146,7 @@
   "jsrOverrides": [
     {
       "name": "@std/assert",
-      "version": "1.0.14",
+      "version": "1.0.19",
       "licence": "MIT",
       "source": "https://github.com/denoland/std/blob/main/LICENSE"
     },

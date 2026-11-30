@@ -884,12 +884,27 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "6bd9003a0ce9fa7ce591ee353da1de5032ac155f",
+    "83d0810e783386c22059c91b38bb3c66cd57d020",
   ];
-  const displacedBase = "5c875f58729135016aabea8dfffbd9123f371dd4";
+  const newestDisplacedBase = "16d390d9f4e29e7553b15d33df68072737dea838";
+  const newestDisplacedDigest =
+    "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
+  const latestDisplacedBase = "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7";
+  const displacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
+  const earlierDisplacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
+  const earliestDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
+  const displacedDigest =
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
+  const olderRebindBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
+  const olderRebindDigest =
+    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c";
+    "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe";
   const rejectedPriorDigests = [
+    olderRebindDigest,
+    "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+    "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
+    "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
     "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
     "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
     "sha256:ff37898da6b565f7b9d7c76450e0ac3d01ba17491225142d850d032247de1d40",
@@ -1331,10 +1346,40 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
+  const [
+    newestDisplaced,
+    latestDisplaced,
+    displaced,
+    earlierDisplaced,
+    earliestDisplaced,
+    olderRebind,
+    ...priorApprovals
+  ] = migration.priorApprovals;
   assertEquals(
-    migration.priorApprovals.map((approval) =>
-      approval.targetCompatibilityDigest
-    ),
+    [
+      newestDisplaced,
+      latestDisplaced,
+      displaced,
+      earlierDisplaced,
+      earliestDisplaced,
+      olderRebind,
+    ].map((
+      approval,
+    ) => [
+      approval.fromBaseRefs,
+      approval.targetCompatibilityDigest,
+    ]),
+    [
+      [[newestDisplacedBase], newestDisplacedDigest],
+      [[latestDisplacedBase], newestDisplacedDigest],
+      [[displacedBase], displacedDigest],
+      [[earlierDisplacedBase], displacedDigest],
+      [[earliestDisplacedBase], displacedDigest],
+      [[olderRebindBase], olderRebindDigest],
+    ],
+  );
+  assertEquals(
+    priorApprovals.map((approval) => approval.targetCompatibilityDigest),
     rejectedPriorDigests,
   );
   for (const approvedBase of approvedBases) {
@@ -1356,8 +1401,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   );
   assertEquals(
     isApprovedCompatibilityMigration(migration, {
-      baseRef: displacedBase,
-      resolvedBaseRef: displacedBase,
+      baseRef: latestDisplacedBase,
+      resolvedBaseRef: latestDisplacedBase,
       compatibilityDigest: approvedDigest,
     }),
     false,

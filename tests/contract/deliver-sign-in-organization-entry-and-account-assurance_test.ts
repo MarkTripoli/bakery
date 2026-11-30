@@ -252,10 +252,11 @@ Deno.test("GET /v1/invitations/{invitationId} previews only a pending, unexpired
     // Anti-enumeration: with the request id pinned (the trace id is minted
     // per request at ingress), every non-live case is the same problem,
     // field for field, as an identifier that never existed.
+    const previewProbeRequestId = crypto.randomUUID();
     const probe = async (invitationId: string) => {
       const response = await fixture.app.fetch(
         new Request(`${authTestOrigin}/v1/invitations/${invitationId}`, {
-          headers: { "x-request-id": `preview-probe-${suffix}` },
+          headers: { "x-request-id": previewProbeRequestId },
         }),
       );
       const { traceId: _traceId, ...problem } = await response.json();

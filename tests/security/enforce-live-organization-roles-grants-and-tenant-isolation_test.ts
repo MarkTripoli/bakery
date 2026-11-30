@@ -857,7 +857,7 @@ Deno.test("absent and foreign REST resources return identical bounded problems",
   ) => {
     const headers = new Headers({
       "Bakery-Organization-Id": selectedOrganization,
-      "x-request-id": "phase6-resource-problem",
+      "x-request-id": "00000000-0000-4000-8000-0000000000f6",
       traceparent: "00-11111111111111111111111111111111-2222222222222222-01",
       origin: "http://test",
       cookie,

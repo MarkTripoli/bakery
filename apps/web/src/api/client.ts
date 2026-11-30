@@ -1,3 +1,4 @@
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
 import { SOURCE_UNAVAILABLE_REASONS } from "@bakery/contracts/source-reasons";
 import {
   type ApiProblem,
@@ -40,6 +41,7 @@ export type SafeProblem = Readonly<{
    * `source_policy_changed`; never free text.
    */
   reason?: string;
+  existingResourceId?: string;
   /** Stable issue codes of a 422, such as a storage probe outcome. */
   issueCodes?: readonly string[];
   /** A 422's field paths (JSON Pointers) and plain messages. */
@@ -3117,10 +3119,15 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
           /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
         problem.code === "DEPENDENCY_UNAVAILABLE" &&
           typeof problem.reason === "string" &&
-          SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
+          (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
+            problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
         problem.code === "AUTH_FORBIDDEN" &&
           problem.reason === ACCOUNT_NOT_YOURS_REASON
       ? { reason: problem.reason }
+      : {}),
+    ...(problem.code === "STATE_CONFLICT" &&
+        typeof problem.existingResourceId === "string"
+      ? { existingResourceId: problem.existingResourceId }
       : {}),
     ...(problem.issueCodes ? { issueCodes: problem.issueCodes } : {}),
     ...(problem.issues ? { issues: problem.issues } : {}),

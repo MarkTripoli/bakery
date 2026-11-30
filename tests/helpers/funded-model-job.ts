@@ -26,7 +26,7 @@ export const fundedModelPolicy = {
 const defaultBilling = {
   provider: "openai",
   billingAccountId: "budget-test-account",
-  model: "gpt-5.6-luna",
+  model: "gpt-6-luna",
   billingRoute: "api",
   maxTokens: 1_000,
   maxUsdReservation: 0.1,

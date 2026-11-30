@@ -40,6 +40,7 @@ export function AddRepositoryDialog(
     applications,
     candidates,
     failure,
+    githubMissing,
     loadFailed,
     loading,
     onClose,
@@ -49,6 +50,7 @@ export function AddRepositoryDialog(
     readonly applications: readonly ApplicationResponse[];
     readonly candidates: readonly Candidate[];
     readonly failure: ProjectFailure | "already" | null;
+    readonly githubMissing: boolean;
     readonly loadFailed: boolean;
     readonly loading: boolean;
     readonly onClose: () => void;
@@ -111,7 +113,26 @@ export function AddRepositoryDialog(
       title={translate("projects.list.add.title" as never)}
       variant="form"
     >
-      {picked === null
+      {githubMissing
+        ? (
+          <UI.EmptyState
+            title={translate("projects.list.empty.noGithub.title" as never)}
+            description={translate(
+              "projects.list.empty.noGithub.description" as never,
+            )}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() =>
+                  void navigate({ to: "/settings/organization/integrations" })}
+              >
+                {translate("projects.list.openIntegrations" as never)}
+              </UI.Button>
+            }
+            variant="firstUse"
+          />
+        )
+        : picked === null
         ? (
           <UI.Stack gap="standard">
             <UI.Text variant="muted">

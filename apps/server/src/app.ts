@@ -49,6 +49,8 @@ import { createRouteContinuationRoutes } from "./modules/execution/route-continu
 import { createRepositoryRulesRoutes } from "./modules/repository-rules/index.ts";
 import { createArtifactKindsRoutes } from "./modules/artifact-kinds/index.ts";
 import { createMemoryRoutes } from "./modules/knowledge/memory-routes.ts";
+import { createMemoryActionRegistry } from "./modules/knowledge/memory-actions.ts";
+import { createMemoryHandlers } from "./modules/knowledge/memory-handlers.ts";
 import { createPluginPackageRoutes } from "./modules/catalog/plugin-routes.ts";
 import { githubIngress } from "./modules/catalog/integration-providers/github-ingress.ts";
 import {
@@ -69,6 +71,7 @@ import { createPluginInstallRoutes } from "./modules/catalog/plugin-install-rout
 import { createPluginAuthoringRoutes } from "./modules/workflows/plugin-authoring/routes.ts";
 import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-authoring/runner.ts";
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
+import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
 import {
   createFetchGitHubAppClient,
@@ -570,7 +573,10 @@ export function createApp(options: {
     },
   );
   const projectsRegistry = createProjectsActionRegistry(
-    createProjectsHandlers(options.config.auth.secret),
+    createProjectsHandlers(
+      options.config.auth.secret,
+      githubConnectedRepositories(installationTokenBroker),
+    ),
     {
       authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
       commandRunner: createPostgresCommandRunner(),
@@ -906,6 +912,10 @@ export function createApp(options: {
             cursorSecret: options.config.auth.secret,
             secretsKey: options.config.secretsKey,
           }),
+          createMemoryActionRegistry(
+            options.pgDatabase,
+            createMemoryHandlers(),
+          ),
         ],
         offered: sessionOperationScopes(),
       }),

@@ -12,7 +12,12 @@ import {
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { OrganizationActor } from "./authority.ts";
-import { roleHasPermission, rolePermissions } from "./permissions.ts";
+import {
+  accessMinimumRole,
+  permissionMinimumRole,
+  roleHasPermission,
+  rolePermissions,
+} from "./permissions.ts";
 import { minimalScopes, scopeAllows } from "./scopes.ts";
 
 type PermissionPrincipal = Readonly<{
@@ -99,8 +104,7 @@ export function authorize(
 ): void {
   const roleAllows = principal.role !== undefined &&
     roleHasPermission(principal.role, permission);
-  const customAllows = principal.customRole?.permissions.includes(permission) ??
-    false;
+  const customAllows = heldCustomPermissions(principal).includes(permission);
   const grantAllows = (resource.action !== undefined &&
     principal.capabilities.includes(resource.action)) ||
     documentGrantPermits(principal.artifactGrant, permission);
@@ -172,6 +176,36 @@ export function authorizeOrganizationAction(
     );
   }
   authorize(actor, permissionForAction(action.name), { action: action.name });
+  if (viewerReachesDeveloperChange(action, actor)) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
+}
+
+const readMethods = new Set(["GET", "HEAD"]);
+
+function viewerReachesDeveloperChange(
+  action: ActionDefinition,
+  actor: OrganizationActor,
+): boolean {
+  return actor.role === OrganizationRole.Viewer &&
+    !readMethods.has(action.method.toUpperCase()) &&
+    accessMinimumRole(action.policy.access) === OrganizationRole.Developer &&
+    !actor.capabilities.includes(action.name) &&
+    !heldCustomPermissions(actor).includes(permissionForAction(action.name));
+}
+
+export function heldCustomPermissions(
+  principal: Pick<PermissionPrincipal, "role" | "customRole">,
+): readonly CatalogPermissionKey[] {
+  const permissions = principal.customRole?.permissions ?? [];
+  return principal.role === OrganizationRole.Guest
+    ? permissions.filter((permission) => !isAdministratorKey(permission))
+    : permissions;
+}
+
+export function isAdministratorKey(permission: string): boolean {
+  return permissionMinimumRole(permission as CatalogPermissionKey) ===
+    OrganizationRole.Admin;
 }
 
 /** Permission keys the catalog assigns to an exact action, or undefined for an unknown or keyless one. */
@@ -218,7 +252,7 @@ function allPermissions(actor: OrganizationActor): CatalogPermissionKey[] {
     actor.role === undefined
   ) return [];
   const fromRole = actor.role === undefined ? [] : rolePermissions[actor.role];
-  const fromCustom = actor.customRole?.permissions ?? [];
+  const fromCustom = heldCustomPermissions(actor);
   const fromGrants = actor.capabilities.flatMap((action) => {
     const catalog = catalogByName.get(action as CatalogActionName);
     return catalog?.permission === null || catalog?.permission === undefined

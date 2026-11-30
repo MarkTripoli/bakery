@@ -62,12 +62,28 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     finishId ?? null,
   );
   const [failed, setFailed] = useState(false);
+  const [gone, setGone] = useState(false);
   const [failTick, setFailTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [changing, setChanging] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const waitingSince = useRef(Date.now());
   const createKey = useRef<string | null>(null);
+  const goneTitle = useRef<HTMLHeadingElement>(null);
+  const focusNameAfterRestart = useRef(false);
+  useEffect(() => {
+    if (gone) {
+      goneTitle.current?.focus();
+    } else if (
+      focusNameAfterRestart.current && !finishId && enrollmentId === null
+    ) {
+      const field = document.getElementById("machine-add-name");
+      if (field) {
+        field.focus();
+        focusNameAfterRestart.current = false;
+      }
+    }
+  }, [gone, finishId, enrollmentId]);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
@@ -138,6 +154,13 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     });
     setBusy(false);
     setChanging(false);
+    if (
+      !result.ok && result.error.kind === "problem" &&
+      result.error.problem.code === "RESOURCE_NOT_FOUND"
+    ) {
+      setGone(true);
+      return;
+    }
     if (!result.ok) {
       setFailed(true);
       setFailTick((tick) => tick + 1);
@@ -238,6 +261,36 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
           </UI.Button>
         }
         variant="firstUse"
+      />,
+    );
+  }
+
+  if (gone) {
+    return frame(
+      <UI.EmptyState
+        title={translate("machines.add.gone.title" as never)}
+        titleRef={goneTitle}
+        description={translate("machines.add.gone.description" as never)}
+        action={
+          <UI.Button
+            variant="primary"
+            onClick={() => {
+              focusNameAfterRestart.current = true;
+              setGone(false);
+              setAnswers(initialAddAnswers);
+              setIssued(null);
+              setEnrollmentId(null);
+              setShowProblems(false);
+              createKey.current = null;
+              void navigate({
+                to: "/machines/new",
+                search: { finish: undefined },
+              });
+            }}
+          >
+            {translate("machines.add.gone.startAgain" as never)}
+          </UI.Button>
+        }
       />,
     );
   }

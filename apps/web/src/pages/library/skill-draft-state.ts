@@ -3,7 +3,17 @@ import type {
   SkillDraftCheckResponse,
   SkillDraftResponse,
 } from "../../api/client.ts";
-import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
+import {
+  SKILL_DRAFT_TOO_LARGE,
+  SKILL_DRAFT_UNCHANGED,
+  SKILL_FILE_STORAGE_UNCONFIGURED,
+  SKILL_PATH_COLLISION,
+} from "@bakery/contracts/skill-storage-reasons";
+import {
+  asyncKindForError,
+  failureStatus,
+  problemReason,
+} from "../../app/async-state.ts";
 import type { Words } from "./skills-state.ts";
 
 export const SKILL_BYTES_LIMIT = 10 * 1024 * 1024;
@@ -24,6 +34,7 @@ export type DraftFile = {
 export type DraftProblem = {
   readonly file: string | null;
   readonly line: number | null;
+  readonly column: number | null;
   readonly code: string;
   readonly message: string;
   readonly missingPath: string | null;
@@ -52,15 +63,16 @@ function asFile(value: unknown): DraftFile | null {
 function asProblem(value: unknown): DraftProblem | null {
   if (!isRecord(value)) return null;
   const { file, line, code, message, missingPath } = value;
-  return typeof message === "string" && typeof code === "string"
-    ? {
-      file: typeof file === "string" ? file : null,
-      line: typeof line === "number" ? line : null,
-      code,
-      message,
-      missingPath: typeof missingPath === "string" ? missingPath : null,
-    }
-    : null;
+  if (typeof message !== "string" || typeof code !== "string") return null;
+  const located = /^Column (\d+): ([\s\S]*)$/.exec(message);
+  return {
+    file: typeof file === "string" ? file : null,
+    line: typeof line === "number" ? line : null,
+    column: located === null ? null : Number(located[1]),
+    code,
+    message: located === null ? message : located[2]!,
+    missingPath: typeof missingPath === "string" ? missingPath : null,
+  };
 }
 
 export function typedDraft(draft: SkillDraftResponse): TypedDraft {
@@ -244,32 +256,43 @@ export function sizeWords(
     values: { used: megabytes, count: draft.files.length },
   };
 }
-export function problemWords(problem: DraftProblem): Words {
+export type Said = string | Words;
+
+export function problemWords(
+  problem: DraftProblem,
+): { where: Said; sentence: Said } {
   if (problem.code === "license") {
     return {
-      key: "library.skills.editor.problems.licence" as MessageKey,
-      values: {},
+      where: said("library.skills.editor.problems.where.settings"),
+      sentence: said("library.skills.editor.problems.licence"),
     };
   }
   if (problem.file === null) {
     return {
-      key: "library.skills.editor.problems.whole" as MessageKey,
-      values: { message: problem.message },
+      where: said("library.skills.editor.problems.where.whole"),
+      sentence: problem.message,
     };
   }
-  return problem.line === null
-    ? {
-      key: "library.skills.editor.problems.file" as MessageKey,
-      values: { file: problem.file, message: problem.message },
-    }
-    : {
-      key: "library.skills.editor.problems.line" as MessageKey,
-      values: {
-        file: problem.file,
-        line: problem.line,
-        message: problem.message,
+  return {
+    where: problem.line === null ? problem.file : problem.column === null
+      ? {
+        key: "library.skills.editor.problems.where.line" as MessageKey,
+        values: { file: problem.file, line: problem.line },
+      }
+      : {
+        key: "library.skills.editor.problems.where.column" as MessageKey,
+        values: {
+          file: problem.file,
+          line: problem.line,
+          column: problem.column,
+        },
       },
-    };
+    sentence: problem.message,
+  };
+}
+
+function said(key: string): Words {
+  return { key: key as MessageKey, values: {} };
 }
 
 export type DraftFailure =
@@ -277,17 +300,36 @@ export type DraftFailure =
   | "conflict"
   | "tooLarge"
   | "rejected"
+  | "licenceRejected"
   | "nameTaken"
   | "offline"
+  | "storageUnconfigured"
+  | "unchanged"
   | "failed";
+
+export function licenceFailure(error: unknown): DraftFailure {
+  const failure = draftFailure(error);
+  return failure === "rejected" ? "licenceRejected" : failure;
+}
 
 export function draftFailure(error: unknown): DraftFailure {
   if (asyncKindForError(error) === "offline") return "offline";
+  if (problemReason(error) === SKILL_FILE_STORAGE_UNCONFIGURED) {
+    return "storageUnconfigured";
+  }
+  if (problemReason(error) === SKILL_DRAFT_UNCHANGED) return "unchanged";
   switch (failureStatus(error)) {
     case 403:
       return "forbidden";
     case 409:
-      return "nameTaken";
+      switch (problemReason(error)) {
+        case SKILL_PATH_COLLISION:
+          return "nameTaken";
+        case SKILL_DRAFT_TOO_LARGE:
+          return "tooLarge";
+        default:
+          return "conflict";
+      }
     case 412:
       return "conflict";
     case 413:

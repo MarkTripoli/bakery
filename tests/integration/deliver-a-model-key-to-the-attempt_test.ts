@@ -1,4 +1,4 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import {
   adminRequest,
@@ -11,6 +11,10 @@ import {
 import type { WorkerAssignment } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
+import {
+  permittedAccountPlacement,
+  readJobKeyScope,
+} from "@bakery/persistence/model-key-coverage";
 
 type SecretsFixture = Awaited<ReturnType<typeof openSecretsFixture>>;
 type Worker = Awaited<ReturnType<typeof registeredWorker>>;
@@ -704,6 +708,373 @@ Deno.test("a machine whose only key version has expired is not ready for api-pai
     );
     assertEquals(await meteredModelReady(fixture, worker), false);
     assertEquals((await claimStatus(fixture, worker)).status, 204);
+  } finally {
+    await f.cleanup();
+  }
+});
+
+function readAccountPlacement(
+  fixture: WorkerFixture,
+  worker: Worker,
+  assignment: WorkerAssignment,
+  fence = assignment.fence,
+): Promise<Response> {
+  return Promise.resolve(fixture.app.fetch(
+    new Request(
+      `${fixture.config.publicBaseUrl}/v1/worker/attempts/${assignment.attemptId}/account-placement`,
+      {
+        headers: {
+          authorization: `Bearer ${worker.credential}`,
+          "X-Worker-Session-Id": worker.registration.workerSessionId,
+          "X-Worker-Session-Generation":
+            worker.registration.workerSessionGeneration,
+          "X-Worker-Lease-Token": assignment.leaseToken,
+          "X-Worker-Fence": fence,
+          "X-Bakery-Worker-Protocol-Version": "2",
+        },
+      },
+    ),
+  ));
+}
+
+async function subscriptionPlacement(
+  fixture: WorkerFixture,
+  worker: Worker,
+  owner: string | null,
+): Promise<{ bindingId: string; accountId: string }> {
+  const created = await adminRequest(
+    fixture,
+    `/v1/workers/${worker.registration.workerHostId}/provider-bindings`,
+    {
+      componentKey: "harness.claude",
+      provider: "anthropic",
+      billingRoute: "subscription",
+      authMode: "host_native",
+      credentialLocation: "harness_host",
+    },
+    { idempotencyKey: crypto.randomUUID() },
+  );
+  assertEquals(created.status, 201, await created.clone().text());
+  const bindingId = (await created.json() as { id: string }).id;
+  const account = await fixture.pgDatabase.query<{ id: string }>(
+    `insert into bakery.model_provider_accounts
+       (organization_id, provider, billing_identity, identity_hash,
+        billing_route, display_identity, owner_principal_id, kind)
+     values ($1, 'anthropic', $2, $2, 'subscription', 'Claude Max', $3,
+             'subscription')
+     returning id`,
+    [fixture.organizationId, crypto.randomUUID(), owner],
+  );
+  const accountId = account.rows[0]!.id;
+  await fixture.pgDatabase.query(
+    `update bakery.worker_provider_bindings
+        set model_provider_account_id = $2
+      where id = $1`,
+    [bindingId, accountId],
+  );
+  return { bindingId, accountId };
+}
+
+async function placementIdOf(response: Response): Promise<string | null> {
+  assertEquals(response.status, 200, await response.clone().text());
+  assertEquals(response.headers.get("cache-control"), "no-store");
+  return (await response.json() as { placementId: string | null })
+    .placementId;
+}
+
+Deno.test("the attempt reads the placement of the person who started it, never another person's", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-account-placement",
+    });
+    const { assignment } = await claimMeteredJob(
+      fixture,
+      worker,
+      "subscription",
+    );
+    await reportHarnesses(fixture, worker);
+    const { bindingId, accountId } = await subscriptionPlacement(
+      fixture,
+      worker,
+      f.principalId,
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      bindingId,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = null where id = $1",
+      [accountId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = $2 where id = $1",
+      [accountId, f.principalId],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.worker_provider_bindings set safe_problem = 'signed_out_on_request' where id = $1",
+      [bindingId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    await fixture.pgDatabase.query(
+      "update bakery.worker_provider_bindings set safe_problem = null, enabled = false where id = $1",
+      [bindingId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      null,
+    );
+
+    const stale = await readAccountPlacement(
+      fixture,
+      worker,
+      assignment,
+      String(BigInt(assignment.fence) + 1n),
+    );
+    assert(stale.status >= 400, await stale.clone().text());
+    await stale.body?.cancel();
+  } finally {
+    await f.cleanup();
+  }
+});
+
+const HARNESS_CAPABILITIES = [
+  ...workerFixtureCapabilities,
+  "harness:claude_code",
+];
+
+const MODEL_CHECK_PASSES = [{
+  checkId: "capability:model",
+  checkVersion: "claude-auth-1",
+  status: "pass",
+  observedAt: OBSERVED,
+}];
+
+async function subscriptionModelJob(fixture: WorkerFixture): Promise<string> {
+  const job = await seedFundedModelJob(
+    fixture.pgDatabase,
+    fixture.organizationId,
+    fixture.principalId,
+    {
+      agentConfig: {
+        harness: "claude_code",
+        billing: {
+          provider: "anthropic",
+          billingAccountId: "budget-test-account",
+          model: "claude-fixture",
+          billingRoute: "subscription",
+          maxTokens: 1000,
+          maxUsdReservation: 0.1,
+          pricingMetadataSnapshot: "budget-test-price-v1",
+        },
+      },
+    },
+  );
+  return job.jobId;
+}
+
+async function claimWithModel(fixture: WorkerFixture, worker: Worker) {
+  const claimKey = crypto.randomUUID();
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/claims",
+    {
+      claimKey,
+      workerHostId: worker.registration.workerHostId,
+      capabilities: HARNESS_CAPABILITIES,
+    },
+    { idempotencyKey: claimKey },
+  );
+  const body = response.status === 200
+    ? await response.json() as { jobId: string }
+    : (await response.body?.cancel(), null);
+  return { status: response.status, jobId: body?.jobId ?? null };
+}
+
+async function choiceFor(
+  fixture: WorkerFixture,
+  worker: Worker,
+  jobId: string,
+) {
+  const client = await fixture.pgDatabase.connect();
+  try {
+    return await permittedAccountPlacement(
+      client,
+      fixture.organizationId,
+      worker.registration.workerHostId,
+      await readJobKeyScope(client, fixture.organizationId, jobId),
+    );
+  } finally {
+    client.release();
+  }
+}
+
+Deno.test("a machine with placements refuses a job whose starter has none there: no_permitted_account", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-no-permitted-account",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const { accountId } = await subscriptionPlacement(fixture, worker, null);
+    const jobId = await subscriptionModelJob(fixture);
+    assertEquals(await choiceFor(fixture, worker, jobId), {
+      ok: false,
+      reason: "no_permitted_account",
+    });
+    assertEquals((await claimWithModel(fixture, worker)).status, 204);
+
+    await fixture.pgDatabase.query(
+      "update bakery.model_provider_accounts set owner_principal_id = $2 where id = $1",
+      [accountId, f.principalId],
+    );
+    assertEquals(await claimWithModel(fixture, worker), {
+      status: 200,
+      jobId,
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("a machine with no placements for the agent still takes the job in its default home", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-no-placements",
+      capabilities: HARNESS_CAPABILITIES,
+    });
+    await reportHarnesses(fixture, worker, MODEL_CHECK_PASSES);
+    const jobId = await subscriptionModelJob(fixture);
+    assertEquals(await choiceFor(fixture, worker, jobId), {
+      ok: true,
+      placementId: null,
+    });
+    assertEquals(await claimWithModel(fixture, worker), {
+      status: 200,
+      jobId,
+    });
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("with two placements for the same starter on one machine, the lower id wins until a per-person default exists", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-lowest-placement",
+    });
+    const { assignment } = await claimMeteredJob(
+      fixture,
+      worker,
+      "subscription",
+    );
+    await reportHarnesses(fixture, worker);
+    const first = await subscriptionPlacement(fixture, worker, f.principalId);
+    const second = await subscriptionPlacement(fixture, worker, f.principalId);
+    assertNotEquals(first.bindingId, second.bindingId);
+    const lowest = await fixture.pgDatabase.query<{ id: string }>(
+      `select min(id::text) as id from bakery.worker_provider_bindings
+        where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(
+      await placementIdOf(
+        await readAccountPlacement(fixture, worker, assignment),
+      ),
+      lowest.rows[0]!.id,
+    );
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("a second unassigned placement or a repeated key binding for one agent is a 409, never a 500", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const fixture = asWorkerFixture(f);
+    const worker = await registeredWorker(fixture, {
+      name: "issue1137-duplicate-placement",
+    });
+    await reportHarnesses(fixture, worker);
+    const unassigned = () =>
+      adminRequest(
+        fixture,
+        `/v1/workers/${worker.registration.workerHostId}/provider-bindings`,
+        {
+          componentKey: "harness.claude",
+          provider: "anthropic",
+          billingRoute: "subscription",
+          authMode: "host_native",
+          credentialLocation: "harness_host",
+        },
+        { idempotencyKey: crypto.randomUUID() },
+      );
+    const created = await unassigned();
+    assertEquals(created.status, 201, await created.clone().text());
+    await created.body?.cancel();
+    assertEquals(await refusal(await unassigned()), [
+      409,
+      "placement_already_exists",
+    ]);
+
+    const job = await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const secretId = await saveKey(
+      f,
+      job.applicationId,
+      "openai",
+      `sk-${crypto.randomUUID()}`,
+    );
+    const bound = await bindKey(
+      fixture,
+      worker,
+      secretId,
+      "openai",
+      "harness.pi",
+    );
+    assertEquals(bound.status, 201, await bound.clone().text());
+    await bound.body?.cancel();
+    assertEquals(
+      await refusal(
+        await bindKey(fixture, worker, secretId, "openai", "harness.pi"),
+      ),
+      [409, "placement_already_exists"],
+    );
+    const rows = await fixture.pgDatabase.query<{ count: number }>(
+      `select count(*)::int as count from bakery.worker_provider_bindings
+        where worker_host_id = $1`,
+      [worker.registration.workerHostId],
+    );
+    assertEquals(rows.rows[0]!.count, 2);
   } finally {
     await f.cleanup();
   }

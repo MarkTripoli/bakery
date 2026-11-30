@@ -88,11 +88,16 @@ import type {
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import { COORDINATOR_TURN_ACTION } from "../../../packages/contracts/src/coordinator-turn.ts";
 import {
+  type AccountHomeFor,
+  type AccountHomes,
+  accountSourceDir,
+  anyAccountHomeReady,
   type HarnessCredentials,
   harnessCredentials,
   meteredModelKey,
   type ModelKeyVariables,
   type ReadModelKey,
+  redactionSourceDir,
 } from "./model-key.ts";
 import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
 
@@ -212,6 +217,8 @@ export type ClaudeHarnessOptions = {
    * Required: a run without credentials fails closed before the CLI starts.
    */
   readonly authSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
+  readonly accountHomes?: AccountHomes;
   readonly eventRecorder?: ClaudeHarnessEventRecorder;
   readonly inner?: WorkerExecutor;
 };
@@ -2043,15 +2050,19 @@ function claudeCredentials(
   configPath: string,
   assignment: JobAssignment,
 ): Promise<HarnessCredentials> {
+  const source = accountSourceDir(
+    options.accountHomeFor,
+    assignment,
+    options.authSourceDir,
+    "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
+  );
   return harnessCredentials({
     assignment,
     readModelKey: options.readModelKey,
     variables: CLAUDE_MODEL_KEY_VARIABLES,
-    prepareNative: () => prepareClaudeAuth(options.authSourceDir, configPath),
-    nativeSecrets: () =>
-      harnessCredentialSecrets(
-        join(options.authSourceDir, CLAUDE_AUTH_ALLOWLIST[0]),
-      ),
+    prepareNative: async () => prepareClaudeAuth(await source(), configPath),
+    nativeSecrets: async () =>
+      harnessCredentialSecrets(join(await source(), CLAUDE_AUTH_ALLOWLIST[0])),
     unavailable: () =>
       harnessCredentialUnavailable(
         "CLAUDE",
@@ -2070,9 +2081,13 @@ function claudeCredentials(
 }
 
 async function claudeModelCheck(
-  authSourceDir: string,
+  options: ClaudeHarnessOptions,
 ): Promise<WorkerInventoryCheck> {
-  const available = await claudeAuthSourceAvailable(authSourceDir);
+  const available = await anyAccountHomeReady(
+    options.accountHomes,
+    options.authSourceDir,
+    claudeAuthSourceAvailable,
+  );
   return {
     checkId: CLAUDE_MODEL_CHECK_ID,
     checkVersion: CLAUDE_MODEL_CHECK_VERSION,
@@ -2148,15 +2163,20 @@ export function createClaudeHarnessExecutor(
       ) {
         return await inner?.credentialRedactionSecrets?.(assignment) ?? [];
       }
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.authSourceDir,
+      );
       return await harnessCredentialSecrets(
-        join(options.authSourceDir, CLAUDE_AUTH_ALLOWLIST[0]),
+        join(source, CLAUDE_AUTH_ALLOWLIST[0]),
       );
     },
     async readinessChecks() {
       const delegated = await inner?.readinessChecks?.() ?? [];
       const checks = [
         ...delegated.filter((check) => check.checkId !== CLAUDE_MODEL_CHECK_ID),
-        await claudeModelCheck(options.authSourceDir),
+        await claudeModelCheck(options),
       ];
       return await harnessReadinessChecks(checks, guard, harnessBusy);
     },

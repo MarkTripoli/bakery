@@ -1,5 +1,8 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
-import { createSkillSourceAdapter } from "../../apps/server/src/modules/catalog/source-adapters.ts";
+import {
+  createSkillSourceAdapter,
+  prepareSkillSourceScratch,
+} from "../../apps/server/src/modules/catalog/source-adapters.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 
 const [unrelatedReadPath, unrelatedWritePath] = Deno.args;
@@ -13,7 +16,7 @@ const digest = Array.from(
   (byte) => byte.toString(16).padStart(2, "0"),
 ).join("");
 const objectKey =
-  `organizations/launcher/skill-versions/probe/sha256/${digest}`;
+  `organizations/${crypto.randomUUID()}/skill-versions/${crypto.randomUUID()}/sha256/${digest}`;
 const store = new SkillFileStore(root);
 await store.putIfAbsent(objectKey, content, digest);
 assertEquals(await store.read(objectKey, digest, content.byteLength), content);
@@ -26,7 +29,9 @@ await assertRejects(() =>
     requestedRevision: "main",
   })
 );
-const scratch = await Deno.lstat(`${root}/.bakery-source-scratch`);
+const scratchRoot = await prepareSkillSourceScratch(root);
+assertEquals(scratchRoot, `${root}/.bakery-source-scratch`);
+const scratch = await Deno.lstat(scratchRoot);
 assert(scratch.isDirectory);
 assertEquals(scratch.uid, Deno.uid());
 assertEquals(scratch.mode! & 0o777, 0o700);

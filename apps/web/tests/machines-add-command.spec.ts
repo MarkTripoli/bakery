@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, type Request, test } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -33,6 +33,7 @@ type Fixture = {
   readFailures: number;
   reads: number;
   list: unknown[];
+  replacementGone: boolean;
 };
 
 function fixture(over: Partial<Fixture> = {}): Fixture {
@@ -49,6 +50,7 @@ function fixture(over: Partial<Fixture> = {}): Fixture {
     readFailures: 0,
     reads: 0,
     list: [],
+    replacementGone: false,
     ...over,
   };
 }
@@ -153,6 +155,22 @@ async function open(
     (url) => url.pathname.endsWith("/replacements"),
     (route) => {
       f.replacements.push(route.request());
+      if (f.replacementGone) {
+        return route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.dev/problems/resource-not-found",
+            title: "Not found",
+            status: 404,
+            code: "RESOURCE_NOT_FOUND",
+            detail: "The resource was not found.",
+            requestId: "00000000-0000-4000-8000-0000000000f1",
+            traceId: "0123456789abcdef0123456789abcdef",
+            retryable: false,
+          }),
+        });
+      }
       return route.fulfill(json({
         enrollmentId: SECOND_ENROLLMENT_ID,
         enrollmentToken: "fixture-setup-code-0002",
@@ -426,6 +444,53 @@ test.describe("add a machine with one command", () => {
     );
     expect(f.replacements).toHaveLength(1);
   });
+
+  test("a canceled setup before the sweep makes a new command", async ({ page }) => {
+    const f = fixture();
+    await open(page, f);
+    await getTheCommand(page);
+    f.state = "canceled";
+    await page.getByRole("button", { name: "Get a new command" }).click();
+    await expect(page.locator("[data-ui-component=codeBlock]")).toContainText(
+      NEW_COMMAND,
+    );
+    expect(f.replacements).toHaveLength(1);
+  });
+
+  for (const state of ["expired", "canceled"] as const) {
+    test(`a ${state} setup removed after 30 days opens a blank form`, async ({ page }) => {
+      const f = fixture({ replacementGone: true });
+      await open(page, f);
+      await page.getByLabel("Name").fill("build-box-01");
+      await getTheCommand(page);
+      f.state = state;
+      await page.getByRole("button", { name: "Get a new command" }).click();
+      const title = page.getByRole("heading", {
+        name: "This setup is no longer available",
+      });
+      await expect(title).toBeVisible();
+      await expect(title).toBeFocused();
+      await expect(page.getByText(
+        "Bakery removes a setup 30 days after it expires or is canceled. This command can't be replaced.",
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(
+        0,
+      );
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      await expect(page.locator("[data-ui-component=codeBlock]")).toHaveCount(
+        0,
+      );
+      const startAgain = page.getByRole("button", { name: "Start again" });
+      await startAgain.focus();
+      await startAgain.press("Enter");
+      await expect(page).toHaveURL(/\/machines\/new$/);
+      await expect(page.getByRole("button", { name: "Get the command" }))
+        .toBeVisible();
+      await expect(page.getByLabel("Name")).toHaveValue("");
+      await expect(page.getByLabel("Name")).toBeFocused();
+      expect(f.replacements).toHaveLength(1);
+    });
+  }
 
   test("Change warns, cancels the old command, and asks again", async ({ page }) => {
     const f = fixture();

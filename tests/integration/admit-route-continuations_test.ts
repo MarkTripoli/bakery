@@ -37,7 +37,7 @@ import { admitRepositoryExecutionJob } from "../../packages/persistence/src/repo
 
 const SOURCE = {
   provider: "openai",
-  model: "gpt-5.6-luna",
+  model: "gpt-6-luna",
   harness: "pi",
   billingRoute: "api_metered",
 };
@@ -366,7 +366,7 @@ Deno.test("admit: a queued step is re-pinned and re-priced in place, with one re
     assertEquals(result.targetRouteId, seeded.targetRoute);
     assertEquals(result.previousPin, {
       provider: "openai",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       billingRoute: "api",
       billingAccountId: "budget-test-account",
     });
@@ -841,7 +841,7 @@ Deno.test("admit: spend in flight is refused, because it stays reserved and reco
              budget_reservation_id
            ) select gen_random_uuid(), $1, $2, $3, gen_random_uuid(), gen_random_uuid(),
                     gen_random_uuid(), 1, 1, gen_random_uuid(), 'fact-1', 'digest',
-                    'openai', 'budget-test-account', 'gpt-5.6-luna', 'api', 1, 1,
+                    'openai', 'budget-test-account', 'gpt-6-luna', 'api', 1, 1,
                     0, 'unknown', 'call-2', 'budget-test-price-v1', 'usage-1', now(),
                     j.installation_reservation_id
                from bakery.jobs j where j.id = $4`,

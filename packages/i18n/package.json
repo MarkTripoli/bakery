@@ -15,6 +15,6 @@
     "build": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate"
   },
   "dependencies": {
-    "intl-messageformat": "11.2.15"
+    "intl-messageformat": "12.2.1"
   }
 }
