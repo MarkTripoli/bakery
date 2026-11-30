@@ -415,7 +415,19 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             </UI.AlertBanner>
           )
           : loading
-          ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
+          ? (
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("files.loading")}
+              data-testid="files-loading"
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          )
           : detailsPanel !== null && ownPage
           ? detailsPanel
           : search.view === "open" && selected !== null

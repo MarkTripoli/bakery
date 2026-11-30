@@ -165,6 +165,7 @@ export * from "./molecules/ListSection.tsx";
 export * from "./molecules/MarkdownPreview.tsx";
 export * from "./molecules/ProblemList.tsx";
 export * from "./organisms/CodeEditor.tsx";
+export * from "./organisms/StatusPage.tsx";
 export * from "./organisms/PageSkeleton.tsx";
 export * from "./organisms/LoadingScreen.tsx";
 export * from "./code-language.ts";

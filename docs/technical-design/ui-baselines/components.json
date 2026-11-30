@@ -1,5 +1,5 @@
 {
-  "revision": "8f8979ff5d5c0a93a6c067e11b36dfafabf117b7e52d78c2b534b17947a54f57",
+  "revision": "83a9adfa741fd21c32d1d154aa78b265c3e68be67e1cb90c314cda9570ac714c",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -6984,6 +6984,134 @@
           "desktop-light-fine"
         ]
       }
+    },
+    {
+      "id": "ui.statusPage",
+      "name": "StatusPage",
+      "description": "Fills the content area with a scene, one heading, one sentence and one next step when a page cannot be shown: not found, a server error, no access, offline, reconnecting or maintenance.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/StatusPage",
+      "usage": {
+        "whenToUse": "Explain why a whole page cannot show and give one way forward: a missing page, a failed route, no access or a lost connection.",
+        "whenNotToUse": "Do not use it for a failure inside one region of a drawn page (use ErrorState) or while waiting (use PageSkeleton or LoadingScreen).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "region",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "The heading takes focus when the page appears. The scene is decorative."
+      },
+      "tokens": [
+        "--color-fg",
+        "--color-fg-muted",
+        "--layout-field-label",
+        "--layout-inspector",
+        "--space-0",
+        "--space-10",
+        "--space-2",
+        "--space-4",
+        "--space-6",
+        "--type-body",
+        "--type-heading-page"
+      ],
+      "variants": [
+        "not-found",
+        "server-error",
+        "forbidden",
+        "offline",
+        "reconnecting",
+        "maintenance"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws the status page with its scene, heading, sentence and button.",
+          "variants": [
+            "not-found",
+            "server-error",
+            "forbidden",
+            "offline",
+            "reconnecting",
+            "maintenance"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component StatusPage; no Paper frame names it."
     },
     {
       "id": "ui.pageSkeleton",

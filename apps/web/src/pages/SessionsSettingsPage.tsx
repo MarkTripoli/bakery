@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { formatDate } from "@bakery/i18n";
-import { authProblemCode } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { browserSessionsListQueryOptions } from "../api/query.ts";
 import { SESSION_REVOKE_PATH } from "../app/auth-paths.ts";
@@ -9,6 +8,7 @@ import { deviceKind, otherSessions } from "../app/browser-sessions.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SessionsSettingsScreen } from "../screens/SessionsSettingsScreen.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 /**
  * `/settings/sessions`: the list is a scoped query — an expired
@@ -29,7 +29,7 @@ export function SessionsSettingsPage(
 
   const sessions = useQuery({
     ...browserSessionsListQueryOptions(api, scope),
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
 
   const others = sessions.data

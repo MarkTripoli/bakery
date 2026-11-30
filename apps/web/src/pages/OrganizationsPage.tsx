@@ -27,6 +27,7 @@ import {
 } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { OrganizationsScreen } from "../screens/OrganizationsScreen.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 const ROLE_MESSAGE_KEY = {
   admin: "auth.invitation.role.Admin",
@@ -72,7 +73,7 @@ export function OrganizationsPage(
 
   const organizations = useQuery({
     ...organizationsListQueryOptions(api, scope),
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
 
   const availability = useQuery(installationCapabilitiesQueryOptions(api));

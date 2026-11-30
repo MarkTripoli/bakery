@@ -334,3 +334,32 @@ for (
     });
   });
 }
+
+test.describe("agent page: versions load on their own", () => {
+  test("the agent shows at once while its versions wait, then they fill in", async ({ page }) => {
+    await libraryFixture(page, WORLD);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => /^\/v1\/agents\/[^/]+\/versions$/.test(url.pathname),
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.goto(`/library/agents/${AGENT.id}`);
+    await expect(page.getByRole("heading", { name: "Code writer" }))
+      .toBeVisible();
+    await expect(page.getByTestId("agent-versions-loading")).toBeVisible();
+    await expect(page.getByTestId("agent-details-loading")).toBeVisible();
+    await shot(page, "agent-regions-loading");
+    release();
+    await expect(page.getByTestId("agent-versions")).toContainText("Version 2");
+    await expect(page.getByTestId("agent-versions-loading")).toHaveCount(0);
+    await expect(page.getByTestId("agent-details")).toContainText(
+      "Claude Code",
+    );
+  });
+});
