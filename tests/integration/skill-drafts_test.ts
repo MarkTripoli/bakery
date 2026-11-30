@@ -780,6 +780,16 @@ Deno.test("a publish carries the settings version it saw: a licence saved since 
       (await (await owner.call("GET", draftPath)).json() as Draft).version,
       saved.version,
     );
+    const changed = await owner.call("POST", `${draftPath}/files`, {
+      version: saved.version,
+      body: {
+        path: "SKILL.md",
+        mediaType: "text/markdown",
+        contentBase64: b64(withFrontMatter("# Licensed 2\n")),
+      },
+    });
+    assertEquals(changed.status, 200, await changed.clone().text());
+    saved.version = (await changed.json() as Draft).version;
     const stale = await owner.call("POST", `${draftPath}/publish`, {
       version: opened.version,
     });
