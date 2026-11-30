@@ -718,12 +718,14 @@ test("a refused Slack connection reads Needs reconnecting", async ({ page }) => 
   await connected(page, { status: "degraded", health: "auth_required" });
   await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
   await expect(connectionBody(page)).toContainText("Needs reconnecting");
-  const notAvailable = page.getByTestId("abilities-not-available");
-  await expect(notAvailable).toContainText(
-    "Slack didn't grant these. Reconnect to approve them.",
-  );
-  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+  const problem = page.getByTestId("connection-problem");
+  await expect(problem.getByRole("button", { name: "Reconnect" }))
     .toBeVisible();
+  const notAvailable = page.getByTestId("abilities-not-available");
+  await expect(notAvailable).not.toContainText("Slack didn't grant");
+  await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
+    .toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reconnect" })).toHaveCount(1);
 });
 
 test("someone who cannot reconnect is told an administrator can", async ({ page }) => {
@@ -746,6 +748,29 @@ test("someone who cannot reconnect is told an administrator can", async ({ page 
   );
   await expect(notAvailable.getByRole("button", { name: "Reconnect" }))
     .toHaveCount(0);
+});
+
+test("one missing permission is called this and it, not these and them", async ({ page }) => {
+  await connected(page, {
+    lastCheckedAt: checked,
+    health: "healthy",
+    grantedScopeNames: [
+      "channels:read",
+      "chat:write",
+      "app_mentions:read",
+      "channels:history",
+      "im:history",
+      "im:read",
+      "im:write",
+    ],
+  });
+  await page.goto(`${ORGANIZATION_PATH}/${CONNECTION_ID}`);
+  const notAvailable = page.getByTestId("abilities-not-available");
+  await expect(notAvailable.getByRole("img", { name: "Not available" }))
+    .toHaveCount(1);
+  await expect(notAvailable).toContainText(
+    "Slack didn't grant this. Reconnect to approve it.",
+  );
 });
 
 test("a Slack connection missing a permission reads Limited and offers Reconnect", async ({ page }) => {

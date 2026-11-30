@@ -377,7 +377,7 @@ function OtherProviderContent(props: ConnectionViewProps) {
         {checkable
           ? (
             <SlackAbilities
-              reason={props.health.kind === "limited" ? null : {
+              reason={fix !== null ? null : {
                 canReconnect: props.canManage,
                 connecting,
                 onReconnect: props.onReconnect,

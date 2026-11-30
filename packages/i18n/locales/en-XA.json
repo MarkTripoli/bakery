@@ -8182,6 +8182,6 @@
   "installation.backups.settings.offsite.endpoint.unreachable": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŕëàçĥ ŧĥïš àððŕëšš. Çĥëçķ ïŧ àñð šàṽë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "installation.backups.settings.offsite.endpoint.private": "⟦Ŧĥïš šëŕṽïçë àððŕëšš ïš ïñšïðë à þŕïṽàŧë ñëŧŵôŕķ. Ûšë à þûƀļïç ĥŧŧþš àððŕëšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shell.states.loadingApp": "⟦Ļôàðïñĝ Ɓàķëŕÿ… ŧëš⟧",
-  "integrations.slack.can.notGrantedReconnect": "⟦Šļàçķ ðïðñ'ŧ ĝŕàñŧ ŧĥëšë. Ŕëçôññëçŧ ŧô àþþŕôṽë ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "integrations.slack.can.notGrantedAdmin": "⟦Šļàçķ ðïðñ'ŧ ĝŕàñŧ ŧĥëšë. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ ŕëçôññëçŧ ŧô àþþŕôṽë ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
+  "integrations.slack.can.notGrantedReconnect": "⟦{count, plural, one {Slack didn't grant this. Reconnect to approve it.} other {Slack didn't grant these. Reconnect to approve them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "integrations.slack.can.notGrantedAdmin": "⟦{count, plural, one {Slack didn't grant this. An organization administrator can reconnect to approve it.} other {Slack didn't grant these. An organization administrator can reconnect to approve them.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

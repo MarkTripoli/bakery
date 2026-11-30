@@ -56,6 +56,7 @@ export function SlackAbilities(
                     reason.canReconnect
                       ? "integrations.slack.can.notGrantedReconnect"
                       : "integrations.slack.can.notGrantedAdmin",
+                    { count: missing.length },
                   )}
                 </UI.Text>
                 {reason.canReconnect
