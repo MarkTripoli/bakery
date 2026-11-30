@@ -146,37 +146,46 @@ function segmentsOf(path: PathNode | null): PointerSegment[] {
  * that is not a string. Size, depth and value count are not judged here: the
  * inert snapshot judges them on the plain value, as it does for JSON.
  */
+type Marker = Readonly<{ kind: "anchor" | "tag"; offset: number }>;
+
+function collectMarkers(token: unknown, markers: Marker[]): void {
+  if (Array.isArray(token)) {
+    for (const item of token) collectMarkers(item, markers);
+    return;
+  }
+  if (token === null || typeof token !== "object") return;
+  const { type, offset } = token as { type?: unknown; offset?: unknown };
+  if ((type === "anchor" || type === "tag") && typeof offset === "number") {
+    markers.push({ kind: type, offset });
+  }
+  for (const value of Object.values(token)) {
+    if (value !== null && typeof value === "object") {
+      collectMarkers(value, markers);
+    }
+  }
+}
+
 function inspect(
   document: Document.Parsed,
   collector: DiagnosticCollector,
-  lineCounter: LineCounter,
-  text: string,
+  at: (offset: number | undefined) => TextPosition | undefined,
+  markers: readonly Marker[],
 ): boolean {
   const start = collector.size;
   const stack: Frame[] = [{ node: document.contents, path: null }];
   const fail = (
     path: PathNode | null,
     code: Parameters<DiagnosticCollector["add"]>[1],
-    at?: unknown,
-    marker?: "!" | "&",
+    node?: unknown,
+    kind?: Marker["kind"],
   ) => {
-    const start = (at as { range?: readonly number[] } | null | undefined)
+    const start = (node as { range?: readonly number[] } | null | undefined)
       ?.range?.[0];
-    const markerAt = start === undefined || marker === undefined
-      ? -1
-      : text.lastIndexOf(marker, start);
-    const offset = markerAt >= 0 &&
-        !text.slice(markerAt, start).includes("\n")
-      ? markerAt
-      : start;
-    collector.add(
-      pointerOf(segmentsOf(path)),
-      code,
-      offset === undefined ? undefined : {
-        line: lineCounter.linePos(offset).line,
-        column: lineCounter.linePos(offset).col,
-      },
-    );
+    const offset = start === undefined || kind === undefined
+      ? start
+      : markers.filter((mark) => mark.kind === kind && mark.offset <= start)
+        .at(-1)?.offset ?? start;
+    collector.add(pointerOf(segmentsOf(path)), code, at(offset));
   };
   while (stack.length > 0) {
     const { node, path } = stack.pop()!;
@@ -186,11 +195,11 @@ function inspect(
     }
     const { anchor, tag } = node as { anchor?: unknown; tag?: unknown };
     if (anchor !== undefined && anchor !== null) {
-      fail(path, "yaml_alias_forbidden", node, "&");
+      fail(path, "yaml_alias_forbidden", node, "anchor");
       continue;
     }
     if (tag !== undefined && tag !== null) {
-      fail(path, "yaml_tag_forbidden", node, "!");
+      fail(path, "yaml_tag_forbidden", node, "tag");
       continue;
     }
     if (isScalar(node)) {
@@ -235,6 +244,7 @@ function inspect(
             path,
             key.tag ? "yaml_tag_forbidden" : "yaml_alias_forbidden",
             key,
+            key.tag ? "tag" : "anchor",
           );
           continue;
         }
@@ -312,21 +322,38 @@ function decodeParsed(
   // The parse `parseAllDocuments` makes, with one addition: a directive of any
   // kind (`%YAML`, `%TAG`, an unknown one, even one that restates a default) is
   // seen in the token stream, where the document no longer says it was there.
-  let directive = false;
+  let directiveAt: number | undefined;
+  const documentStarts: number[] = [];
+  const markers: Marker[] = [];
   const lineCounter = new LineCounter();
   const tokens = new Parser(lineCounter.addNewLine).parse(text);
   const watched = (function* () {
     for (const token of tokens) {
-      if (token.type === "directive") directive = true;
+      if (token.type === "directive") directiveAt ??= token.offset;
+      if (token.type === "document") documentStarts.push(token.offset);
+      collectMarkers(token, markers);
       yield token;
     }
   })();
+  markers.sort((a, b) => a.offset - b.offset);
+  const at = (offset: number | undefined): TextPosition | undefined =>
+    offset === undefined ? undefined : {
+      line: lineCounter.linePos(offset).line,
+      column: lineCounter.linePos(offset).col,
+    };
   const documents = Array.from(
     new Composer(PARSE_OPTIONS).compose(watched),
   ) as Document.Parsed[];
-  if (directive) return failed(collector, "", "yaml_tag_forbidden");
+  if (directiveAt !== undefined) {
+    return failed(collector, "", "yaml_tag_forbidden", at(directiveAt));
+  }
   if (documents.length > 1) {
-    return failed(collector, "", "yaml_multiple_documents");
+    return failed(
+      collector,
+      "",
+      "yaml_multiple_documents",
+      at(documentStarts[1]),
+    );
   }
   const document = documents[0];
   if (
@@ -348,7 +375,7 @@ function decodeParsed(
       column: fault.column,
     });
   }
-  if (!inspect(document, collector, lineCounter, text)) {
+  if (!inspect(document, collector, at, markers)) {
     return { ok: false, diagnostics: collector.list() };
   }
   if (document.warnings.length > 0) {

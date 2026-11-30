@@ -69,6 +69,27 @@ Deno.test("anchors, aliases and tags name where they are", () => {
   });
 });
 
+Deno.test("a prefix or a map on the next line points at the marker", () => {
+  const spot = (text: string) => {
+    const { line, column } = firstProblem(text);
+    return [line, column];
+  };
+  assertEquals(spot("a: &x\n  b: 1\n"), [1, 4]);
+  assertEquals(spot("&k a: 1\n"), [1, 1]);
+  assertEquals(spot("!t a: 1\n"), [1, 1]);
+  assertEquals(spot("a: !!str 5\n"), [1, 4]);
+});
+
+Deno.test("a directive or a second document names its line", () => {
+  assertEquals(firstProblem("%YAML 1.2\n---\na: 1\n").line, 1);
+  const second = firstProblem("a: 1\n---\nb: 2\n");
+  assertEquals([second.code, second.line, second.column], [
+    "yaml_multiple_documents",
+    2,
+    1,
+  ]);
+});
+
 Deno.test("a message never echoes the submitted text", () => {
   const decoded = decodeWorkflowYaml("secretword: Run it: secretvalue\n");
   if (decoded.ok) throw new Error("expected the YAML to be refused");

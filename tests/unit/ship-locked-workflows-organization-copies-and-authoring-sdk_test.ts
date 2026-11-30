@@ -177,17 +177,17 @@ Deno.test("more than one document, or none, is refused", () => {
 
 Deno.test("malformed YAML is one fixed diagnostic that never echoes the text", () => {
   for (
-    const text of [
-      "a: [1, 2\n",
-      "a: {b: 1\n",
-      "a:\n\t- tab\n",
-      "a: 'unterminated\n",
-      "- a\nb: 1\n",
-    ]
+    const [text, code] of [
+      ["a: [1, 2\n", "yaml_bracket_unclosed"],
+      ["a: {b: 1\n", "yaml_bracket_unclosed"],
+      ["a:\n\t- tab\n", "yaml_tab_indent"],
+      ["a: 'unterminated\n", "yaml_quote_unclosed"],
+      ["- a\nb: 1\n", "yaml_syntax_invalid"],
+    ] as const
   ) {
     const result = decodeWorkflowYaml(text);
     assert(!result.ok, text);
-    assertEquals(result.diagnostics.length, 1, text);
+    assertEquals(result.diagnostics.map((item) => item.code), [code], text);
     assert(!JSON.stringify(result.diagnostics).includes("unterminated"));
   }
 });
