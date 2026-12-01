@@ -136,6 +136,8 @@ function fakeApi(
       install: rejecting,
       update: rejecting,
       savedData: rejecting,
+      author: rejecting,
+      authoringRun: rejecting,
     },
     previews: {
       availability: rejecting,

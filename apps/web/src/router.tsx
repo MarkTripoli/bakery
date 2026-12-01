@@ -93,6 +93,7 @@ import { RepositoryPage } from "./pages/RepositoryPage.tsx";
 import { RepositoryRulesPage } from "./pages/RepositoryRulesPage.tsx";
 import { AgentSignInsPage } from "./pages/AgentSignInsPage.tsx";
 import { OrganizationRolesPage } from "./pages/OrganizationRolesPage.tsx";
+import { PluginAuthoringPage } from "./pages/PluginAuthoringPage.tsx";
 import { PluginFramePage } from "./pages/PluginFramePage.tsx";
 import { PluginPage } from "./pages/PluginPage.tsx";
 import { PluginsPage } from "./pages/PluginsPage.tsx";
@@ -1014,6 +1015,18 @@ export const routeCoverage = [
     path: "/settings/organization/plugins",
     classification: "production",
     states: ["loading", "default", "empty", "error"],
+  },
+  {
+    id: "settings-organization-plugin-create",
+    path: "/settings/organization/plugins/create",
+    classification: "production",
+    states: ["default", "error"],
+  },
+  {
+    id: "settings-organization-plugin-change",
+    path: "/settings/organization/plugins/$installId/change",
+    classification: "production",
+    states: ["default", "error"],
   },
   {
     id: "settings-organization-plugin",
@@ -2495,6 +2508,27 @@ const organizationPluginsRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const organizationPluginCreateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins/create",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <PluginAuthoringPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const organizationPluginChangeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins/$installId/change",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { installId } = organizationPluginChangeRoute.useParams();
+    return <PluginAuthoringPage installId={installId} />;
+  },
+  errorComponent: ProtectedRouteError,
+});
+
 const organizationPluginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/plugins/$installId",
@@ -3367,6 +3401,8 @@ const routeTree = rootRoute.addChildren([
   organizationRolesRoute,
   agentSignInsRoute,
   organizationPluginsRoute,
+  organizationPluginCreateRoute,
+  organizationPluginChangeRoute,
   organizationPluginRoute,
   pluginFrameRoute,
   organizationRepositoryRulesRoute,

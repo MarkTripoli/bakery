@@ -25328,6 +25328,9 @@ const transportSchemas = {
         "digest",
         "starts",
         "writtenBy",
+        "originKind",
+        "originProposalId",
+        "originConversationId",
         "replacedBy",
         "replacedAt"
       ],
@@ -25341,10 +25344,16 @@ const transportSchemas = {
         "digest": "string",
         "starts": "json",
         "writtenBy": "uuid",
+        "originKind": "enum(person|definition_proposal|edit_proposal)",
+        "originProposalId": "uuid",
+        "originConversationId": "uuid",
         "replacedBy": "uuid",
         "replacedAt": "timestamp"
       },
-      "nullableFields": [],
+      "nullableFields": [
+        "originProposalId",
+        "originConversationId"
+      ],
       "description": "One earlier content of a workflow's draft, kept when a save, an approved edit proposal or an undo replaced it. Undo restores the revision just before the draft's current version through the same compare-and-set draft write.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the kept draft revision.",
@@ -25355,7 +25364,10 @@ const transportSchemas = {
         "definition": "Canonical workflow definition of this revision.",
         "digest": "SHA-256 of the canonical definition of this revision.",
         "starts": "The draft's starts at this revision.",
-        "writtenBy": "Principal who last wrote this content into the draft.",
+        "writtenBy": "Principal who last wrote this content into the draft; when a proposal wrote it, the person who accepted that proposal.",
+        "originKind": "How this content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change).",
+        "originProposalId": "The accepted proposal that wrote this content, or null when a person saved it or the proposal was since deleted.",
+        "originConversationId": "The conversation that proposed this content, or null when a person saved it or no conversation is linked.",
         "replacedBy": "Principal whose save, approval or undo replaced this content.",
         "replacedAt": "When this content was replaced."
       }

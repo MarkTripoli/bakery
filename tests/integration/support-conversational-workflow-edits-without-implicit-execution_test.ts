@@ -9,6 +9,7 @@ import {
   PROPOSED,
   PUBLISHABLE,
   refusal,
+  seedWaitingProposal,
   seedWorkflowDraft,
   send,
   type Who,
@@ -518,6 +519,9 @@ type DraftRevision = {
   writtenBy: string;
   replacedBy: string;
   replacedAt: string;
+  originKind: string;
+  originProposalId: string | null;
+  originConversationId: string | null;
 };
 
 type RevisionPage = { items: DraftRevision[]; nextCursor: string | null };
@@ -592,6 +596,9 @@ Deno.test("the draft keeps every replaced revision, newest first, in keyset page
     assertEquals(page.items[0].draftId, draft.id);
     assertEquals(page.items[0].writtenBy, seed.principalId);
     assertEquals(page.items[0].replacedBy, seed.principalId);
+    assertEquals(page.items[0].originKind, "person");
+    assertEquals(page.items[0].originProposalId, null);
+    assertEquals(page.items[0].originConversationId, null);
     assert(page.nextCursor);
     const next = await json<RevisionPage>(
       await send(
@@ -650,6 +657,19 @@ Deno.test("undo restores the revision an approved proposal replaced, through the
     assertEquals(restored.id, draft.id);
     assertEquals(restored.version, draft.version + 2);
     assertEquals((await draftRow(fixture, workflowId)).definition, PUBLISHABLE);
+    const history = await json<RevisionPage>(
+      await send(
+        fixture,
+        person,
+        "GET",
+        `/v1/workflows/${workflowId}/draft-revisions?limit=1`,
+      ),
+      200,
+    );
+    assertEquals(history.items[0].definition, PROPOSED);
+    assertEquals(history.items[0].originKind, "edit_proposal");
+    assertEquals(history.items[0].originProposalId, proposal.id);
+    assertEquals(history.items[0].writtenBy, seed.principalId);
 
     const audit = await fixture.pgDatabase.query<
       { principal_id: string; details: Record<string, unknown> }
@@ -732,3 +752,48 @@ async function response(pending: Promise<Response>) {
   const settled = await pending;
   return { status: settled.status, text: await settled.text() };
 }
+
+Deno.test("a revision an accepted definition proposal wrote names that proposal and its conversation", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-origin", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft, proposal } = await seedWaitingProposal(
+      fixture,
+      seed,
+    );
+    await json(
+      await send(
+        fixture,
+        person,
+        "POST",
+        `/v1/workflow-definition-proposals/${proposal.id}/decisions`,
+        { body: { decision: "accept" }, ifMatch: proposal.version },
+      ),
+      200,
+    );
+    const accepted = await currentDraft(fixture, seed, workflowId);
+    assertEquals(accepted.version, draft.version + 1);
+    await json(
+      await saveDraft(fixture, person, workflowId, accepted, THIRD),
+      200,
+    );
+    const page = await json<RevisionPage>(
+      await send(
+        fixture,
+        person,
+        "GET",
+        `/v1/workflows/${workflowId}/draft-revisions`,
+      ),
+      200,
+    );
+    assertEquals(page.items.map((item) => item.originKind), [
+      "definition_proposal",
+      "definition_proposal",
+    ]);
+    assertEquals(page.items[0].originProposalId, proposal.id);
+    assertEquals(page.items[0].originConversationId, seed.conversationId);
+    assertEquals(page.items[0].writtenBy, seed.principalId);
+    assert(page.items[1].originProposalId !== proposal.id);
+  }));

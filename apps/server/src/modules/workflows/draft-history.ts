@@ -27,11 +27,40 @@ type DraftRevisionRow = {
   written_by: string;
   replaced_by: string;
   replaced_at: Date | string;
+  origin_definition_proposal_id: string | null;
+  origin_edit_proposal_id: string | null;
+  origin_conversation_id: string | null;
 };
 
 const DRAFT_REVISION_COLUMNS =
-  `id, workflow_id, draft_id, draft_version, source_yaml, definition, digest,
-   starts, written_by, replaced_by, replaced_at`;
+  `r.id, r.workflow_id, r.draft_id, r.draft_version, r.source_yaml,
+   r.definition, r.digest, r.starts, r.written_by, r.replaced_by,
+   r.replaced_at, r.origin_definition_proposal_id, r.origin_edit_proposal_id,
+   coalesce(dp.conversation_id, ep.conversation_id) as origin_conversation_id`;
+
+const DRAFT_REVISION_SOURCE = `bakery.workflow_draft_revisions r
+  left join bakery.workflow_definition_proposals dp
+    on dp.organization_id = r.organization_id
+   and dp.id = r.origin_definition_proposal_id
+  left join bakery.workflow_edit_proposals ep
+    on ep.organization_id = r.organization_id
+   and ep.id = r.origin_edit_proposal_id`;
+
+function originOf(row: DraftRevisionRow) {
+  if (row.origin_definition_proposal_id !== null) {
+    return {
+      originKind: "definition_proposal",
+      originProposalId: row.origin_definition_proposal_id,
+    };
+  }
+  if (row.origin_edit_proposal_id !== null) {
+    return {
+      originKind: "edit_proposal",
+      originProposalId: row.origin_edit_proposal_id,
+    };
+  }
+  return { originKind: "person", originProposalId: null };
+}
 
 const LIST_ORDERING = "revision:desc,id:desc";
 
@@ -46,6 +75,8 @@ function toDraftRevision(row: DraftRevisionRow) {
     digest: row.digest,
     starts: row.starts,
     writtenBy: row.written_by,
+    ...originOf(row),
+    originConversationId: row.origin_conversation_id,
     replacedBy: row.replaced_by,
     replacedAt:
       (row.replaced_at instanceof Date
@@ -75,11 +106,11 @@ export function createWorkflowDraftRevisionsListHandler(secret: string) {
     const limit = input.limit ?? 25;
     const result = await transaction.query<DraftRevisionRow>(
       `select ${DRAFT_REVISION_COLUMNS}
-         from bakery.workflow_draft_revisions
-        where organization_id = $1 and workflow_id = $2
+         from ${DRAFT_REVISION_SOURCE}
+        where r.organization_id = $1 and r.workflow_id = $2
           and ($3::integer is null
-            or (draft_version, id) < ($3::integer, $4::uuid))
-        order by draft_version desc, id desc
+            or (r.draft_version, r.id) < ($3::integer, $4::uuid))
+        order by r.draft_version desc, r.id desc
         limit $5`,
       [
         organizationId,
@@ -120,9 +151,9 @@ export async function undoWorkflowDraft(context: ActionContext) {
   await requireWorkflowVisible(transaction, organizationId, workflowId);
   const previous = (await transaction.query<DraftRevisionRow>(
     `select ${DRAFT_REVISION_COLUMNS}
-       from bakery.workflow_draft_revisions
-      where organization_id = $1 and workflow_id = $2 and draft_id = $3
-        and draft_version = $4`,
+       from ${DRAFT_REVISION_SOURCE}
+      where r.organization_id = $1 and r.workflow_id = $2 and r.draft_id = $3
+        and r.draft_version = $4`,
     [organizationId, workflowId, versionId, expectedVersion - 1],
   )).rows[0];
   const facts = writeFactsOf(context);

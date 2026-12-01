@@ -5068,6 +5068,20 @@
       "frames": []
     },
     {
+      "routeId": "settings-organization-plugin-create",
+      "path": "/settings/organization/plugins/create",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 7 (Create with AI, issue comment 7311370330): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/plugin-authoring.spec.ts.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-organization-plugin-change",
+      "path": "/settings/organization/plugins/$installId/change",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 7 (Create with AI, issue comment 7311370330): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/plugin-authoring.spec.ts.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-plugin",
       "path": "/settings/organization/plugins/$installId",
       "status": "no-mock",

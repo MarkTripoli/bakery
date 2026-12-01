@@ -105,6 +105,7 @@ import type {
   OrganizationRepositoryRulesResponse,
   OrganizationRepositoryRuleVersionListResponse,
   PlanRevisionListResponse,
+  PluginAuthoringRunResponse,
   PluginInstallListResponse,
   PluginPackageListResponse,
   PluginPageAccessResponse,
@@ -544,6 +545,26 @@ export function pluginInstallsQueryOptions(
       );
     },
     enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function pluginAuthoringRunQueryOptions(
+  client: Pick<BakeryApiClient, "plugins">,
+  scope: ApiScope,
+  id: string,
+) {
+  return queryOptions<PluginAuthoringRunResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "pluginAuthoringRuns.get", { id }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.plugins.authoringRun({
+          organizationId: requireOrganization(scope),
+          id,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && id !== "",
     retry: retryNetworkOnce,
   });
 }
