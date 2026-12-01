@@ -823,6 +823,16 @@ export async function getWorkflowVersion(context: ActionContext) {
   return toWorkflowVersion(row);
 }
 
+export type DraftOrigin = Readonly<{
+  definitionProposalId: string | null;
+  editProposalId: string | null;
+}>;
+
+export const WRITTEN_BY_PERSON: DraftOrigin = {
+  definitionProposalId: null,
+  editProposalId: null,
+};
+
 export type DraftContentInput = {
   definition: JsonValue;
   sourceYaml?: string;
@@ -992,6 +1002,7 @@ export async function createWorkflowDraft(
   facts: WorkflowWriteFacts,
   workflowId: string,
   value: DraftContentInput,
+  origin: DraftOrigin = WRITTEN_BY_PERSON,
 ): Promise<WorkflowVersionRow> {
   const { organizationId, principalId } = facts;
   const canonical = requireDraftDefinition(value.definition);
@@ -1029,8 +1040,9 @@ export async function createWorkflowDraft(
     transaction.query<WorkflowVersionRow>(
       `insert into bakery.workflow_drafts (
          id, organization_id, workflow_id, revision, source_yaml, definition,
-         digest, created_by, updated_by
-       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8)
+         digest, created_by, updated_by, origin_definition_proposal_id,
+         origin_edit_proposal_id
+       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8, $9, $10)
        returning ${DRAFT_RETURNING}`,
       [
         id,
@@ -1041,6 +1053,8 @@ export async function createWorkflowDraft(
         canonical,
         digest,
         principalId,
+        origin.definitionProposalId,
+        origin.editProposalId,
       ],
     )
   );
@@ -1094,6 +1108,7 @@ export async function updateWorkflowDraft(
     { workflowId: string; versionId: string; expectedVersion: number }
   >,
   value: DraftContentInput,
+  origin: DraftOrigin = WRITTEN_BY_PERSON,
 ): Promise<WorkflowVersionRow> {
   const { organizationId, principalId } = facts;
   const { workflowId, versionId, expectedVersion } = target;
@@ -1127,6 +1142,8 @@ export async function updateWorkflowDraft(
       `update bakery.workflow_drafts
           set source_yaml = $5, definition = $6::jsonb, digest = $7,
               updated_by = $8, starts = coalesce($9::jsonb, starts),
+              origin_definition_proposal_id = $10,
+              origin_edit_proposal_id = $11,
               updated_at = now(), version = version + 1
         where organization_id = $1 and workflow_id = $2 and id = $3
           and version = $4
@@ -1141,6 +1158,8 @@ export async function updateWorkflowDraft(
         digest,
         principalId,
         starts,
+        origin.definitionProposalId,
+        origin.editProposalId,
       ],
     )
   );
@@ -1173,10 +1192,12 @@ async function recordReplacedDraftRevision(
     transaction.query(
       `insert into bakery.workflow_draft_revisions (
          organization_id, workflow_id, draft_id, draft_version, source_yaml,
-         definition, digest, starts, written_by, replaced_by
+         definition, digest, starts, written_by, replaced_by,
+         origin_definition_proposal_id, origin_edit_proposal_id
        )
        select organization_id, workflow_id, id, version, source_yaml,
-              definition, digest, starts, updated_by, $5
+              definition, digest, starts, updated_by, $5,
+              origin_definition_proposal_id, origin_edit_proposal_id
          from bakery.workflow_drafts
         where organization_id = $1 and workflow_id = $2 and id = $3
           and version = $4`,

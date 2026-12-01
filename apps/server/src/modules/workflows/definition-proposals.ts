@@ -409,6 +409,10 @@ export async function decideWorkflowDefinitionProposal(
   let workflowId = row.workflow_id;
   if (decision === "accept") {
     const content = { definition: row.definition };
+    const fromDefinitionProposal = {
+      definitionProposalId: row.id,
+      editProposalId: null,
+    };
     if (workflowId === null) {
       const created = await insertWorkflowDefinition(transaction, facts, {
         slug: `proposal-${row.id}`,
@@ -421,7 +425,13 @@ export async function decideWorkflowDefinitionProposal(
         originTurnId: row.turn_id,
       });
       workflowId = created.id;
-      await createWorkflowDraft(transaction, facts, workflowId, content);
+      await createWorkflowDraft(
+        transaction,
+        facts,
+        workflowId,
+        content,
+        fromDefinitionProposal,
+      );
     } else {
       const draft = (await transaction.query<{ id: string }>(
         `select id from bakery.workflow_drafts
@@ -431,14 +441,26 @@ export async function decideWorkflowDefinitionProposal(
       if (row.base_draft_version === null) {
         // Proposed when no draft existed (after a publish); one appeared since.
         if (draft) throw new StandardError({ code: "PRECONDITION_FAILED" });
-        await createWorkflowDraft(transaction, facts, workflowId, content);
+        await createWorkflowDraft(
+          transaction,
+          facts,
+          workflowId,
+          content,
+          fromDefinitionProposal,
+        );
       } else {
         if (!draft) throw new StandardError({ code: "PRECONDITION_FAILED" });
-        await updateWorkflowDraft(transaction, facts, {
-          workflowId,
-          versionId: draft.id,
-          expectedVersion: row.base_draft_version,
-        }, content);
+        await updateWorkflowDraft(
+          transaction,
+          facts,
+          {
+            workflowId,
+            versionId: draft.id,
+            expectedVersion: row.base_draft_version,
+          },
+          content,
+          fromDefinitionProposal,
+        );
       }
     }
   }
