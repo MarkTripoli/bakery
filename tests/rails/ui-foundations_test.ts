@@ -1497,3 +1497,26 @@ Deno.test("command CodeBlock preserves K-0 invariant Paper roles and enrollment 
     ),
   );
 });
+
+Deno.test("diff signs and counts read on the light surface and keep the pastels for the code plate and dark theme", async () => {
+  const css = await read("packages/ui/src/data.css");
+  const rule = (selector: string) =>
+    css.match(
+      new RegExp(
+        `(?:^|\\n)${selector.replace(/[.[\]"=()-]/g, "\\$&")}\\s*\\{([^}]+)\\}`,
+      ),
+    )?.[1] ?? "";
+  const added =
+    '.ui-code-diff__count[data-change="added"],\n.ui-code-block__line[data-change="added"] .ui-code-diff__sign';
+  const removed =
+    '.ui-code-diff__count[data-change="removed"],\n.ui-code-block__line[data-change="removed"] .ui-code-diff__sign';
+  assert(rule(added).includes("color: var(--color-status-success)"));
+  assert(rule(removed).includes("color: var(--color-destructive)"));
+  assert(
+    css.includes(
+      '.ui-code-block .ui-code-diff__count[data-change="added"],',
+    ),
+  );
+  assert(css.includes("color: var(--color-syntax-success)"));
+  assert(css.includes("color: var(--color-syntax-danger)"));
+});
