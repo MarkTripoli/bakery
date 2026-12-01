@@ -2050,6 +2050,39 @@ test.describe("the Accounts tab, Everyone view", () => {
     expect(state.reads).toBe(0);
   });
 
+  test("the first open of Everyone reads the first page once", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(accountRow(page, "claude")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const state = await everyoneRoutes(page, [signInRow(), graceRow()]);
+    await everyoneView(page).click();
+    await expect(page.locator("[data-sign-in]")).toHaveCount(2);
+    await page.waitForTimeout(1500);
+    expect(state.reads).toBe(1);
+  });
+
+  test(
+    "on a phone every row's More sits at the same left edge",
+    async ({ page }, info) => {
+      test.skip(info.project.name !== "mobile", "phone layout only");
+      await open(page, signedInWorld(), accountsPath);
+      await everyoneRoutes(page, [signInRow(), graceRow()]);
+      await expect(accountRow(page, "claude")).toBeVisible();
+      await everyoneView(page).click();
+      const rows = page.locator("[data-sign-in]");
+      await expect(rows).toHaveCount(2);
+      const lefts = [];
+      for (const index of [0, 1]) {
+        const more = rows.nth(index).getByRole("button", {
+          name: /^More for /,
+        });
+        const box = (await more.boundingBox())!;
+        lefts.push(Math.round(box.x));
+      }
+      expect(lefts[0]).toBe(lefts[1]);
+    },
+  );
+
   test("still: Everyone lists each person's sign-in with the plan only, and my own row keeps my menu", async ({ page }) => {
     await open(page, signedInWorld(), accountsPath);
     await everyoneRoutes(page, [

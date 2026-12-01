@@ -1033,14 +1033,13 @@ export function machineSignInsQueryOptions(
     }),
     initialPageParam: null,
     getNextPageParam: (last) => last.nextCursor,
-    queryFn: async ({ signal, pageParam }) =>
+    queryFn: async ({ pageParam }) =>
       unwrap(
         await client.workerProviderBindings.listSignIns({
           organizationId: requireOrganization(scope),
           workerId,
           cursor: pageParam ?? undefined,
           limit,
-          signal,
         }),
       ),
     enabled: Boolean(scope.organizationId),
