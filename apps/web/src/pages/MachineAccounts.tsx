@@ -17,7 +17,7 @@ import { MachineLoading } from "./MachineLoading.tsx";
 
 export type AccountsRead = "loading" | "failed" | "ready";
 
-function AccountMenu(
+export function AccountMenu(
   { label, trigger, items, onSelect }: {
     readonly label: string;
     readonly trigger: ReactNode;

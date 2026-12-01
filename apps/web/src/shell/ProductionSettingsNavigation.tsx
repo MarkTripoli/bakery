@@ -50,6 +50,11 @@ export const productionOrganizationRoutes = [
     href: "/settings/organization/access",
   },
   {
+    id: "settings-agent-sign-ins",
+    label: <I18nText id="shell.navigation.agentSignIns" />,
+    href: "/settings/agent-sign-ins",
+  },
+  {
     id: "settings-organization-service-accounts",
     label: <I18nText id="shell.navigation.serviceAccounts" />,
     href: "/settings/organization/service-accounts",
@@ -114,6 +119,7 @@ const SECTION_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   "/settings/appearance": "shell.navigation.appearance",
   "/settings/access": "shell.navigation.access",
   "/settings/organization/access": "shell.navigation.membersAndAccess",
+  "/settings/agent-sign-ins": "shell.navigation.agentSignIns",
   "/settings/organization/service-accounts": "shell.navigation.serviceAccounts",
   "/settings/organization/roles": "shell.navigation.customRoles",
   "/settings/organization/plugins": "shell.navigation.plugins",
