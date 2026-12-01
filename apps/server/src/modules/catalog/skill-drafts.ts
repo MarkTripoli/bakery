@@ -4,6 +4,10 @@ import {
   SKILL_PATH_COLLISION,
 } from "@bakery/contracts/skill-storage-reasons";
 import { Buffer } from "node:buffer";
+import type {
+  SkillMdParams,
+  SkillMdSeverity,
+} from "@bakery/contracts/skill-md-rules";
 import { skillMdFrontMatterProblems } from "./skill-md-manifest.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { type contractSchemas } from "@bakery/contracts/contracts";
@@ -703,9 +707,17 @@ export function relativeLinks(
 }
 
 type DraftFileWithContent = FileRow & { content: Uint8Array };
+const SEVERITY_ORDER: Readonly<Record<SkillMdSeverity, number>> = {
+  error: 0,
+  warning: 1,
+  todo: 2,
+};
 type DraftProblem = {
   file: string | null;
   line: number | null;
+  column: number | null;
+  severity: SkillMdSeverity;
+  params: SkillMdParams;
   code: string;
   message: string;
   missingPath: string | null;
@@ -770,10 +782,20 @@ async function draftProblems(
     code: string,
     message: string,
     missingPath: string | null = null,
+    detail: Partial<
+      Pick<DraftProblem, "column" | "severity" | "params">
+    > = {},
   ) => {
-    if (problems.length < SKILL_DRAFT_MAX_PROBLEMS) {
-      problems.push({ file, line, code, message, missingPath });
-    }
+    problems.push({
+      file,
+      line,
+      column: detail.column ?? null,
+      severity: detail.severity ?? "error",
+      params: detail.params ?? {},
+      code,
+      message,
+      missingPath,
+    });
   };
   try {
     await validateLocalSkillVersion(upload, { computeDigest: true });
@@ -797,7 +819,14 @@ async function draftProblems(
     );
     const text = new TextDecoder().decode(entry.content);
     for (const problem of skillMdFrontMatterProblems(text, entry.path)) {
-      add(entry.path, problem.line, problem.code, problem.message);
+      add(
+        entry.path,
+        problem.line,
+        problem.code,
+        problem.message,
+        null,
+        problem,
+      );
     }
     for (const link of relativeLinks(text)) {
       let target: string;
@@ -829,8 +858,27 @@ async function draftProblems(
         target,
       );
     }
+    for (const other of rows) {
+      if (other.path === entry.path || !/\.(md|markdown)$/i.test(other.path)) {
+        continue;
+      }
+      for (
+        const link of relativeLinks(new TextDecoder().decode(other.content))
+      ) {
+        add(
+          other.path,
+          link.line,
+          "reference_chain",
+          `This file links to ${link.target}. Agents may not follow a second link, so link to it from SKILL.md instead.`,
+          null,
+          { severity: "warning", params: { target: link.target } },
+        );
+      }
+    }
   }
-  return problems;
+  return [...problems].sort((a, b) =>
+    SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
+  ).slice(0, SKILL_DRAFT_MAX_PROBLEMS);
 }
 
 /**
@@ -850,7 +898,7 @@ export async function checkSkillDraft(
     draftUpload(facts, row, rows, 1),
   );
   const check: DraftCheck = {
-    ok: problems.length === 0,
+    ok: !problems.some((problem) => problem.severity === "error"),
     problems,
     draftVersion: row.version,
   };
@@ -885,7 +933,9 @@ export async function prepareSkillDraftPublish(
     )).rows[0].next,
   );
   const upload = draftUpload(facts, row, rows, next);
-  const problems = await draftProblems(row, rows, upload);
+  const problems = (await draftProblems(row, rows, upload)).filter((problem) =>
+    problem.severity === "error"
+  );
   if (problems.length > 0) {
     throw new StandardError({
       code: "UNPROCESSABLE",

@@ -292,7 +292,6 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
       const row = page.getByTestId("skill-editor-problems").getByRole(
         "button",
         {
@@ -334,7 +333,6 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
       await page.getByTestId("skill-editor-problems").getByRole("button", {
         name: /SKILL.md · line 3, column 18/,
       }).click();
@@ -369,7 +367,6 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
       await page.getByTestId("skill-editor-problems").getByRole("button", {
         name: /SKILL.md · line 3, column 18/,
       }).click();
@@ -405,7 +402,6 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
       await page.getByTestId("skill-editor-problems").getByRole("button", {
         name: /SKILL.md · line 3, column 18/,
       }).click();
@@ -461,7 +457,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Publish" }).click();
       await page.getByRole("button", { name: /^SKILL\.md · line 3/ }).click();
       const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
       await expect(box).toBeFocused();
@@ -477,18 +473,6 @@ for (
       await expect(box.locator(".ui-code-editor__problem")).toHaveCount(0);
     });
 
-    test("changing the licence after a check keeps the result and says it is old", async ({ page }) => {
-      await skillEditorFixture(page);
-      await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      await expect(page.getByText("No problems found.")).toBeVisible();
-      await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
-      await page.getByRole("textbox", { name: "Licence" }).blur();
-      await expect(page.getByText("Checked before your last change."))
-        .toBeVisible();
-      await expect(page.getByText("No problems found.")).toBeVisible();
-    });
-
     test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
       const { calls } = await skillEditorFixture(page);
       await page.goto(EDITOR);
@@ -501,12 +485,14 @@ for (
       await still(page, "skill-editor-licence-publish");
     });
 
-    test("typing the licence then pressing Check once shows the result", async ({ page }) => {
+    test("a draft with nothing to fix says it is ready to publish", async ({ page }) => {
       await skillEditorFixture(page);
       await page.goto(EDITOR);
       await page.getByRole("textbox", { name: "Licence" }).fill("MIT");
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      await expect(page.getByText("No problems found.")).toBeVisible();
+      await expect(
+        page.getByTestId("skill-editor-problems").getByRole("status"),
+      )
+        .toHaveText("Ready to publish.");
     });
 
     const refusedAfterMit = async (page: Page) => {
@@ -526,7 +512,7 @@ for (
         call.path.endsWith("/check") || call.path.endsWith("/publish")
       );
 
-    for (const action of ["Publish", "Check"]) {
+    for (const action of ["Publish"]) {
       test(`a refused licence keeps its alert when ${action} is pressed twice`, async ({ page }) => {
         const { calls, state } = await refusedAfterMit(page);
         const button = page.getByRole("button", { name: action, exact: true });
@@ -537,15 +523,7 @@ for (
         await expect(page.getByRole("alert")).toBeVisible();
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
         expect(actionSent(calls)).toBe(false);
-        if (action === "Publish") {
-          const check = page.getByRole("button", {
-            name: "Check",
-            exact: true,
-          });
-          await check.scrollIntoViewIfNeeded();
-          await expect(check).toBeInViewport({ ratio: 1 });
-          await still(page, "skill-editor-licence-refused");
-        }
+        await still(page, "skill-editor-licence-refused");
         expect(state.license).toBe("MIT");
       });
 
@@ -576,19 +554,6 @@ for (
       await expect(page.getByRole("alert")).toHaveCount(0);
       await dialog.getByRole("button", { name: "Publish" }).click();
       await expect.poll(() => state.publishedLicense).toBe("Apache-2.0");
-    });
-
-    test("a refused licence corrected then Check pressed once checks the corrected draft", async ({ page }) => {
-      const { calls, state } = await refusedAfterMit(page);
-      const field = page.getByRole("textbox", { name: "Licence" });
-      await field.press("Tab");
-      await expect(page.getByRole("alert")).toBeVisible();
-      await field.fill("Apache-2.0");
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      await expect(page.getByText("No problems found.")).toBeVisible();
-      await expect(page.getByRole("alert")).toHaveCount(0);
-      expect(state.license).toBe("Apache-2.0");
-      expect(calls.some((call) => call.path.endsWith("/check"))).toBe(true);
     });
 
     test("typing in a refused licence field clears its alert", async ({ page }) => {
@@ -825,10 +790,9 @@ for (
         problems: [
           {
             file: "SKILL.md",
-            line: 1,
-            code: "front_matter_missing",
-            message:
-              "SKILL.md has no front matter. It must start with a name and a description between two --- lines.",
+            line: 3,
+            code: "missing_file",
+            message: 'The instructions mention "examples/long.md".',
           },
           {
             file: null,
@@ -839,9 +803,9 @@ for (
         ],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Publish" }).click();
       const list = page.getByTestId("skill-editor-problems");
-      await expect(list.getByRole("status")).toHaveText(
+      await expect(list.getByRole("status")).toContainText(
         "Fix 2 problems to publish.",
       );
       await expect(page.getByText(/\d+ problems?/)).toHaveCount(1);
@@ -864,11 +828,13 @@ for (
       await expect(rows).toHaveCount(2);
     });
 
-    test("a check with no problems says the draft can be published", async ({ page }) => {
+    test("a draft with no problems says it is ready to publish", async ({ page }) => {
       await skillEditorFixture(page);
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
-      await expect(page.getByText("No problems found.")).toBeVisible();
+      await expect(
+        page.getByTestId("skill-editor-problems").getByRole("status"),
+      )
+        .toHaveText("Ready to publish.");
       await still(page, "skill-editor-no-problems");
     });
 
@@ -893,7 +859,7 @@ for (
       await page.goto(EDITOR);
       await page.getByRole("button", { name: "Publish" }).click();
       const list = page.getByTestId("skill-editor-problems");
-      await expect(list.getByRole("status")).toHaveText(
+      await expect(list.getByRole("status")).toContainText(
         "Fix 2 problems to publish.",
       );
       await expect(list.getByRole("status")).toBeFocused();
@@ -918,10 +884,9 @@ for (
       if (viewport.phone) {
         await page.getByRole("button", { name: "Back to files" }).click();
       }
-      await expect(page.getByText("Checked before your last change."))
-        .toBeVisible();
-      await expect(page.getByRole("button", { name: "Check again" }))
-        .toBeVisible();
+      await expect(
+        page.getByText('The instructions mention "examples/long.md"'),
+      ).toHaveCount(0);
       await still(page, "skill-editor-problems");
     });
 
@@ -940,7 +905,7 @@ for (
         ],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Publish" }).click();
       const list = page.getByTestId("skill-editor-problems");
       const button = list.getByRole("button", {
         name: "Add the file examples/long.md",
@@ -953,7 +918,7 @@ for (
       await still(page, "skill-editor-two-missing");
     });
 
-    test("Check and Publish pressed with a file open show what they found", async ({ page }) => {
+    test("Publish pressed with a file open shows what it found", async ({ page }) => {
       await skillEditorFixture(page, {
         problems: [{
           file: "SKILL.md",
@@ -963,7 +928,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      for (const name of ["Check", "Publish"]) {
+      for (const name of ["Publish"]) {
         await openFile(page, "SKILL.md");
         await page.getByRole("button", { name, exact: true }).click();
         await expect(page.getByTestId("skill-editor-problems")).toBeVisible();
@@ -982,7 +947,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
-      await page.getByRole("button", { name: "Check", exact: true }).click();
+      await page.getByRole("button", { name: "Publish" }).click();
       const add = page.getByRole("button", {
         name: "Add the file examples/long.md",
       });
@@ -1221,6 +1186,126 @@ for (
       ).toBe(true);
       expect(calls.find((call) => call.path.endsWith("/draft/files"))!.body)
         .toMatchObject({ path: "SKILL.md", mediaType: "text/markdown" });
+    });
+
+    test("Add SKILL.md starts from a template and the status names what is left", async ({ page }) => {
+      const { calls } = await skillEditorFixture(page, { files: [] });
+      await page.goto(EDITOR);
+      await expect(
+        page.getByText("Start from a template that explains each part."),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Add SKILL.md" }).click();
+      const added = () =>
+        calls.find((call) => call.path.endsWith("/draft/files"))?.body as
+          | { contentBase64?: string }
+          | undefined;
+      await expect.poll(() => added()?.contentBase64 ?? "").not.toBe("");
+      const text = decode(added()!.contentBase64);
+      expect(text).toContain("description:\n---");
+      for (
+        const heading of [
+          "Purpose",
+          "Inputs",
+          "Steps",
+          "Done when",
+          "When to ask",
+        ]
+      ) expect(text).toContain("## " + heading + "\n");
+      const status = page.getByTestId("skill-editor-problems").getByRole(
+        "status",
+      );
+      await expect(status).toContainText(
+        "Fix 1 problem to publish. Next: write a description",
+      );
+      await still(page, "skill-editor-template");
+    });
+
+    test("typing a description in its field writes the front matter and lets the draft publish", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text:
+            "---\nname: house-style\ndescription:\n---\n\n## Purpose\nSay what this skill helps an agent do, in one or two sentences.\n",
+          mediaType: "text/markdown",
+        }],
+      });
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      const status = page.getByTestId("skill-editor-problems").getByRole(
+        "status",
+      );
+      if (viewport.phone) {
+        await page.getByRole("button", { name: "Back to files" }).click();
+      }
+      await expect(status).toContainText("Fix 1 problem to publish.");
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      await page.getByRole("textbox", { name: "Description" }).fill(
+        "Writes in the house style. Use when drafting copy.",
+      );
+      await expect(page.getByTestId("skill-editor-text")).toContainText(
+        "description: Writes in the house style. Use when drafting copy.",
+      );
+      if (viewport.phone) {
+        await page.getByRole("button", { name: "Back to files" }).click();
+      }
+      await expect(status).toContainText(
+        "You can publish now. Next: write “Purpose”",
+      );
+    });
+
+    test("a name that is not valid offers the fixed name in one press", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      await page.getByRole("textbox", { name: "Name" }).fill("House Style");
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      if (viewport.phone) {
+        await page.getByRole("button", { name: "Back to files" }).click();
+      }
+      await page.getByTestId("skill-editor-problems").getByRole("button", {
+        name: "Use house-style",
+      }).click();
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
+        "house-style",
+      );
+    });
+
+    test("a description over the limit shows its count in red beside the error", async ({ page }) => {
+      await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      await page.getByRole("textbox", { name: "Description" }).fill(
+        "d".repeat(1025),
+      );
+      await expect(page.getByText("1,025 / 1,024")).toBeVisible();
+      await expect(
+        page.getByText(
+          "The description is 1025 characters. Use 1024 or fewer.",
+        ),
+      ).toBeVisible();
+      await still(page, "skill-editor-description-over");
+    });
+
+    test("front matter that cannot be read hides the fields and says why", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text: "---\nname: [house\n---\n",
+          mediaType: "text/markdown",
+        }],
+      });
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      await expect(
+        page.getByText(
+          "Name and description show here again once the front matter below can be read.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
     });
 
     test("a file that is not text offers no editor", async ({ page }) => {

@@ -49,6 +49,17 @@ function Examples() {
               onSelect: () => setJumped("line 4"),
             }],
           },
+          {
+            id: "left",
+            title: "Left to write · publishing still works",
+            tone: "neutral",
+            rows: [{
+              id: "purpose",
+              where: "SKILL.md · line 7",
+              sentence: "“Purpose” still has the template's example text.",
+              onSelect: () => setJumped("line 7"),
+            }],
+          },
         ]}
         status="Fix 2 problems to publish."
         toggle={{
