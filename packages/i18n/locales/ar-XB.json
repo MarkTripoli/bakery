@@ -8439,10 +8439,10 @@
   "machines.accounts.everyone.offline": "⟪{machine} is offline. Turn off and Sign out finish when it is back.⟫",
   "machines.accounts.everyone.empty": "⟪Sign-ins appear here when people sign in to a coding agent on {machine}.⟫",
   "machines.accounts.everyone.caption": "⟪Everyone's coding-agent sign-ins on {machine}⟫",
+  "machines.accounts.status.notHere": "⟪Not signed in here⟫",
   "machines.accounts.menu.useDefault": "⟪Use by default⟫",
   "machines.accounts.defaultTag": "⟪Your default⟫",
   "machines.accounts.defaultChosen": "⟪Your {agent} work here now uses {account}.⟫",
-  "machines.accounts.defaultFailed": "⟪Not changed. Bakery could not switch your default. Try again in a moment.⟫",
-  "machines.accounts.status.notHere": "⟪Not signed in here⟫",
-  "machines.accounts.defaultChosenSignIn": "⟪Your {agent} work here will use {account} once you sign in with it on {machine}.⟫"
+  "machines.accounts.defaultChosenSignIn": "⟪Your {agent} work here will use {account} once you sign in with it on {machine}.⟫",
+  "machines.accounts.defaultFailed": "⟪Not changed. Bakery could not switch your default. Try again in a moment.⟫"
 }

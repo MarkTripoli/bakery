@@ -1,3 +1,4 @@
+import { BLOCKED_RESUME_CODES } from "../../../../scripts/deploy/release-contract.mjs";
 import type { PgTransactionClient } from "./database.ts";
 
 type Query = Pick<PgTransactionClient, "query">;
@@ -35,8 +36,7 @@ export type UpdateCheckpoint = {
 };
 
 export type UpdateStateMovement =
-  | "UPDATE_STATE_MOVED"
-  | "UPDATE_EFFECT_UNCERTAIN";
+  (typeof BLOCKED_RESUME_CODES)[keyof typeof BLOCKED_RESUME_CODES];
 
 const ids = async (transaction: Query, sql: string): Promise<string[]> =>
   (await transaction.query<{ id: string }>(sql)).rows.map((row) => row.id);
@@ -146,12 +146,12 @@ export function updateStateMovement(
     heldEffectsUnreconciled(checkpoint, live).length > 0 ||
     live.uncertainEffectIds.some((id) => !known.has(id))
   ) {
-    return "UPDATE_EFFECT_UNCERTAIN";
+    return BLOCKED_RESUME_CODES.UPDATE_EFFECT_UNCERTAIN;
   }
   const held = new Set(checkpoint.heldEffectIds ?? []);
   return canonical(checkpoint, held) === canonical(live, held)
     ? null
-    : "UPDATE_STATE_MOVED";
+    : BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED;
 }
 
 export async function writeUpdateCheckpoint(

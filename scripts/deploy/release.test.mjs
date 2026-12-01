@@ -22,6 +22,7 @@ import {
   digest,
   extractArchive,
   manifest,
+  pauseArguments,
   pendingMigrations,
   prepareRelease,
   recover,
@@ -665,4 +666,10 @@ test("public smoke exercises HTTP release identity, assets, deep links and auth 
   assetType = "application/javascript";
   identityStatus = 200;
   await assert.rejects(smoke(origin, green), /AUTH_BOUNDARY_FAILED/);
+});
+
+test("a rollback pause passes --rollback and a plain pause passes nothing", () => {
+  assert.deepEqual(pauseArguments({ rollback: true }), ["--rollback"]);
+  assert.deepEqual(pauseArguments({ rollback: false }), []);
+  assert.deepEqual(pauseArguments(), []);
 });
