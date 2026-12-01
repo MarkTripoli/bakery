@@ -56,6 +56,8 @@ export const MetricKey = Object.freeze(
     TurnaroundHours: "prs.turnaroundHours",
     ChangedLines: "prs.changedLines",
     CountedLines: "loc.changedLines",
+    ChecksFirstPass: "prs.checksFirstPass",
+    RepairRounds: "prs.repairRounds",
     TaskLeadTime: "tasks.leadTimeHours",
     DeploymentFrequency: "delivery.deploymentFrequency",
     ChangeLeadTime: "delivery.changeLeadTimeHours",
@@ -89,9 +91,11 @@ export type MissingReason =
   | "no_line_count"
   | "line_count_binary"
   | "line_count_truncated"
+  | "no_check_runs"
+  | "no_review_cycles"
   | "still_open";
 
-type Unit = "count" | "ratio" | "hours" | "lines";
+type Unit = "count" | "ratio" | "hours" | "lines" | "rounds";
 
 type Definition = Readonly<{
   unit: Unit;
@@ -155,6 +159,18 @@ export const METRIC_DEFINITIONS: Readonly<Record<MetricKey, Definition>> =
       unit: "lines",
       cohort:
         "Added plus deleted lines of source, test, docs and config files, lock, vendored and generated files excluded, from a complete count of the merged head, once per distinct pull request merged in each period",
+      placedBy: "merged",
+    },
+    [MetricKey.ChecksFirstPass]: {
+      unit: "ratio",
+      cohort:
+        "Pull requests merged in each period whose task's first checked head passed every finished check, over all merged with a recorded check",
+      placedBy: "merged",
+    },
+    [MetricKey.RepairRounds]: {
+      unit: "rounds",
+      cohort:
+        "Mean repair rounds (review cycles after the first) of the task behind each pull request merged in each period",
       placedBy: "merged",
     },
     [MetricKey.TaskLeadTime]: {
@@ -271,6 +287,8 @@ export type PullRequestFact = Readonly<{
   deletions: number | null;
   /** The line count of the head under the current counter version; null when none. */
   lineCount?: LineCount | null;
+  checksFirstPass?: boolean | null;
+  repairRounds?: number | null;
   /** Lifecycle transitions, oldest first, deduplicated by identity. */
   transitions: readonly { kind: string; at: Date }[];
 }>;
@@ -480,6 +498,28 @@ export function placements(
             },
         );
         break;
+      case MetricKey.ChecksFirstPass:
+      case MetricKey.RepairRounds: {
+        if (!inWindow(fact.mergedAt, window)) break;
+        const known = key === MetricKey.ChecksFirstPass
+          ? fact.checksFirstPass === undefined || fact.checksFirstPass === null
+            ? null
+            : fact.checksFirstPass
+            ? 1
+            : 0
+          : fact.repairRounds ?? null;
+        out.push({
+          fact,
+          countedAt: fact.mergedAt,
+          value: known,
+          missingReason: known !== null
+            ? null
+            : key === MetricKey.ChecksFirstPass
+            ? "no_check_runs"
+            : "no_review_cycles",
+        });
+        break;
+      }
       case MetricKey.CountedLines: {
         if (!inWindow(fact.mergedAt, window)) break;
         const count = fact.lineCount ?? null;
@@ -595,7 +635,7 @@ export function aggregate(
     }
     sample = placed.filter((p) => p.value !== null).length;
   }
-  const average = unit === "hours" || unit === "ratio";
+  const average = unit === "hours" || unit === "ratio" || unit === "rounds";
   const points = sums.map((sum, index) => {
     const at = new Date(window.from.getTime() + index * window.bucketMs)
       .toISOString();
@@ -675,6 +715,56 @@ type LineCountRow = {
  * plus those registered in the window whose times are still unknown. A scope
  * larger than MAX_SCOPE_ROWS is refused rather than silently truncated.
  */
+async function readTaskQuality(
+  tx: PgTransactionClient,
+  organizationId: string,
+  taskIds: readonly string[],
+): Promise<{ firstPass: Map<string, boolean>; rounds: Map<string, number> }> {
+  const firstPass = new Map<string, boolean>();
+  const rounds = new Map<string, number>();
+  if (taskIds.length === 0) return { firstPass, rounds };
+  const checks = await tx.query<{ task_id: string; passed: boolean }>(
+    `with finished as (
+       select run.task_id, check_run.head_sha, check_run.result,
+              check_run.created_at, check_run.id
+         from bakery.check_runs as check_run
+         join bakery.workflow_runs as run
+           on run.organization_id = check_run.organization_id
+          and run.id = check_run.run_id
+        where check_run.organization_id = $1
+          and run.task_id = any($2::uuid[])
+          and check_run.result <> 'pending'
+     ), first_head as (
+       select distinct on (task_id) task_id, head_sha
+         from finished
+        order by task_id, created_at, id
+     )
+     select first_head.task_id,
+            bool_and(finished.result in ('passed', 'skipped')) as passed
+       from first_head
+       join finished
+         on finished.task_id = first_head.task_id
+        and finished.head_sha = first_head.head_sha
+      group by first_head.task_id`,
+    [organizationId, taskIds],
+  );
+  for (const row of checks.rows) firstPass.set(row.task_id, row.passed);
+  const cycles = await tx.query<{ task_id: string; rounds: string }>(
+    `select run.task_id, sum(greatest(cycle.count - 1, 0)) as rounds
+       from bakery.workflow_runs as run
+       join lateral (
+         select count(*) as count
+           from bakery.review_cycles
+          where organization_id = run.organization_id and run_id = run.id
+       ) as cycle on cycle.count > 0
+      where run.organization_id = $1 and run.task_id = any($2::uuid[])
+      group by run.task_id`,
+    [organizationId, taskIds],
+  );
+  for (const row of cycles.rows) rounds.set(row.task_id, Number(row.rounds));
+  return { firstPass, rounds };
+}
+
 async function readFacts(
   tx: PgTransactionClient,
   organizationId: string,
@@ -746,6 +836,12 @@ async function readFacts(
           and counter_version = $3`,
       [organizationId, ids, COUNTER_VERSION],
     );
+  const taskIds = [...new Set(found.rows.map((row) => row.task_id))];
+  const { firstPass, rounds } = await readTaskQuality(
+    tx,
+    organizationId,
+    taskIds,
+  );
   const headOf = new Map(found.rows.map((row) => [row.id, row.head_sha]));
   const countOf = new Map<string, LineCount>();
   for (const row of counts.rows) {
@@ -786,6 +882,8 @@ async function readFacts(
       additions: row.additions === null ? null : Number(row.additions),
       deletions: row.deletions === null ? null : Number(row.deletions),
       lineCount: countOf.get(row.id) ?? null,
+      checksFirstPass: firstPass.get(row.task_id) ?? null,
+      repairRounds: rounds.get(row.task_id) ?? null,
       transitions: byPr.get(row.id) ?? [],
     })),
   };
