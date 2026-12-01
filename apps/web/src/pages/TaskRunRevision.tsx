@@ -12,6 +12,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import type { ApiFailure, ArtifactVersionResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { textContent, useMarkdownLabels } from "../app/text-content.ts";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 
 export function TaskRunRevision(
@@ -256,6 +257,7 @@ function PatchContent(
   },
 ) {
   const { translate: t } = useI18n();
+  const labels = useMarkdownLabels();
   const [open, setOpen] = useState(false);
   const content = usePatchText(taskId, version);
   const summary = content.isError || content.data === undefined
@@ -313,7 +315,11 @@ function PatchContent(
                     })
                     : t("tasks.run.unknown")}
                 </UI.Text>
-                <UI.CodeBlock code={content.data} language="diff" />
+                <UI.ArtifactViewer
+                  content={textContent("patch", content.data, labels)}
+                  label={t("tasks.run.revision.patch")}
+                  size="full"
+                />
               </>
             )}
         </>

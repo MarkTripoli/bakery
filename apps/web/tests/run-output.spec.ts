@@ -727,9 +727,11 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     .toBeVisible();
   await expect(page.getByText("1 file, +1 −1", { exact: true }))
     .toBeVisible();
-  await expect(page.locator('[data-ui-component="codeBlock"]')).toContainText(
-    "+<script>unsafe()</script>",
-  );
+  await expect(
+    page.getByRole("region", { name: "Changes" }).locator(
+      '[data-ui-component="artifactViewer"]',
+    ),
+  ).toContainText("+<script>unsafe()</script>");
   await expect(
     page.getByText(`${"c".repeat(40)} → ${"b".repeat(40)}`, { exact: true }),
   ).toBeVisible();
@@ -767,7 +769,11 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await expect(
     page.getByText("The changes could not be loaded.", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('[data-ui-component="codeBlock"]')).toHaveCount(0);
+  await expect(
+    page.getByRole("region", { name: "Changes" }).locator(
+      '[data-ui-component="artifactViewer"]',
+    ),
+  ).toHaveCount(0);
   await expect(page.getByText("1 file, +1 −1", { exact: true })).toHaveCount(
     0,
   );

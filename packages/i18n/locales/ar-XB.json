@@ -8431,5 +8431,6 @@
   "library.skills.editor.addFile.notAdded.invalid": "⟪These names use a character a skill file can't have, such as a backslash: {names}. Rename the files, then add them.⟫",
   "library.skills.editor.addFile.notAdded.full": "⟪The skill has {limit} files, its limit, so these were not added: {names}. Remove files you don't need, then add them.⟫",
   "library.skills.editor.addFile.notAdded.tooLong": "⟪These names are longer than {limit} characters: {names}. Shorten them, then add them.⟫",
-  "library.skills.editor.addFile.notAdded.more": "⟪{names} and {n} more⟫"
+  "library.skills.editor.addFile.notAdded.more": "⟪{names} and {n} more⟫",
+  "tasks.run.revision.patch": "⟪Patch⟫"
 }

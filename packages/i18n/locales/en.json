@@ -1784,6 +1784,7 @@
   "tasks.run.revision.version": "Version {revision}",
   "tasks.run.revision.diff": "Open the changes",
   "tasks.run.revision.hideDiff": "Close the changes",
+  "tasks.run.revision.patch": "Patch",
   "tasks.run.revision.tooLarge": "This patch exceeds the inline preview limit.",
   "tasks.run.revision.patchSummary": "Patch: {files, plural, one {# file} other {# files}} · +{added} −{removed}",
   "tasks.run.identity.select": "Try",

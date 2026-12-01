@@ -8431,5 +8431,6 @@
   "library.skills.editor.addFile.notAdded.invalid": "⟦Ŧĥëšë ñàɱëš ûšë à çĥàŕàçŧëŕ à šķïļļ ƒïļë çàñ'ŧ ĥàṽë, šûçĥ àš à ƀàçķšļàšĥ: {names}. Ŕëñàɱë ŧĥë ƒïļëš, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.skills.editor.addFile.notAdded.full": "⟦Ŧĥë šķïļļ ĥàš {limit} ƒïļëš, ïŧš ļïɱïŧ, šô ŧĥëšë ŵëŕë ñôŧ àððëð: {names}. Ŕëɱôṽë ƒïļëš ÿôû ðôñ'ŧ ñëëð, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.skills.editor.addFile.notAdded.tooLong": "⟦Ŧĥëšë ñàɱëš àŕë ļôñĝëŕ ŧĥàñ {limit} çĥàŕàçŧëŕš: {names}. Šĥôŕŧëñ ŧĥëɱ, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.skills.editor.addFile.notAdded.more": "⟦{names} àñð {n} ɱôŕë ŧëšŧ⟧"
+  "library.skills.editor.addFile.notAdded.more": "⟦{names} àñð {n} ɱôŕë ŧëšŧ⟧",
+  "tasks.run.revision.patch": "⟦Þàŧçĥ⟧"
 }
