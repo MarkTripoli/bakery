@@ -247,6 +247,63 @@ for (
         .toHaveCount(1);
     });
 
+    test("a message on an older page is found, outlined, and marks the row read", async ({ page }) => {
+      await conversationWorld(page);
+      const message = (n: number, id: string) => ({
+        id,
+        conversationId: CONVERSATION_ID,
+        authorId: ANA_ID,
+        agentSessionId: null,
+        messageType: "user",
+        body: `Message number ${n} of the conversation.`,
+        clientMessageId: `client-paged-${n}`,
+        replyToId: null,
+        createdAt: SHARED_AT,
+        updatedAt: SHARED_AT,
+        version: 1,
+        sequence: String(n),
+        intent: "discussion",
+        commentContext: null,
+      });
+      const newer = Array.from(
+        { length: 25 },
+        (_, index) =>
+          message(
+            index + 26,
+            `00000000-0000-4000-8000-00000002${String(index).padStart(4, "0")}`,
+          ),
+      );
+      const older = [message(1, MESSAGE_ID)];
+      await page.route(
+        `**/v1/conversations/${CONVERSATION_ID}/messages*`,
+        (route) => {
+          const cursor = new URL(route.request().url()).searchParams.get(
+            "cursor",
+          );
+          return route.fulfill({
+            json: cursor === null
+              ? { items: newer, nextCursor: "older-page" }
+              : { items: older, nextCursor: null },
+          });
+        },
+      );
+      const { reads } = await stubNotification(
+        page,
+        {
+          status: "available",
+          targetKind: "conversation_message",
+          path: `${CONVERSATION_PATH}?message=${MESSAGE_ID}`,
+          anchor: `message:${MESSAGE_ID}`,
+        },
+        { taskId: TASK_ID, targetId: MESSAGE_ID, title: MENTIONED },
+      );
+      await open(page);
+      await expect(
+        page.locator(`[data-message-id="${MESSAGE_ID}"]`),
+      ).toHaveAttribute("data-landed", "true");
+      await expect.poll(() => reads.length).toBe(1);
+    });
+
     test("typing a reply straight after landing keeps every character and the focus", async ({ page }) => {
       await conversationWorld(page, 1200);
       await stubNotification(
@@ -580,7 +637,7 @@ for (
           status: 403,
           json: { type: "about:blank", title: "Forbidden", status: 403 },
         }));
-      await stubNotification(
+      const { reads } = await stubNotification(
         page,
         {
           status: "unavailable",
@@ -602,6 +659,13 @@ for (
         .toBeVisible();
       await expect(page.getByRole("button", { name: "Mark read" }))
         .toBeVisible();
+      expect(reads).toHaveLength(0);
+      await page.getByRole("button", { name: "Mark read" }).click();
+      await expect.poll(() => reads.length).toBe(1);
+      expect(reads[0]).toMatchObject({
+        read: true,
+        expectedCasVersion: NOTIFICATION_REVISION,
+      });
       await still(page, "shared-no-longer-shared");
     });
 
