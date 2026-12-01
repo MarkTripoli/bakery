@@ -230,6 +230,33 @@ const me = {
   displayName: "Alex Builder",
 };
 
+const proposalId = "00000000-0000-4000-8000-000000000031";
+const proposedSteps = [
+  { id: "brief", uses: "agent.work", name: "Write the brief" },
+  { id: "build", uses: "agent.work", name: "Build the change" },
+  { id: "review", uses: "review.independent", name: "Review it" },
+];
+
+const proposal = (extra: Record<string, unknown> = {}) => ({
+  id: proposalId,
+  conversationId,
+  turnId: "00000000-0000-4000-8000-000000000032",
+  workflowId: null,
+  baseDraftVersion: null,
+  name: "Release checklist",
+  definition: { steps: proposedSteps },
+  digest: "sha256:0001",
+  state: "waiting",
+  decidedBy: null,
+  decidedByName: null,
+  decidedAt: null,
+  supersededByVersionId: null,
+  createdAt: stamp(5),
+  updatedAt: stamp(5),
+  version: 1,
+  ...extra,
+});
+
 type World = {
   participants: Record<string, unknown>[];
   plans: Record<string, unknown>[];
@@ -283,6 +310,17 @@ type World = {
   sharersStatus: number;
   /** The search texts the picker asked for. */
   searches: string[];
+  proposals: ReturnType<typeof proposal>[];
+  proposalsStatus: number;
+  canManageWorkflows: boolean;
+  proposalChecks: { path: string; code: string; message: string }[];
+  proposalDecisions: {
+    id: string;
+    key: string | undefined;
+    ifMatch: string | undefined;
+    body: Record<string, unknown>;
+  }[];
+  proposalReply?: (route: Route, attempt: number) => Promise<void> | void;
 };
 
 function world(overrides: Partial<World> = {}): World {
@@ -359,6 +397,11 @@ function world(overrides: Partial<World> = {}): World {
     ],
     sharersStatus: 200,
     searches: [],
+    proposals: [],
+    proposalsStatus: 200,
+    canManageWorkflows: true,
+    proposalChecks: [],
+    proposalDecisions: [],
     ...overrides,
   };
 }
@@ -376,6 +419,7 @@ async function mockWorld(page: Page, state: World) {
           capabilities: [
             ...state.canShare ? ["conversation:share"] : [],
             ...state.canWrite ? ["task:write"] : [],
+            ...state.canManageWorkflows ? ["workflow:manage"] : [],
           ],
         },
       }),
@@ -632,6 +676,55 @@ async function mockWorld(page: Page, state: World) {
   await page.route(
     "**/v1/workflow-presets*",
     (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route(
+    `**/v1/conversations/${conversationId}/workflow-definition-proposals*`,
+    (route) =>
+      state.proposalsStatus === 200
+        ? route.fulfill({ json: page_(state.proposals) })
+        : route.fulfill({
+          status: state.proposalsStatus,
+          contentType: "application/problem+json",
+          json: problem(state.proposalsStatus, "INTERNAL"),
+        }),
+  );
+  await page.route("**/v1/workflow-validations", (route) =>
+    route.fulfill({
+      json: {
+        valid: state.proposalChecks.length === 0,
+        errors: state.proposalChecks,
+        warnings: [],
+        normalizedDigest: null,
+      },
+    }));
+  await page.route(
+    "**/v1/workflow-definition-proposals/*/decisions",
+    (route) => {
+      const request = route.request();
+      const id = request.url().split("/workflow-definition-proposals/")[1]
+        .split("/")[0];
+      const body = request.postDataJSON() as { decision: string };
+      state.proposalDecisions.push({
+        id,
+        key: request.headers()["idempotency-key"],
+        ifMatch: request.headers()["if-match"],
+        body,
+      });
+      if (state.proposalReply) {
+        return state.proposalReply(route, state.proposalDecisions.length);
+      }
+      const accepted = body.decision === "accept";
+      const decided = proposal({
+        state: accepted ? "accepted" : "rejected",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Alex Builder",
+        decidedAt: stamp(9),
+        workflowId: accepted ? "00000000-0000-4000-8000-000000000040" : null,
+        version: 2,
+      });
+      state.proposals = [decided];
+      return route.fulfill({ json: decided });
+    },
   );
   await page.route("**/v1/sync*", (route) =>
     route.fulfill({
@@ -5294,5 +5387,290 @@ test.describe("who a run is waiting for", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Load it again" }))
       .toBeVisible();
+  });
+});
+
+test.describe("workflow proposals", () => {
+  const card = (page: Page) =>
+    page.locator(`[data-proposal-id="${proposalId}"]`);
+  const accept = (page: Page) =>
+    card(page).getByRole("button", { name: "Accept as a draft" });
+  const reject = (page: Page) =>
+    card(page).getByRole("button", { name: "Reject", exact: true });
+
+  async function openProposal(
+    page: Page,
+    overrides: Partial<World> & { change?: Record<string, unknown> } = {},
+  ) {
+    const { change, ...rest } = overrides;
+    const state = world({
+      proposals: [proposal(change)],
+      ...rest,
+    });
+    await open(page, state);
+    await showPlan(page);
+    await expect(card(page)).toBeVisible();
+    return state;
+  }
+
+  test("a waiting proposal shows what it would save and what each button does", async ({ page }) => {
+    await openProposal(page);
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed workflow: Release checklist",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).toContainText("Waiting for you");
+    await expect(card(page)).toContainText(
+      "3 steps. It starts with “Write the brief”.",
+    );
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toContainText("Review it");
+    await expect(card(page)).toContainText(
+      "Accepting saves it as a draft. Nothing runs and nothing is published.",
+    );
+    await expect(accept(page)).toBeEnabled();
+    await expect(reject(page)).toBeEnabled();
+    await still(page, "proposal-waiting");
+  });
+
+  test("a proposal that changes a draft says so and replaces on accept", async ({ page }) => {
+    await openProposal(page, {
+      change: { workflowId: "00000000-0000-4000-8000-000000000040" },
+    });
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed change to “Release checklist”",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).toContainText(
+      "Accepting replaces what the draft holds now.",
+    );
+    await expect(
+      card(page).getByRole("button", { name: "Accept the change" }),
+    ).toBeEnabled();
+  });
+
+  test("a long proposal shows eight steps first, then all", async ({ page }) => {
+    const many = Array.from({ length: 11 }, (_, index) => ({
+      id: `step${index}`,
+      uses: "agent.work",
+      name: `Step number ${index + 1}`,
+    }));
+    await openProposal(page, { change: { definition: { steps: many } } });
+    await expect(card(page).getByText("Step number 8")).toBeVisible();
+    await expect(card(page).getByText("Step number 9")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show all 11 steps" }).click();
+    await expect(card(page).getByText("Step number 11")).toBeVisible();
+  });
+
+  test("accepting sends the version and one key, then the card shows who and where to go", async ({ page }) => {
+    const state = await openProposal(page);
+    await accept(page).click();
+    await expect(card(page)).toContainText("Accepted by Alex Builder");
+    await expect(card(page)).toContainText(
+      "Saved as a draft. Nothing ran and nothing was published.",
+    );
+    await expect(
+      card(page).getByRole("link", { name: "Open in the editor" }),
+    ).toHaveAttribute(
+      "href",
+      "/library/workflows/00000000-0000-4000-8000-000000000040/edit",
+    );
+    expect(state.proposalDecisions).toHaveLength(1);
+    expect(state.proposalDecisions[0]).toMatchObject({
+      id: proposalId,
+      ifMatch: '"v1"',
+      body: { decision: "accept" },
+    });
+    expect(state.proposalDecisions[0].key).toBeTruthy();
+    await expect(accept(page)).toHaveCount(0);
+    await still(page, "proposal-accepted");
+  });
+
+  test("rejecting saves nothing and can show what was proposed", async ({ page }) => {
+    const state = await openProposal(page);
+    await reject(page).click();
+    await expect(card(page)).toContainText("Rejected by Alex Builder");
+    await expect(card(page)).toContainText("Nothing was saved.");
+    expect(state.proposalDecisions[0].body).toEqual({ decision: "reject" });
+    await expect(card(page).getByText("Build the change")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show what was proposed" })
+      .click();
+    await expect(card(page).getByText("Build the change")).toBeVisible();
+    await still(page, "proposal-rejected");
+  });
+
+  test("a proposal made for a published draft no longer applies", async ({ page }) => {
+    await openProposal(page, { change: { state: "superseded" } });
+    await expect(card(page)).toContainText("No longer applies");
+    await expect(card(page)).toContainText(
+      "This was made for a draft that has since been published",
+    );
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toHaveCount(0);
+    await still(page, "proposal-superseded");
+  });
+
+  test("a draft edited after the proposal says it cannot be applied and keeps the buttons", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) =>
+      route.fulfill({
+        status: 412,
+        contentType: "application/problem+json",
+        json: problem(412, "PRECONDITION_FAILED"),
+      });
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "The draft was edited after Bakery proposed this, so it cannot be applied.",
+    );
+    await expect(accept(page)).toBeEnabled();
+    await still(page, "proposal-stale");
+  });
+
+  test("a decision someone else made first is said and the card shows their choice", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) => {
+      state.proposals = [proposal({
+        state: "rejected",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Dana Teammate",
+        decidedAt: stamp(8),
+        version: 2,
+      })];
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: problem(409, "CONFLICT"),
+      });
+    };
+    await accept(page).click();
+    await expect(card(page)).toContainText("Rejected by Dana Teammate");
+    await expect(card(page).getByRole("status")).toContainText(
+      "Someone decided this first.",
+    );
+  });
+
+  test("a reader who may not manage workflows sees the proposal and no buttons", async ({ page }) => {
+    await openProposal(page, { canManageWorkflows: false });
+    await expect(card(page)).toContainText(
+      "You are not allowed to accept this. Someone who can edit workflows can.",
+    );
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await still(page, "proposal-forbidden");
+  });
+
+  test("a refusal at the server says the same and sends nothing twice", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: problem(403, "AUTH_FORBIDDEN"),
+      });
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "You are not allowed to accept this.",
+    );
+    expect(state.proposalDecisions).toHaveLength(1);
+  });
+
+  test("an unclear answer keeps the buttons locked and Try again reuses the key", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route, attempt) => {
+      if (attempt === 1) {
+        return route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: problem(503, "UNAVAILABLE", true),
+        });
+      }
+      const decided = proposal({
+        state: "accepted",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Alex Builder",
+        decidedAt: stamp(9),
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        version: 2,
+      });
+      state.proposals = [decided];
+      return route.fulfill({ json: decided });
+    };
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "We could not tell whether this was saved.",
+    );
+    await expect(accept(page)).toBeDisabled();
+    await still(page, "proposal-unknown");
+    await card(page).getByRole("button", { name: "Try again" }).click();
+    await expect(card(page)).toContainText("Accepted by Alex Builder");
+    expect(state.proposalDecisions).toHaveLength(2);
+    expect(state.proposalDecisions[1].key).toBe(state.proposalDecisions[0].key);
+  });
+
+  test("steps that need setup are said before accepting", async ({ page }) => {
+    await openProposal(page, {
+      proposalChecks: [{
+        path: "/steps/1/input",
+        code: "input_field_missing",
+        message: "A required input is missing.",
+      }],
+    });
+    await expect(card(page)).toContainText(
+      "1 thing needs setup before it can be published.",
+    );
+    await expect(card(page)).toContainText(
+      "You can fix it in the editor after accepting.",
+    );
+    await expect(accept(page)).toBeEnabled();
+  });
+
+  test("offline disables both buttons and says why", async ({ page, context }) => {
+    await openProposal(page);
+    await context.setOffline(true);
+    await page.evaluate(() => globalThis.dispatchEvent(new Event("offline")));
+    await expect(accept(page)).toBeDisabled();
+    await expect(reject(page)).toBeDisabled();
+    await context.setOffline(false);
+    await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+    await expect(accept(page)).toBeEnabled();
+  });
+
+  test("a proposal list that fails to load can be loaded again", async ({ page }) => {
+    const state = world({ proposalsStatus: 500 });
+    await open(page, state);
+    await showPlan(page);
+    await expect(page.getByText("This proposal could not be loaded."))
+      .toBeVisible();
+    state.proposalsStatus = 200;
+    state.proposals = [proposal()];
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(card(page)).toBeVisible();
+  });
+
+  test("a conversation with no proposals shows no card", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("[data-proposal-id]")).toHaveCount(0);
+  });
+
+  test("on a phone the card fits and its buttons stack at full width", async ({ page }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1280) >= 744,
+      "phone layout only",
+    );
+    await openProposal(page);
+    const frame = (await card(page).boundingBox())!;
+    expect(frame.x).toBeGreaterThanOrEqual(0);
+    expect(frame.x + frame.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+    const first = (await accept(page).boundingBox())!;
+    const second = (await reject(page).boundingBox())!;
+    expect(Math.abs(first.width - second.width)).toBeLessThan(2);
+    expect(second.y).toBeGreaterThan(first.y);
+    await still(page, "proposal-phone");
   });
 });

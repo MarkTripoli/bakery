@@ -51,7 +51,8 @@ export function ProposalCard(
   const state = proposal.state;
   const waiting = state === "waiting";
   const locked = phase === "sending" || phase === "unknown";
-  const listed = state === "rejected" && !showRejected
+  const listed = (state === "rejected" && !showRejected) ||
+      state === "superseded"
     ? []
     : showAll || steps.length <= STEPS_SHOWN_FIRST
     ? steps
