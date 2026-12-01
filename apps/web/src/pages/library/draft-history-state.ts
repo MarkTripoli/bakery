@@ -24,7 +24,7 @@ export type HistoryEntry = {
 export type DraftContent = {
   readonly definition: unknown;
   readonly digest: string;
-  readonly originKind?: WorkflowDraftRevisionResponse["originKind"];
+  readonly originKind?: WorkflowDraftRevisionResponse["originKind"] | null;
   readonly originConversationId?: string | null;
 };
 

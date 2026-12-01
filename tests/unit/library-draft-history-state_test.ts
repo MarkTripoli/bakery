@@ -113,6 +113,32 @@ Deno.test("a row that put back the content from before the change before it is a
   assertEquals(entries[1]?.undone, null);
 });
 
+Deno.test("the newest row takes its origin from the draft that replaced it", () => {
+  const entries = historyEntries(
+    [revision("r1", "d1", [research], "2026-02-01T00:00:00.000Z")],
+    {
+      definition: spec(research, implement),
+      digest: "d2",
+      originKind: "definition_proposal",
+      originConversationId: "c9",
+    },
+  );
+  assertEquals(entries[0]?.origin, {
+    kind: "definition_proposal",
+    conversationId: "c9",
+  });
+  const person = historyEntries(
+    [revision("r1", "d1", [research], "2026-02-01T00:00:00.000Z")],
+    {
+      definition: spec(research, implement),
+      digest: "d2",
+      originKind: null,
+      originConversationId: null,
+    },
+  );
+  assertEquals(person[0]?.origin, { kind: "person", conversationId: null });
+});
+
 Deno.test("a row takes its origin from the content that replaced it: the next newer revision, or the draft for the newest", () => {
   const proposed = {
     ...revision("r2", "d2", [research, implement], "2026-02-02T00:00:00.000Z"),

@@ -52,9 +52,20 @@ export function DraftHistoryPanel(
     () =>
       historyEntries(
         (revisions.data?.pages ?? []).flatMap((page) => page.items),
-        { definition: draft.normalizedSpec, digest: draft.digest },
+        {
+          definition: draft.normalizedSpec,
+          digest: draft.digest,
+          originKind: draft.originKind,
+          originConversationId: draft.originConversationId,
+        },
       ),
-    [revisions.data, draft.normalizedSpec, draft.digest],
+    [
+      revisions.data,
+      draft.normalizedSpec,
+      draft.digest,
+      draft.originKind,
+      draft.originConversationId,
+    ],
   );
 
   const undo = useMutation({

@@ -36,7 +36,9 @@ const REVISIONS: DraftRevisionRow[] = [
 
 async function open(
   page: Page,
-  options: Pick<Options, "revisions" | "undo"> = { revisions: REVISIONS },
+  options: Pick<Options, "revisions" | "undo" | "versions"> = {
+    revisions: REVISIONS,
+  },
 ) {
   const seen = await libraryFixture(page, {
     workflows: [{ ...WORKFLOW }],
@@ -188,6 +190,32 @@ test("a change a proposal wrote reads as Bakery's, accepted by the person, and l
       (window as unknown as { clickWasHandled: boolean }).clickWasHandled
     ),
   ).toBe(true);
+});
+
+test("the newest row reads as Bakery's when the draft itself came from a proposal", async ({ page }) => {
+  const conversationId = uuid(4002);
+  await open(page, {
+    revisions: REVISIONS,
+    versions: [{
+      id: uuid(1001),
+      workflowId: WORKFLOW.id,
+      revision: 1,
+      status: "draft",
+      steps: STEPS,
+      origin: {
+        kind: "edit_proposal",
+        proposalId: uuid(5003),
+        conversationId,
+      },
+    }],
+  });
+  await history(page).click();
+  const rows = panel(page).locator("[data-revision]");
+  await expect(rows.nth(0)).toContainText("Bakery, accepted by Dana Okafor");
+  await expect(
+    rows.nth(0).getByRole("link", { name: "Bakery, accepted by Dana Okafor" }),
+  ).toHaveAttribute("href", `/shared/conversations/${conversationId}`);
+  await expect(rows.nth(1)).not.toContainText("Bakery");
 });
 
 test("a proposal whose conversation is gone reads as Bakery's without a link", async ({ page }) => {

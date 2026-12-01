@@ -42,6 +42,11 @@ export type VersionRow = {
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
   createdAt?: string;
+  origin?: {
+    kind: "person" | "definition_proposal" | "edit_proposal";
+    proposalId: string | null;
+    conversationId: string | null;
+  };
 };
 export type AgentVersionRow = {
   id: string;
@@ -190,6 +195,9 @@ const versionBody = (row: VersionRow) => ({
     steps: row.spec ?? row.steps,
     ...(row.agents ? { agents: row.agents } : {}),
   },
+  originKind: row.origin?.kind ?? "person",
+  originProposalId: row.origin?.proposalId ?? null,
+  originConversationId: row.origin?.conversationId ?? null,
   digest: row.status === "draft"
     ? digestOf(row.steps)
     : String(row.revision).padStart(2, "0").repeat(32),
