@@ -31,10 +31,13 @@ export type DraftFile = {
   readonly sizeBytes: number;
   readonly sha256: string;
 };
+export type DraftProblemSeverity = "error" | "warning" | "todo";
 export type DraftProblem = {
   readonly file: string | null;
   readonly line: number | null;
   readonly column: number | null;
+  readonly severity: DraftProblemSeverity;
+  readonly params: Readonly<Record<string, string | number>>;
   readonly code: string;
   readonly message: string;
   readonly missingPath: string | null;
@@ -60,15 +63,34 @@ function asFile(value: unknown): DraftFile | null {
     : null;
 }
 
+function asParams(
+  value: Record<string, unknown>,
+): Readonly<Record<string, string | number>> {
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) =>
+      typeof item === "string" || typeof item === "number" ? [[key, item]] : []
+    ),
+  );
+}
+
 function asProblem(value: unknown): DraftProblem | null {
   if (!isRecord(value)) return null;
-  const { file, line, code, message, missingPath } = value;
+  const { file, line, column, severity, params, code, message, missingPath } =
+    value;
   if (typeof message !== "string" || typeof code !== "string") return null;
   const located = /^Column (\d+): ([\s\S]*)$/.exec(message);
   return {
     file: typeof file === "string" ? file : null,
     line: typeof line === "number" ? line : null,
-    column: located === null ? null : Number(located[1]),
+    column: typeof column === "number"
+      ? column
+      : located === null
+      ? null
+      : Number(located[1]),
+    severity: severity === "warning" || severity === "todo"
+      ? severity
+      : "error",
+    params: isRecord(params) ? asParams(params) : {},
     code,
     message: located === null ? message : located[2]!,
     missingPath: typeof missingPath === "string" ? missingPath : null,

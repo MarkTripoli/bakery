@@ -238,6 +238,14 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   color: var(--color-fg-muted);
   font: var(--type-hint);
 }
+.ui-field__counter {
+  color: var(--color-fg-muted);
+  font: var(--type-hint);
+  text-align: end;
+}
+.ui-field__counter[data-over] {
+  color: var(--color-destructive);
+}
 .ui-field__error {
   color: var(--color-destructive);
   font: var(--type-hint);

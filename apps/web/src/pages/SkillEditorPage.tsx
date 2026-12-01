@@ -58,7 +58,25 @@ import {
   sizeWords,
   SKILL_ENTRY_FILE,
   splitName,
+  textToBase64,
 } from "./library/skill-draft-state.ts";
+import {
+  fixFor,
+  liveProblems,
+  problemField,
+  sentenceWords,
+  shownProblems,
+  skillStatus,
+  whereWords,
+} from "./library/skill-md-problems.ts";
+import {
+  readSkillMdFields,
+  SKILL_DESCRIPTION_MAX_LENGTH,
+  SKILL_MD_RULE_CODES,
+  SKILL_NAME_MAX_LENGTH,
+  skillMdTemplate,
+  writeSkillMdField,
+} from "@bakery/contracts/skill-md-rules";
 import { fileSize } from "./library/skills-state.ts";
 import { useSkillDraft } from "./library/useSkillDraft.ts";
 
@@ -131,7 +149,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   >(null);
   const [working, setWorking] = useState(false);
   const [removed, setRemoved] = useState<Removed | null>(null);
-  const [showProblems, setShowProblems] = useState(false);
   const [entryNote, setEntryNote] = useState(false);
   const [license, setLicense] = useState<string | null>(null);
   const [skipped, setSkipped] = useState<readonly string[]>([]);
@@ -230,9 +247,17 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   savedLicense.current = draft.license ?? "";
   shownLicense.current = license ?? draft.license ?? "";
   const { entry, others } = groupFiles(draft);
-  const problems = state.checked?.result.problems ?? [];
   const stale = state.checked !== null &&
     state.checked.result.draftVersion !== draft.version;
+  const entryText = state.entryText;
+  const problems = shownProblems(
+    entry === null || entryText === null
+      ? []
+      : liveProblems(entry.path, entryText, null),
+    stale ? null : state.checked?.result.problems ?? null,
+    entry?.path ?? "",
+  );
+  const status = skillStatus(problems);
   const problemFiles = new Set(
     problems.flatMap((problem) => problem.file === null ? [] : [problem.file]),
   );
@@ -249,14 +274,24 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     setModes((all) => ({ ...all, [file.id]: "write" }));
     setPendingFocus({ fileId: file.id, path: file.path, line, column });
   };
+  const addEntry = (path: string) =>
+    path === SKILL_ENTRY_FILE
+      ? state.addFile(path, false, textToBase64(skillMdTemplate(skill.name)))
+      : state.addFile(path);
   const addMissing = (path: string) =>
     void run(async () => {
-      const added = await state.addFile(path);
+      const added = await addEntry(path);
       if (added === null) return;
       if (phone) setView("file");
       focusEditor(added);
     });
   const openProblem = (problem: DraftProblem) => {
+    const field = problemField(problem);
+    if (field !== null && entry !== null) {
+      chooseFile(entry);
+      focusAfterPaint(() => document.getElementById("skill-md-" + field));
+      return;
+    }
     if (problem.code === "license") {
       focusAfterPaint(() => document.getElementById("skill-license"));
       return;
@@ -318,9 +353,17 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     });
 
   const showCheckResult = () => {
-    setShowProblems(true);
     setListOpen(true);
     if (phone) setView("files");
+  };
+  const changeEntry = (next: string) => {
+    if (entry === null) return;
+    const held = editorView.current;
+    if (held !== null && held.fileId === entry.id) {
+      held.view.dispatch({
+        changes: { from: 0, to: held.view.state.doc.length, insert: next },
+      });
+    } else state.rewrite(entry.id, next);
   };
 
   const publish = () =>
@@ -444,17 +487,6 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         onClick={() => open("discard")}
       >
         {translate("library.skills.editor.discard")}
-      </UI.Button>
-      <UI.Button
-        variant="secondary"
-        disabled={working}
-        onClick={() =>
-          void act(async () => {
-            const result = await state.check();
-            if (result !== null) showCheckResult();
-          })}
-      >
-        {translate("library.skills.editor.check")}
       </UI.Button>
       {publishButton}
     </UI.Inline>
@@ -647,7 +679,22 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const saidText = (said: Said) =>
     typeof said === "string" ? said : translate(said.key, said.values);
   const problemRow = (problem: DraftProblem, index: number) => {
-    const words = problemWords(problem);
+    const rule = entry !== null && problem.file === entry.path &&
+      SKILL_MD_RULE_CODES.has(problem.code);
+    const words = rule
+      ? {
+        where: whereWords(problem, problem.file ?? ""),
+        sentence: sentenceWords(problem),
+      }
+      : problem.code === "reference_chain"
+      ? {
+        where: problemWords(problem).where,
+        sentence: sentenceWords(problem),
+      }
+      : problemWords(problem);
+    const ruleFix = rule && entryText !== null
+      ? fixFor(problem, skill.name)
+      : null;
     const missing = stale ||
         draft.files.some((file) => file.path === problem.missingPath)
       ? undefined
@@ -659,14 +706,23 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       onSelect: problem.code === "license" || problem.file !== null
         ? () => openProblem(problem)
         : undefined,
-      fix: missing === undefined || missing === null ? undefined : {
-        label: translate("library.skills.editor.problems.add"),
-        accessibleName: translate("library.skills.editor.problems.addNamed", {
-          file: missing,
-        }),
-        disabled: working,
-        onPress: () => addMissing(missing),
-      },
+      fix: ruleFix !== null
+        ? {
+          label: saidText(ruleFix.label),
+          accessibleName: saidText(ruleFix.label),
+          disabled: working,
+          onPress: () => changeEntry(ruleFix.change(entryText ?? "")),
+        }
+        : missing === undefined || missing === null
+        ? undefined
+        : {
+          label: translate("library.skills.editor.problems.add"),
+          accessibleName: translate("library.skills.editor.problems.addNamed", {
+            file: missing,
+          }),
+          disabled: working,
+          onPress: () => addMissing(missing),
+        },
     };
   };
   const problemRows = problems.map(problemRow);
@@ -682,7 +738,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         problems={stale
           ? []
           : problems.flatMap((problem, index) =>
-            problem.file === selected.path && problem.line !== null
+            problem.file === selected.path && problem.line !== null &&
+              problem.severity !== "todo"
               ? [{
                 id: problemRows[index].id,
                 where: problemRows[index].where,
@@ -690,7 +747,9 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
                 fixLabel: problemRows[index].fix?.label,
                 line: problem.line,
                 column: problem.column,
-                tone: "danger" as const,
+                tone: problem.severity === "error"
+                  ? "danger" as const
+                  : "warning" as const,
               }]
               : []
           )}
@@ -717,6 +776,81 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         }`}
       />
     );
+  const fieldError = (field: "name" | "description") => {
+    const found = problems.find((problem) =>
+      problem.severity === "error" && problemField(problem) === field
+    );
+    return found === undefined ? undefined : saidText(sentenceWords(found));
+  };
+  const fields = entryText === null ? null : readSkillMdFields(entryText);
+  const frontFields = entry === null || selected?.id !== entry.id ||
+      entryText === null || fields === null
+    ? null
+    : fields.state === "unreadable"
+    ? (
+      <UI.Text variant="caption" data-testid="skill-editor-fields">
+        {translate("library.skills.editor.fields.unreadable")}
+      </UI.Text>
+    )
+    : (
+      <UI.Stack gap="standard" data-testid="skill-editor-fields">
+        <UI.Field
+          label={translate("library.skills.editor.fields.name.label")}
+          htmlFor="skill-md-name"
+          hint={translate("library.skills.editor.fields.name.hint")}
+          error={fieldError("name")}
+          counter={{
+            text: translate("library.skills.editor.fields.name.counter", {
+              used: fields.name.length,
+              limit: SKILL_NAME_MAX_LENGTH,
+            }),
+            over: fields.name.length > SKILL_NAME_MAX_LENGTH,
+          }}
+        >
+          <UI.TextInput
+            id="skill-md-name"
+            name="skill-md-name"
+            type="text"
+            autoComplete="off"
+            invalid={fieldError("name") !== undefined}
+            value={fields.name}
+            onChange={(value) =>
+              changeEntry(writeSkillMdField(entryText, "name", value))}
+          />
+        </UI.Field>
+        <UI.Field
+          label={translate("library.skills.editor.fields.description.label")}
+          htmlFor="skill-md-description"
+          hint={translate("library.skills.editor.fields.description.hint")}
+          error={fieldError("description")}
+          variant="textarea"
+          counter={{
+            text: translate(
+              "library.skills.editor.fields.description.counter",
+              {
+                used: fields.description.length,
+                limit: SKILL_DESCRIPTION_MAX_LENGTH,
+              },
+            ),
+            over: fields.description.length > SKILL_DESCRIPTION_MAX_LENGTH,
+          }}
+        >
+          <textarea
+            id="skill-md-description"
+            rows={3}
+            value={fields.description}
+            onChange={(event) =>
+              changeEntry(
+                writeSkillMdField(
+                  entryText,
+                  "description",
+                  event.target.value,
+                ),
+              )}
+          />
+        </UI.Field>
+      </UI.Stack>
+    );
   const editorPane = selected === null
     ? draft.files.length === 0
       ? (
@@ -727,7 +861,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             <UI.Button
               variant="primary"
               disabled={working}
-              onClick={() => void run(() => state.addFile(SKILL_ENTRY_FILE))}
+              onClick={() => void run(() => addEntry(SKILL_ENTRY_FILE))}
             >
               {translate("library.skills.editor.empty.action")}
             </UI.Button>
@@ -746,6 +880,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
           )
           : null}
         <UI.DataText>{selected.path}</UI.DataText>
+        {frontFields}
         {state.text && isScript(selected.path)
           ? (
             <UI.Checkbox
@@ -832,59 +967,62 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
       </UI.Stack>
     );
 
-  const problemsPanel = !showProblems || state.checked === null
+  const rowsOf = (severity: DraftProblem["severity"]) =>
+    problemRows.filter((_, index) => problems[index].severity === severity);
+  const groups = [
+    {
+      id: "errors",
+      title: translate("library.skills.editor.problems.group"),
+      tone: "danger" as const,
+      rows: rowsOf("error"),
+    },
+    {
+      id: "warnings",
+      title: translate("library.skills.editor.problems.group.warnings"),
+      tone: "warning" as const,
+      rows: rowsOf("warning"),
+    },
+    {
+      id: "todo",
+      title: translate("library.skills.editor.problems.group.todo"),
+      tone: "neutral" as const,
+      rows: rowsOf("todo"),
+    },
+  ].filter((group) => group.rows.length > 0);
+  const statusLine = (
+    <>
+      {saidText(status.lead)}
+      {status.next === null ? null : (
+        <>
+          {" "}
+          <UI.Button
+            variant="text"
+            onClick={() => openProblem(status.next!.problem)}
+          >
+            {saidText(status.next.words)}
+          </UI.Button>
+        </>
+      )}
+    </>
+  );
+  const problemsPanel = entry === null && problems.length === 0
     ? null
     : (
       <UI.Stack gap="compact" data-testid="skill-editor-problems">
-        {problems.length === 0
-          ? (
-            <UI.ProblemList
-              status={translate("library.skills.editor.problems.none")}
-              statusRef={problemsStatus}
-              tone="success"
-            />
-          )
-          : (
-            <UI.ProblemList
-              groups={[{
-                id: "errors",
-                title: translate("library.skills.editor.problems.group"),
-                tone: "danger",
-                rows: problemRows,
-              }]}
-              status={translate("library.skills.editor.problems.title", {
-                count: problems.length,
-              })}
-              statusRef={problemsStatus}
-              toggle={{
-                open: listOpen,
-                showLabel: translate("library.skills.editor.problems.show", {
-                  total: problems.length,
-                }),
-                hideLabel: translate("library.skills.editor.problems.hide"),
-                onOpenChange: setListOpen,
-              }}
-              tone="danger"
-            />
-          )}
-        {stale
-          ? (
-            <UI.InlineNotice
-              tone="information"
-              action={
-                <UI.Button
-                  variant="secondary"
-                  disabled={working}
-                  onClick={() => void act(() => state.check())}
-                >
-                  {translate("core.actions.checkAgain")}
-                </UI.Button>
-              }
-            >
-              {translate("library.skills.editor.problems.stale")}
-            </UI.InlineNotice>
-          )
-          : null}
+        <UI.ProblemList
+          status={statusLine}
+          statusRef={problemsStatus}
+          tone={status.tone}
+          groups={groups}
+          toggle={problems.length === 0 ? undefined : {
+            open: listOpen,
+            showLabel: translate("library.skills.editor.problems.show", {
+              total: problems.length,
+            }),
+            hideLabel: translate("library.skills.editor.problems.hide"),
+            onOpenChange: setListOpen,
+          }}
+        />
       </UI.Stack>
     );
 
