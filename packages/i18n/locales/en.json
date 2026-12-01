@@ -6909,6 +6909,8 @@
   "library.editor.save.saved": "Saved",
   "library.editor.save.failed": "Not saved",
   "library.editor.save.tryAgain": "Try again",
+  "library.editor.more": "More",
+  "library.editor.moreActions": "More workflow actions",
   "library.editor.viewAsCode": "View as code",
   "library.workflow.editor.history.open": "History",
   "library.workflow.editor.history.title": "Draft history",

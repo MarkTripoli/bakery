@@ -388,6 +388,7 @@ export function WorkflowEditorPage(
   const [publishAfterSave, setPublishAfterSave] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [notice, setNotice] = useEditorNotice(editor);
   // null until the version being edited is known: an unknown baseline is not a
   // change, so the leave warning is never armed on a page nobody has touched.
@@ -995,7 +996,10 @@ export function WorkflowEditorPage(
   const reading = suggested.open;
   useEscapeClosesPanel(reading, suggested.close);
   useEffect(() => {
-    if (reading) setSelectedId(null);
+    if (reading) {
+      setSelectedId(null);
+      setHistoryOpen(false);
+    }
   }, [reading]);
   const previewTree = useMemo(
     () =>
@@ -2103,7 +2107,8 @@ export function WorkflowEditorPage(
     } else setPublishOpen(true);
     publish.reset();
   };
-  const historyButton = draft?.status === "draft"
+  const showsHistory = draft?.status === "draft" && !reading;
+  const historyButton = showsHistory
     ? (
       <UI.Button
         aria-controls="editor-draft-history"
@@ -2118,6 +2123,40 @@ export function WorkflowEditorPage(
       </UI.Button>
     )
     : null;
+  const moreMenu = (
+    <UI.Popover
+      align="end"
+      label={translate("library.editor.moreActions" as never)}
+      onOpenChange={setMoreOpen}
+      open={moreOpen}
+      trigger={translate("library.editor.more" as never)}
+      triggerAppearance="toolbar"
+      variant="interactive"
+    >
+      <UI.Menu
+        aria-label={translate("library.editor.moreActions" as never)}
+        items={[
+          ...(showsHistory
+            ? [{
+              id: "history",
+              label: translate("library.workflow.editor.history.open"),
+            }]
+            : []),
+          {
+            id: "code",
+            label: translate("library.editor.viewAsCode" as never),
+          },
+        ]}
+        onSelect={(id) => {
+          setMoreOpen(false);
+          if (id === "history") {
+            setSelectedId(null);
+            setHistoryOpen(true);
+          } else setCodeOpen(true);
+        }}
+      />
+    </UI.Popover>
+  );
   const publishButton = (
     <UI.Button
       loading={publishAfterSave}
@@ -2224,9 +2263,8 @@ export function WorkflowEditorPage(
         actions={editing && phone
           ? (
             <>
-              {historyButton}
-              {viewAsCodeButton}
               {reading ? null : publishButton}
+              {moreMenu}
             </>
           )
           : null}

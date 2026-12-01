@@ -8697,5 +8697,7 @@
   "library.suggested.outcome.undoFailed": "⟪Bakery couldn't undo the suggestion. Try again.⟫",
   "library.suggested.openConversation": "⟪Open conversation⟫",
   "library.suggested.unsaved": "⟪You've edited the draft since this was suggested. Applying it would replace your edits, so it can't be applied. Reject it, then ask for the change again in the conversation.⟫",
-  "library.suggested.refusal.blocked": "⟪This can't be applied. See the note above.⟫"
+  "library.suggested.refusal.blocked": "⟪This can't be applied. See the note above.⟫",
+  "library.editor.more": "⟪More⟫",
+  "library.editor.moreActions": "⟪More workflow actions⟫"
 }

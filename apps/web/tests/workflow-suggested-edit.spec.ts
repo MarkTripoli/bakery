@@ -538,3 +538,49 @@ test("a person who cannot edit reads the suggestion but cannot decide it", async
   await expect(panel(page).getByRole("button", { name: "Apply to draft" }))
     .toHaveCount(0);
 });
+
+test("History is not offered while a suggestion is open, and a History panel closes when Review opens", async ({ page }) => {
+  await editor(page);
+  const historyButton = page.getByRole("button", {
+    name: "History",
+    exact: true,
+  });
+  const more = page.getByRole("button", { name: "More", exact: true });
+  const history = async () => {
+    if (phone()) await more.click();
+    await historyButton.click();
+  };
+  await history();
+  await expect(page.getByRole("complementary", { name: "Draft history" }))
+    .toBeVisible();
+  await review(page).click();
+  await expect(page.getByRole("complementary", { name: "Draft history" }))
+    .toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  if (phone()) await more.click();
+  await expect(historyButton).toHaveCount(0);
+  if (phone()) await page.keyboard.press("Escape");
+  await panel(page).getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("complementary", { name: "Draft history" }))
+    .toHaveCount(0);
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("on a phone History and View as code sit in More and no toolbar label wraps", async ({ page }) => {
+  test.skip(!phone(), "phone layout only");
+  await editor(page);
+  await expect(
+    page.getByRole("button", { name: "History", exact: true }),
+  ).toHaveCount(0);
+  for (const name of ["Publish", "More"]) {
+    const box = (await page.getByRole("button", { name, exact: true })
+      .boundingBox())!;
+    expect(box.height).toBeLessThan(48);
+  }
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await expect(page.getByRole("button", { name: "History", exact: true }))
+    .toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "View as code", exact: true }),
+  ).toBeVisible();
+});
