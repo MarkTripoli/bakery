@@ -75,6 +75,9 @@ export type DeliveryScreenProps = {
   readonly show: DeliveryShow | null;
   readonly missingOnly: boolean;
   readonly records: DeliveryRecords;
+  readonly regions: Readonly<
+    Record<"counts" | "quality" | "time", "loading" | "ready">
+  >;
   /** How long tasks took and where the time went; null when no task was delivered. */
   readonly leadTime: LeadTime | null;
   readonly chart: {
@@ -219,18 +222,7 @@ export function DeliveryScreen(props: DeliveryScreenProps) {
           </UI.InlineNotice>
         )
         : null}
-      {state === "badPeriod"
-        ? null
-        : state === "loading"
-        ? (
-          <UI.Stack gap="standard">
-            <UI.Skeleton aria-label={translate("delivery.loading")} />
-            <UI.Inline gap="standard" variant="quarters">
-              {FIGURES.map((figure) => <UI.Skeleton key={figure.show} />)}
-            </UI.Inline>
-          </UI.Stack>
-        )
-        : state === "error"
+      {state === "badPeriod" ? null : state === "error"
         ? (
           <UI.ErrorState
             action={
@@ -394,32 +386,51 @@ function Ready(props: DeliveryScreenProps) {
     <UI.Stack gap="spacious">
       <FreshnessNotice {...props} />
       <OfflineLine {...props} />
-      <UI.Inline gap="standard" variant="quarters">
-        {FIGURES.map((figure) => {
-          const value = figureText(props.figures[figure.show]);
-          const label = translate(figure.label);
-          return (
-            <UI.StatTile
-              action={{
-                label: translate("delivery.figure.show", { label, value }),
-                onSelect: () => {
-                  const next = props.show === figure.show ? null : figure.show;
-                  props.onShow(next);
-                  if (next !== null) showRecordsHeading();
-                },
-                selected: props.show === figure.show,
-              }}
-              detail={props.figures[figure.show].kind === "unknown"
-                ? translate("delivery.figure.unknown.detail")
-                : translate(figure.detail)}
-              help={{ label, text: translate(figure.help) }}
-              key={figure.show}
-              label={label}
-              value={value}
-            />
-          );
-        })}
-      </UI.Inline>
+      {props.regions.counts === "loading"
+        ? (
+          <UI.Inline
+            aria-busy="true"
+            aria-label={translate("delivery.figures.loading")}
+            data-testid="delivery-figures-loading"
+            gap="standard"
+            role="status"
+            variant="quarters"
+          >
+            {FIGURES.map((figure) => (
+              <UI.Skeleton key={figure.show} shape="surface" />
+            ))}
+          </UI.Inline>
+        )
+        : (
+          <UI.Inline gap="standard" variant="quarters">
+            {FIGURES.map((figure) => {
+              const value = figureText(props.figures[figure.show]);
+              const label = translate(figure.label);
+              return (
+                <UI.StatTile
+                  action={{
+                    label: translate("delivery.figure.show", { label, value }),
+                    onSelect: () => {
+                      const next = props.show === figure.show
+                        ? null
+                        : figure.show;
+                      props.onShow(next);
+                      if (next !== null) showRecordsHeading();
+                    },
+                    selected: props.show === figure.show,
+                  }}
+                  detail={props.figures[figure.show].kind === "unknown"
+                    ? translate("delivery.figure.unknown.detail")
+                    : translate(figure.detail)}
+                  help={{ label, text: translate(figure.help) }}
+                  key={figure.show}
+                  label={label}
+                  value={value}
+                />
+              );
+            })}
+          </UI.Inline>
+        )}
       {props.hiddenCount > 0
         ? (
           <UI.Text variant="muted">
@@ -428,7 +439,11 @@ function Ready(props: DeliveryScreenProps) {
         )
         : null}
       <SizeAndQualitySection {...props} />
-      {props.leadTime === null ? null : <TimeWent lead={props.leadTime} />}
+      {props.regions.time === "loading"
+        ? <TimeLoading />
+        : props.leadTime === null
+        ? null
+        : <TimeWent lead={props.leadTime} />}
       <OverTime {...props} />
       <RecordsSection {...props} figureText={figureText} />
     </UI.Stack>
@@ -446,9 +461,51 @@ function OfflineLine(props: DeliveryScreenProps) {
     : null;
 }
 
+function RegionLoading(
+  { heading, label, testId }: {
+    readonly heading: string;
+    readonly label: string;
+    readonly testId: string;
+  },
+) {
+  return (
+    <UI.Stack
+      aria-busy="true"
+      aria-label={label}
+      data-testid={testId}
+      gap="standard"
+      role="status"
+    >
+      <UI.Heading level="subsection" rank={2}>{heading}</UI.Heading>
+      <UI.Skeleton shape="row" />
+      <UI.Skeleton shape="row" />
+    </UI.Stack>
+  );
+}
+
+function TimeLoading() {
+  const { translate } = useI18n();
+  return (
+    <RegionLoading
+      heading={translate("delivery.time.heading")}
+      label={translate("delivery.time.loading")}
+      testId="delivery-time-loading"
+    />
+  );
+}
+
 function SizeAndQualitySection(props: DeliveryScreenProps) {
   const { translate } = useI18n();
   const { lines, uncounted } = props.quality;
+  if (props.regions.quality === "loading") {
+    return (
+      <RegionLoading
+        heading={translate("delivery.quality.heading")}
+        label={translate("delivery.quality.loading")}
+        testId="delivery-quality-loading"
+      />
+    );
+  }
   return (
     <UI.Stack data-testid="delivery-quality" gap="standard">
       <UI.Heading level="subsection" rank={2}>

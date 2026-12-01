@@ -406,7 +406,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       </UI.HelpTip>
     </UI.Inline>
   );
-  const cardBody = (
+  const cardContent = (
     <UI.Stack gap="standard">
       <UI.Stack gap="compact" aria-live="polite">
         <UI.Inline gap="compact">
@@ -577,6 +577,21 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         : null}
     </UI.Stack>
   );
+  const cardLoading = sources.isLoading || access.isLoading;
+  const cardBody = cardLoading
+    ? (
+      <UI.Stack
+        aria-busy="true"
+        aria-label={translate("issues.card.loading")}
+        data-testid="issue-card-loading"
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    )
+    : cardContent;
   // On a phone the card is a plain section of the page at the page's own left
   // edge; beside the page it is the inspector column.
   const card = phone

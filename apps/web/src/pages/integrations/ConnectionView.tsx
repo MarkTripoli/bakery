@@ -90,6 +90,7 @@ export type ConnectionViewProps = {
   readonly repositories: RepositoriesProps;
   /** Runs the one fix the health names: reconnect, turn on, connect again. */
   readonly onFix: () => void;
+  readonly onReconnect: () => void;
   readonly onCheck: () => void;
   readonly onTurnOn: () => void;
   readonly onTurnOff: () => void;
@@ -374,7 +375,16 @@ function OtherProviderContent(props: ConnectionViewProps) {
           </UI.HelpTip>
         </UI.Heading>
         {checkable
-          ? <SlackAbilities scopeNames={props.grantedScopeNames ?? null} />
+          ? (
+            <SlackAbilities
+              reason={fix !== null ? null : {
+                canReconnect: props.canManage,
+                connecting,
+                onReconnect: props.onReconnect,
+              }}
+              scopeNames={props.grantedScopeNames ?? null}
+            />
+          )
           : sentences.length === 0
           ? (
             <UI.Text variant="muted">
