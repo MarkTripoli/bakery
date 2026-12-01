@@ -269,6 +269,33 @@ async function lockOwnPlacement(
   return binding;
 }
 
+async function writeBindingEnabled(
+  transaction: PgTransactionClient,
+  options: {
+    organizationId: string;
+    bindingId: string;
+    enabled: boolean;
+    principalId: string;
+    now: Date;
+  },
+): Promise<void> {
+  const { organizationId, bindingId, enabled, principalId, now } = options;
+  await transaction.query(
+    `update bakery.worker_provider_bindings
+     set enabled = $3, disabled_by_principal_id = $4, disabled_at = $5,
+         updated_at = current_timestamp, version = version + 1
+     where organization_id = $1 and id = $2`,
+    [
+      organizationId,
+      bindingId,
+      enabled,
+      enabled ? null : principalId,
+      enabled ? null : now.toISOString(),
+    ],
+  );
+  if (!enabled) await cancelOpenAttempts(transaction, bindingId);
+}
+
 async function cancelOpenAttempts(
   transaction: PgTransactionClient,
   bindingId: string,
@@ -958,6 +985,15 @@ export type MachineReadinessWorkflows = {
     mayManageMachines: boolean;
     workerHostId: string;
     bindingId: string;
+    metadata: RequestMetadata;
+    now: Date;
+  }): Promise<MutationWorkflowResult>;
+  setProviderBindingEnabled(options: {
+    organizationId: string;
+    principalId: string;
+    workerHostId: string;
+    bindingId: string;
+    enabled: boolean;
     metadata: RequestMetadata;
     now: Date;
   }): Promise<MutationWorkflowResult>;
@@ -2277,6 +2313,7 @@ export function createMachineReadinessWorkflows(
       expectedVersion,
       input,
       metadata,
+      now,
     }) {
       const bindings = await transaction.query<{
         id: string;
@@ -2310,24 +2347,13 @@ export function createMachineReadinessWorkflows(
         );
       }
       if (input.enabled !== undefined && input.enabled !== binding.enabled) {
-        await transaction.query(
-          `update bakery.worker_provider_bindings
-           set enabled = $3, updated_at = current_timestamp,
-               version = version + 1
-           where organization_id = $1 and id = $2`,
-          [organizationId, bindingId, input.enabled],
-        );
-        if (!input.enabled) {
-          // Disabling fences the binding's active authorization immediately.
-          await transaction.query(
-            `update bakery.worker_provider_auth_attempts
-             set state = 'canceled', updated_at = current_timestamp,
-                 version = version + 1
-             where worker_provider_binding_id = $1
-               and state in ('pending', 'challenge_issued')`,
-            [bindingId],
-          );
-        }
+        await writeBindingEnabled(transaction, {
+          organizationId,
+          bindingId,
+          enabled: input.enabled,
+          principalId,
+          now,
+        });
       }
       const versionRow = await transaction.query<{ version: number }>(
         `select version from bakery.worker_provider_bindings where id = $1`,
@@ -2711,6 +2737,12 @@ export function createMachineReadinessWorkflows(
           traceId: metadata.traceId,
           now,
         });
+        await transaction.query(
+          `update bakery.worker_provider_bindings
+           set signed_out_by_principal_id = $3, signed_out_at = $4
+           where organization_id = $1 and id = $2`,
+          [organizationId, bindingId, principalId, now.toISOString()],
+        );
       }
       await appendAudit(transaction, {
         organizationId,
@@ -2726,6 +2758,68 @@ export function createMachineReadinessWorkflows(
           ownAccount,
           alreadySignedOut,
         },
+      });
+      return { response: { bindingId }, replayed: false };
+    },
+    async setProviderBindingEnabled({
+      organizationId,
+      principalId,
+      workerHostId,
+      bindingId,
+      enabled,
+      metadata,
+      now,
+    }) {
+      const rows = await transaction.query<{ enabled: boolean }>(
+        `select enabled from bakery.worker_provider_bindings
+         where organization_id = $1 and worker_host_id = $2 and id = $3
+         for update`,
+        [organizationId, workerHostId, bindingId],
+      );
+      const binding = rows.rows[0];
+      if (!binding) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      await refuseRetiredMachine(transaction, organizationId, workerHostId);
+      if (binding.enabled === enabled) {
+        return { response: { bindingId }, replayed: false };
+      }
+      await writeBindingEnabled(transaction, {
+        organizationId,
+        bindingId,
+        enabled,
+        principalId,
+        now,
+      });
+      const version = await transaction.query<{ version: number }>(
+        `select version from bakery.worker_provider_bindings where id = $1`,
+        [bindingId],
+      );
+      await appendDomainEvent(transaction, {
+        organizationId,
+        eventType: "worker.provider_binding_changed",
+        aggregateId: bindingId,
+        aggregateVersion: await bindingEventVersion(
+          transaction,
+          organizationId,
+          bindingId,
+        ),
+        workerHostId,
+        payload: {
+          resourceId: bindingId,
+          resourceVersion: version.rows[0]?.version ?? 1,
+        },
+        traceId: metadata.traceId,
+      });
+      await appendAudit(transaction, {
+        organizationId,
+        principalId,
+        operation: enabled
+          ? "workerProviderBindings.enable"
+          : "workerProviderBindings.disable",
+        resourceType: "worker_provider_binding",
+        resourceId: bindingId,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+        details: { enabled },
       });
       return { response: { bindingId }, replayed: false };
     },
@@ -3298,6 +3392,7 @@ export function createMachineReadinessWorkflows(
           `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, auth_generation = auth_generation + 1,
              last_checked_at = clock_timestamp(), safe_problem = null,
+             signed_out_by_principal_id = null, signed_out_at = null,
              updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2

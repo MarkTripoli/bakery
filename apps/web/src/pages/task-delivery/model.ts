@@ -515,6 +515,7 @@ export type NowCard =
       kind: "release";
       status: DeploymentStatus;
       environment: ReleaseEnvironment;
+      previousCommitSha: string | null;
       rollbackFailed: boolean;
       goBack: GoBack;
     }
@@ -1147,6 +1148,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
         kind: "release",
         status: release.status,
         environment: release.environment,
+        previousCommitSha: release.previousCommitSha,
         rollbackFailed: release.rollbackFailed,
         goBack: release.goBack,
       },
@@ -1171,7 +1173,7 @@ export function releaseView(
   const environment = ENVIRONMENTS.find((name) => name === newest.environment);
   if (environment === undefined) return null;
   const canRollBack = newest.status === "healthy" ||
-    newest.status === "degraded";
+    newest.status === "degraded" || newest.status === "failed";
   return {
     id: newest.id,
     environment,

@@ -415,10 +415,8 @@ function InboxResults(
         />
       )
     : undefined;
-  // Nothing to filter yet, or nothing at all: no controls above the block.
   const hideFilters = failed || state === "forbidden" ||
-    ((state === "loading" || state === "offline") && !hasRows) ||
-    (state === "empty" && noFilters);
+    (state === "offline" && !hasRows) || (state === "empty" && noFilters);
   return (
     <WorkQueueView
       layout={layout}
@@ -942,6 +940,7 @@ function Inbox(
             id: item.id,
             name: `${item.owner}/${item.name}`,
           }))}
+          repositoriesLoading={repositories.isLoading}
           search={search}
           onSearch={onSearch}
           status={status}
@@ -1366,6 +1365,7 @@ export type WorkQueueFiltersProps = {
   onSearch: (value: string) => void;
   onStatus: (value: TaskStatus | undefined) => void;
   repositories: readonly { id: string; name: string }[];
+  repositoriesLoading?: boolean;
   repository: string;
   search: string;
   status: TaskStatus | undefined;
@@ -1379,6 +1379,7 @@ export function WorkQueueFilters(
     onSearch,
     onStatus,
     repositories,
+    repositoriesLoading = false,
     repository,
     search,
     status,
@@ -1415,7 +1416,7 @@ export function WorkQueueFilters(
   }: ${repositoryName}`;
   return (
     <>
-      {repositories.length > 1 && (
+      {(repositories.length > 1 || repositoriesLoading) && (
         <MenuPicker
           align="start"
           items={[

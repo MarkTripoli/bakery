@@ -119,6 +119,7 @@ export type SessionFeedResponse = ClientOutputMap["SessionFeed"];
 export type CheckRunListResponse = ClientOutputMap["Page<CheckRun>"];
 export type ReviewCycleListResponse = ClientOutputMap["Page<ReviewCycle>"];
 export type ReviewFindingListResponse = ClientOutputMap["Page<ReviewFinding>"];
+export type RunDeliveryResponse = ClientOutputMap["RunDelivery"];
 export type DeliveryDecisionListResponse =
   ClientOutputMap["Page<DeliveryDecision>"];
 export type PullRequestListResponse = ClientOutputMap["Page<PullRequest>"];
@@ -347,6 +348,10 @@ export type WorkerProviderBindingResponse =
   ClientOutputMap["WorkerProviderBinding"];
 export type WorkerProviderBindingCreate =
   ClientInputMap["WorkerProviderBindingCreate"];
+export type ProviderSignInListResponse =
+  ClientOutputMap["Page<ProviderSignIn>"];
+export type ProviderSignIn = ProviderSignInListResponse["items"][number];
+export type ProviderSignInStatus = ProviderSignIn["status"];
 export type ModelProviderAccountListResponse =
   ClientOutputMap["Page<ModelProviderAccount>"];
 export type SkillFileBytes = ClientOutputMap["BinarySkillFile"];
@@ -1567,6 +1572,35 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly listAll: (options: {
+      readonly organizationId: string;
+      readonly q?: string;
+      readonly status?: ProviderSignInStatus;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<ProviderSignInListResponse>>;
+    readonly listSignIns: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<ProviderSignInListResponse>>;
+    readonly disable: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly enable: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
     readonly check: (options: {
       readonly organizationId: string;
       readonly workerId: string;
@@ -2206,6 +2240,11 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ReviewFindingListResponse>>;
+  readonly getRunDelivery: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunDeliveryResponse>>;
   readonly listRunDeliveryDecisions: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -4291,6 +4330,55 @@ export function createBakeryApiClient({
             scoped.actions["workerProviderBindings.create"]({
               id: options.workerId,
               ...options.input,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      listAll(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.listAll"]({
+              q: options.q,
+              status: options.status,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+      listSignIns(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.listSignIns"]({
+              id: options.workerId,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+      disable(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.disable"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      enable(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.enable"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
             }, {
               idempotencyKey: options.idempotencyKey,
               signal: options.signal,
@@ -7372,6 +7460,24 @@ export function createBakeryApiClient({
           },
           { signal: options.signal },
         );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getRunDelivery(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runDelivery.get"](
+          { id: options.runId },
+          { signal: options.signal },
+        );
+        if (data.runId !== options.runId) {
+          throw new ApiTransportError("protocol", 200);
+        }
         return { ok: true, data };
       } catch (error) {
         return failed(error);

@@ -15,6 +15,14 @@ import {
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { sweepExecutionRetention } from "../../apps/server/src/modules/execution/coordination.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
+import {
+  assertNoIdentity,
+  bindingAction,
+  IDENTITY_FIELDS,
+  linkedMachine,
+  readPage,
+  signIn,
+} from "../helpers/provider-sign-ins.ts";
 
 const OBSERVED = "2026-09-20T00:00:00.000Z";
 
@@ -1682,4 +1690,37 @@ Deno.test("repeating a report whose ACP feature flags differ from the catalog is
       revisions.push(revision);
     }
     assertEquals(revisions, [2, 2, 2]);
+  }));
+
+Deno.test("sign-in reads and turn-off routes round-trip their contract schemas and carry no sign-in identity", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await linkedMachine(fixture, "contract sign-ins");
+    const placement = await signIn(
+      fixture,
+      machine,
+      "contract-signin@example.test",
+    );
+    const all = await readPage(
+      fixture,
+      "/v1/provider-bindings?status=signed_in&q=contract",
+    );
+    contractSchemas["Page<ProviderSignIn>"].parse(all);
+    assertEquals(all.items.map((item) => item.id), [placement.bindingId]);
+    const perMachine = await readPage(
+      fixture,
+      `/v1/workers/${machine.hostId}/sign-ins`,
+    );
+    contractSchemas["Page<ProviderSignIn>"].parse(perMachine);
+    assertEquals(perMachine.items.length, 1);
+    assertNoIdentity(all, ["contract-signin@example.test"]);
+    assertNoIdentity(perMachine, ["contract-signin@example.test"]);
+    const fields = Object.keys(perMachine.items[0] ?? {});
+    for (const field of IDENTITY_FIELDS) {
+      assertEquals(fields.includes(field), false, field);
+    }
+    for (const verb of ["turn-offs", "turn-ons"] as const) {
+      const response = await bindingAction(fixture, placement, verb);
+      assertEquals(response.status, 200, await response.clone().text());
+      contractSchemas.WorkerProviderBinding.parse(await response.json());
+    }
   }));

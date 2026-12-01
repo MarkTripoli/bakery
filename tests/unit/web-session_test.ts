@@ -204,8 +204,12 @@ function fakeApi(
     workerProviderBindings: {
       list: rejecting,
       create: rejecting,
+      listAll: rejecting,
+      listSignIns: rejecting,
       check: rejecting,
       signOut: rejecting,
+      disable: rejecting,
+      enable: rejecting,
     },
     workerProviderAuth: {
       create: rejecting,
@@ -376,6 +380,7 @@ function fakeApi(
     listRunChecks: rejecting,
     listRunReviews: rejecting,
     listReviewFindings: rejecting,
+    getRunDelivery: rejecting,
     listRunDeliveryDecisions: rejecting,
     listPullRequests: rejecting,
     listMergeAttempts: rejecting,

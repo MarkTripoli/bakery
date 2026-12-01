@@ -14,6 +14,7 @@ import {
   reviewFindingsQueryOptions,
   runChecksQueryOptions,
   runDeliveryDecisionsQueryOptions,
+  runDeliveryQueryOptions,
   runDeploymentsQueryOptions,
   runOutputStepIdsQueryOptions,
   runQueryOptions,
@@ -32,6 +33,7 @@ import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
 import { useGoBack } from "./use-go-back.ts";
 import { useMoreTries } from "./use-more-tries.ts";
+import { deliveryTrace, mayDo } from "./trace.ts";
 import {
   DeliverySectionView,
   type DeliveryViewState,
@@ -154,6 +156,14 @@ export function DeliverySection(
     enabled,
     refetchInterval: 5000,
   });
+  const traceRead = useQuery({
+    ...runDeliveryQueryOptions(api, scope, runId),
+    enabled,
+    refetchInterval: 5000,
+  });
+  const trace = traceRead.data === undefined
+    ? null
+    : deliveryTrace(traceRead.data);
   // The approvals read never blocks the section: a task whose workflow asks for
   // no approval has none, and a refused read only means none is shown.
   const approvals = useQuery({
@@ -219,8 +229,11 @@ export function DeliverySection(
   });
   const mayDeploy = access.data?.role === "admin" ||
     access.data?.role === "developer";
-  const mayGiveMoreTries = access.data?.role === "admin" ||
+  const mayGiveMoreTriesByRole = access.data?.role === "admin" ||
     access.data?.capabilities.includes("review:accept") === true;
+  const mayGiveMoreTries = outOfTries
+    ? mayDo(trace, "allow_more_tries", mayGiveMoreTriesByRole)
+    : mayGiveMoreTriesByRole;
 
   const reads = [checks, reviews, decisions];
   const failed = [...reads, findings].find((read) => read.isError);
@@ -260,7 +273,7 @@ export function DeliverySection(
           rollbackFailed: item.rollbackFailed ?? false,
         }))
         : [],
-      mayDeploy,
+      mayDeploy: mayDo(trace, "rollback", mayDeploy),
       revisionHeadSha,
       baseSha,
       limitStop,
@@ -268,24 +281,35 @@ export function DeliverySection(
     })
     : null;
   const refreshDecision = useCallback(async () => {
-    await Promise.all([approvals.refetch(), decisions.refetch()]);
-  }, [approvals.refetch, decisions.refetch]);
+    await Promise.all([
+      approvals.refetch(),
+      decisions.refetch(),
+      traceRead.refetch(),
+    ]);
+  }, [approvals.refetch, decisions.refetch, traceRead.refetch]);
   const refreshMerge = useCallback(async () => {
     await Promise.all([
       pullRequests.refetch(),
       mergeAttempts.refetch(),
       mergeEntries.refetch(),
+      traceRead.refetch(),
     ]);
-  }, [pullRequests.refetch, mergeAttempts.refetch, mergeEntries.refetch]);
+  }, [
+    pullRequests.refetch,
+    mergeAttempts.refetch,
+    mergeEntries.refetch,
+    traceRead.refetch,
+  ]);
   const refreshRelease = useCallback(async () => {
-    await deployments.refetch();
-  }, [deployments.refetch]);
+    await Promise.all([deployments.refetch(), traceRead.refetch()]);
+  }, [deployments.refetch, traceRead.refetch]);
   const mergeAction = useMerge(refreshMerge);
   const refreshTries = useCallback(async () => {
     await Promise.all([
       decisions.refetch(),
       checks.refetch(),
       reviews.refetch(),
+      traceRead.refetch(),
       queryClient.invalidateQueries({
         queryKey: runQueryOptions(api, scope, runId).queryKey,
       }),
@@ -294,6 +318,7 @@ export function DeliverySection(
     decisions.refetch,
     checks.refetch,
     reviews.refetch,
+    traceRead.refetch,
     queryClient,
     api,
     scope,
@@ -379,6 +404,7 @@ export function DeliverySection(
       }}
       onTellBakery={onTellBakery}
       state={state}
+      trace={trace}
     />
   );
 }
