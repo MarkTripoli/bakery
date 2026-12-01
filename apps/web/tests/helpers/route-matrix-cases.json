@@ -272,6 +272,10 @@
     "path": "/settings/organization/roles"
   },
   {
+    "id": "settings-agent-sign-ins",
+    "path": "/settings/agent-sign-ins"
+  },
+  {
     "id": "settings-organization-plugins",
     "path": "/settings/organization/plugins"
   },

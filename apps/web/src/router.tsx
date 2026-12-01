@@ -90,6 +90,7 @@ import { OrganizationRepositoryRuleEditorPage } from "./pages/OrganizationReposi
 import { OrganizationRepositoryRulesPage } from "./pages/OrganizationRepositoryRulesPage.tsx";
 import { RepositoryPage } from "./pages/RepositoryPage.tsx";
 import { RepositoryRulesPage } from "./pages/RepositoryRulesPage.tsx";
+import { AgentSignInsPage } from "./pages/AgentSignInsPage.tsx";
 import { OrganizationRolesPage } from "./pages/OrganizationRolesPage.tsx";
 import { PluginFramePage } from "./pages/PluginFramePage.tsx";
 import { PluginPage } from "./pages/PluginPage.tsx";
@@ -986,6 +987,12 @@ export const routeCoverage = [
     path: "/settings/organization/roles",
     classification: "production",
     states: ["loading", "default", "error", "forbidden"],
+  },
+  {
+    id: "settings-agent-sign-ins",
+    path: "/settings/agent-sign-ins",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
   },
   {
     id: "settings-organization-plugins",
@@ -2429,6 +2436,15 @@ const organizationSsoRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const agentSignInsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/agent-sign-ins",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AgentSignInsPage,
+  errorComponent: ProtectedRouteError,
+});
+
 const organizationRolesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/roles",
@@ -3316,6 +3332,7 @@ const routeTree = rootRoute.addChildren([
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
   organizationRolesRoute,
+  agentSignInsRoute,
   organizationPluginsRoute,
   organizationPluginRoute,
   pluginFrameRoute,

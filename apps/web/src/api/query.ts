@@ -110,6 +110,8 @@ import type {
   PreviewAvailabilityResponse,
   PrincipalPage,
   ProviderRouteListResponse,
+  ProviderSignInListResponse,
+  ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
   RepositoryEffectiveRulesResponse,
@@ -941,6 +943,45 @@ export function modelProviderAccountsQueryOptions(
         client.modelProviderAccounts.list({ organizationId, cursor, signal })
       );
     },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function providerSignInsQueryOptions(
+  client: Pick<BakeryApiClient, "workerProviderBindings">,
+  scope: ApiScope,
+  filter: {
+    readonly q: string | undefined;
+    readonly status: ProviderSignInStatus | undefined;
+  },
+  limit = 50,
+) {
+  return infiniteQueryOptions<
+    ProviderSignInListResponse,
+    ApiFailure,
+    { pages: ProviderSignInListResponse[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "workerProviderBindings.listAll", {
+      q: filter.q ?? null,
+      status: filter.status ?? null,
+      limit,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.workerProviderBindings.listAll({
+          organizationId: requireOrganization(scope),
+          ...(filter.q === undefined ? {} : { q: filter.q }),
+          ...(filter.status === undefined ? {} : { status: filter.status }),
+          cursor: pageParam ?? undefined,
+          limit,
+          signal,
+        }),
+      ),
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
