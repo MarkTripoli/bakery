@@ -586,6 +586,23 @@ Deno.test("the proposal read places it under its message, lists the changed step
       [managed.targetManaged, managed.targetCopyWorkflowId],
       [true, null],
     );
+    const elsewhere = await seedOrganization(fixture, "proposal-read-b", {
+      role: "admin",
+    });
+    const foreignCopy = await json<{ id: string }>(
+      await call(fixture, elsewhere, "/v1/workflows", {
+        method: "POST",
+        body: { slug: "foreign-copy", name: "Foreign copy", description: "" },
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_definitions
+          set origin_kind = 'copy', origin_source_workflow_id = $2
+        where id = $1`,
+      [foreignCopy.id, builtIn.id],
+    );
+    assertEquals((await read()).targetCopyWorkflowId, null);
     const copy = await json<{ id: string }>(
       await call(fixture, seed, "/v1/workflows", {
         method: "POST",

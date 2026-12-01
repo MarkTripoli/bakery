@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "d07961d5ec79cd6ed4cd78089eaea15f69fb029b"
+    "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
-  "reason": "Workflow definition proposals read their message, step changes and built-in target (#39).",
+  "reason": "Workflow definition proposals read their message, step changes and built-in target (#39), onto main 5b31f677.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "d07961d5ec79cd6ed4cd78089eaea15f69fb029b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

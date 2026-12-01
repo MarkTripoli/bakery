@@ -240,12 +240,6 @@ type TargetRow = {
   origin_conversation_id: string | null;
 };
 
-/**
- * Why a turn's proposals cannot be recorded, or null. A target must be an
- * unlisted definition this same conversation's coordinator proposed; a
- * listed workflow is edited by people in the editor, never by a proposal
- * here. The document must fit the draft bound.
- */
 export async function definitionProposalProblem(
   transaction: PgTransactionClient,
   facts: Readonly<{
