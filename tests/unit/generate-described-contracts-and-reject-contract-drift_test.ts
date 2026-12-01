@@ -884,9 +884,17 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "62114a75eabaa9bca4bef24fe69516bbad19e251",
+    "ce8b4dd36397acdba4e349a6506aed60ec497a29",
   ];
-  const proposalReboundBase = "5b31f677f4d76ec9157dcf0839347bbadeebe91e";
+  const caseCountOnMainBase = "62114a75eabaa9bca4bef24fe69516bbad19e251";
+  const caseCountOnMainDigest =
+    "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31";
+  const caseCountRebindTwoBase = "23848e3a93452fcbd91fc751514353ec95d7c921";
+  const caseCountRebindTwoDigest =
+    "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31";
+  const proposalReadOnMainBase = "5b31f677f4d76ec9157dcf0839347bbadeebe91e";
+  const proposalReadOnMainDigest =
+    "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb";
   const proposalReadBase = "d07961d5ec79cd6ed4cd78089eaea15f69fb029b";
   const proposalReadDigest =
     "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb";
@@ -951,7 +959,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:ca698f5476f1c9687b13aa06f5822d4256e87dc86c366b04722b2ab7514e2382";
+    "sha256:f3416313a7c7195cbcfee73c1762b79858d0bb8e998475ce0ec45511206136aa";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1399,7 +1407,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    proposalRebound,
+    caseCountOnMain,
+    caseCountRebindTwo,
+    proposalReadOnMain,
     proposalRead,
     scorerAgentPin,
     draftOriginRead,
@@ -1427,7 +1437,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      proposalRebound,
+      caseCountOnMain,
+      caseCountRebindTwo,
+      proposalReadOnMain,
       proposalRead,
       scorerAgentPin,
       draftOriginRead,
@@ -1458,7 +1470,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[proposalReboundBase], proposalReadDigest],
+      [[caseCountOnMainBase], caseCountOnMainDigest],
+      [[caseCountRebindTwoBase], caseCountRebindTwoDigest],
+      [[proposalReadOnMainBase], proposalReadOnMainDigest],
       [[proposalReadBase], proposalReadDigest],
       [[scorerAgentPinBase], scorerAgentPinDigest],
       [[draftOriginReadBase], draftOriginReadDigest],

@@ -126968,6 +126968,12 @@ export const clientManifest = {
           "maxLength": 65536,
           "description": "The dataset's name, so a list can show it without a second read."
         },
+        "caseCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "How many test cases the dataset pins, so a list can say how many were measured without reading the dataset."
+        },
         "datasetDigest": {
           "type": "string",
           "maxLength": 65536,
@@ -127747,6 +127753,7 @@ export const clientManifest = {
         "id",
         "datasetId",
         "datasetName",
+        "caseCount",
         "datasetDigest",
         "candidate",
         "candidateDefinition",
@@ -128026,6 +128033,12 @@ export const clientManifest = {
                 "type": "string",
                 "maxLength": 65536,
                 "description": "The dataset's name, so a list can show it without a second read."
+              },
+              "caseCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many test cases the dataset pins, so a list can say how many were measured without reading the dataset."
               },
               "datasetDigest": {
                 "type": "string",
@@ -128806,6 +128819,7 @@ export const clientManifest = {
               "id",
               "datasetId",
               "datasetName",
+              "caseCount",
               "datasetDigest",
               "candidate",
               "candidateDefinition",

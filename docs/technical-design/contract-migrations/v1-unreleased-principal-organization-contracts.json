@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "62114a75eabaa9bca4bef24fe69516bbad19e251"
+    "ce8b4dd36397acdba4e349a6506aed60ec497a29"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:ca698f5476f1c9687b13aa06f5822d4256e87dc86c366b04722b2ab7514e2382",
-  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136).",
+  "targetCompatibilityDigest": "sha256:f3416313a7c7195cbcfee73c1762b79858d0bb8e998475ce0ec45511206136aa",
+  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main ce8b4dd3. The caseCount approval for 62114a75 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "62114a75eabaa9bca4bef24fe69516bbad19e251"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 62114a75. The earlier approval for 23848e3a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "23848e3a93452fcbd91fc751514353ec95d7c921"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 23848e3a. The earlier approval for 5b31f677 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
