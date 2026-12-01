@@ -102,7 +102,7 @@ function organizationActor(context: ActionContext): OrganizationActor | null {
   return actor && "organizationId" in actor ? actor as OrganizationActor : null;
 }
 
-export function callerHoldsActionPermission(
+function callerHoldsActionPermission(
   context: ActionContext,
   action: CatalogActionName,
 ): boolean {

@@ -624,6 +624,17 @@ loopTest(
         blocked.allowedActions.includes("accept_review"),
         blocked.allowedActions.join(),
       );
+      const reviewService = await addServiceAdmin(world);
+      try {
+        const asService = await readTraceAsService(world, reviewService);
+        assertEquals(asService.review?.status, "changes_requested");
+        assert(
+          !asService.allowedActions.includes("accept_review"),
+          asService.allowedActions.join(),
+        );
+      } finally {
+        await removeServiceAdmin(world, reviewService);
+      }
 
       const accepted = await apiCall(
         world.fixture,
@@ -663,6 +674,17 @@ loopTest(
         spent.allowedActions.includes("allow_more_tries"),
         spent.allowedActions.join(),
       );
+      const repairService = await addServiceAdmin(world);
+      try {
+        const asService = await readTraceAsService(world, repairService);
+        assertEquals(asService.repairs.exhausted, true);
+        assert(
+          !asService.allowedActions.includes("allow_more_tries"),
+          asService.allowedActions.join(),
+        );
+      } finally {
+        await removeServiceAdmin(world, repairService);
+      }
     }, { plan: { repairs: 2 } }),
 );
 
