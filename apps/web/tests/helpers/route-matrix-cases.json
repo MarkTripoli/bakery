@@ -284,6 +284,14 @@
     "path": "/settings/organization/plugins"
   },
   {
+    "id": "settings-organization-plugin-create",
+    "path": "/settings/organization/plugins/create"
+  },
+  {
+    "id": "settings-organization-plugin-change",
+    "path": "/settings/organization/plugins/$installId/change"
+  },
+  {
     "id": "settings-organization-plugin",
     "path": "/settings/organization/plugins/$installId"
   },

@@ -12,6 +12,7 @@ import {
   pluginVersionsQueryOptions,
 } from "../api/query.ts";
 import {
+  authoringRunOf,
   capabilitiesOf,
   capabilityDifference,
   installedPlugins,
@@ -115,6 +116,9 @@ export function PluginPage({ installId }: { readonly installId: string }) {
   const current = versions.find((item) => item.id === install?.pluginVersionId);
   const capabilities = current === undefined ? [] : capabilitiesOf(current);
   const mayChange = row === undefined ? false : mayChangeInstall(row, actor);
+  const madeWithAi = current !== undefined && authoringRunOf(current) !== null;
+  const mayAskForChanges = madeWithAi && row?.scope === "personal" &&
+    row.ownerPrincipalId === actor.principalId;
   const date = (value: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
       new Date(value),
@@ -342,6 +346,15 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                     ? translate("settings.plugins.scope.organization")
                     : translate("settings.plugins.scope.personal")}
                 </UI.Text>
+                {madeWithAi && current !== undefined
+                  ? (
+                    <UI.Text variant="muted" data-testid="plugin-made-with-ai">
+                      {translate("settings.plugins.madeWithAi", {
+                        date: date(current.createdAt),
+                      })}
+                    </UI.Text>
+                  )
+                  : null}
               </UI.Stack>
 
               {failedNext !== null
@@ -511,6 +524,21 @@ export function PluginPage({ installId }: { readonly installId: string }) {
                           {translate("settings.plugins.action.turnOn")}
                         </UI.Button>
                       )}
+                    {mayAskForChanges
+                      ? (
+                        <UI.Button
+                          variant="secondary"
+                          onClick={() =>
+                            void navigate({
+                              to:
+                                "/settings/organization/plugins/$installId/change",
+                              params: { installId },
+                            })}
+                        >
+                          {translate("settings.plugins.create.askForChanges")}
+                        </UI.Button>
+                      )
+                      : null}
                   </UI.Inline>
                 )
                 : null}
