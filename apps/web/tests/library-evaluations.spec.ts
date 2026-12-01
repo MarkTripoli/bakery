@@ -148,6 +148,24 @@ for (
       );
     });
 
+    test("a modified click on the measured link leaves the run page where it is, a plain click opens the workflow", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto(run(IDS.met));
+      const link = page.getByTestId("evaluation-used").getByRole("link", {
+        name: "Reviewed coding, version 4",
+      });
+      const runUrl = page.url();
+      const opened = page.context().waitForEvent("page");
+      await link.click({ modifiers: ["ControlOrMeta"] });
+      const tab = await opened;
+      await tab.close();
+      expect(page.url()).toBe(runUrl);
+      await link.click();
+      await expect(page).toHaveURL(
+        new RegExp("/library/workflows/" + IDS.workflow),
+      );
+    });
+
     test("what the run used is listed, with the baseline only when there is one", async ({ page }) => {
       await evaluationsFixture(page);
       await page.goto(run(IDS.met));

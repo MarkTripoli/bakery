@@ -1117,10 +1117,13 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                   ? words(pinTitle(batch.candidate, batch.candidateDefinition))
                   : (
                     <UI.Link
-                      href={candidateTo.to === "/library/agents/$agentId"
-                        ? `/library/agents/${candidateTo.params.agentId}`
-                        : `/library/workflows/${candidateTo.params.workflowId}`}
+                      href={candidateTo.href}
                       onClick={(event) => {
+                        if (
+                          event.defaultPrevented || event.button !== 0 ||
+                          event.metaKey || event.ctrlKey || event.shiftKey ||
+                          event.altKey
+                        ) return;
                         event.preventDefault();
                         void navigate(candidateTo);
                       }}
