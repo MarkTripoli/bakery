@@ -38,6 +38,7 @@ import {
   type UpdateOutcome,
   UpdateOutcomeNotice,
   useAgentVersionsInUse,
+  UsedByName,
   useUpdateAgents,
 } from "./library/SkillUsedByUpdate.tsx";
 import { SkillUseVersion } from "./library/SkillUseVersion.tsx";
@@ -492,17 +493,16 @@ function UsedByCard(
           <UI.Stack aria-label={label} gap="none" role="list">
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
-                <UI.Inline gap="compact">
+                <UI.Inline variant="trailing">
                   <UI.Text>
+                    <UsedByName row={row} />
                     {(() => {
                       const pinned = pinnedRevisions(row, versions);
                       return pinned.length === 0
                         ? translate("library.skill.usedBy.line", {
-                          name: row.definitionName,
                           revision: row.revision,
                         })
                         : translate("library.skill.usedBy.linePins", {
-                          name: row.definitionName,
                           revision: row.revision,
                           count: pinned.length,
                           list: new Intl.ListFormat(locale, {

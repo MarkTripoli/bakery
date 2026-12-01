@@ -6030,7 +6030,6 @@
   "library.skill.usedBy.title": "⟦Ûšëð ƀÿ…⟧",
   "library.skill.usedBy.agents": "⟦Àĝëñŧš…⟧",
   "library.skill.usedBy.workflows": "⟦Ŵôŕķƒļôŵš ŧ⟧",
-  "library.skill.usedBy.line": "⟦{name}, ṽëŕšïôñ {revision} ŧëšŧ çô⟧",
   "library.skill.usedBy.empty": "⟦Ñôŧĥïñĝ ûšëš ŧĥïš šķïļļ ÿëŧ. ŧëšŧ çô⟧",
   "library.skill.usedBy.error": "⟦Ŵĥàŧ ûšëš ŧĥïš šķïļļ ðïð ñôŧ ļôàð. ŧëšŧ çôþÿ⟧",
   "library.skill.access.title": "⟦Ŵĥô çàñ ûšë ïŧ ŧë⟧",
@@ -6100,7 +6099,6 @@
   "library.evaluation.sampled.help": "⟦À ɱôðëļ'š ôþïñïôñ ôñ à šàɱþļë ôƒ ŧĥë ŧëšŧ çàšëš. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.evaluation.sampled.show": "⟦Šĥôŵ ŧĥë {count, plural, one {# sampled result} other {# sampled results}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.evaluation.sampled.listLabel": "⟦Šàɱþļëð ŕëšûļŧš ŧëš⟧",
-  "library.skill.usedBy.linePins": "⟦{name}, ṽëŕšïôñ {revision} · {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "library.skill.access.shared": "⟦Ôñļÿ ÿôû çàñ ôþëñ ŧĥïš šķïļļ. Ŧĥëšë šĥàŕëð ŵôŕķƒļôŵš àŕë àļļôŵëð ŧô ûšë ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skill.access.line": "⟦Šŧëþ “{step}” · ṽëŕšïôñ {number} ôƒ ŧĥïš šķïļļ · šïñçë {date} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.controls.menu.label": "⟦Ŕûñ àçŧïôñš ŧ⟧",
@@ -8902,5 +8900,7 @@
   "library.skill.usedBy.updateAll.confirm": "⟦Ûþðàŧë {count} àĝëñŧš ŧëšŧŧ⟧",
   "library.skill.usedBy.updated": "⟦Ûþðàŧëð {count, plural, one {# agent} other {# agents}}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skill.usedBy.partial.before": "⟦Ûþðàŧëð {done} ôƒ {count}. ŧëšŧ çô⟧",
-  "library.skill.usedBy.partial.after": "⟦{count, plural, one {changed} other {changed}} šôɱëŵĥëŕë ëļšë, šô {count, plural, one {it was} other {they were}} ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
+  "library.skill.usedBy.partial.after": "⟦{count, plural, one {changed} other {changed}} šôɱëŵĥëŕë ëļšë, šô {count, plural, one {it was} other {they were}} ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
+  "library.skill.usedBy.line": "⟦, ṽëŕšïôñ {revision} ŧëšŧ⟧",
+  "library.skill.usedBy.linePins": "⟦, ṽëŕšïôñ {revision} · {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
 }

@@ -262,6 +262,30 @@ for (
       await still(page, `skill-used-by-update-${viewport.name}`);
     });
 
+    if (viewport.name === "desktop") {
+      test("a row links its agent and keeps Update on the same line, at the right", async ({ page }) => {
+        const { used } = await open(page);
+        const row = used.getByRole("listitem").filter({
+          hasText: "Reviewer, version 4",
+        });
+        const link = row.getByRole("link", { name: "Reviewer" });
+        await expect(link).toHaveAttribute(
+          "href",
+          `/library/agents/${REVIEWER}`,
+        );
+        const button = row.getByRole("button", { name: "Update Reviewer" });
+        const name = (await link.boundingBox())!;
+        const action = (await button.boundingBox())!;
+        const card = (await used.boundingBox())!;
+        expect(Math.abs(
+          action.y + action.height / 2 - (name.y + name.height / 2),
+        )).toBeLessThan(name.height);
+        expect(action.x).toBeGreaterThan(name.x + name.width);
+        expect(card.x + card.width - (action.x + action.width))
+          .toBeLessThan(48);
+      });
+    }
+
     test("a person who cannot administer sees no Update", async ({ page }) => {
       const { used } = await open(page, { role: "developer" });
       await expect(used.getByRole("button", { name: /^Update/ }))
@@ -309,8 +333,10 @@ for (
         name: "Update 2 agents to Writing guide version 3?",
       })).toBeVisible();
       await expect(dialog.getByText(/Reviewer and Planner/)).toBeVisible();
+      await still(page, `skill-used-by-update-all-dialog-${viewport.name}`);
       await dialog.getByRole("button", { name: "Update 2 agents" }).click();
       await expect(used.getByText("Updated 2 agents.")).toBeVisible();
+      await still(page, `skill-used-by-updated-${viewport.name}`);
       expect(stub.created.map((entry) => entry.agentId)).toEqual([
         REVIEWER,
         PLANNER,
@@ -335,8 +361,9 @@ for (
       await expect(used.getByText(
         "Updated 1 of 2. Planner changed somewhere else, so it was not updated.",
       )).toBeVisible();
-      await expect(used.getByRole("link", { name: "Planner" }))
-        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
+      await expect(
+        used.getByRole("status").getByRole("link", { name: "Planner" }),
+      ).toHaveAttribute("href", `/library/agents/${PLANNER}`);
       expect(stub.created).toHaveLength(2);
       await still(page, `skill-used-by-update-partial-${viewport.name}`);
     });
@@ -362,6 +389,7 @@ for (
       const dialog = page.getByRole("alertdialog");
       await dialog.getByRole("button", { name: "Save and use" }).click();
       await expect(dialog.getByRole("alert")).toBeVisible();
+      await still(page, `skill-used-by-update-failed-${viewport.name}`);
       expect(stub.activated).toEqual([]);
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toHaveCount(0);

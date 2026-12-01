@@ -244,6 +244,33 @@ export function UpdateAgentsDialog(
   );
 }
 
+export function UsedByName({ row }: { readonly row: SkillUsage }) {
+  const navigate = useNavigate();
+  const agent = row.kind === "agent";
+  const href = agent
+    ? `/library/agents/${row.definitionId}`
+    : `/library/workflows/${row.definitionId}`;
+  return (
+    <UI.Link
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        void (agent
+          ? navigate({
+            to: "/library/agents/$agentId",
+            params: { agentId: row.definitionId },
+          })
+          : navigate({
+            to: "/library/workflows/$workflowId",
+            params: { workflowId: row.definitionId },
+          }));
+      }}
+    >
+      {row.definitionName}
+    </UI.Link>
+  );
+}
+
 export function UpdateOutcomeNotice(
   { outcome, total }: {
     readonly outcome: UpdateOutcome;

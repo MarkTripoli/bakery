@@ -190,7 +190,6 @@ export type SkillsOptions = {
   readonly grantsStatus?: number;
   /** What-uses-it answers with this status. */
   readonly usedByStatus?: number;
-  /** What-uses-it answers with these rows for every skill. */
   readonly usedByItems?: readonly Record<string, unknown>[];
   /** The licence each skill's own version declares, by skill id; Writing guide is MIT. */
   readonly ownLicenses?: Readonly<Record<string, string>>;
