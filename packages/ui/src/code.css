@@ -164,7 +164,7 @@
 }
 .ui-code-fold {
   align-items: center;
-  background: var(--color-surface-muted);
+  background: var(--color-surface-subtle);
   border-block-end: var(--border-default) solid var(--color-border);
   color: var(--color-fg-muted);
   display: flex;
@@ -181,7 +181,7 @@
 .ui-code-fold__toggle {
   background: transparent;
   border: var(--border-none);
-  color: var(--color-link);
+  color: var(--color-fg);
   cursor: pointer;
   font: var(--type-caption);
   font-weight: var(--weight-medium);

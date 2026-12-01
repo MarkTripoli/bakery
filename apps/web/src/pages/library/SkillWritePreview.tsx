@@ -43,7 +43,11 @@ export function SkillWritePreview(
               <UI.DescriptionItem
                 description={field.value}
                 key={field.key}
-                title={field.key}
+                title={field.key === "name"
+                  ? translate("library.skills.editor.fields.name.label")
+                  : field.key === "description"
+                  ? translate("library.skills.editor.fields.description.label")
+                  : field.key}
               />
             ))}
           </UI.DescriptionList>
