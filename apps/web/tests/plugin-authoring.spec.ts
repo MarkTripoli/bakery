@@ -370,6 +370,9 @@ test.describe("Create with AI", () => {
       "Run on a schedule",
       "Read the data it has saved",
     ]);
+    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
+      await page.waitForTimeout(2000);
+    }
     await page.getByRole("button", { name: "Build plugin" }).click();
     const status = page.getByRole("status").filter({
       hasText: "Bakery is writing and checking your plugin.",
