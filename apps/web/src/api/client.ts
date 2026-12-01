@@ -491,6 +491,7 @@ export type WorkflowDraftRevisionResponse =
 export type DefinitionUpdate = ClientInputMap["DefinitionUpdate"];
 export type AgentVersionResponse = ClientOutputMap["AgentVersion"];
 export type AgentVersionListResponse = ClientOutputMap["Page<AgentVersion>"];
+export type AgentVersionCreateInput = ClientInputMap["AgentVersionCreate"];
 export type AgentDefinitionResponse = ClientOutputMap["AgentDefinition"];
 export type MemoryEntryResponse = ClientOutputMap["MemoryEntry"];
 export type MemoryEntryListResponse = ClientOutputMap["Page<MemoryEntry>"];
@@ -2678,6 +2679,18 @@ export type BakeryApiClient = {
     readonly id: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<AgentDefinitionResponse>>;
+  readonly createAgentVersion: (options: {
+    readonly organizationId: string;
+    readonly agentId: string;
+    readonly input: AgentVersionCreateInput;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<AgentVersionResponse>>;
+  readonly getSkillVersion: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillVersionResponse>>;
   /** Makes a version the one new tasks use; `version` is the agent's, sent as If-Match. */
   readonly activateAgentVersion: (options: {
     readonly organizationId: string;
@@ -8215,6 +8228,42 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["agents.get"](
+          { id: options.id },
+          { signal: options.signal },
+        );
+        if (data.id !== options.id) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createAgentVersion(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["agentVersions.create"](
+          { id: options.agentId, ...options.input },
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getSkillVersion(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillVersions.get"](
           { id: options.id },
           { signal: options.signal },
         );

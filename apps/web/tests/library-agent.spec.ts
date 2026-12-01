@@ -108,11 +108,9 @@ for (
       await expect(details).toContainText("claude-sonnet-5-5");
       await expect(details).toContainText("repo.read, repo.write");
       await expect(details).toContainText("system");
-      await expect(details).toContainText("review");
-      // A help button stays on its label's line; on a wide screen all five
-      // rows keep one height (on a phone a long value may wrap to a second line).
+      await expect(page.getByTestId("agent-skills")).toBeVisible();
       const rows = details.locator('[data-ui-component="detailRow"]');
-      await expect(rows).toHaveCount(5);
+      await expect(rows).toHaveCount(4);
       const heights = await rows.evaluateAll((nodes) =>
         nodes.map((node) => Math.round(node.getBoundingClientRect().height))
       );

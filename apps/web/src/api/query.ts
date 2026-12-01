@@ -150,6 +150,7 @@ import type {
   SkillUsageListResponse,
   SkillUseGrantListResponse,
   SkillVersionListResponse,
+  SkillVersionResponse,
   StepGivenResponse,
   StorageFileAtVersion,
   StorageFileUsePage,
@@ -3673,6 +3674,26 @@ export function skillQueryOptions(
       ),
     enabled: Boolean(scope.organizationId) && id !== "",
     retry: retryNetworkOnce,
+  });
+}
+
+export function skillVersionQueryOptions(
+  client: Pick<BakeryApiClient, "getSkillVersion">,
+  scope: ApiScope,
+  id: string,
+) {
+  return queryOptions<SkillVersionResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skillVersions.one", { id }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getSkillVersion({
+          organizationId: requireOrganization(scope),
+          id,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && id !== "",
+    retry: false,
   });
 }
 
