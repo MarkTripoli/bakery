@@ -69,12 +69,14 @@ for (
         page.getByText(/Support questions, 1 test case · /).first(),
       ).toBeVisible();
       await expect(page.getByText(/1 test cases/)).toHaveCount(0);
+      await still(page, "library-evaluations-one-case");
       await page.goto(run(IDS.met));
       await expect(
         page.getByTestId("evaluation-used").getByText(
           /Support questions, 1 test case, as it stood on /,
         ),
       ).toBeVisible();
+      await still(page, "evaluation-run-one-case");
     });
 
     test("with no runs the tab says what a run is and offers one way in, Start a run", async ({ page }) => {
