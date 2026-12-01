@@ -1418,6 +1418,7 @@ test.describe("machine page: software changes", () => {
     await expect(dialog).toContainText(
       "If fixture-host is running work, Bakery waits until it finishes. No new work starts on fixture-host until this is done.",
     );
+    await shot(page, "machine-page-software-confirm", [], { windowOnly: true });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(f.changes).toHaveLength(0);
     await update(page).click();
@@ -1542,6 +1543,7 @@ test.describe("machine page: software changes", () => {
     });
     await open(page, f);
     await openChecks(page);
+    await shot(page, "machine-page-software-waiting");
     await card(page).getByRole("button", { name: "Cancel" }).click();
     await expect(card(page)).toContainText("Update canceled");
     expect(f.operationCancels).toHaveLength(1);
