@@ -299,6 +299,26 @@ for (
         row(page, "house-style").getByRole("link", { name: "House style" }),
       ).toHaveAttribute("href", `/library/skills/${uuid(6000 + HOUSE)}`);
       await still(page, "agent-skills");
+      if (viewport.width < 600) {
+        const spacing = await row(page, "house-style").evaluate((element) => {
+          const caption = [...element.querySelectorAll("p, span")].find((
+            node,
+          ) => node.textContent === "Version 4 is the one given out now.")
+            ?.getBoundingClientRect();
+          const main = [...element.querySelectorAll("button")].find((button) =>
+            button.textContent === "Use version 4"
+          )?.getBoundingClientRect();
+          const more = [...element.querySelectorAll("button")].find((button) =>
+            button.getAttribute("aria-haspopup") !== null
+          )?.getBoundingClientRect();
+          return {
+            captionGap: (main?.top ?? 0) - (caption?.bottom ?? 0),
+            moreBeforeMain: (more?.top ?? 1e9) < (main?.top ?? 0),
+          };
+        });
+        expect(spacing.captionGap).toBeGreaterThanOrEqual(4);
+        expect(spacing.moreBeforeMain).toBe(true);
+      }
     });
 
     test("Use version 4 saves the next agent version with that one skill changed and puts it in use", async ({ page }) => {

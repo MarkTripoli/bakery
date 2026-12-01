@@ -363,10 +363,15 @@ export function AgentSkills(
             role="listitem"
             data-skill-binding={row.bindingName}
           >
-            <UI.StackedRow flush title={nameCell(row)}>
-              {versionCell(row)}
-              {mainButton(row)}
-              {moreMenu(row)}
+            <UI.StackedRow
+              flush
+              title={nameCell(row)}
+              status={moreMenu(row)}
+            >
+              <UI.Stack gap="standard">
+                {versionCell(row)}
+                {mainButton(row)}
+              </UI.Stack>
             </UI.StackedRow>
           </div>
         ))}
