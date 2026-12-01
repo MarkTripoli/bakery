@@ -185,6 +185,7 @@ const run = (
   hiddenCount: 0,
   canceledAt: null,
   canceledBy: null,
+  runId: null,
   completedAt: STAMP,
   createdAt: new Date(Date.UTC(2026, 10, 20, 12 - at)).toISOString(),
   updatedAt: STAMP,

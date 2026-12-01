@@ -73,7 +73,7 @@ for (
       expect(options).toEqual(["Choose a version", "Version 6", "Version 5"]);
     });
 
-    test("the older-version switch keeps its label beside it, and the chosen set's whole name shows under the field", async ({ page }) => {
+    test("the older-version switch keeps its label beside it, and the chosen set's whole name shows under the field on a phone only", async ({ page }) => {
       const { dialog } = await openDialog(page);
       const beside = await dialog.getByRole("switch", {
         name: "Also measure an older version, to compare",
@@ -91,9 +91,14 @@ for (
       expect(beside).toBe(true);
       await dialog.getByRole("combobox", { name: /Test cases/ })
         .selectOption({ index: 1 });
-      await expect(
-        dialog.getByTestId("evaluation-start-set-name"),
-      ).toHaveText("Support questions · 5 test cases · fixed on Nov 20, 2026");
+      const name = dialog.getByTestId("evaluation-start-set-name");
+      if (viewport.name === "phone") {
+        await expect(name).toHaveText(
+          "Support questions · 5 test cases · fixed on Nov 20, 2026",
+        );
+      } else {
+        await expect(name).toHaveCount(0);
+      }
     });
 
     test("a scorer read by a model, a check that is turned off, and an older version are shown disabled with the reason", async ({ page }) => {
