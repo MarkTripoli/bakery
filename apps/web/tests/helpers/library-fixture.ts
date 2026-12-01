@@ -451,6 +451,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
             definition?: { steps?: unknown };
           }).definition?.steps ?? [],
         },
+        originKind: "person",
+        originProposalId: null,
+        originConversationId: null,
         digest: SAVED_DIGEST,
         status: "draft",
         createdBy: uuid(9000),
