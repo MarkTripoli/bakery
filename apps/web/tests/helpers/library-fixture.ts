@@ -468,6 +468,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     digest: digestOf(row.steps),
     starts: [],
     writtenBy: row.replacedBy,
+    originKind: "person",
+    originProposalId: null,
+    originConversationId: null,
     replacedBy: row.replacedBy,
     replacedAt: row.replacedAt,
   });

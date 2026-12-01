@@ -76,6 +76,9 @@ const revision = (
   digest,
   starts: [],
   writtenBy: "p",
+  originKind: "person" as const,
+  originProposalId: null,
+  originConversationId: null,
   replacedBy: "p",
   replacedAt,
 });
