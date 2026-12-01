@@ -789,7 +789,6 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   const observer = observe(page, needles());
   await fundedStep("P4 coordinator turns");
 
-  // Plan first creates the task and no run.
   await page.goto("/tasks/new");
   await fillComposer(
     page,
@@ -814,9 +813,13 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
     "Human approval",
   );
   expect(await runsOf(api, j.taskId)).toHaveLength(0);
-  await axeClean(page, "/tasks/<id> empty conversation");
+  await expect(page.getByRole("log").getByText(M1_TASK_TITLE).first())
+    .toBeVisible();
+  await axeClean(page, "/tasks/<id> brief as first message");
 
-  // Discuss shares a message and starts no agent turn.
+  const turnsBeforeDiscuss = (await api.get<{ items: unknown[] }>(
+    `/v1/conversations/${j.conversationId}/turns`,
+  )).items.length;
   await say(page, "Discuss", "Let's keep this change tiny and exact.");
   await expect(page.getByRole("log").getByText("keep this change tiny"))
     .toBeVisible();
@@ -824,7 +827,7 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
     (await api.get<{ items: unknown[] }>(
       `/v1/conversations/${j.conversationId}/turns`,
     )).items,
-  ).toHaveLength(0);
+  ).toHaveLength(turnsBeforeDiscuss);
 
   // Ask agent: the real coordinator turn must pause at a real question.
   await say(page, "Ask agent", M1_PLAN_REQUEST);
