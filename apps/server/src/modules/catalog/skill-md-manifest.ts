@@ -1,6 +1,7 @@
 import {
   checkSkillMd,
   readSkillMdFrontMatter,
+  SKILL_NAME_MAX_LENGTH,
   type SkillMdProblem,
 } from "@bakery/contracts/skill-md-rules";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
@@ -42,7 +43,6 @@ export class SkillMdManifestInvalid extends Error {
 }
 
 const SKILL_MD = "SKILL.md";
-const MAX_NAME_LENGTH = 200;
 
 const MEDIA_TYPE_BY_EXTENSION: Readonly<Record<string, string>> = {
   ".json": "application/json",
@@ -129,7 +129,7 @@ export async function deriveSkillMdManifest(
   const text = decodeUtf8(entry.content);
   if (text === null) invalid();
   const frontMatter = parseSkillMdFrontMatter(text);
-  const name = boundedText(frontMatter.name, MAX_NAME_LENGTH);
+  const name = boundedText(frontMatter.name, SKILL_NAME_MAX_LENGTH);
   const description = boundedText(frontMatter.description);
   const described = await Promise.all(files.map(async (file) => ({
     path: file.path,

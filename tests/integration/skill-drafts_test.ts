@@ -1121,7 +1121,10 @@ Deno.test("an unknown field and a link two files deep are warnings, and the draf
     )).version;
     for (
       const [path, text] of [
-        ["notes.md", "More in [the details](details.md).\n"],
+        [
+          "notes.md",
+          "More in [the details](details.md), and back to [the skill](SKILL.md).\n",
+        ],
         ["details.md", "The details.\n"],
       ]
     ) {

@@ -674,6 +674,19 @@ export async function deleteSkillDraftFile(
   return await project(facts, await requireDraft(facts));
 }
 
+function linksBackTo(
+  entryPath: string,
+  folder: readonly string[],
+  target: string,
+): boolean {
+  const resolved = [...folder];
+  for (const segment of target.split("/")) {
+    if (segment === "..") resolved.pop();
+    else if (segment !== "." && segment !== "") resolved.push(segment);
+  }
+  return skillFileIdentity(resolved.join("/")) === skillFileIdentity(entryPath);
+}
+
 /** A relative link in markdown: `[text](target)`, with its line. */
 export function relativeLinks(
   markdown: string,
@@ -862,9 +875,11 @@ async function draftProblems(
       if (other.path === entry.path || !/\.(md|markdown)$/i.test(other.path)) {
         continue;
       }
+      const folder = other.path.split("/").slice(0, -1);
       for (
         const link of relativeLinks(new TextDecoder().decode(other.content))
       ) {
+        if (linksBackTo(entry.path, folder, link.target)) continue;
         add(
           other.path,
           link.line,
