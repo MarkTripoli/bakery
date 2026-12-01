@@ -5054,6 +5054,13 @@
       "frames": []
     },
     {
+      "routeId": "settings-agent-sign-ins",
+      "path": "/settings/agent-sign-ins",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #1137 addendum (every sign-in on every machine): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/agent-sign-ins.spec.ts on desktop and phone.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-plugins",
       "path": "/settings/organization/plugins",
       "status": "no-mock",

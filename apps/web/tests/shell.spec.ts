@@ -213,6 +213,8 @@ async function expectSelectedParent(page: Page, path: string) {
       ? "/settings/access"
       : path.startsWith("/settings/organization/access")
       ? "/settings/organization/access"
+      : path.startsWith("/settings/agent-sign-ins")
+      ? "/settings/agent-sign-ins"
       : path.startsWith("/settings/organization/service-accounts")
       ? "/settings/organization/service-accounts"
       : path.startsWith("/settings/organization/roles")
