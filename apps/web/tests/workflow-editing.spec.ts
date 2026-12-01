@@ -115,6 +115,9 @@ test("a version's code opens in a read-only editor with its text highlighted", a
     { id: "research", uses: "rpi.research" },
     { id: "brief", uses: "task.brief" },
   ]);
+  if (page.viewportSize()!.width < 744) {
+    await page.getByRole("button", { name: "More", exact: true }).click();
+  }
   await page.getByRole("button", { name: "View as code" }).first().click();
   const code = page.getByTestId("workflow-code");
   await expect(code).toBeVisible();

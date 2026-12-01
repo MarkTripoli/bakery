@@ -1760,19 +1760,20 @@ test.describe("the editor header on a phone", () => {
   const actions = (page: Page) =>
     header(page).locator(".bakery-page-header__actions");
 
-  test("the state sits under the title and View as code and Publish share one row", async ({ page }) => {
+  test("the state sits under the title and Publish and More share one row", async ({ page }) => {
     await libraryFixture(page, WORLD);
     await page.goto(`/library/workflows/${WORKFLOW.id}/edit`);
     await expect(saveStatus(page)).toContainText("Saved");
     await expect(
       page.locator('[data-ui-component="topBar"]').getByRole("button", {
-        name: /Publish|View as code/,
+        name: /Publish|More|View as code/,
       }),
     ).toHaveCount(0);
     await expect(header(page).getByTestId("editor-problems")).toBeVisible();
     await expect(header(page)).toContainText("Saved");
     const code = await actions(page).getByRole("button", {
-      name: "View as code",
+      name: "More",
+      exact: true,
     })
       .boundingBox();
     const publish = await actions(page).getByRole("button", { name: "Publish" })
@@ -1780,8 +1781,7 @@ test.describe("the editor header on a phone", () => {
     expect(code).not.toBeNull();
     expect(publish).not.toBeNull();
     expect(Math.abs(code!.y - publish!.y)).toBeLessThan(2);
-    expect(publish!.x).toBeGreaterThan(code!.x + code!.width - 1);
-    expect(Math.abs(code!.width - publish!.width)).toBeLessThan(2);
+    expect(code!.x).toBeGreaterThan(publish!.x + publish!.width - 1);
     expect(code!.height).toBeGreaterThanOrEqual(44);
     await page.mouse.move(5, 5);
     await still(page, "editor-header-saved");
@@ -1828,7 +1828,7 @@ test.describe("the editor header on a phone", () => {
     await expect(saveStatus(page)).toContainText("Not saved");
     await expect(header(page).getByRole("button", { name: "Try again" }))
       .toBeVisible();
-    await expect(actions(page).getByRole("button")).toHaveCount(3);
+    await expect(actions(page).getByRole("button")).toHaveCount(2);
     await expect(actions(page).getByRole("button", { name: "Try again" }))
       .toHaveCount(0);
     await expect(actions(page).getByRole("button", { name: "Publish" }))
@@ -2103,7 +2103,7 @@ for (
         "This part of the workflow is written in code.",
       );
       await expect(page.getByRole("button", { name: "View as code" }))
-        .toHaveCount(1);
+        .toHaveCount(viewport.name === "phone" ? 0 : 1);
       await expect(panel.getByRole("button", { name: "View as code" }))
         .toHaveCount(viewport.name === "phone" ? 0 : 1);
       await expect(panel.getByRole("button", { name: "Delete" })).toHaveCount(
@@ -2520,7 +2520,7 @@ for (
       ).boundingBox())!;
       expect(skillsBox.y).toBeLessThan(restBox.y);
       await expect(page.getByRole("button", { name: "View as code" }))
-        .toHaveCount(1);
+        .toHaveCount(viewport.name === "phone" ? 0 : 1);
       if (viewport.name === "desktop") {
         const codeBox = (await panel.getByRole("button", {
           name: "View as code",
@@ -3297,7 +3297,7 @@ for (
         .blur();
       await expect(fix).toContainText("3 to 5 tries · asks after 3");
       await expect(page.getByRole("button", { name: "View as code" }))
-        .toHaveCount(1);
+        .toHaveCount(viewport.name === "phone" ? 0 : 1);
       await expect.poll(() => seen.draftSaves.length, { timeout: 10_000 })
         .toBeGreaterThan(0);
       const written = seen.draftSaves.at(-1)!.body.definition as {
@@ -3562,7 +3562,7 @@ for (
       await panel.getByRole("spinbutton", { name: "Fewest tries" }).blur();
       await expect(repeat).toContainText("2 to 3 tries");
       await expect(page.getByRole("button", { name: "View as code" }))
-        .toHaveCount(1);
+        .toHaveCount(viewport.name === "phone" ? 0 : 1);
       await page.mouse.move(600, 700);
       await shot(page, "workflow-loop-panel");
     });

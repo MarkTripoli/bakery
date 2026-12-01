@@ -137,6 +137,11 @@ import {
   type TaskProblem,
   taskProblems,
 } from "./task-step.ts";
+import {
+  SuggestedEditNotice,
+  SuggestedEditPanel,
+  useSuggestedEdits,
+} from "./SuggestedEdits.tsx";
 import { ACTION_TITLES, stepName } from "./workflow-state.ts";
 import {
   type GroupLabel,
@@ -383,6 +388,7 @@ export function WorkflowEditorPage(
   const [publishAfterSave, setPublishAfterSave] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [notice, setNotice] = useEditorNotice(editor);
   // null until the version being edited is known: an unknown baseline is not a
   // change, so the leave warning is never armed on a page nobody has touched.
@@ -975,6 +981,37 @@ export function WorkflowEditorPage(
 
   const shownSave: SaveState = forcedSaveState() ?? saveState;
   const unsent = waits(shownSave.kind) || away && changed;
+  const suggested = useSuggestedEdits({
+    workflowId,
+    draft: draft === null ? null : {
+      id: draft.id,
+      version: draft.version,
+      status: draft.status,
+      normalizedSpec: draft.normalizedSpec,
+    },
+    away,
+    unsaved: unsaved === 1,
+    reloadDraft,
+  });
+  const reading = suggested.open;
+  useEscapeClosesPanel(reading, suggested.close);
+  useEffect(() => {
+    if (reading) {
+      setSelectedId(null);
+      setHistoryOpen(false);
+    }
+  }, [reading]);
+  const previewTree = useMemo(
+    () =>
+      suggested.preview === null ? null : treeOf(suggested.preview.definition),
+    [suggested.preview],
+  );
+  const showsSuggestion = reading && suggested.view === "suggested" &&
+    previewTree !== null;
+  const suggestedName = (id: string): string => {
+    const found = stepsOfTree(previewTree ?? tree).find((one) => one.id === id);
+    return found === undefined ? id : stepName(found, translate);
+  };
   const stateWord = shownSave.kind === "saving"
     ? translate("library.editor.save.saving" as never)
     : unsent
@@ -1930,18 +1967,21 @@ export function WorkflowEditorPage(
       <UI.Inline gap="standard" data-ui-region="editor-work-surface">
         <UI.Stack gap="standard">
           <WorkflowDiagram
-            tree={tree}
-            selectedId={selectedId}
+            tree={showsSuggestion ? previewTree : tree}
+            selectedId={reading ? null : selectedId}
+            {...(showsSuggestion && suggested.preview !== null
+              ? { marks: suggested.preview.marks }
+              : {})}
             problems={problemsByStep}
             lines={cardLines}
             {...(startCard === undefined ? {} : { start: startCard })}
             canManage={canManage}
-            editable={editable}
-            {...(addAfter === undefined
+            editable={editable && !reading}
+            {...(addAfter === undefined || reading
               ? {}
               : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
             onAdd={(afterId) => setPickerAfter(afterId)}
-            onSelect={(id) => {
+            onSelect={reading ? () => undefined : (id) => {
               setHistoryOpen(false);
               setSelectedId(id);
             }}
@@ -1980,7 +2020,16 @@ export function WorkflowEditorPage(
             view={diagramView}
           />
         </UI.Stack>
-        {historyOpen && draft !== null
+        {reading
+          ? (
+            <SuggestedEditPanel
+              canManage={canManage}
+              edits={suggested}
+              nameOf={suggestedName}
+              onClose={suggested.close}
+            />
+          )
+          : historyOpen && draft !== null
           ? (
             <DraftHistoryPanel
               draft={draft}
@@ -2058,7 +2107,8 @@ export function WorkflowEditorPage(
     } else setPublishOpen(true);
     publish.reset();
   };
-  const historyButton = draft?.status === "draft"
+  const showsHistory = draft?.status === "draft" && !reading;
+  const historyButton = showsHistory
     ? (
       <UI.Button
         aria-controls="editor-draft-history"
@@ -2073,6 +2123,40 @@ export function WorkflowEditorPage(
       </UI.Button>
     )
     : null;
+  const moreMenu = (
+    <UI.Popover
+      align="end"
+      label={translate("library.editor.moreActions" as never)}
+      onOpenChange={setMoreOpen}
+      open={moreOpen}
+      trigger={translate("library.editor.more" as never)}
+      triggerAppearance="toolbar"
+      variant="interactive"
+    >
+      <UI.Menu
+        aria-label={translate("library.editor.moreActions" as never)}
+        items={[
+          ...(showsHistory
+            ? [{
+              id: "history",
+              label: translate("library.workflow.editor.history.open"),
+            }]
+            : []),
+          {
+            id: "code",
+            label: translate("library.editor.viewAsCode" as never),
+          },
+        ]}
+        onSelect={(id) => {
+          setMoreOpen(false);
+          if (id === "history") {
+            setSelectedId(null);
+            setHistoryOpen(true);
+          } else setCodeOpen(true);
+        }}
+      />
+    </UI.Popover>
+  );
   const publishButton = (
     <UI.Button
       loading={publishAfterSave}
@@ -2096,7 +2180,7 @@ export function WorkflowEditorPage(
               {problems}
               {historyButton}
               {panelTarget === null ? viewAsCodeButton : null}
-              {publishButton}
+              {reading ? null : publishButton}
             </UI.Inline>
           </ShellSlot>
         )
@@ -2155,6 +2239,7 @@ export function WorkflowEditorPage(
                 version={draftKept.used.revision}
               />
             )}
+            {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
             {access.data === undefined || canManage
               ? null
               : (
@@ -2178,9 +2263,8 @@ export function WorkflowEditorPage(
         actions={editing && phone
           ? (
             <>
-              {historyButton}
-              {viewAsCodeButton}
-              {publishButton}
+              {reading ? null : publishButton}
+              {moreMenu}
             </>
           )
           : null}

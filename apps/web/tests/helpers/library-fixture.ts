@@ -388,6 +388,10 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     },
   );
   await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/edit-proposals$/.test(url.pathname),
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
     (url) => url.pathname === "/v1/skills",
     (route) => {
       seen.catalogReads += 1;

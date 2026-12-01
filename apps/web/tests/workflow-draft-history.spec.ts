@@ -81,13 +81,19 @@ async function open(
 
 const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Draft history" });
-const history = (page: Page) =>
-  page.getByRole("button", { name: "History", exact: true });
+const history = {
+  click: async (page: Page) => {
+    if ((page.viewportSize()?.width ?? 0) < 600) {
+      await page.getByRole("button", { name: "More", exact: true }).click();
+    }
+    await page.getByRole("button", { name: "History", exact: true }).click();
+  },
+};
 
 test("on a phone the panel runs the full page width", async ({ page }) => {
   test.skip((page.viewportSize()?.width ?? 0) >= 600, "phone only");
   await open(page);
-  await history(page).click();
+  await history.click(page);
   const heading = await page.getByRole("heading", {
     name: "Release train",
     level: 1,
@@ -105,7 +111,7 @@ test("on a phone the panel runs the full page width", async ({ page }) => {
 
 test("History lists each change with when, who and what, and says what Undo takes back", async ({ page }) => {
   await open(page);
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByText("Last change: Added “Review”."))
     .toBeVisible();
@@ -120,7 +126,7 @@ test("History lists each change with when, who and what, and says what Undo take
 
 test("Undo this change sends the draft's version, then the draft and the list show the step gone", async ({ page }) => {
   const seen = await open(page);
-  await history(page).click();
+  await history.click(page);
   await panel(page).getByRole("button", { name: "Undo this change" }).click();
   await expect.poll(() => seen.undos.length).toBe(1);
   expect(seen.undos[0]).toEqual({ versionId: uuid(1001), ifMatch: '"v1"' });
@@ -150,7 +156,7 @@ test("a change a proposal wrote reads as Bakery's, accepted by the person, and l
     { ...REVISIONS[1]! },
   ];
   await open(page, { revisions: proposed });
-  await history(page).click();
+  await history.click(page);
   const rows = panel(page).locator("[data-revision]");
   await expect(rows.nth(0)).toContainText("Dana Okafor");
   await expect(rows.nth(0)).not.toContainText("Bakery");
@@ -209,7 +215,7 @@ test("the newest row reads as Bakery's when the draft itself came from a proposa
       },
     }],
   });
-  await history(page).click();
+  await history.click(page);
   const rows = panel(page).locator("[data-revision]");
   await expect(rows.nth(0)).toContainText("Bakery, accepted by Dana Okafor");
   await expect(
@@ -231,7 +237,7 @@ test("a proposal whose conversation is gone reads as Bakery's without a link", a
     { ...REVISIONS[1]! },
   ];
   await open(page, { revisions: proposed });
-  await history(page).click();
+  await history.click(page);
   const row = panel(page).locator("[data-revision]").nth(1);
   await expect(row).toContainText("Bakery, accepted by Dana Okafor");
   await expect(row.getByRole("link")).toHaveCount(0);
@@ -239,7 +245,7 @@ test("a proposal whose conversation is gone reads as Bakery's without a link", a
 
 test("a draft changed elsewhere refuses the undo and Reload reads the history again", async ({ page }) => {
   const seen = await open(page, { revisions: REVISIONS, undo: "stale" });
-  await history(page).click();
+  await history.click(page);
   await panel(page).getByRole("button", { name: "Undo this change" }).click();
   await expect(
     panel(page).getByText(
@@ -255,7 +261,7 @@ test("a draft changed elsewhere refuses the undo and Reload reads the history ag
 
 test("a draft with no changes says so and offers no Undo", async ({ page }) => {
   await open(page, { revisions: [] });
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page).getByText("No changes yet. Each save shows here."))
     .toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Undo this change" }))
@@ -268,7 +274,7 @@ test("a history that fails to load says so and Try again reads it", async ({ pag
     revisions: REVISIONS,
     revisionReads: "fail",
   });
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page).getByRole("button", { name: "Try again" }))
     .toBeVisible();
   await still(page, "draft-history-failed");
@@ -282,7 +288,7 @@ test("the history shows loading rows until the list answers", async ({ page }) =
     revisions: REVISIONS,
     revisionReads: "hold",
   });
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page).getByRole("status")).toBeVisible();
   await still(page, "draft-history-loading");
   seen.releaseRevisions();
@@ -297,7 +303,7 @@ test("Show older loads the next page and goes when there is no more", async ({ p
     replacedBy: DANA,
   }));
   await open(page, { revisions: many });
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page).getByRole("row")).toHaveCount(11);
   await still(page, "draft-history-show-older");
   await panel(page).getByRole("button", { name: "Show older" }).click();
@@ -308,11 +314,11 @@ test("Show older loads the next page and goes when there is no more", async ({ p
 
 test("selecting a step puts the step panel back and Escape closes History", async ({ page }) => {
   await open(page);
-  await history(page).click();
+  await history.click(page);
   await expect(panel(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toHaveCount(0);
-  await history(page).click();
+  await history.click(page);
   await page.locator("[data-card='implement']").getByRole("button").first()
     .click();
   await expect(panel(page)).toHaveCount(0);
