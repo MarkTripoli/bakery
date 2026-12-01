@@ -42,6 +42,7 @@ import {
 import { displayAgentName } from "./library/agent-state.ts";
 import { presetSource } from "./library/copy-workflow.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
+import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
 import { type LibraryRow, LibraryRows } from "./library/LibraryRows.tsx";
 import { mayAddSkills } from "./library/skills-state.ts";
@@ -116,6 +117,7 @@ export function LibraryPage() {
   const [copying, setCopying] = useState<WorkflowPresetResponse | null>(null);
   const [importing, setImporting] = useState(false);
   const [newSkill, setNewSkill] = useState(false);
+  const [startingRun, setStartingRun] = useState(false);
   const importOpener = useRef<HTMLElement | null>(null);
   const copyOpener = useRef<HTMLElement | null>(null);
   const openNewSkill = () => {
@@ -581,7 +583,24 @@ export function LibraryPage() {
       </UI.Inline>
     )
     : null;
-  const importButton = newSkillButton ??
+  const startRunButton = tab === "evaluations" &&
+      access.data?.capabilities.includes("evaluationRun:write") === true
+    ? (
+      <UI.Button
+        variant="primary"
+        disabled={offlineNow}
+        onClick={() => {
+          importOpener.current = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+          setStartingRun(true);
+        }}
+      >
+        {translate("library.evaluations.start.button")}
+      </UI.Button>
+    )
+    : null;
+  const importButton = newSkillButton ?? startRunButton ??
     (canManage && tab === "workflows"
       ? (
         <UI.Button
@@ -710,6 +729,16 @@ export function LibraryPage() {
           <SkillNewDialog
             onClose={() => {
               setNewSkill(false);
+              focusAfterPaint(() => importOpener.current);
+            }}
+          />
+        )
+        : null}
+      {startingRun
+        ? (
+          <EvaluationStartDialog
+            onClose={() => {
+              setStartingRun(false);
               focusAfterPaint(() => importOpener.current);
             }}
           />
