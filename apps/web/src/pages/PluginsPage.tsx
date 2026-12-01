@@ -135,6 +135,14 @@ export function PluginsPage() {
       versionReads.some((read) => read.isPending));
   const readOnly = access.data !== undefined && !mayInstall("personal", actor);
   const offline = connectivity === "offline";
+  const createWithAi = access.data === undefined || readOnly ? null : (
+    <UI.Button
+      onClick={() =>
+        void navigate({ to: "/settings/organization/plugins/create" })}
+    >
+      {translate("settings.plugins.create.action")}
+    </UI.Button>
+  );
 
   const close = () => {
     setDialog(null);
@@ -252,18 +260,8 @@ export function PluginsPage() {
           subtitle={translate("settings.plugins.description", {
             organization: organization.data?.name ?? "",
           })}
-          actions={access.data === undefined || readOnly
-            ? undefined
-            : (
-              <UI.Button
-                onClick={() =>
-                  void navigate({
-                    to: "/settings/organization/plugins/create",
-                  })}
-              >
-                {translate("settings.plugins.create.action")}
-              </UI.Button>
-            )}
+          actions={createWithAi && phone ? createWithAi : undefined}
+          aside={createWithAi && !phone ? createWithAi : undefined}
         />
         {readOnly
           ? (
