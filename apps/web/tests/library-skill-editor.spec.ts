@@ -29,7 +29,7 @@ const openFile = async (page: Page, name: string) => {
 
 const typeInto = async (page: Page, name: string, text: string) => {
   const box = page.getByRole("textbox", { name: `Text of ${name}` });
-  await box.click();
+  await box.focus();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type(text);
 };
@@ -248,6 +248,10 @@ for (
       }
       await expect(preview.getByRole("heading", { name: "Purpose" }))
         .toBeVisible();
+      const summary = page.getByTestId("skill-editor-preview-front-matter");
+      await expect(summary).toContainText("Name");
+      await expect(summary).toContainText("Description");
+      await expect(preview).not.toContainText("---");
       await still(page, "skill-editor-write-preview");
       if (viewport.phone) {
         await page.getByText("Write", { exact: true }).click();
@@ -661,6 +665,69 @@ for (
       await expect(page.getByRole("button", { name: "Replace" })).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Text of shot.png" }))
         .toHaveCount(0);
+    });
+
+    test("the front matter folds to one line, keeps line numbers, and opens when it needs a look", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text: "---\nname: house\ndescription: Use when asked\n---\n# House\n",
+          mediaType: "text/markdown",
+        }],
+      });
+      await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
+      const bar = page.locator(".ui-code-fold");
+      await expect(bar).toContainText(
+        "Front matter · lines 1–4 · name, description",
+      );
+      await expect(page.locator(".cm-content")).not.toContainText(
+        "description: Use when asked",
+      );
+      await expect(page.locator(".cm-lineNumbers")).toContainText("5");
+      await still(page, "skill-editor-front-matter-folded");
+      await bar.getByRole("button", { name: "Show" }).click();
+      await still(page, "skill-editor-front-matter-open");
+      await expect(page.locator(".cm-content")).toContainText(
+        "description: Use when asked",
+      );
+      await bar.getByRole("button", { name: "Hide" }).click();
+      await expect(page.locator(".cm-content")).not.toContainText(
+        "description: Use when asked",
+      );
+    });
+
+    test("an upload that skips files says why, one line a reason, and adds the rest", async ({ page }) => {
+      const { calls } = await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Add file" }).click();
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Upload files" }).click();
+      const text = (name: string) => ({
+        name,
+        mimeType: "text/markdown",
+        buffer: Buffer.from("x"),
+      });
+      await (await chooser).setFiles([
+        text("skill.md"),
+        text("scripts\\check.md"),
+        text("notes.md"),
+      ]);
+      const notice = page.getByText("2 files were not added.");
+      await expect(notice).toBeVisible();
+      const lines = notice.locator("xpath=ancestor::*[self::div][1]");
+      await expect(lines).toContainText(
+        "Already in this skill: skill.md. Rename the file on your computer, or remove the one here first.",
+      );
+      await expect(lines).toContainText(
+        "These names use a character a skill file can't have, such as a backslash: scripts\\check.md. Rename the files, then add them.",
+      );
+      await still(page, "skill-editor-upload-skipped");
+      await expect.poll(() =>
+        calls.filter((call) => call.path.endsWith("/draft/files")).map((call) =>
+          (call.body as { path: string }).path
+        )
+      ).toEqual(["notes.md"]);
     });
 
     test("a file stored as text that is not text offers Replace, not the editor", async ({ page }) => {
@@ -1223,6 +1290,7 @@ for (
       await page.getByRole("textbox", { name: "Description" }).fill(
         "Writes in the house style. Use when drafting copy.",
       );
+      await page.getByRole("button", { name: "Show" }).click();
       await expect(page.getByTestId("skill-editor-text")).toContainText(
         "description: Writes in the house style. Use when drafting copy.",
       );

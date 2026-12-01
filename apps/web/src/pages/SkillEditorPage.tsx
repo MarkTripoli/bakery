@@ -30,6 +30,11 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { LeaveGuard } from "./repository-rules/leave-guard.tsx";
 import { pickFiles } from "./library/pick-files.ts";
 import {
+  type SkippedGroup,
+  skippedLines,
+  sortPicked,
+} from "./library/upload-skipped.ts";
+import {
   type SkillFileMode,
   SkillWritePreview,
 } from "./library/SkillWritePreview.tsx";
@@ -52,7 +57,6 @@ import {
   isScript,
   isTextContent,
   isTextMedia,
-  pathProblem,
   problemWords,
   type Said,
   sizeWords,
@@ -74,7 +78,9 @@ import {
   SKILL_DESCRIPTION_MAX_LENGTH,
   SKILL_MD_RULE_CODES,
   SKILL_NAME_MAX_LENGTH,
+  skillMdFrontMatterSpan,
   skillMdTemplate,
+  skillMdTemplateLines,
   writeSkillMdField,
 } from "@bakery/contracts/skill-md-rules";
 import { fileSize } from "./library/skills-state.ts";
@@ -151,7 +157,8 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const [removed, setRemoved] = useState<Removed | null>(null);
   const [entryNote, setEntryNote] = useState(false);
   const [license, setLicense] = useState<string | null>(null);
-  const [skipped, setSkipped] = useState<readonly string[]>([]);
+  const [skipped, setSkipped] = useState<readonly SkippedGroup[]>([]);
+  const [frontOpen, setFrontOpen] = useState<boolean | null>(null);
   const [renaming, setRenaming] = useState<DraftFile | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [left, setLeft] = useState(false);
@@ -399,13 +406,10 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
     pickFiles(true, (picked) =>
       void run(async () => {
         setDialog(null);
-        const taken: string[] = [];
+        const sorted = sortPicked(draft.files, picked.map(({ name }) => name));
         let last: DraftFile | null = null;
-        for (const one of picked) {
-          if (pathProblem(draft.files, one.name) !== null) {
-            taken.push(one.name);
-            continue;
-          }
+        for (const index of sorted.add) {
+          const one = picked[index]!;
           last = await state.addFile(
             one.name,
             false,
@@ -413,7 +417,7 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
             one.mediaType,
           ) ?? last;
         }
-        setSkipped(taken);
+        setSkipped(sorted.skipped);
         if (last === null) focusAfterPaint(() => opener.current);
         else focusFile(last.id);
       }));
@@ -607,9 +611,11 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
         : null}
       {skipped.length === 0 ? null : (
         <UI.InlineNotice tone="warning">
-          {translate("library.skills.editor.addFile.skipped", {
-            names: skipped.join(", "),
-          })}
+          <UI.Stack gap="compact">
+            {skippedLines(skipped, translate).map((line) => (
+              <UI.Text key={line}>{line}</UI.Text>
+            ))}
+          </UI.Stack>
         </UI.InlineNotice>
       )}
       <UI.Button
@@ -730,11 +736,35 @@ function SkillEditor({ skill }: { readonly skill: SkillResponse }) {
   const language = selected === null
     ? "text"
     : UI.codeLanguage(selected.mediaType, selected.path);
+  const onEntry = entry !== null && selected?.id === entry.id &&
+    entryText !== null;
+  const frontSpan = onEntry ? skillMdFrontMatterSpan(entryText) : null;
+  const frontNeedsLook = frontSpan !== null && (!frontSpan.readable ||
+    problems.some((problem) =>
+      problem.file === entry?.path && problem.line !== null &&
+      problem.line <= frontSpan.endLine && problem.severity !== "todo"
+    ));
   const textEditor = selected === null || state.body === null
     ? null
     : (
       <UI.CodeEditor
         language={language}
+        fold={frontSpan === null ? undefined : {
+          endLine: frontSpan.endLine,
+          summary: frontSpan.fields.length === 0
+            ? translate("library.skills.editor.frontMatter.summaryBare", {
+              end: frontSpan.endLine,
+            })
+            : translate("library.skills.editor.frontMatter.summary", {
+              end: frontSpan.endLine,
+              fields: frontSpan.fields.join(", "),
+            }),
+          open: frontOpen ?? frontNeedsLook,
+          showLabel: translate("library.skills.editor.frontMatter.show"),
+          hideLabel: translate("library.skills.editor.frontMatter.hide"),
+          onToggle: () => setFrontOpen(!(frontOpen ?? frontNeedsLook)),
+        }}
+        mutedLines={onEntry ? skillMdTemplateLines(entryText) : []}
         problems={stale
           ? []
           : problems.flatMap((problem, index) =>
