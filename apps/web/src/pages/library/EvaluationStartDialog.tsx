@@ -212,6 +212,12 @@ export function EvaluationStartDialog(
   const noVersions = subject !== null && versionsRead.isSuccess &&
     revisions.length === 0;
   const datasetList = datasets.data?.items ?? [];
+  const datasetLabel = (dataset: (typeof datasetList)[number]) =>
+    translate("library.evaluations.start.cases.option", {
+      name: dataset.name,
+      count: dataset.cases.length,
+      date: when(dataset.createdAt),
+    });
   const datasetOptions = [
     {
       value: "",
@@ -219,11 +225,7 @@ export function EvaluationStartDialog(
     },
     ...datasetList.map((dataset) => ({
       value: dataset.id,
-      label: translate("library.evaluations.start.cases.option", {
-        name: dataset.name,
-        count: dataset.cases.length,
-        date: when(dataset.createdAt),
-      }),
+      label: datasetLabel(dataset),
     })),
   ];
   const chosenSet = datasetList.find((dataset) =>
@@ -350,15 +352,25 @@ export function EvaluationStartDialog(
             </UI.Stack>
           )
           : (
-            <UI.Combobox
-              label={translate("library.evaluations.start.cases")}
-              required
-              disabled={pending}
-              value={form.datasetId}
-              error={datasetError}
-              options={datasetOptions}
-              onChange={(event) => patch({ datasetId: event.target.value })}
-            />
+            <UI.Stack gap="tight">
+              <UI.Combobox
+                label={translate("library.evaluations.start.cases")}
+                required
+                disabled={pending}
+                value={form.datasetId}
+                error={datasetError}
+                options={datasetOptions}
+                onChange={(event) => patch({ datasetId: event.target.value })}
+              />
+              {chosenSet === undefined ? null : (
+                <UI.Text
+                  variant="hint"
+                  data-testid="evaluation-start-set-name"
+                >
+                  {datasetLabel(chosenSet)}
+                </UI.Text>
+              )}
+            </UI.Stack>
           )}
         <UI.Stack
           gap="tight"
