@@ -403,9 +403,20 @@ export async function pumpHarnessOutput(
 export type HarnessCommandProbe = {
   code: number | null;
   firstLine?: string;
+  lastLine?: string;
   timedOut: boolean;
   teardown: HarnessGroupTeardown | "not-needed";
 };
+
+export const HARNESS_LAST_LINE_MAX_LENGTH = 300;
+
+function lastOutputLine(bytes: Uint8Array): string | undefined {
+  const line = new TextDecoder().decode(bytes).split(/\r?\n/)
+    .map((text) => text.trim())
+    .filter((text) => text.length > 0)
+    .at(-1);
+  return line?.slice(0, HARNESS_LAST_LINE_MAX_LENGTH);
+}
 
 export async function probeHarnessCommand(options: {
   readonly executable: string;
@@ -415,6 +426,7 @@ export async function probeHarnessCommand(options: {
   readonly signal: AbortSignal;
   readonly waitMs: number;
   readonly keepFirstLine: boolean;
+  readonly keepLastLine?: boolean;
 }): Promise<HarnessCommandProbe> {
   const { signal } = options;
   if (signal.aborted) {
@@ -441,14 +453,23 @@ export async function probeHarnessCommand(options: {
     );
     stdout = next;
   };
+  const tails = { stdout: new Uint8Array(0), stderr: new Uint8Array(0) };
+  const keepTail = (channel: "stdout" | "stderr", chunk: Uint8Array) => {
+    const joined = new Uint8Array(tails[channel].byteLength + chunk.byteLength);
+    joined.set(tails[channel]);
+    joined.set(chunk, tails[channel].byteLength);
+    tails[channel] = joined.slice(Math.max(0, joined.byteLength - 2_048));
+  };
   const output = pumpHarnessOutput(
     child.stdout,
     "stdout",
     undefined,
     kills.cutLiveLeader,
-    options.keepFirstLine
+    options.keepFirstLine || options.keepLastLine
       ? (channel, chunk) => {
-        if (channel === "stdout") append(chunk);
+        if (channel !== "stdout") return;
+        if (options.keepFirstLine) append(chunk);
+        if (options.keepLastLine) keepTail("stdout", chunk);
       }
       : undefined,
   );
@@ -457,7 +478,11 @@ export async function probeHarnessCommand(options: {
     "stderr",
     undefined,
     kills.cutLiveLeader,
-    undefined,
+    options.keepLastLine
+      ? (channel, chunk) => {
+        if (channel === "stderr") keepTail("stderr", chunk);
+      }
+      : undefined,
   );
   let timedOut = false;
   let teardownPromise: Promise<HarnessGroupTeardown> | undefined;
@@ -483,6 +508,9 @@ export async function probeHarnessCommand(options: {
     /\r?\n/,
     1,
   )[0]?.trim();
+  const lastLine = options.keepLastLine
+    ? lastOutputLine(tails.stderr) ?? lastOutputLine(tails.stdout)
+    : undefined;
   return {
     code: status.code,
     timedOut: false,
@@ -490,6 +518,7 @@ export async function probeHarnessCommand(options: {
     ...(firstLine && firstLine.length <= HARNESS_VERSION_MAX_LENGTH
       ? { firstLine }
       : {}),
+    ...(lastLine ? { lastLine } : {}),
   };
 }
 

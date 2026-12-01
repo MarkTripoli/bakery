@@ -37,7 +37,7 @@ export type AgentCommandRunner = (
 ) => Promise<AgentProgramResult>;
 
 const runAgentCommand: AgentCommandRunner = (target, args, timeoutMs) =>
-  runAgentProgram(target, args, true, undefined, timeoutMs);
+  runAgentProgram(target, args, true, undefined, timeoutMs, true);
 
 export function agentVersionDigest(agentKey: string, version: string): string {
   return createHash("sha256").update(`${agentKey}@${version}`).digest("hex");
@@ -46,9 +46,8 @@ export function agentVersionDigest(agentKey: string, version: string): string {
 function exitDiagnostic(result: AgentProgramResult): string {
   if (result.kind === "missing") return "the agent's program was not found";
   if (result.kind === "timed_out") return "the updater did not finish in time";
-  return result.firstLine === null
-    ? `exit ${result.code}`
-    : `exit ${result.code}: ${result.firstLine.slice(0, 200)}`;
+  const line = result.lastLine ?? result.firstLine;
+  return line === null ? `exit ${result.code}` : `exit ${result.code}: ${line}`;
 }
 
 export function createAgentUpdateAdapter(

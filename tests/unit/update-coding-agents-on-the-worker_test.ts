@@ -1,5 +1,5 @@
 import { assertEquals, assertFalse } from "@std/assert";
-import { mkdtemp, rm } from "node:fs/promises";
+import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
@@ -212,4 +212,51 @@ Deno.test("an agent adapter only updates and reports no inventory of its own", a
       [],
     );
   });
+});
+
+Deno.test("a real updater that fails on stderr after stdout chatter reports the stderr line", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "bakery-agent-script-"));
+  const script = join(dir, "codex");
+  await writeFile(
+    script,
+    [
+      "#!/bin/sh",
+      'if [ "$1" = "--version" ]; then echo "codex-cli 0.50.0"; exit 0; fi',
+      'echo "Checking for updates..."',
+      `echo "${"x".repeat(200)}"`,
+      'echo "EACCES: permission denied, mkdir /opt/agent" >&2',
+      "exit 1",
+      "",
+    ].join("\n"),
+  );
+  await chmod(script, 0o755);
+  const stateDir = join(dir, "state");
+  const sent: WorkerMaintenanceReport[] = [];
+  try {
+    const executor = new MaintenanceExecutor({
+      journal: await MaintenanceJournalStore.open(stateDir),
+      adapters: agentUpdateAdapters([{
+        agentKey: "codex",
+        executable: script,
+        cwd: dir,
+        environment: { HOME: dir },
+      }]),
+      sleep: () => Promise.resolve(),
+      log: () => undefined,
+      report: (_operationId, body) => {
+        contractSchemas.WorkerMaintenanceReport.parse(body);
+        sent.push(body);
+        return Promise.resolve();
+      },
+    });
+    await executor.accept([update("harness.codex", "0.64.0")]);
+    assertEquals(phases(sent), ["applying:", "failed:update_failed"]);
+    assertEquals(
+      sent[1]?.diagnostic,
+      "exit 1: EACCES: permission denied, mkdir /opt/agent",
+    );
+    assertEquals(sent[1]?.installedVersion, "0.50.0");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
