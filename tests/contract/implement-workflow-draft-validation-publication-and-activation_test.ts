@@ -315,7 +315,7 @@ const implementedWorkflowActions = [
   "workflows.validate",
 ];
 
-Deno.test("workflows registry implements exactly the nineteen definition, read, draft, draft history, undo, publish, activate, validate, copy, listing, proposal, publish-grant and package actions", () => {
+Deno.test("workflows registry implements exactly the definition, read, draft, draft history, undo, publish, activate, validate, copy, listing, proposal, publish-grant and package actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createWorkflowsActionRegistry(
     {} as PgDatabase,
