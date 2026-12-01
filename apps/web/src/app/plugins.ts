@@ -294,6 +294,19 @@ export function mayInstall(scope: PluginScope, actor: PluginActor): boolean {
     : actor.role === "admin" || actor.role === "developer";
 }
 
+/** The run that wrote a version, when Bakery wrote it from a request; null for any other version. */
+export function authoringRunOf(version: PluginVersion): string | null {
+  const evidence = version.sourceEvidence as
+    | { kind?: unknown; runId?: unknown }
+    | null
+    | undefined;
+  return evidence !== null && typeof evidence === "object" &&
+      evidence.kind === "plugin-authoring" &&
+      typeof evidence.runId === "string"
+    ? evidence.runId
+    : null;
+}
+
 /** The fingerprint as shown: its first 8 and last 4 characters, without the algorithm prefix. */
 export function shortFingerprint(digest: string): string {
   const hex = digest.replace(/^[a-z0-9]+:/i, "");

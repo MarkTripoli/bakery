@@ -280,6 +280,9 @@ export type PluginPackageListResponse = ClientOutputMap["Page<PluginPackage>"];
 export type PluginVersionListResponse = ClientOutputMap["Page<PluginVersion>"];
 export type PluginInstallListResponse = ClientOutputMap["Page<PluginInstall>"];
 export type PluginInstallResponse = ClientOutputMap["PluginInstall"];
+export type PluginAuthoringRunResponse = ClientOutputMap["PluginAuthoringRun"];
+export type PluginAuthoringRunCreateInput =
+  ClientInputMap["PluginAuthoringRunCreate"];
 /** The permissions a move to another version may approve; the contract's own names. */
 export type PluginApproval = NonNullable<
   ClientInputMap["PluginInstallUpdate"]["approveCapabilities"]
@@ -1141,6 +1144,19 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<PluginInstallResponse>>;
+    /** `POST /v1/plugin-authoring-runs`: one long request that writes, checks and installs a plugin, and answers when the run has ended. */
+    readonly author: (options: {
+      readonly organizationId: string;
+      readonly input: PluginAuthoringRunCreateInput;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<PluginAuthoringRunResponse>>;
+    /** `GET /v1/plugin-authoring-runs/{id}`: one run, with its tries and what it did. */
+    readonly authoringRun: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<PluginAuthoringRunResponse>>;
     /** `GET /v1/plugin-installs/{id}/state-items`: what the plugin has saved, with no values in the response. */
     readonly savedData: (options: {
       readonly organizationId: string;
@@ -3723,6 +3739,25 @@ export function createBakeryApiClient({
               scope: options.scope,
             }, {
               idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      author(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["pluginAuthoringRuns.create"](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      authoringRun(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["pluginAuthoringRuns.get"]({ id: options.id }, {
               signal: options.signal,
             }),
         );
