@@ -35,6 +35,7 @@ export const RUN_GRANT_ACTIONS: Readonly<
   "runReviews.list": "run",
   "runDeliveryDecisions.list": "run",
   "runRepairTries.list": "run",
+  "runDelivery.get": "run",
   // `:id` is a task; a grant on any run of that task reads the task.
   "tasks.get": "task",
   // `:id` is an artifact version; only one a step of the granted run produced.

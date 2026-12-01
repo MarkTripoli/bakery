@@ -28,6 +28,7 @@ import {
   createRunReviewsListHandler,
 } from "./postgres.ts";
 import { acceptReview } from "./review-accept.ts";
+import { readRunDelivery } from "./run-delivery.ts";
 import { createRepairAllowance } from "./repair-allowance-action.ts";
 import { createMetricSourcesLister, getMetricSeries } from "./metrics.ts";
 
@@ -49,6 +50,8 @@ export function createDeliveryHandlers(
     reviewFindingsList: createReviewFindingsListHandler(secret),
     runDeliveryDecisionsList: createRunDeliveryDecisionsListHandler(secret),
     runRepairTriesList: createRunRepairTriesListHandler(secret),
+    runDeliveryGet: async (context) =>
+      contractSchemas.RunDelivery.parse(await readRunDelivery(context, secret)),
     runRepairAllowancesCreate: async (context, input) =>
       contractSchemas.TriesAllowance.parse(
         await createRepairAllowance(context, input),
