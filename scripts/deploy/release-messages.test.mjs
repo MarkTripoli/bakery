@@ -238,6 +238,142 @@ test("completion lines name what was carried over, the kept version and the exac
   );
 });
 
+test("rollback completion lines say what the pause carried over and that work resumed", () => {
+  const state = { active: { sha: green }, previous: { sha: blue } };
+  const counts = {
+    tasks: 3,
+    approvals: 1,
+    questions: 0,
+    outsideActionsUnsure: 1,
+  };
+  const lines = completionLines(
+    "rollback",
+    { active: { sha: blue } },
+    state,
+    counts,
+    {
+      drained: false,
+      attemptsFenced: 2,
+      effectsHeld: 1,
+    },
+  );
+  assert.deepEqual(lines, [
+    "Went back. Bakery is running aaaaaaaa.",
+    "The database was not changed.",
+    "Work did not finish in time, so it was stopped for the switch.",
+    "2 running attempts stopped, 1 outside action held.",
+    "Carried over: 3 tasks, 1 approval, 0 open questions. Work has resumed.",
+    "1 outside action is held. They may or may not",
+    "have happened. Bakery never sends them again; each is checked first.",
+    "See them: bakery-release status --unsure",
+  ]);
+  assert.deepEqual(
+    completionLines("rollback", { active: { sha: blue } }, state, undefined, {
+      drained: true,
+      attemptsFenced: 1,
+      effectsHeld: 0,
+    }).slice(2),
+    [
+      "Work was quiet before the switch.",
+      "1 running attempt stopped, 0 outside actions held.",
+    ],
+  );
+  assert.ok(wide(lines));
+});
+
+test("a rollback whose resume is blocked says the going back worked and work is still held, and why", () => {
+  const paused = { drained: true, attemptsFenced: 0, effectsHeld: 2 };
+  const moved = failureLines(new Error("UPDATE_STATE_MOVED"), {
+    command: "rollback",
+    active: blue,
+    previous: green,
+    paused,
+  });
+  assert.deepEqual(moved, [
+    "Went back. Bakery is running aaaaaaaa.",
+    "The database was not changed.",
+    "Work was quiet before the switch.",
+    "0 running attempts stopped, 2 outside actions held.",
+    "Work is still held, because",
+    "tasks, questions or budgets changed while Bakery was paused. A person has",
+    "to check them before work resumes. When they are fine, run:",
+    "  bakery-release recover --accept-moved",
+    "[UPDATE_STATE_MOVED]",
+  ]);
+  const unsure = failureLines(new Error("UPDATE_EFFECT_UNCERTAIN"), {
+    command: "rollback",
+    active: blue,
+  });
+  assert.deepEqual(unsure, [
+    "Went back. Bakery is running aaaaaaaa.",
+    "The database was not changed.",
+    "Work is still held: an outside action may or may not have happened",
+    "while Bakery was paused. It is held: Bakery will not send it again.",
+    "See it: bakery-release status --unsure",
+    "Once it is reconciled, run: bakery-release recover",
+    "To let work go while it stays held: bakery-release recover --accept-moved",
+    "[UPDATE_EFFECT_UNCERTAIN]",
+  ]);
+  for (const lines of [moved, unsure]) {
+    assert.ok(wide(lines), lines.join("|"));
+  }
+});
+
+test("a rollback whose resume is blocked reports the pause and records rolled_back with the blocked code", async () => {
+  for (const code of ["UPDATE_STATE_MOVED", "UPDATE_EFFECT_UNCERTAIN"]) {
+    const back = harness({
+      ...committed,
+      active: { sha: green, slot: "green" },
+      previous: { sha: blue, slot: "blue" },
+      migrations: { [migration]: hash, [addition]: hash },
+    }, {
+      pause: null,
+      pauseResult: {
+        state: "quiesced",
+        drained: false,
+        attemptsFenced: 2,
+        effectsHeld: 1,
+        checkpointId: "x",
+      },
+      resumeBlocked: code,
+      events: true,
+    });
+    const paused = [];
+    await assert.rejects(
+      run(
+        back,
+        (event) => "paused" in event && paused.push(event.paused),
+        blue,
+        true,
+      ),
+      new RegExp(`^Error: ${code}$`),
+    );
+    assert.equal(back.state().active.sha, blue, code);
+    assert.deepEqual(paused, [{
+      drained: false,
+      attemptsFenced: 2,
+      effectsHeld: 1,
+    }], code);
+    const rolled = back.recorded.filter((e) => e.kind === "rolled_back");
+    assert.equal(rolled.length, 1, code);
+    assert.equal(rolled[0].detail, code);
+    assert.equal(rolled[0].fromRelease, green);
+    assert.equal(rolled[0].toRelease, blue);
+  }
+  const plain = harness({
+    ...committed,
+    active: { sha: green, slot: "green" },
+    previous: { sha: blue, slot: "blue" },
+    migrations: { [migration]: hash, [addition]: hash },
+  }, { pause: null, events: true });
+  await run(plain, () => {}, blue, true);
+  assert.deepEqual(
+    plain.recorded.filter((e) => e.kind === "rolled_back").map((e) => e.detail),
+    [null],
+    "a rollback that resumed carries no code",
+  );
+});
+
 function harness(
   initial,
   {
@@ -253,6 +389,7 @@ function harness(
     marker,
     failBackground,
     gate,
+    pauseResult,
   } = {},
 ) {
   let state = structuredClone(initial);
@@ -260,6 +397,7 @@ function harness(
   let resumesToFail = resumeFails === true ? Infinity : resumeFails ?? 0;
   let blockedResume = resumeBlocked;
   const calls = [];
+  const recorded = [];
   const store = {
     read: () => Promise.resolve(structuredClone(state)),
     write: (v) => {
@@ -319,7 +457,7 @@ function harness(
         );
         return pause instanceof Error
           ? Promise.reject(pause)
-          : Promise.resolve();
+          : Promise.resolve(pauseResult);
       },
       resume: (sha) => {
         calls.push(`resume ${sha === green ? "green" : "other"}`);
@@ -357,6 +495,7 @@ function harness(
     operations.who = () => "mark";
     operations.record = (event) => {
       calls.push(`record ${event.kind}`);
+      recorded.push(event);
       return recordResult instanceof Error
         ? Promise.reject(recordResult)
         : Promise.resolve(recordResult ?? { kept: true, inBakery: true });
@@ -383,6 +522,7 @@ function harness(
     operations,
     state: () => state,
     calls,
+    recorded,
     reconcile: () => {
       blockedResume = undefined;
     },

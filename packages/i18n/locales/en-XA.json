@@ -8439,5 +8439,11 @@
   "machines.accounts.everyone.offline": "⟦{machine} ïš ôƒƒļïñë. Ŧûŕñ ôƒƒ àñð Šïĝñ ôûŧ ƒïñïšĥ ŵĥëñ ïŧ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "machines.accounts.everyone.empty": "⟦Šïĝñ-ïñš àþþëàŕ ĥëŕë ŵĥëñ þëôþļë šïĝñ ïñ ŧô à çôðïñĝ àĝëñŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "machines.accounts.everyone.caption": "⟦Ëṽëŕÿôñë'š çôðïñĝ-àĝëñŧ šïĝñ-ïñš ôñ {machine} ŧëšŧ çôþÿ ŧëš⟧",
+  "machines.accounts.status.notHere": "⟦Ñôŧ šïĝñëð ïñ ĥëŕë ŧëšŧ⟧",
+  "machines.accounts.menu.useDefault": "⟦Ûšë ƀÿ ðëƒàûļŧ ŧë⟧",
+  "machines.accounts.defaultTag": "⟦Ÿôûŕ ðëƒàûļŧ ŧë⟧",
+  "machines.accounts.defaultChosen": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ñôŵ ûšëš {account}. ŧëšŧ çôþÿ ŧë⟧",
+  "machines.accounts.defaultChosenSignIn": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ŵïļļ ûšë {account} ôñçë ÿôû šïĝñ ïñ ŵïŧĥ ïŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "machines.accounts.defaultFailed": "⟦Ñôŧ çĥàñĝëð. Ɓàķëŕÿ çôûļð ñôŧ šŵïŧçĥ ÿôûŕ ðëƒàûļŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.run.revision.patch": "⟦Þàŧçĥ⟧"
 }

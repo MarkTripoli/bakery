@@ -212,6 +212,7 @@ function fakeApi(
       create: rejecting,
       listAll: rejecting,
       listSignIns: rejecting,
+      chooseAccount: rejecting,
       check: rejecting,
       signOut: rejecting,
       disable: rejecting,
