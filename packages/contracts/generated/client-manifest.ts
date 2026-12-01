@@ -69518,6 +69518,182 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version a decision must name in If-Match."
+              },
+              "messageId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Message the proposal belongs under: the coordinator's first reply in the proposing turn, or the person's message that started the turn when it replied with nothing."
+              },
+              "stepChanges": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "stepId": {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Step id, with the ids of its enclosing groups joined by dots (flow.implement)."
+                        },
+                        "change": {
+                          "type": "string",
+                          "enum": [
+                            "added",
+                            "changed",
+                            "removed"
+                          ],
+                          "description": "added: only in the proposal; changed: in both with different content; removed: only in the definition it was made against."
+                        },
+                        "before": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "JSON string value."
+                                },
+                                {
+                                  "type": "number",
+                                  "description": "JSON number value."
+                                },
+                                {
+                                  "type": "boolean",
+                                  "description": "JSON boolean value."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "JSON null value."
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/$defs/__schema1"
+                                  },
+                                  "description": "JSON array value."
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "description": "JSON object key."
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/__schema1"
+                                  },
+                                  "description": "JSON object value."
+                                }
+                              ],
+                              "description": "The step as it was; null when added."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkflowProposalStepChange.before may be null in this transport value."
+                        },
+                        "after": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "description": "JSON string value."
+                                },
+                                {
+                                  "type": "number",
+                                  "description": "JSON number value."
+                                },
+                                {
+                                  "type": "boolean",
+                                  "description": "JSON boolean value."
+                                },
+                                {
+                                  "type": "null",
+                                  "description": "JSON null value."
+                                },
+                                {
+                                  "type": "array",
+                                  "items": {
+                                    "$ref": "#/$defs/__schema2"
+                                  },
+                                  "description": "JSON array value."
+                                },
+                                {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string",
+                                    "description": "JSON object key."
+                                  },
+                                  "additionalProperties": {
+                                    "$ref": "#/$defs/__schema2"
+                                  },
+                                  "description": "JSON object value."
+                                }
+                              ],
+                              "description": "The step as proposed; null when removed."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkflowProposalStepChange.after may be null in this transport value."
+                        },
+                        "previousStepId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "The proposed step it follows, so an added step can say where it goes; null for the first step and for removals."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkflowProposalStepChange.previousStepId may be null in this transport value."
+                        }
+                      },
+                      "required": [
+                        "stepId",
+                        "change",
+                        "before",
+                        "after",
+                        "previousStepId"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Steps the proposal adds, changes or removes, compared with the draft (or, for a built-in workflow, the published version) it was made against, in proposed order with removals last. Null for a new-definition proposal, which has nothing to compare with. Each array item follows this format."
+                    },
+                    "description": "Steps the proposal adds, changes or removes, compared with the draft (or, for a built-in workflow, the published version) it was made against, in proposed order with removals last. Null for a new-definition proposal, which has nothing to compare with."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowDefinitionProposal.stepChanges may be null in this transport value."
+              },
+              "targetManaged": {
+                "type": "boolean",
+                "description": "True when the proposal targets a built-in workflow Bakery maintains; accepting it is refused and the person is offered a copy instead."
+              },
+              "targetCopyWorkflowId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The organization's existing copy of the built-in target, newest first, so the page offers Open the copy rather than a second copy. Null when there is none or the target is not built-in."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowDefinitionProposal.targetCopyWorkflowId may be null in this transport value."
               }
             },
             "required": [
@@ -69535,7 +69711,11 @@ export const clientManifest = {
               "decidedAt",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "messageId",
+              "stepChanges",
+              "targetManaged",
+              "targetCopyWorkflowId"
             ],
             "additionalProperties": false,
             "description": "One workflow definition a coordinator turn proposed, waiting for a person to accept or reject it whole. Accepting writes it through the editor's own draft operations into an unlisted definition; nothing runs, publishes or activates."
@@ -69694,6 +69874,228 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -71369,6 +71771,182 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version a decision must name in If-Match."
+        },
+        "messageId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Message the proposal belongs under: the coordinator's first reply in the proposing turn, or the person's message that started the turn when it replied with nothing."
+        },
+        "stepChanges": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "stepId": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Step id, with the ids of its enclosing groups joined by dots (flow.implement)."
+                  },
+                  "change": {
+                    "type": "string",
+                    "enum": [
+                      "added",
+                      "changed",
+                      "removed"
+                    ],
+                    "description": "added: only in the proposal; changed: in both with different content; removed: only in the definition it was made against."
+                  },
+                  "before": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "JSON string value."
+                          },
+                          {
+                            "type": "number",
+                            "description": "JSON number value."
+                          },
+                          {
+                            "type": "boolean",
+                            "description": "JSON boolean value."
+                          },
+                          {
+                            "type": "null",
+                            "description": "JSON null value."
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/__schema1"
+                            },
+                            "description": "JSON array value."
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "description": "JSON object key."
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/$defs/__schema1"
+                            },
+                            "description": "JSON object value."
+                          }
+                        ],
+                        "description": "The step as it was; null when added."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowProposalStepChange.before may be null in this transport value."
+                  },
+                  "after": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "description": "JSON string value."
+                          },
+                          {
+                            "type": "number",
+                            "description": "JSON number value."
+                          },
+                          {
+                            "type": "boolean",
+                            "description": "JSON boolean value."
+                          },
+                          {
+                            "type": "null",
+                            "description": "JSON null value."
+                          },
+                          {
+                            "type": "array",
+                            "items": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "description": "JSON array value."
+                          },
+                          {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string",
+                              "description": "JSON object key."
+                            },
+                            "additionalProperties": {
+                              "$ref": "#/$defs/__schema2"
+                            },
+                            "description": "JSON object value."
+                          }
+                        ],
+                        "description": "The step as proposed; null when removed."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowProposalStepChange.after may be null in this transport value."
+                  },
+                  "previousStepId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "The proposed step it follows, so an added step can say where it goes; null for the first step and for removals."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowProposalStepChange.previousStepId may be null in this transport value."
+                  }
+                },
+                "required": [
+                  "stepId",
+                  "change",
+                  "before",
+                  "after",
+                  "previousStepId"
+                ],
+                "additionalProperties": false,
+                "description": "Steps the proposal adds, changes or removes, compared with the draft (or, for a built-in workflow, the published version) it was made against, in proposed order with removals last. Null for a new-definition proposal, which has nothing to compare with. Each array item follows this format."
+              },
+              "description": "Steps the proposal adds, changes or removes, compared with the draft (or, for a built-in workflow, the published version) it was made against, in proposed order with removals last. Null for a new-definition proposal, which has nothing to compare with."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowDefinitionProposal.stepChanges may be null in this transport value."
+        },
+        "targetManaged": {
+          "type": "boolean",
+          "description": "True when the proposal targets a built-in workflow Bakery maintains; accepting it is refused and the person is offered a copy instead."
+        },
+        "targetCopyWorkflowId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The organization's existing copy of the built-in target, newest first, so the page offers Open the copy rather than a second copy. Null when there is none or the target is not built-in."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowDefinitionProposal.targetCopyWorkflowId may be null in this transport value."
         }
       },
       "required": [
@@ -71386,7 +71964,11 @@ export const clientManifest = {
         "decidedAt",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "messageId",
+        "stepChanges",
+        "targetManaged",
+        "targetCopyWorkflowId"
       ],
       "additionalProperties": false,
       "description": "One workflow definition a coordinator turn proposed, waiting for a person to accept or reject it whole. Accepting writes it through the editor's own draft operations into an unlisted definition; nothing runs, publishes or activates.",
@@ -71491,6 +72073,228 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema1": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }

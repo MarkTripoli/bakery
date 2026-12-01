@@ -436,6 +436,193 @@ Deno.test("a coordinator proposes an unlisted definition, a person decides it an
     );
   }));
 
+Deno.test("the proposal read places it under its message, lists the changed steps and flags a built-in target", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "proposal-read", {
+      role: "admin",
+    });
+    type Read = Proposal & {
+      messageId: string;
+      stepChanges:
+        | {
+          stepId: string;
+          change: string;
+          before: unknown;
+          after: unknown;
+          previousStepId: string | null;
+        }[]
+        | null;
+      targetManaged: boolean;
+      targetCopyWorkflowId: string | null;
+    };
+    const read = async () =>
+      await json<Read>(
+        await call(
+          fixture,
+          seed,
+          `/v1/workflow-definition-proposals/${await latestProposalId(
+            fixture,
+            seed,
+          )}`,
+        ),
+        200,
+      );
+    const first = await runTurn(fixture, seed, [
+      { type: "definitionProposal", name: "Triage", definition },
+      { type: "reply", body: "Here is a triage workflow." },
+    ]);
+    const reply = await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.messages
+        where organization_id = $1 and client_message_id = $2`,
+      [seed.organizationId, `turn:${first.id}:reply:1`],
+    );
+    const created = await read();
+    assertEquals(created.messageId, reply.rows[0].id);
+    assertEquals(created.stepChanges, null);
+    assertEquals(
+      [created.targetManaged, created.targetCopyWorkflowId],
+      [false, null],
+    );
+    const accepted = await json<Proposal>(
+      await decide(fixture, seed, created, "accept"),
+      200,
+    );
+    const workflowId = accepted.workflowId!;
+
+    const flow = definition.steps[0];
+    const [brief, implement] = flow.steps;
+    const check = {
+      id: "check",
+      needs: ["implement"],
+      uses: "workflow.noop",
+      with: {},
+    };
+    const editedImplement = {
+      ...implement,
+      with: { ...implement.with, instructions: "Keep it small." },
+    };
+    const changedDefinition = {
+      ...definition,
+      steps: [{ ...flow, steps: [brief, editedImplement, check] }],
+    };
+    const second = await runTurn(fixture, seed, [
+      {
+        type: "definitionProposal",
+        workflowId,
+        name: "Triage",
+        definition: changedDefinition,
+      },
+    ]);
+    const trigger = await fixture.pgDatabase.query<{ id: string }>(
+      `select trigger_message_id as id from bakery.conversation_turns
+        where id = $1`,
+      [second.id],
+    );
+    const change = await read();
+    assertEquals(change.messageId, trigger.rows[0].id);
+    const expected = [
+      {
+        stepId: "flow.implement",
+        change: "changed",
+        before: implement,
+        after: editedImplement,
+        previousStepId: "flow.brief",
+      },
+      {
+        stepId: "flow.check",
+        change: "added",
+        before: null,
+        after: check,
+        previousStepId: "flow.implement",
+      },
+    ];
+    assertEquals(change.stepChanges, expected);
+
+    const drafts = await json<{ items: { id: string; version: number }[] }>(
+      await call(fixture, seed, `/v1/workflows/${workflowId}/versions`),
+      200,
+    );
+    await json(
+      await call(
+        fixture,
+        seed,
+        `/v1/workflows/${workflowId}/versions/${drafts.items[0].id}`,
+        {
+          method: "PATCH",
+          ifMatch: drafts.items[0].version,
+          body: { definition: changedDefinition },
+        },
+      ),
+      200,
+    );
+    assertEquals(
+      (await read()).stepChanges,
+      expected,
+      "the diff stays against the draft the proposal was made on",
+    );
+
+    const builtIn = await json<{ id: string }>(
+      await call(fixture, seed, "/v1/workflows", {
+        method: "POST",
+        body: { slug: "built-in-flow", name: "Built in", description: "" },
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_definitions set origin_kind = 'catalog' where id = $1",
+      [builtIn.id],
+    );
+    const managedTurn = await runTurn(fixture, seed, [
+      {
+        type: "definitionProposal",
+        workflowId: builtIn.id,
+        name: "Built in",
+        definition,
+      },
+    ]);
+    assertEquals(managedTurn.status, "completed");
+    const managed = await read();
+    assertEquals(
+      [managed.targetManaged, managed.targetCopyWorkflowId],
+      [true, null],
+    );
+    const elsewhere = await seedOrganization(fixture, "proposal-read-b", {
+      role: "admin",
+    });
+    const foreignCopy = await json<{ id: string }>(
+      await call(fixture, elsewhere, "/v1/workflows", {
+        method: "POST",
+        body: { slug: "foreign-copy", name: "Foreign copy", description: "" },
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_definitions
+          set origin_kind = 'copy', origin_source_workflow_id = $2
+        where id = $1`,
+      [foreignCopy.id, builtIn.id],
+    );
+    assertEquals((await read()).targetCopyWorkflowId, null);
+    const copy = await json<{ id: string }>(
+      await call(fixture, seed, "/v1/workflows", {
+        method: "POST",
+        body: { slug: "built-in-copy", name: "Built in copy", description: "" },
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_definitions
+          set origin_kind = 'copy', origin_source_workflow_id = $2
+        where id = $1`,
+      [copy.id, builtIn.id],
+    );
+    assertEquals((await read()).targetCopyWorkflowId, copy.id);
+    const refused = await decide(fixture, seed, managed, "accept");
+    const refusedText = await refused.text();
+    assert(refused.status >= 400, refusedText);
+    assertEquals((await read()).state, "waiting");
+  }));
+
 Deno.test("an unlisted definition runs at its exact published version through normal admission", () =>
   withWorkerFixture(async (fixture) => {
     const scope = fixture;

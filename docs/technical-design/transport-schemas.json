@@ -25522,7 +25522,11 @@
         "supersededByVersionId",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "messageId",
+        "stepChanges",
+        "targetManaged",
+        "targetCopyWorkflowId"
       ],
       "optionalFields": [
         "supersededByVersionId"
@@ -25543,7 +25547,11 @@
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "supersededByVersionId": "uuid|null"
+        "supersededByVersionId": "uuid|null",
+        "messageId": "uuid",
+        "stepChanges": "WorkflowProposalStepChange[]|null",
+        "targetManaged": "boolean",
+        "targetCopyWorkflowId": "uuid|null"
       },
       "nullableFields": [
         "workflowId",
@@ -25551,7 +25559,9 @@
         "decidedBy",
         "decidedByName",
         "decidedAt",
-        "supersededByVersionId"
+        "supersededByVersionId",
+        "stepChanges",
+        "targetCopyWorkflowId"
       ],
       "description": "One workflow definition a coordinator turn proposed, waiting for a person to accept or reject it whole. Accepting writes it through the editor's own draft operations into an unlisted definition; nothing runs, publishes or activates.",
       "fieldDescriptions": {
@@ -25570,7 +25580,11 @@
         "createdAt": "When the proposal was recorded.",
         "updatedAt": "When the proposal last changed.",
         "version": "Optimistic-concurrency version a decision must name in If-Match.",
-        "supersededByVersionId": "Published workflow version that superseded this proposal: publishing deletes the draft the proposal was made against, so the proposal is settled in the same transaction instead of waiting forever. Null otherwise."
+        "supersededByVersionId": "Published workflow version that superseded this proposal: publishing deletes the draft the proposal was made against, so the proposal is settled in the same transaction instead of waiting forever. Null otherwise.",
+        "messageId": "Message the proposal belongs under: the coordinator's first reply in the proposing turn, or the person's message that started the turn when it replied with nothing.",
+        "stepChanges": "Steps the proposal adds, changes or removes, compared with the draft (or, for a built-in workflow, the published version) it was made against, in proposed order with removals last. Null for a new-definition proposal, which has nothing to compare with.",
+        "targetManaged": "True when the proposal targets a built-in workflow Bakery maintains; accepting it is refused and the person is offered a copy instead.",
+        "targetCopyWorkflowId": "The organization's existing copy of the built-in target, newest first, so the page offers Open the copy rather than a second copy. Null when there is none or the target is not built-in."
       }
     },
     "WorkflowVersion": {
@@ -41649,6 +41663,35 @@
       "fieldDescriptions": {
         "workerHostId": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on.",
         "name": "The machine's display name."
+      }
+    },
+    "WorkflowProposalStepChange": {
+      "fields": [
+        "stepId",
+        "change",
+        "before",
+        "after",
+        "previousStepId"
+      ],
+      "fieldTypes": {
+        "stepId": "string",
+        "change": "enum(added|changed|removed)",
+        "before": "json|null",
+        "after": "json|null",
+        "previousStepId": "string|null"
+      },
+      "nullableFields": [
+        "before",
+        "after",
+        "previousStepId"
+      ],
+      "description": "One step a workflow definition proposal adds, changes or removes, compared with the definition it was made against.",
+      "fieldDescriptions": {
+        "stepId": "Step id, with the ids of its enclosing groups joined by dots (flow.implement).",
+        "change": "added: only in the proposal; changed: in both with different content; removed: only in the definition it was made against.",
+        "before": "The step as it was; null when added.",
+        "after": "The step as proposed; null when removed.",
+        "previousStepId": "The proposed step it follows, so an added step can say where it goes; null for the first step and for removals."
       }
     }
   },

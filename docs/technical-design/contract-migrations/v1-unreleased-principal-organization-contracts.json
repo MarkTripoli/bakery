@@ -1,32 +1,32 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
+    "23848e3a93452fcbd91fc751514353ec95d7c921"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:c1b1048599bf84273c73b5db8e90740d6de0702d004ace625671525bb8102adf",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 5b31f677. The earlier approval for 184cddfc is displaced.",
+  "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 23848e3a. The earlier approval for 5b31f677 is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
-        "184cddfcdb136f762656bdef251df385e900d7ef"
+        "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
       ],
       "status": "displaced",
       "allowBreaking": true,
-      "targetCompatibilityDigest": "sha256:c1b1048599bf84273c73b5db8e90740d6de0702d004ace625671525bb8102adf",
-      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 184cddfc. The earlier approval for 65c08ed0 is displaced."
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39), onto main 5b31f677."
     },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
-        "65c08ed04087550a53462452dcf6ab7328483ed7"
+        "d07961d5ec79cd6ed4cd78089eaea15f69fb029b"
       ],
       "status": "displaced",
       "allowBreaking": true,
-      "targetCompatibilityDigest": "sha256:1e6ba90bff7dae62a96b3aa462206273acd069da969b37985c363c19c91b7be6",
-      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 65c08ed0. The earlier approval for a2812df1 is displaced."
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39)."
     },
     {
       "id": "v1-unreleased-principal-organization-contracts",

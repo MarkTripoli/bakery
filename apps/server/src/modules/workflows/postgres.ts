@@ -115,6 +115,7 @@ export type WorkflowVisibility =
 
 /** Origin kind written for a definition a coordinator proposal created. */
 export const COORDINATOR_ORIGIN_KIND = "coordinator";
+export const CATALOG_ORIGIN_KIND = "catalog";
 
 /** Who and what a write is attributed to; the handlers' and proposals' shared facts. */
 export type WorkflowWriteFacts = Readonly<{
@@ -987,7 +988,7 @@ async function requireOrganizationMayEdit(
   workflowId: string,
   originKind: string,
 ): Promise<void> {
-  if (originKind !== "catalog") return;
+  if (originKind !== CATALOG_ORIGIN_KIND) return;
   const copy = await transaction.query<{ id: string }>(
     `select id from bakery.workflow_definitions
       where organization_id = $1 and origin_kind = $2

@@ -99,6 +99,16 @@ function globalSkillSourceId(
   return derivedId("bakery.global-skill-source", organizationId, packageSlug);
 }
 
+async function lockGlobalSkillInstall(
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<void> {
+  await transaction.query(
+    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+    [`bakery.global-skills:${organizationId}`],
+  );
+}
+
 /**
  * Works out what this organization is missing, inside the preflight
  * transaction, which the caller rolls back before any object is written. It
@@ -111,6 +121,7 @@ export async function prepareGlobalSkillInstall(options: {
   packages?: readonly BundledSkill[];
 }): Promise<GlobalSkillInstallPreparation> {
   const { transaction, organizationId } = options;
+  await lockGlobalSkillInstall(transaction, organizationId);
   const packages = options.packages ?? await bundledSkills();
   const installs: GlobalSkillInstall[] = [];
   const reactivations: GlobalSkillReactivation[] = [];
@@ -246,10 +257,7 @@ export async function commitGlobalSkillInstall(options: {
   traceId: string;
 }): Promise<void> {
   const { transaction, preparation } = options;
-  await transaction.query(
-    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
-    [`bakery.global-skills:${preparation.organizationId}`],
-  );
+  await lockGlobalSkillInstall(transaction, preparation.organizationId);
   await ensureBakeryPrincipal(transaction);
   await reactivateGlobalSkillVersions(options);
   for (const [index, install] of preparation.installs.entries()) {
@@ -279,6 +287,23 @@ export async function commitGlobalSkillInstall(options: {
         install.identity,
         SKILL_COLUMNS,
       );
+    }
+    const installed = await transaction.query(
+      `select 1 from bakery.skill_versions
+        where organization_id = $1 and id = $2 and status = 'published'`,
+      [preparation.organizationId, install.publication.identity.versionId],
+    );
+    if (installed.rows.length > 0) {
+      await reactivatePublishedSkillVersion(transaction, {
+        organizationId: preparation.organizationId,
+        principalId: BAKERY_PRINCIPAL_ID,
+        skillId: install.identity.skillId,
+        versionId: install.publication.identity.versionId,
+        operation: "skillVersions.install",
+        requestId: options.requestId,
+        traceId: options.traceId,
+      });
+      continue;
     }
     await finalizeSkillVersionPublication({
       transaction,
