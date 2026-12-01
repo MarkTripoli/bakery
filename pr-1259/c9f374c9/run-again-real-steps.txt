@@ -1,0 +1,5 @@
+Real stack at c9f374c9: docker postgres, migrate, run-main.sh server, vite dev web, seeded admin, workflow, 3 cases, scorer, dataset, one real batch (repetitions 2, minPassRate 0.7, budget 12.5) run through POST /v1/evaluation-batches/{id}/run. No route mocks.
+STEP 1 first run page /library/evaluations/5733984b-3690-42e5-a128-b8459c4bad22
+Run again opens the dialog filled from the run: share 70, repeats 2, stop at 12.5, "This run makes 6 measurements: 3 test cases x 2 repeats."
+STEP 3 new run page /library/evaluations/4e5b5cd6-06ad-418c-a44c-e6ec0d28393b
+STEP 4 back on first run, dialogs open: 0
