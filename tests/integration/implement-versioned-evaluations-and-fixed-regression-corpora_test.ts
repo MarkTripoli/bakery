@@ -1496,6 +1496,45 @@ Deno.test("a model scorer is refused unless its agent version bills the same har
       { ...pinned, model: "claude-haiku-5-5" },
       "model_scorer_agent_model_mismatch",
     );
+    const otherOrganizationId = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      "insert into bakery.organizations (id,name,slug,created_at,updated_at) values ($1,'Other',$2,now(),now())",
+      [otherOrganizationId, `other-${otherOrganizationId}`],
+    );
+    await refuse(
+      "other-organization",
+      {
+        ...pinned,
+        agentVersionId: await billedScorerAgent({
+          ...fixture,
+          organizationId: otherOrganizationId,
+        }),
+      },
+      "model_scorer_agent_not_found",
+    );
+    for (
+      const table of ["agent_versions", "agent_definitions"]
+    ) {
+      await fixture.pgDatabase.query(
+        `delete from bakery.${table} where organization_id = $1`,
+        [otherOrganizationId],
+      );
+    }
+    await fixture.pgDatabase.query(
+      "delete from bakery.organizations where id = $1",
+      [otherOrganizationId],
+    );
+    const disabled = await billedScorerAgent(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.agent_definitions set enabled = false
+        where id = (select agent_id from bakery.agent_versions where id = $1)`,
+      [disabled],
+    );
+    await refuse(
+      "disabled-agent",
+      { ...pinned, agentVersionId: disabled },
+      "model_scorer_agent_disabled",
+    );
     const codexAgent = await billedScorerAgent(fixture, "codex", "gpt-6.2-sol");
     await ok(
       await call(fixture, "POST", "/v1/evaluation-definitions", {
