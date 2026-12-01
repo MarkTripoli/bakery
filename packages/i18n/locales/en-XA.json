@@ -8222,6 +8222,7 @@
   "machines.wizard.nameBlank": "⟦Ëñŧëŕ à ñàɱë ƒôŕ ŧĥïš ɱàçĥïñë. ŧëšŧ çôþ⟧",
   "projects.repository.setup.footnoteCheckFailed": "⟦Ŧĥë ļàšŧ ŕëàðïñëšš çĥëçķ ðïð ñôŧ þàšš. Ƒïẋ ŵĥàŧ ïŧ ƒôûñð, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "projects.repository.check.lastPassed": "⟦Ïŧ ļàšŧ þàššëð {when}, ƒôŕ ṽëŕšïôñ {version}. ŧëšŧ çôþÿ ŧëš⟧",
-  "library.import.atLine": "⟦Ļïñë {line}: ŧë⟧",
-  "library.import.atColumn": "⟦Ļïñë {line}, çôļûɱñ {column}: ŧëšŧ çôþ⟧"
+  "library.import.atLine": "⟦Ļïñë {line} ŧ⟧",
+  "library.import.atColumn": "⟦Ļïñë {line}, çôļûɱñ {column} ŧëšŧ çô⟧",
+  "library.import.located": "⟦{place}: {detail} ŧëš⟧"
 }

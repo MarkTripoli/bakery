@@ -301,18 +301,24 @@ export function ImportDialog(
       { path: where(problem) },
     );
   };
-  const located = (problem: ImportProblem): string | null => {
-    if (problem.line === undefined) return null;
-    const place = problem.column === undefined
-      ? translate("library.import.atLine" as never, { line: problem.line })
-      : translate("library.import.atColumn" as never, {
-        line: problem.line,
-        column: problem.column,
-      });
-    return [place, problem.message, problem.fix].filter((part) =>
+  const place = (problem: ImportProblem, line: number) =>
+    translate(
+      (problem.column === undefined
+        ? "library.import.atLine"
+        : "library.import.atColumn") as never,
+      { line, column: problem.column },
+    );
+  const detail = (problem: ImportProblem) =>
+    [problem.message, problem.fix].filter((part) =>
       part !== undefined && part !== ""
     ).join(" ");
-  };
+  const located = (problem: ImportProblem): string | null =>
+    problem.line === undefined
+      ? null
+      : translate("library.import.located" as never, {
+        place: place(problem, problem.line),
+        detail: detail(problem),
+      });
   const errorLine = (problem: ImportProblem) =>
     located(problem) ?? sentence(problem) ?? generic(problem) ??
       problem.message;
@@ -346,15 +352,8 @@ export function ImportDialog(
   const marks = check.state === "invalid"
     ? check.problems.flatMap((problem) =>
       problem.line === undefined ? [] : [{
-        where: translate(
-          (problem.column === undefined
-            ? "library.import.atLine"
-            : "library.import.atColumn") as never,
-          { line: problem.line, column: problem.column },
-        ).replace(/:$/, ""),
-        sentence: [problem.message, problem.fix].filter((part) =>
-          part !== undefined && part !== ""
-        ).join(" "),
+        where: place(problem, problem.line),
+        sentence: detail(problem),
         line: problem.line,
         column: problem.column,
         tone: "danger" as const,

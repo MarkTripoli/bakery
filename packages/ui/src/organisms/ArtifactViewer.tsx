@@ -65,14 +65,17 @@ export type ArtifactViewerProps = {
   readonly "data-testid"?: string;
 };
 
-function plain(content: TextContent): ReactNode {
+function plain(
+  content: TextContent,
+  children: ReactNode = content.text,
+): ReactNode {
   return (
     <pre
       dir="ltr"
       data-ui-overflow="wrap"
       data-cut={content.cut === true ? "panel" : undefined}
     >
-      <code>{content.text}</code>
+      <code>{children}</code>
     </pre>
   );
 }
@@ -90,15 +93,12 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
     case "text":
       if (content.language !== undefined && content.language !== "text") {
         return content.cut === true
-          ? (
-            <pre dir="ltr" data-ui-overflow="wrap" data-cut="panel">
-              <code>
-                <HighlightedCode
-                  language={content.language}
-                  text={content.text}
-                />
-              </code>
-            </pre>
+          ? plain(
+            content,
+            <HighlightedCode
+              language={content.language}
+              text={content.text}
+            />,
           )
           : (
             <CodeEditor
@@ -112,17 +112,7 @@ function preview(content: ArtifactViewerContent, label: string): ReactNode {
       }
       return plain(content);
     case "patch":
-      return (
-        <pre
-          dir="ltr"
-          data-ui-overflow="wrap"
-          data-cut={content.cut === true ? "panel" : undefined}
-        >
-          <code>
-            <CodeDiff code={content.text} />
-          </code>
-        </pre>
-      );
+      return plain(content, <CodeDiff code={content.text} />);
     case "log":
       return plain(content);
     case "image":
