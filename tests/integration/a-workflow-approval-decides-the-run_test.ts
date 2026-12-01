@@ -29,6 +29,7 @@ type Approval = { id: string; version: number; status: string };
 async function startAtTheSignOff(
   fx: CoordinationFixture,
   workflowVersionId: string,
+  leaseMs = 60_000,
 ) {
   const taskId = await fx.insertTask("sign-off", { repo: "api" });
   const pinned = await fx.owner`
@@ -58,7 +59,7 @@ async function startAtTheSignOff(
   const owner = await engine.acquireEngineOwner(
     run.id,
     crypto.randomUUID(),
-    60_000,
+    leaseMs,
   );
   assert(owner);
   const first = await engine.findNext(run.id, owner);
@@ -135,6 +136,7 @@ async function startAtTheSignOff(
     engine,
     owner,
     run,
+    taskId,
     signoff,
     decide,
     runRow,
@@ -165,6 +167,44 @@ Deno.test("approving a workflow's sign-off lets a run started by runs.create go 
       ["queued", "running"].includes((await at.runRow()).status as string),
     );
     await at.engine.releaseEngineOwner(at.owner);
+  } finally {
+    await fx.close();
+  }
+});
+
+Deno.test("a sign-off waiting inside a run survives a server restart, and the same run goes on once approved", async () => {
+  const fx = await openCoordinationFixture();
+  try {
+    const { workflowVersionId } = await fx.publishWorkflowVersion(spec);
+    const lapsedLeaseMs = 1_000;
+    const at = await startAtTheSignOff(fx, workflowVersionId, lapsedLeaseMs);
+    await fx.restart();
+    await new Promise((resolve) => setTimeout(resolve, lapsedLeaseMs + 500));
+    await at.decide("approve");
+    const engine = createBakeryPostgresWorkflowRepository({
+      database: fx.appPg,
+      maxAttempts: 1,
+    });
+    const owner = await engine.acquireEngineOwner(
+      at.run.id,
+      crypto.randomUUID(),
+      60_000,
+    );
+    assert(owner, "a fresh engine takes the run over after the restart");
+    assertEquals(await engine.completeApprovalWait(at.signoff, owner), true);
+    assertEquals(await at.stepStatus(), "completed");
+    assertEquals((await at.stepOutput()).decision, "approve");
+    const next = await engine.findNext(at.run.id, owner);
+    assert(next, "the same run goes on after the sign-off");
+    assert(next.stepKey.endsWith("after"), next.stepKey);
+    assert(
+      ["queued", "running"].includes((await at.runRow()).status as string),
+    );
+    const runs = await fx.owner`
+      select count(*)::int as n from bakery.workflow_runs
+       where organization_id = ${fx.organizationId} and task_id = ${at.taskId}`;
+    assertEquals(runs[0].n, 1);
+    await engine.releaseEngineOwner(owner);
   } finally {
     await fx.close();
   }
