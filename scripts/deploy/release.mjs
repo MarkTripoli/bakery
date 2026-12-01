@@ -33,6 +33,15 @@ import {
   unsureLines,
 } from "./release-messages.mjs";
 import {
+  BLOCKED_RESUME_CODES,
+  DECISION_EVENT_KINDS,
+  JOURNAL_PHASES,
+  PAUSE_REFUSAL_EXIT_CODES,
+  RESUME_REFUSAL_EXIT_CODES,
+  UPDATE_EVENT_KINDS,
+  UPDATE_FLAGS,
+} from "./release-contract.mjs";
+import {
   addApproval,
   approves,
   gateChanges,
@@ -518,12 +527,14 @@ export async function transition(
   commit(sha);
   const old = await store.read();
   if (
-    old.phase === "enrollment" && !rollback && !bootstrap &&
+    old.phase === JOURNAL_PHASES.Enrollment && !rollback && !bootstrap &&
     old.desired.sha === sha
   ) {
     return await finish(store, operations, old, progress);
   }
-  if (old.phase !== "committed") throw new Error("RECOVERY_REQUIRED");
+  if (old.phase !== JOURNAL_PHASES.Committed) {
+    throw new Error("RECOVERY_REQUIRED");
+  }
   if (bootstrap && old.active) {
     throw new Error("BOOTSTRAP_ALREADY_INITIALIZED");
   }
@@ -574,7 +585,7 @@ export async function transition(
   let state = {
     ...old,
     ...(pausing ? { paused: sha } : {}),
-    phase: "preparing",
+    phase: JOURNAL_PHASES.Preparing,
     desired,
     transaction: randomUUID(),
   };
@@ -591,33 +602,38 @@ export async function transition(
     if (additions.length) {
       state = {
         ...state,
-        phase: "migrating",
+        phase: JOURNAL_PHASES.Migrating,
         migrations: { ...state.migrations, ...target.migrations },
       };
       await store.write(state);
       await operations.migrate(sha);
-      state = { ...state, phase: "preparing" };
+      state = { ...state, phase: JOURNAL_PHASES.Preparing };
       await store.write(state);
     }
     await operations.services();
     await operations.nativeProbe(sha);
     await operations.startApi(desired);
     await operations.greenSmoke(desired);
-    state = { ...state, phase: "switching" };
+    state = { ...state, phase: JOURNAL_PHASES.Switching };
     await store.write(state);
     await operations.switchProxy(desired);
     switched = true;
     await operations.publicSmoke(desired);
     emit(progress, 5);
     if (bootstrap) {
-      state = { ...state, phase: "enrollment" };
+      state = { ...state, phase: JOURNAL_PHASES.Enrollment };
       await store.write(state);
-      await note(operations, progress, { kind: "installed", to: sha });
+      await note(operations, progress, {
+        kind: UPDATE_EVENT_KINDS.Installed,
+        to: sha,
+      });
       return state;
     }
     const done = await finish(store, operations, state, progress, askable);
     await note(operations, progress, {
-      kind: rollback ? "rolled_back" : "updated",
+      kind: rollback
+        ? UPDATE_EVENT_KINDS.RolledBack
+        : UPDATE_EVENT_KINDS.Updated,
       from: old.active.sha,
       to: sha,
     });
@@ -626,7 +642,9 @@ export async function transition(
     // finish() already undid it, asked and recorded: once is the rule.
     if (settled.has(error) && BLOCKED_RESUMES.has(error.message)) {
       await note(operations, progress, {
-        kind: rollback ? "rolled_back" : "updated",
+        kind: rollback
+          ? UPDATE_EVENT_KINDS.RolledBack
+          : UPDATE_EVENT_KINDS.Updated,
         from: old.active.sha,
         to: sha,
       });
@@ -652,11 +670,11 @@ export async function transition(
  */
 export function interruptedMove(before, after) {
   if (
-    !before?.desired || before.phase === "committed" ||
-    before.phase === "enrollment" || !after?.active
+    !before?.desired || before.phase === JOURNAL_PHASES.Committed ||
+    before.phase === JOURNAL_PHASES.Enrollment || !after?.active
   ) return null;
   return {
-    kind: "interrupted",
+    kind: UPDATE_EVENT_KINDS.Interrupted,
     from: before.desired.sha,
     to: after.active.sha,
     via: after.active.sha,
@@ -711,7 +729,7 @@ async function undoUpdateOnce(
     // Bakery did it by itself, so no one is named.
     if (wentBack) {
       await note(operations, progress, {
-        kind: "went_back",
+        kind: UPDATE_EVENT_KINDS.WentBack,
         by: null,
         ...wentBack,
       });
@@ -724,7 +742,7 @@ async function undoUpdateOnce(
     // it was installed and that it was kept by default, with no one named.
     await keepRunning(operations, progress, askAbout);
     await note(operations, progress, {
-      kind: "decided_stay",
+      kind: UPDATE_EVENT_KINDS.DecidedStay,
       by: null,
       from: askAbout.from,
       to: askAbout.to,
@@ -757,7 +775,11 @@ async function recoverUnlessBlocked(store, operations) {
  * even though the update did not finish well.
  */
 async function keepRunning(operations, progress, { from, to }) {
-  await note(operations, progress, { kind: "updated", from: to, to: from });
+  await note(operations, progress, {
+    kind: UPDATE_EVENT_KINDS.Updated,
+    from: to,
+    to: from,
+  });
 }
 
 async function asksFirst(operations, sha) {
@@ -800,7 +822,9 @@ async function note(operations, progress, event) {
 
 async function remember(operations, progress, choice, { from, to }) {
   await note(operations, progress, {
-    kind: choice === "go_back" ? "decided_go_back" : "decided_stay",
+    kind: choice === "go_back"
+      ? UPDATE_EVENT_KINDS.DecidedGoBack
+      : UPDATE_EVENT_KINDS.DecidedStay,
     from,
     to,
   });
@@ -816,14 +840,14 @@ async function finish(
   let blocked;
   try {
     await operations.publicSmoke(state.desired);
-    state = { ...state, phase: "background" };
+    state = { ...state, phase: JOURNAL_PHASES.Background };
     await store.write(state);
     await operations.background(state.desired);
     await operations.backgroundSmoke(state.desired);
     await operations.publicSmoke(state.desired);
     const committed = {
       format: 1,
-      phase: "committed",
+      phase: JOURNAL_PHASES.Committed,
       active: state.desired,
       previous: state.active,
       migrations: state.migrations,
@@ -902,18 +926,25 @@ function blockedOr(after) {
 
 export async function recover(store, operations) {
   const state = await store.read();
-  if (state.phase === "committed" || state.phase === "enrollment") {
+  if (
+    state.phase === JOURNAL_PHASES.Committed ||
+    state.phase === JOURNAL_PHASES.Enrollment
+  ) {
     // Also the way out when the launcher died after pausing and before it
     // resumed: the record is cleared only once work really resumed.
-    if (state.paused && state.phase === "committed") {
+    if (state.paused && state.phase === JOURNAL_PHASES.Committed) {
       return blockedOr(await resumeAndClear(store, operations, state));
     }
     return state;
   }
-  if (state.phase === "migrating") await operations.migrate(state.desired.sha);
+  if (state.phase === JOURNAL_PHASES.Migrating) {
+    await operations.migrate(state.desired.sha);
+  }
   // The host lock binds recovery to this journal; no CI-side cancellation race.
   await operations.switchProxy(state.active);
-  if (state.phase === "background") await operations.background(state.active);
+  if (state.phase === JOURNAL_PHASES.Background) {
+    await operations.background(state.active);
+  }
   if (state.active) {
     await operations.publicSmoke(state.active);
     await operations.backgroundSmoke(state.active);
@@ -923,7 +954,7 @@ export async function recover(store, operations) {
   if (state.desired) await operations.stopApi(state.desired);
   const restored = {
     format: 1,
-    phase: "committed",
+    phase: JOURNAL_PHASES.Committed,
     active: state.active,
     previous: state.previous,
     migrations: state.migrations,
@@ -940,9 +971,13 @@ export async function restoreAfterBoot(store, operations) {
   const state = await store.read();
   if (!state.active && !state.desired) return state;
   await operations.infrastructure();
-  if (state.phase === "migrating") await operations.migrate(state.desired.sha);
+  if (state.phase === JOURNAL_PHASES.Migrating) {
+    await operations.migrate(state.desired.sha);
+  }
   await operations.services();
-  const active = state.phase === "enrollment" ? state.desired : state.active;
+  const active = state.phase === JOURNAL_PHASES.Enrollment
+    ? state.desired
+    : state.active;
   if (active) {
     manifest(await operations.manifest(active.sha), active.sha);
     await operations.prepare(active.sha, "retained");
@@ -950,7 +985,7 @@ export async function restoreAfterBoot(store, operations) {
     await operations.startApi(active);
     await operations.switchProxy(active);
     await operations.publicSmoke(active);
-    if (state.phase !== "enrollment") {
+    if (state.phase !== JOURNAL_PHASES.Enrollment) {
       await operations.bootBackground(active);
       await operations.backgroundSmoke(active);
     }
@@ -960,10 +995,13 @@ export async function restoreAfterBoot(store, operations) {
   if (state.desired && state.desired.slot !== active?.slot) {
     await operations.stopApi(state.desired);
   }
-  if (state.phase === "enrollment" || state.phase === "committed") return state;
+  if (
+    state.phase === JOURNAL_PHASES.Enrollment ||
+    state.phase === JOURNAL_PHASES.Committed
+  ) return state;
   const restored = {
     format: 1,
-    phase: "committed",
+    phase: JOURNAL_PHASES.Committed,
     active: state.active,
     previous: state.previous,
     migrations: state.migrations,
@@ -973,21 +1011,20 @@ export async function restoreAfterBoot(store, operations) {
   return restored;
 }
 
-// Exit codes the "update" task uses to say why a pause was refused (see
-// apps/server/src/platform/update-task.ts), so no text has to be read.
-const PAUSE_REFUSALS = {
-  74: "DRAIN_TIMEOUT",
-  75: "INSTALLATION_RESTORING",
-  76: "MAINTENANCE_HELD",
-};
-const RESUME_REFUSALS = {
-  77: "UPDATE_STATE_MOVED",
-  78: "UPDATE_EFFECT_UNCERTAIN",
-};
-export const BLOCKED_RESUMES = new Set(Object.values(RESUME_REFUSALS));
+const byExitCode = (codes) =>
+  Object.fromEntries(Object.entries(codes).map(([code, exit]) => [exit, code]));
+const PAUSE_REFUSALS = byExitCode(PAUSE_REFUSAL_EXIT_CODES);
+const RESUME_REFUSALS = byExitCode(RESUME_REFUSAL_EXIT_CODES);
+export const BLOCKED_RESUMES = new Set(Object.values(BLOCKED_RESUME_CODES));
 export const BLOCKED_EXIT_CODE = 3;
-export const ACCEPT_MOVED = "--accept-moved";
-export const ROLLBACK_PAUSE = "--rollback";
+export const ACCEPT_MOVED = UPDATE_FLAGS.AcceptMoved;
+export const ROLLBACK_PAUSE = UPDATE_FLAGS.Rollback;
+
+export function refusalFor(subcommand, exit) {
+  if (subcommand === "pause") return PAUSE_REFUSALS[exit];
+  if (subcommand === "resume") return RESUME_REFUSALS[exit];
+  return undefined;
+}
 
 async function hostAction(name, ...args) {
   try {
@@ -1016,12 +1053,10 @@ export async function updateTask(sha, subcommand, ...args) {
     const stdout = await hostAction("update", sha, subcommand, ...args);
     return JSON.parse(stdout.trim().split("\n").at(-1));
   } catch (error) {
-    const exit = Number(error.message.split(":")[1]);
-    const refusal = subcommand === "pause"
-      ? PAUSE_REFUSALS[exit]
-      : subcommand === "resume"
-      ? RESUME_REFUSALS[exit]
-      : undefined;
+    const refusal = refusalFor(
+      subcommand,
+      Number(error.message.split(":")[1]),
+    );
     if (refusal) throw new Error(refusal);
     throw error;
   }
@@ -1440,7 +1475,7 @@ async function main() {
       notes.operations
     ) {
       await note(notes.operations, progress, {
-        kind: "refused",
+        kind: UPDATE_EVENT_KINDS.Refused,
         to: SHA.test(sha ?? "") ? sha : null,
         detail: failureLines(error, { command, requested: sha })[0]
           .slice(0, 200),
@@ -1449,7 +1484,7 @@ async function main() {
     }
     for (
       const line of decisionLines(
-        notes.recorded?.findLast((e) => e.kind.startsWith("decided_")),
+        notes.recorded?.findLast((e) => DECISION_EVENT_KINDS.includes(e.kind)),
       )
     ) console.error(line);
     process.exitCode = BLOCKED_RESUMES.has(code) ? BLOCKED_EXIT_CODE : 1;

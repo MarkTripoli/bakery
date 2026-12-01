@@ -3,6 +3,11 @@ import {
   UpdateFailurePolicy,
   UpdateFailurePolicySchema,
 } from "@bakery/contracts/installation-settings";
+import {
+  FAILURE_EVENT_KINDS,
+  MOVE_EVENT_KINDS,
+  UPDATE_EVENT_KINDS,
+} from "../../../../scripts/deploy/release-contract.mjs";
 import type { PgTransactionClient } from "./database.ts";
 
 /**
@@ -15,48 +20,13 @@ import type { PgTransactionClient } from "./database.ts";
 
 export const UPDATE_EVENT_OPERATION = "installation.update.event";
 
-/** What happened to the installed version. Words, never a path or a secret. */
-export const UpdateEventKind = Object.freeze(
-  {
-    /** The first release was installed. */
-    Installed: "installed",
-    /** An update replaced from_release with to_release. */
-    Updated: "updated",
-    /** A person went back by hand: from_release was replaced by to_release. */
-    RolledBack: "rolled_back",
-    /** The update to from_release did not become ready; Bakery returned to to_release. */
-    WentBack: "went_back",
-    /** The update to to_release was refused before anything changed. */
-    Refused: "refused",
-    /** A person at the terminal chose to go back from from_release to to_release. */
-    DecidedGoBack: "decided_go_back",
-    /** A person at the terminal chose to stay on the release that was not healthy. */
-    DecidedStay: "decided_stay",
-    /** A switch to from_release did not finish; recover put to_release back. */
-    Interrupted: "interrupted",
-  } as const,
-);
+export const UpdateEventKind = UPDATE_EVENT_KINDS;
 export type UpdateEventKind =
   (typeof UpdateEventKind)[keyof typeof UpdateEventKind];
 
-/** Events that move the installed version. */
-export const MOVE_KINDS: readonly UpdateEventKind[] = [
-  UpdateEventKind.Installed,
-  UpdateEventKind.Updated,
-  UpdateEventKind.RolledBack,
-];
+export const MOVE_KINDS: readonly UpdateEventKind[] = MOVE_EVENT_KINDS;
 
-/**
- * Events a person is told about until they dismiss it. Leaving an unhealthy
- * release running (decided_stay, by a person or because no one could be asked)
- * is one: the installation is not healthy and an administrator has to act.
- */
-export const FAILURE_KINDS: readonly UpdateEventKind[] = [
-  UpdateEventKind.WentBack,
-  UpdateEventKind.DecidedGoBack,
-  UpdateEventKind.DecidedStay,
-  UpdateEventKind.Interrupted,
-];
+export const FAILURE_KINDS: readonly UpdateEventKind[] = FAILURE_EVENT_KINDS;
 
 /** One event, as the launcher sends it. */
 export type UpdateEventInput = {
