@@ -398,6 +398,11 @@ for (
       await expect(steps.locator("[data-card=implement]")).toContainText(
         "Agent: Code writer, version 2",
       );
+      if (viewport.name === "phone") {
+        await expect(steps.locator("[data-card=implement]")).toContainText(
+          /repository\. Agent: Code writer/,
+        );
+      }
       await expect(steps.locator("[data-card=review]")).toContainText(
         "Review",
       );
@@ -609,6 +614,27 @@ for (
         body: { enabled: false },
       });
       await expect(page.getByText("Turned off").first()).toBeVisible();
+      await expect(versionRow(page, 3)).toHaveAttribute(
+        "data-version-state",
+        "paused",
+      );
+      await expect(versionRow(page, 3)).toContainText("Paused");
+      await expect(versionRow(page, 3)).not.toContainText("In use");
+      const pausedTip = versionRow(page, 3).getByRole("button", {
+        name: "Paused",
+      });
+      const pausedPanel = versionRow(page, 3).locator(
+        '[data-ui-component="helpTip"] .ui-help-tip__panel',
+      );
+      await expect(async () => {
+        await pausedTip.blur();
+        await pausedTip.focus();
+        await expect(pausedPanel).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      await expect(pausedPanel).toContainText(
+        "New tasks get this version again when the workflow is turned on. Tasks already running keep their version.",
+      );
+      await still(page, "workflow-version-paused");
       await more(page).click();
       await page.getByRole("button", { name: "Turn on", exact: true }).click();
       await expect.poll(() => seen.updates.length).toBe(2);
@@ -617,6 +643,11 @@ for (
         body: { enabled: true },
       });
       await expect(page.getByText("Turned off")).toHaveCount(0);
+      await expect(versionRow(page, 3)).toHaveAttribute(
+        "data-version-state",
+        "inUse",
+      );
+      await expect(versionRow(page, 3)).toContainText("In use");
     });
 
     test("Cancel on a menu's dialog returns focus to More", async ({ page }) => {

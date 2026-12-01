@@ -271,6 +271,10 @@ export async function processMergeEntry(
     }, {
       expectedHeadSha: entry.expectedHeadSha,
       expectedBaseSha: entry.expectedBaseSha,
+      runId: entry.runId,
+      policyDigest: entry.policyDigest,
+      reviewCycleId: entry.reviewCycleId,
+      checkRunIds,
       mergeMethod: PULL_REQUEST_MERGE_METHOD,
     });
     const outcome = entryOutcome(result);

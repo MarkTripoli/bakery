@@ -31,7 +31,10 @@ import {
   settleMergeAttempt,
   unknownMergeAttempts,
 } from "./merge-attempts.ts";
-import { settleEntriesOfPullRequest } from "./merge-entries.ts";
+import {
+  assertCandidateEvidence,
+  settleEntriesOfPullRequest,
+} from "./merge-entries.ts";
 
 /**
  * The live merge dispatch (#40, B10.04). The action re-reads the pull request
@@ -231,7 +234,7 @@ function attemptTarget(
     providerNumber: authority.pullRequest.providerNumber,
     baseBranch: authority.repository.defaultBranch,
     expectedHeadSha: input.expectedHeadSha,
-    expectedBaseSha: input.expectedBaseSha ?? null,
+    expectedBaseSha: input.expectedBaseSha,
     mergeMethod: input.mergeMethod as GitHubMergeMethod,
     requestedById: principalId,
     requestId,
@@ -283,6 +286,17 @@ export async function dispatchMerge(
     repositoryId: authority.pullRequest.repositoryId,
     baseBranch: authority.repository.defaultBranch,
   });
+  await assertCandidateEvidence(transaction, organizationId, {
+    pullRequestId: authority.pullRequest.id,
+    repositoryId: authority.pullRequest.repositoryId,
+    targetBranch: authority.repository.defaultBranch,
+    expectedHeadSha: input.expectedHeadSha,
+    expectedBaseSha: input.expectedBaseSha,
+    runId: input.runId,
+    policyDigest: input.policyDigest,
+    reviewCycleId: input.reviewCycleId,
+    checkRunIds: input.checkRunIds,
+  });
   const token = await mintMergeToken(
     dependencies.broker,
     authority,
@@ -324,7 +338,7 @@ export async function dispatchMerge(
   const decision = decideMerge(
     {
       expectedHeadSha: input.expectedHeadSha,
-      expectedBaseSha: input.expectedBaseSha ?? null,
+      expectedBaseSha: input.expectedBaseSha,
       mergeMethod: input.mergeMethod as GitHubMergeMethod,
     },
     observed,
