@@ -104,6 +104,17 @@ export type Options = {
   catalog?: unknown[] | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
+  /** The contents the draft has replaced, newest first; each undo drops the first. */
+  revisions?: DraftRevisionRow[];
+  /** An undo that answers 412 (the draft changed since the list loaded) or 500. */
+  undo?: "stale" | "fail";
+};
+
+export type DraftRevisionRow = {
+  id: string;
+  steps: { id: string; uses: string }[];
+  replacedAt: string;
+  replacedBy: string;
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -230,6 +241,8 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       sourceYaml?: string;
     }[],
     stepWrites: 0,
+    undos: [] as { versionId: string; ifMatch: string | null }[],
+    revisionReads: 0,
     validations: [] as { definition: unknown }[],
     /** The Idempotency-Key of each workflow write and each version write, in order. */
     workflowKeys: [] as (string | undefined)[],
@@ -425,6 +438,62 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         );
       }
       return route.fulfill(json(saved));
+    },
+  );
+  const revisions = (options.revisions ?? []).map((row) => ({ ...row }));
+  const revisionBody = (row: DraftRevisionRow, version: number) => ({
+    id: row.id,
+    workflowId: versions[0]?.workflowId ?? "",
+    draftId: versions[0]?.id ?? "",
+    draftVersion: version,
+    sourceYaml: "",
+    definition: { kind: "fixed", steps: row.steps },
+    digest: String(row.id).replace(/\D/g, "").padStart(64, "0").slice(-64),
+    starts: [],
+    writtenBy: row.replacedBy,
+    replacedBy: row.replacedBy,
+    replacedAt: row.replacedAt,
+  });
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/draft-revisions$/.test(url.pathname),
+    (route) => {
+      seen.revisionReads += 1;
+      const url = new URL(route.request().url());
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const page = revisions.slice(from, from + limit);
+      return route.fulfill(json({
+        items: page.map((row, index) =>
+          revisionBody(row, revisions.length - from - index)
+        ),
+        nextCursor: from + limit < revisions.length
+          ? String(from + limit)
+          : null,
+      }));
+    },
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/undo$/.test(url.pathname),
+    (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      seen.undos.push({
+        versionId: parts[5] ?? "",
+        ifMatch: route.request().headers()["if-match"] ?? null,
+      });
+      if (options.undo === "stale") {
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.undo === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      const back = revisions.shift();
+      const row = versions.find((one) => one.id === parts[5]);
+      if (back === undefined || row === undefined) {
+        return route.fulfill(problem(409, "STATE_CONFLICT"));
+      }
+      row.steps = back.steps;
+      return route.fulfill(json(versionBody(row)));
     },
   );
   await page.route(

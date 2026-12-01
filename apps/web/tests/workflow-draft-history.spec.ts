@@ -1,0 +1,166 @@
+import { expect, type Page, test } from "@playwright/test";
+import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
+import {
+  definition,
+  type DraftRevisionRow,
+  libraryFixture,
+  type Options,
+  uuid,
+} from "./helpers/library-fixture.ts";
+import { registerPageHealth } from "./helpers/page-health.ts";
+import { still } from "./helpers/stills.ts";
+
+registerPageHealth(test);
+
+const WORKFLOW = definition(10, "Release train", { activeVersionId: null });
+const EDIT = `/library/workflows/${WORKFLOW.id}/edit`;
+const DANA = uuid(2000);
+const RESEARCH = { id: "research", uses: "rpi.research" };
+const IMPLEMENT = { id: "implement", uses: "harness.implement" };
+const REVIEW = { id: "review", uses: "review.independent" };
+const STEPS = [RESEARCH, IMPLEMENT, REVIEW];
+const REVISIONS: DraftRevisionRow[] = [
+  {
+    id: uuid(3002),
+    steps: [RESEARCH, IMPLEMENT],
+    replacedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    replacedBy: DANA,
+  },
+  {
+    id: uuid(3001),
+    steps: [RESEARCH],
+    replacedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+    replacedBy: DANA,
+  },
+];
+
+async function open(
+  page: Page,
+  options: Pick<Options, "revisions" | "undo"> = { revisions: REVISIONS },
+) {
+  const seen = await libraryFixture(page, {
+    workflows: [{ ...WORKFLOW }],
+    versions: [{
+      id: uuid(1001),
+      workflowId: WORKFLOW.id,
+      revision: 1,
+      status: "draft",
+      steps: STEPS,
+    }],
+    ...options,
+  });
+  await page.route(
+    (url) => url.pathname.endsWith("/memberships"),
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [{
+            id: DANA.replace(/^./, "a"),
+            organizationId: MOCK_ORGANIZATION_ID,
+            principalId: DANA,
+            displayName: "Dana Okafor",
+            role: "developer",
+            status: "active",
+            joinedAt: "2026-01-01T00:00:00.000Z",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+            version: 1,
+          }],
+          nextCursor: null,
+        }),
+      }),
+  );
+  await page.goto(EDIT);
+  await expect(page.locator("[data-card='research']")).toBeVisible();
+  return seen;
+}
+
+const panel = (page: Page) =>
+  page.getByRole("complementary", { name: "Draft history" });
+const history = (page: Page) =>
+  page.getByRole("button", { name: "History", exact: true });
+
+test("History lists each change with when, who and what, and says what Undo takes back", async ({ page }) => {
+  await open(page);
+  await history(page).click();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByText("Last change: Added “Review”."))
+    .toBeVisible();
+  const rows = panel(page).getByRole("row");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText("Dana Okafor");
+  await expect(rows.nth(1)).toContainText("Added “Review”");
+  await expect(rows.nth(2)).toContainText("Added “Implement”");
+  await expect(rows.nth(1)).toContainText("minutes ago");
+  await still(page, "draft-history");
+});
+
+test("Undo this change sends the draft's version, then the draft and the list show the step gone", async ({ page }) => {
+  const seen = await open(page);
+  await history(page).click();
+  await panel(page).getByRole("button", { name: "Undo this change" }).click();
+  await expect.poll(() => seen.undos.length).toBe(1);
+  expect(seen.undos[0]).toEqual({ versionId: uuid(1001), ifMatch: '"v1"' });
+  await expect(page.locator("[data-card='review']")).toHaveCount(0);
+  await expect(page.locator("[data-card='implement']")).toBeVisible();
+  await expect(panel(page).getByRole("row")).toHaveCount(2);
+  await expect(panel(page).getByText("Last change: Added “Implement”."))
+    .toBeVisible();
+});
+
+test("a draft changed elsewhere refuses the undo and Reload reads the history again", async ({ page }) => {
+  const seen = await open(page, { revisions: REVISIONS, undo: "stale" });
+  await history(page).click();
+  await panel(page).getByRole("button", { name: "Undo this change" }).click();
+  await expect(
+    panel(page).getByText(
+      "The draft changed since this list loaded. Reload the history, then try again.",
+    ),
+  ).toBeVisible();
+  const reads = seen.revisionReads;
+  await panel(page).getByRole("button", { name: "Reload" }).click();
+  await expect.poll(() => seen.revisionReads).toBeGreaterThan(reads);
+  await expect(panel(page).getByText("The draft changed since")).toHaveCount(0);
+  await still(page, "draft-history-stale");
+});
+
+test("a draft with no changes says so and offers no Undo", async ({ page }) => {
+  await open(page, { revisions: [] });
+  await history(page).click();
+  await expect(panel(page).getByText("No changes yet. Each save shows here."))
+    .toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Undo this change" }))
+    .toHaveCount(0);
+});
+
+test("Show older loads the next page and goes when there is no more", async ({ page }) => {
+  const many: DraftRevisionRow[] = Array.from({ length: 12 }, (_, index) => ({
+    id: uuid(4000 + index),
+    steps: [RESEARCH],
+    replacedAt: new Date(Date.now() - (index + 1) * 3_600_000).toISOString(),
+    replacedBy: DANA,
+  }));
+  await open(page, { revisions: many });
+  await history(page).click();
+  await expect(panel(page).getByRole("row")).toHaveCount(11);
+  await panel(page).getByRole("button", { name: "Show older" }).click();
+  await expect(panel(page).getByRole("row")).toHaveCount(13);
+  await expect(panel(page).getByRole("button", { name: "Show older" }))
+    .toHaveCount(0);
+});
+
+test("selecting a step puts the step panel back and Escape closes History", async ({ page }) => {
+  await open(page);
+  await history(page).click();
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await history(page).click();
+  await page.locator("[data-card='implement']").getByRole("button").first()
+    .click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "The selected step" }))
+    .toBeVisible();
+});
