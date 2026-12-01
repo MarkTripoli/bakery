@@ -1,4 +1,8 @@
 import {
+  UPDATE_FLAGS,
+  UPDATE_REFUSAL_EXIT_CODES as CONTRACT_REFUSAL_EXIT_CODES,
+} from "../../../../scripts/deploy/release-contract.mjs";
+import {
   closePgDatabase,
   openPgDatabase,
   withPgTransaction,
@@ -38,13 +42,7 @@ import {
  */
 export const UPDATE_REFUSAL_EXIT_CODES: Readonly<
   Record<UpdatePauseRefusalCode, number>
-> = Object.freeze({
-  DRAIN_TIMEOUT: 74,
-  INSTALLATION_RESTORING: 75,
-  MAINTENANCE_HELD: 76,
-  UPDATE_STATE_MOVED: 77,
-  UPDATE_EFFECT_UNCERTAIN: 78,
-});
+> = CONTRACT_REFUSAL_EXIT_CODES;
 
 export type UpdateCommand =
   | {
@@ -67,8 +65,8 @@ const DETAIL = {
     }),
 };
 const NONE = "-";
-const ACCEPT_MOVED = "--accept-moved";
-const ROLLBACK = "--rollback";
+const ACCEPT_MOVED = UPDATE_FLAGS.AcceptMoved;
+const ROLLBACK = UPDATE_FLAGS.Rollback;
 const KINDS: ReadonlySet<string> = new Set(Object.values(UpdateEventKind));
 
 const optional = (
