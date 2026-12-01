@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e"
+    "c0894c7c9f10c7976b583ed268db8b084751b418"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d",
-  "reason": "Close originKind of each draft revision (#39) to person, definition_proposal or edit_proposal, onto main 9e9eb45b.",
+  "targetCompatibilityDigest": "sha256:afc45c2e6c069ccfe29d2c701bfdb0658541bb4709029ae9ca7b71d8dc598e26",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main c0894c7c. The earlier approval for 9e9eb45b is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d",
+      "reason": "Close originKind of each draft revision (#39) to person, definition_proposal or edit_proposal, onto main 9e9eb45b."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

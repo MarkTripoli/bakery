@@ -54,7 +54,9 @@ for (
         page.getByText("The quality gate is judged when the run ends.").first(),
       ).toBeVisible();
       // The set a run measured is named on its row, with when it started.
-      await expect(page.getByText(/Support questions · /).first())
+      await expect(
+        page.getByText(/Support questions · 5 test cases · /).first(),
+      )
         .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "library-evaluations-list");
@@ -173,7 +175,9 @@ for (
       await expect(used.getByText("Reviewed coding, version 4")).toBeVisible();
       await expect(used.getByText("Compared with")).toBeVisible();
       await expect(used.getByText("Reviewed coding, version 3")).toBeVisible();
-      await expect(used.getByText(/Support questions, as it stood on /))
+      await expect(
+        used.getByText(/Support questions, 5 test cases, as it stood on /),
+      )
         .toBeVisible();
       await expect(
         used.getByText(/exact-answer, revision 2; polite-tone, revision 1/),
@@ -551,7 +555,9 @@ for (
         ) listed.push(path);
       });
       await page.goto(LIST);
-      await expect(page.getByText(/Support questions · /).first())
+      await expect(
+        page.getByText(/Support questions · 5 test cases · /).first(),
+      )
         .toBeVisible();
       await page.goto(run(IDS.gaps));
       await expect(page.getByText("Measured on Support questions"))

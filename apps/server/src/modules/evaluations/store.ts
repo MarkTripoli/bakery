@@ -679,8 +679,8 @@ async function viewOf(
       order by ordinal, scorer_id, repetition limit 100`,
     [organizationId, row.id],
   );
-  const dataset = await tx.query<{ name: string }>(
-    "select name from bakery.evaluation_datasets where organization_id = $1 and id = $2",
+  const dataset = await tx.query<{ name: string; case_count: number }>(
+    "select name, jsonb_array_length(cases)::int as case_count from bakery.evaluation_datasets where organization_id = $1 and id = $2",
     [organizationId, row.dataset_id],
   );
   // The corpus report: each candidate result's history, grouped, so a batch of
@@ -783,6 +783,7 @@ async function viewOf(
     id: row.id,
     datasetId: row.dataset_id,
     datasetName: dataset.rows[0]?.name ?? "",
+    caseCount: dataset.rows[0]?.case_count ?? 0,
     datasetDigest: row.dataset_digest,
     candidate: row.candidate,
     candidateDefinition: await pinDefinition(tx, organizationId, row.candidate),

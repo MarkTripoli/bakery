@@ -29,6 +29,7 @@ const batch = {
   id: ID,
   datasetId: ID,
   datasetName: "smoke",
+  caseCount: 3,
   datasetDigest: "d".repeat(64),
   candidate: { kind: "agentVersion", id: ID, version: 2 },
   candidateDefinition: null,

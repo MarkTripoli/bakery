@@ -34,6 +34,7 @@ export function EvaluationsTab() {
   const line = (run: EvaluationBatch) =>
     translate("library.evaluations.rowLine", {
       set: run.datasetName,
+      cases: run.caseCount,
       started: when(run.createdAt),
     });
   const open = (run: EvaluationBatch) =>

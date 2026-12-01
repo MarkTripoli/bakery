@@ -5620,9 +5620,7 @@
   "library.evaluation.attempts.error": "⟪The attempts could not be loaded.⟫",
   "library.evaluation.attempts.line": "⟪Attempt {number} · {time} · {state}⟫",
   "library.evaluation.attempts.hide": "⟪{count, plural, one {Hide # attempt} other {Hide # attempts}}⟫",
-  "library.evaluations.rowLine": "⟪{set} · {started}⟫",
   "library.evaluation.results.summary": "⟪{measured} of {required} measured. The six counts always add up to {required}.⟫",
-  "library.evaluation.used.testCasesValue": "⟪{set}, as it stood on {date}⟫",
   "mentions.picker.label": "⟪People you can mention⟫",
   "mentions.empty": "⟪No one found in {organization}.⟫",
   "mentions.failed": "⟪People could not be loaded.⟫",
@@ -8508,5 +8506,7 @@
   "library.evaluations.result.notRunModel": "⟪Not run: Bakery cannot run scorers read by a model yet.⟫",
   "library.evaluation.again": "⟪Run again⟫",
   "tasks.run.revision.patch": "⟪Patch⟫",
-  "tasks.run.revision.range": "⟪From {from} to {to}⟫"
+  "tasks.run.revision.range": "⟪From {from} to {to}⟫",
+  "library.evaluations.rowLine": "⟪{set} · {cases, plural, one {# test case} other {# test cases}} · {started}⟫",
+  "library.evaluation.used.testCasesValue": "⟪{set}, {cases, plural, one {# test case} other {# test cases}}, as it stood on {date}⟫"
 }

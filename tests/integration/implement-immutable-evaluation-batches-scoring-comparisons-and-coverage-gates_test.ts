@@ -361,6 +361,7 @@ Deno.test("a batch and its results carry the names a list shows, and a cancel na
       201,
     );
     assertEquals(batch.datasetName, "smoke");
+    assertEquals(batch.caseCount, (w.dataset.cases as Json[]).length);
     assertEquals(batch.candidateDefinition, {
       definitionId: agentId,
       name: "Review agent",
@@ -398,6 +399,7 @@ Deno.test("a batch and its results carry the names a list shows, and a cancel na
     const page = await ok(await call(fixture, "GET", "/v1/evaluation-batches"));
     const listed = (page.items as Json[]).find((item) => item.id === batch.id)!;
     assertEquals(listed.datasetName, "smoke");
+    assertEquals(listed.caseCount, (w.dataset.cases as Json[]).length);
     assertEquals(
       (listed.candidateDefinition as Json).name,
       "Review agent",

@@ -161,6 +161,7 @@ const run = (
   id,
   datasetId: IDS.dataset,
   datasetName: "Support questions",
+  caseCount: 5,
   datasetDigest: "sha256:aaaa",
   candidate: { kind: "workflowVersion", id: IDS.workflow, version: 5 },
   candidateDefinition: {
