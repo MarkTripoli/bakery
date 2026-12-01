@@ -24,7 +24,38 @@ const proposal = {
   createdAt: "2026-11-21T09:00:00.000Z",
   updatedAt: "2026-11-21T10:00:00.000Z",
   version: 2,
+  messageId: "3e4f5a6b-7c8d-4e9f-8a1b-2c3d4e5f6a7b",
+  stepChanges: null,
+  targetManaged: false,
+  targetCopyWorkflowId: null,
 };
+
+Deno.test("a proposal read carries its step changes and its built-in target's copy", () => {
+  const schema = contractSchemas.WorkflowDefinitionProposal;
+  const change = {
+    ...proposal,
+    workflowId: "4f5a6b7c-8d9e-4f0a-9b1c-2d3e4f5a6b7c",
+    stepChanges: [
+      {
+        stepId: "flow.check",
+        change: "added",
+        before: null,
+        after: { id: "check", uses: "workflow.noop" },
+        previousStepId: "flow.implement",
+      },
+    ],
+    targetManaged: true,
+    targetCopyWorkflowId: "5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d",
+  };
+  assertEquals(schema.parse(change).stepChanges?.[0].change, "added");
+  assertThrows(() =>
+    schema.parse({
+      ...change,
+      stepChanges: [{ ...change.stepChanges[0], change: "moved" }],
+    })
+  );
+  assertThrows(() => schema.parse({ ...proposal, messageId: undefined }));
+});
 
 Deno.test("workflowDefinitionProposals.list reads a conversation's proposals as the conversation does", () => {
   const entry = catalog.actions.find((action) =>
