@@ -733,10 +733,11 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await expect(viewer).toContainText("+<script>unsafe()</script>");
   await expect(viewer).toHaveCSS("border-top-width", "0px");
   const range = page.getByRole("region", { name: "Changes" });
-  await expect(range.getByText("From", { exact: true })).toBeVisible();
-  await expect(range.getByText("c".repeat(7), { exact: true })).toBeVisible();
-  await expect(range.getByText("b".repeat(7), { exact: true })).toBeVisible();
-  await expect(range.getByText("c".repeat(8))).toHaveCount(0);
+  await expect(
+    range.getByText(`From ${"c".repeat(7)} to ${"b".repeat(7)}`, {
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     page.getByText(
       "Observed repository state. No review or merge decision recorded.",

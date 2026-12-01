@@ -295,17 +295,13 @@ function PatchContent(
             {t("tasks.run.revision.version", { revision: version.revision })}
           </UI.Text>
           <FingerprintRow fingerprint={version.sha256} />
-          <UI.Inline gap="compact">
-            <UI.Text>{t("tasks.run.revision.rangeFrom")}</UI.Text>
-            <UI.DataText variant="code">
-              {(version.subjectBaseSha ?? baseSha)?.slice(0, 7) ??
-                t("tasks.run.unknown")}
-            </UI.DataText>
-            <UI.Text>{t("tasks.run.revision.rangeTo")}</UI.Text>
-            <UI.DataText variant="code">
-              {version.subjectHeadSha?.slice(0, 7) ?? t("tasks.run.unknown")}
-            </UI.DataText>
-          </UI.Inline>
+          <UI.DataText variant="code">
+            {t("tasks.run.revision.range", {
+              from: (version.subjectBaseSha ?? baseSha)?.slice(0, 7) ??
+                t("tasks.run.unknown"),
+              to: version.subjectHeadSha?.slice(0, 7) ?? t("tasks.run.unknown"),
+            })}
+          </UI.DataText>
           {version.sizeBytes > 1024 * 1024
             ? <UI.Text>{t("tasks.run.revision.tooLarge")}</UI.Text>
             : content.isError
