@@ -25583,7 +25583,10 @@
         "createdAt",
         "updatedAt",
         "version",
-        "starts"
+        "starts",
+        "originKind",
+        "originProposalId",
+        "originConversationId"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25597,9 +25600,16 @@
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "starts": "json"
+        "starts": "json",
+        "originKind": "enum(person|definition_proposal|edit_proposal)",
+        "originProposalId": "uuid",
+        "originConversationId": "uuid"
       },
-      "nullableFields": [],
+      "nullableFields": [
+        "originKind",
+        "originProposalId",
+        "originConversationId"
+      ],
       "description": "A draft (mutable, with a compare-and-set version) or a published or retired revision (immutable content) of a workflow's executable definition: the author-submitted sourceYaml, its normalizedSpec and content digest, and a draft/published/retired lifecycle status. Publishing validates registered actions, step structure, and agent and skill bindings, and the content cannot change again once published.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the workflow version record.",
@@ -25613,7 +25623,10 @@
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Draft compare-and-set counter bumped on each save; 1 for published rows.",
-        "starts": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version."
+        "starts": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version.",
+        "originKind": "For a draft, how its current content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change); null for a published or retired version.",
+        "originProposalId": "For a draft, the accepted proposal that wrote its current content; null when a person saved it, the proposal was since deleted, or the version is not a draft.",
+        "originConversationId": "For a draft, the conversation that proposed its current content; null when a person saved it, no conversation is linked, or the version is not a draft."
       }
     },
     "AgentDefinition": {
