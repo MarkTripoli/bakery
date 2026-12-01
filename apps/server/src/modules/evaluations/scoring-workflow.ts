@@ -44,18 +44,26 @@ export function scoreEvaluationChunk(
   );
 }
 
-export async function scoreEvaluationBatch(
-  database: PgDatabase,
-  request: EvaluationScoringRequest,
-  blobStore?: OrganizationBlobStore,
+async function scoreInChunks(
+  scoreChunk: (chunk: number) => Promise<{ done: boolean; settled: number }>,
 ): Promise<{ chunks: number; settled: number }> {
   let settled = 0;
   for (let chunk = 1; chunk <= MAX_SCORING_CHUNKS; chunk++) {
-    const scored = await scoreEvaluationChunk(database, request, blobStore);
+    const scored = await scoreChunk(chunk);
     settled += scored.settled;
     if (scored.done) return { chunks: chunk, settled };
   }
   throw new Error("EVALUATION_SCORING_UNFINISHED");
+}
+
+export function scoreEvaluationBatch(
+  database: PgDatabase,
+  request: EvaluationScoringRequest,
+  blobStore?: OrganizationBlobStore,
+): Promise<{ chunks: number; settled: number }> {
+  return scoreInChunks(() =>
+    scoreEvaluationChunk(database, request, blobStore)
+  );
 }
 
 export function createEvaluationScoringWorkflow(
@@ -75,19 +83,14 @@ export function createEvaluationScoringWorkflow(
     async ({ event, step }) => {
       const request = scoringRequest(event.data);
       if (!request) return { kind: "ignored" as const };
-      let settled = 0;
-      for (let chunk = 1; chunk <= MAX_SCORING_CHUNKS; chunk++) {
-        const scored = await step.run(
+      const { settled } = await scoreInChunks((chunk) =>
+        step.run(
           `score-evaluation-batch-${request.batchId}-${chunk}`,
           () =>
             scoreEvaluationChunk(options.database, request, options.blobStore),
-        );
-        settled += scored.settled;
-        if (scored.done) {
-          return { kind: "scored" as const, batchId: request.batchId, settled };
-        }
-      }
-      throw new Error("EVALUATION_SCORING_UNFINISHED");
+        )
+      );
+      return { kind: "scored" as const, batchId: request.batchId, settled };
     },
   );
 }
