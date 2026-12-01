@@ -65,10 +65,9 @@ for (
     });
 
     test("the dialog says what it takes and that importing runs nothing, and imports nothing until the text is valid", async ({ page }) => {
-      await open(page);
+      const seen = await open(page);
       await importButton(page).click();
       const form = dialog(page);
-      // Disabled with its reason beside it, until something is given.
       await expect(form.getByTestId("import-reason")).toHaveText(
         "Choose a file or paste a definition first.",
       );
@@ -79,9 +78,12 @@ for (
         "Importing creates a draft. Nothing runs.",
       );
       await expect(form.getByRole("button", { name: "Import as draft" }))
-        .toBeDisabled();
+        .toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-dialog", [], { windowOnly: true });
+      await form.getByRole("button", { name: "Import as draft" }).click();
+      await expect(form.getByTestId("import-reason")).toBeFocused();
+      expect(seen.created).toHaveLength(0);
     });
 
     test("valid text is checked, says what it found, and imports as a draft that nothing runs", async ({ page }) => {
@@ -158,11 +160,13 @@ for (
       );
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
-      expect(seen.created).toHaveLength(0);
+      ).toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-invalid", [], { windowOnly: true });
+      await dialog(page).getByRole("button", { name: "Import as draft" })
+        .click();
+      await expect(state(page)).toBeFocused();
+      expect(seen.created).toHaveLength(0);
     });
 
     test("a missing field is named, in a step and at the top of the definition", async ({ page }) => {
@@ -195,8 +199,7 @@ for (
       await expect(state(page)).not.toContainText("invalid shape");
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-invalid-named", [], { windowOnly: true });
     });
@@ -207,8 +210,7 @@ for (
       await checked(state(page)).toContainText(/Line \d+, column \d+:/);
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       expect(seen.validations).toHaveLength(0);
       // Fixing the text checks it again.
       await dialog(page).getByLabel("Or paste the definition").fill(GOOD);
@@ -271,8 +273,7 @@ for (
       );
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       expect(seen.created).toHaveLength(0);
     });
 

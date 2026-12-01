@@ -65,6 +65,8 @@ export function ImportDialog(
   const [fileName, setFileName] = useState("");
   const turn = useRef(0);
   const editor = useRef<EditorView | null>(null);
+  const notice = useRef<HTMLDivElement | null>(null);
+  const reason = useRef<HTMLDivElement | null>(null);
 
   const validate = useMutation({
     mutationKey: ["workflows.validate"],
@@ -363,7 +365,11 @@ export function ImportDialog(
   const emptyName = name.trim() === "";
   const submit = async () => {
     setTried(true);
-    if (check.state !== "valid" || emptyName) return;
+    if (check.state !== "valid") {
+      (check.state === "empty" ? reason : notice).current?.focus();
+      return;
+    }
+    if (emptyName) return;
     const workflow = await draft.create({
       name: name.trim(),
       description: "",
@@ -427,7 +433,13 @@ export function ImportDialog(
               readOnly={draft.pending || made !== null}
             />
           </UI.Field>
-          <div role="status" aria-live="polite" data-import-state={check.state}>
+          <div
+            role="status"
+            aria-live="polite"
+            data-import-state={check.state}
+            ref={notice}
+            tabIndex={-1}
+          >
             {check.state === "checking"
               ? (
                 <UI.Text variant="muted">
@@ -547,7 +559,7 @@ export function ImportDialog(
             <UI.Button
               type="submit"
               variant="primary"
-              disabled={draft.pending || (!valid && made === null)}
+              disabled={draft.pending}
             >
               {translate(
                 (made !== null
@@ -558,9 +570,11 @@ export function ImportDialog(
           </UI.Inline>
           {check.state === "empty"
             ? (
-              <UI.Text variant="muted" data-testid="import-reason">
-                {translate("library.import.empty" as never)}
-              </UI.Text>
+              <div ref={reason} tabIndex={-1} data-testid="import-reason">
+                <UI.Text variant="muted">
+                  {translate("library.import.empty" as never)}
+                </UI.Text>
+              </div>
             )
             : null}
         </UI.Stack>
