@@ -705,6 +705,12 @@ Deno.test("checks passed first time and repair rounds read each merged pull requ
     await check(repaired.runId, "b".repeat(40), "failed", 2);
     await check(repaired.runId, "c".repeat(40), "passed", 3);
     await cycles(repaired, 3);
+    const rerun = await seedReviewRun(f.pgDatabase, scope);
+    await f.pgDatabase.query(
+      "update bakery.workflow_runs set task_id = $2 where id = $1",
+      [rerun.runId, repaired.taskId],
+    );
+    await cycles(rerun, 2);
     const unchecked = await seedReviewRun(f.pgDatabase, scope);
     const ids: string[] = [];
     for (
@@ -747,7 +753,7 @@ Deno.test("checks passed first time and repair rounds read each merged pull requ
       await get(f, "/v1/metrics?metric=prs.repairRounds&" + june),
     );
     assertEquals(rounds.unit, "rounds");
-    assertEquals(sum(rounds), 1.5);
+    assertEquals(sum(rounds), 2);
     assertEquals(rounds.sampleCount, 2);
     assertEquals(rounds.missingReasons, [
       { reason: "no_review_cycles", count: 1 },
@@ -765,7 +771,7 @@ Deno.test("checks passed first time and repair rounds read each merged pull requ
     );
     assertEquals(
       ids.map((id) => [byId.get(id)!.value, byId.get(id)!.missingReason]),
-      [[1, null], [2, null], [null, "no_review_cycles"]],
+      [[1, null], [3, null], [null, "no_review_cycles"]],
     );
   } finally {
     await f.finish();
