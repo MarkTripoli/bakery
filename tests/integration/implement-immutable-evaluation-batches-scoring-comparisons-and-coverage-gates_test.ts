@@ -940,3 +940,54 @@ Deno.test("running a batch admits one offline run, reuses it, and refuses an ext
     if (claim.outcome !== "blocked") return;
     assertEquals(claim.failureCode, "environment_offline");
   }));
+
+Deno.test("canceling a running batch ends its offline run canceled, and run reads refuse the evaluation run", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const batch = await admit(fixture, w, [w.schema]);
+    const ran = await ok(
+      await call(fixture, "POST", `/v1/evaluation-batches/${batch.id}/run`, {
+        body: {},
+      }),
+    );
+    for (
+      const path of [`/v1/runs/${ran.runId}`, `/v1/runs/${ran.runId}/steps`]
+    ) {
+      const refused = await call(fixture, "GET", path);
+      assertEquals(refused.status, 409, path);
+      assertEquals(
+        (await refused.json() as { reason?: string }).reason,
+        "run_kind_unsupported",
+      );
+    }
+    await fixture.pgDatabase.query(
+      `update bakery.evaluation_results set state = 'missing', reason = null
+        where batch_id = $1 and id = (
+          select id from bakery.evaluation_results where batch_id = $1
+           order by ordinal, id limit 1)`,
+      [batch.id],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.evaluation_batches set state = 'running', completed_at = null where id = $1",
+      [batch.id],
+    );
+    await fixture.pgDatabase.query(
+      "update bakery.workflow_runs set status = 'running', finished_at = null where id = $1",
+      [ran.runId],
+    );
+    const current = await ok(
+      await call(fixture, "GET", `/v1/evaluation-batches/${batch.id}`),
+    );
+    assertEquals(current.state, "running");
+    await ok(
+      await call(fixture, "POST", `/v1/evaluation-batches/${batch.id}/cancel`, {
+        body: {},
+        ifMatch: Number(current.version),
+      }),
+    );
+    const run = await fixture.pgDatabase.query<{ status: string }>(
+      "select status from bakery.workflow_runs where id = $1",
+      [ran.runId],
+    );
+    assertEquals(run.rows[0]?.status, "canceled");
+  }));
