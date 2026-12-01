@@ -1,4 +1,7 @@
-import { scoreInBackground } from "../helpers/evaluation-corpus.ts";
+import {
+  MODEL_SCORER_CONFIG,
+  scoreInBackground,
+} from "../helpers/evaluation-corpus.ts";
 /**
  * #44 slice 1 against Postgres and the real routes. Admission writes every
  * required result as missing; a duplicate delivery adds no attempt (AC1);
@@ -154,7 +157,14 @@ async function world(fixture: Fixture) {
   ) =>
     await ok(
       await call(fixture, "POST", "/v1/evaluation-definitions", {
-        body: { slug, revision, evaluatorType, config: { check: slug } },
+        body: {
+          slug,
+          revision,
+          evaluatorType,
+          config: evaluatorType === "model"
+            ? MODEL_SCORER_CONFIG
+            : { check: slug },
+        },
       }),
       201,
     );

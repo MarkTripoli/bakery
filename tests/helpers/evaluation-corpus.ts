@@ -109,7 +109,14 @@ export async function world(fixture: Fixture) {
   ) =>
     await ok(
       await call(fixture, "POST", "/v1/evaluation-definitions", {
-        body: { slug, revision, evaluatorType, config: { check: slug } },
+        body: {
+          slug,
+          revision,
+          evaluatorType,
+          config: evaluatorType === "model"
+            ? MODEL_SCORER_CONFIG
+            : { check: slug },
+        },
       }),
       201,
     );
@@ -123,6 +130,13 @@ export async function world(fixture: Fixture) {
   );
   return { cases, schema, rubric, dataset, scorer, versionId };
 }
+
+export const MODEL_SCORER_CONFIG = Object.freeze({
+  harness: "claude_code",
+  model: "claude-sonnet-5-5",
+  rubric: "Score 1 when the output answers the case input, else 0.",
+  passThreshold: 0.5,
+});
 
 export async function results(
   fixture: Fixture,
