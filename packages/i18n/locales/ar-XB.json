@@ -8206,6 +8206,13 @@
   "problems.UPDATE_EFFECT_UNCERTAIN.description": "⟪An outside action may or may not have happened while Bakery was paused for an update, so work stays held until an administrator checks it and resumes it.⟫",
   "integrations.slack.can.notGrantedReconnect": "⟪{count, plural, one {Slack didn't grant this. Reconnect to approve it.} other {Slack didn't grant these. Reconnect to approve them.}}⟫",
   "integrations.slack.can.notGrantedAdmin": "⟪{count, plural, one {Slack didn't grant this. An organization administrator can reconnect to approve it.} other {Slack didn't grant these. An organization administrator can reconnect to approve them.}}⟫",
+  "delivery.figures.loading": "⟪Loading the delivery figures…⟫",
+  "delivery.quality.loading": "⟪Loading size and quality…⟫",
+  "delivery.time.loading": "⟪Loading how long tasks took…⟫",
+  "settings.orgAccess.regionLoading": "⟪Loading this section…⟫",
+  "tasks.conversation.sections.loading": "⟪Loading the plan and questions…⟫",
+  "issues.card.loading": "⟪Checking whether this issue can start…⟫",
+  "projects.repository.status.loading": "⟪Loading⟫",
   "library.import.atLine": "⟪Line {line}:⟫",
   "library.import.atColumn": "⟪Line {line}, column {column}:⟫"
 }

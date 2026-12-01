@@ -160,10 +160,11 @@ export function failureLines(error, context = {}) {
     case "UPDATE_EFFECT_UNCERTAIN":
       return lines(
         "Blocked: an outside action may or may not have happened during the",
-        `update. ${running(context)} Work stays paused until a person`,
-        "checks it.",
+        `update. ${running(context)} It is held: Bakery will not send it`,
+        "again. Work stays paused until a person checks it.",
         `See it: ${COMMAND} status --unsure`,
-        `When it is fine, run: ${COMMAND} recover --accept-moved`,
+        `Once it is reconciled, run: ${COMMAND} recover`,
+        `To let work go while it stays held: ${COMMAND} recover --accept-moved`,
       );
     case "DRAIN_TIMEOUT":
       return lines(

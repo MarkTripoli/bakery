@@ -798,5 +798,36 @@ for (
       }).click();
       await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
     });
+
+    test("the issue shows at once while the card waits for the source", async ({ page }) => {
+      await issuesFixture(page, { open: SEEDS });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto(`/issues/${uuid(READY.number)}`);
+      await expect(
+        page.getByRole("heading", {
+          name: `#${READY.number} ${READY.title}`,
+          level: 1,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(BODY.split("\n\n")[0])).toBeVisible();
+      await expect(page.getByTestId("issue-card-loading")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toHaveCount(0);
+      await still(page, "issue-card-loading");
+      release();
+      await expect(page.getByTestId("issue-card-loading")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toBeVisible();
+    });
   });
 }
