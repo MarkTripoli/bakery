@@ -12415,7 +12415,7 @@ const transportSchemas = {
           "description": "How GitHub should combine the commits: a merge commit, a squashed commit, or a rebase; any other value is refused before the request is sent."
         }
       ],
-      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server re-reads the pull request live, refuses stale or failing Bakery review and check evidence before any provider call, then re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
+      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server refuses stale or failing Bakery review and check evidence before any provider call, then re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
     },
     "MergeAttemptReconcile": {
       "fields": [

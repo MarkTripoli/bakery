@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:1d8c3f46853eee0150a307da70ae69750ff4a54a4400219ec184422bd90e3b44",
+  "targetCompatibilityDigest": "sha256:6d24607363b14a320f408e5bc6c049b3487ca4d29de7bf48686da3fbbd01c289",
   "reason": "Rebound onto main 7045824c: #57 makes a direct merge carry the review evidence the merge queue checks, so PullRequestMerge now requires runId, policyDigest, reviewCycleId, checkRunIds and expectedBaseSha. The earlier approval for 580bbc5c is displaced.",
   "priorApprovals": [
     {
