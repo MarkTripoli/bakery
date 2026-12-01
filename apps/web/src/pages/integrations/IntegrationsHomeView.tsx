@@ -143,6 +143,11 @@ export function IntegrationsHomeView(props: IntegrationsHomeViewProps) {
                   {" "}
                   <RouterLink
                     hash={unregistered.hash}
+                    search={{
+                      tab: unregistered.hash === undefined
+                        ? undefined
+                        : "providers",
+                    }}
                     to="/settings/installation/integrations"
                   >
                     {translate(unregistered.link)}

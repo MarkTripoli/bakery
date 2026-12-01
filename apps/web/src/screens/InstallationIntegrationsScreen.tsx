@@ -111,7 +111,20 @@ export type InstallationIntegrationsScreenProps = {
   readonly providerCredentials?: ReactNode;
   /** The object storage section, rendered below the GitHub App area. */
   readonly storage?: ReactNode;
+  readonly tab: IntegrationsTab;
+  readonly onTab: (tab: IntegrationsTab) => void;
 };
+
+export type IntegrationsTab = "app" | "replace" | "providers" | "storage";
+
+export function parseIntegrationsTab(
+  value: unknown,
+): IntegrationsTab | undefined {
+  return value === "app" || value === "replace" || value === "providers" ||
+      value === "storage"
+    ? value
+    : undefined;
+}
 
 const OUTCOME_COPY: Readonly<
   Record<
@@ -163,12 +176,19 @@ export function InstallationIntegrationsScreen(
     existingApp,
     providerCredentials,
     storage,
+    tab,
+    onTab,
   }: InstallationIntegrationsScreenProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
   const appNameId = useId();
   const organizationId = useId();
   const [organizationTouched, setOrganizationTouched] = useState(false);
+  const tabbed = view === "registered" || view === "unregistered";
+  const active: IntegrationsTab = tab === "replace" && view !== "registered"
+    ? "app"
+    : tab;
+  const showGithub = active === "app" || active === "replace";
   const busy = createStatus === "starting" || createStatus === "handoff";
   const appNameValid = parseAppName(appName) !== null;
   const forOrganization = ownerChoice.owner === "organization";
@@ -436,12 +456,56 @@ export function InstallationIntegrationsScreen(
                 </UI.AlertBanner>
               )
               : null}
+            {existingApp.status === "saved"
+              ? (
+                <UI.AlertBanner tone="success">
+                  {translate("settings.integrations.existing.saved")}
+                </UI.AlertBanner>
+              )
+              : null}
           </>
         }
         state={view}
         title={translate("settings.integrations.title")}
       >
-        {view === "unregistered"
+        {tabbed
+          ? (
+            <UI.Tabs
+              aria-label={translate("settings.integrations.tabs.label")}
+              onSelect={(id) => {
+                const next = parseIntegrationsTab(id);
+                if (next) onTab(next);
+              }}
+              selectedId={active}
+              tabs={[
+                {
+                  id: "app",
+                  label: translate("settings.integrations.tabs.app"),
+                  content: null,
+                },
+                ...(view === "registered"
+                  ? [{
+                    id: "replace",
+                    label: translate("settings.integrations.tabs.replace"),
+                    content: null,
+                  }]
+                  : []),
+                {
+                  id: "providers",
+                  label: translate("settings.integrations.tabs.providers"),
+                  content: null,
+                },
+                {
+                  id: "storage",
+                  label: translate("settings.integrations.tabs.storage"),
+                  content: null,
+                },
+              ]}
+              variant="route"
+            />
+          )
+          : null}
+        {showGithub && view === "unregistered"
           ? (
             <>
               <UI.Heading level="section">
@@ -459,18 +523,23 @@ export function InstallationIntegrationsScreen(
                 title={translate("settings.integrations.unregistered.title")}
               />
               {createForm}
-              <ExistingGitHubAppForm
-                mode="register"
-                onChange={existingApp.onChange}
-                onSubmit={existingApp.onSubmit}
-                status={existingApp.status}
-                stored={null}
-                values={existingApp.values}
-              />
+              <UI.Disclosure
+                summary={translate("settings.integrations.existing.heading")}
+              >
+                <ExistingGitHubAppForm
+                  heading={false}
+                  mode="register"
+                  onChange={existingApp.onChange}
+                  onSubmit={existingApp.onSubmit}
+                  status={existingApp.status}
+                  stored={null}
+                  values={existingApp.values}
+                />
+              </UI.Disclosure>
             </>
           )
           : null}
-        {view === "registered" && app
+        {showGithub && view === "registered" && app
           ? (
             <>
               <UI.Heading level="section">
@@ -481,114 +550,133 @@ export function InstallationIntegrationsScreen(
                 />
                 {translate("settings.integrations.github.heading")}
               </UI.Heading>
-              <UI.DescriptionList>
-                <UI.DescriptionItem
-                  description={app.name}
-                  title={translate("settings.integrations.registered.name")}
-                />
-                <UI.DescriptionItem
-                  description={String(app.appId)}
-                  title={translate("settings.integrations.registered.id")}
-                />
-                <UI.DescriptionItem
-                  description={app.slug}
-                  title={translate("settings.integrations.registered.slug")}
-                />
-                <UI.DescriptionItem
-                  description={translate(
-                    "settings.integrations.registered.ownerType",
-                    {
-                      login: app.ownerLogin,
-                      type: ownerType(app.ownerType),
-                    },
-                  )}
-                  title={translate("settings.integrations.registered.owner")}
-                />
-                <UI.DescriptionItem
-                  description={
-                    <UI.Stack gap="tight">
-                      <UI.Text>
-                        {app.public === true
-                          ? translate("settings.integrations.whoCanInstall.any")
-                          : app.public === false
-                          ? translate(
-                            "settings.integrations.whoCanInstall.only",
-                            {
-                              owner: app.ownerType === "Organization"
-                                ? app.ownerLogin
-                                : translate(
-                                  "settings.integrations.install.yourAccount",
-                                ),
-                            },
-                          )
-                          : translate(
-                            "settings.integrations.whoCanInstall.unknown",
-                          )}
-                      </UI.Text>
-                      {app.public === true ? null : (
-                        <UI.Link
-                          href={appAdvancedSettingsUrl(app)}
-                          variant="external"
-                        >
-                          {translate(
-                            "settings.integrations.whoCanInstall.change",
-                          )}
-                        </UI.Link>
-                      )}
-                    </UI.Stack>
-                  }
-                  title={translate("settings.integrations.whoCanInstall")}
-                />
-                {app.registeredAt
-                  ? (
-                    <UI.DescriptionItem
-                      description={date(app.registeredAt)}
-                      title={translate(
-                        "settings.integrations.registered.registeredAt",
-                      )}
-                    />
-                  )
-                  : null}
-              </UI.DescriptionList>
-              <UI.Heading level="section">
-                {translate("settings.integrations.permissions.heading")}
-              </UI.Heading>
-              {app.permissions.length === 0
+              {active === "app"
                 ? (
-                  <UI.Text variant="muted">
-                    {translate("settings.integrations.permissions.empty")}
-                  </UI.Text>
+                  <UI.Stack gap="standard">
+                    <UI.DescriptionList>
+                      <UI.DescriptionItem
+                        description={app.name}
+                        title={translate(
+                          "settings.integrations.registered.name",
+                        )}
+                      />
+                      <UI.DescriptionItem
+                        description={String(app.appId)}
+                        title={translate("settings.integrations.registered.id")}
+                      />
+                      <UI.DescriptionItem
+                        description={app.slug}
+                        title={translate(
+                          "settings.integrations.registered.slug",
+                        )}
+                      />
+                      <UI.DescriptionItem
+                        description={translate(
+                          "settings.integrations.registered.ownerType",
+                          {
+                            login: app.ownerLogin,
+                            type: ownerType(app.ownerType),
+                          },
+                        )}
+                        title={translate(
+                          "settings.integrations.registered.owner",
+                        )}
+                      />
+                      <UI.DescriptionItem
+                        description={
+                          <UI.Stack gap="tight">
+                            <UI.Text>
+                              {app.public === true
+                                ? translate(
+                                  "settings.integrations.whoCanInstall.any",
+                                )
+                                : app.public === false
+                                ? translate(
+                                  "settings.integrations.whoCanInstall.only",
+                                  {
+                                    owner: app.ownerType === "Organization"
+                                      ? app.ownerLogin
+                                      : translate(
+                                        "settings.integrations.install.yourAccount",
+                                      ),
+                                  },
+                                )
+                                : translate(
+                                  "settings.integrations.whoCanInstall.unknown",
+                                )}
+                            </UI.Text>
+                            {app.public === true ? null : (
+                              <UI.Link
+                                href={appAdvancedSettingsUrl(app)}
+                                variant="external"
+                              >
+                                {translate(
+                                  "settings.integrations.whoCanInstall.change",
+                                )}
+                              </UI.Link>
+                            )}
+                          </UI.Stack>
+                        }
+                        title={translate("settings.integrations.whoCanInstall")}
+                      />
+                      {app.registeredAt
+                        ? (
+                          <UI.DescriptionItem
+                            description={date(app.registeredAt)}
+                            title={translate(
+                              "settings.integrations.registered.registeredAt",
+                            )}
+                          />
+                        )
+                        : null}
+                    </UI.DescriptionList>
+                    <UI.Heading level="section">
+                      {translate("settings.integrations.permissions.heading")}
+                    </UI.Heading>
+                    {app.permissions.length === 0
+                      ? (
+                        <UI.Text variant="muted">
+                          {translate("settings.integrations.permissions.empty")}
+                        </UI.Text>
+                      )
+                      : (
+                        <UI.CapabilityList
+                          aria-label={translate(
+                            "settings.integrations.permissions.label",
+                          )}
+                          items={app.permissions.map(([name, level]) => ({
+                            id: name,
+                            title: name,
+                            value: level === "read" || level === "write" ||
+                                level === "admin"
+                              ? translate(
+                                `settings.integrations.permission.${level}`,
+                              )
+                              : level,
+                          }))}
+                          variant="access"
+                        />
+                      )}
+                    <UI.Text variant="muted">
+                      {translate("settings.integrations.secrets.note")}
+                    </UI.Text>
+                  </UI.Stack>
                 )
                 : (
-                  <UI.CapabilityList
-                    aria-label={translate(
-                      "settings.integrations.permissions.label",
-                    )}
-                    items={app.permissions.map(([name, level]) => ({
-                      id: name,
-                      title: name,
-                      value: level === "read" || level === "write" ||
-                          level === "admin"
-                        ? translate(`settings.integrations.permission.${level}`)
-                        : level,
-                    }))}
-                    variant="access"
+                  <ExistingGitHubAppForm
+                    mode="replace"
+                    onChange={existingApp.onChange}
+                    onSubmit={existingApp.onSubmit}
+                    status={existingApp.status}
+                    stored={app.secrets}
+                    values={existingApp.values}
                   />
                 )}
-              <UI.Text variant="muted">
-                {translate("settings.integrations.secrets.note")}
-              </UI.Text>
-              <ExistingGitHubAppForm
-                mode="replace"
-                onChange={existingApp.onChange}
-                onSubmit={existingApp.onSubmit}
-                status={existingApp.status}
-                stored={app.secrets}
-                values={existingApp.values}
-              />
             </>
           )
           : null}
+        {tabbed && active === "providers" ? providerCredentials : null}
+        {tabbed && active === "storage" ? storage : null}
         {handoff
           ? (
             <UI.HandoffForm
@@ -600,8 +688,12 @@ export function InstallationIntegrationsScreen(
           )
           : null}
       </UI.IntegrationAppRegistration>
-      {providerCredentials}
-      {storage}
+      {tabbed ? null : (
+        <>
+          {providerCredentials}
+          {storage}
+        </>
+      )}
     </UI.SettingsContent>
   );
 }
