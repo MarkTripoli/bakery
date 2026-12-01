@@ -136,6 +136,11 @@ import {
   type TaskProblem,
   taskProblems,
 } from "./task-step.ts";
+import {
+  SuggestedEditNotice,
+  SuggestedEditPanel,
+  useSuggestedEdits,
+} from "./SuggestedEdits.tsx";
 import { ACTION_TITLES, stepName } from "./workflow-state.ts";
 import {
   type GroupLabel,
@@ -971,6 +976,43 @@ export function WorkflowEditorPage(
 
   const shownSave: SaveState = forcedSaveState() ?? saveState;
   const unsent = waits(shownSave.kind) || away && changed;
+  const saveEdits = async () => {
+    if (!changed && saveState.kind === "saved" && !save.isPending) return true;
+    try {
+      await save.mutateAsync(steps);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const suggested = useSuggestedEdits({
+    workflowId,
+    draft: draft === null ? null : {
+      id: draft.id,
+      version: draft.version,
+      status: draft.status,
+      normalizedSpec: draft.normalizedSpec,
+    },
+    away,
+    saveEdits,
+    reloadDraft,
+  });
+  const reading = suggested.open;
+  useEscapeClosesPanel(reading, suggested.close);
+  useEffect(() => {
+    if (reading) setSelectedId(null);
+  }, [reading]);
+  const previewTree = useMemo(
+    () =>
+      suggested.preview === null ? null : treeOf(suggested.preview.definition),
+    [suggested.preview],
+  );
+  const showsSuggestion = reading && suggested.view === "suggested" &&
+    previewTree !== null;
+  const suggestedName = (id: string): string => {
+    const found = stepsOfTree(previewTree ?? tree).find((one) => one.id === id);
+    return found === undefined ? id : stepName(found, translate);
+  };
   const stateWord = shownSave.kind === "saving"
     ? translate("library.editor.save.saving" as never)
     : unsent
@@ -1926,18 +1968,21 @@ export function WorkflowEditorPage(
       <UI.Inline gap="standard" data-ui-region="editor-work-surface">
         <UI.Stack gap="standard">
           <WorkflowDiagram
-            tree={tree}
-            selectedId={selectedId}
+            tree={showsSuggestion ? previewTree : tree}
+            selectedId={reading ? null : selectedId}
+            {...(showsSuggestion && suggested.preview !== null
+              ? { marks: suggested.preview.marks }
+              : {})}
             problems={problemsByStep}
             lines={cardLines}
             {...(startCard === undefined ? {} : { start: startCard })}
             canManage={canManage}
-            editable={editable}
-            {...(addAfter === undefined
+            editable={editable && !reading}
+            {...(addAfter === undefined || reading
               ? {}
               : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
             onAdd={(afterId) => setPickerAfter(afterId)}
-            onSelect={setSelectedId}
+            onSelect={reading ? () => undefined : setSelectedId}
             onViewAsCode={() => setCodeOpen(true)}
             pickerAt={pickerAfter}
             onPick={(uses) => {
@@ -1973,12 +2018,23 @@ export function WorkflowEditorPage(
             view={diagramView}
           />
         </UI.Stack>
-        {panelTarget === null ? null : (
-          <StepPanel
-            target={panelTarget}
-            onViewAsCode={phone ? null : () => setCodeOpen(true)}
-          />
-        )}
+        {reading
+          ? (
+            <SuggestedEditPanel
+              canManage={canManage}
+              edits={suggested}
+              nameOf={suggestedName}
+              onClose={suggested.close}
+            />
+          )
+          : panelTarget === null
+          ? null
+          : (
+            <StepPanel
+              target={panelTarget}
+              onViewAsCode={phone ? null : () => setCodeOpen(true)}
+            />
+          )}
       </UI.Inline>
     );
 
@@ -2058,7 +2114,7 @@ export function WorkflowEditorPage(
               </UI.Text>
               {problems}
               {panelTarget === null ? viewAsCodeButton : null}
-              {publishButton}
+              {reading ? null : publishButton}
             </UI.Inline>
           </ShellSlot>
         )
@@ -2117,6 +2173,7 @@ export function WorkflowEditorPage(
                 version={draftKept.used.revision}
               />
             )}
+            {showsSteps ? <SuggestedEditNotice edits={suggested} /> : null}
             {access.data === undefined || canManage
               ? null
               : (
@@ -2141,7 +2198,7 @@ export function WorkflowEditorPage(
           ? (
             <>
               {viewAsCodeButton}
-              {publishButton}
+              {reading ? null : publishButton}
             </>
           )
           : null}
