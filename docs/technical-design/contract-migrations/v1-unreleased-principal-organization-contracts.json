@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "580bbc5c90cbd4d6cb78f926e66516dcd6d9bb71"
+    "7045824ccfbfce30e8bb7d37ff9b144e837ac445"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:ba1ed0309df8874d5616d274669ace9d6b601473266f5091f1c1c1c004b2a74b",
-  "reason": "Rebound onto main 580bbc5c: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced.",
+  "targetCompatibilityDigest": "sha256:6d24607363b14a320f408e5bc6c049b3487ca4d29de7bf48686da3fbbd01c289",
+  "reason": "Rebound onto main 7045824c: #57 makes a direct merge carry the review evidence the merge queue checks, so PullRequestMerge now requires runId, policyDigest, reviewCycleId, checkRunIds and expectedBaseSha. The earlier approval for 580bbc5c is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "580bbc5c90cbd4d6cb78f926e66516dcd6d9bb71"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:ba1ed0309df8874d5616d274669ace9d6b601473266f5091f1c1c1c004b2a74b",
+      "reason": "Rebound onto main 580bbc5c: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
