@@ -3392,6 +3392,7 @@ export function createMachineReadinessWorkflows(
           `update bakery.worker_provider_bindings
          set model_provider_account_id = $3, auth_generation = auth_generation + 1,
              last_checked_at = clock_timestamp(), safe_problem = null,
+             signed_out_by_principal_id = null, signed_out_at = null,
              updated_at = current_timestamp,
              version = version + 1
          where organization_id = $1 and id = $2

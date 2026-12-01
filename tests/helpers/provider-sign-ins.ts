@@ -92,6 +92,17 @@ export async function signIn(
   );
   assertEquals(created.status, 201, await created.clone().text());
   const binding = await created.json() as { id: string };
+  return await completeSignIn(fixture, machine, binding.id, identity, scope);
+}
+
+export async function completeSignIn(
+  fixture: SignInFixture,
+  machine: Awaited<ReturnType<typeof linkedMachine>>,
+  bindingId: string,
+  identity: string,
+  scope?: WorkerScope,
+) {
+  const binding = { id: bindingId };
   const attempt = await adminRequest(
     fixture,
     `/v1/workers/${machine.hostId}/provider-bindings/${binding.id}/auth-attempts`,

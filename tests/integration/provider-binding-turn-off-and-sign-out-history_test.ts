@@ -2,6 +2,7 @@ import { assert, assertEquals } from "@std/assert";
 import { permittedAccountPlacement } from "../../packages/persistence/src/model-key-coverage.ts";
 import {
   bindingAction,
+  completeSignIn,
   displayName,
   linkedMachine,
   readPage,
@@ -175,3 +176,42 @@ Deno.test("a sign-out records who signed it out and when, for an Admin and for t
       assertEquals(ownRow?.changedByName, "Eve Signout");
     })
   ));
+
+Deno.test("an old sign-out is not shown once the sign-in is back and a later check fails", () =>
+  withWorkerFixture(async (fixture) => {
+    const machine = await linkedMachine(fixture, "resign box");
+    const placement = await signIn(fixture, machine, "resign@example.test");
+
+    const out = await bindingAction(fixture, placement, "sign-outs");
+    assertEquals(out.status, 200, await out.clone().text());
+    await out.body?.cancel();
+    const signedOut = await rowOf(fixture, machine.hostId, placement.bindingId);
+    assertEquals(signedOut?.changeKind, "signed_out");
+
+    await completeSignIn(
+      fixture,
+      machine,
+      placement.bindingId,
+      "resign@example.test",
+    );
+    const back = await rowOf(fixture, machine.hostId, placement.bindingId);
+    assertEquals(back?.status, "signed_in");
+    assertEquals(back?.changeKind, null);
+    const cleared = await history(fixture, placement.bindingId);
+    assertEquals(cleared?.signedOutBy, null);
+    assertEquals(cleared?.signedOutAt, null);
+
+    const again = await bindingAction(fixture, placement, "sign-outs");
+    assertEquals(again.status, 200, await again.clone().text());
+    await again.body?.cancel();
+    await fixture.pgDatabase.query(
+      `update bakery.worker_provider_bindings
+          set safe_problem = 'PROVIDER_CHECK_FAILED'
+        where id = $1`,
+      [placement.bindingId],
+    );
+    const failed = await rowOf(fixture, machine.hostId, placement.bindingId);
+    assertEquals(failed?.status, "signed_out");
+    assertEquals(failed?.changeKind, null);
+    assertEquals(failed?.changedById, null);
+  }));

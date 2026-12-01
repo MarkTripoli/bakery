@@ -47,6 +47,7 @@ type SignInRow = {
   disabledById: string | null;
   disabledByName: string | null;
   signedOutAt: Date | null;
+  signedOutOnRequest: boolean;
   signedOutById: string | null;
   signedOutByName: string | null;
 };
@@ -79,6 +80,8 @@ const SIGN_INS_SQL = `with sign_ins as (
          disabler.id as "disabledById",
          disabler.display_name as "disabledByName",
          binding.signed_out_at as "signedOutAt",
+         binding.safe_problem = 'signed_out_on_request'
+           as "signedOutOnRequest",
          signer.id as "signedOutById",
          signer.display_name as "signedOutByName"
     from bakery.worker_provider_bindings binding
@@ -141,7 +144,8 @@ async function readSignIns(
 function signInProjection(row: SignInRow, callerId: string) {
   const mine = row.personId === callerId;
   const turnedOff = row.status === "off" && row.disabledAt !== null;
-  const signedOut = row.status === "signed_out" && row.signedOutAt !== null;
+  const signedOut = row.status === "signed_out" && row.signedOutOnRequest &&
+    row.signedOutAt !== null;
   const change = turnedOff
     ? {
       changeKind: "turned_off" as const,
