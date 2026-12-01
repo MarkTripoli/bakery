@@ -490,7 +490,7 @@ function UsedByCard(
           )
           : label}
         description={
-          <UI.Stack aria-label={label} gap="none" role="list">
+          <UI.Stack aria-label={label} gap="compact" role="list">
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
                 <UI.Inline variant="trailing">

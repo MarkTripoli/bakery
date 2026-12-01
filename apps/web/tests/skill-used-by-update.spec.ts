@@ -240,7 +240,7 @@ for (
       const stub = await stubAgents(page, options.failures);
       await page.goto(PAGE);
       const used = page.getByTestId("skill-used-by");
-      await expect(used.getByText("Reviewer, version 4 · uses version 1"))
+      await expect(used.getByText("Reviewer, version 4, uses version 1"))
         .toBeVisible();
       return { stub, used };
     };
@@ -283,6 +283,31 @@ for (
         expect(action.x).toBeGreaterThan(name.x + name.width);
         expect(card.x + card.width - (action.x + action.width))
           .toBeLessThan(48);
+      });
+
+      test("no row leaves a version number alone on its own line", async ({ page }) => {
+        const { used } = await open(page);
+        const lines = await used.getByRole("listitem").evaluateAll((rows) =>
+          rows.map((row) => {
+            const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+            const byTop = new Map<number, string>();
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const text = node.textContent ?? "";
+              for (let at = 0; at < text.length; at += 1) {
+                const range = document.createRange();
+                range.setStart(node, at);
+                range.setEnd(node, at + 1);
+                const box = range.getClientRects()[0];
+                if (box === undefined || box.width === 0) continue;
+                const top = Math.round(box.top);
+                byTop.set(top, (byTop.get(top) ?? "") + text[at]);
+              }
+            }
+            return [...byTop.values()].map((line) => line.trim());
+          }).flat()
+        );
+        expect(lines.length).toBeGreaterThan(0);
+        expect(lines.filter((line) => /^\d+$/.test(line))).toEqual([]);
       });
     }
 

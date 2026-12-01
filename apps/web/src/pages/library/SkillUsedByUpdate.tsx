@@ -252,6 +252,7 @@ export function UsedByName({ row }: { readonly row: SkillUsage }) {
     : `/library/workflows/${row.definitionId}`;
   return (
     <UI.Link
+      variant="sentence"
       href={href}
       onClick={(event) => {
         event.preventDefault();
@@ -293,6 +294,7 @@ export function UpdateOutcomeNotice(
   }).formatToParts(changed.map((row) => row.definitionId)).map((part, index) =>
     part.type === "literal" ? <span key={index}>{part.value}</span> : (
       <UI.Link
+        variant="sentence"
         key={part.value}
         href={`/library/agents/${part.value}`}
         onClick={(event) => {
