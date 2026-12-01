@@ -2660,7 +2660,6 @@ export type BakeryApiClient = {
     readonly id: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<AgentDefinitionResponse>>;
-  /** Saves a new version of one agent: its next revision, its whole configuration and that configuration's digest. */
   readonly createAgentVersion: (options: {
     readonly organizationId: string;
     readonly agentId: string;
@@ -2668,7 +2667,6 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<AgentVersionResponse>>;
-  /** One skill version the caller may read. */
   readonly getSkillVersion: (options: {
     readonly organizationId: string;
     readonly id: string;

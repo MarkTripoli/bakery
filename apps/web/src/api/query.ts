@@ -3676,7 +3676,6 @@ export function skillQueryOptions(
   });
 }
 
-/** One skill version by its id, for the row of an agent that pins it. */
 export function skillVersionQueryOptions(
   client: Pick<BakeryApiClient, "getSkillVersion">,
   scope: ApiScope,
