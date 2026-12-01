@@ -446,7 +446,18 @@ export function ReadinessStep(
         </UI.Text>
       )
       : null;
-    const parts = [notInUse, note, list].filter((part) =>
+    const lastPassed = !outcome.ready && repository.lastPassedAt != null &&
+        repository.lastPassedProfileRevision != null
+      ? (
+        <UI.Text variant="muted" data-testid="check-last-passed">
+          {translate("projects.repository.check.lastPassed" as never, {
+            when: when(repository.lastPassedAt),
+            version: repository.lastPassedProfileRevision,
+          })}
+        </UI.Text>
+      )
+      : null;
+    const parts = [notInUse, lastPassed, note, list].filter((part) =>
       part !== undefined && part !== null
     );
     detail = parts.length === 0

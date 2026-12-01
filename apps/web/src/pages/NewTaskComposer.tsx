@@ -28,6 +28,7 @@ import {
   type ComposerSubmission,
   type IntentRecord,
   loadIntent,
+  messageIdempotencyKey,
   runIdempotencyKey,
   saveIntent,
   startRunIntentKey,
@@ -56,6 +57,11 @@ const EMPTY: Values = {
   description: "",
   budget: "",
 };
+
+function briefOf(task: TaskCreate): string {
+  const description = task.description?.trim() ?? "";
+  return description === "" ? task.title : `${task.title}\n\n${description}`;
+}
 
 /** The form as it was when the frozen submission was sent. */
 function valuesFrom(submission: ComposerSubmission): Values {
@@ -266,15 +272,25 @@ export function NewTaskComposer(
       );
     }
     const taskId = created.data.id;
-    // "Plan first" stops here: the plan is approved in the conversation and
-    // the run starts from the task afterwards.
-    const started = current.submission.run === null
-      ? null
-      : await api.createRun({
+    const { brief } = current.submission;
+    const started = current.submission.run !== null
+      ? await api.createRun({
         organizationId,
         taskId,
         idempotencyKey: runIdempotencyKey(current.intent),
         input: current.submission.run,
+      })
+      : brief === undefined
+      ? null
+      : await api.createMessage({
+        organizationId,
+        conversationId: created.data.conversationId,
+        idempotencyKey: messageIdempotencyKey(current.intent),
+        input: {
+          body: brief,
+          clientMessageId: current.intent,
+          intent: "agent_request",
+        },
       });
     if (!alive.current) return;
     if (
@@ -346,7 +362,11 @@ export function NewTaskComposer(
     const fresh = loadIntent<ComposerSubmission>(store, intentKey);
     const next = {
       intent: fresh.intent,
-      submission: { task, run } satisfies ComposerSubmission,
+      submission: {
+        task,
+        run,
+        ...(planFirst ? { brief: briefOf(task) } : {}),
+      } satisfies ComposerSubmission,
     };
     record.current = next;
     saveIntent(store, intentKey, next);

@@ -168,6 +168,7 @@ const REASON_COPY: Record<string, string> = {
 type Seen = {
   tasks: { key: string | undefined; body: unknown }[];
   runs: { key: string | undefined; body: unknown; taskId: string }[];
+  messages: { key: string | undefined; body: unknown }[];
 };
 
 /**
@@ -180,11 +181,12 @@ async function mockComposer(
     availability?: ComposerAvailability;
     taskReply?: (route: Route, attempt: number) => Promise<void> | void;
     runReply?: (route: Route, attempt: number) => Promise<void> | void;
+    messageReply?: (route: Route, attempt: number) => Promise<void> | void;
     taskAfterRun?: () => unknown;
     presets?: unknown[];
   } = {},
 ): Promise<Seen> {
-  const seen: Seen = { tasks: [], runs: [] };
+  const seen: Seen = { tasks: [], runs: [], messages: [] };
   let created = false;
   await page.route(
     "**/v1/repositories?*",
@@ -219,6 +221,43 @@ async function mockComposer(
     created = true;
     return route.fulfill({ status: 201, json: task });
   });
+  await page.route(
+    `**/v1/conversations/${task.conversationId}/messages`,
+    (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      seen.messages.push({
+        key: route.request().headers()["idempotency-key"],
+        body: route.request().postDataJSON(),
+      });
+      if (options.messageReply) {
+        return options.messageReply(route, seen.messages.length);
+      }
+      const sent = route.request().postDataJSON() as {
+        body: string;
+        clientMessageId: string;
+        intent: string;
+      };
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: "00000000-0000-4000-8000-0000000001c1",
+          conversationId: task.conversationId,
+          authorId: principalId,
+          agentSessionId: null,
+          messageType: "user",
+          body: sent.body,
+          clientMessageId: sent.clientMessageId,
+          replyToId: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          sequence: "1",
+          intent: sent.intent,
+          commentContext: null,
+        },
+      });
+    },
+  );
   await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const headers = route.request().headers();
@@ -1325,6 +1364,60 @@ test("Plan first and no workflow send no run, so no approval choice", async ({ p
     .click();
   await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
   expect(seen.runs).toHaveLength(0);
+});
+
+test("Plan first asks the agent for a plan with the brief as the first message", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await field.title(page).fill("Add onboarding");
+  await field.description(page).fill(
+    "Walk a new person through the first run.",
+  );
+  await form(page).getByRole("button", { name: "Create task and plan" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    approvalPolicy: { plan: "human_approval" },
+  });
+  expect(seen.runs).toHaveLength(0);
+  expect(seen.messages).toHaveLength(1);
+  const intent = seen.tasks[0].key!.replace(/:task$/, "");
+  expect(seen.messages[0].key).toBe(`${intent}:message`);
+  expect(seen.messages[0].body).toMatchObject({
+    body: "Add onboarding\n\nWalk a new person through the first run.",
+    intent: "agent_request",
+  });
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), intentKey))
+    .toBeNull();
+});
+
+test("Plan first whose message could not be sent opens the task with the run-start error", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: WITH_DELIVER,
+    messageReply: (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(409, "STATE_CONFLICT"),
+          title: "The agent is not available.",
+        },
+      }),
+    taskAfterRun: () => task,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await field.title(page).fill(task.title);
+  await form(page).getByRole("button", { name: "Create task and plan" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.messages).toHaveLength(1);
+  await expect(
+    page.locator('[data-ui-region="start-run"]').getByRole("status"),
+  ).toContainText("The agent is not available.");
 });
 
 test("an unknown outcome locks the approval box showing what was sent; a reload restores it", async ({ page }) => {

@@ -40961,6 +40961,98 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "latestCheckResult": {
+                "description": "Repository.latestCheckResult may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "passed",
+                      "failed"
+                    ],
+                    "description": "Result of the newest finished readiness check of this repository (#1170), whatever version it checked: passed when its required checks passed, failed when they did not, or null when no check has finished. A check still running does not change it. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "latestCheckFinishedAt": {
+                "description": "Repository.latestCheckFinishedAt may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC timestamp when the newest finished readiness check finished (#1170), or null when no check has finished. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "latestCheckProfileRevision": {
+                "description": "Repository.latestCheckProfileRevision may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Revision of the working-settings version the newest finished readiness check made (#1170), or null when no check has finished. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "latestCheckId": {
+                "description": "Repository.latestCheckId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Stable UUID of the newest finished readiness check of this repository (#1170), or null when no check has finished; reading that check gives the result and rows the page shows on a fresh load. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "lastPassedAt": {
+                "description": "Repository.lastPassedAt may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC timestamp when a readiness check of this repository last passed (#1170), or null when no check has ever passed. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "lastPassedProfileRevision": {
+                "description": "Repository.lastPassedProfileRevision may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Revision of the working-settings version the last passing readiness check made (#1170), or null when no check has ever passed. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "standing": {
                 "description": "What the repository is ready for (#65), computed by the server with the same rule the repository page shows so the Projects list and the page cannot disagree: archived when the repository is retired, not_set_up when no version of the working settings is in use, check_needed when the version in use was saved by a person (so no check has run for it), check_failed when the check of the version in use did not pass, and ready when a check passed for the version in use. Served by repositories.list; other repository responses omit it, and a row the server cannot classify carries no value rather than a guessed word.",
                 "type": "string",
@@ -64753,6 +64845,98 @@ export const clientManifest = {
           "type": "integer",
           "minimum": -9007199254740991,
           "maximum": 9007199254740991
+        },
+        "latestCheckResult": {
+          "description": "Repository.latestCheckResult may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "passed",
+                "failed"
+              ],
+              "description": "Result of the newest finished readiness check of this repository (#1170), whatever version it checked: passed when its required checks passed, failed when they did not, or null when no check has finished. A check still running does not change it. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "latestCheckFinishedAt": {
+          "description": "Repository.latestCheckFinishedAt may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC timestamp when the newest finished readiness check finished (#1170), or null when no check has finished. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "latestCheckProfileRevision": {
+          "description": "Repository.latestCheckProfileRevision may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision of the working-settings version the newest finished readiness check made (#1170), or null when no check has finished. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "latestCheckId": {
+          "description": "Repository.latestCheckId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the newest finished readiness check of this repository (#1170), or null when no check has finished; reading that check gives the result and rows the page shows on a fresh load. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "lastPassedAt": {
+          "description": "Repository.lastPassedAt may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC timestamp when a readiness check of this repository last passed (#1170), or null when no check has ever passed. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "lastPassedProfileRevision": {
+          "description": "Repository.lastPassedProfileRevision may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Revision of the working-settings version the last passing readiness check made (#1170), or null when no check has ever passed. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         },
         "standing": {
           "description": "What the repository is ready for (#65), computed by the server with the same rule the repository page shows so the Projects list and the page cannot disagree: archived when the repository is retired, not_set_up when no version of the working settings is in use, check_needed when the version in use was saved by a person (so no check has run for it), check_failed when the check of the version in use did not pass, and ready when a check passed for the version in use. Served by repositories.list; other repository responses omit it, and a row the server cannot classify carries no value rather than a guessed word.",

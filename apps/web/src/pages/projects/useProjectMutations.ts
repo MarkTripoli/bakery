@@ -7,12 +7,17 @@ import {
   versionEtag,
 } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
-import { asyncKindForError, failureStatus } from "../../app/async-state.ts";
+import {
+  asyncKindForError,
+  failureStatus,
+  problemReason,
+} from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 
 /** What went wrong with a change, in the words the page has for it. */
 export type ProjectFailure =
   | "conflict"
+  | "slugTaken"
   | "forbidden"
   | "invalid"
   | "offline"
@@ -21,6 +26,7 @@ export type ProjectFailure =
 /** Maps a failed call to one of the page's few failure words. */
 export function projectFailure(error: unknown): ProjectFailure {
   if (asyncKindForError(error) === "offline") return "offline";
+  if (problemReason(error) === "application_slug_taken") return "slugTaken";
   const status = failureStatus(error);
   if (status === 409 || status === 412) return "conflict";
   if (status === 403) return "forbidden";

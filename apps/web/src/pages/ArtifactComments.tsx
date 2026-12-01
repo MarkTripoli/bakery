@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { landOn } from "../notifications/landed.ts";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import {
@@ -12,7 +12,6 @@ import {
 import { useBakeryApi } from "../api/context.tsx";
 import {
   artifactAccessQueryOptions,
-  artifactCommentsAcrossVersionsQueryOptions,
   effectiveAccessQueryOptions,
   taskQueryOptions,
 } from "../api/query.ts";
@@ -28,6 +27,7 @@ import {
   type ArtifactCommentComposerModel,
   ArtifactCommentComposerView,
 } from "./ArtifactDiscussionView.tsx";
+import { useArtifactRootComments } from "./artifact-root-comments.ts";
 import { ArtifactCommentThread } from "./ArtifactCommentThread.tsx";
 import { ArtifactAgentRequest } from "./ArtifactAgentRequest.tsx";
 import {
@@ -36,12 +36,21 @@ import {
 } from "./ArtifactCommentAnchor.tsx";
 
 export function ArtifactComments(
-  { artifact, version, commentId, landed = false }: {
+  {
+    artifact,
+    version,
+    commentId,
+    landed = false,
+    agentRequest = true,
+    onLandingSettled,
+  }: {
     readonly artifact: ArtifactResponse;
     readonly version: ArtifactVersionResponse;
     readonly commentId?: string;
     /** The comment is where a notification landed: centre it, outline it once. */
     readonly landed?: boolean;
+    readonly agentRequest?: boolean;
+    readonly onLandingSettled?: () => void;
   },
 ) {
   const api = useBakeryApi();
@@ -69,34 +78,10 @@ export function ArtifactComments(
   const controller = useRef<AbortController | null>(null);
   const pending = useRef<{ payload: string; id: string } | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const options = artifactCommentsAcrossVersionsQueryOptions(
-    api,
-    scope,
-    artifact.id,
-    { viewVersionId: version.id },
-  );
-  const comments = useInfiniteQuery({
-    queryKey: [...options.queryKey, "pages"],
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam, signal }) => {
-      if (!scope.organizationId) throw new Error("ORGANIZATION_REQUIRED");
-      const result = await api.listArtifactCommentsAcrossVersions({
-        organizationId: scope.organizationId,
-        artifactId: artifact.id,
-        viewVersionId: version.id,
-        cursor: pageParam,
-        signal,
-      });
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: scope.organizationId !== null,
-    retry: false,
-  });
+  const comments = useArtifactRootComments(artifact, version);
   const task = useQuery({
     ...taskQueryOptions(api, scope, artifact.taskId),
-    enabled: scope.organizationId !== null,
+    enabled: agentRequest && scope.organizationId !== null,
   });
   const roots = comments.isError
     ? []
@@ -139,6 +124,15 @@ export function ArtifactComments(
     comments.isFetching,
     comments.fetchNextPage,
   ]);
+  const settledReported = useRef(false);
+  useEffect(() => {
+    if (onLandingSettled === undefined || settledReported.current) return;
+    const settled = commentId === undefined || Boolean(missingComment) ||
+      focusedComment.current === commentId;
+    if (!settled) return;
+    settledReported.current = true;
+    onLandingSettled();
+  }, [commentId, foundComment, missingComment, onLandingSettled]);
   const connectivity = useConnectivity();
   const mentionField = useMentionField({
     source: {
@@ -302,7 +296,7 @@ export function ArtifactComments(
           />
         ),
       },
-    agentAction: artifact.taskTitle
+    agentAction: agentRequest && artifact.taskTitle
       ? (
         <ArtifactAgentRequest
           conversationId={task.data?.conversationId ?? null}
@@ -351,7 +345,10 @@ export function ArtifactComments(
           root={root}
           artifact={artifact}
           viewVersionId={version.id}
-          selected={selected.some((item) => item.id === root.id)}
+          selected={agentRequest &&
+            selected.some((item) => item.id === root.id)}
+          selectable={agentRequest}
+          shared={!agentRequest}
           busy={busy}
           composer={reply?.id === root.id ? composer : undefined}
           onSelect={(checked) =>

@@ -1600,6 +1600,20 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly check: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly signOut: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
   };
   readonly workerProviderAuth: {
     readonly create: (options: {
@@ -2050,6 +2064,11 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<NotificationCountResponse>>;
+  readonly getNotification: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<NotificationResponse>>;
   readonly resolveNotificationTarget: (options: {
     readonly organizationId: string;
     readonly id: string;
@@ -4352,6 +4371,32 @@ export function createBakeryApiClient({
           options.organizationId,
           (scoped) =>
             scoped.actions["workerProviderBindings.enable"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      check(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.check"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      signOut(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.signOut"]({
               id: options.workerId,
               bindingId: options.bindingId,
             }, {
@@ -6951,6 +6996,21 @@ export function createBakeryApiClient({
         const data = await client.actions["notifications.count"]({}, {
           signal: options.signal,
         });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getNotification(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["notifications.get"](
+          { id: options.id },
+          { signal: options.signal },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

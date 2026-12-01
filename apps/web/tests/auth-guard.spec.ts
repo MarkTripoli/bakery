@@ -3,6 +3,8 @@ import {
   mockAuthenticatedSession,
   mockBootstrappedInstallation,
 } from "./helpers/mock-session.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
+import { shot } from "./helpers/real-api.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 const AUTH_REQUIRED_PROBLEM = {
@@ -288,5 +290,44 @@ test.describe("sessions and expiry say only what is true", () => {
     ).toBeVisible();
     await expect(page.getByText("Sign out 0 sessions")).toHaveCount(0);
     await expect(page).toHaveURL("/settings/sessions/revoke");
+  });
+
+  test("an id that cannot be a session says it was not found and revokes nothing", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    const revokeCalls: string[] = [];
+    await page.route("**/v1/me/sessions", (route) =>
+      route.fulfill({
+        json: {
+          items: [CURRENT_SESSION, {
+            ...CURRENT_SESSION,
+            id: "00000000-0000-4000-8000-000000000003",
+            current: false,
+          }],
+        },
+      }));
+    await page.route("**/v1/me/sessions/**", (route) => {
+      revokeCalls.push(route.request().url());
+      return route.fulfill({ json: { revokedCount: 1 } });
+    });
+    await page.goto("/settings/sessions");
+    await page.goto("/settings/sessions/revoke?session=not-a-session");
+    await expect(page.getByText("This session wasn't found")).toBeVisible();
+    await expect(page.getByText("It may have already signed out."))
+      .toBeVisible();
+    await expect(page.getByText("Sign out other sessions?")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sign out \d/ }))
+      .toHaveCount(0);
+    expect(revokeCalls).toEqual([]);
+    if ((page.viewportSize()?.width ?? 1440) < 600) {
+      const selector = page.getByLabel("Settings sections, Active sessions");
+      const block = page.getByTestId("revoke-sessions-not-found");
+      expect((await block.boundingBox())?.x).toBe(
+        (await selector.boundingBox())?.x,
+      );
+    }
+    await shot(page, "revoke-session-not-found");
+    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await expect(page).toHaveURL("/settings/sessions");
+    await expectBackSkipsDeadEnd(page, /\/settings\/sessions\/revoke/);
   });
 });
