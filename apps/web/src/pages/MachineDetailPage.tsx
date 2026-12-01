@@ -1102,6 +1102,7 @@ export function MachineDetailPage(
                             machineBadge(workerData) === "offline"}
                           signIn={signIn}
                           actions={accountActions}
+                          isAdmin={isAdmin}
                         />
                       )
                       : null,
