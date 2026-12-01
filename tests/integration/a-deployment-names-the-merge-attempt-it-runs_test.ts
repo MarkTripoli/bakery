@@ -80,7 +80,7 @@ Deno.test("a deployment runs only the SHA its named merge attempt confirmed, and
       providerNumber: 571,
       headSha: SHA(1571),
       state: "unknown",
-      mergedSha: null,
+      mergedSha: SHA(571),
       requestedById: principal,
     });
     const refused = await insertMergeAttempt(database, {
@@ -90,7 +90,7 @@ Deno.test("a deployment runs only the SHA its named merge attempt confirmed, and
       providerNumber: 571,
       headSha: SHA(1571),
       state: "refused",
-      mergedSha: null,
+      mergedSha: SHA(571),
       requestedById: principal,
     });
     const request = (

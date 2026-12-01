@@ -659,6 +659,11 @@ Deno.test("delivery steps prepare, deploy and check health on real rows, and a r
         prepared,
       );
 
+      await database.query(
+        `update bakery.pull_request_merge_attempts set merged_sha = $2
+          where id = $1`,
+        [merged.mergeAttemptId, commit],
+      );
       const deployInput = {
         releaseId: prepared.releaseId,
         environment: "staging",
@@ -682,7 +687,6 @@ Deno.test("delivery steps prepare, deploy and check health on real rows, and a r
         [merged.mergeAttemptId, commit],
       );
 
-      // deploy, answer lost: pending, the record is unknown, the target did deploy once
       loseDeployAnswer = true;
       const lost = await runner.run(
         request("deploy", "delivery.deploy", deployInput),
