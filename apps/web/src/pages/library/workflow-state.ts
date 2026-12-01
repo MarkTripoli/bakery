@@ -12,21 +12,22 @@ const record = (value: unknown): Record<string, unknown> =>
     : {};
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
-/** What a version of a workflow is, for the Versions card. */
-export type VersionState = "draft" | "inUse" | "published" | "retired";
+export type VersionState =
+  | "draft"
+  | "inUse"
+  | "paused"
+  | "published"
+  | "retired";
 
-/**
- * Draft and retired are the version's own status; of the published ones, the
- * one the workflow points at is in use. Anything the server adds later is
- * shown as published rather than guessed at.
- */
 export function versionState(
   version: Pick<WorkflowVersionResponse, "id" | "status">,
   activeVersionId: string | null,
+  workflowOn: boolean,
 ): VersionState {
   if (version.status === "draft") return "draft";
   if (version.status === "retired") return "retired";
-  return version.id === activeVersionId ? "inUse" : "published";
+  if (version.id !== activeVersionId) return "published";
+  return workflowOn ? "inUse" : "paused";
 }
 
 /** The versions newest first (highest revision), so the one just made leads. */
@@ -54,7 +55,7 @@ export function canUse(
   version: Pick<WorkflowVersionResponse, "id" | "status">,
   activeVersionId: string | null,
 ): boolean {
-  return versionState(version, activeVersionId) === "published";
+  return versionState(version, activeVersionId, true) === "published";
 }
 
 /** One step of a version, as the stored specification says it. */

@@ -14,28 +14,47 @@ const version = (id: string, revision: number, status: string) =>
 
 Deno.test("a version is draft or retired by its status, in use when it is the one the workflow points at, else published", () => {
   assertEquals(
-    versionState({ id: "a", status: "draft" } as never, "a"),
+    versionState({ id: "a", status: "draft" } as never, "a", true),
     "draft",
   );
   assertEquals(
-    versionState({ id: "a", status: "retired" } as never, "a"),
+    versionState({ id: "a", status: "retired" } as never, "a", true),
     "retired",
   );
   assertEquals(
-    versionState({ id: "a", status: "published" } as never, "a"),
+    versionState({ id: "a", status: "published" } as never, "a", true),
     "inUse",
   );
   assertEquals(
-    versionState({ id: "b", status: "published" } as never, "a"),
+    versionState({ id: "b", status: "published" } as never, "a", true),
     "published",
   );
   assertEquals(
-    versionState({ id: "b", status: "published" } as never, null),
+    versionState({ id: "b", status: "published" } as never, null, true),
     "published",
   );
   assertEquals(
-    versionState({ id: "b", status: "something-new" } as never, "a"),
+    versionState({ id: "b", status: "something-new" } as never, "a", true),
     "published",
+  );
+});
+
+Deno.test("the version a turned-off workflow points at is paused, not in use; other states do not change", () => {
+  assertEquals(
+    versionState({ id: "a", status: "published" } as never, "a", false),
+    "paused",
+  );
+  assertEquals(
+    versionState({ id: "b", status: "published" } as never, "a", false),
+    "published",
+  );
+  assertEquals(
+    versionState({ id: "a", status: "draft" } as never, "a", false),
+    "draft",
+  );
+  assertEquals(
+    versionState({ id: "a", status: "retired" } as never, "a", false),
+    "retired",
   );
 });
 
