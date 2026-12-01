@@ -195,17 +195,19 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       });
     },
   );
-  await page.route(`**/v1/runs/${runId}/controls`, (r) =>
-    r.fulfill({
+  await page.route(`**/v1/runs/${runId}/controls`, (r) => {
+    const ended = state.runStatus === "completed";
+    return r.fulfill({
       json: {
         runId,
         actions: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
           action,
-          canRequest: true,
-          reason: "allowed",
+          canRequest: !ended,
+          reason: ended ? "already_terminal" : "allowed",
         })),
       },
-    }));
+    });
+  });
   const empty = (r: Route) => r.fulfill({ json: list([]) });
   for (
     const pattern of [
@@ -453,11 +455,17 @@ test("after Approve the run card follows the run to Completed without a reload",
   await review(page);
   await page.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(pane(page)).toHaveCount(0);
+  const card = page.locator("#task-run-heading").locator("..");
+  await expect(card.getByText("Running", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run actions" }))
+    .toBeVisible();
   state.runStatus = "completed";
   state.stepStatus = "completed";
   state.push();
-  await expect(page.getByText("Completed", { exact: true }).first())
-    .toBeVisible();
+  await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(card.getByText("Running", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run actions" }))
+    .toHaveCount(0);
   await expect(page.getByText("Waiting", { exact: true })).toHaveCount(0);
 });
 
