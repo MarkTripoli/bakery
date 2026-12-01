@@ -233,7 +233,10 @@ export function PluginAuthoringPage(
           ]}
         />
       </ShellSlot>
-      <UI.SettingsContent data-testid="plugin-authoring">
+      <UI.SettingsContent
+        data-page="plugin-authoring"
+        data-testid="plugin-authoring"
+      >
         {run !== undefined
           ? (
             <AuthoringResult

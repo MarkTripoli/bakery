@@ -267,6 +267,10 @@ async function authoringFixture(
     return route.fulfill(json(target));
   });
   await page.route(
+    "**/v1/plugin-installs/*/state-items**",
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
     "**/v1/plugin-authoring-runs/*",
     (route) =>
       route.fulfill(json(run({ id: RUN_1, request: "Show my meetings" }))),
@@ -306,7 +310,23 @@ test.describe("Create with AI", () => {
     ).toBeVisible();
     await expect(page.getByLabel("Spend limit")).toHaveValue("2.00");
     await still(page, "plugin-authoring-form");
-    await page.getByRole("button", { name: "Build plugin" }).click();
+    const build = page.getByRole("button", { name: "Build plugin" });
+    const form = page.locator("form");
+    const phoneWidth = (page.viewportSize()?.width ?? 1440) < 744;
+    if (phoneWidth) {
+      const [buttonBox, formBox] = await Promise.all([
+        build.boundingBox(),
+        form.boundingBox(),
+      ]);
+      expect(Math.round(buttonBox?.width ?? 0)).toBe(
+        Math.round(formBox?.width ?? -1),
+      );
+    }
+    await expect(page.getByTestId("authoring-capabilities")).toHaveCSS(
+      "border-top-width",
+      "0px",
+    );
+    await build.click();
     await expect(page.getByText("Say what the plugin should do."))
       .toBeVisible();
     await expect(page.getByText("Tick at least one thing it may do."))
@@ -502,6 +522,7 @@ test.describe("Create with AI", () => {
           "Bakery reached your spend limit of $2.00 before the plugin passed its checks. Nothing was installed.",
       }),
     ).toBeVisible();
+    await still(page, "plugin-authoring-budget");
     await page.getByRole("button", { name: "Raise the limit and try again" })
       .click();
     await expect(page.getByLabel("Spend limit")).toBeFocused();
@@ -519,6 +540,7 @@ test.describe("Create with AI", () => {
         "The build stopped before it finished. Nothing was installed.",
       ),
     ).toBeVisible();
+    await still(page, "plugin-authoring-interrupted");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => fixture.sent.length).toBe(2);
     expect(fixture.sent[0].key).not.toBe(fixture.sent[1].key);
@@ -599,12 +621,16 @@ test.describe("Create with AI", () => {
       installs: [install("disabled", VERSION_1)],
     });
     await page.goto("/settings/organization/plugins");
+    await expect(page.getByRole("button", { name: "Create with AI" }))
+      .toBeVisible();
+    await still(page, "plugin-authoring-plugins-page");
     await page.getByRole("button", { name: "Create with AI" }).click();
     await expect(page).toHaveURL(/\/plugins\/create$/);
     await page.goto(`/settings/organization/plugins/${INSTALL}`);
     await expect(
       page.getByText("Made with AI from your request on Nov 3, 2026."),
     ).toBeVisible();
+    await still(page, "plugin-authoring-made-with-ai");
     await page.getByRole("button", { name: "Ask for changes" }).click();
     await expect(page).toHaveURL(/\/change$/);
   });

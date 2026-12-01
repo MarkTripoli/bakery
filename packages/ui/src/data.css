@@ -2673,6 +2673,27 @@
   }
 }
 
+.ui-settings-content[data-page="plugin-authoring"] fieldset[data-group="plain"] {
+  border: var(--border-none);
+  margin: var(--space-0);
+  min-inline-size: 0;
+  padding: var(--space-0);
+}
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="plugin-authoring"] form [role="group"] .ui-button,
+  .ui-settings-content[data-page="plugin-authoring"] form [data-form-actions] .ui-button {
+    inline-size: 100%;
+  }
+  .ui-settings-content[data-page="plugin-authoring"] form [role="group"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-settings-content[data-page="plugin-authoring"] form [data-form-actions] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 /* Usage's two filters share the title's row: the description beside the title
    yields, and the filters keep their one line. */
 .ui-settings-content[data-page="installation-usage"] .ui-access-settings__actions {
