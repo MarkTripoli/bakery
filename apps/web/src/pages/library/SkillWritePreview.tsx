@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
 import { textContent, useMarkdownLabels } from "../../app/text-content.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { skillPreviewParts } from "./skill-preview.ts";
 
 export type SkillFileMode = "write" | "preview";
 
@@ -24,6 +25,7 @@ export function SkillWritePreview(
       {translate("library.skills.editor.keys.help")}
     </UI.HelpTip>
   );
+  const parts = skillPreviewParts(text);
   const preview = text.trim() === ""
     ? (
       <UI.Text variant="muted">
@@ -31,11 +33,33 @@ export function SkillWritePreview(
       </UI.Text>
     )
     : (
-      <UI.ArtifactViewer
-        content={textContent("markdown", text, labels)}
-        label={translate("library.skills.editor.preview")}
-        size="full"
-      />
+      <UI.Stack gap="compact">
+        {parts.fields.length === 0 ? null : (
+          <UI.DescriptionList
+            data-testid="skill-editor-preview-front-matter"
+            labels="quiet"
+          >
+            {parts.fields.map((field) => (
+              <UI.DescriptionItem
+                description={field.value}
+                key={field.key}
+                title={field.key === "name"
+                  ? translate("library.skills.editor.fields.name.label")
+                  : field.key === "description"
+                  ? translate("library.skills.editor.fields.description.label")
+                  : field.key}
+              />
+            ))}
+          </UI.DescriptionList>
+        )}
+        {parts.body.trim() === "" ? null : (
+          <UI.ArtifactViewer
+            content={textContent("markdown", parts.body, labels)}
+            label={translate("library.skills.editor.preview")}
+            size="full"
+          />
+        )}
+      </UI.Stack>
     );
   if (wide) {
     return (

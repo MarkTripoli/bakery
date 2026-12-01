@@ -281,10 +281,6 @@ export function FileDetails(
         : null}
       <UI.DescriptionList>
         <UI.DescriptionItem
-          title={translate("files.detail.path")}
-          description={file.path}
-        />
-        <UI.DescriptionItem
           title={translate("files.detail.kind")}
           description={file.kindName ?? "—"}
         />
