@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "fefbcc335331bfd9274fc99f39e40de07734531a"
+    "9fce53bc21a82588939834677505de3af319c883"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:049a7dae0e4552b117e7f68dcf4967a25cfe05502365cebdff7f5209b52a366d",
-  "reason": "Rebound onto main fefbcc33: #57 adds the runDelivery.get read and its RunDelivery outputs, so a run's whole delivery trace reads in one call. The earlier approval for 7045824c is displaced.",
+  "targetCompatibilityDigest": "sha256:e4887fa925023a718e375f33a92bca988bae47b21c5636ec9a8b803af5f1b0c6",
+  "reason": "Rebound onto main 9fce53bc: #57 makes a deployment name the merge attempt whose confirmed SHA it runs, so DeploymentCreate now requires mergeAttemptId and Deployment gains a nullable mergeAttemptId. The earlier approval for fefbcc33 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "fefbcc335331bfd9274fc99f39e40de07734531a"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:049a7dae0e4552b117e7f68dcf4967a25cfe05502365cebdff7f5209b52a366d",
+      "reason": "Rebound onto main fefbcc33: #57 adds the runDelivery.get read and its RunDelivery outputs, so a run's whole delivery trace reads in one call. The earlier approval for 7045824c is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

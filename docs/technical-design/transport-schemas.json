@@ -1998,9 +1998,15 @@
           "type": "sha256",
           "required": true,
           "description": "SHA-256 digest of the built release artifact being deployed, verified against the stored artifact before the delivery adapter runs prepare."
+        },
+        {
+          "name": "mergeAttemptId",
+          "type": "uuid",
+          "required": true,
+          "description": "Merge attempt whose confirmed merge commit this deployment runs; the attempt must belong to a pull request of this run and repository, must have merged, and its merged SHA must equal commitSha, otherwise the deployment is refused."
         }
       ],
-      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only a merged, tested revision is accepted."
+      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only the commit a named merge attempt of this run confirmed is accepted."
     },
     "DeploymentRollback": {
       "fields": [
@@ -27383,6 +27389,7 @@
         "artifactDigest",
         "previousDeploymentId",
         "previousCommitSha",
+        "mergeAttemptId",
         "status",
         "externalEffectId",
         "healthEvidenceId",
@@ -27401,6 +27408,7 @@
         "artifactDigest": "string",
         "previousDeploymentId": "uuid|null",
         "previousCommitSha": "string|null",
+        "mergeAttemptId": "uuid|null",
         "status": "enum(queued|deploying|verifying|healthy|degraded|failed|unknown|rolling_back|rolled_back)",
         "externalEffectId": "uuid|null",
         "healthEvidenceId": "uuid|null",
@@ -27413,12 +27421,14 @@
       "nullableFields": [
         "previousDeploymentId",
         "previousCommitSha",
+        "mergeAttemptId",
         "externalEffectId",
         "healthEvidenceId",
         "address"
       ],
       "optionalFields": [
         "previousCommitSha",
+        "mergeAttemptId",
         "rollbackFailed",
         "address"
       ],
@@ -27432,6 +27442,7 @@
         "artifactDigest": "Digest of the artifact deployed by the record.",
         "previousDeploymentId": "Stable UUID linking this record to the related previous deployment entity.",
         "previousCommitSha": "Commit SHA of the release this one replaced, the one a rollback restores; null when it replaced nothing.",
+        "mergeAttemptId": "Merge attempt whose confirmed merge commit this deployment runs; null only for a deployment recorded before deployments named their merge attempt.",
         "status": "Current lifecycle status of the record.",
         "externalEffectId": "Stable UUID linking this record to the related external effect entity.",
         "healthEvidenceId": "Stable UUID linking this record to the related health evidence entity.",

@@ -158,6 +158,28 @@ async function prepareFacts(
   };
 }
 
+async function confirmedMergeAttempt(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  repositoryId: string,
+  commitSha: string,
+): Promise<string | null> {
+  const found = await transaction.query<{ id: string }>(
+    `select a.id
+       from bakery.pull_request_merge_attempts a
+       join bakery.pull_requests p
+         on p.organization_id = a.organization_id and p.id = a.pull_request_id
+      where a.organization_id = $1 and p.run_id = $2
+        and a.repository_id = $3 and p.repository_id = $3
+        and a.state = 'merged' and a.merged_sha = $4
+      order by a.settled_at desc nulls last, a.created_at desc, a.id desc
+      limit 1`,
+    [organizationId, runId, repositoryId, commitSha],
+  );
+  return found.rows[0]?.id ?? null;
+}
+
 async function evidenceRef(
   transaction: PgTransactionClient,
   organizationId: string,
@@ -434,8 +456,16 @@ export function createDeliveryStepRunner(
       try {
         record = await withPgTransaction(
           database,
-          (transaction) =>
-            createDeployment(
+          async (transaction) => {
+            const mergeAttemptId = await confirmedMergeAttempt(
+              transaction,
+              request.organizationId,
+              request.runId,
+              repositoryId,
+              facts.headSha,
+            );
+            if (mergeAttemptId === null) return null;
+            return await createDeployment(
               transaction,
               request.organizationId,
               request.requestedBy,
@@ -448,9 +478,11 @@ export function createDeliveryStepRunner(
                   environment,
                   commitSha: facts.headSha,
                   artifactDigest: facts.artifactDigest,
+                  mergeAttemptId,
                 },
               },
-            ),
+            );
+          },
         );
       } catch (error) {
         if (error instanceof StandardError) {
@@ -465,6 +497,9 @@ export function createDeliveryStepRunner(
           return failed("DELIVERY_DEPLOY_REFUSED", reason ?? error.code);
         }
         throw error;
+      }
+      if (record === null) {
+        return failed("DELIVERY_DEPLOY_REFUSED", "merge_not_confirmed");
       }
     }
 

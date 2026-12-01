@@ -18501,6 +18501,12 @@ export const clientManifest = {
           "type": "string",
           "pattern": "^[a-f0-9]{64}$",
           "description": "SHA-256 digest of the built release artifact being deployed, verified against the stored artifact before the delivery adapter runs prepare."
+        },
+        "mergeAttemptId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Merge attempt whose confirmed merge commit this deployment runs; the attempt must belong to a pull request of this run and repository, must have merged, and its merged SHA must equal commitSha, otherwise the deployment is refused."
         }
       },
       "required": [
@@ -18508,10 +18514,11 @@ export const clientManifest = {
         "runId",
         "environment",
         "commitSha",
-        "artifactDigest"
+        "artifactDigest",
+        "mergeAttemptId"
       ],
       "additionalProperties": false,
-      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only a merged, tested revision is accepted."
+      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only the commit a named merge attempt of this run confirmed is accepted."
     },
     "DeploymentRollback": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -60383,6 +60390,21 @@ export const clientManifest = {
                   }
                 ]
               },
+              "mergeAttemptId": {
+                "description": "Deployment.mergeAttemptId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Merge attempt whose confirmed merge commit this deployment runs; null only for a deployment recorded before deployments named their merge attempt."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -82615,6 +82637,21 @@ export const clientManifest = {
               "type": "string",
               "maxLength": 65536,
               "description": "Commit SHA of the release this one replaced, the one a rollback restores; null when it replaced nothing."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "mergeAttemptId": {
+          "description": "Deployment.mergeAttemptId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Merge attempt whose confirmed merge commit this deployment runs; null only for a deployment recorded before deployments named their merge attempt."
             },
             {
               "type": "null",
