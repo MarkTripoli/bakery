@@ -77,6 +77,8 @@ export type NotificationCursorQuery = ClientInputMap["NotificationCursorQuery"];
 
 export type WorkerMaintenanceResponse =
   ClientOutputMap["WorkerMaintenanceOperation"];
+export type WorkerMaintenanceListResponse =
+  ClientOutputMap["Page<WorkerMaintenanceOperation>"];
 export type WorkerLinkRequestResponse = ClientOutputMap["WorkerLinkRequest"];
 export type WorkerLinkRequestApprove =
   ClientInputMap["WorkerLinkRequestApprove"];
@@ -1538,6 +1540,29 @@ export type BakeryApiClient = {
       readonly organizationId: string;
       readonly id: string;
       readonly operationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
+    readonly changeSoftware: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly verb: "install_component" | "update_component";
+      readonly componentKey: string;
+      readonly targetVersion: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
+    readonly list: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceListResponse>>;
+    readonly cancel: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly operationId: string;
+      readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
   };
@@ -4250,6 +4275,45 @@ export function createBakeryApiClient({
               id: options.id,
               operationId: options.operationId,
             }, { signal: options.signal }),
+        );
+      },
+      changeSoftware(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.create"]({
+              id: options.id,
+              verb: options.verb,
+              componentKey: options.componentKey,
+              targetVersion: options.targetVersion,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      list(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.list"]({
+              id: options.id,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+      cancel(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.cancel"]({
+              id: options.id,
+              operationId: options.operationId,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
         );
       },
     },

@@ -51,6 +51,11 @@ type Fixture = {
   components?: Record<string, unknown>[];
   checks?: Record<string, unknown>[];
   retirement?: Record<string, unknown> | null;
+  capabilities?: string[];
+  operations: Record<string, unknown>[];
+  changes: Request[];
+  operationCancels: Request[];
+  changeRefusal: number | null;
 };
 
 function fixture(
@@ -78,6 +83,10 @@ function fixture(
     pendingRepair: false,
     cancels: 0,
     refuseWith: null,
+    operations: [],
+    changes: [],
+    operationCancels: [],
+    changeRefusal: null,
     // The server stores x86_64 as x64: that is what a real machine carries.
     system: { os: "linux", architecture: "x64" },
     ...more,
@@ -128,6 +137,46 @@ async function open(
       return route.fulfill(
         json({ items: f.components ?? [], nextCursor: null }),
       );
+    }
+    if (path.endsWith("/maintenance")) {
+      if (route.request().method() !== "POST") {
+        return route.fulfill(json({ items: f.operations, nextCursor: null }));
+      }
+      f.changes.push(route.request());
+      if (f.changeRefusal !== null) {
+        const status = f.changeRefusal;
+        return route.fulfill({
+          status,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/x",
+            title: "x",
+            status,
+            code: "STATE_CONFLICT",
+            retryable: false,
+            detail: "maintenance_in_progress",
+            requestId: "00000000-0000-4000-8000-00000000f003",
+            traceId: "00000000000000000000000000000003",
+          }),
+        });
+      }
+      const wanted = route.request().postDataJSON() as {
+        componentKey: string;
+        targetVersion: string;
+      };
+      const created = operation({
+        componentKey: wanted.componentKey,
+        targetVersion: wanted.targetVersion,
+      });
+      f.operations = [created, ...f.operations];
+      return route.fulfill(json(created, 201));
+    }
+    if (path.endsWith("/cancellations")) {
+      f.operationCancels.push(route.request());
+      f.operations = f.operations.map((item, index) =>
+        index === 0 ? { ...item, phase: "canceled" } : item
+      );
+      return route.fulfill(json(f.operations[0]));
     }
     return route.fulfill(json({ items: [], nextCursor: null }));
   });
@@ -271,6 +320,54 @@ async function open(
   await page.goto(`/machines/${MACHINE_ID}`);
 }
 
+const OPERATION_ID = "00000000-0000-4000-8000-0000000000b1";
+
+function operation(fields: Record<string, unknown> = {}) {
+  return {
+    id: OPERATION_ID,
+    workerHostId: MACHINE_ID,
+    verb: "update_component",
+    componentKey: "worker-supervisor",
+    targetVersion: "3.1.0",
+    targetDigest: null,
+    requestedBy: "00000000-0000-4000-8000-0000000000a3",
+    expectedInventoryRevision: 1,
+    expectedCredentialGeneration: 1,
+    capturedDesiredMode: "accepting",
+    phase: "queued",
+    deadlineAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    expiresAt: new Date(Date.now() + 24 * 3_600_000).toISOString(),
+    result: null,
+    createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+    updatedAt: new Date(Date.now() - 60_000).toISOString(),
+    version: 1,
+    ...fields,
+  };
+}
+
+function softwareComponent(
+  componentKey: string,
+  kind: string,
+  actualVersion: string,
+  installOwner: string,
+  availableVersion: string | null = null,
+) {
+  return {
+    id: crypto.randomUUID(),
+    componentKey,
+    paymentMethods: ["subscription"],
+    kind,
+    actualVersion,
+    actualDigest: null,
+    installOwner,
+    adapterVersion: "1",
+    availableVersion,
+    channel: null,
+    observedAt: "2026-01-01T00:00:00.000Z",
+    maintenanceSupport: null,
+  };
+}
+
 function worker(f: Fixture) {
   return {
     ...(f.checks ? { checks: f.checks } : {}),
@@ -280,7 +377,7 @@ function worker(f: Fixture) {
     name: "fixture-host",
     os: f.system.os,
     architecture: f.system.architecture,
-    capabilities: ["git", "shell", "web", "model", "claude"],
+    capabilities: f.capabilities ?? ["git", "shell", "web", "model", "claude"],
     toolchainVersions: {},
     slots: 2,
     status: f.facts.status,
@@ -587,6 +684,7 @@ test.describe("machine page: the one banner", () => {
           component("harness.claude", "harness", "1.2.0", "external", "1.3.0"),
           component("worker-supervisor", "worker", "3.0.0", "bakery", "3.0.0"),
           component("git", "toolchain", "2.40.0", "external"),
+          component("node", "toolchain", "24.0.0", "bakery"),
         ],
       }),
     );
@@ -595,7 +693,7 @@ test.describe("machine page: the one banner", () => {
     await expect(software.getByRole("heading", { name: "Software" }))
       .toBeVisible();
     await expect(software).toContainText(
-      "This page does not install updates.",
+      "Bakery updates only the software it installed.",
     );
     const phone = (page.viewportSize()?.width ?? 1440) < 600;
     const table = software.getByRole("table");
@@ -621,10 +719,15 @@ test.describe("machine page: the one banner", () => {
     const claude = rowOf("Claude Code");
     await expect(claude).toContainText("Coding agent");
     await expect(claude).toContainText("Already on the machine");
-    await expect(claude).toContainText("1.3.0 is available");
+    await expect(claude).toContainText("Updated on the machine");
+    await expect(claude).not.toContainText("1.3.0 is available");
     await expect(rowOf("worker-supervisor")).toContainText("Up to date");
-    await expect(rowOf("git")).toContainText("Not reported");
-    await expect(software.getByRole("button")).toHaveCount(0);
+    await expect(rowOf("git")).toContainText("Updated on the machine");
+    await expect(rowOf("node")).toContainText("Not reported");
+    await expect(software.getByRole("button", { name: /^Update / }))
+      .toHaveCount(
+        0,
+      );
     await expect(page.getByTestId("machine-about")).toHaveCount(0);
     await shot(page, "machine-page-software");
   });
@@ -1272,5 +1375,246 @@ test.describe("machine page: mode and Retire", () => {
     await expect(banner(page).getByRole("button")).toHaveCount(0);
     await expect(page.getByTestId("machine-mode")).toHaveCount(0);
     await expect(page.getByTestId("machine-retire")).toHaveCount(0);
+  });
+});
+
+test.describe("machine page: software changes", () => {
+  const UPDATABLE = [
+    softwareComponent(
+      "worker-supervisor",
+      "worker",
+      "3.0.0",
+      "bakery",
+      "3.1.0",
+    ),
+    softwareComponent(
+      "harness.claude",
+      "harness",
+      "1.2.0",
+      "external",
+      "1.3.0",
+    ),
+  ];
+  const update = (page: Page) =>
+    page.getByTestId("machine-software").getByRole("button", {
+      name: "Update worker-supervisor to 3.1.0",
+    });
+  const card = (page: Page) => page.getByTestId("machine-software-operation");
+
+  test("an administrator updates what Bakery installed after a confirm that says the machine waits", async ({ page }) => {
+    const f = fixture({}, { components: UPDATABLE });
+    await open(page, f);
+    await openChecks(page);
+    const software = page.getByTestId("machine-software");
+    await expect(software.getByRole("button", { name: /^Update / }))
+      .toHaveCount(
+        1,
+      );
+    await expect(software).toContainText("Updated on the machine");
+    await expect(card(page)).toHaveCount(0);
+    await update(page).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Update worker-supervisor to 3.1.0?");
+    await expect(dialog).toContainText(
+      "If fixture-host is running work, Bakery waits until it finishes. No new work starts on fixture-host until this is done.",
+    );
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect(f.changes).toHaveLength(0);
+    await update(page).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Update" })
+      .click();
+    await expect(card(page)).toContainText(
+      "Updating worker-supervisor to 3.1.0",
+    );
+    expect(f.changes).toHaveLength(1);
+    expect(f.changes[0]!.postDataJSON()).toEqual({
+      verb: "update_component",
+      componentKey: "worker-supervisor",
+      targetVersion: "3.1.0",
+    });
+    expect(f.changes[0]!.headers()["idempotency-key"]).toBeTruthy();
+    await shot(page, "machine-page-software-updating");
+  });
+
+  test("the header says Updating while a change is open and stops when it ends", async ({ page }) => {
+    const f = fixture({}, {
+      capabilities: ["git", "shell"],
+      operations: [operation({ phase: "waiting_for_idle" })],
+    });
+    await open(page, f);
+    const badge = page.getByTestId("machine-detail-page").locator(
+      '[data-ui-component="badge"]',
+    );
+    await expect(badge.filter({ hasText: /^Updating$/ })).toHaveCount(1);
+    f.operations = [operation({ phase: "succeeded" })];
+    await page.reload();
+    await expect(badge.filter({ hasText: /^Updating$/ })).toHaveCount(0);
+  });
+
+  test("a member sees the table and the card but no buttons", async ({ page }) => {
+    const f = fixture({}, {
+      components: UPDATABLE,
+      operations: [operation({ phase: "waiting_for_idle" })],
+    });
+    await open(page, f, "developer");
+    await openChecks(page);
+    await expect(card(page)).toContainText(
+      "Waiting for running work to finish",
+    );
+    await expect(card(page).getByRole("button")).toHaveCount(0);
+    await expect(
+      page.getByTestId("machine-software").getByRole("button", {
+        name: /^Update /,
+      }),
+    ).toHaveCount(0);
+  });
+
+  for (
+    const [name, fields, title, body, buttons] of [
+      [
+        "waiting for running work to finish",
+        { phase: "waiting_for_idle" },
+        "Waiting for running work to finish",
+        "Bakery updates worker-supervisor when fixture-host is idle. Nothing is stopped.",
+        ["Cancel"],
+      ],
+      [
+        "a wait that ran out",
+        { phase: "needs_attention", result: { reason: "idle_wait_exceeded" } },
+        "Still waiting after 30 minutes",
+        "fixture-host has been busy since",
+        ["Cancel"],
+      ],
+      [
+        "an outcome the machine has not reported",
+        { phase: "reconciling" },
+        "Bakery can't tell whether worker-supervisor was updated",
+        "It reads the machine again when it next reports. Nothing else changes until then.",
+        [],
+      ],
+      [
+        "a change that was put back",
+        { phase: "failed", result: { reason: "rolled_back" } },
+        "worker-supervisor was not updated",
+        "The new version did not work, so Bakery put the old one back. worker-supervisor still runs 3.0.0.",
+        ["Try again"],
+      ],
+      [
+        "a finished change",
+        { phase: "succeeded" },
+        "worker-supervisor is now 3.1.0",
+        null,
+        [],
+      ],
+      [
+        "a change canceled because the machine was retired",
+        { phase: "canceled", result: { reason: "host_revoked" } },
+        "Update canceled",
+        "fixture-host was retired, so Bakery canceled it.",
+        [],
+      ],
+      [
+        "a change the machine never came back for",
+        { phase: "expired" },
+        "Update did not start",
+        "fixture-host did not come back within a day, so Bakery dropped it.",
+        ["Try again"],
+      ],
+    ] as const
+  ) {
+    test(`the card for ${name} says what is happening and offers only what works`, async ({ page }) => {
+      const f = fixture({}, {
+        components: UPDATABLE,
+        operations: [operation(fields)],
+      });
+      await open(page, f);
+      await openChecks(page);
+      await expect(card(page)).toContainText(title);
+      if (body !== null) await expect(card(page)).toContainText(body);
+      await expect(card(page).getByRole("button")).toHaveText([...buttons]);
+    });
+  }
+
+  test("Cancel stops a change that has not started and says so", async ({ page }) => {
+    const f = fixture({}, {
+      components: UPDATABLE,
+      operations: [operation({ phase: "waiting_for_idle" })],
+    });
+    await open(page, f);
+    await openChecks(page);
+    await card(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(card(page)).toContainText("Update canceled");
+    expect(f.operationCancels).toHaveLength(1);
+    expect(new URL(f.operationCancels[0]!.url()).pathname).toBe(
+      `/v1/workers/${MACHINE_ID}/maintenance/${OPERATION_ID}/cancellations`,
+    );
+    expect(f.operationCancels[0]!.headers()["idempotency-key"]).toBeTruthy();
+  });
+
+  test("Try again after a failure asks again for the same version", async ({ page }) => {
+    const f = fixture({}, {
+      components: UPDATABLE,
+      operations: [
+        operation({ phase: "failed", result: { reason: "rolled_back" } }),
+      ],
+    });
+    await open(page, f);
+    await openChecks(page);
+    await shot(page, "machine-page-software-failed");
+    await card(page).getByRole("button", { name: "Try again" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Update worker-supervisor to 3.1.0?");
+    await dialog.getByRole("button", { name: "Update" }).click();
+    await expect(card(page)).toContainText(
+      "Updating worker-supervisor to 3.1.0",
+    );
+    expect(f.changes).toHaveLength(1);
+  });
+
+  test("while a change is open, pressing Update says so and asks nothing", async ({ page }) => {
+    const f = fixture({}, {
+      components: UPDATABLE,
+      operations: [operation({ phase: "waiting_for_idle" })],
+    });
+    await open(page, f);
+    await openChecks(page);
+    await update(page).click();
+    await expect(
+      page.getByRole("alert").filter({
+        hasText:
+          "Bakery is already changing this machine. Wait for it to finish.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(f.changes).toHaveLength(0);
+  });
+
+  test("a request the server refuses because another change is open says so", async ({ page }) => {
+    const f = fixture({}, { components: UPDATABLE, changeRefusal: 409 });
+    await open(page, f);
+    await openChecks(page);
+    await update(page).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Update" })
+      .click();
+    await expect(
+      page.getByRole("alert").filter({
+        hasText:
+          "Bakery is already changing this machine. Wait for it to finish.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(f.changes).toHaveLength(1);
+  });
+
+  test("an offline machine is told the update starts when it is back", async ({ page }) => {
+    const f = fixture({ status: "offline", connectivity: "offline" }, {
+      components: UPDATABLE,
+    });
+    await open(page, f);
+    await openChecks(page);
+    await update(page).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "fixture-host is offline, so this starts when it is back.",
+    );
   });
 });

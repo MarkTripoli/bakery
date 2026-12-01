@@ -173,6 +173,7 @@ import type {
   WorkerComponentListResponse,
   WorkerEnrollmentListResponse,
   WorkerListResponse,
+  WorkerMaintenanceListResponse,
   WorkerProviderAuthAttemptResponse,
   WorkerProviderBindingListResponse,
   WorkerResponse,
@@ -924,6 +925,32 @@ export function workerComponentsListQueryOptions(
     enabled: Boolean(scope.organizationId && workerId),
     retry: retryNetworkOnce,
     refetchInterval: 15_000,
+  });
+}
+
+export function workerMaintenanceListQueryOptions(
+  client: Pick<BakeryApiClient, "workerMaintenance">,
+  scope: ApiScope,
+  workerId: string,
+) {
+  return queryOptions<WorkerMaintenanceListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workerMaintenance.list", { workerId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.workerMaintenance.list({
+          organizationId: scope.organizationId,
+          id: workerId,
+          limit: 20,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId && workerId),
+    retry: retryNetworkOnce,
+    refetchInterval: 5_000,
   });
 }
 
