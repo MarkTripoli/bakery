@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BakeryApiClient } from "../api/client.ts";
-import type { AccountLine } from "./machine-accounts.ts";
+import type { AccountChoice, AccountLine } from "./machine-accounts.ts";
 
 export type AccountActions = Readonly<{
   checkingId: string | null;
@@ -9,7 +9,7 @@ export type AccountActions = Readonly<{
   signingOut: boolean;
   signOutFailed: boolean;
   choosing: boolean;
-  chosen: Readonly<{ agent: AccountLine["agent"]; account: string }> | null;
+  chosen: AccountChoice | null;
   chooseFailed: boolean;
   check: (line: AccountLine) => void;
   openSignOut: (line: AccountLine) => void;
@@ -94,10 +94,7 @@ export function useAccountActions(options: {
           setChooseFailed(true);
           return;
         }
-        setChosen({
-          agent: line.agent,
-          account: line.account?.displayIdentity ?? "",
-        });
+        setChosen({ agent: line.agent, accountId });
         await onChanged();
       },
       () => setChooseFailed(true),

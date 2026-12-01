@@ -8442,5 +8442,7 @@
   "machines.accounts.menu.useDefault": "⟦Ûšë ƀÿ ðëƒàûļŧ ŧë⟧",
   "machines.accounts.defaultTag": "⟦Ÿôûŕ ðëƒàûļŧ ŧë⟧",
   "machines.accounts.defaultChosen": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ñôŵ ûšëš {account}. ŧëšŧ çôþÿ ŧë⟧",
-  "machines.accounts.defaultFailed": "⟦Ñôŧ çĥàñĝëð. Ɓàķëŕÿ çôûļð ñôŧ šŵïŧçĥ ÿôûŕ ðëƒàûļŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
+  "machines.accounts.defaultFailed": "⟦Ñôŧ çĥàñĝëð. Ɓàķëŕÿ çôûļð ñôŧ šŵïŧçĥ ÿôûŕ ðëƒàûļŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "machines.accounts.status.notHere": "⟦Ñôŧ šïĝñëð ïñ ĥëŕë ŧëšŧ⟧",
+  "machines.accounts.defaultChosenSignIn": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ŵïļļ ûšë {account} ôñçë ÿôû šïĝñ ïñ ŵïŧĥ ïŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

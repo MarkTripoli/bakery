@@ -9,7 +9,9 @@ import {
   type AccountLine,
   accountMenuItems,
   type AccountStatus,
+  chosenNoticeOf,
   lineKey,
+  lineTestId,
 } from "./machine-accounts.ts";
 import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
@@ -96,6 +98,11 @@ export function MachineAccounts(
   }
 
   const nameOf = (line: AccountLine) => say(`machines.agent.${line.agent}`);
+  const chosen = actions.chosen;
+  const chosenNotice = chosen === null ? null : chosenNoticeOf(lines, chosen);
+  const chosenAccount =
+    lines.find((line) => line.agent === chosen?.agent && line.isDefault)
+      ?.account?.displayIdentity ?? "";
   const statusOf = (line: AccountLine): AccountStatus =>
     actions.checkingId !== null && actions.checkingId === line.row.binding?.id
       ? "checking"
@@ -206,13 +213,21 @@ export function MachineAccounts(
         )
         : null}
       {everyone ? null : <UI.Text>{say("machines.accounts.lead")}</UI.Text>}
-      {!everyone && actions.chosen !== null
+      {!everyone && chosen !== null && chosenNotice !== null
         ? (
-          <UI.InlineNotice tone="success">
-            {say("machines.accounts.defaultChosen", {
-              agent: say(`machines.agent.${actions.chosen.agent}`),
-              account: actions.chosen.account,
-            })}
+          <UI.InlineNotice
+            tone={chosenNotice === "uses" ? "success" : "warning"}
+          >
+            {say(
+              chosenNotice === "uses"
+                ? "machines.accounts.defaultChosen"
+                : "machines.accounts.defaultChosenSignIn",
+              {
+                agent: say(`machines.agent.${chosen.agent}`),
+                account: chosenAccount,
+                machine: machineName,
+              },
+            )}
           </UI.InlineNotice>
         )
         : null}
@@ -262,9 +277,7 @@ export function MachineAccounts(
               <div
                 key={lineKey(line)}
                 role="listitem"
-                data-testid={line.isDefault || !line.hasSeveral
-                  ? `account-${line.agent}`
-                  : `account-${line.agent}-other`}
+                data-testid={lineTestId(line)}
                 data-agent-account={line.agent}
               >
                 <UI.StackedRow
@@ -306,9 +319,7 @@ export function MachineAccounts(
             emptyMessage={say("machines.accounts.empty.title")}
             getRowKey={lineKey}
             getRowAttributes={(line) => ({
-              "data-testid": line.isDefault || !line.hasSeveral
-                ? `account-${line.agent}`
-                : `account-${line.agent}-other`,
+              "data-testid": lineTestId(line),
               "data-agent-account": line.agent,
             })}
             columns={[

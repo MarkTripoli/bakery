@@ -3,6 +3,8 @@ import {
   type AccountFacts,
   accountLines,
   accountMenuItems,
+  chosenNoticeOf,
+  lineTestId,
 } from "../../apps/web/src/pages/machine-accounts.ts";
 import type { AgentRow } from "../../apps/web/src/pages/machine-agents.ts";
 
@@ -155,12 +157,11 @@ Deno.test("two accounts of mine for the agent give a default line and an alterna
   const lines = accountLines(
     [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
     [
-      { ...account("a1", ME), provider: "anthropic", authState: "signed_in" },
+      { ...account("a1", ME), provider: "anthropic" },
       {
         ...account("a2", ME),
         displayIdentity: "sam@work.example",
         provider: "anthropic",
-        authState: "signed_out",
       },
     ],
     ME,
@@ -170,7 +171,7 @@ Deno.test("two accounts of mine for the agent give a default line and an alterna
     ["a2", false],
   ]);
   assertEquals(lines.every((line) => line.hasSeveral), true);
-  assertEquals(lines[1].status, "signedOut");
+  assertEquals(lines[1].status, "notHere");
   assertEquals(accountMenuItems(lines[1], false).map((item) => item.id), [
     "useDefault",
   ]);
@@ -193,4 +194,90 @@ Deno.test("another person's account and another provider's account are never alt
   );
   assertEquals(lines.length, 1);
   assertEquals(lines[0].hasSeveral, false);
+});
+
+Deno.test("an account signed in on another machine reads not signed in here, with no check time", () => {
+  const lines = accountLines(
+    [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
+    [
+      { ...account("a1", ME), provider: "anthropic" },
+      {
+        ...account("a2", ME),
+        displayIdentity: "sam@work.example",
+        provider: "anthropic",
+        lastCheckedAt: "2026-11-30T09:00:00Z",
+      },
+    ],
+    ME,
+  );
+  assertEquals(lines[1].status, "notHere");
+  assertEquals(lines[1].checkedAt, null);
+  assertEquals(lines[1].canSignIn, false);
+});
+
+Deno.test("a placement the server just switched reads not signed in and offers Sign in", () => {
+  const switched = {
+    ...binding("a2", null),
+    safeProblem: "not_signed_in",
+  };
+  const lines = accountLines(
+    [agentRow("claude", "signedOut", switched)],
+    [
+      { ...account("a1", ME), provider: "anthropic" },
+      {
+        ...account("a2", ME),
+        displayIdentity: "sam@work.example",
+        provider: "anthropic",
+      },
+    ],
+    ME,
+  );
+  assertEquals(lines[0].account?.id, "a2");
+  assertEquals(lines[0].status, "notSignedIn");
+  assertEquals(lines[0].canSignIn, true);
+});
+
+Deno.test("the notice after Use by default says it uses the account only when it is signed in here", () => {
+  const accounts = [
+    { ...account("a1", ME), provider: "anthropic" },
+    { ...account("a2", ME), provider: "anthropic" },
+  ];
+  const chose = { agent: "claude", accountId: "a2" } as const;
+  const signedIn = accountLines(
+    [agentRow("claude", "ready", binding("a2", "2026-11-30T11:00:00Z"))],
+    accounts,
+    ME,
+  );
+  const needsSignIn = accountLines(
+    [agentRow("claude", "signedOut", {
+      ...binding("a2", null),
+      safeProblem: "not_signed_in",
+    })],
+    accounts,
+    ME,
+  );
+  const stale = accountLines(
+    [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
+    accounts,
+    ME,
+  );
+  assertEquals(chosenNoticeOf(signedIn, chose), "uses");
+  assertEquals(chosenNoticeOf(needsSignIn, chose), "signIn");
+  assertEquals(chosenNoticeOf(stale, chose), null);
+});
+
+Deno.test("with three accounts each alternative has its own test id", () => {
+  const lines = accountLines(
+    [agentRow("claude", "ready", binding("a1", null))],
+    ["a1", "a2", "a3"].map((id) => ({
+      ...account(id, ME),
+      provider: "anthropic",
+    })),
+    ME,
+  );
+  assertEquals(lines.map(lineTestId), [
+    "account-claude",
+    "account-claude-other-a2",
+    "account-claude-other-a3",
+  ]);
 });

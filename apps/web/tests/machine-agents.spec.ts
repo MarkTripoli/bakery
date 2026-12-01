@@ -323,6 +323,8 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
             modelProviderAccountId: string;
           };
           target.modelProviderAccountId = body.modelProviderAccountId;
+          target.safeProblem = "not_signed_in";
+          target.lastCheckedAt = null;
           w.chosenAccounts.push(body.modelProviderAccountId);
         } else if (action === "sign-outs") {
           target.safeProblem = "signed_out";
@@ -2229,14 +2231,19 @@ const workAccount = () =>
     displayIdentity: "sam@work.example",
   });
 
+const otherRow = (page: Page, agent: string) =>
+  page.getByTestId(new RegExp(`^account-${agent}-other-`));
+
 test.describe("the Accounts tab, Use by default", () => {
   test("with two accounts of mine the default says so and the other offers Use by default", async ({ page }) => {
     const w = signedInWorld({ accounts: [mine(), workAccount()] });
     await open(page, w, accountsPath);
     await expect(accountRow(page, "claude")).toContainText("Your default");
     await expect(accountRow(page, "claude")).toContainText("sam@example.com");
-    const other = page.getByTestId("account-claude-other");
+    const other = otherRow(page, "claude");
     await expect(other).toContainText("sam@work.example");
+    await expect(other).toContainText("Not signed in here");
+    await expect(other).not.toContainText("Checked");
     await expect(other).not.toContainText("Your default");
     await still(page, "machine-accounts-two-accounts");
     await other.getByRole("button", { name: /^More for / }).click();
@@ -2251,12 +2258,15 @@ test.describe("the Accounts tab, Use by default", () => {
   test("pressing Use by default sends the choice, says so, and moves the default", async ({ page }) => {
     const w = signedInWorld({ accounts: [mine(), workAccount()] });
     await open(page, w, accountsPath);
-    const other = page.getByTestId("account-claude-other");
+    const other = otherRow(page, "claude");
     await other.getByRole("button", { name: /^More for / }).click();
     await page.getByRole("button", { name: "Use by default" }).click();
     await expect(
-      page.getByText("Your Claude Code work here now uses sam@work.example."),
+      page.getByText(
+        "Your Claude Code work here will use sam@work.example once you sign in with it on fixture-host.",
+      ),
     ).toBeVisible();
+    await expect(page.getByText("now uses")).toHaveCount(0);
     expect(w.chosenAccounts).toEqual([workAccount().id]);
     expect(w.bindingActions).toEqual([{
       bindingId: BINDING_ID,
@@ -2264,9 +2274,16 @@ test.describe("the Accounts tab, Use by default", () => {
     }]);
     await expect(accountRow(page, "claude")).toContainText("sam@work.example");
     await expect(accountRow(page, "claude")).toContainText("Your default");
-    await expect(page.getByTestId("account-claude-other")).toContainText(
-      "sam@example.com",
-    );
+    await expect(accountRow(page, "claude")).toContainText("Not signed in");
+    await expect(
+      accountRow(page, "claude").getByRole("button", {
+        name: "Sign in",
+        exact: true,
+      }),
+    ).toBeVisible();
+    const demoted = otherRow(page, "claude");
+    await expect(demoted).toContainText("sam@example.com");
+    await expect(demoted).toContainText("Not signed in here");
     await still(page, "machine-accounts-default-chosen");
   });
 
@@ -2276,7 +2293,7 @@ test.describe("the Accounts tab, Use by default", () => {
       failBindingActions: 1,
     });
     await open(page, w, accountsPath);
-    const other = page.getByTestId("account-claude-other");
+    const other = otherRow(page, "claude");
     await other.getByRole("button", { name: /^More for / }).click();
     await page.getByRole("button", { name: "Use by default" }).click();
     await expect(page.getByText("Not changed.", { exact: false }))
@@ -2285,10 +2302,30 @@ test.describe("the Accounts tab, Use by default", () => {
     await expect(page.getByText("now uses")).toHaveCount(0);
   });
 
+  test("with three accounts each alternative has its own Use by default", async ({ page }) => {
+    const third = {
+      ...workAccount(),
+      id: "00000000-0000-4000-8000-0000000000d4",
+      displayIdentity: "sam@lab.example",
+    };
+    const w = signedInWorld({ accounts: [mine(), workAccount(), third] });
+    await open(page, w, accountsPath);
+    await expect(otherRow(page, "claude")).toHaveCount(2);
+    await otherRow(page, "claude").filter({ hasText: "sam@lab.example" })
+      .getByRole("button", { name: /^More for / }).click();
+    await page.getByRole("button", { name: "Use by default" }).click();
+    expect(w.chosenAccounts).toEqual([third.id]);
+    await expect(
+      page.getByText(
+        "Your Claude Code work here will use sam@lab.example once you sign in with it on fixture-host.",
+      ),
+    ).toBeVisible();
+  });
+
   test("one account of mine shows no default wording and no Use by default", async ({ page }) => {
     await open(page, signedInWorld(), accountsPath);
     await expect(accountRow(page, "claude")).not.toContainText("Your default");
-    await expect(page.getByTestId("account-claude-other")).toHaveCount(0);
+    await expect(otherRow(page, "claude")).toHaveCount(0);
     await moreButton(page, "claude").click();
     await expect(page.getByRole("button", { name: "Use by default" }))
       .toHaveCount(0);
