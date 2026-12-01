@@ -74,6 +74,7 @@ import {
   usePlanRevision,
 } from "./PlanRevisionPanel.tsx";
 import { Participants } from "./Participants.tsx";
+import { ProposalSection } from "./ProposalSection.tsx";
 import { QuestionAnswer } from "./QuestionAnswer.tsx";
 import { RequestsForYou } from "../task-requests/RequestsForYou.tsx";
 import { rereadRequests } from "../task-requests/reread.ts";
@@ -240,6 +241,8 @@ export function TaskConversation(
   const canShare = access.data?.capabilities.includes("conversation:share") ===
     true;
   const canWrite = access.data?.capabilities.includes("task:write") === true;
+  const canDecideProposals =
+    access.data?.capabilities.includes("workflow:manage") === true;
   const added = useQuery({
     ...conversationAccessQueryOptions(api, scope, conversationId),
     enabled: canShare && Boolean(scope.organizationId),
@@ -712,6 +715,12 @@ export function TaskConversation(
           />
         </UI.PaneSection>
       ))}
+      <ProposalSection
+        conversationId={conversationId}
+        canDecide={canDecideProposals}
+        offline={!online}
+        refetchInterval={poll}
+      />
       {plan?.body}
       {!phone && aside}
       <UI.PaneSection>
