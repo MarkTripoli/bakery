@@ -236,7 +236,42 @@ function originOf(row: WorkflowDefinitionRow) {
   };
 }
 
-export function toWorkflowVersion(row: WorkflowVersionRow) {
+export type DraftOriginRow = Readonly<{
+  origin_definition_proposal_id?: string | null;
+  origin_edit_proposal_id?: string | null;
+  origin_conversation_id?: string | null;
+}>;
+
+export function draftOriginOf(row: DraftOriginRow) {
+  const conversation = row.origin_conversation_id ?? null;
+  if (row.origin_definition_proposal_id) {
+    return {
+      originKind: "definition_proposal" as const,
+      originProposalId: row.origin_definition_proposal_id,
+      originConversationId: conversation,
+    };
+  }
+  if (row.origin_edit_proposal_id) {
+    return {
+      originKind: "edit_proposal" as const,
+      originProposalId: row.origin_edit_proposal_id,
+      originConversationId: conversation,
+    };
+  }
+  return {
+    originKind: "person" as const,
+    originProposalId: null,
+    originConversationId: null,
+  };
+}
+
+const NO_DRAFT_ORIGIN = Object.freeze({
+  originKind: null,
+  originProposalId: null,
+  originConversationId: null,
+});
+
+export function toWorkflowVersion(row: WorkflowVersionRow & DraftOriginRow) {
   let normalizedSpec: JsonValue;
   try {
     normalizedSpec = JSON.parse(JSON.stringify(row.spec)) as JsonValue;
@@ -256,6 +291,7 @@ export function toWorkflowVersion(row: WorkflowVersionRow) {
     updatedAt: toIso(row.updated_at),
     version: row.version,
     starts: WorkflowStartsSchema.parse(row.starts),
+    ...(row.status === "draft" ? draftOriginOf(row) : NO_DRAFT_ORIGIN),
   };
 }
 
@@ -725,15 +761,31 @@ export async function updateWorkflowDefinition(
   return toWorkflowDefinition(row);
 }
 
+const DRAFT_ORIGIN_COLUMNS =
+  `origin_definition_proposal_id, origin_edit_proposal_id,
+          coalesce(
+            (select dp.conversation_id
+               from bakery.workflow_definition_proposals dp
+              where dp.organization_id = workflow_drafts.organization_id
+                and dp.id = workflow_drafts.origin_definition_proposal_id),
+            (select ep.conversation_id
+               from bakery.workflow_edit_proposals ep
+              where ep.organization_id = workflow_drafts.organization_id
+                and ep.id = workflow_drafts.origin_edit_proposal_id)
+          ) as origin_conversation_id`;
+
 const PUBLISHED_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, normalized_spec as spec,
-          digest, status, created_by, created_at, updated_at, version, starts
+          digest, status, created_by, created_at, updated_at, version, starts,
+          null::uuid as origin_definition_proposal_id,
+          null::uuid as origin_edit_proposal_id,
+          null::uuid as origin_conversation_id
      from bakery.workflow_versions
     where organization_id = $1 and workflow_id = $2`;
 const DRAFT_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, definition as spec,
           digest, 'draft'::text as status, created_by, created_at, updated_at,
-          version, starts
+          version, starts, ${DRAFT_ORIGIN_COLUMNS}
      from bakery.workflow_drafts
     where organization_id = $1 and workflow_id = $2`;
 
@@ -919,7 +971,7 @@ function readDraftStarts(starts: unknown): string | null {
 const DRAFT_RETURNING =
   `id, workflow_id, revision, source_yaml, definition as spec, digest,
    'draft'::text as status, created_by, created_at, updated_at, version,
-   starts`;
+   starts, ${DRAFT_ORIGIN_COLUMNS}`;
 
 /**
  * A definition installed from the code-owned catalog is system managed: only
