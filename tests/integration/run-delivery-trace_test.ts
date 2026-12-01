@@ -33,6 +33,9 @@ import {
   openGitHubAppFixture,
 } from "../helpers/github-app-registration.ts";
 import { fakeRepositories } from "../helpers/fake-github-app.ts";
+import { finding, fingerprintOf } from "../helpers/review-repair/fixtures.ts";
+import { expectJson } from "../helpers/fixed-coding-preset.ts";
+import { heartbeatRequest } from "../helpers/worker-execution/scenarios.ts";
 import { seedReviewRun } from "../helpers/review-repair/run-fixture.ts";
 import {
   HEADS,
@@ -195,6 +198,7 @@ async function withDeliveryRun(
     world: LoopWorld,
     seeded: SeededChecks,
   ) => Promise<void>,
+  options: { plan?: { readonly repairs: number } } = {},
 ): Promise<void> {
   await withReviewedRun(async (world, seeded) => {
     try {
@@ -209,7 +213,95 @@ async function withDeliveryRun(
         [world.fixture.organizationId, world.runId],
       );
     }
+  }, options);
+}
+
+const RUN_CONTROLS = ["pause", "resume", "cancel", "interrupt"];
+
+const blocker = (n: number) =>
+  finding({
+    fingerprint: fingerprintOf(n),
+    severity: "blocker",
+    path: "src/upload.ts",
+    line: 10 + n,
   });
+
+async function postReview(
+  world: LoopWorld,
+  iteration: number,
+  findings: ReturnType<typeof finding>[],
+): Promise<void> {
+  const turn = await world.review(iteration);
+  const response = await turn.post(turn.report(findings));
+  assertEquals(response.status, 200, await response.clone().text());
+}
+
+async function addServiceAdmin(world: LoopWorld): Promise<string> {
+  const principalId = crypto.randomUUID();
+  const { pgDatabase, organizationId } = world.fixture;
+  await pgDatabase.query(
+    `insert into bakery.principals
+       (id, provider_user_id, display_name, principal_type)
+     values ($1, null, 'Delivery service', 'service')`,
+    [principalId],
+  );
+  await pgDatabase.query(
+    `insert into bakery.organization_memberships
+       (id, organization_id, principal_id, role, status, joined_at,
+        created_at, updated_at, version)
+     values ($1, $2, $3, 'admin', 'active', now(), now(), now(), 1)`,
+    [crypto.randomUUID(), organizationId, principalId],
+  );
+  return principalId;
+}
+
+async function removeServiceAdmin(
+  world: LoopWorld,
+  principalId: string,
+): Promise<void> {
+  await world.fixture.pgDatabase.query(
+    "delete from bakery.organization_memberships where principal_id = $1",
+    [principalId],
+  );
+  await world.fixture.pgDatabase.query(
+    "delete from bakery.principals where id = $1",
+    [principalId],
+  );
+}
+
+async function readTraceAsService(
+  world: LoopWorld,
+  principalId: string,
+): Promise<RunDelivery> {
+  const registry = createDeliveryActionRegistry(
+    world.fixture.runtimePgDatabase,
+    createDeliveryHandlers(
+      "run-delivery-trace-secret",
+      mergeDispatchStub("run-delivery-trace"),
+    ),
+    registrationStub("run-delivery-trace", world.fixture.runtimePgDatabase),
+  );
+  const context: ActionContext = {
+    request: new Request(`http://test/v1/runs/${world.runId}/delivery`, {
+      headers: { "Bakery-Organization-Id": world.fixture.organizationId },
+    }),
+    params: { id: world.runId },
+    requestId: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+    signal: new AbortController().signal,
+    principal: {
+      principalId,
+      principalType: "service",
+      displayName: "Delivery service",
+    },
+  };
+  return contractSchemas.RunDelivery.parse(
+    await registry.execute(
+      DeliveryImplementedAction.RunDeliveryGet,
+      context,
+      { id: world.runId },
+    ),
+  ) as RunDelivery;
 }
 
 async function insertNewerRow(
@@ -438,6 +530,173 @@ loopTest(
       assertEquals(trace.deployment?.rollback.available, false);
       assert(!trace.allowedActions.includes("deploy"));
       assert(!trace.allowedActions.includes("rollback"));
+    }),
+);
+
+loopTest(
+  "an open pull request whose merge attempt lost its answer reads unknown and offers reconcile, not merge",
+  () =>
+    withDeliveryRun(async (world) => {
+      await cleanReview(world);
+      const pullRequestId = await seedPullRequest(world, "open");
+      assert((await readTrace(world)).allowedActions.includes("merge"));
+      const attemptId = await seedMergeAttempt(world, pullRequestId, "unknown");
+      const trace = await readTrace(world);
+      assertEquals(trace.mergeBlocked, false);
+      assertEquals(trace.merge, {
+        state: "unknown",
+        mergedSha: null,
+        attemptId,
+      });
+      assert(trace.allowedActions.includes("reconcile_merge"));
+      assert(!trace.allowedActions.includes("merge"));
+    }),
+);
+
+loopTest(
+  "a pending review approval is offered to a person who may decide it, never to a service caller, and is gone once answered",
+  () =>
+    withDeliveryRun(async (world) => {
+      const { pgDatabase, organizationId } = world.fixture;
+      await pgDatabase.query(
+        `update bakery.tasks set approval_policy = $3::jsonb
+          where organization_id = $1 and id = $2`,
+        [
+          organizationId,
+          world.taskId,
+          JSON.stringify({ plan: "automatic", review: "human_approval" }),
+        ],
+      );
+      await cleanReview(world);
+      const approval = (await pgDatabase.query<{ id: string; version: number }>(
+        `select id, version from bakery.questions
+          where organization_id = $1 and task_id = $2 and kind = 'approval'
+            and subject_type = 'run_stage' and status = 'open'`,
+        [organizationId, world.taskId],
+      )).rows[0];
+      assert(approval !== undefined);
+
+      const pending = await readTrace(world);
+      assertEquals(pending.pendingApproval, {
+        id: approval.id,
+        stage: "review",
+        version: approval.version,
+      });
+      assert(
+        pending.allowedActions.includes("decide_approval"),
+        pending.allowedActions.join(),
+      );
+
+      const service = await addServiceAdmin(world);
+      try {
+        const asService = await readTraceAsService(world, service);
+        assertEquals(asService.pendingApproval?.id, approval.id);
+        assert(!asService.allowedActions.includes("decide_approval"));
+      } finally {
+        await removeServiceAdmin(world, service);
+      }
+
+      const decided = await apiCall(
+        world.fixture,
+        world.fixture,
+        "POST",
+        `/v1/approvals/${approval.id}/decision`,
+        { body: { decision: "approve", expectedVersion: approval.version } },
+      );
+      assertEquals(decided.status, 200, await decided.clone().text());
+      const answered = await readTrace(world);
+      assertEquals(answered.pendingApproval, null);
+      assert(!answered.allowedActions.includes("decide_approval"));
+    }),
+);
+
+loopTest(
+  "a review that requested changes offers accept_review until a person accepts it",
+  () =>
+    withDeliveryRun(async (world) => {
+      await postReview(world, 0, [blocker(1)]);
+      const [cycle] = await world.cycles();
+      const blocked = await readTrace(world);
+      assertEquals(blocked.review?.cycleId, cycle.id);
+      assertEquals(blocked.review?.status, "changes_requested");
+      assertEquals(blocked.review?.accepted, false);
+      assert(
+        blocked.allowedActions.includes("accept_review"),
+        blocked.allowedActions.join(),
+      );
+
+      const accepted = await apiCall(
+        world.fixture,
+        world.fixture,
+        "POST",
+        `/v1/runs/${world.runId}/reviews/${cycle.id}/accept`,
+        {
+          body: { reason: "The blocker flags generated code we do not ship." },
+        },
+      );
+      assertEquals(accepted.status, 201, await accepted.clone().text());
+      const after = await readTrace(world);
+      assertEquals(after.review?.accepted, true);
+      assert(!after.allowedActions.includes("accept_review"));
+    }),
+);
+
+loopTest(
+  "tries and remaining count each repair, and only repairs that ran out offer allow_more_tries",
+  () =>
+    withDeliveryRun(async (world) => {
+      await postReview(world, 0, [blocker(1)]);
+      await world.repair(1, HEADS[1]);
+      await world.check(1, HEADS[1]);
+      await postReview(world, 1, [blocker(2)]);
+      const once = await readTrace(world);
+      assertEquals(once.repairs, { tries: 1, remaining: 1, exhausted: false });
+      assert(!once.allowedActions.includes("allow_more_tries"));
+
+      await world.repair(2, HEADS[2]);
+      await world.check(2, HEADS[2]);
+      await postReview(world, 2, [blocker(3)]);
+      assertEquals(await world.runStatus(), "failed");
+      const spent = await readTrace(world);
+      assertEquals(spent.repairs, { tries: 2, remaining: 0, exhausted: true });
+      assert(
+        spent.allowedActions.includes("allow_more_tries"),
+        spent.allowedActions.join(),
+      );
+    }, { plan: { repairs: 2 } }),
+);
+
+loopTest(
+  "the run controls offered are exactly the ones the run can take now",
+  () =>
+    withDeliveryRun(async (world) => {
+      const turn = await world.review(0);
+      const heartbeat = await heartbeatRequest(world.fixture, turn.worker, {
+        activeAttemptIds: [turn.attemptId],
+        adapterCapabilities: ["interrupt"],
+      });
+      assertEquals(heartbeat.status, 200, await heartbeat.clone().text());
+      const capabilities = await expectJson<{
+        actions: Array<{ action: string; canRequest: boolean }>;
+      }>(
+        await apiCall(
+          world.fixture,
+          world.fixture,
+          "GET",
+          `/v1/runs/${world.runId}/controls`,
+        ),
+        200,
+      );
+      const takeable = capabilities.actions.filter((entry) => entry.canRequest)
+        .map((entry) => entry.action);
+      assert(takeable.includes("pause"), JSON.stringify(capabilities));
+      assert(takeable.length < RUN_CONTROLS.length);
+      const trace = await readTrace(world);
+      assertEquals(
+        trace.allowedActions.filter((action) => RUN_CONTROLS.includes(action))
+          .sort(),
+        [...takeable].sort(),
+      );
     }),
 );
 
