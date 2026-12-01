@@ -3,6 +3,8 @@ import { CODING_AGENT_COMPONENT_KEYS } from "@bakery/contracts/coding-agents";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { AuthVariables } from "../auth/middleware.ts";
+import type { OrganizationActor } from "../auth/application/authority.ts";
+import { authorize } from "../auth/application/authorize.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -28,6 +30,7 @@ type SignInScope = Readonly<{
   status: SignInStatus | null;
   search: string | null;
   afterId: string | null;
+  ownerId: string | null;
   limit: number;
 }>;
 
@@ -110,8 +113,9 @@ async function readSignIns(
     : `%${escapeIlikePattern(scope.search)}%`;
   if (scope.afterId !== null) {
     const anchor = await transaction.query(
-      `${SIGN_INS_SQL} select 1 from sign_ins where id = $3`,
-      [scope.organizationId, scope.workerHostId, scope.afterId],
+      `${SIGN_INS_SQL} select 1 from sign_ins
+        where id = $3 and ($4::uuid is null or "personId" = $4)`,
+      [scope.organizationId, scope.workerHostId, scope.afterId, scope.ownerId],
     );
     if (anchor.rows.length === 0) {
       throw new StandardError({ code: "INVALID_CURSOR" });
@@ -121,6 +125,7 @@ async function readSignIns(
     `${SIGN_INS_SQL}
      select * from sign_ins
       where ($3::text is null or status = $3)
+        and ($7::uuid is null or "personId" = $7)
         and ($4::text is null or "personName" ilike $4 escape '\\'
              or "machineName" ilike $4 escape '\\')
         and ($5::uuid is null or (lower("personName"), lower("machineName"), id) > (
@@ -136,6 +141,7 @@ async function readSignIns(
       pattern,
       scope.afterId,
       scope.limit,
+      scope.ownerId,
     ],
   );
   return rows.rows;
@@ -214,6 +220,17 @@ async function signInPage(
   );
 }
 
+function seesEveryone(actor: OrganizationActor): boolean {
+  try {
+    authorize(actor, "worker:manage", {
+      action: "workerProviderBindings.listAll",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const SIGN_IN_ORDERING = "personName:asc,machineName:asc,id:asc";
 
 function parseSignInQuery(context: Context<{ Variables: AuthVariables }>) {
@@ -276,6 +293,7 @@ export async function listAllSignIns(
           organizationId: organization,
           callerId: principal.principalId,
           workerHostId: null,
+          ownerId: null,
           status: query.status,
           search: query.search,
           limit: query.limit,
@@ -296,7 +314,7 @@ export async function listMachineSignIns(
     options,
     "worker:read",
     "workerProviderBindings.listSignIns",
-    async (transaction, organization, principal) => {
+    async (transaction, organization, principal, actor) => {
       const hosts = await transaction.query(
         `select 1 from bakery.worker_hosts
           where organization_id = $1 and id::text = $2`,
@@ -313,13 +331,17 @@ export async function listMachineSignIns(
           organizationId: organization,
           principalId: principal.principalId,
           ordering: SIGN_IN_ORDERING,
-          filters: JSON.stringify({ workerHostId }),
+          filters: JSON.stringify({
+            workerHostId,
+            everyone: seesEveryone(actor),
+          }),
           schemaVersion: 1,
         },
         {
           organizationId: organization,
           callerId: principal.principalId,
           workerHostId,
+          ownerId: seesEveryone(actor) ? null : principal.principalId,
           status: null,
           search: null,
           limit,
