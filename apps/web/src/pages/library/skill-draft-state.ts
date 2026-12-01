@@ -250,7 +250,7 @@ export function groupFiles(
   };
 }
 export function pathTaken(
-  files: readonly DraftFile[],
+  files: readonly Pick<DraftFile, "path">[],
   path: string,
   except?: string,
 ): boolean {
@@ -262,7 +262,7 @@ export function pathTaken(
 
 export type PathProblem = "empty" | "tooLong" | "invalid" | "taken" | "full";
 export function pathProblem(
-  files: readonly DraftFile[],
+  files: readonly Pick<DraftFile, "path">[],
   path: string,
   except?: string,
 ): PathProblem | null {

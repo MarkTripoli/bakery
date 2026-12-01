@@ -158,3 +158,37 @@
 .ui-code-editor .cm-line.ui-document-editor__marked {
   background: var(--color-status-warning-surface);
 }
+.ui-code-editor .cm-line.ui-code-editor__muted {
+  color: var(--color-fg-muted);
+  font-style: italic;
+}
+.ui-code-fold {
+  align-items: center;
+  background: var(--color-surface-subtle);
+  border-block-end: var(--border-default) solid var(--color-border);
+  color: var(--color-fg-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+}
+.ui-code-fold__summary {
+  font: var(--type-caption);
+  min-inline-size: var(--space-0);
+  overflow-wrap: anywhere;
+}
+.ui-code-fold__toggle {
+  background: transparent;
+  border: var(--border-none);
+  color: var(--color-fg);
+  cursor: pointer;
+  font: var(--type-caption);
+  font-weight: var(--weight-medium);
+  padding: var(--space-1) var(--space-2);
+  text-decoration: underline;
+}
+.ui-code-fold__toggle:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
