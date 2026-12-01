@@ -25,6 +25,7 @@ export function createDeliveryRoutes(options: {
   app.use("/v1/runs/:id/checks", options.session);
   app.use("/v1/runs/:id/reviews", options.session);
   app.use("/v1/runs/:id/delivery-decisions", options.session);
+  app.use("/v1/runs/:id/delivery", options.session);
   app.use("/v1/reviews/:id/findings", options.session);
   app.use("/v1/pull-requests", options.session);
   app.use("/v1/tasks/:id/pull-requests", options.session);

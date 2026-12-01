@@ -342,9 +342,24 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     }
   };
 
+  const workflowOn = current?.enabled !== false;
   const stateBadge = (version: WorkflowVersionResponse) => {
-    const state = versionState(version, activeId);
-    return state === "inUse"
+    const state = versionState(version, activeId, workflowOn);
+    return state === "paused"
+      ? (
+        <UI.Inline gap="compact">
+          <UI.Badge tone="neutral">
+            {translate("library.workflow.versions.paused" as never)}
+          </UI.Badge>
+          <UI.HelpTip
+            closeLabel={translate("core.actions.close")}
+            label={translate("library.workflow.versions.paused" as never)}
+          >
+            {translate("library.workflow.versions.pausedHelp" as never)}
+          </UI.HelpTip>
+        </UI.Inline>
+      )
+      : state === "inUse"
       ? (
         <UI.Inline gap="compact">
           <UI.Badge tone="success">
@@ -378,7 +393,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   };
 
   const versionRow = (version: WorkflowVersionResponse, sheet: boolean) => {
-    const state = versionState(version, activeId);
+    const state = versionState(version, activeId, workflowOn);
     const isShown = shown?.id === version.id;
     return (
       <div
