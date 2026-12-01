@@ -1,7 +1,10 @@
 import { type Context } from "hono";
 import { StandardError } from "@bakery/contracts/http";
 import { contractSchemas } from "@bakery/contracts/contracts";
-import { readableAgentVersion } from "@bakery/contracts/coding-agents";
+import {
+  isCodingAgentKey,
+  readableAgentVersion,
+} from "@bakery/contracts/coding-agents";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { openMutatingMaintenance } from "@bakery/persistence/machine-readiness";
 import { jsonResponse, parseContract } from "./http.ts";
@@ -350,7 +353,9 @@ export async function createWorkerMaintenance(
         }
         if (
           component && component.install_owner !== "bakery" &&
-          !(component.agent_key !== null && input.verb === "update_component")
+          !(component.agent_key !== null &&
+            isCodingAgentKey(component.agent_key) &&
+            input.verb === "update_component")
         ) {
           throw unprocessable("componentKey", "externally_managed");
         }
