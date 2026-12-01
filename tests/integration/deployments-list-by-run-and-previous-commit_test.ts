@@ -8,6 +8,7 @@ import {
   rollbackDeployment,
 } from "../../apps/server/src/modules/delivery/deployments.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
+import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 // #63. The release page reads one run's releases and the commit each one
@@ -33,24 +34,20 @@ Deno.test("deployments.list narrows to one run, names the commit each release re
       fn: (transaction: Parameters<typeof createDeployment>[0]) => Promise<T>,
     ) => withPgTransaction(database, fn);
     let number = 300;
+    const attempts = new Map<string, string>();
     const merge = async (commit: number) => {
-      await database.query(
-        `insert into bakery.pull_requests (
-           id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-           base_sha,status,merged_sha,run_id,version
-         ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-        [
-          organizationId,
-          job.taskId,
-          repositoryId,
-          ++number,
-          `https://github.com/acme/widgets/pull/${number}`,
-          SHA(commit + 1000),
-          SHA(1),
-          SHA(commit),
-          job.runId,
-        ],
-      );
+      const merged = await insertMergedPullRequest(database, {
+        organizationId,
+        taskId: job.taskId,
+        repositoryId,
+        runId: job.runId,
+        providerNumber: ++number,
+        headSha: SHA(commit + 1000),
+        baseSha: SHA(1),
+        mergedSha: SHA(commit),
+        requestedById: principal,
+      });
+      attempts.set(SHA(commit), merged.mergeAttemptId);
       return SHA(commit);
     };
     const release = (commitSha: string) =>
@@ -64,6 +61,7 @@ Deno.test("deployments.list narrows to one run, names the commit each release re
             environment: "staging",
             commitSha,
             artifactDigest: DIGEST(Number.parseInt(commitSha.slice(-8), 16)),
+            mergeAttemptId: attempts.get(commitSha) ?? "",
           },
         })
       );

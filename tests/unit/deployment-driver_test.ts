@@ -102,6 +102,7 @@ function memoryLedger() {
       artifactDigest: await digestOf(buildBytes(commitSha)),
       previousDeploymentId: previous?.id ?? null,
       previousCommitSha: previous?.commitSha ?? null,
+      mergeAttemptId: null,
       rollbackFailed: false,
       status: "queued",
       externalEffectId: null,

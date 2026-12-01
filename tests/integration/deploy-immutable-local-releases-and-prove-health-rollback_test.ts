@@ -18,6 +18,7 @@ import { createLocalReleaseTarget } from "../../apps/server/src/modules/delivery
 import { createPostgresDeploymentLedger } from "../../apps/server/src/modules/delivery/postgres-deployment-ledger.ts";
 import type { ReleaseAdapter } from "../../apps/server/src/modules/delivery/release-adapter.ts";
 import { withReviewedRun } from "../helpers/review-repair/loop-world.ts";
+import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 
 /**
  * Deployment records over real rows (#43, B10.06): only a merged revision is
@@ -49,24 +50,20 @@ Deno.test("a deployment is queued only for a merged revision, once per environme
         [organizationId],
       )).rows[0].id;
       let number = 200;
+      const attempts = new Map<string, string>();
       const merge = async (commit: number) => {
-        await database.query(
-          `insert into bakery.pull_requests (
-           id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-           base_sha,status,merged_sha,run_id,version
-         ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-          [
-            organizationId,
-            world.taskId,
-            repositoryId,
-            ++number,
-            `https://github.com/acme/widgets/pull/${number}`,
-            SHA(commit + 1000),
-            SHA(1),
-            SHA(commit),
-            world.runId,
-          ],
-        );
+        const merged = await insertMergedPullRequest(database, {
+          organizationId,
+          taskId: world.taskId,
+          repositoryId,
+          runId: world.runId,
+          providerNumber: ++number,
+          headSha: SHA(commit + 1000),
+          baseSha: SHA(1),
+          mergedSha: SHA(commit),
+          requestedById: principal,
+        });
+        attempts.set(SHA(commit), merged.mergeAttemptId);
         return SHA(commit);
       };
       const request = (
@@ -78,6 +75,7 @@ Deno.test("a deployment is queued only for a merged revision, once per environme
         environment: "staging",
         commitSha,
         artifactDigest: DIGEST(Number.parseInt(commitSha.slice(-8), 16)),
+        mergeAttemptId: attempts.get(commitSha) ?? attempts.get(SHA(1)) ?? "",
         ...overrides,
       });
       const run = <T>(
@@ -127,11 +125,11 @@ Deno.test("a deployment is queued only for a merged revision, once per environme
       assertEquals(
         await reason(create(request(SHA(99)))),
         "revision_not_merged",
-        "a commit no pull request merged is refused",
+        "a commit other than the one the merge attempt confirmed is refused",
       );
       assertEquals(
         await reason(create(request(first, { runId: crypto.randomUUID() }))),
-        "revision_not_merged",
+        "merge_attempt_not_found",
         "a merge by another run is not this run's",
       );
       await assertRejects(
@@ -369,24 +367,20 @@ Deno.test("the driver moves real deployment rows by what a local target reports,
           ).join("")
         }`;
       let number = 300;
+      const attempts = new Map<string, string>();
       const merge = async (commit: number) => {
-        await database.query(
-          `insert into bakery.pull_requests (
-             id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-             base_sha,status,merged_sha,run_id,version
-           ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-          [
-            organizationId,
-            world.taskId,
-            repositoryId,
-            ++number,
-            `https://github.com/acme/widgets/pull/${number}`,
-            SHA(commit + 1000),
-            SHA(1),
-            SHA(commit),
-            world.runId,
-          ],
-        );
+        const merged = await insertMergedPullRequest(database, {
+          organizationId,
+          taskId: world.taskId,
+          repositoryId,
+          runId: world.runId,
+          providerNumber: ++number,
+          headSha: SHA(commit + 1000),
+          baseSha: SHA(1),
+          mergedSha: SHA(commit),
+          requestedById: principal,
+        });
+        attempts.set(SHA(commit), merged.mergeAttemptId);
         return SHA(commit);
       };
       const queue = async (commitSha: string) =>
@@ -402,6 +396,7 @@ Deno.test("the driver moves real deployment rows by what a local target reports,
                 environment: "staging",
                 commitSha,
                 artifactDigest: await digestOf(buildBytes(commitSha)),
+                mergeAttemptId: attempts.get(commitSha) ?? "",
               },
             }),
         );
@@ -552,22 +547,23 @@ Deno.test("delivery steps prepare, deploy and check health on real rows, and a r
           ).join("")
         }`;
       const commit = SHA(51);
+      const merged = await insertMergedPullRequest(database, {
+        organizationId,
+        taskId: world.taskId,
+        repositoryId,
+        runId: world.runId,
+        providerNumber: 401,
+        headSha: SHA(1051),
+        baseSha: SHA(1),
+        mergedSha: commit,
+        requestedById: principal,
+      });
       await database.query(
-        `insert into bakery.pull_requests (
-           id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-           base_sha,status,merged_sha,run_id,version
-         ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-        [
-          organizationId,
-          world.taskId,
-          repositoryId,
-          401,
-          "https://github.com/acme/widgets/pull/401",
-          SHA(1051),
-          SHA(1),
-          commit,
-          world.runId,
-        ],
+        `update bakery.pull_request_merge_attempts
+            set state = 'unknown', merged_sha = null, provider_status = null,
+                settled_at = null
+          where id = $1`,
+        [merged.mergeAttemptId],
       );
       // The running app reports the release the pointer names.
       const served = async (): Promise<string> =>
@@ -663,12 +659,34 @@ Deno.test("delivery steps prepare, deploy and check health on real rows, and a r
         prepared,
       );
 
-      // deploy, answer lost: pending, the record is unknown, the target did deploy once
+      await database.query(
+        `update bakery.pull_request_merge_attempts set merged_sha = $2
+          where id = $1`,
+        [merged.mergeAttemptId, commit],
+      );
       const deployInput = {
         releaseId: prepared.releaseId,
         environment: "staging",
         effectKey: `deploy:${repositoryId}`,
       };
+      assertEquals(
+        await runner.run(request("deploy", "delivery.deploy", deployInput)),
+        {
+          kind: "failed",
+          code: "DELIVERY_DEPLOY_REFUSED",
+          message: "merge_not_confirmed",
+        },
+        "a merge whose outcome is still unknown confirmed no commit to deploy",
+      );
+      assertEquals(calls.deploy, 0);
+      await database.query(
+        `update bakery.pull_request_merge_attempts
+            set state = 'merged', merged_sha = $2, provider_status = 200,
+                settled_at = now()
+          where id = $1`,
+        [merged.mergeAttemptId, commit],
+      );
+
       loseDeployAnswer = true;
       const lost = await runner.run(
         request("deploy", "delivery.deploy", deployInput),
@@ -685,6 +703,14 @@ Deno.test("delivery steps prepare, deploy and check health on real rows, and a r
       )).rows[0];
       assertEquals(record.status, "unknown");
       assertEquals(record.request_id, `step:${scope}`);
+      assertEquals(
+        (await database.query<{ merge_attempt_id: string }>(
+          `select merge_attempt_id from bakery.deployments where id = $1`,
+          [record.id],
+        )).rows[0]?.merge_attempt_id,
+        merged.mergeAttemptId,
+        "the deploy step names the merge attempt that confirmed the commit",
+      );
 
       // the half-finished step replays: it reads the effect back and completes, no second deploy
       const deployed = done(
