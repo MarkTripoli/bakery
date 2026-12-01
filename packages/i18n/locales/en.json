@@ -5753,7 +5753,7 @@
   "library.evaluations.column.action": "Action",
   "library.evaluations.open": "Open",
   "library.evaluations.openLabel": "Open the run of {title}",
-  "library.evaluations.rowLine": "{set} · {cases, plural, one {# test case} other {# test cases}} · {started}",
+  "library.evaluations.rowLine": "{set}, {cases, plural, one {# test case} other {# test cases}} · {started}",
   "library.evaluations.emptyTitle": "No runs yet",
   "library.evaluations.emptyDescription": "A run measures a workflow or agent on a set of test cases. Nothing has been measured in this organization.",
   "library.evaluations.showMore": "Show more",

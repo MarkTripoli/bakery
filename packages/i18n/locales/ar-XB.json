@@ -8643,6 +8643,6 @@
   "library.workflow.editor.history.conflict": "⟪The draft changed since this list loaded. Reload the history, then try again.⟫",
   "library.workflow.editor.history.reload": "⟪Reload⟫",
   "library.workflow.editor.history.undoFailed": "⟪The change could not be undone. Try again.⟫",
-  "library.evaluations.rowLine": "⟪{set} · {cases, plural, one {# test case} other {# test cases}} · {started}⟫",
-  "library.evaluation.used.testCasesValue": "⟪{set}, {cases, plural, one {# test case} other {# test cases}}, as it stood on {date}⟫"
+  "library.evaluation.used.testCasesValue": "⟪{set}, {cases, plural, one {# test case} other {# test cases}}, as it stood on {date}⟫",
+  "library.evaluations.rowLine": "⟪{set}, {cases, plural, one {# test case} other {# test cases}} · {started}⟫"
 }

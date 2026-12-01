@@ -55,11 +55,26 @@ for (
       ).toBeVisible();
       // The set a run measured is named on its row, with when it started.
       await expect(
-        page.getByText(/Support questions · 5 test cases · /).first(),
+        page.getByText(/Support questions, 5 test cases · /).first(),
       )
         .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "library-evaluations-list");
+    });
+
+    test("a run of one test case reads 1 test case on its row and on the run page", async ({ page }) => {
+      await evaluationsFixture(page, { caseCount: 1 });
+      await page.goto(LIST);
+      await expect(
+        page.getByText(/Support questions, 1 test case · /).first(),
+      ).toBeVisible();
+      await expect(page.getByText(/1 test cases/)).toHaveCount(0);
+      await page.goto(run(IDS.met));
+      await expect(
+        page.getByTestId("evaluation-used").getByText(
+          /Support questions, 1 test case, as it stood on /,
+        ),
+      ).toBeVisible();
     });
 
     test("with no runs the tab says what a run is and offers one way in, Start a run", async ({ page }) => {
@@ -556,7 +571,7 @@ for (
       });
       await page.goto(LIST);
       await expect(
-        page.getByText(/Support questions · 5 test cases · /).first(),
+        page.getByText(/Support questions, 5 test cases · /).first(),
       )
         .toBeVisible();
       await page.goto(run(IDS.gaps));

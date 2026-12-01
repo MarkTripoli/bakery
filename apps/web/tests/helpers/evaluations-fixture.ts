@@ -255,6 +255,7 @@ export type EvaluationsOptions = {
   costRuns?: boolean;
   /** Attempts carry what they cost, and the first one was interrupted. */
   attemptCosts?: boolean;
+  caseCount?: number;
   placeholderReasons?: boolean;
   repeats?: boolean;
   repeatRun?: boolean;
@@ -581,7 +582,11 @@ export async function evaluationsFixture(
       (_, index) => run(uuid(1000 + index), 10 + index, {}),
     ),
   ];
-  const runs: Run[] = baseRuns.map(withReport);
+  const runs: Run[] = baseRuns.map(withReport).map((made) =>
+    options.caseCount === undefined
+      ? made
+      : { ...made, caseCount: options.caseCount }
+  );
   let release: () => void = () => {};
   const held = options.holdGet === true
     ? new Promise<void>((resolve) => {
