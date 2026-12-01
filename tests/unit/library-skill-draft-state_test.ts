@@ -49,10 +49,34 @@ Deno.test("a file's type and whether it is a script come from its name", () => {
   assertEquals(isScript("SKILL.md"), false);
 });
 
-Deno.test("a file is text by what it holds, whatever its name says", () => {
+Deno.test("a file's type comes from its bytes first, then what the browser says", () => {
   const png = btoa(String.fromCharCode(137, 80, 78, 71, 13, 10, 26, 10, 0));
-  assertEquals(mediaTypeFor("shot.png", png), "application/octet-stream");
-  assertEquals(mediaTypeFor("notes.md", png), "application/octet-stream");
+  const jpeg = btoa(String.fromCharCode(255, 216, 255, 224, 0, 16));
+  const gif = btoa("GIF89a\0\0");
+  const webp = btoa("RIFF\0\0\0\0WEBPVP8 ");
+  const pdf = btoa("%PDF-1.7\n%\xe2\xe3\xcf\xd3");
+  assertEquals(mediaTypeFor("shot.png", png), "image/png");
+  assertEquals(mediaTypeFor("notes.md", png), "image/png");
+  assertEquals(
+    mediaTypeFor("shot", png, "application/octet-stream"),
+    "image/png",
+  );
+  assertEquals(mediaTypeFor("a.jpg", jpeg), "image/jpeg");
+  assertEquals(mediaTypeFor("a.gif", gif), "image/gif");
+  assertEquals(mediaTypeFor("a.webp", webp), "image/webp");
+  assertEquals(mediaTypeFor("a.pdf", pdf), "application/pdf");
+  assertEquals(
+    mediaTypeFor("a.dat", btoa("\xff\xfe"), "image/avif"),
+    "image/avif",
+  );
+  assertEquals(
+    mediaTypeFor("a.dat", btoa("\xff\xfe"), "text/plain"),
+    "application/octet-stream",
+  );
+  assertEquals(
+    mediaTypeFor("shot.png", textToBase64("not an image")),
+    "text/plain",
+  );
   assertEquals(
     mediaTypeFor("a.dat", btoa("\xff\xfe")),
     "application/octet-stream",

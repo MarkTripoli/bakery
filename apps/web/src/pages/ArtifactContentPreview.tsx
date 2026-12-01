@@ -345,6 +345,7 @@ export function ArtifactPreviewBody(
           new TextDecoder().decode(content.data),
           markdownLabels,
           cutText === true,
+          UI.codeLanguage(mediaType, ""),
         )}
     />
   );

@@ -20,8 +20,8 @@ export function textContent(
   text: string,
   labels: UI.MarkdownLabels,
   cut?: boolean,
+  language?: UI.CodeLanguage,
 ): UI.ArtifactViewerContent {
-  return kind === "markdown"
-    ? { kind, text, cut, labels }
-    : { kind, text, cut };
+  if (kind === "markdown") return { kind, text, cut, labels };
+  return kind === "text" ? { kind, text, cut, language } : { kind, text, cut };
 }

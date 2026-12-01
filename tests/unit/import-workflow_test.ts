@@ -202,3 +202,23 @@ Deno.test("a present field of a kind the checker cannot use is named like a miss
   assertEquals(invalid?.field, "with");
   assertEquals(missing?.field, "id");
 });
+
+Deno.test("a YAML finding keeps its line, column and fix", () => {
+  const [located, plain] = problemsOf([
+    {
+      path: "",
+      code: "yaml_tab_indent",
+      message:
+        "This line starts with a tab. YAML only allows spaces for indenting.",
+      line: 3,
+      column: 1,
+      fix: "Replace the tabs with spaces.",
+    },
+    { path: "/steps/0/id", message: "x" },
+  ]);
+  assertEquals(located?.line, 3);
+  assertEquals(located?.column, 1);
+  assertEquals(located?.fix, "Replace the tabs with spaces.");
+  assertEquals(plain?.line, undefined);
+  assertEquals(plain?.fix, undefined);
+});

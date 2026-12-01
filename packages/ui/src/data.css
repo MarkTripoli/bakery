@@ -398,11 +398,75 @@
   overflow-wrap: normal;
   white-space: pre;
 }
-.ui-code-block__line[data-change="added"] {
+.ui-code-diff__file {
+  display: block;
+}
+.ui-code-diff__file + .ui-code-diff__file {
+  margin-block-start: var(--space-3);
+}
+.ui-code-diff__path {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+}
+.ui-code-diff__name {
+  overflow-wrap: anywhere;
+}
+.ui-code-diff__count[data-change="added"],
+.ui-code-block__line[data-change="added"] .ui-code-diff__sign {
+  color: var(--color-status-success);
+}
+.ui-code-diff__count[data-change="removed"],
+.ui-code-block__line[data-change="removed"] .ui-code-diff__sign {
+  color: var(--color-destructive);
+}
+[data-theme="dark"] .ui-code-diff__count[data-change="added"],
+[data-theme="dark"] .ui-code-block__line[data-change="added"] .ui-code-diff__sign,
+.ui-code-block .ui-code-diff__count[data-change="added"],
+.ui-code-block .ui-code-block__line[data-change="added"] .ui-code-diff__sign {
   color: var(--color-syntax-success);
 }
-.ui-code-block__line[data-change="removed"] {
+[data-theme="dark"] .ui-code-diff__count[data-change="removed"],
+[data-theme="dark"] .ui-code-block__line[data-change="removed"] .ui-code-diff__sign,
+.ui-code-block .ui-code-diff__count[data-change="removed"],
+.ui-code-block .ui-code-block__line[data-change="removed"] .ui-code-diff__sign {
   color: var(--color-syntax-danger);
+}
+.ui-code-diff__line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-code-diff__line[data-change="added"]::before,
+.ui-code-diff__line[data-change="removed"]::before {
+  content: "";
+  inset: 0;
+  opacity: 0.16;
+  pointer-events: none;
+  position: absolute;
+}
+.ui-code-diff__line[data-change="added"]::before {
+  background: var(--color-status-success);
+}
+.ui-code-diff__line[data-change="removed"]::before {
+  background: var(--color-destructive);
+}
+[data-theme="dark"] .ui-code-diff__line[data-change="added"]::before,
+.ui-code-block .ui-code-diff__line[data-change="added"]::before {
+  background: var(--color-syntax-success);
+}
+[data-theme="dark"] .ui-code-diff__line[data-change="removed"]::before,
+.ui-code-block .ui-code-diff__line[data-change="removed"]::before {
+  background: var(--color-syntax-danger);
+}
+.ui-code-diff__line[data-change="hunk"],
+.ui-code-diff__line[data-change="note"] {
+  opacity: 0.7;
 }
 .ui-code-block__copied {
   color: var(--color-syntax-success);

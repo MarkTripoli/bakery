@@ -1,6 +1,7 @@
 export type PickedFile = {
   readonly name: string;
   readonly bytes: Uint8Array;
+  readonly mediaType: string;
 };
 
 export function pickFiles(
@@ -16,6 +17,7 @@ export function pickFiles(
     void Promise.all(chosen.map(async (file) => ({
       name: file.name,
       bytes: new Uint8Array(await file.arrayBuffer()),
+      mediaType: file.type,
     }))).then(onPicked);
   };
   picker.click();
