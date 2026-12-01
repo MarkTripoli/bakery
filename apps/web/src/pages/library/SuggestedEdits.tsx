@@ -163,11 +163,11 @@ export function useSuggestedEdits(options: {
     onSuccess: async (decision) => {
       setRefusal(null);
       setOpenId(null);
-      setOutcome(decision === "approve" ? "applied" : "rejected");
       if (decision === "approve") await reloadDraft();
       else {
         await queryClient.invalidateQueries({ queryKey: ["protected"] });
       }
+      setOutcome(decision === "approve" ? "applied" : "rejected");
     },
     onError: (error) => {
       const why = error instanceof Refused ? error.why : "failed";
@@ -193,8 +193,8 @@ export function useSuggestedEdits(options: {
       if (!result.ok) throw result.error;
     },
     onSuccess: async () => {
-      setOutcome("undone");
       await reloadDraft();
+      setOutcome("undone");
     },
     onError: () => setOutcome("undoFailed"),
   });
