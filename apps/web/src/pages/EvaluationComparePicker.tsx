@@ -172,17 +172,19 @@ export function EvaluationComparePicker(
       title={translate("library.compare.picker.title")}
       variant="form"
     >
-      <UI.Text variant="muted">
-        {translate("library.compare.picker.description")}
-      </UI.Text>
-      {open ? <PickerBody current={current} onPick={pick} /> : null}
-      <UI.Button
-        onClick={() => onOpenChange(false)}
-        type="button"
-        variant="secondary"
-      >
-        {translate("library.compare.picker.cancel")}
-      </UI.Button>
+      <UI.Stack gap="spacious">
+        <UI.Text variant="muted">
+          {translate("library.compare.picker.description")}
+        </UI.Text>
+        {open ? <PickerBody current={current} onPick={pick} /> : null}
+        <UI.Button
+          onClick={() => onOpenChange(false)}
+          type="button"
+          variant="secondary"
+        >
+          {translate("library.compare.picker.cancel")}
+        </UI.Button>
+      </UI.Stack>
     </UI.Dialog>
   );
 }
