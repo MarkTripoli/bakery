@@ -71,6 +71,9 @@ const CASES = [
   version: 1,
 }));
 
+const slugOf = (scorerId: string) =>
+  SCORERS.find((scorer) => scorer.scorerId === scorerId)?.slug ?? scorerId;
+
 const SCORERS = [
   {
     scorerId: IDS.scorerExact,
@@ -681,14 +684,23 @@ export async function evaluationsFixture(
         scorerId: string,
         left: State,
         right: State,
-      ) => ({ caseId: CASES[index].id, scorerId, left, right });
+      ) => ({
+        caseId: CASES[index].id,
+        caseName: CASES[index].name,
+        scorerId,
+        scorerSlug: slugOf(scorerId),
+        left,
+        right,
+      });
       const cases = settings.unchanged === true
         ? CASES.flatMap((_, index) => [
           pair(index, IDS.scorerExact, "passed", "passed"),
           pair(index, IDS.scorerTone, "passed", "passed"),
         ]).concat(Array.from({ length: 14 }, (_, index) => ({
           caseId: uuid(400 + index),
+          caseName: `Unchanged case ${index + 1}`,
           scorerId: IDS.scorerExact,
+          scorerSlug: slugOf(IDS.scorerExact),
           left: "passed" as State,
           right: "passed" as State,
         })))
@@ -725,17 +737,29 @@ export async function evaluationsFixture(
             change: 0.2,
           },
         ];
-      const measures = settings.measures ?? defaultMeasures;
+      const measures = (settings.measures ?? defaultMeasures).map((
+        measure,
+      ) => ({ ...measure, scorerSlug: slugOf(measure.scorerId) }));
       return json(route, {
         compatible: true,
         reason: null,
         measures,
         cases,
         onlyLeft: settings.unmatched === true
-          ? [{ caseId: uuid(250), scorerId: IDS.scorerExact }]
+          ? [{
+            caseId: uuid(250),
+            caseName: "Close an account",
+            scorerId: IDS.scorerExact,
+            scorerSlug: slugOf(IDS.scorerExact),
+          }]
           : [],
         onlyRight: settings.unmatched === true
-          ? [{ caseId: uuid(251), scorerId: IDS.scorerTone }]
+          ? [{
+            caseId: uuid(251),
+            caseName: "Move to a new plan",
+            scorerId: IDS.scorerTone,
+            scorerSlug: slugOf(IDS.scorerTone),
+          }]
           : [],
       });
     },
