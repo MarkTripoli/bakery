@@ -5,7 +5,12 @@ import {
   SkillMdManifestInvalid,
 } from "../../apps/server/src/modules/catalog/skill-md-manifest.ts";
 
-const found = (text: string) => skillMdFrontMatterProblems(text);
+const found = (text: string) =>
+  skillMdFrontMatterProblems(text).map(({ line, code, message }) => ({
+    line,
+    code,
+    message,
+  }));
 const codes = (text: string) =>
   found(text).map(({ line, code }) => ({ line, code }));
 
@@ -223,7 +228,7 @@ Deno.test("a front matter over the size limit is refused before it is parsed", (
 });
 
 Deno.test("a front matter at the size limit is still read", () => {
-  const head = "name: a\ndescription: ";
-  const description = "b".repeat(16_000 - head.length - 1);
-  assertEquals(found(`---\n${head}${description}\n---\n`), []);
+  const head = "name: a\ndescription: b\nmetadata:\n  note: ";
+  const note = "c".repeat(16_000 - head.length - 1);
+  assertEquals(found(`---\n${head}${note}\n---\n`), []);
 });

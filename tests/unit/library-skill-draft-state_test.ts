@@ -137,6 +137,8 @@ Deno.test("files are grouped as the instructions and the rest", () => {
 Deno.test("a problem says where it is and what is wrong", () => {
   const problem = {
     column: null,
+    severity: "error" as const,
+    params: {},
     code: "c",
     message: "Bad.",
     missingPath: null,
@@ -174,6 +176,8 @@ Deno.test("a missing licence is said in plain words, not the server's", () => {
       file: null,
       line: null,
       column: null,
+      severity: "error",
+      params: {},
       code: "license",
       message: "The manifest needs a license of 1 to 200 printable characters.",
       missingPath: null,
@@ -219,6 +223,8 @@ Deno.test("what the contract leaves untyped is read as files and problems, and s
       file: "a.md",
       line: 2,
       column: null,
+      severity: "error",
+      params: {},
       code: "x",
       message: "M",
       missingPath: null,
@@ -242,8 +248,30 @@ Deno.test("a server problem that starts with Column N gives the column and the r
     file: "SKILL.md",
     line: 3,
     column: 18,
+    severity: "error",
+    params: {},
     code: "invalid_yaml",
     message: "The colon starts a new field.",
     missingPath: null,
   }]);
+});
+
+Deno.test("a server problem keeps its severity, its params and the column the server gave", () => {
+  const check = typedCheck({
+    ok: true,
+    draftVersion: 2,
+    problems: [{
+      file: "SKILL.md",
+      line: 4,
+      column: 7,
+      severity: "warning",
+      params: { target: "b.md", skip: [1], count: 2 },
+      code: "reference_chain",
+      message: "M",
+      missingPath: null,
+    }],
+  } as never);
+  assertEquals(check.problems[0].severity, "warning");
+  assertEquals(check.problems[0].column, 7);
+  assertEquals(check.problems[0].params, { target: "b.md", count: 2 });
 });
