@@ -7,7 +7,16 @@ const overflowingCode =
   "const deliberatelyOverflowingIdentifier = 'runtime-overflow-proof-without-wrapping';"
     .repeat(12);
 
-const diffCode = "-old line\n+new line\n unchanged";
+const diffCode = [
+  "diff --git a/src/greeting.ts b/src/greeting.ts",
+  "--- a/src/greeting.ts",
+  "+++ b/src/greeting.ts",
+  "@@ -1,3 +1,3 @@",
+  " export function greet(name: string) {",
+  '-  return "Hello";',
+  "+  return `Hello, ${name}`;",
+  " }",
+].join("\n");
 
 const meta = {
   title: "Bakery/Organisms/CodeBlock",

@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
+import { CodeDiff } from "../code-diff-view.tsx";
 
 export type CodeBlockProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLElement>, "children">>
@@ -11,11 +12,6 @@ export type CodeBlockProps =
     state?: "default" | "copied" | "overflowing" | "long-content";
     variant?: "plain" | "syntax" | "command";
   };
-
-function changeOf(line: string): "added" | "removed" | undefined {
-  if (line.startsWith("+")) return "added";
-  return line.startsWith("-") ? "removed" : undefined;
-}
 
 export function CodeBlock(
   {
@@ -37,16 +33,6 @@ export function CodeBlock(
       data-state={state}
       data-variant={variant}
       data-ui-component="codeBlock"
-    ><code data-language={language}>{language === "diff"
-        ? code.split("\n").map((line, index) => (
-          <span
-            className="ui-code-block__line"
-            data-change={changeOf(line)}
-            key={index}
-          >
-            {line}{"\n"}
-          </span>
-        ))
-        : code}</code>{copied ? <span aria-live="polite" className="ui-code-block__copied">Copied</span> : null}</pre>
+    ><code data-language={language}>{language === "diff" ? <CodeDiff code={code} /> : code}</code>{copied ? <span aria-live="polite" className="ui-code-block__copied">Copied</span> : null}</pre>
   );
 }

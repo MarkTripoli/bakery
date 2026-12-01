@@ -193,6 +193,7 @@ export function useSkillDraft(
     path: string,
     runnable = false,
     contentBase64 = textToBase64(""),
+    declaredType = "",
   ): Promise<DraftFile | null> => {
     const next = await apply((current) =>
       api.saveSkillDraftFile({
@@ -200,7 +201,7 @@ export function useSkillDraft(
         id: skill.id,
         input: {
           path,
-          mediaType: mediaTypeFor(path, contentBase64),
+          mediaType: mediaTypeFor(path, contentBase64, declaredType),
           isExecutable: isScript(path) ? runnable : undefined,
           contentBase64,
         },
@@ -255,7 +256,11 @@ export function useSkillDraft(
     return renamed;
   };
 
-  const replaceFile = async (file: DraftFile, contentBase64: string) => {
+  const replaceFile = async (
+    file: DraftFile,
+    contentBase64: string,
+    declaredType = "",
+  ) => {
     delete buffered.current[file.id];
     const next = await apply((current) =>
       api.saveSkillDraftFile({
@@ -263,7 +268,7 @@ export function useSkillDraft(
         id: skill.id,
         input: {
           path: file.path,
-          mediaType: mediaTypeFor(file.path, contentBase64),
+          mediaType: mediaTypeFor(file.path, contentBase64, declaredType),
           isExecutable: file.isExecutable,
           contentBase64,
         },

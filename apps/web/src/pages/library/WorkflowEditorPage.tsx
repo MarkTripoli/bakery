@@ -2429,16 +2429,17 @@ export function WorkflowEditorPage(
               if (!open) setCodeOpen(false);
             }}
           >
-            <UI.CodeBlock
+            <UI.CodeEditor
               aria-label={translate("library.editor.code.label" as never)}
-              code={readableSource(
+              data-testid="workflow-code"
+              initialText={readableSource(
                 versionSource(
                   workflow.data ?? { name: "", description: "" },
                   draft,
                 ).sourceYaml ?? "",
               )}
               language="yaml"
-              variant="syntax"
+              readOnly
             />
           </UI.Dialog>
         )
