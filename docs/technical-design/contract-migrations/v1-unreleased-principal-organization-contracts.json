@@ -1,12 +1,12 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c0894c7c9f10c7976b583ed268db8b084751b418"
+    "868347327e08de2bdeea36c3aa3812fa16f11415"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:afc45c2e6c069ccfe29d2c701bfdb0658541bb4709029ae9ca7b71d8dc598e26",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main c0894c7c. The earlier approval for 9e9eb45b is displaced.",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 86834732. The earlier approval for 9e9eb45b is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",

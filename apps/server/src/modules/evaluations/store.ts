@@ -12,6 +12,7 @@ import {
   type EvaluationCheckSpec,
 } from "@bakery/contracts/evaluation-scoring";
 import { StandardError } from "@bakery/contracts/http";
+import { ModelScorerConfig } from "@bakery/contracts/model-scorer-config";
 import {
   appendDomainEvent,
   type PgTransactionClient,
@@ -130,6 +131,12 @@ const definition = (row: DefinitionRow) => ({
   version: Number(row.version),
 });
 
+function modelScorerConfigOf(config: unknown): ModelScorerConfig {
+  const parsed = ModelScorerConfig.safeParse(config);
+  if (!parsed.success) unprocessable("config", "model_scorer_config_invalid");
+  return parsed.data;
+}
+
 /**
  * A scorer revision. The same slug and revision again with the same content
  * answers the stored row; with other content it is a conflict, since a
@@ -146,11 +153,14 @@ export async function createDefinition(
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
+  const config = input.evaluatorType === "model"
+    ? modelScorerConfigOf(input.config)
+    : input.config;
   const digest = await sha256(canonical({
     slug: input.slug,
     revision: input.revision,
     evaluatorType: input.evaluatorType,
-    config: input.config,
+    config,
   }));
   const inserted = await tx.query<DefinitionRow>(
     `insert into bakery.evaluation_definitions
@@ -163,7 +173,7 @@ export async function createDefinition(
       input.slug,
       input.revision,
       input.evaluatorType,
-      JSON.stringify(input.config),
+      JSON.stringify(config),
       digest,
       principalId,
     ],
