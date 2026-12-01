@@ -97,7 +97,8 @@ Deno.test("AC1: a counter plugin is authored, published privately, installed for
     assertEquals(installs.rows[0].scope, "personal");
     assertEquals(installs.rows[0].owner_principal_id, run.actorPrincipalId);
     assertEquals(installs.rows[0].plugin_version_id, run.pluginVersionId);
-    assertEquals(installs.rows[0].status, "enabled");
+    assertEquals(installs.rows[0].status, "disabled");
+    assertEquals(await grantsOf(fixture, run.pluginInstallId), []);
     const state = await stateOf(fixture, run.pluginInstallId);
     assertEquals(state.length, 1);
     assertEquals(state[0].namespace, "counter");
@@ -131,6 +132,8 @@ Deno.test("AC1: a counter plugin is authored, published privately, installed for
       [fixture.organizationId, run.pluginInstallId],
     );
     assertEquals(pinned.rows[0].plugin_version_id, revised.pluginVersionId);
+    assertEquals(await statusOf(fixture, run.pluginInstallId), "disabled");
+    assertEquals(await grantsOf(fixture, run.pluginInstallId), []);
     assertEquals(preview.results, [
       { count: 1 },
       { migrated: true },
@@ -151,6 +154,71 @@ Deno.test("AC1: a counter plugin is authored, published privately, installed for
     );
     assertEquals(read.status, 200);
     assertEquals((await read.json()).status, "succeeded");
+  });
+});
+
+type AuthoringFixture = Parameters<
+  Parameters<typeof withAuthoringFixture>[1]
+>[0]["fixture"];
+
+async function grantsOf(fixture: AuthoringFixture, installId: string) {
+  const result = await fixture.pgDatabase.query<{ capability: string }>(
+    `select capability from bakery.plugin_install_grants
+      where organization_id = $1 and plugin_install_id = $2
+      order by capability`,
+    [fixture.organizationId, installId],
+  );
+  return result.rows.map((row) => row.capability);
+}
+
+async function statusOf(fixture: AuthoringFixture, installId: string) {
+  const result = await fixture.pgDatabase.query<{ status: string }>(
+    `select status from bakery.plugin_installs
+      where organization_id = $1 and id = $2`,
+    [fixture.organizationId, installId],
+  );
+  return result.rows[0].status;
+}
+
+Deno.test("a revision of an install its author turned on keeps it on, granted what the new version declares", () => {
+  const generator = scriptedGenerator([
+    counterPackage(),
+    counterPackage({
+      "manifest.json": COUNTER_V2_MANIFEST,
+      "job.ts": COUNTER_V2_JOB,
+    }),
+  ]);
+  const preview = previewRunner(localDenoRuntime());
+  return withAuthoringFixture({ generator, preview }, async ({ fixture }) => {
+    const run = await authored(fixture);
+    assertEquals(run.status, "succeeded", JSON.stringify(run));
+    const turnedOn = await fixture.app.fetch(
+      new Request(
+        `${fixture.config.publicBaseUrl}/v1/plugin-installs/${run.pluginInstallId}`,
+        {
+          method: "PATCH",
+          headers: {
+            Origin: fixture.config.publicBaseUrl,
+            Cookie: fixture.adminCookie,
+            "Bakery-Organization-Id": fixture.organizationId,
+            "Content-Type": "application/json",
+            "Idempotency-Key": crypto.randomUUID(),
+          },
+          body: JSON.stringify({ status: "enabled" }),
+        },
+      ),
+    );
+    assertEquals(turnedOn.status, 200, await turnedOn.text());
+    const revised = await authored(fixture, {
+      installId: run.pluginInstallId,
+    });
+    assertEquals(revised.status, "succeeded", JSON.stringify(revised));
+    assertEquals(await statusOf(fixture, run.pluginInstallId), "enabled");
+    const declared = JSON.parse(COUNTER_V2_MANIFEST).requestedCapabilities;
+    assertEquals(
+      await grantsOf(fixture, run.pluginInstallId),
+      [...declared].sort(),
+    );
   });
 });
 
