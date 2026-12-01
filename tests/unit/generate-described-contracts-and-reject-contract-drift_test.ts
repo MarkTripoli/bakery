@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "4216d2937556d52f6a5a5e9c443cc3535f73cb4f",
+    "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e",
   ];
+  const draftOriginEnumRebindBase = "4216d2937556d52f6a5a5e9c443cc3535f73cb4f";
+  const draftOriginEnumRebindDigest =
+    "sha256:40ef6c60d59ba2471105b9d211e01930df84ac9a656b91738fef3a4385885129";
   const draftOriginRebindBase = "f4b3496363c157fd5d5b5de7ba2397ac63be729b";
   const draftOriginRebindDigest =
     "sha256:cc0cf5997e9373e0c7f82569bff3ff20e9538658a7fa9f9175e491705673b5ac";
@@ -1383,6 +1386,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    draftOriginEnumRebind,
     draftOriginRebind,
     rollbackWordingRebind,
     batchRunRebind,
@@ -1405,6 +1409,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      draftOriginEnumRebind,
       draftOriginRebind,
       rollbackWordingRebind,
       batchRunRebind,
@@ -1430,6 +1435,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[draftOriginEnumRebindBase], draftOriginEnumRebindDigest],
       [[draftOriginRebindBase], draftOriginRebindDigest],
       [[rollbackWordingRebindBase], rollbackWordingRebindDigest],
       [[batchRunRebindBase], batchRunRebindDigest],
