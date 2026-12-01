@@ -182,6 +182,7 @@ export function MachineAccounts(
           <UI.SegmentedControl
             aria-label={say("machines.accounts.view.label")}
             name="machine-accounts-view"
+            variant="inline"
             value={view}
             onChange={(next) =>
               setView(next === "everyone" ? "everyone" : "mine")}
@@ -216,7 +217,9 @@ export function MachineAccounts(
               const line = lines.find((entry) =>
                 entry.row.binding?.id === row.id
               );
-              return line === undefined ? null : actionCell(line);
+              return line === undefined
+                ? null
+                : <UI.Inline variant="end">{actionCell(line)}</UI.Inline>;
             }}
           />
         )

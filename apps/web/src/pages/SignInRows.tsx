@@ -148,7 +148,7 @@ export function SignInRows(
     planLabel(row) ?? say("settings.signIns.planUnknown");
   const checkedOf = (row: ProviderSignIn) =>
     row.lastCheckedAt === null
-      ? say("machines.never")
+      ? say("machines.accounts.neverChecked")
       : time(row.lastCheckedAt);
   const checkedLine = (row: ProviderSignIn) =>
     row.lastCheckedAt === null

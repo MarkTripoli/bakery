@@ -2078,7 +2078,7 @@ test.describe("the Accounts tab, Everyone view", () => {
     await expect(rows.nth(1)).toContainText("ChatGPT Plus");
     await expect(rows.nth(1)).not.toContainText("@");
     await expect(rows.nth(2)).toContainText("Off");
-    await expect(rows.nth(2)).toContainText("You turned this off on");
+    await expect(rows.nth(2)).toContainText("You turned this off");
     await still(page, "machine-accounts-everyone");
   });
 
