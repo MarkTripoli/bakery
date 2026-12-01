@@ -267,7 +267,7 @@ async function loadBaseInstall(
       params: { reason: "plugin_install_not_found" },
     });
   }
-  if (row.status !== "enabled") {
+  if (row.status !== "enabled" && row.status !== "disabled") {
     throw new StandardError({
       code: "STATE_CONFLICT",
       params: { reason: "plugin_install_not_enabled" },
@@ -896,6 +896,7 @@ export async function runPluginAuthoring(
             versionId: version.id,
             scope: "personal",
           })).id;
+          await updatePluginInstall(context, { status: "disabled" }, installId);
         } else {
           installId = base.id;
           // Exactly the added capabilities are approved, and only because each
@@ -1006,6 +1007,7 @@ export async function runPluginAuthoring(
           organizationId,
           installId: pending.installId,
           stateNamespaces: manifest.stateNamespaces,
+          declaredCapabilities: manifest.requestedCapabilities,
         })(call)
       );
     const runPreview = async (
