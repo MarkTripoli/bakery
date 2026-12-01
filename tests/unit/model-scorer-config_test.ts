@@ -6,6 +6,7 @@ import {
 
 const PINNED = Object.freeze({
   harness: "codex",
+  agentVersionId: "6f1d2c3a-4b5e-4f60-8a71-92b3c4d5e6f7",
   model: "gpt-6.2-sol",
   rubric: "Score 1 when the answer is correct.",
   passThreshold: 0.75,
@@ -32,6 +33,13 @@ Deno.test("a model scorer config refuses a missing pin, a server call, a key and
     { ...PINNED, passThreshold: 1.01 },
     { ...PINNED, apiKey: "sk-test" },
     { harness: PINNED.harness, model: PINNED.model, rubric: PINNED.rubric },
+    { ...PINNED, agentVersionId: "not-a-uuid" },
+    {
+      harness: PINNED.harness,
+      model: PINNED.model,
+      rubric: PINNED.rubric,
+      passThreshold: PINNED.passThreshold,
+    },
   ];
   for (const config of refused) {
     assertEquals(
