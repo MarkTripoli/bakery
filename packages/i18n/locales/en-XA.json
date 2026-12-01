@@ -8439,7 +8439,6 @@
   "machines.accounts.everyone.offline": "⟦{machine} ïš ôƒƒļïñë. Ŧûŕñ ôƒƒ àñð Šïĝñ ôûŧ ƒïñïšĥ ŵĥëñ ïŧ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "machines.accounts.everyone.empty": "⟦Šïĝñ-ïñš àþþëàŕ ĥëŕë ŵĥëñ þëôþļë šïĝñ ïñ ŧô à çôðïñĝ àĝëñŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "machines.accounts.everyone.caption": "⟦Ëṽëŕÿôñë'š çôðïñĝ-àĝëñŧ šïĝñ-ïñš ôñ {machine} ŧëšŧ çôþÿ ŧëš⟧",
-  "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧",
   "library.evaluations.start.button": "⟦Šŧàŕŧ à ŕûñ ŧ⟧",
   "library.evaluations.start.title": "⟦Šŧàŕŧ à ŕûñ ŧ⟧",
   "library.evaluations.start.what": "⟦Ŵĥàŧ ŧô ɱëàšûŕë ŧëš⟧",
@@ -8501,5 +8500,6 @@
   "library.evaluation.partial": "⟦{done} ôƒ {total} ɱëàšûŕëð. Ɓàķëŕÿ ɱëàšûŕëš ûþ ŧô 2,000 àŧ à ŧïɱë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "library.evaluation.measureNext": "⟦Ṁëàšûŕë ŧĥë ñëẋŧ {count} ŧëšŧ ç⟧",
   "library.evaluation.measureFailed": "⟦Ṁëàšûŕïñĝ ðïð ñôŧ šŧàŕŧ. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
+  "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧"
 }

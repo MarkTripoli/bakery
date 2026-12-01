@@ -73,6 +73,29 @@ for (
       expect(options).toEqual(["Choose a version", "Version 6", "Version 5"]);
     });
 
+    test("the older-version switch keeps its label beside it, and the chosen set's whole name shows under the field", async ({ page }) => {
+      const { dialog } = await openDialog(page);
+      const beside = await dialog.getByRole("switch", {
+        name: "Also measure an older version, to compare",
+      }).evaluate((input) => {
+        const label = input.closest("label");
+        const text = [...(label?.childNodes ?? [])].find((node) =>
+          node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+        );
+        if (!text) return false;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getBoundingClientRect().top <
+          input.getBoundingClientRect().bottom;
+      });
+      expect(beside).toBe(true);
+      await dialog.getByRole("combobox", { name: /Test cases/ })
+        .selectOption({ index: 1 });
+      await expect(
+        dialog.getByTestId("evaluation-start-set-name"),
+      ).toHaveText("Support questions · 5 test cases · fixed on Nov 20, 2026");
+    });
+
     test("a scorer read by a model, a check that is turned off, and an older version are shown disabled with the reason", async ({ page }) => {
       const { dialog } = await openDialog(page);
       await expect(dialog.getByRole("checkbox", { name: "polite-tone" }))

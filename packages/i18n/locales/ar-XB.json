@@ -8439,7 +8439,6 @@
   "machines.accounts.everyone.offline": "⟪{machine} is offline. Turn off and Sign out finish when it is back.⟫",
   "machines.accounts.everyone.empty": "⟪Sign-ins appear here when people sign in to a coding agent on {machine}.⟫",
   "machines.accounts.everyone.caption": "⟪Everyone's coding-agent sign-ins on {machine}⟫",
-  "library.evaluation.again": "⟪Run again⟫",
   "library.evaluations.start.button": "⟪Start a run⟫",
   "library.evaluations.start.title": "⟪Start a run⟫",
   "library.evaluations.start.what": "⟪What to measure⟫",
@@ -8501,5 +8500,6 @@
   "library.evaluation.partial": "⟪{done} of {total} measured. Bakery measures up to 2,000 at a time.⟫",
   "library.evaluation.measureNext": "⟪Measure the next {count}⟫",
   "library.evaluation.measureFailed": "⟪Measuring did not start. Nothing changed. Try again.⟫",
-  "library.evaluations.result.notRunModel": "⟪Not run: Bakery cannot run scorers read by a model yet.⟫"
+  "library.evaluations.result.notRunModel": "⟪Not run: Bakery cannot run scorers read by a model yet.⟫",
+  "library.evaluation.again": "⟪Run again⟫"
 }
