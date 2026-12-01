@@ -53,7 +53,6 @@ export function RevokeSessionsScreen(
         description={translate(
           "auth.settings.sessions.revoke.notFoundDescription",
         )}
-        inset="page"
         layout="centered"
         title={translate("auth.settings.sessions.revoke.notFoundTitle")}
         titleStyle="heading"

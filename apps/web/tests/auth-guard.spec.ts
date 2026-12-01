@@ -318,6 +318,13 @@ test.describe("sessions and expiry say only what is true", () => {
     await expect(page.getByRole("button", { name: /^Sign out \d/ }))
       .toHaveCount(0);
     expect(revokeCalls).toEqual([]);
+    if ((page.viewportSize()?.width ?? 1440) < 600) {
+      const selector = page.getByLabel("Settings sections, Active sessions");
+      const block = page.getByTestId("revoke-sessions-not-found");
+      expect((await block.boundingBox())?.x).toBe(
+        (await selector.boundingBox())?.x,
+      );
+    }
     await shot(page, "revoke-session-not-found");
     await page.getByRole("button", { name: "Back to sessions" }).click();
     await expect(page).toHaveURL("/settings/sessions");
