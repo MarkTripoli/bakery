@@ -398,6 +398,11 @@ test.describe("channels", () => {
     await page.getByRole("button", { name: "Make a new secret" }).last()
       .click();
     await expect(page.getByText("bkr_whsec_rotated_1")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Signing secret" }))
+      .toHaveCount(1);
+    const strip = (await page.getByRole("tablist").boundingBox())!;
+    const shown = (await page.getByText("bkr_whsec_rotated_1").boundingBox())!;
+    expect(shown.y).toBeGreaterThan(strip.y + strip.height);
     await page.getByRole("button", { name: "I have copied it" }).click();
     await expect(page.getByText("bkr_whsec_rotated_1")).toHaveCount(0);
     await page.getByRole("tab", { name: "Settings" }).click();
@@ -437,6 +442,48 @@ test.describe("channels", () => {
     await page.getByRole("button", { name: "Send a test alert" }).click();
     await expect(page.getByText("Test failed.")).toBeVisible();
     await expect(page.getByText("upstream down")).toBeVisible();
+    await expect(page.getByText("answered 500 in 120 ms")).toBeVisible();
+    await expect(page.getByText("The receiver answered 500.")).toHaveCount(1);
+    await still(page, "alert-channel-test-failed");
+  });
+
+  test("a failed test that answered with a web page shows the code and no markup", async ({ page }) => {
+    await alertsFixture(page, {
+      channels: [alertChannel(1, { name: "Ops hook" })],
+      testResult: {
+        ok: false,
+        status: 502,
+        reason: "The receiver answered 502.",
+        answer: "<html><body><h1>Bad gateway</h1></body></html>",
+        tookMs: 80,
+      },
+    });
+    await page.goto(`${TAB}/channels/${alertChannel(1).id}`);
+    await page.getByRole("tab", { name: "Test" }).click();
+    await page.getByRole("button", { name: "Send a test alert" }).click();
+    await expect(page.getByText("answered 502 in 80 ms")).toBeVisible();
+    await expect(page.getByText("<html>", { exact: false })).toHaveCount(0);
+  });
+
+  test("on a phone the channel's buttons are as wide as its fields", async ({ page }) => {
+    test.skip(page.viewportSize()!.width > 743, "the phone layout");
+    await alertsFixture(page, {
+      channels: [alertChannel(1, { name: "Ops hook" })],
+    });
+    await page.goto(`${TAB}/channels/${alertChannel(1).id}`);
+    await page.getByRole("textbox", { name: "Name" }).fill("Ops hook 2");
+    const field = (await page.getByRole("textbox", { name: "Name" })
+      .boundingBox())!;
+    for (const name of ["Save", "Cancel"]) {
+      const button = (await page.getByRole("button", { name, exact: true })
+        .boundingBox())!;
+      expect(Math.abs(button.width - field.width)).toBeLessThan(2);
+    }
+    await page.getByRole("tab", { name: /^Test/ }).click();
+    await page.getByRole("button", { name: "Send a test alert" }).focus();
+    const send = (await page.getByRole("button", { name: "Send a test alert" })
+      .boundingBox())!;
+    expect(Math.abs(send.width - field.width)).toBeLessThan(2);
   });
 
   test("an unknown channel says it was not found", async ({ page }) => {
@@ -491,4 +538,63 @@ test("every tab shows the alert banner while one is happening", async ({ page })
   );
   await page.getByRole("tab", { name: "Destinations" }).click();
   await expect(page).toHaveURL(/\/installation\/monitoring$/);
+});
+
+test("on a phone the four tabs fit without being cut", async ({ page }) => {
+  test.skip(page.viewportSize()!.width > 743, "the phone layout");
+  await alertsFixture(page, {
+    channels: [alertChannel(1, { name: "Ops hook", state: "failing" })],
+    rules: [
+      alertRule("service_down"),
+      alertRule("worker_lost", { firing: 1 }),
+      alertRule("queue_age"),
+      alertRule("route_incident"),
+      alertRule("export_loss"),
+    ],
+  });
+  await page.goto(`${TAB}?tab=channels`);
+  const fits = await page.getByRole("tablist").evaluate((list) =>
+    list.scrollWidth <= list.clientWidth
+  );
+  expect(fits).toBe(true);
+});
+
+test("the channels table lines each row's cells up on one line", async ({ page }) => {
+  test.skip(page.viewportSize()!.width <= 743, "the phone lists rows as cards");
+  await alertsFixture(page, {
+    channels: [alertChannel(1, { name: "Ops hook" })],
+  });
+  await page.goto(`${TAB}?tab=channels`);
+  const row = page.getByRole("row").filter({ hasText: "Ops hook" });
+  const centre = async (text: string | RegExp) => {
+    const box = (await row.getByText(text).first().boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const name = await centre("Ops hook");
+  expect(Math.abs((await centre("Signed webhook")) - name)).toBeLessThan(3);
+  expect(Math.abs((await centre(/Working|Not tested yet/)) - name))
+    .toBeLessThan(3);
+});
+
+test("on a phone the alert's limit and its last times stack", async ({ page }) => {
+  await alertsFixture(page, {
+    rules: [
+      alertRule("service_down"),
+      alertRule("worker_lost"),
+      alertRule("queue_age"),
+      alertRule("route_incident"),
+      alertRule("export_loss"),
+    ],
+  });
+  await page.goto(`${TAB}/queue_age`);
+  const limit = (await page.getByRole("heading", { name: "The limit" })
+    .boundingBox())!;
+  const last = (await page.getByRole("heading", { name: "Last five times" })
+    .boundingBox())!;
+  if (page.viewportSize()!.width <= 743) {
+    expect(last.y).toBeGreaterThan(limit.y + limit.height);
+  } else {
+    expect(Math.abs(last.y - limit.y)).toBeLessThan(4);
+  }
+  await expect(page.getByText("Nothing is wrong right now.")).toBeVisible();
 });

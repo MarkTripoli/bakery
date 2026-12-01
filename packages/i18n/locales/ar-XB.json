@@ -8785,7 +8785,6 @@
   "installation.monitoring.tabs.settings": "⟪Settings⟫",
   "installation.monitoring.tabs.settingsUnsaved": "⟪Settings · not saved⟫",
   "installation.monitoring.tabs.test": "⟪Test and status⟫",
-  "installation.monitoring.form.whatToSend": "⟪What to send: {names}⟫",
   "installation.monitoring.form.nothingChosen": "⟪nothing chosen yet⟫",
   "installation.monitoring.form.change": "⟪Change⟫",
   "installation.monitoring.alerts.tabs.channels": "⟪Alert channels⟫",
@@ -8799,5 +8798,8 @@
   "installation.monitoring.alerts.channel.tabs.test": "⟪Test⟫",
   "installation.monitoring.alerts.channel.tabs.secret": "⟪Signing secret⟫",
   "installation.monitoring.alerts.rule.limitHeading": "⟪The limit⟫",
-  "installation.monitoring.alerts.channel.status.sectionHeading": "⟪Status⟫"
+  "installation.monitoring.alerts.channel.status.sectionHeading": "⟪Status⟫",
+  "installation.monitoring.status.empty": "⟪Nothing has been sent to this destination yet.⟫",
+  "installation.monitoring.alerts.channel.test.failedBody": "⟪The receiver answered {status} in {ms} ms.⟫",
+  "installation.monitoring.form.whatToSend": "⟪{names}⟫"
 }

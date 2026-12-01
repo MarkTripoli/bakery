@@ -2677,15 +2677,31 @@
 .ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox + .ui-text {
   padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
 }
-/* On a phone the save row stacks, full width, Save first. */
+/* On a phone the save row stacks, full width, Save first, and a button that
+   stands alone in a section is full width too. */
 @media (max-width: 743px) {
-  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions] {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--end[data-form-actions] {
     align-items: stretch;
     flex-direction: column-reverse;
   }
-  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions] .ui-button {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline > .ui-button {
     inline-size: 100%;
   }
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-settings-content[data-page="installation-monitoring"] .ui-tabs__list,
+  .ui-settings-content[data-page="installation-alerts"] .ui-tabs__list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.ui-settings-content[data-page="installation-alerts"] .ui-data-table td {
+  vertical-align: middle;
 }
 
 .ui-settings-content[data-page="plugin-authoring"] fieldset[data-group="plain"] {

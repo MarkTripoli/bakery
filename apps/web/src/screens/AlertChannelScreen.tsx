@@ -3,7 +3,11 @@ import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import type { AlertChannelTestResult } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import type { ChannelRow, ChannelState } from "./monitoring/alerts-display.ts";
+import {
+  type ChannelRow,
+  type ChannelState,
+  plainAnswer,
+} from "./monitoring/alerts-display.ts";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -323,7 +327,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           description={editing.lastAnswerAt === null
             ? translate(`${A}channel.status.never`)
             : `${when(editing.lastAnswerAt)}${
-              editing.lastAnswerReason === null
+              editing.lastAnswerReason === null || editing.state === "failing"
                 ? ""
                 : ` · ${editing.lastAnswerReason}`
             }`}
@@ -386,7 +390,6 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           </UI.InlineNotice>
         )
         : null}
-      {secretPanel}
       {editing === null
         ? (
           <UI.Stack gap="spacious">
@@ -412,7 +415,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
                 {testSection}
               </UI.Stack>
             }
-            secret={secretSection}
+            secret={props.issued === null ? secretSection : secretPanel}
           />
         )}
       <UI.AlertDialog
@@ -489,6 +492,7 @@ function TestResult({ test }: { readonly test: ChannelTest }) {
     );
   }
   const result = test.result;
+  const answer = plainAnswer(result.answer);
   return result.ok
     ? (
       <UI.InlineNotice tone="success">
@@ -502,11 +506,15 @@ function TestResult({ test }: { readonly test: ChannelTest }) {
     : (
       <UI.InlineNotice tone="error">
         <strong>{translate(`${A}channel.test.failed`)}</strong>{" "}
-        {result.reason ?? ""}
-        {` ${translate(`${A}channel.test.took`, { ms: result.tookMs })}`}
-        {result.answer !== null
-          ? <UI.DataText>{result.answer}</UI.DataText>
-          : null}
+        {result.status === null
+          ? `${result.reason ?? ""} ${
+            translate(`${A}channel.test.took`, { ms: result.tookMs })
+          }`
+          : translate(`${A}channel.test.failedBody`, {
+            status: result.status,
+            ms: result.tookMs,
+          })}
+        {answer !== null ? <UI.DataText>{answer}</UI.DataText> : null}
       </UI.InlineNotice>
     );
 }

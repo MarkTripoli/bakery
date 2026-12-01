@@ -92,6 +92,9 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
   const showSavedAs = rule.unit === "seconds" && savedSeconds !== null &&
     !isWholeMinutes(savedSeconds);
   const now = new Date();
+  const readingLine = `${props.reading ?? translate(`${A}rule.readingQuiet`)} ${
+    translate(`${A}rule.recovery`)
+  }`;
 
   return (
     <UI.SettingsContent data-page="installation-alert-rule">
@@ -170,13 +173,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
                     value={props.entered}
                   />
                 </UI.Field>
-                {props.reading === null
-                  ? (
-                    <UI.Text variant="muted">
-                      {translate(`${A}rule.readingQuiet`)}
-                    </UI.Text>
-                  )
-                  : <UI.Text variant="muted">{props.reading}</UI.Text>}
+                <UI.Text variant="muted">{readingLine}</UI.Text>
                 {showSavedAs
                   ? (
                     <UI.Text variant="muted">
@@ -186,12 +183,7 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
                   : null}
               </UI.SettingsSection>
             )
-            : (
-              <UI.Text variant="muted">
-                {props.reading ?? translate(`${A}rule.readingQuiet`)}
-              </UI.Text>
-            )}
-          <UI.Text variant="muted">{translate(`${A}rule.recovery`)}</UI.Text>
+            : <UI.Text variant="muted">{readingLine}</UI.Text>}
           {hasLimit
             ? (
               <UI.Inline data-form-actions gap="standard" variant="end">

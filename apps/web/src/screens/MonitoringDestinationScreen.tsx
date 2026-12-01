@@ -8,6 +8,7 @@ import type {
 } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { plainAnswer } from "./monitoring/alerts-display.ts";
 import {
   NOTICE_KEYS,
   type SaveNotice,
@@ -448,35 +449,44 @@ export function MonitoringDestinationScreen(
       title={translate("installation.monitoring.status.heading")}
       variant="stack"
     >
-      <UI.DescriptionList>
-        <UI.DescriptionItem
-          description={editing.lastAcceptedAt === null
-            ? translate("installation.monitoring.status.never")
-            : when(editing.lastAcceptedAt)}
-          title={translate("installation.monitoring.column.lastSent")}
-        />
-        <UI.DescriptionItem
-          description={editing.lastAnswerReason ??
-            translate("installation.monitoring.status.noAnswer")}
-          title={translate("installation.monitoring.status.answer")}
-        />
-        <UI.DescriptionItem
-          description={editing.dropped === 0
-            ? "0"
-            : editing.droppedSince === null
-            ? translate(
-              "installation.monitoring.status.droppedCount",
-              {
-                count: editing.dropped,
-              },
-            )
-            : translate("installation.monitoring.status.dropped", {
-              count: editing.dropped,
-              since: when(editing.droppedSince),
-            })}
-          title={translate("installation.monitoring.column.dropped")}
-        />
-      </UI.DescriptionList>
+      {editing.lastAcceptedAt === null && editing.lastAnswerReason === null &&
+          editing.dropped === 0
+        ? (
+          <UI.Text variant="muted">
+            {translate("installation.monitoring.status.empty")}
+          </UI.Text>
+        )
+        : (
+          <UI.DescriptionList>
+            <UI.DescriptionItem
+              description={editing.lastAcceptedAt === null
+                ? translate("installation.monitoring.status.never")
+                : when(editing.lastAcceptedAt)}
+              title={translate("installation.monitoring.column.lastSent")}
+            />
+            <UI.DescriptionItem
+              description={editing.lastAnswerReason ??
+                translate("installation.monitoring.status.noAnswer")}
+              title={translate("installation.monitoring.status.answer")}
+            />
+            <UI.DescriptionItem
+              description={editing.dropped === 0
+                ? "0"
+                : editing.droppedSince === null
+                ? translate(
+                  "installation.monitoring.status.droppedCount",
+                  {
+                    count: editing.dropped,
+                  },
+                )
+                : translate("installation.monitoring.status.dropped", {
+                  count: editing.dropped,
+                  since: when(editing.droppedSince),
+                })}
+              title={translate("installation.monitoring.column.dropped")}
+            />
+          </UI.DescriptionList>
+        )}
     </UI.SettingsSection>
   );
   return (
@@ -659,8 +669,8 @@ function TestResult({ test }: { readonly test: MonitoringTest }) {
                 ms: result.tookMs,
               })
             }`}
-            {result.answer !== null
-              ? <UI.DataText>{result.answer}</UI.DataText>
+            {plainAnswer(result.answer) !== null
+              ? <UI.DataText>{plainAnswer(result.answer)}</UI.DataText>
               : null}
           </UI.InlineNotice>
         )}

@@ -154,7 +154,7 @@ for (
       await expect(page.getByText("Sign-in header name")).toBeVisible();
       await expect(page.getByText("Sign-in header value")).toBeVisible();
       await expect(
-        page.getByText("What to send: Workflow results, System health"),
+        page.getByText("Workflow results, System health", { exact: true }),
       ).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "monitoring-add");

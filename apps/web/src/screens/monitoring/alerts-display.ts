@@ -238,3 +238,9 @@ export function firedBefore(
 export function happeningCount(rules: readonly RuleRow[]): number {
   return rules.reduce((total, rule) => total + rule.firing, 0);
 }
+
+export function plainAnswer(answer: string | null): string | null {
+  if (answer === null) return null;
+  const text = answer.trim();
+  return text === "" || /<\/?[a-z!][^>]*>?/i.test(text) ? null : text;
+}
