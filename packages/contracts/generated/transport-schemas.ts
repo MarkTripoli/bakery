@@ -39595,6 +39595,7 @@ const transportSchemas = {
         "hiddenCount",
         "canceledAt",
         "canceledBy",
+        "runId",
         "completedAt",
         "createdAt",
         "updatedAt",
@@ -39624,6 +39625,7 @@ const transportSchemas = {
         "hiddenCount": "integer",
         "canceledAt": "timestamp|null",
         "canceledBy": "uuid|null",
+        "runId": "uuid|null",
         "completedAt": "timestamp|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -39637,6 +39639,7 @@ const transportSchemas = {
         "optionalReport",
         "canceledAt",
         "canceledBy",
+        "runId",
         "completedAt"
       ],
       "description": "An evaluation batch with what it used, its state, counts and coverage of the candidate's required results, and the gate's answer.",
@@ -39664,6 +39667,7 @@ const transportSchemas = {
         "hiddenCount": "Results the reader may not open; 0, since readers see the organization's evaluations.",
         "canceledAt": "When it was canceled.",
         "canceledBy": "The person who stopped it; null while it has not been canceled.",
+        "runId": "The offline kernel run the batch's scoring runs under, admitted by its first run and reused by every later one, so no external effect or brokered credential leaves Bakery for it; null until the batch is first run.",
         "completedAt": "When it settled.",
         "createdAt": "When it was admitted.",
         "updatedAt": "Last change.",
@@ -40443,6 +40447,7 @@ const transportSchemas = {
         "fromRelease",
         "toRelease",
         "detail",
+        "workHeld",
         "dismissedAt"
       ],
       "fieldTypes": {
@@ -40453,6 +40458,7 @@ const transportSchemas = {
         "fromRelease": "string|null",
         "toRelease": "string|null",
         "detail": "string|null",
+        "workHeld": "enum(state_moved|effect_uncertain)|null",
         "dismissedAt": "timestamp|null"
       },
       "nullableFields": [
@@ -40460,6 +40466,7 @@ const transportSchemas = {
         "fromRelease",
         "toRelease",
         "detail",
+        "workHeld",
         "dismissedAt"
       ],
       "description": "One thing that happened to the installed version of Bakery: an install, an update, a going back, a refusal, an answer given at the server's terminal, or a switch that was interrupted. Words and release ids only: no path, secret or task title. Installation administrators only.",
@@ -40471,6 +40478,7 @@ const transportSchemas = {
         "fromRelease": "The release id (the commit it was built from) the event moved away from or tried to move to, or null when it does not apply.",
         "toRelease": "The release id the event moved to or kept, or null when it does not apply.",
         "detail": "The launcher's first line for a refusal, in words; null for every other kind.",
+        "workHeld": "For rolled_back only: the going back worked but work stays held until a person checks it. state_moved: tasks, questions or budgets changed while Bakery was paused. effect_uncertain: an outside action may or may not have happened. Null when work resumed, and for every other kind.",
         "dismissedAt": "When an administrator dismissed the notice about this event, or null. The event stays in the history."
       }
     },

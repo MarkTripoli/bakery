@@ -14,6 +14,7 @@ import {
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import type { RunEnvironment } from "../work/run-environment.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { readBlobBytes } from "../knowledge/reads.ts";
 import {
@@ -439,6 +440,7 @@ type BatchRow = {
   canceled_at: Date | null;
   canceled_by: string | null;
   completed_at: Date | null;
+  run_id: string | null;
   created_at: Date;
   updated_at: Date;
   version: number;
@@ -809,6 +811,7 @@ async function viewOf(
     hiddenCount: 0,
     canceledAt: row.canceled_at ? iso(row.canceled_at) : null,
     canceledBy: row.canceled_by,
+    runId: row.run_id,
     completedAt: row.completed_at ? iso(row.completed_at) : null,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -915,6 +918,9 @@ export async function cancelBatch(
       where organization_id = $1 and id = $2`,
     [organizationId, id, principalId],
   );
+  if (row.run_id !== null) {
+    await finishBatchRun(tx, organizationId, row.run_id, "canceled");
+  }
   return await batchView(tx, organizationId, id);
 }
 
@@ -1282,16 +1288,22 @@ export async function runLocalCorpus(
   context: ActionContext,
   blobStore?: OrganizationBlobStore,
 ) {
-  const { transaction: tx, organizationId } = requireWorkTransaction(context);
+  const { transaction: tx, organizationId, principalId } =
+    requireWorkTransaction(context);
   const batchId = context.params.id;
   if (!batchId) notFound();
-  const batch = await tx.query<{ canceled_at: Date | null }>(
-    `select canceled_at from bakery.evaluation_batches
+  const batch = await tx.query<
+    { canceled_at: Date | null; run_id: string | null }
+  >(
+    `select canceled_at, run_id from bakery.evaluation_batches
       where organization_id = $1 and id = $2 for update`,
     [organizationId, batchId],
   );
-  if (!batch.rows[0]) notFound();
-  if (batch.rows[0].canceled_at !== null) conflict("batch_canceled");
+  const locked = batch.rows[0];
+  if (!locked) notFound();
+  if (locked.canceled_at !== null) conflict("batch_canceled");
+  const runId = locked.run_id ??
+    await admitOfflineBatchRun(tx, organizationId, principalId, batchId);
   const pending = await tx.query<RunRow>(
     `select r.id, r.role, r.case_id, c.input_artifact_version_id,
             d.evaluator_type, d.config
@@ -1387,7 +1399,77 @@ export async function runLocalCorpus(
     );
   }
   await settleBatchState(tx, organizationId, batchId);
-  return await batchView(tx, organizationId, batchId);
+  const view = await batchView(tx, organizationId, batchId);
+  if (view.state === "completed" || view.state === "completed_with_errors") {
+    await finishBatchRun(tx, organizationId, runId, "completed");
+  }
+  return view;
+}
+
+const BATCH_RUN_ENVIRONMENT: RunEnvironment = "offline";
+const BATCH_RUN_STEP_KEY = "evaluation.score";
+
+async function admitOfflineBatchRun(
+  tx: PgTransactionClient,
+  organizationId: string,
+  principalId: string,
+  batchId: string,
+): Promise<string> {
+  const runId = crypto.randomUUID();
+  const snapshot = {
+    schemaVersion: 1,
+    kind: "evaluation",
+    evaluationBatchId: batchId,
+  };
+  await tx.query(
+    `insert into bakery.workflow_runs (
+       id, organization_id, kind, task_id, workflow_version_id, requested_by,
+       status, snapshot, budget_limit_usd, environment, started_at
+     ) values ($1, $2, 'evaluation', null, null, $3, 'running', $4::jsonb, 0,
+       $5, now())`,
+    [
+      runId,
+      organizationId,
+      principalId,
+      JSON.stringify(snapshot),
+      BATCH_RUN_ENVIRONMENT,
+    ],
+  );
+  await tx.query(
+    `insert into bakery.run_steps (
+       organization_id, run_id, step_key, position, status, input, started_at
+     ) values ($1, $2, $3, 0, 'running', $4::jsonb, now())`,
+    [organizationId, runId, BATCH_RUN_STEP_KEY, JSON.stringify({ batchId })],
+  );
+  await tx.query(
+    `update bakery.evaluation_batches
+        set run_id = $3, updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2`,
+    [organizationId, batchId, runId],
+  );
+  return runId;
+}
+
+async function finishBatchRun(
+  tx: PgTransactionClient,
+  organizationId: string,
+  runId: string,
+  status: "completed" | "canceled",
+) {
+  await tx.query(
+    `update bakery.run_steps
+        set status = $3, finished_at = coalesce(finished_at, now()),
+            updated_at = now(), version = version + 1
+      where organization_id = $1 and run_id = $2 and status = 'running'`,
+    [organizationId, runId, status],
+  );
+  await tx.query(
+    `update bakery.workflow_runs
+        set status = $3, finished_at = coalesce(finished_at, now()),
+            updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2 and status = 'running'`,
+    [organizationId, runId, status],
+  );
 }
 
 /** A recorded output's bytes, or the plain reason a local check cannot read them. */

@@ -33,7 +33,7 @@ import {
   unsureLines,
 } from "./release-messages.mjs";
 import {
-  BLOCKED_RESUME_CODES,
+  BLOCKED_RESUMES,
   DECISION_EVENT_KINDS,
   JOURNAL_PHASES,
   PAUSE_REFUSAL_EXIT_CODES,
@@ -565,9 +565,12 @@ export async function transition(
   if (pausing) {
     await store.write({ ...old, paused: sha });
     try {
-      await (rollback
+      const quiet = await (rollback
         ? operations.pause(sha, { rollback: true })
         : operations.pause(sha));
+      if (rollback) {
+        reportPause(progress, quiet);
+      }
     } catch (error) {
       try {
         await store.write(old);
@@ -640,13 +643,14 @@ export async function transition(
     return done;
   } catch (error) {
     // finish() already undid it, asked and recorded: once is the rule.
-    if (settled.has(error) && BLOCKED_RESUMES.has(error.message)) {
+    if (settled.has(error) && BLOCKED_RESUMES.includes(error.message)) {
       await note(operations, progress, {
         kind: rollback
           ? UPDATE_EVENT_KINDS.RolledBack
           : UPDATE_EVENT_KINDS.Updated,
         from: old.active.sha,
         to: sha,
+        ...(rollback ? { detail: error.message } : {}),
       });
     }
     if (settled.has(error)) throw error;
@@ -712,6 +716,17 @@ async function setMarker(operations, on) {
 // rethrows it into transition(), whose own catch must not ask or record again.
 const settled = new WeakSet();
 
+function reportPause(progress, quiet) {
+  if (typeof quiet !== "object" || quiet === null) return;
+  progress({
+    paused: {
+      drained: quiet.drained === true,
+      attemptsFenced: Number(quiet.attemptsFenced) || 0,
+      effectsHeld: Number(quiet.effectsHeld) || 0,
+    },
+  });
+}
+
 async function undoUpdate(store, operations, error, context) {
   const result = await undoUpdateOnce(store, operations, error, context);
   if (typeof result === "object" && result !== null) settled.add(result);
@@ -764,7 +779,7 @@ async function recoverUnlessBlocked(store, operations) {
     await recover(store, operations);
     return null;
   } catch (refusal) {
-    if (BLOCKED_RESUMES.has(refusal?.message)) return refusal;
+    if (BLOCKED_RESUMES.includes(refusal?.message)) return refusal;
     throw refusal;
   }
 }
@@ -914,7 +929,9 @@ async function resumeWork(operations, sha) {
   try {
     return (await operations.resume(sha)).carriedOver;
   } catch (error) {
-    if (BLOCKED_RESUMES.has(error?.message)) return { blocked: error.message };
+    if (BLOCKED_RESUMES.includes(error?.message)) {
+      return { blocked: error.message };
+    }
     return null;
   }
 }
@@ -1015,7 +1032,6 @@ const byExitCode = (codes) =>
   Object.fromEntries(Object.entries(codes).map(([code, exit]) => [exit, code]));
 const PAUSE_REFUSALS = byExitCode(PAUSE_REFUSAL_EXIT_CODES);
 const RESUME_REFUSALS = byExitCode(RESUME_REFUSAL_EXIT_CODES);
-export const BLOCKED_RESUMES = new Set(Object.values(BLOCKED_RESUME_CODES));
 export const BLOCKED_EXIT_CODE = 3;
 export const ACCEPT_MOVED = UPDATE_FLAGS.AcceptMoved;
 export const ROLLBACK_PAUSE = UPDATE_FLAGS.Rollback;
@@ -1441,6 +1457,10 @@ async function main() {
       notes.resumed = event.resumed;
       return;
     }
+    if ("paused" in event) {
+      notes.paused = event.paused;
+      return;
+    }
     if ("recorded" in event) {
       (notes.recorded ??= []).push(event.recorded);
       return;
@@ -1454,7 +1474,7 @@ async function main() {
     const state = await readState();
     const code = error instanceof Error ? error.message.split(":")[0] : "";
     const failed = ["deploy", "bootstrap", "rollback"].includes(command) &&
-        !BLOCKED_RESUMES.has(code)
+        !BLOCKED_RESUMES.includes(code)
       ? failedStepLine(lastStep + 1, STEP_LABELS.length, code)
       : null;
     if (failed) console.error(failed);
@@ -1466,6 +1486,7 @@ async function main() {
         previous: state?.previous?.sha ?? null,
         phase: state?.phase ?? null,
         gate: error?.gate,
+        paused: notes.paused,
       })
     ) console.error(line);
     // A refusal that changed nothing is still a line of the history.
@@ -1487,7 +1508,7 @@ async function main() {
         notes.recorded?.findLast((e) => DECISION_EVENT_KINDS.includes(e.kind)),
       )
     ) console.error(line);
-    process.exitCode = BLOCKED_RESUMES.has(code) ? BLOCKED_EXIT_CODE : 1;
+    process.exitCode = BLOCKED_RESUMES.includes(code) ? BLOCKED_EXIT_CODE : 1;
   }
 }
 
@@ -1568,7 +1589,15 @@ async function run(
         false,
         progress,
       );
-      for (const line of completionLines("rollback", done, state)) {
+      for (
+        const line of completionLines(
+          "rollback",
+          done,
+          state,
+          notes.resumed,
+          notes.paused,
+        )
+      ) {
         console.log(line);
       }
       break;
