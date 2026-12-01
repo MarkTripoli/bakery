@@ -484,9 +484,14 @@ export type SkillUseGrant = SkillUseGrantListResponse["items"][number];
 export type SkillSource = ClientOutputMap["SkillSource"];
 export type WorkflowVersionListResponse =
   ClientOutputMap["Page<WorkflowVersion>"];
+export type WorkflowDraftRevisionListResponse =
+  ClientOutputMap["Page<WorkflowDraftRevision>"];
+export type WorkflowDraftRevisionResponse =
+  WorkflowDraftRevisionListResponse["items"][number];
 export type DefinitionUpdate = ClientInputMap["DefinitionUpdate"];
 export type AgentVersionResponse = ClientOutputMap["AgentVersion"];
 export type AgentVersionListResponse = ClientOutputMap["Page<AgentVersion>"];
+export type AgentVersionCreateInput = ClientInputMap["AgentVersionCreate"];
 export type AgentDefinitionResponse = ClientOutputMap["AgentDefinition"];
 export type MemoryEntryResponse = ClientOutputMap["MemoryEntry"];
 export type MemoryEntryListResponse = ClientOutputMap["Page<MemoryEntry>"];
@@ -2486,6 +2491,21 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionListResponse>>;
+  readonly listWorkflowDraftRevisions: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDraftRevisionListResponse>>;
+  readonly undoWorkflowDraft: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly versionId: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowVersionResponse>>;
   /** The skills the steps of one workflow version name, with whether each can be used now; a draft or a published version. */
   readonly listWorkflowVersionSkills: (options: {
     readonly organizationId: string;
@@ -2659,6 +2679,18 @@ export type BakeryApiClient = {
     readonly id: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<AgentDefinitionResponse>>;
+  readonly createAgentVersion: (options: {
+    readonly organizationId: string;
+    readonly agentId: string;
+    readonly input: AgentVersionCreateInput;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<AgentVersionResponse>>;
+  readonly getSkillVersion: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillVersionResponse>>;
   /** Makes a version the one new tasks use; `version` is the agent's, sent as If-Match. */
   readonly activateAgentVersion: (options: {
     readonly organizationId: string;
@@ -8095,6 +8127,44 @@ export function createBakeryApiClient({
       }
     },
 
+    async listWorkflowDraftRevisions(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowDraftRevisions.list"](
+          {
+            id: options.workflowId,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async undoWorkflowDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowDraftUndos.create"](
+          { id: options.workflowId, versionId: options.versionId },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async listWorkflowVersionSkills(options) {
       organizationId = options.organizationId;
       try {
@@ -8158,6 +8228,42 @@ export function createBakeryApiClient({
       organizationId = options.organizationId;
       try {
         const data = await client.actions["agents.get"](
+          { id: options.id },
+          { signal: options.signal },
+        );
+        if (data.id !== options.id) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createAgentVersion(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["agentVersions.create"](
+          { id: options.agentId, ...options.input },
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getSkillVersion(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillVersions.get"](
           { id: options.id },
           { signal: options.signal },
         );
