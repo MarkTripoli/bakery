@@ -8506,6 +8506,7 @@
   "library.evaluation.measureNext": "⟦Ṁëàšûŕë ŧĥë ñëẋŧ {count} ŧëšŧ ç⟧",
   "library.evaluation.measureFailed": "⟦Ṁëàšûŕïñĝ ðïð ñôŧ šŧàŕŧ. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧",
   "tasks.run.revision.patch": "⟦Þàŧçĥ⟧",
   "tasks.run.revision.rangeFrom": "⟦Ƒŕôɱ⟧",
   "tasks.run.revision.rangeTo": "⟦ŧô⟧"

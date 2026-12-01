@@ -5,6 +5,8 @@ import type {
   SafeProblem,
 } from "../../api/client.ts";
 
+import { candidatePin } from "./evaluations-state.ts";
+
 export const RUN_LIMIT = 2000;
 export const MAX_REPEATS = 5;
 export const MAX_STOP_AT_USD = 200;
@@ -151,6 +153,52 @@ export function startProblems(
     }
   }
   return problems;
+}
+
+type RepeatableRun = {
+  readonly candidate: unknown;
+  readonly datasetId: string;
+  readonly scorers: readonly { readonly scorerId: string }[];
+  readonly repetitions: number;
+  readonly minPassRate: number | null;
+  readonly budget: { readonly limitUsd: string | null };
+};
+
+function gateOf(minPassRate: number | null): Pick<StartForm, "gate" | "rate"> {
+  return minPassRate === null
+    ? { gate: "all", rate: EMPTY_START_FORM.rate }
+    : { gate: "rate", rate: String(Math.round(minPassRate * 100)) };
+}
+
+function repeatsFor(repetitions: number): string {
+  return Number.isInteger(repetitions) && repetitions >= 1 &&
+      repetitions <= MAX_REPEATS
+    ? String(repetitions)
+    : EMPTY_START_FORM.repeats;
+}
+
+export function startFormFrom(
+  run: RepeatableRun,
+  datasets: readonly { readonly id: string }[],
+  usable: readonly { readonly id: string }[],
+): StartForm {
+  const pin = candidatePin(run.candidate);
+  const dataset = datasets.find((entry) => entry.id === run.datasetId);
+  const usableIds = new Set(usable.map((entry) => entry.id));
+  const limit = run.budget.limitUsd;
+  return {
+    subject: pin.kind === "other" || pin.id === null
+      ? ""
+      : subjectValue({ kind: pin.kind, id: pin.id }),
+    version: pin.version === null ? "" : String(pin.version),
+    datasetId: dataset === undefined ? "" : dataset.id,
+    scorerIds: run.scorers.map((s) => s.scorerId).filter((id) =>
+      usableIds.has(id)
+    ),
+    ...gateOf(run.minPassRate),
+    repeats: repeatsFor(run.repetitions),
+    stopAt: limit === null ? "" : String(Number(limit)),
+  };
 }
 
 export function createInput(form: StartForm): EvaluationBatchCreate {

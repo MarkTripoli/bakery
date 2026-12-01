@@ -5834,6 +5834,7 @@
   "library.compare.refused.action": "Choose another run",
   "library.compare.error.title": "These runs could not be compared.",
   "library.compare.button": "Compare with another run",
+  "library.evaluation.again": "Run again",
   "library.compare.picker.title": "Compare with another run",
   "library.compare.picker.description": "Choose the run to compare this one with. The older run is shown on the left.",
   "library.compare.picker.sameSet": "On the same test cases",

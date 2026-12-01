@@ -8506,6 +8506,7 @@
   "library.evaluation.measureNext": "⟪Measure the next {count}⟫",
   "library.evaluation.measureFailed": "⟪Measuring did not start. Nothing changed. Try again.⟫",
   "library.evaluations.result.notRunModel": "⟪Not run: Bakery cannot run scorers read by a model yet.⟫",
+  "library.evaluation.again": "⟪Run again⟫",
   "tasks.run.revision.patch": "⟪Patch⟫",
   "tasks.run.revision.rangeFrom": "⟪From⟫",
   "tasks.run.revision.rangeTo": "⟪to⟫"
