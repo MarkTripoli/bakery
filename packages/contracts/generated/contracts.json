@@ -110271,6 +110271,54 @@
                 }
               ],
               "description": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version."
+            },
+            "originKind": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "person",
+                    "definition_proposal",
+                    "edit_proposal"
+                  ],
+                  "description": "For a draft, how its current content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change); null for a published or retired version."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkflowVersion.originKind may be null in the safe projection."
+            },
+            "originProposalId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "For a draft, the accepted proposal that wrote its current content; null when a person saved it, the proposal was since deleted, or the version is not a draft."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkflowVersion.originProposalId may be null in the safe projection."
+            },
+            "originConversationId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "For a draft, the conversation that proposed its current content; null when a person saved it, no conversation is linked, or the version is not a draft."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkflowVersion.originConversationId may be null in the safe projection."
             }
           },
           "required": [
@@ -110285,7 +110333,10 @@
             "createdAt",
             "updatedAt",
             "version",
-            "starts"
+            "starts",
+            "originKind",
+            "originProposalId",
+            "originConversationId"
           ],
           "additionalProperties": false,
           "description": "A draft (mutable, with a compare-and-set version) or a published or retired revision (immutable content) of a workflow's executable definition: the author-submitted sourceYaml, its normalizedSpec and content digest, and a draft/published/retired lifecycle status. Publishing validates registered actions, step structure, and agent and skill bindings, and the content cannot change again once published."
@@ -166851,6 +166902,54 @@
                       }
                     ],
                     "description": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version."
+                  },
+                  "originKind": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "definition_proposal",
+                          "edit_proposal"
+                        ],
+                        "description": "For a draft, how its current content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change); null for a published or retired version."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowVersion.originKind may be null in the safe projection."
+                  },
+                  "originProposalId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "For a draft, the accepted proposal that wrote its current content; null when a person saved it, the proposal was since deleted, or the version is not a draft."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowVersion.originProposalId may be null in the safe projection."
+                  },
+                  "originConversationId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "description": "For a draft, the conversation that proposed its current content; null when a person saved it, no conversation is linked, or the version is not a draft."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkflowVersion.originConversationId may be null in the safe projection."
                   }
                 },
                 "required": [
@@ -166865,7 +166964,10 @@
                   "createdAt",
                   "updatedAt",
                   "version",
-                  "starts"
+                  "starts",
+                  "originKind",
+                  "originProposalId",
+                  "originConversationId"
                 ],
                 "additionalProperties": false,
                 "description": "A draft (mutable, with a compare-and-set version) or a published or retired revision (immutable content) of a workflow's executable definition: the author-submitted sourceYaml, its normalizedSpec and content digest, and a draft/published/retired lifecycle status. Publishing validates registered actions, step structure, and agent and skill bindings, and the content cannot change again once published."
@@ -363046,6 +363148,54 @@
             }
           ],
           "description": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version."
+        },
+        "originKind": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "person",
+                "definition_proposal",
+                "edit_proposal"
+              ],
+              "description": "For a draft, how its current content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change); null for a published or retired version."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkflowVersion.originKind may be null in the safe projection."
+        },
+        "originProposalId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "For a draft, the accepted proposal that wrote its current content; null when a person saved it, the proposal was since deleted, or the version is not a draft."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkflowVersion.originProposalId may be null in the safe projection."
+        },
+        "originConversationId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "For a draft, the conversation that proposed its current content; null when a person saved it, no conversation is linked, or the version is not a draft."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkflowVersion.originConversationId may be null in the safe projection."
         }
       },
       "required": [
@@ -363060,7 +363210,10 @@
         "createdAt",
         "updatedAt",
         "version",
-        "starts"
+        "starts",
+        "originKind",
+        "originProposalId",
+        "originConversationId"
       ],
       "additionalProperties": false,
       "description": "A draft (mutable, with a compare-and-set version) or a published or retired revision (immutable content) of a workflow's executable definition: the author-submitted sourceYaml, its normalizedSpec and content digest, and a draft/published/retired lifecycle status. Publishing validates registered actions, step structure, and agent and skill bindings, and the content cannot change again once published.",
@@ -419814,6 +419967,54 @@
                   }
                 ],
                 "description": "The version's starts, an empty list when it has none: event matchers and schedules authored with the version and kept outside its digest. A start runs only once a person uses this version."
+              },
+              "originKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "definition_proposal",
+                      "edit_proposal"
+                    ],
+                    "description": "For a draft, how its current content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change); null for a published or retired version."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkflowVersion.originKind may be null in the safe projection."
+              },
+              "originProposalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "For a draft, the accepted proposal that wrote its current content; null when a person saved it, the proposal was since deleted, or the version is not a draft."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkflowVersion.originProposalId may be null in the safe projection."
+              },
+              "originConversationId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "For a draft, the conversation that proposed its current content; null when a person saved it, no conversation is linked, or the version is not a draft."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkflowVersion.originConversationId may be null in the safe projection."
               }
             },
             "required": [
@@ -419828,7 +420029,10 @@
               "createdAt",
               "updatedAt",
               "version",
-              "starts"
+              "starts",
+              "originKind",
+              "originProposalId",
+              "originConversationId"
             ],
             "additionalProperties": false,
             "description": "A draft (mutable, with a compare-and-set version) or a published or retired revision (immutable content) of a workflow's executable definition: the author-submitted sourceYaml, its normalizedSpec and content digest, and a draft/published/retired lifecycle status. Publishing validates registered actions, step structure, and agent and skill bindings, and the content cannot change again once published."

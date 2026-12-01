@@ -22,6 +22,7 @@ import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/p
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import {
   definition,
+  MODEL_SCORER_CONFIG,
   runBatch,
   scoreInBackground,
 } from "../helpers/evaluation-corpus.ts";
@@ -125,7 +126,14 @@ async function world(fixture: Fixture) {
   ) =>
     await ok(
       await call(fixture, "POST", "/v1/evaluation-definitions", {
-        body: { slug, revision, evaluatorType, config: { check: slug } },
+        body: {
+          slug,
+          revision,
+          evaluatorType,
+          config: evaluatorType === "model"
+            ? MODEL_SCORER_CONFIG
+            : { check: slug },
+        },
       }),
       201,
     );
@@ -1409,4 +1417,41 @@ Deno.test("a batch with more missing results than one chunk holds is scored in t
     assertEquals(stepNames.length, 2);
     assertEquals(outcome.settled, total.rows[0].n);
     assertEquals(await runStatus(fixture, admitted.runId), "completed");
+  }));
+
+Deno.test("a model scorer pins its harness, model, rubric and pass score, and any other config is refused", () =>
+  withWorkerFixture(async (fixture) => {
+    const create = (slug: string, config: unknown) =>
+      call(fixture, "POST", "/v1/evaluation-definitions", {
+        body: { slug, revision: 1, evaluatorType: "model", config },
+      });
+    for (
+      const [slug, config] of [
+        ["no-config", {}],
+        ["a-check", { check: "rubric" }],
+        ["no-model", { ...MODEL_SCORER_CONFIG, model: " " }],
+        ["unknown-harness", { ...MODEL_SCORER_CONFIG, harness: "server" }],
+        ["over-one", { ...MODEL_SCORER_CONFIG, passThreshold: 1.5 }],
+        ["a-key", { ...MODEL_SCORER_CONFIG, apiKey: "sk-test" }],
+      ] as const
+    ) {
+      const refused = await create(slug, config);
+      const text = await refused.text();
+      assertEquals(refused.status, 422, slug + " " + text);
+      assertEquals(text.includes("model_scorer_config_invalid"), true, text);
+    }
+    const created = await ok(
+      await create("pinned", {
+        ...MODEL_SCORER_CONFIG,
+        model: ` ${MODEL_SCORER_CONFIG.model} `,
+      }),
+      201,
+    );
+    assertEquals(created.config, MODEL_SCORER_CONFIG);
+    assertEquals(
+      (await definition(fixture, "a-check-scorer", "deterministic", {
+        check: "free",
+      })).evaluatorType,
+      "deterministic",
+    );
   }));

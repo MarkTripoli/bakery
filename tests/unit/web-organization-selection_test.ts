@@ -448,12 +448,16 @@ function fakeApi(
     importSkill: rejecting,
     getSkillImport: rejecting,
     listWorkflowVersions: rejecting,
+    listWorkflowDraftRevisions: rejecting,
+    undoWorkflowDraft: rejecting,
     listWorkflowVersionSkills: rejecting,
     activateWorkflowVersion: rejecting,
     updateWorkflow: rejecting,
     listAgentVersions: rejecting,
     getAgent: rejecting,
     activateAgentVersion: rejecting,
+    createAgentVersion: rejecting,
+    getSkillVersion: rejecting,
     updateAgent: rejecting,
     createWorkflow: rejecting,
     createWorkflowVersion: rejecting,
@@ -469,7 +473,6 @@ function fakeApi(
     listWorkflowEditProposals: rejecting,
     getWorkflowEditProposal: rejecting,
     decideWorkflowEditProposal: rejecting,
-    undoWorkflowDraft: rejecting,
   };
 }
 

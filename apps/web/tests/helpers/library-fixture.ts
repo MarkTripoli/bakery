@@ -42,6 +42,11 @@ export type VersionRow = {
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
   createdAt?: string;
+  origin?: {
+    kind: "person" | "definition_proposal" | "edit_proposal";
+    proposalId: string | null;
+    conversationId: string | null;
+  };
 };
 export type AgentVersionRow = {
   id: string;
@@ -104,6 +109,21 @@ export type Options = {
   catalog?: unknown[] | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
+  revisions?: DraftRevisionRow[];
+  revisionReads?: "fail" | "hold";
+  undo?: "stale" | "fail";
+};
+
+export type DraftRevisionRow = {
+  id: string;
+  steps: { id: string; uses: string }[];
+  replacedAt: string;
+  replacedBy: string;
+  origin?: {
+    kind: "definition_proposal" | "edit_proposal";
+    proposalId: string;
+    conversationId: string | null;
+  };
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -148,6 +168,18 @@ const workflowBody = (item: Definition) => ({
     sourceDigest: null,
   },
 });
+const digestOf = (steps: unknown): string => {
+  const text = JSON.stringify(steps);
+  let hash = 2166136261;
+  const parts: string[] = [];
+  for (let round = 0; round < 8; round += 1) {
+    for (let index = 0; index < text.length; index += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(index) ^ round, 16777619) >>> 0;
+    }
+    parts.push(hash.toString(16).padStart(8, "0"));
+  }
+  return parts.join("");
+};
 const versionBody = (row: VersionRow) => ({
   id: row.id,
   workflowId: row.workflowId,
@@ -163,7 +195,12 @@ const versionBody = (row: VersionRow) => ({
     steps: row.spec ?? row.steps,
     ...(row.agents ? { agents: row.agents } : {}),
   },
-  digest: String(row.revision).padStart(2, "0").repeat(32),
+  originKind: row.origin?.kind ?? "person",
+  originProposalId: row.origin?.proposalId ?? null,
+  originConversationId: row.origin?.conversationId ?? null,
+  digest: row.status === "draft"
+    ? digestOf(row.steps)
+    : String(row.revision).padStart(2, "0").repeat(32),
   status: row.status,
   createdBy: uuid(1),
   createdAt: row.createdAt ?? "2026-02-0" + Math.min(row.revision, 9) +
@@ -230,6 +267,8 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       sourceYaml?: string;
     }[],
     stepWrites: 0,
+    undos: [] as { versionId: string; ifMatch: string | null }[],
+    revisionReads: 0,
     validations: [] as { definition: unknown }[],
     /** The Idempotency-Key of each workflow write and each version write, in order. */
     workflowKeys: [] as (string | undefined)[],
@@ -240,6 +279,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     presetReads: 0,
     /** Reads of a version's skills, and what the next one answers (a test may change it). */
     skillReads: 0,
+    releaseRevisions: (): void => undefined,
     skillsAnswer: options.skills as Options["skills"],
     /** Reads of the skills catalog, and what the next one answers. */
     catalogReads: 0,
@@ -429,6 +469,78 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         );
       }
       return route.fulfill(json(saved));
+    },
+  );
+  const revisions = (options.revisions ?? []).map((row) => ({ ...row }));
+  const revisionsHeld = new Promise<void>((resolve) => {
+    seen.releaseRevisions = resolve;
+  });
+  const revisionBody = (row: DraftRevisionRow, version: number) => ({
+    id: row.id,
+    workflowId: versions[0]?.workflowId ?? "",
+    draftId: versions[0]?.id ?? "",
+    draftVersion: version,
+    sourceYaml: "",
+    definition: { kind: "fixed", steps: row.steps },
+    digest: digestOf(row.steps),
+    starts: [],
+    writtenBy: row.replacedBy,
+    originKind: row.origin?.kind ?? "person",
+    originProposalId: row.origin?.proposalId ?? null,
+    originConversationId: row.origin?.conversationId ?? null,
+    replacedBy: row.replacedBy,
+    replacedAt: row.replacedAt,
+  });
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/draft-revisions$/.test(url.pathname),
+    async (route) => {
+      seen.revisionReads += 1;
+      if (options.revisionReads === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      if (options.revisionReads === "hold") await revisionsHeld;
+      const url = new URL(route.request().url());
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const page = revisions.slice(from, from + limit);
+      return route.fulfill(json({
+        items: page.map((row, index) =>
+          revisionBody(row, revisions.length - from - index)
+        ),
+        nextCursor: from + limit < revisions.length
+          ? String(from + limit)
+          : null,
+      }));
+    },
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/undo$/.test(url.pathname),
+    (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      seen.undos.push({
+        versionId: parts[5] ?? "",
+        ifMatch: route.request().headers()["if-match"] ?? null,
+      });
+      if (options.undo === "stale") {
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.undo === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      const back = revisions[0];
+      const row = versions.find((one) => one.id === parts[5]);
+      if (back === undefined || row === undefined) {
+        return route.fulfill(problem(409, "STATE_CONFLICT"));
+      }
+      revisions.unshift({
+        id: uuid(9000 + seen.undos.length),
+        steps: row.steps,
+        replacedAt: new Date().toISOString(),
+        replacedBy: back.replacedBy,
+      });
+      row.steps = back.steps;
+      return route.fulfill(json(versionBody(row)));
     },
   );
   await page.route(
