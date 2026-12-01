@@ -141,6 +141,11 @@ for (
           name: "Reviewed coding, version 4",
         }),
       ).toHaveAttribute("href", "/library/workflows/" + IDS.workflow);
+      await still(
+        page,
+        "evaluation-measured-link",
+        page.getByTestId("evaluation-used"),
+      );
     });
 
     test("what the run used is listed, with the baseline only when there is one", async ({ page }) => {
