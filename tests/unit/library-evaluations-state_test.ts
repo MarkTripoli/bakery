@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
   attemptCostKind,
+  candidateLink,
   candidatePin,
   costDetail,
   countLines,
@@ -427,4 +428,65 @@ Deno.test("repeats are summarised per scorer, and a single result is not", () =>
     { scorerId: "b", state: "passed" },
   ]);
   assertEquals([...summary], [["a", { passed: 2, total: 3 }]]);
+});
+
+Deno.test("an unmeasured result of a scorer read by a model says Bakery cannot run it, never that it is not run yet", () => {
+  for (const live of [true, false]) {
+    assertEquals(
+      resultWords(
+        { state: "missing", reason: "No machine was free." },
+        live,
+        true,
+      )
+        .key,
+      "library.evaluations.result.notRunModel",
+    );
+  }
+  assertEquals(
+    resultWords(
+      { state: "skipped", reason: "A file was removed." },
+      false,
+      true,
+    )
+      .key,
+    "library.evaluations.result.skipped",
+  );
+  assertEquals(
+    resultWords({ state: "missing", reason: null }, true, false).key,
+    "library.evaluations.result.notRunYet",
+  );
+});
+
+Deno.test("a measured result of a scorer read by a model keeps its own words", () => {
+  assertEquals(
+    resultWords({ state: "passed", reason: null }, false, true).key,
+    "library.evaluations.result.passed",
+  );
+  assertEquals(
+    resultWords({ state: "error", reason: "The model timed out." }, false, true)
+      .key,
+    "library.evaluations.result.notScored",
+  );
+});
+
+Deno.test("what a run measured links to its workflow or agent, and nothing else does", () => {
+  assertEquals(
+    candidateLink({ kind: "workflowVersion", id: "w1", version: 5 }),
+    {
+      to: "/library/workflows/$workflowId",
+      params: { workflowId: "w1" },
+      href: "/library/workflows/w1",
+    },
+  );
+  assertEquals(
+    candidateLink({ kind: "agentVersion", id: "a1", version: 2 }),
+    {
+      to: "/library/agents/$agentId",
+      params: { agentId: "a1" },
+      href: "/library/agents/a1",
+    },
+  );
+  assertEquals(candidateLink({ kind: "workflowVersion", version: 5 }), null);
+  assertEquals(candidateLink({ kind: "skillVersion", id: "s1" }), null);
+  assertEquals(candidateLink(null), null);
 });

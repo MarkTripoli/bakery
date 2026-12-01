@@ -55,6 +55,8 @@ import type {
   EvaluationBatchPage,
   EvaluationBatchResultPage,
   EvaluationComparison,
+  EvaluationDataset,
+  EvaluationDefinition,
   EvaluationResultState,
   ExternalTicketListResponse,
   ExternalTicketResponse,
@@ -5344,6 +5346,70 @@ export function evaluationBatchesQueryOptions(
         )
         ? EVALUATION_POLL_MS
         : false,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function evaluationDatasetsQueryOptions(
+  client: Pick<BakeryApiClient, "listEvaluationDatasets">,
+  scope: ApiScope,
+) {
+  return queryOptions<
+    { items: EvaluationDataset[]; truncated: boolean },
+    ApiFailure
+  >({
+    queryKey: protectedQueryKey(scope, "evaluationDatasets.list", {}),
+    queryFn: async ({ signal }) => {
+      const items: EvaluationDataset[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listEvaluationDatasets({
+            organizationId: requireOrganization(scope),
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(...read.items);
+        if (read.nextCursor === null) return { items, truncated: false };
+        cursor = read.nextCursor;
+      }
+      return { items, truncated: true };
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function evaluationDefinitionsQueryOptions(
+  client: Pick<BakeryApiClient, "listEvaluationDefinitions">,
+  scope: ApiScope,
+) {
+  return queryOptions<
+    { items: EvaluationDefinition[]; truncated: boolean },
+    ApiFailure
+  >({
+    queryKey: protectedQueryKey(scope, "evaluationDefinitions.list", {}),
+    queryFn: async ({ signal }) => {
+      const items: EvaluationDefinition[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listEvaluationDefinitions({
+            organizationId: requireOrganization(scope),
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(...read.items);
+        if (read.nextCursor === null) return { items, truncated: false };
+        cursor = read.nextCursor;
+      }
+      return { items, truncated: true };
+    },
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }

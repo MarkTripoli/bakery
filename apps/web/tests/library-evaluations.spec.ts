@@ -60,7 +60,7 @@ for (
       await still(page, "library-evaluations-list");
     });
 
-    test("with no runs the tab says what a run is and offers no button", async ({ page }) => {
+    test("with no runs the tab says what a run is and offers one way in, Start a run", async ({ page }) => {
       await evaluationsFixture(page, { empty: true });
       await page.goto(LIST);
       await expect(page.getByText("No runs yet")).toBeVisible();
@@ -70,7 +70,7 @@ for (
         ),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: /Start|New run/ }))
-        .toHaveCount(0);
+        .toHaveCount(1);
       await page.mouse.move(700, 700);
       await still(page, "library-evaluations-empty");
     });
@@ -131,6 +131,39 @@ for (
       await page.getByRole("radio", { name: "All" }).check();
       await expect(page.getByText(/exact-answer: Passed/).first())
         .toBeVisible();
+    });
+
+    test("what the run measured is a link to its workflow or agent", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto(run(IDS.met));
+      await expect(
+        page.getByTestId("evaluation-used").getByRole("link", {
+          name: "Reviewed coding, version 4",
+        }),
+      ).toHaveAttribute("href", "/library/workflows/" + IDS.workflow);
+      await still(
+        page,
+        "evaluation-measured-link",
+        page.getByTestId("evaluation-used"),
+      );
+    });
+
+    test("a modified click on the measured link leaves the run page where it is, a plain click opens the workflow", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto(run(IDS.met));
+      const link = page.getByTestId("evaluation-used").getByRole("link", {
+        name: "Reviewed coding, version 4",
+      });
+      const runUrl = page.url();
+      const opened = page.context().waitForEvent("page");
+      await link.click({ modifiers: ["ControlOrMeta"] });
+      const tab = await opened;
+      await tab.close();
+      expect(page.url()).toBe(runUrl);
+      await link.click();
+      await expect(page).toHaveURL(
+        new RegExp("/library/workflows/" + IDS.workflow),
+      );
     });
 
     test("what the run used is listed, with the baseline only when there is one", async ({ page }) => {

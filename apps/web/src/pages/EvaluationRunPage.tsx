@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -26,15 +26,18 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
+import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { subtractDecimalStrings, usd } from "../screens/usage/usage-money.ts";
 import {
   attemptCostKind,
+  candidateLink,
   costDetail,
   countLines,
   gateCard,
@@ -50,6 +53,10 @@ import {
   statesOfFilter,
   type Words,
 } from "./library/evaluations-state.ts";
+import {
+  nextBatchSize,
+  pendingMeasurements,
+} from "./library/evaluations-start.ts";
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
@@ -413,6 +420,11 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const [filter, setFilter] = useState<ResultFilter | null>(null);
   const [stopping, setStopping] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [againFor, setAgainFor] = useState<string | null>(null);
+  useEffect(() => {
+    setAgainFor(null);
+  }, [batchId]);
+  const offline = useConnectivity() === "offline";
   const [stopFailure, setStopFailure] = useState<"changed" | "failed" | null>(
     null,
   );
@@ -491,6 +503,22 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
 
   const canStop =
     access.data?.capabilities.includes("evaluationRun:write") === true;
+  const [measureFailed, setMeasureFailed] = useState(false);
+  const measure = useMutation({
+    mutationKey: ["evaluationBatches.run"],
+    mutationFn: async (current: EvaluationBatch) => {
+      const result = await api.runEvaluationBatch({
+        organizationId,
+        id: current.id,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onMutate: () => setMeasureFailed(false),
+    onError: () => setMeasureFailed(true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
+  });
 
   const when = (iso: string, withTime = false) =>
     new Intl.DateTimeFormat(locale, {
@@ -599,6 +627,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const badge = runBadge(batch);
   const gate = gateCard(batch);
   const setName = batch.datasetName;
+  const candidateTo = candidateLink(batch.candidate);
   const lines = countLines(batch.counts);
   const chips = stateChips(batch.counts);
   const groups = groupByCase(results.items);
@@ -612,6 +641,11 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     ? null
     : words(pinTitle(batch.baseline, batch.baselineDefinition));
 
+  const modelScorers = new Set(
+    batch.scorers
+      .filter((scorer) => scorer.evaluatorType === "model")
+      .map((scorer) => scorer.scorerId),
+  );
   const scorerLine = (result: EvaluationBatchResult) => {
     const base = scorerName(result.scorerId);
     const scorer = result.repetition > 1
@@ -620,7 +654,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         n: result.repetition,
       })
       : base;
-    const text = words(resultWords(result, live));
+    const text = words(
+      resultWords(result, live, modelScorers.has(result.scorerId)),
+    );
     return result.score === null
       ? translate("library.evaluation.result.line", { scorer, words: text })
       : translate("library.evaluation.result.lineScore", {
@@ -727,6 +763,18 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       </UI.Button>
     )
     : null;
+  const againButton = canStop
+    ? (
+      <UI.Button
+        data-testid={RUN_AGAIN_OPENER}
+        variant="secondary"
+        disabled={offline}
+        onClick={() => setAgainFor(batch.id)}
+      >
+        {translate("library.evaluation.again")}
+      </UI.Button>
+    )
+    : null;
   const compareButton = (
     <UI.Button
       data-testid={COMPARE_OPENER}
@@ -736,8 +784,64 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       {translate("library.compare.button")}
     </UI.Button>
   );
+  const unstarted = batch.state === "queued" && batch.measuredCount === 0;
+  const waiting = pendingMeasurements(batch);
+  const partial = !unstarted && batch.measuredCount > 0 && waiting > 0;
+  const measureButton = (label: string) => (
+    <UI.Button
+      data-testid="evaluation-measure"
+      loading={measure.isPending}
+      onClick={() => measure.mutate(batch)}
+      type="button"
+      variant="secondary"
+    >
+      {label}
+    </UI.Button>
+  );
+  const measuringNotice = unstarted || partial
+    ? (
+      <UI.Stack gap="compact" data-testid="evaluation-measuring">
+        <UI.InlineNotice
+          tone={unstarted ? "warning" : "information"}
+          action={canStop
+            ? measureButton(
+              unstarted
+                ? translate("library.evaluation.measureStart")
+                : translate("library.evaluation.measureNext", {
+                  count: nextBatchSize(waiting),
+                }),
+            )
+            : undefined}
+        >
+          {unstarted
+            ? (
+              <UI.Stack gap="none">
+                <UI.Text>{translate("library.evaluation.notStarted")}</UI.Text>
+                {canStop ? null : (
+                  <UI.Text variant="caption">
+                    {translate("library.evaluation.notStarted.who")}
+                  </UI.Text>
+                )}
+              </UI.Stack>
+            )
+            : translate("library.evaluation.partial", {
+              done: batch.measuredCount,
+              total: batch.requiredCount,
+            })}
+        </UI.InlineNotice>
+        {measureFailed
+          ? (
+            <UI.Text variant="error" role="alert">
+              {translate("library.evaluation.measureFailed")}
+            </UI.Text>
+          )
+          : null}
+      </UI.Stack>
+    )
+    : null;
   const headerActions = (
     <UI.Inline gap="compact">
+      {againButton}
       {compareButton}
       {stopButton}
     </UI.Inline>
@@ -747,6 +851,19 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     <>
       {breadcrumbs}
       {!phone ? <ShellSlot name="actions">{headerActions}</ShellSlot> : null}
+      {againFor === batch.id
+        ? (
+          <EvaluationStartDialog
+            from={batch}
+            onClose={() => {
+              setAgainFor(null);
+              focusAfterPaint(() =>
+                document.querySelector(`[data-testid="${RUN_AGAIN_OPENER}"]`)
+              );
+            }}
+          />
+        )
+        : null}
       <EvaluationComparePicker
         current={batch}
         onOpenChange={setPicking}
@@ -776,6 +893,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             </UI.InlineNotice>
           )
           : null}
+        {measuringNotice}
         <UI.Stack gap="spacious">
           <UI.InlineNotice
             data-testid="evaluation-gate"
@@ -995,9 +1113,26 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             <UI.DescriptionList>
               <UI.DescriptionItem
                 title={translate("library.evaluation.used.measured")}
-                description={words(
-                  pinTitle(batch.candidate, batch.candidateDefinition),
-                )}
+                description={candidateTo === null
+                  ? words(pinTitle(batch.candidate, batch.candidateDefinition))
+                  : (
+                    <UI.Link
+                      href={candidateTo.href}
+                      onClick={(event) => {
+                        if (
+                          event.defaultPrevented || event.button !== 0 ||
+                          event.metaKey || event.ctrlKey || event.shiftKey ||
+                          event.altKey
+                        ) return;
+                        event.preventDefault();
+                        void navigate(candidateTo);
+                      }}
+                    >
+                      {words(
+                        pinTitle(batch.candidate, batch.candidateDefinition),
+                      )}
+                    </UI.Link>
+                  )}
               />
               {baseline === null ? null : (
                 <UI.DescriptionItem
@@ -1048,3 +1183,4 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     </>
   );
 }
+const RUN_AGAIN_OPENER = "evaluation-run-again";

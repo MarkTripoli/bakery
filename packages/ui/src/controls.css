@@ -276,6 +276,9 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   font: var(--type-body);
   max-inline-size: 100%;
 }
+.ui-switch {
+  flex-wrap: nowrap;
+}
 .ui-checkbox input,
 .ui-radio input,
 .ui-switch input {
