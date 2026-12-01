@@ -1014,6 +1014,39 @@ export function providerSignInsQueryOptions(
   });
 }
 
+export function machineSignInsQueryOptions(
+  client: Pick<BakeryApiClient, "workerProviderBindings">,
+  scope: ApiScope,
+  workerId: string,
+  limit = 50,
+) {
+  return infiniteQueryOptions<
+    ProviderSignInListResponse,
+    ApiFailure,
+    { pages: ProviderSignInListResponse[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "workerProviderBindings.listSignIns", {
+      workerId,
+      limit,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ pageParam }) =>
+      unwrap(
+        await client.workerProviderBindings.listSignIns({
+          organizationId: requireOrganization(scope),
+          workerId,
+          cursor: pageParam ?? undefined,
+          limit,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function workerProviderBindingsListQueryOptions(
   client: Pick<BakeryApiClient, "workerProviderBindings">,
   scope: ApiScope,

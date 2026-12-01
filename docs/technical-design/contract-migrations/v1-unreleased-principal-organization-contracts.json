@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "bf651b3dd23c3533ce15aed259234e0f8c47f73c"
+    "76bbcb53251beaab39624a46bf9fa6b738900502"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
-  "reason": "Rebound onto main bf651b3d: #427 records the offline kernel run that scores an evaluation batch, so EvaluationBatch gains a required nullable runId. The earlier approval for a0d2618e is displaced.",
+  "reason": "Rebind the #1264 offline evaluation run fields onto main 76bbcb53 after #1261 merged.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "bf651b3dd23c3533ce15aed259234e0f8c47f73c"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
+      "reason": "Rebound onto main bf651b3d: #427 records the offline kernel run that scores an evaluation batch, so EvaluationBatch gains a required nullable runId. The earlier approval for a0d2618e is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
