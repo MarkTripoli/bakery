@@ -55,7 +55,8 @@ export type StartProblem =
   | "stopAtRange"
   | "tooLarge"
   | "scorerOff"
-  | "datasetGone";
+  | "datasetGone"
+  | "versionRefused";
 
 export type StartProblems = Partial<Record<StartField, StartProblem>>;
 
@@ -250,11 +251,32 @@ function issueCode(problem: SafeProblem, path: string): string | null {
   return issue === undefined ? null : issue.message.replaceAll(" ", "_");
 }
 
-export function startRefusal(error: unknown): StartRefusal {
+export type StartChoice = {
+  readonly datasetId: string;
+  readonly scorerIds: readonly string[];
+  readonly knownDatasetIds: readonly string[];
+  readonly knownScorerIds: readonly string[];
+};
+
+function lostChoice(choice: StartChoice): StartRefusal {
+  if (!choice.knownDatasetIds.includes(choice.datasetId)) {
+    return { field: "dataset", problem: "datasetGone", reload: true };
+  }
+  if (choice.scorerIds.some((id) => !choice.knownScorerIds.includes(id))) {
+    return { field: "scorers", problem: "scorerOff", reload: true };
+  }
+  return { field: null };
+}
+
+export function startRefusal(
+  error: unknown,
+  choice: StartChoice,
+): StartRefusal {
   const problem = problemOf(error);
   if (problem === null) return { field: null };
-  if (problem.status === 404) {
-    return { field: "dataset", problem: "datasetGone", reload: true };
+  if (problem.status === 404) return lostChoice(choice);
+  if (issueCode(problem, "/candidate") !== null) {
+    return { field: "version", problem: "versionRefused", reload: false };
   }
   if (issueCode(problem, "/scorerIds") === "scorer_disabled") {
     return { field: "scorers", problem: "scorerOff", reload: true };
