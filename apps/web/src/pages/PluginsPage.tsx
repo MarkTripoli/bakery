@@ -135,6 +135,14 @@ export function PluginsPage() {
       versionReads.some((read) => read.isPending));
   const readOnly = access.data !== undefined && !mayInstall("personal", actor);
   const offline = connectivity === "offline";
+  const createWithAi = access.data === undefined || readOnly ? null : (
+    <UI.Button
+      onClick={() =>
+        void navigate({ to: "/settings/organization/plugins/create" })}
+    >
+      {translate("settings.plugins.create.action")}
+    </UI.Button>
+  );
 
   const close = () => {
     setDialog(null);
@@ -245,16 +253,16 @@ export function PluginsPage() {
         />
       </ShellSlot>
       <UI.SettingsContent data-testid="plugins">
-        <UI.Stack gap="tight">
-          <UI.Heading level="page">
-            {translate("settings.plugins.title")}
-          </UI.Heading>
-          <UI.Text variant="muted">
-            {translate("settings.plugins.description", {
-              organization: organization.data?.name ?? "",
-            })}
-          </UI.Text>
-        </UI.Stack>
+        <UI.PageHeader
+          flush
+          variant="list"
+          title={translate("settings.plugins.title")}
+          subtitle={translate("settings.plugins.description", {
+            organization: organization.data?.name ?? "",
+          })}
+          actions={createWithAi && phone ? createWithAi : undefined}
+          aside={createWithAi && !phone ? createWithAi : undefined}
+        />
         {readOnly
           ? (
             <UI.InlineNotice tone="neutral">
