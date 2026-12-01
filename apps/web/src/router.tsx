@@ -84,6 +84,7 @@ import {
   parseRegistrationOutcome,
   REGISTRATION_OUTCOME_PARAMETER,
 } from "./pages/InstallationIntegrationsPage.tsx";
+import { parseIntegrationsTab } from "./screens/InstallationIntegrationsScreen.tsx";
 import { ScimConnectionPage } from "./pages/ScimConnectionPage.tsx";
 import { AuditEventsPage } from "./pages/AuditEventsPage.tsx";
 import { OrganizationAccessPage } from "./pages/OrganizationAccessPage.tsx";
@@ -2261,18 +2262,23 @@ const installationIntegrationsRoute = createRoute({
     search: Record<string, unknown>,
   ): {
     githubAppRegistration?: ReturnType<typeof parseRegistrationOutcome>;
+    tab?: ReturnType<typeof parseIntegrationsTab>;
   } => ({
     githubAppRegistration: parseRegistrationOutcome(
       search[REGISTRATION_OUTCOME_PARAMETER],
     ),
+    tab: parseIntegrationsTab(search.tab),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { githubAppRegistration } = installationIntegrationsRoute
+    const { githubAppRegistration, tab } = installationIntegrationsRoute
       .useSearch();
     return (
-      <InstallationIntegrationsPage outcome={githubAppRegistration ?? null} />
+      <InstallationIntegrationsPage
+        outcome={githubAppRegistration ?? null}
+        tab={tab ?? "app"}
+      />
     );
   },
   errorComponent: ProtectedRouteError,
