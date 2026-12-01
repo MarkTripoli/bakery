@@ -26,6 +26,7 @@ import {
 import { createWorkerSessionWorkflows } from "@bakery/persistence/worker-session";
 export { withLinkCommand } from "./link-codes.ts";
 import { withLinkCommand } from "./link-codes.ts";
+import { machineNameFrom } from "./machine-name.ts";
 import {
   isSupportedSystem,
   linkCodeHash,
@@ -49,7 +50,7 @@ export async function enrollWorker(
     context,
     contractSchemas.WorkerEnrollmentCreate,
   );
-  const name = input.name?.trim() || null;
+  const name = machineNameFrom(input.name);
   const architecture = input.architecture === undefined
     ? null
     : normalizeArchitecture(input.architecture);

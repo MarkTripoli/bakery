@@ -18,6 +18,7 @@ Deno.test("a run grant reaches exactly the run, its steps, its task, its deliver
       ["checks.list", "run"],
       ["outputStreams.transcript", "outputStream"],
       ["runAccess.list", "run"],
+      ["runDelivery.get", "run"],
       ["runDeliveryDecisions.list", "run"],
       ["runRepairTries.list", "run"],
       ["runReviews.list", "run"],

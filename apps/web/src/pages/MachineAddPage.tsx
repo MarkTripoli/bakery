@@ -9,6 +9,7 @@ import {
   effectiveAccessQueryOptions,
   workerEnrollmentsListQueryOptions,
 } from "../api/query.ts";
+import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -18,6 +19,7 @@ import {
   type AddAnswers,
   commandInput,
   initialAddAnswers,
+  refusesName,
 } from "./machine-add.ts";
 import {
   MachineArrived,
@@ -62,6 +64,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     finishId ?? null,
   );
   const [failed, setFailed] = useState(false);
+  const [nameRefused, setNameRefused] = useState(false);
   const [gone, setGone] = useState(false);
   const [failTick, setFailTick] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -122,6 +125,7 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
     }
     setBusy(true);
     setFailed(false);
+    setNameRefused(false);
     createKey.current ??= crypto.randomUUID();
     const result = await api.workers.enroll({
       organizationId,
@@ -129,6 +133,12 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
       idempotencyKey: createKey.current,
     });
     setBusy(false);
+    if (!result.ok && refusesName(result.error)) {
+      createKey.current = null;
+      setNameRefused(true);
+      focusAfterPaint(() => document.getElementById("machine-add-name"));
+      return;
+    }
     if (!result.ok) {
       setFailed(true);
       setFailTick((tick) => tick + 1);
@@ -446,7 +456,11 @@ export function MachineAddPage({ finishId }: { finishId?: string }) {
               <UI.Stack gap="standard">
                 <MachineSettingsFields
                   answers={answers}
-                  onChange={setAnswers}
+                  nameRefused={nameRefused}
+                  onChange={(next) => {
+                    if (next.name !== answers.name) setNameRefused(false);
+                    setAnswers(next);
+                  }}
                   showProblems={showProblems}
                   translate={translate}
                 />
