@@ -24,6 +24,9 @@ type Check = {
   problems: {
     file: string | null;
     line: number | null;
+    column: number | null;
+    severity: "error" | "warning" | "todo";
+    params: Record<string, string | number>;
     code: string;
     message: string;
     missingPath: string | null;
@@ -1072,6 +1075,92 @@ Deno.test("a SKILL.md whose front matter has no description is a problem the che
         .map(({ file }) => file),
       ["SKILL.md"],
     );
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("a name that is not valid is an error with the fixed name, and the draft publishes nothing", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-1147-name-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const d = await openNewSkillDraft(f, "house");
+    const saved = await d.save(
+      "---\nname: House Style\ndescription: Writes in the house style.\n---\n# House\n",
+      d.version,
+    );
+    const check = await d.check();
+    assertEquals(check.ok, false);
+    const [problem] = check.problems.filter((item) =>
+      item.code === "name_invalid"
+    );
+    assertEquals(
+      [problem.file, problem.line, problem.severity, problem.params],
+      ["SKILL.md", 2, "error", { suggestion: "house-style" }],
+    );
+    const refused = await d.owner.call("POST", `${d.draftPath}/publish`, {
+      version: saved.version,
+      key: "name-refused",
+    });
+    assertEquals(refused.status, 422, await refused.clone().text());
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
+
+Deno.test("an unknown field and a link two files deep are warnings, and the draft still publishes", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-1147-warnings-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const d = await openNewSkillDraft(f, "warned");
+    let version = (await d.save(
+      "---\nname: warned\ndescription: Writes warnings.\ncolour: red\n---\n# Warned\n\nRead [the notes](notes.md).\n",
+      d.version,
+    )).version;
+    for (
+      const [path, text] of [
+        ["notes.md", "More in [the details](details.md).\n"],
+        ["details.md", "The details.\n"],
+      ]
+    ) {
+      const added = await d.owner.call("POST", `${d.draftPath}/files`, {
+        version,
+        body: { path, mediaType: "text/markdown", contentBase64: b64(text) },
+      });
+      assertEquals(added.status, 200, await added.clone().text());
+      version = (await added.json() as Draft).version;
+    }
+    const check = await d.check();
+    assertEquals(check.ok, true, JSON.stringify(check.problems));
+    assertEquals(
+      check.problems.map(({ file, code, severity, params }) => ({
+        file,
+        code,
+        severity,
+        params,
+      })),
+      [
+        {
+          file: "SKILL.md",
+          code: "field_unknown",
+          severity: "warning",
+          params: { field: "colour" },
+        },
+        {
+          file: "notes.md",
+          code: "reference_chain",
+          severity: "warning",
+          params: { target: "details.md" },
+        },
+      ],
+    );
+    const published = await d.owner.call("POST", `${d.draftPath}/publish`, {
+      version,
+      key: "warned-v1",
+    });
+    assertEquals(published.status, 201, await published.clone().text());
   } finally {
     await f.close();
     await Deno.remove(root, { recursive: true });

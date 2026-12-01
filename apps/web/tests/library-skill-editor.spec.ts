@@ -229,7 +229,11 @@ for (
       if (viewport.phone) await openFile(page, "SKILL.md");
       const box = page.getByRole("textbox", { name: "Text of SKILL.md" });
       const preview = page.getByTestId("skill-editor-preview");
-      await typeInto(page, "SKILL.md", "## Purpose");
+      await typeInto(
+        page,
+        "SKILL.md",
+        "---\nname: a\ndescription: b\n---\n## Purpose",
+      );
       if (viewport.phone) {
         await expect(preview).toHaveCount(0);
         await page.getByText("Preview", { exact: true }).click();
@@ -284,18 +288,12 @@ for (
             "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
           mediaType: "text/markdown",
         }],
-        problems: [{
-          file: "SKILL.md",
-          line: 3,
-          code: "invalid_yaml",
-          message: 'Column 18: The colon after "Use when" starts a new field.',
-        }],
       });
       await page.goto(EDITOR);
       const row = page.getByTestId("skill-editor-problems").getByRole(
         "button",
         {
-          name: /SKILL.md · line 3, column 18/,
+          name: /SKILL.md · line 3, column 22/,
         },
       );
       await expect(row).toContainText("The colon after");
@@ -313,7 +311,7 @@ for (
       await still(page, "skill-editor-problem-marks");
       await page.keyboard.type("X");
       await expect(editor.locator(".cm-line").nth(2)).toContainText(
-        "description: Use Xwhen",
+        "description: Use whenX: this goes wrong",
       );
     });
 
@@ -325,23 +323,17 @@ for (
             "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
           mediaType: "text/markdown",
         }],
-        problems: [{
-          file: "SKILL.md",
-          line: 3,
-          code: "invalid_yaml",
-          message: 'Column 18: The colon after "Use when" starts a new field.',
-        }],
       });
       await page.goto(EDITOR);
       await page.getByTestId("skill-editor-problems").getByRole("button", {
-        name: /SKILL.md · line 3, column 18/,
+        name: /SKILL.md · line 3, column 22/,
       }).click();
       const editor = page.getByTestId("skill-editor-text");
       const trigger = editor.locator(".ui-code-editor__tip-trigger");
       const tip = editor.getByRole("tooltip");
       await expect(tip).toBeHidden();
       await trigger.hover();
-      await expect(tip).toContainText("line 3, column 18");
+      await expect(tip).toContainText("line 3, column 22");
       await expect(tip).toContainText("The colon after");
       await still(page, "skill-editor-mark-tip");
       await trigger.click();
@@ -359,16 +351,10 @@ for (
             "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
           mediaType: "text/markdown",
         }],
-        problems: [{
-          file: "SKILL.md",
-          line: 3,
-          code: "invalid_yaml",
-          message: 'Column 18: The colon after "Use when" starts a new field.',
-        }],
       });
       await page.goto(EDITOR);
       await page.getByTestId("skill-editor-problems").getByRole("button", {
-        name: /SKILL.md · line 3, column 18/,
+        name: /SKILL.md · line 3, column 22/,
       }).click();
       const editor = page.getByTestId("skill-editor-text");
       const tip = editor.getByRole("tooltip");
@@ -394,16 +380,10 @@ for (
             "---\nname: house\ndescription: Use when: this goes wrong\n---\n",
           mediaType: "text/markdown",
         }],
-        problems: [{
-          file: "SKILL.md",
-          line: 3,
-          code: "invalid_yaml",
-          message: 'Column 18: The colon after "Use when" starts a new field.',
-        }],
       });
       await page.goto(EDITOR);
       await page.getByTestId("skill-editor-problems").getByRole("button", {
-        name: /SKILL.md · line 3, column 18/,
+        name: /SKILL.md · line 3, column 22/,
       }).click();
       const glyph = page.getByTestId("skill-editor-text").locator(
         ".ui-code-editor__tip-trigger .ui-code-editor__glyph",
@@ -464,13 +444,14 @@ for (
       await expect(page.getByTestId("skill-editor-problems")).toHaveCount(
         viewport.phone ? 0 : 1,
       );
-      await expect(box.locator(".ui-code-editor__problem")).toHaveText(
-        "three",
-      );
+      const marks = box.locator(".ui-code-editor__problem").filter({
+        hasText: /three|HERE/,
+      });
+      await expect(marks).toHaveText("three");
       await still(page, "skill-editor-problem-line");
       await page.keyboard.type("HERE ");
       await expect(box).toContainText("HERE three");
-      await expect(box.locator(".ui-code-editor__problem")).toHaveCount(0);
+      await expect(marks).toHaveCount(0);
     });
 
     test("typing the licence then pressing Publish once saves it and asks to publish", async ({ page }) => {
@@ -671,7 +652,7 @@ for (
         calls.find((call) => call.path.endsWith("/draft/files"))?.body
       ).toMatchObject({
         path: "shot.png",
-        mediaType: "application/octet-stream",
+        mediaType: "image/png",
         contentBase64: Buffer.from(PNG).toString("base64"),
       });
       const row = page.getByRole("button", { name: "Open shot.png" });
@@ -1283,10 +1264,8 @@ for (
       );
       await expect(page.getByText("1,025 / 1,024")).toBeVisible();
       await expect(
-        page.getByText(
-          "The description is 1025 characters. Use 1024 or fewer.",
-        ),
-      ).toBeVisible();
+        page.getByTestId("skill-editor-fields").getByRole("alert"),
+      ).toHaveText("The description is 1,025 characters. Use 1,024 or fewer.");
       await still(page, "skill-editor-description-over");
     });
 
