@@ -713,6 +713,24 @@ test("a canceled plan changed elsewhere shows the conflict and the current state
   );
 });
 
+test("the plan shows while the task read is still held, and its title follows", async ({ page }) => {
+  const state = world();
+  await mockWorld(page, state);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => release = resolve);
+  await page.route(`**/v1/tasks/${taskId}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto(`/tasks/${taskId}/coordination`);
+  await expect(root(page)).toContainText("1 of 3 lanes completed");
+  await expect(page.locator("[data-lane-key]")).toHaveCount(3);
+  await expect(root(page)).not.toContainText("Ship the contract change");
+  await shot(page, "task-coordination-plan-before-task");
+  release();
+  await expect(root(page)).toContainText("Ship the contract change");
+});
+
 test("no plan shows the empty state", async ({ page }) => {
   await open(page, world({ plans: [] }));
   await expect(page.getByText("This task is not split")).toBeVisible();

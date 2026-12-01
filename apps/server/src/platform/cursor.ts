@@ -150,7 +150,8 @@ function bindingRowCursorKind(binding: CursorBinding): RowCursorKind {
   if (
     binding.ordering === "position:asc,iteration:asc,id:asc" ||
     binding.ordering === "revision:desc,id:desc" ||
-    binding.ordering === "kind:asc,nameKey:asc,id:asc"
+    binding.ordering === "kind:asc,nameKey:asc,id:asc" ||
+    binding.ordering === "personName:asc,machineName:asc,id:asc"
   ) {
     return "ordinal";
   }

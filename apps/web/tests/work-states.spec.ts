@@ -162,7 +162,7 @@ async function searchBox(page: Page) {
   return page.getByLabel("Search titles and descriptions");
 }
 
-test("the Work list loads as five skeleton rows with no filters above them", async ({ page }) => {
+test("the Work list loads as five skeleton rows under the filter bar", async ({ page }) => {
   await prepare(page);
   let release: () => void = () => {};
   const held = new Promise<void>((resolve) => release = resolve);
@@ -175,10 +175,38 @@ test("the Work list loads as five skeleton rows with no filters above them", asy
   const rows = page.getByLabel("Loading tasks…");
   await expect(rows).toBeVisible();
   await expect(rows.locator('[data-ui-component="skeleton"]')).toHaveCount(5);
-  await expect(page.getByRole("searchbox", { name: "Search tasks" }))
-    .toHaveCount(0);
+  const wide = (page.viewportSize()?.width ?? 1280) > 743;
+  await expect(
+    wide
+      ? page.getByRole("searchbox", { name: "Search tasks" })
+      : page.getByRole("button", { name: /^Search(: .*)?$/ }),
+  ).toBeVisible();
   await still(page, "work-loading");
   release();
+});
+
+test("the repository filter draws while its options load, then leaves if there are none to pick", async ({ page }) => {
+  await prepare(page);
+  await page.route(
+    "**/v1/tasks?*",
+    (route) =>
+      route.fulfill({ json: { items: [listedTask], nextCursor: null } }),
+  );
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => release = resolve);
+  await page.route("**/v1/repositories?*", async (route) => {
+    await held;
+    await route.fulfill({ json: { items: [], nextCursor: null } });
+  });
+  await page.goto("/tasks");
+  const repository = page.getByRole("button", {
+    name: "Repository: All repositories",
+  });
+  await expect(page.getByRole("link", { name: listedTask.title }))
+    .toBeVisible();
+  await expect(repository).toBeVisible();
+  release();
+  await expect(repository).toHaveCount(0);
 });
 
 test("a Work list the person cannot read says so, with no button and no filters", async ({ page }) => {
@@ -332,7 +360,7 @@ test("a task that fails to load says so, with Try again and Back to Work", async
   await expect(error).toHaveCount(0);
 });
 
-test("a task page that is offline and not loaded says so and goes back to Work", async ({ page, context }) => {
+test("a task page that is offline and not loaded shows the offline page", async ({ page, context }) => {
   await prepare(page);
   await page.goto("/tasks");
   await context.setOffline(true);
@@ -340,12 +368,12 @@ test("a task page that is offline and not loaded says so and goes back to Work",
     history.pushState({}, "", `/tasks/${id}`);
     dispatchEvent(new PopStateEvent("popstate"));
   }, taskId);
-  const empty = page.locator('[data-ui-component="emptyState"]');
-  await expect(empty).toContainText("You are offline");
-  await expect(empty).toContainText(
-    "This task appears when you are back online.",
+  const offline = page.getByTestId("status-offline");
+  await expect(offline).toContainText("You’re offline");
+  await expect(offline).toContainText(
+    "Bakery reconnects by itself when your connection is back.",
   );
-  await expect(empty.getByRole("button", { name: "Back to Work", exact: true }))
+  await expect(offline.getByRole("button", { name: "Try again", exact: true }))
     .toBeVisible();
   await context.setOffline(false);
 });

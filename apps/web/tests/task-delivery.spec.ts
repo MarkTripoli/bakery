@@ -351,7 +351,50 @@ type Scenario = {
   mergeEntries?: ReturnType<typeof mergeEntryRow>[];
   deployments?: ReturnType<typeof deploymentRow>[];
   role?: "admin" | "developer" | "viewer";
+  trace?: ReturnType<typeof traceBody>;
 };
+const traceBody = (over: Record<string, unknown> = {}) => ({
+  runId,
+  issue: {
+    id: uuid(40),
+    key: "acme/web#7",
+    url: "https://github.com/acme/web/issues/7",
+    state: "open",
+  },
+  run: { id: runId, taskId: id, status: "succeeded" },
+  candidate: { headSha: NEW, baseSha: OLD, policyDigest: null },
+  checks: [],
+  review: null,
+  repairs: { tries: 0, remaining: 3, exhausted: false },
+  mergeBlocked: false,
+  missingEvidence: [] as string[],
+  pullRequest: {
+    id: uuid(30),
+    url: "https://github.com/o/r/pull/482",
+    providerNumber: 482,
+  },
+  merge: { state: "merged", mergedSha: sha("9").slice(0, 40), attemptId: null },
+  deployment: null as Record<string, unknown> | null,
+  pendingApproval: null,
+  allowedActions: [] as string[],
+  ...over,
+});
+const traceDeployment = (
+  status: string,
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(950),
+  environment: "staging",
+  revision: NEW,
+  status,
+  health: status === "healthy" ? "healthy" : "degraded",
+  rollback: {
+    available: true,
+    failed: false,
+    previousRevision: sha("4").slice(0, 40),
+  },
+  ...over,
+});
 const deploymentRow = (
   status: string,
   over: Record<string, unknown> = {},
@@ -541,6 +584,17 @@ async function mockDelivery(page: Page, scenario: Scenario) {
   await page.route(
     `**/v1/reviews/${reviewId}/findings*`,
     (route) => route.fulfill({ json: page_(scenario.findings ?? []) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/delivery`,
+    (route) =>
+      scenario.trace === undefined
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problemBody(404, "RESOURCE_NOT_FOUND"),
+        })
+        : route.fulfill({ json: scenario.trace }),
   );
   await page.route(
     `**/v1/runs/${runId}/delivery-decisions*`,
@@ -3448,7 +3502,7 @@ const merged = () => [
 const releaseSection = (page: Page) =>
   page.getByTestId("delivery-release-details");
 const goBackButton = (page: Page) =>
-  page.getByRole("button", { name: "Go back to the last release" });
+  page.getByRole("button", { name: "Roll back", exact: true });
 
 async function openRelease(
   page: Page,
@@ -3489,14 +3543,11 @@ async function mockGoBack(
 
 test("a healthy release says so, and Details names it and the one kept before it", async ({ page }) => {
   await openRelease(page, { deployments: [deploymentRow("healthy")] });
-  await expect(nowCard(page)).toContainText("Released to staging");
-  await expect(nowCard(page)).toContainText(
-    "The release is healthy. This change is done.",
-  );
+  await expect(nowCard(page)).toContainText("Nothing is waiting for you");
   await expect(
     nowCard(page).getByRole("link", { name: "Choose the next issue" }),
   ).toHaveAttribute("href", new RegExp(`/issues\\?repository=${uuid(13)}`));
-  await expect(button(nowCard(page), "Go back to the last release"))
+  await expect(button(nowCard(page), "Roll back"))
     .toHaveCount(0);
   await openLink(page.getByTestId("delivery-section"), "delivery-details");
   await expect(releaseSection(page)).toContainText("This release");
@@ -3505,12 +3556,12 @@ test("a healthy release says so, and Details names it and the one kept before it
   );
   await expect(releaseSection(page)).toContainText("Release before it");
   await expect(releaseSection(page)).toContainText(
-    "kept, so staging can go back to it",
+    "kept, so staging can roll back to it",
   );
   await expect(goBackButton(page)).toBeVisible();
 });
 
-test("the first release has no release before it and no Go back", async ({ page }) => {
+test("the first release has no release before it and no Roll back", async ({ page }) => {
   await openRelease(page, {
     deployments: [deploymentRow("healthy", {
       previousDeploymentId: null,
@@ -3526,36 +3577,41 @@ test("a release to the preview environment is never called Preview", async ({ pa
   await openRelease(page, {
     deployments: [deploymentRow("healthy", { environment: "preview" })],
   });
-  await expect(nowCard(page)).toContainText(
-    "Released to the preview environment",
-  );
+  await expect(nowCard(page)).toContainText("Nothing is waiting for you");
 });
 
-test("a degraded release offers Go back in the headline; a reason is required and the request keeps it", async ({ page }) => {
+test("a degraded release offers Roll back in the headline; a reason is required and the request keeps it", async ({ page }) => {
   await openRelease(page, { deployments: [deploymentRow("degraded")] });
   await expect(nowCard(page)).toContainText(
-    "Released to staging, but not fully healthy",
+    "The release in staging is not healthy",
   );
   await expect(nowCard(page)).toContainText(
-    "You can go back to the release before it.",
+    "Roll back to restore 4444444.",
   );
   const posted = await mockGoBack(page, { status: 200 });
-  await button(nowCard(page), "Go back to the last release").click();
+  await button(nowCard(page), "Roll back").click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Go back to the last release?");
+  await expect(dialog).toContainText("Roll back staging to 4444444?");
+  await expect(dialog.getByRole("heading").locator(".ui-reference__plain"))
+    .toHaveText("4444444");
   await expect(dialog).toContainText("This change stays merged");
-  const confirm = dialog.getByRole("button", { name: "Go back", exact: true });
+  const confirm = dialog.getByRole("button", {
+    name: "Roll back",
+    exact: true,
+  });
   await expect(confirm).toBeEnabled();
   await confirm.click();
-  await expect(dialog).toContainText("Write why you are going back.");
-  await expect(dialog.getByLabel(/Why are you going back/)).toBeFocused();
+  await expect(dialog).toContainText("Write why you are rolling back.");
+  await expect(dialog.getByLabel(/Why are you rolling back/)).toBeFocused();
   expect(posted).toHaveLength(0);
-  await dialog.getByLabel(/Why are you going back/).fill("   ");
+  await dialog.getByLabel(/Why are you rolling back/).fill("   ");
   await confirm.click();
-  await expect(dialog).toContainText("Write why you are going back.");
+  await expect(dialog).toContainText("Write why you are rolling back.");
   expect(posted).toHaveLength(0);
-  await dialog.getByLabel(/Why are you going back/).fill("p95 latency doubled");
-  await expect(dialog).not.toContainText("Write why you are going back.");
+  await dialog.getByLabel(/Why are you rolling back/).fill(
+    "p95 latency doubled",
+  );
+  await expect(dialog).not.toContainText("Write why you are rolling back.");
   await confirm.click();
   await expect.poll(() => posted.length).toBe(1);
   expect(posted[0].body).toEqual({ reason: "p95 latency doubled" });
@@ -3563,7 +3619,7 @@ test("a degraded release offers Go back in the headline; a reason is required an
   expect(posted[0].url).toContain(`/v1/deployments/${uuid(950)}/rollbacks`);
 });
 
-test("going back shows as going back once the read says so", async ({ page }) => {
+test("rolling back shows as rolling back once the read says so", async ({ page }) => {
   await openRelease(page, { deployments: [deploymentRow("degraded")] });
   await mockGoBack(page, { status: 200 });
   await page.route(
@@ -3573,13 +3629,17 @@ test("going back shows as going back once the read says so", async ({ page }) =>
         json: page_([deploymentRow("rolling_back", { version: 4 })]),
       }),
   );
-  await button(nowCard(page), "Go back to the last release").click();
-  await page.getByLabel(/Why are you going back/).fill("It is slow.");
-  await page.getByRole("button", { name: "Go back", exact: true }).click();
-  await expect(nowCard(page)).toContainText("Going back to the last release");
-  await expect(nowCard(page)).toContainText(
-    "Staging is returning to the release before this one.",
-  );
+  await button(nowCard(page), "Roll back").click();
+  await page.getByLabel(/Why are you rolling back/).fill("It is slow.");
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Roll back",
+    exact: true,
+  }).click();
+  await expect(nowCard(page)).toContainText("Rolling back to 4444444");
+  await expect(
+    nowCard(page).getByRole("heading").locator(".ui-reference__plain"),
+  )
+    .toHaveText("4444444");
 });
 
 for (
@@ -3593,7 +3653,7 @@ for (
       name: "the outcome is unknown",
       reply: { status: 409, reason: "outcome_unknown" },
       words:
-        "Bakery cannot tell whether the release finished, so it cannot go back yet.",
+        "Bakery cannot tell whether the release finished, so it cannot roll back yet.",
     },
     {
       name: "the person may not deploy",
@@ -3606,37 +3666,40 @@ for (
   test(`a refusal because ${refusal.name} is one notice in the dialog and keeps the reason`, async ({ page }) => {
     await openRelease(page, { deployments: [deploymentRow("degraded")] });
     await mockGoBack(page, refusal.reply);
-    await button(nowCard(page), "Go back to the last release").click();
+    await button(nowCard(page), "Roll back").click();
     const dialog = page.getByRole("alertdialog");
-    await dialog.getByLabel(/Why are you going back/).fill("It is slow.");
-    await dialog.getByRole("button", { name: "Go back", exact: true }).click();
+    await dialog.getByLabel(/Why are you rolling back/).fill("It is slow.");
+    await dialog.getByRole("button", { name: "Roll back", exact: true })
+      .click();
     await expect(dialog.getByTestId("delivery-go-back-notice")).toHaveText(
       refusal.words,
     );
-    await expect(dialog.getByLabel(/Why are you going back/)).toHaveValue(
+    await expect(dialog.getByLabel(/Why are you rolling back/)).toHaveValue(
       "It is slow.",
     );
   });
 }
 
-test("a viewer gets no Go back button and is told who can", async ({ page }) => {
+test("a viewer gets no Roll back button and is told who can", async ({ page }) => {
   await openRelease(page, {
     deployments: [deploymentRow("degraded")],
     role: "viewer",
   });
   await expect(nowCard(page)).toContainText(
-    "Someone who may deploy can go back to the release before it.",
+    "Someone who may deploy can roll back to 4444444.",
   );
   await expect(goBackButton(page)).toHaveCount(0);
 });
 
-test("a failed release says the release did not finish, and a failed going-back adds one sentence", async ({ page }) => {
+test("a failed release offers Roll back, and a failed rollback is the headline", async ({ page }) => {
   await openRelease(page, { deployments: [deploymentRow("failed")] });
-  await expect(nowCard(page)).toContainText("The release to staging failed");
   await expect(nowCard(page)).toContainText(
-    "The release did not finish. Send a message to say what to do next.",
+    "The release in staging is failing",
   );
-  await expect(nowCard(page)).not.toContainText("could not put");
+  await expect(nowCard(page)).toContainText(
+    "The release did not finish. Roll back to restore 4444444.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toBeVisible();
   await page.unroute("**/v1/deployments?*");
   await page.route(
     "**/v1/deployments?*",
@@ -3646,9 +3709,11 @@ test("a failed release says the release did not finish, and a failed going-back 
       }),
   );
   await page.reload();
+  await expect(nowCard(page)).toContainText("The rollback did not finish");
   await expect(nowCard(page)).toContainText(
-    "The release did not finish. Bakery could not put staging back on the release before it, so check staging now. Send a message to say what to do next.",
+    "Staging may not be running any release. Ask an administrator to check it.",
   );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
 });
 
 test("before the merge, or with no release, the headline is the one it was", async ({ page }) => {
@@ -3657,8 +3722,190 @@ test("before the merge, or with no release, the headline is the one it was", asy
     pullRequests: [pullRequestRow(482)],
     deployments: [deploymentRow("healthy")],
   });
-  await expect(nowCard(page)).not.toContainText("Released to");
+  await expect(nowCard(page)).not.toContainText("Nothing is waiting for you");
   await expect(releaseSection(page)).toHaveCount(0);
+});
+
+const pathLine = (page: Page) => page.getByTestId("delivery-path-line");
+
+test("the settled line shows the path from issue to release, each part a link where it has an address", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy")],
+    trace: traceBody({
+      deployment: traceDeployment("healthy"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Issue acme/web#7");
+  await expect(line).toContainText("Pull request #482");
+  await expect(line).toContainText("Merged as 9999999");
+  await expect(line.locator(".ui-reference__plain")).toHaveText("9999999");
+  await expect(line).toContainText("Running in staging");
+  await expect(line.getByRole("link", { name: /acme\/web#7/ }))
+    .toHaveAttribute("href", "https://github.com/acme/web/issues/7");
+  await expect(line.getByRole("link", { name: /#482/ }))
+    .toHaveAttribute("href", "https://github.com/o/r/pull/482");
+  await expect(line.getByRole("link")).toHaveCount(2);
+});
+
+test("the path says Running only while the release is healthy, and leaves out an issue it does not have", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    trace: traceBody({
+      issue: null,
+      deployment: traceDeployment("degraded"),
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Pull request #482");
+  await expect(line).toContainText("Merged as 9999999");
+  await expect(line).not.toContainText("Issue");
+  await expect(line).not.toContainText("Running in");
+});
+
+test("the path wraps on a phone without a sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy")],
+    trace: traceBody({
+      deployment: traceDeployment("healthy"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Running in staging");
+  const box = (await line.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
+for (
+  const [size, width, height, scheme] of [
+    ["1440", 1440, 900, "light"],
+    ["390", 390, 844, "dark"],
+  ] as const
+) {
+  test(`still: the path on the settled line, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height });
+    await openReleaseStill(
+      page,
+      deploymentRow("healthy"),
+      undefined,
+      traceBody({
+        deployment: traceDeployment("healthy"),
+        allowedActions: ["rollback"],
+      }),
+    );
+    await expect(pathLine(page)).toContainText("Running in staging");
+    await releaseStill(page, `path-${size}-${scheme}.png`);
+  });
+}
+
+test("Roll back shows only when the trace lists rollback, never disabled", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    trace: traceBody({
+      deployment: traceDeployment("degraded"),
+      allowedActions: [],
+    }),
+  });
+  await expect(nowCard(page)).toContainText(
+    "Someone who may deploy can roll back to 4444444.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
+});
+
+test("Roll back is offered when the trace lists it, and asks before it acts", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    role: "viewer",
+    trace: traceBody({
+      deployment: traceDeployment("degraded"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  await expect(nowCard(page)).toContainText("Roll back to restore 4444444.");
+  const posted = await mockGoBack(page, { status: 200 });
+  await button(nowCard(page), "Roll back").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Roll back staging to 4444444?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(posted).toHaveLength(0);
+});
+
+test("a rollback that did not finish is the headline and offers no Roll back", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("failed", { rollbackFailed: true })],
+    trace: traceBody({
+      deployment: traceDeployment("failed", {
+        rollback: {
+          available: true,
+          failed: true,
+          previousRevision: sha("4").slice(0, 40),
+        },
+      }),
+      allowedActions: ["rollback"],
+    }),
+  });
+  await expect(nowCard(page)).toContainText("The rollback did not finish");
+  await expect(nowCard(page)).toContainText(
+    "Staging may not be running any release. Ask an administrator to check it.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
+});
+
+test("Give Bakery more tries shows only when the trace lists allow_more_tries", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, {
+    ...STOPPED,
+    trace: traceBody({ allowedActions: [] }),
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText("Bakery could not fix this");
+  await expect(button(nowCard(page), "Give Bakery more tries")).toHaveCount(0);
+  await page.unroute(`**/v1/runs/${runId}/delivery`);
+  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
+    route.fulfill({
+      json: traceBody({ allowedActions: ["allow_more_tries"] }),
+    }));
+  await page.reload();
+  await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
+});
+
+test("an unknown reason Bakery cannot merge adds one row, a known one adds none", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    trace: traceBody({
+      merge: { state: "none", mergedSha: null, attemptId: null },
+      missingEvidence: ["candidate_moved", "something_new"],
+    }),
+  });
+  await mockApprovals(page, [approvedRow()]);
+  await page.goto(`/tasks/${id}`);
+  const attention = page.getByTestId("delivery-attention");
+  await expect(attention).toContainText("Bakery cannot merge this yet");
+  await page.unroute(`**/v1/runs/${runId}/delivery`);
+  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
+    route.fulfill({
+      json: traceBody({
+        merge: { state: "none", mergedSha: null, attemptId: null },
+        missingEvidence: ["candidate_moved", "review_missing"],
+      }),
+    }));
+  await page.reload();
+  await expect(nowCard(page)).toBeVisible();
+  await expect(page.getByText("Bakery cannot merge this yet")).toHaveCount(0);
 });
 
 const RELEASE_STILLS: [
@@ -3683,6 +3930,7 @@ async function openReleaseStill(
   page: Page,
   deployment: ReturnType<typeof deploymentRow>,
   role?: Scenario["role"],
+  trace?: Scenario["trace"],
 ) {
   await mockRun(page);
   await mockDelivery(page, {
@@ -3690,6 +3938,7 @@ async function openReleaseStill(
     pullRequests: merged(),
     deployments: [deployment],
     ...(role === undefined ? {} : { role }),
+    ...(trace === undefined ? {} : { trace }),
   });
   await mockApprovals(page, [approvedRow()]);
   await stubStillsPage(page);
@@ -3751,7 +4000,7 @@ for (const [size, width, height] of STILL_SIZES) {
     test.setTimeout(laneBudgetMs(120_000));
     await page.setViewportSize({ width, height });
     await openReleaseStill(page, deploymentRow("degraded"));
-    await button(nowCard(page), "Go back to the last release").click();
+    await button(nowCard(page), "Roll back").click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
     await page.waitForTimeout(300);
@@ -3759,19 +4008,20 @@ for (const [size, width, height] of STILL_SIZES) {
       path: `${STILLS}/release-dialog-before-${size}-light.png`,
       animations: "disabled",
     });
-    await dialog.getByRole("button", { name: "Go back", exact: true }).click();
-    await expect(dialog).toContainText("Write why you are going back.");
+    await dialog.getByRole("button", { name: "Roll back", exact: true })
+      .click();
+    await expect(dialog).toContainText("Write why you are rolling back.");
     await page.waitForTimeout(300);
     await page.screenshot({
       path: `${STILLS}/release-dialog-empty-reason-${size}-light.png`,
       animations: "disabled",
     });
-    await dialog.getByLabel(/Why are you going back/).fill(
+    await dialog.getByLabel(/Why are you rolling back/).fill(
       "p95 latency doubled",
     );
     for (const [notice, reply] of DIALOG_STILLS) {
       await mockGoBack(page, reply);
-      await dialog.getByRole("button", { name: "Go back", exact: true })
+      await dialog.getByRole("button", { name: "Roll back", exact: true })
         .click();
       await expect(dialog.getByTestId("delivery-go-back-notice")).toBeVisible();
       await page.waitForTimeout(300);
@@ -3783,24 +4033,22 @@ for (const [size, width, height] of STILL_SIZES) {
   });
 }
 
-test("a developer is offered Go back in the headline of a degraded release", async ({ page }) => {
+test("a developer is offered Roll back in the headline of a degraded release", async ({ page }) => {
   await openRelease(page, {
     deployments: [deploymentRow("degraded")],
     role: "developer",
   });
-  await expect(nowCard(page)).toContainText(
-    "You can go back to the release before it.",
-  );
-  await expect(button(nowCard(page), "Go back to the last release"))
+  await expect(nowCard(page)).toContainText("Roll back to restore 4444444.");
+  await expect(button(nowCard(page), "Roll back"))
     .toBeVisible();
 });
 
-test("a developer is offered Go back in Details of a healthy release", async ({ page }) => {
+test("a developer is offered Roll back in Details of a healthy release", async ({ page }) => {
   await openRelease(page, {
     deployments: [deploymentRow("healthy")],
     role: "developer",
   });
-  await expect(button(nowCard(page), "Go back to the last release"))
+  await expect(button(nowCard(page), "Roll back"))
     .toHaveCount(0);
   await openLink(page.getByTestId("delivery-section"), "delivery-details");
   await expect(goBackButton(page)).toBeVisible();
@@ -3815,20 +4063,20 @@ test("a developer without the deploy grant gets one permission notice and keeps 
     status: 403,
     code: "AUTH_FORBIDDEN",
   });
-  await button(nowCard(page), "Go back to the last release").click();
+  await button(nowCard(page), "Roll back").click();
   const dialog = page.getByRole("alertdialog");
-  await dialog.getByLabel(/Why are you going back/).fill("It is slow.");
-  await dialog.getByRole("button", { name: "Go back", exact: true }).click();
+  await dialog.getByLabel(/Why are you rolling back/).fill("It is slow.");
+  await dialog.getByRole("button", { name: "Roll back", exact: true }).click();
   await expect(dialog.getByTestId("delivery-go-back-notice")).toHaveText(
     "You do not have permission to deploy this repository. Ask an administrator.",
   );
-  await expect(dialog.getByLabel(/Why are you going back/)).toHaveValue(
+  await expect(dialog.getByLabel(/Why are you rolling back/)).toHaveValue(
     "It is slow.",
   );
   expect(posted).toHaveLength(1);
 });
 
-test("a developer is offered no Go back when there is no release before it", async ({ page }) => {
+test("a developer is offered no Roll back when there is no release before it", async ({ page }) => {
   await openRelease(page, {
     deployments: [deploymentRow("degraded", {
       previousDeploymentId: null,
@@ -3837,7 +4085,7 @@ test("a developer is offered no Go back when there is no release before it", asy
     role: "developer",
   });
   await expect(goBackButton(page)).toHaveCount(0);
-  await expect(nowCard(page)).not.toContainText("You can go back");
+  await expect(nowCard(page)).not.toContainText("Roll back to restore");
 });
 
 const TRIES_STILLS = [
