@@ -484,6 +484,10 @@ export type SkillUseGrant = SkillUseGrantListResponse["items"][number];
 export type SkillSource = ClientOutputMap["SkillSource"];
 export type WorkflowVersionListResponse =
   ClientOutputMap["Page<WorkflowVersion>"];
+export type WorkflowDraftRevisionListResponse =
+  ClientOutputMap["Page<WorkflowDraftRevision>"];
+export type WorkflowDraftRevisionResponse =
+  WorkflowDraftRevisionListResponse["items"][number];
 export type DefinitionUpdate = ClientInputMap["DefinitionUpdate"];
 export type AgentVersionResponse = ClientOutputMap["AgentVersion"];
 export type AgentVersionListResponse = ClientOutputMap["Page<AgentVersion>"];
@@ -2487,6 +2491,21 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionListResponse>>;
+  readonly listWorkflowDraftRevisions: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDraftRevisionListResponse>>;
+  readonly undoWorkflowDraft: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly versionId: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowVersionResponse>>;
   /** The skills the steps of one workflow version name, with whether each can be used now; a draft or a published version. */
   readonly listWorkflowVersionSkills: (options: {
     readonly organizationId: string;
@@ -8099,6 +8118,44 @@ export function createBakeryApiClient({
             ...(options.limit === undefined ? {} : { limit: options.limit }),
           },
           { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listWorkflowDraftRevisions(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowDraftRevisions.list"](
+          {
+            id: options.workflowId,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async undoWorkflowDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowDraftUndos.create"](
+          { id: options.workflowId, versionId: options.versionId },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {

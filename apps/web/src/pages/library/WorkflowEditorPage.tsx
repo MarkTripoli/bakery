@@ -91,6 +91,7 @@ import { focusAfterPaint } from "../../app/focus.ts";
 import { authoredYaml } from "./authored-yaml.ts";
 import { readableSource } from "./readable-source.ts";
 import { useStepKeys } from "./use-step-keys.ts";
+import { DraftHistoryPanel } from "./DraftHistoryPanel.tsx";
 import { useEscapeClosesPanel } from "./use-escape-closes-panel.ts";
 import {
   problemSentence,
@@ -381,6 +382,7 @@ export function WorkflowEditorPage(
   const [publishOpen, setPublishOpen] = useState(false);
   const [publishAfterSave, setPublishAfterSave] = useState(false);
   const [problemsOpen, setProblemsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [notice, setNotice] = useEditorNotice(editor);
   // null until the version being edited is known: an unknown baseline is not a
   // change, so the leave warning is never armed on a page nobody has touched.
@@ -963,6 +965,8 @@ export function WorkflowEditorPage(
 
   const closePanel = useCallback(() => setSelectedId(null), []);
   useEscapeClosesPanel(selectedId !== null, closePanel);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
+  useEscapeClosesPanel(historyOpen, closeHistory);
 
   const unsaved = changed || loopPending || save.isPending ||
       saveState.kind !== "saved" || badBudget
@@ -1937,7 +1941,10 @@ export function WorkflowEditorPage(
               ? {}
               : { addAfter, addBefore, offer: GROUP_STEP_TYPES })}
             onAdd={(afterId) => setPickerAfter(afterId)}
-            onSelect={setSelectedId}
+            onSelect={(id) => {
+              setHistoryOpen(false);
+              setSelectedId(id);
+            }}
             onViewAsCode={() => setCodeOpen(true)}
             pickerAt={pickerAfter}
             onPick={(uses) => {
@@ -1973,12 +1980,27 @@ export function WorkflowEditorPage(
             view={diagramView}
           />
         </UI.Stack>
-        {panelTarget === null ? null : (
-          <StepPanel
-            target={panelTarget}
-            onViewAsCode={phone ? null : () => setCodeOpen(true)}
-          />
-        )}
+        {historyOpen && draft !== null
+          ? (
+            <DraftHistoryPanel
+              draft={draft}
+              onClose={closeHistory}
+              onUndone={() => {
+                setHistoryOpen(true);
+                void reloadDraft();
+              }}
+              saved={unsaved === 0}
+              workflowId={workflowId}
+            />
+          )
+          : panelTarget === null
+          ? null
+          : (
+            <StepPanel
+              target={panelTarget}
+              onViewAsCode={phone ? null : () => setCodeOpen(true)}
+            />
+          )}
       </UI.Inline>
     );
 
@@ -2036,6 +2058,21 @@ export function WorkflowEditorPage(
     } else setPublishOpen(true);
     publish.reset();
   };
+  const historyButton = draft?.status === "draft"
+    ? (
+      <UI.Button
+        aria-controls="editor-draft-history"
+        aria-expanded={historyOpen}
+        onClick={() => {
+          setSelectedId(null);
+          setHistoryOpen((open) => !open);
+        }}
+        variant="secondary"
+      >
+        {translate("library.workflow.editor.history.open")}
+      </UI.Button>
+    )
+    : null;
   const publishButton = (
     <UI.Button
       loading={publishAfterSave}
@@ -2057,6 +2094,7 @@ export function WorkflowEditorPage(
                 {stateWord}
               </UI.Text>
               {problems}
+              {historyButton}
               {panelTarget === null ? viewAsCodeButton : null}
               {publishButton}
             </UI.Inline>
@@ -2140,6 +2178,7 @@ export function WorkflowEditorPage(
         actions={editing && phone
           ? (
             <>
+              {historyButton}
               {viewAsCodeButton}
               {publishButton}
             </>

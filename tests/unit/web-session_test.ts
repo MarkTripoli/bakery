@@ -462,6 +462,8 @@ function fakeApi(
     importSkill: rejecting,
     getSkillImport: rejecting,
     listWorkflowVersions: rejecting,
+    listWorkflowDraftRevisions: rejecting,
+    undoWorkflowDraft: rejecting,
     listWorkflowVersionSkills: rejecting,
     activateWorkflowVersion: rejecting,
     updateWorkflow: rejecting,

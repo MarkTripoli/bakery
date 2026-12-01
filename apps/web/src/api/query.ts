@@ -187,6 +187,7 @@ import type {
   WorkerProviderBindingListResponse,
   WorkerResponse,
   WorkflowDefinitionResponse,
+  WorkflowDraftRevisionListResponse,
   WorkflowPresetListResponse,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
@@ -4050,6 +4051,43 @@ export function workflowVersionsQueryOptions(
       // The server lists newest first, so a cut-short list lacks the oldest.
       return { items, truncated: true };
     },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDraftRevisionsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowDraftRevisions">,
+  scope: ApiScope,
+  workflowId: string,
+  limit = 10,
+) {
+  return infiniteQueryOptions<
+    WorkflowDraftRevisionListResponse,
+    ApiFailure,
+    {
+      pages: WorkflowDraftRevisionListResponse[];
+      pageParams: (string | null)[];
+    },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "library.workflowDraftRevisions", {
+      workflowId,
+      limit,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.listWorkflowDraftRevisions({
+          organizationId: requireOrganization(scope),
+          workflowId,
+          ...(pageParam === null ? {} : { cursor: pageParam }),
+          limit,
+          signal,
+        }),
+      ),
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
