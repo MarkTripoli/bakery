@@ -8543,7 +8543,6 @@
   "settings.plugins.create.result.readyBody": "⟦Ïŧ'š ïñšŧàļļëð ƒôŕ ÿôû ôñļÿ àñð ŧûŕñëð ôƒƒ. Ŕëàð ŵĥàŧ ïŧ ðôëš, ŧĥëñ ŧûŕñ ïŧ ôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "settings.plugins.create.result.onHeading": "⟦{name} ïš ïñšŧàļļëð ƒôŕ ÿôû àñð ŧûŕñëð ôñ. ŧëšŧ çôþÿ ŧë⟧",
   "settings.plugins.create.result.onBody": "⟦Ïŧ'š ïñšŧàļļëð ƒôŕ ÿôû ôñļÿ. Ŕëàð ŵĥàŧ ïŧ ðôëš, àñð ŧûŕñ ïŧ ôƒƒ ïƒ ïŧ ïšñ'ŧ ŵĥàŧ ÿôû ŵàñŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "settings.plugins.create.result.turnedOn": "⟦{name} ïš ôñ. ŧë⟧",
   "settings.plugins.create.result.updated": "⟦{name} ïš ûþðàŧëð. ŧëšŧ⟧",
   "settings.plugins.create.result.updatedBody": "⟦Ÿôûŕ ïñšŧàļļ ñôŵ ûšëš ŧĥë ñëŵ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧ⟧",
   "settings.plugins.create.result.updatedAlso": "⟦Ïŧ ɱàÿ ñôŵ àļšô: {permissions}. ŧëšŧ çôþ⟧",
@@ -8567,5 +8566,6 @@
   "settings.plugins.create.notFound": "⟦Ŧĥàŧ þļûĝïñ ïšñ'ŧ ĥëŕë. ŧëšŧ ç⟧",
   "settings.plugins.create.back": "⟦Ɓàçķ ŧô þļûĝïñš ŧëš⟧",
   "settings.plugins.create.loading": "⟦Ļôàðïñĝ ŧĥë þļûĝïñ ŧëšŧ⟧",
-  "settings.plugins.madeWithAi": "⟦Ṁàðë ŵïŧĥ ÀÏ ƒŕôɱ ÿôûŕ ŕëǫûëšŧ ôñ {date}. ŧëšŧ çôþÿ ŧë⟧"
+  "settings.plugins.madeWithAi": "⟦Ṁàðë ŵïŧĥ ÀÏ ƒŕôɱ ÿôûŕ ŕëǫûëšŧ ôñ {date}. ŧëšŧ çôþÿ ŧë⟧",
+  "settings.plugins.create.result.turnedOnBody": "⟦Ïŧ'š ïñšŧàļļëð ƒôŕ ÿôû ôñļÿ. Ŕëàð ŵĥàŧ ïŧ ðôëš ƀëļôŵ. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
 }

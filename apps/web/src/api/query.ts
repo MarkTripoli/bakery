@@ -548,7 +548,6 @@ export function pluginInstallsQueryOptions(
   });
 }
 
-/** One authoring run: the request that made a plugin, and how the run went. */
 export function pluginAuthoringRunQueryOptions(
   client: Pick<BakeryApiClient, "plugins">,
   scope: ApiScope,

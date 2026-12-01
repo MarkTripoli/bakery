@@ -224,7 +224,9 @@ export function AuthoringResult(
     : translate("settings.plugins.create.result.ready", { name });
   const body = outcome === "updated"
     ? translate("settings.plugins.create.result.updatedBody")
-    : on
+    : turnedOn
+    ? translate("settings.plugins.create.result.turnedOnBody")
+    : startedOn
     ? translate("settings.plugins.create.result.onBody")
     : translate("settings.plugins.create.result.readyBody");
 
@@ -240,13 +242,6 @@ export function AuthoringResult(
                 permissions: words.list(added),
               })}
             </UI.Text>
-          )
-          : null}
-        {turnedOn
-          ? (
-            <UI.InlineNotice tone="success">
-              {translate("settings.plugins.create.result.turnedOn", { name })}
-            </UI.InlineNotice>
           )
           : null}
       </UI.Stack>
@@ -270,17 +265,19 @@ export function AuthoringResult(
           })}
         </UI.Text>
       </UI.Stack>
-      {failure === null ? null : (
-        <UI.InlineNotice tone="error" role="alert">
-          {translate("settings.plugins.create.result.changeFailed", {
-            what: translate(
-              startedOn
-                ? "settings.plugins.turnOff.action"
-                : "settings.plugins.action.turnOn",
-            ),
-          })}
-        </UI.InlineNotice>
-      )}
+      {failure === null || removing
+        ? null
+        : (
+          <UI.InlineNotice tone="error" role="alert">
+            {translate("settings.plugins.create.result.changeFailed", {
+              what: translate(
+                startedOn
+                  ? "settings.plugins.turnOff.action"
+                  : "settings.plugins.action.turnOn",
+              ),
+            })}
+          </UI.InlineNotice>
+        )}
       <UI.Inline data-form-actions="" gap="compact">
         {outcome === "updated"
           ? (
@@ -342,7 +339,10 @@ export function AuthoringResult(
             who={translate("settings.plugins.remove.whoYou")}
             pending={changes.update.isPending}
             failure={failure}
-            onCancel={() => setRemoving(false)}
+            onCancel={() => {
+              setFailure(null);
+              setRemoving(false);
+            }}
             onConfirm={() =>
               void change("uninstalled", () => {
                 setRemoving(false);

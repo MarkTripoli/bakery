@@ -426,7 +426,6 @@ test.describe("Create with AI", () => {
     });
     expect(created.key).toMatch(/^[0-9a-f-]{36}$/);
     await page.getByRole("button", { name: "Turn on" }).click();
-    await expect(page.getByText("Meetings is on.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open plugin" }))
       .toBeVisible();
     await expect(
@@ -435,13 +434,54 @@ test.describe("Create with AI", () => {
       }),
     ).toBeVisible();
     await expect(page.getByText("Meetings is ready.")).toHaveCount(0);
-    await expect(page.getByText("turned off. Read what it does")).toHaveCount(
-      0,
-    );
+    await expect(
+      page.getByText("It's installed for you only. Read what it does below."),
+    ).toBeVisible();
+    await expect(page.getByText("turn it off")).toHaveCount(0);
+    await expect(page.getByText("turned off")).toHaveCount(0);
+    await expect(page.getByText("is on.")).toHaveCount(0);
+    await expect(page.getByText(/turned on/)).toHaveCount(1);
     const turnOn = fixture.sent[1];
     expect(turnOn.method).toBe("PATCH");
     expect(turnOn.body).toEqual({ status: "enabled" });
     expect(turnOn.ifMatch).not.toBeNull();
+  });
+
+  test("a Remove that fails says so in its own dialog and not as a failed Turn on", async ({ page }) => {
+    await authoringFixture(page, {
+      answer: () => run(),
+      installs: [install("disabled", VERSION_1)],
+    });
+    await page.route(
+      (url) => /^\/v1\/plugin-installs\/[^/]+$/.test(url.pathname),
+      (route) => {
+        if (route.request().method() !== "PATCH") return route.fallback();
+        return route.fulfill({
+          status: 500,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/test",
+            title: "INTERNAL_ERROR",
+            detail: "INTERNAL_ERROR",
+            status: 500,
+            code: "INTERNAL_ERROR",
+            retryable: true,
+            requestId: crypto.randomUUID(),
+            traceId: crypto.randomUUID(),
+          }),
+        });
+      },
+    );
+    await page.goto(CREATE);
+    await fill(page, "Show my meetings", ["Run on a schedule"]);
+    await page.getByRole("button", { name: "Build plugin" }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).click();
+    await page.getByRole("button", { name: "Remove", exact: true }).last()
+      .click();
+    await expect(page.getByRole("alert")).toHaveCount(1);
+    await expect(page.getByText(/Bakery couldn't Turn/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alert")).toHaveCount(0);
   });
 
   test("a plugin the server started on is said to be on and can be turned off first", async ({ page }) => {

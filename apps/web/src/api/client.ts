@@ -1144,14 +1144,12 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<PluginInstallResponse>>;
-    /** `POST /v1/plugin-authoring-runs`: one long request that writes, checks and installs a plugin, and answers when the run has ended. */
     readonly author: (options: {
       readonly organizationId: string;
       readonly input: PluginAuthoringRunCreateInput;
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<PluginAuthoringRunResponse>>;
-    /** `GET /v1/plugin-authoring-runs/{id}`: one run, with its tries and what it did. */
     readonly authoringRun: (options: {
       readonly organizationId: string;
       readonly id: string;

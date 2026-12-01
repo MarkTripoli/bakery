@@ -8543,7 +8543,6 @@
   "settings.plugins.create.result.readyBody": "⟪It's installed for you only and turned off. Read what it does, then turn it on.⟫",
   "settings.plugins.create.result.onHeading": "⟪{name} is installed for you and turned on.⟫",
   "settings.plugins.create.result.onBody": "⟪It's installed for you only. Read what it does, and turn it off if it isn't what you wanted.⟫",
-  "settings.plugins.create.result.turnedOn": "⟪{name} is on.⟫",
   "settings.plugins.create.result.updated": "⟪{name} is updated.⟫",
   "settings.plugins.create.result.updatedBody": "⟪Your install now uses the new version.⟫",
   "settings.plugins.create.result.updatedAlso": "⟪It may now also: {permissions}.⟫",
@@ -8567,5 +8566,6 @@
   "settings.plugins.create.notFound": "⟪That plugin isn't here.⟫",
   "settings.plugins.create.back": "⟪Back to plugins⟫",
   "settings.plugins.create.loading": "⟪Loading the plugin⟫",
-  "settings.plugins.madeWithAi": "⟪Made with AI from your request on {date}.⟫"
+  "settings.plugins.madeWithAi": "⟪Made with AI from your request on {date}.⟫",
+  "settings.plugins.create.result.turnedOnBody": "⟪It's installed for you only. Read what it does below.⟫"
 }

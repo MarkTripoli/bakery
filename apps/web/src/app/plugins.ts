@@ -294,7 +294,6 @@ export function mayInstall(scope: PluginScope, actor: PluginActor): boolean {
     : actor.role === "admin" || actor.role === "developer";
 }
 
-/** The run that wrote a version, when Bakery wrote it from a request; null for any other version. */
 export function authoringRunOf(version: PluginVersion): string | null {
   const evidence = version.sourceEvidence as
     | { kind?: unknown; runId?: unknown }
