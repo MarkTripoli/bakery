@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { ApplicationResponse } from "../../api/client.ts";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { APPLICATION_SLUG, deriveSlug } from "./project-state.ts";
 import type { ProjectFailure } from "./useProjectMutations.ts";
@@ -32,6 +33,7 @@ export function ApplicationDialog(
   const [slugEdited, setSlugEdited] = useState(false);
   const [description, setDescription] = useState("");
   const [tried, setTried] = useState(false);
+  const [submittedSlug, setSubmittedSlug] = useState<string | null>(null);
   const creating = application === null;
   const shownSlug = slugEdited ? slug : deriveSlug(name);
   const nameError = name.trim() === "" ? "empty" : null;
@@ -42,6 +44,12 @@ export function ApplicationDialog(
     : !APPLICATION_SLUG.test(shownSlug)
     ? "invalid"
     : null;
+  const slugTaken = failure === "slugTaken" && submittedSlug === shownSlug;
+  useEffect(() => {
+    if (failure === "slugTaken") {
+      focusAfterPaint(() => globalThis.document.getElementById(`${id}-slug`));
+    }
+  }, [failure, id]);
   return (
     <UI.Dialog
       open
@@ -60,6 +68,7 @@ export function ApplicationDialog(
           event.preventDefault();
           setTried(true);
           if (nameError !== null || slugError !== null) return;
+          setSubmittedSlug(shownSlug);
           onSubmit({ name: name.trim(), slug: shownSlug, description });
         }}
       >
@@ -103,6 +112,13 @@ export function ApplicationDialog(
                         ? "projects.list.shortNameEmpty"
                         : "projects.list.shortNameInvalid") as never,
                     )
+                    : slugTaken
+                    ? translate(
+                      "projects.list.application.slugTaken" as never,
+                      {
+                        slug: shownSlug,
+                      },
+                    )
                     : undefined}
                 >
                   <UI.TextInput
@@ -111,7 +127,8 @@ export function ApplicationDialog(
                     type="text"
                     autoComplete="off"
                     value={shownSlug}
-                    invalid={tried && slugError !== null || undefined}
+                    invalid={tried && slugError !== null || slugTaken ||
+                      undefined}
                     onChange={(value) => {
                       setSlugEdited(true);
                       setSlug(value.slice(0, 100));
@@ -137,7 +154,7 @@ export function ApplicationDialog(
               </>
             )
             : null}
-          {failure !== null
+          {failure !== null && failure !== "slugTaken"
             ? (
               <UI.InlineNotice tone="error">
                 {translate(`projects.list.failure.${failure}` as never)}

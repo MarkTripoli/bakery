@@ -3,8 +3,9 @@ import * as UI from "@bakery/ui";
 import { ADD_NAME_MAX, type AddAnswers, addProblems } from "./machine-add.ts";
 
 export function MachineSettingsFields(
-  { answers, onChange, showProblems, translate }: {
+  { answers, nameRefused = false, onChange, showProblems, translate }: {
     answers: AddAnswers;
+    nameRefused?: boolean;
     onChange: (next: AddAnswers) => void;
     showProblems: boolean;
     translate: Translator;
@@ -21,6 +22,8 @@ export function MachineSettingsFields(
           ? translate("machines.wizard.nameTooLong" as never, {
             max: ADD_NAME_MAX,
           })
+          : nameRefused
+          ? translate("machines.wizard.nameBlank" as never)
           : undefined}
       >
         <UI.TextInput
@@ -28,7 +31,7 @@ export function MachineSettingsFields(
           name="name"
           type="text"
           autoComplete="off"
-          invalid={problems.includes("nameTooLong")}
+          invalid={problems.includes("nameTooLong") || nameRefused}
           value={answers.name}
           onChange={(name) => onChange({ ...answers, name })}
         />

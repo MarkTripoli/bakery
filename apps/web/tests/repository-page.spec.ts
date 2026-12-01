@@ -1285,8 +1285,81 @@ test.describe("where the setup stands, in the header and the footnote", () => {
       timeout: 15_000,
     });
     await expect(
-      page.getByText("Bakery can start tasks here once all three are done."),
+      page.getByText(
+        "The last readiness check did not pass. Fix what it found, then check again.",
+      ),
     ).toBeVisible();
+  });
+
+  test("a fresh page after a failed rerun says Check failed, shows the failed result and when it last passed", async ({ page }) => {
+    await repositoryFixture(page, {
+      ...WORLD,
+      check: "blocked",
+      existingCheck: true,
+      newestCheck: {
+        lastPassedAt: "2026-01-01T10:00:00.000Z",
+        lastPassedRevision: 1,
+      },
+    });
+    await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
+    await expect(standing(page)).toHaveText("Check failed", {
+      timeout: 20_000,
+    });
+    await expect(
+      page.getByText(
+        "The last readiness check did not pass. Fix what it found, then check again.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Bakery can start tasks here.")).toHaveCount(0);
+    await expect(page.getByTestId("setup-check")).toContainText(
+      "2 of 3 required checks did not pass",
+    );
+    await expect(page.getByTestId("setup-check")).toContainText(
+      /It last passed .+, for version 1\./,
+    );
+    await expect(
+      page.getByTestId("setup-check").getByRole("button", {
+        name: "Check again",
+      }),
+    ).toBeEnabled();
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-fresh-check-failed");
+  });
+
+  test("a fresh page after a failed check that never passed has no last-passed line", async ({ page }) => {
+    await repositoryFixture(page, {
+      ...WORLD,
+      check: "blocked",
+      existingCheck: true,
+      newestCheck: { lastPassedAt: null, lastPassedRevision: null },
+    });
+    await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
+    await expect(standing(page)).toHaveText("Check failed", {
+      timeout: 20_000,
+    });
+    await expect(page.getByTestId("setup-check")).toContainText(
+      "2 of 3 required checks did not pass",
+    );
+    await expect(page.getByTestId("setup-check")).not.toContainText(
+      "It last passed",
+    );
+  });
+
+  test("a fresh page whose newest check passed still says Ready", async ({ page }) => {
+    await repositoryFixture(page, {
+      ...WORLD,
+      check: "ready",
+      existingCheck: true,
+      newestCheck: {
+        lastPassedAt: "2026-01-01T10:00:00.000Z",
+        lastPassedRevision: 2,
+      },
+    });
+    await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
+    await expect(standing(page)).toHaveText("Ready", { timeout: 20_000 });
+    await expect(page.getByTestId("setup-check")).not.toContainText(
+      "It last passed",
+    );
   });
 
   test("a check that could not be completed is Check failed too", async ({ page }) => {

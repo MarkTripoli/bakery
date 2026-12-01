@@ -68,10 +68,10 @@ export function RepositoryPage(
     check?: string;
     settings?: boolean;
   };
-  const checkId = address.check ?? null;
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const canManage = access.data?.role === "admin";
   const repository = useQuery(repositoryQueryOptions(api, scope, repositoryId));
+  const checkId = address.check ?? repository.data?.latestCheckId ?? null;
   const application = useQuery({
     ...applicationQueryOptions(
       api,
@@ -559,6 +559,8 @@ export function RepositoryPage(
                 ? "projects.repository.setup.footnoteReady"
                 : needsCheck
                 ? "projects.repository.setup.footnoteCheckNeeded"
+                : standing === "failed"
+                ? "projects.repository.setup.footnoteCheckFailed"
                 : "projects.repository.setup.footnote") as never,
             )}
           </UI.Text>

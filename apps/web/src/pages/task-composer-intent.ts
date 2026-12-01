@@ -14,8 +14,8 @@ export type IntentStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export type ComposerSubmission = Readonly<{
   task: TaskCreate;
-  /** Absent on the "Plan first" path: the task is created and no run starts. */
   run: RunCreate | null;
+  brief?: string;
 }>;
 
 export type IntentRecord<Submission> = Readonly<{
@@ -47,6 +47,7 @@ export function startRunIntentKey(
 
 export const taskIdempotencyKey = (intent: string) => `${intent}:task`;
 export const runIdempotencyKey = (intent: string) => `${intent}:run`;
+export const messageIdempotencyKey = (intent: string) => `${intent}:message`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
