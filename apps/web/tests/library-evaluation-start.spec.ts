@@ -205,7 +205,9 @@ for (
       await fillValid(dialog);
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(
-        dialog.getByText("A scorer was turned off just now. Choose again."),
+        dialog.getByText(
+          "A scorer you chose was turned off just now. Choose again.",
+        ),
       ).toBeVisible();
       await expect(dialog.getByRole("checkbox", { name: "exact-answer" }))
         .not.toBeChecked();
@@ -234,7 +236,9 @@ for (
       await fillValid(dialog);
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(
-        dialog.getByText("A scorer was turned off just now. Choose again."),
+        dialog.getByText(
+          "A scorer you chose was deleted just now. Choose again.",
+        ),
       ).toBeVisible();
       await expect(dialog.getByText("That set of test cases no longer exists."))
         .toHaveCount(0);
