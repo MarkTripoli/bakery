@@ -42273,6 +42273,14 @@
       "inngestTrigger": "bakery/skill.import.requested.v1",
       "description": "Requests execution of one durably admitted pinned skill import. Consumers re-read the import checkpoint by runId."
     },
+    "evaluation.batch.run_requested": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "batchId": "uuid"
+      },
+      "inngestTrigger": "bakery/evaluation.batch.run_requested.v1",
+      "description": "Requests background scoring of one evaluation batch under its admitted offline run. Consumers re-read the batch, its run and its pending results by batchId."
+    },
     "run.updated": {
       "schemaVersion": 1,
       "payloadFields": {

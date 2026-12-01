@@ -8731,7 +8731,7 @@ export const clientManifest = {
       "permission": "evaluationRun:write",
       "input": "EvaluationBatchRun",
       "output": "EvaluationBatch",
-      "event": "",
+      "event": "evaluation.batch.run_requested",
       "mcp": "",
       "idempotency": "Idempotency-Key required",
       "errors": [

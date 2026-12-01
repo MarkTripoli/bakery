@@ -12,6 +12,7 @@ import { readPlanHost } from "../delivery/plan-host.ts";
 import { createBakeryBudgetRecovery } from "../work/budget-recovery.ts";
 import { createMergeQueueWorkflow } from "../delivery/merge-queue.ts";
 import { createDependencyReleaseWorkflow } from "../work/dependency-release-workflow.ts";
+import { createEvaluationScoringWorkflow } from "../evaluations/scoring-workflow.ts";
 import { createLaneDispatchWorkflow } from "../work/coordination-dispatch-workflow.ts";
 import {
   createSkillImportRecovery,
@@ -325,6 +326,13 @@ export function createDefaultInngestFunctions(options: {
     createLaneDispatchWorkflow({
       client: options.client,
       database: options.database,
+    }),
+    createEvaluationScoringWorkflow({
+      client: options.client,
+      database: options.database,
+      ...(options.storageBlobStore === undefined
+        ? {}
+        : { blobStore: options.storageBlobStore }),
     }),
     createStartClockFunction({
       client: options.client,
