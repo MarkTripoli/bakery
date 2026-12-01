@@ -8893,5 +8893,12 @@
   "library.editor.moreActions": "⟪More workflow actions⟫",
   "library.suggested.openConversation": "⟪Open conversation⟫",
   "library.suggested.unsaved": "⟪You've edited the draft since this was suggested. Applying it would replace your edits, so it can't be applied. Reject it, then ask for the change again in the conversation.⟫",
-  "library.suggested.refusal.blocked": "⟪This can't be applied. See the note above.⟫"
+  "library.suggested.refusal.blocked": "⟪This can't be applied. See the note above.⟫",
+  "projects.repository.check.group.skippedScripts.name": "⟪{count, plural, one {# script file} other {# script files}} Bakery couldn't read⟫",
+  "projects.repository.check.group.skippedScripts.text": "⟪Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these. Ready isn't affected.⟫",
+  "projects.repository.check.skipped.symlink": "⟪It's a link to another file.⟫",
+  "projects.repository.check.skipped.submodule": "⟪It's in a submodule.⟫",
+  "projects.repository.check.skipped.tooLarge": "⟪It's over 1 MiB.⟫",
+  "projects.repository.check.skipped.overLimit": "⟪Bakery stopped reading after its file limit.⟫",
+  "projects.repository.check.skipped.unrecorded": "⟪Reason not recorded.⟫"
 }

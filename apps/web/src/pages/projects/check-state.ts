@@ -40,6 +40,9 @@ export type CheckView =
   | { readonly kind: "loading" }
   | { readonly kind: "result"; readonly outcome: CheckOutcome };
 
+export type SkipReason =
+  Payload["source"]["skipped"]["entries"][number]["reason"];
+
 export type CheckFiles = Readonly<{
   paths: readonly string[];
   count: number;
@@ -53,6 +56,7 @@ export type CheckOutcome = {
   readonly blocking: number;
   readonly checks: readonly CheckResult[];
   readonly files: ReadonlyMap<string, CheckFiles>;
+  readonly skipped: ReadonlyMap<string, SkipReason>;
   readonly host: CheckHost;
   readonly observedAt: string;
 };
@@ -78,6 +82,11 @@ export function outcomeOf(
         entry.id,
         { paths: entry.paths, count: entry.count ?? entry.paths.length },
       ]),
+    ),
+    skipped: new Map(
+      observation.payload.source.skipped.entries.map((
+        entry,
+      ) => [entry.path, entry.reason]),
     ),
     host: observation.payload.host,
     observedAt: observation.payload.observedAt,
@@ -132,6 +141,7 @@ export const GROUPED_CHECK = {
   overflow: "manifest.overflow",
   unreadable: "manifest.unreadable",
   scripts: "manifest.unsupported",
+  skippedScripts: "manifest.skipped",
 } as const;
 
 export function resultOrder(check: CheckResult): number {
