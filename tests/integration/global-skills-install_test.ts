@@ -329,3 +329,31 @@ Deno.test("rolling Bakery's skill back to an earlier package after an upgrade li
     await Deno.remove(root, { recursive: true });
   }
 });
+
+Deno.test("many first lists at once on a fresh organization all succeed and install once", async () => {
+  const root = await Deno.makeTempDir({ prefix: "bakery-74-burst-" });
+  const f = await openPersonalSkillFixture({ skillFileRoot: root });
+  try {
+    const call = caller(f);
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () => call("GET", "/v1/skills?limit=100")),
+    );
+    const statuses = await Promise.all(
+      responses.map(async (response) => ({
+        status: response.status,
+        body: response.status === 200 ? "" : await response.text(),
+      })),
+    );
+    assertEquals(statuses.filter((entry) => entry.status !== 200), []);
+    assertEquals(
+      (await f.fixture.pgDatabase.query(
+        "select 1 from bakery.skill_versions where organization_id = $1",
+        [f.organizationId],
+      )).rows.length,
+      1,
+    );
+  } finally {
+    await f.close();
+    await Deno.remove(root, { recursive: true });
+  }
+});
