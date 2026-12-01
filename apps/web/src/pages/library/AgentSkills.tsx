@@ -336,7 +336,7 @@ export function AgentSkills(
     );
   };
   const actionCell = (row: SkillRow) => (
-    <UI.Inline gap="compact" data-skill-binding={row.bindingName}>
+    <UI.Inline gap="compact">
       {mainButton(row)}
       {moreMenu(row)}
     </UI.Inline>
