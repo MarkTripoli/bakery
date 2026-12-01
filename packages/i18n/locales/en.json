@@ -6009,6 +6009,8 @@
   "library.workflow.steps.never": "A version never changes after it is published. Tasks keep the version they started with.",
   "library.workflow.versions.title": "Versions",
   "library.workflow.versions.inUse": "In use",
+  "library.workflow.versions.paused": "Paused",
+  "library.workflow.versions.pausedHelp": "New tasks get this version again when the workflow is turned on. Tasks already running keep their version.",
   "library.workflow.versions.inUseHelp": "The version new tasks get. Only one version is in use at a time.",
   "library.workflow.versions.draft": "Draft",
   "library.workflow.versions.retired": "Retired",

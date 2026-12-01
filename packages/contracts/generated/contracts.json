@@ -15476,6 +15476,7 @@
         "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
         "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
         "STATE_CONFLICT",
         "DEPENDENCY_UNAVAILABLE",
         "MALFORMED_REQUEST"
@@ -59963,6 +59964,9 @@
             "409": {
               "description": "Conflict (STATE_CONFLICT)."
             },
+            "412": {
+              "description": "Precondition failed (PRECONDITION_FAILED)."
+            },
             "422": {
               "description": "Unprocessable request (UNPROCESSABLE)."
             },
@@ -90288,9 +90292,38 @@
               "description": "Head commit the caller verified and expects to merge; a pull request whose head has moved since is refused before any provider write."
             },
             "expectedBaseSha": {
-              "description": "Target-branch commit the caller verified, when it verified one; a base that has moved since refuses the merge because the checks it read belong to the old base.",
               "type": "string",
-              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$"
+              "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+              "description": "Target-branch commit the caller verified; a base that has moved since refuses the merge because the review and checks it relied on belong to the old base."
+            },
+            "runId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Workflow run whose review cycle and check runs are the evidence this merge relies on."
+            },
+            "policyDigest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "Digest of the repository rules policy the review and checks ran under; review or check evidence recorded under another policy is refused as stale before any provider call."
+            },
+            "reviewCycleId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Review cycle this merge relies on; a cycle that judged another head, base or policy is refused as stale, and unaccepted blocking findings refuse the merge."
+            },
+            "checkRunIds": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Check runs supplying the required-checks-passed evidence for this merge; each must belong to the run, share this exact head, base and policy digest, and have passed. Each array item follows this format."
+              },
+              "description": "Check runs supplying the required-checks-passed evidence for this merge; each must belong to the run, share this exact head, base and policy digest, and have passed. PullRequestMerge.checkRunIds must contain at least 1 items. PullRequestMerge.checkRunIds must contain at most 100 items."
             },
             "mergeMethod": {
               "type": "string",
@@ -90304,10 +90337,15 @@
           },
           "required": [
             "expectedHeadSha",
+            "expectedBaseSha",
+            "runId",
+            "policyDigest",
+            "reviewCycleId",
+            "checkRunIds",
             "mergeMethod"
           ],
           "additionalProperties": false,
-          "description": "Dispatches one merge for a pull request at an exact expected head and base; the server re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
+          "description": "Dispatches one merge for a pull request at an exact expected head and base; the server refuses stale or failing Bakery review and check evidence before any provider call, then re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
         },
         "MergeAttemptReconcile": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -340271,9 +340309,38 @@
           "description": "Head commit the caller verified and expects to merge; a pull request whose head has moved since is refused before any provider write."
         },
         "expectedBaseSha": {
-          "description": "Target-branch commit the caller verified, when it verified one; a base that has moved since refuses the merge because the checks it read belong to the old base.",
           "type": "string",
-          "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$"
+          "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+          "description": "Target-branch commit the caller verified; a base that has moved since refuses the merge because the review and checks it relied on belong to the old base."
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Workflow run whose review cycle and check runs are the evidence this merge relies on."
+        },
+        "policyDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Digest of the repository rules policy the review and checks ran under; review or check evidence recorded under another policy is refused as stale before any provider call."
+        },
+        "reviewCycleId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Review cycle this merge relies on; a cycle that judged another head, base or policy is refused as stale, and unaccepted blocking findings refuse the merge."
+        },
+        "checkRunIds": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Check runs supplying the required-checks-passed evidence for this merge; each must belong to the run, share this exact head, base and policy digest, and have passed. Each array item follows this format."
+          },
+          "description": "Check runs supplying the required-checks-passed evidence for this merge; each must belong to the run, share this exact head, base and policy digest, and have passed. PullRequestMerge.checkRunIds must contain at least 1 items. PullRequestMerge.checkRunIds must contain at most 100 items."
         },
         "mergeMethod": {
           "type": "string",
@@ -340287,10 +340354,15 @@
       },
       "required": [
         "expectedHeadSha",
+        "expectedBaseSha",
+        "runId",
+        "policyDigest",
+        "reviewCycleId",
+        "checkRunIds",
         "mergeMethod"
       ],
       "additionalProperties": false,
-      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
+      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server refuses stale or failing Bakery review and check evidence before any provider call, then re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
     },
     "MergeAttemptReconcile": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
