@@ -685,7 +685,9 @@ for (
         "description: Use when asked",
       );
       await expect(page.locator(".cm-lineNumbers")).toContainText("5");
+      await still(page, "skill-editor-front-matter-folded");
       await bar.getByRole("button", { name: "Show" }).click();
+      await still(page, "skill-editor-front-matter-open");
       await expect(page.locator(".cm-content")).toContainText(
         "description: Use when asked",
       );
@@ -720,6 +722,7 @@ for (
       await expect(lines).toContainText(
         "These names use a character a skill file can't have, such as a backslash: scripts\\check.md. Rename the files, then add them.",
       );
+      await still(page, "skill-editor-upload-skipped");
       await expect.poll(() =>
         calls.filter((call) => call.path.endsWith("/draft/files")).map((call) =>
           (call.body as { path: string }).path
