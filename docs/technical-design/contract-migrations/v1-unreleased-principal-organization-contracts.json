@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "76bbcb53251beaab39624a46bf9fa6b738900502"
+    "f4b3496363c157fd5d5b5de7ba2397ac63be729b"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
-  "reason": "Rebind the #1264 offline evaluation run fields onto main 76bbcb53 after #1261 merged.",
+  "targetCompatibilityDigest": "sha256:cc0cf5997e9373e0c7f82569bff3ff20e9538658a7fa9f9175e491705673b5ac",
+  "reason": "Rebind the #1265 rollback wording and workHeld fields onto main f4b34963 after #1264 merged.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "76bbcb53251beaab39624a46bf9fa6b738900502"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
+      "reason": "Rebind the #1264 offline evaluation run fields onto main 76bbcb53 after #1261 merged."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

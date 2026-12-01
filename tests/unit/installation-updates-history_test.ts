@@ -29,6 +29,7 @@ function event(
     fromRelease: null,
     toRelease: null,
     detail: null,
+    workHeld: null,
     dismissedAt: null,
     ...fields,
   };
