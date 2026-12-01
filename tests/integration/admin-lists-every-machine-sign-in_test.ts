@@ -9,6 +9,7 @@ import {
   signIn,
   withMember,
 } from "../helpers/provider-sign-ins.ts";
+import { adminRequest } from "../helpers/worker-execution.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 const IDENTITIES = [
@@ -165,3 +166,41 @@ Deno.test("a machine's sign-in read lists every person's sign-in there with the 
       await missing.body?.cancel();
     })
   ));
+
+Deno.test("a revoked or archived machine's sign-ins leave the admin list", () =>
+  withWorkerFixture(async (fixture) => {
+    const live = await linkedMachine(fixture, "live box");
+    const revoked = await linkedMachine(fixture, "revoked box");
+    const archived = await linkedMachine(fixture, "archived box");
+    const kept = await signIn(fixture, live, IDENTITIES[0]!);
+    const gone = await signIn(fixture, revoked, IDENTITIES[1]!);
+    const shelved = await signIn(fixture, archived, IDENTITIES[2]!);
+
+    const before = await readPage(fixture, "/v1/provider-bindings");
+    assertEquals(
+      before.items.map((item) => item.id).sort(),
+      [kept.bindingId, gone.bindingId, shelved.bindingId].sort(),
+    );
+
+    for (const hostId of [revoked.hostId, archived.hostId]) {
+      const revocation = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/revocations`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+      assertEquals(revocation.status, 200, await revocation.clone().text());
+      await revocation.body?.cancel();
+    }
+    const archive = await adminRequest(
+      fixture,
+      `/v1/workers/${archived.hostId}/archives`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(archive.status, 200, await archive.clone().text());
+    await archive.body?.cancel();
+
+    const after = await readPage(fixture, "/v1/provider-bindings");
+    assertEquals(after.items.map((item) => item.id), [kept.bindingId]);
+  }));
