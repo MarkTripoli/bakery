@@ -195,3 +195,24 @@ Deno.test("without a usable budget policy a model result is still skipped, never
     assertEquals(modelRows.map((r) => r.state), ["skipped", "skipped"]);
     assertEquals(await scoreJobs(fixture, batch.id), []);
   }));
+
+Deno.test("a present but unusable budget policy also leaves a model result skipped, never sent unbilled", () =>
+  withWorkerFixture(async (fixture) => {
+    const { w, batch } = await fundedBatch(fixture, "1");
+    await scoreEvaluationBatch(
+      fixture.pgDatabase,
+      {
+        organizationId: fixture.organizationId,
+        batchId: String(batch.id),
+      },
+      undefined,
+      {
+        budgetPolicy: { ...fundedModelPolicy, reservationTtlSeconds: 0 },
+      },
+    );
+    const modelRows = (await results(fixture, batch.id)).filter((r) =>
+      r.scorerId === w.rubric.id
+    );
+    assertEquals(modelRows.map((r) => r.state), ["skipped", "skipped"]);
+    assertEquals(await scoreJobs(fixture, batch.id), []);
+  }));
