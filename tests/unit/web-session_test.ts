@@ -339,6 +339,8 @@ function fakeApi(
     listApplicationRepositoryRoles: rejecting,
     listQuestions: rejecting,
     answerQuestion: rejecting,
+    listWorkflowDefinitionProposals: rejecting,
+    decideWorkflowDefinitionProposal: rejecting,
     updateTask: rejecting,
     listArtifacts: rejecting,
     getArtifact: rejecting,
