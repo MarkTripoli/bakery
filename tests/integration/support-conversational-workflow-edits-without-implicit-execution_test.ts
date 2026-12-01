@@ -526,6 +526,27 @@ type DraftRevision = {
 
 type RevisionPage = { items: DraftRevision[]; nextCursor: string | null };
 
+type VersionOrigin = {
+  status: string;
+  originKind: string | null;
+  originProposalId: string | null;
+  originConversationId: string | null;
+};
+
+async function draftOrigin(fixture: Fixture, who: Who, workflowId: string) {
+  const page = await json<{ items: VersionOrigin[] }>(
+    await send(fixture, who, "GET", `/v1/workflows/${workflowId}/versions`),
+    200,
+  );
+  const draft = page.items.find((item) => item.status === "draft");
+  assert(draft, "no draft");
+  return {
+    originKind: draft.originKind,
+    originProposalId: draft.originProposalId,
+    originConversationId: draft.originConversationId,
+  };
+}
+
 function saveDraft(
   fixture: Fixture,
   who: Who,
@@ -638,8 +659,18 @@ Deno.test("undo restores the revision an approved proposal replaced, through the
       }),
       201,
     );
+    assertEquals(await draftOrigin(fixture, person, workflowId), {
+      originKind: "person",
+      originProposalId: null,
+      originConversationId: null,
+    });
     await json(await decide(fixture, person, proposal, "approve"), 200);
     assertEquals((await draftRow(fixture, workflowId)).definition, PROPOSED);
+    assertEquals(await draftOrigin(fixture, person, workflowId), {
+      originKind: "edit_proposal",
+      originProposalId: proposal.id,
+      originConversationId: null,
+    });
 
     assertEquals(
       await refusal(await undo(fixture, person, workflowId, draft)),
@@ -775,6 +806,11 @@ Deno.test("a revision an accepted definition proposal wrote names that proposal 
     );
     const accepted = await currentDraft(fixture, seed, workflowId);
     assertEquals(accepted.version, draft.version + 1);
+    assertEquals(await draftOrigin(fixture, person, workflowId), {
+      originKind: "definition_proposal",
+      originProposalId: proposal.id,
+      originConversationId: seed.conversationId,
+    });
     await json(
       await saveDraft(fixture, person, workflowId, accepted, THIRD),
       200,
@@ -796,4 +832,8 @@ Deno.test("a revision an accepted definition proposal wrote names that proposal 
     assertEquals(page.items[0].originConversationId, seed.conversationId);
     assertEquals(page.items[0].writtenBy, seed.principalId);
     assert(page.items[1].originProposalId !== proposal.id);
+    assertEquals(
+      (await draftOrigin(fixture, person, workflowId)).originKind,
+      "person",
+    );
   }));
