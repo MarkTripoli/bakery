@@ -34,6 +34,13 @@ import {
   raceInOrder,
 } from "../helpers/lock-race.ts";
 import { workerActionCapabilities } from "../../packages/contracts/src/contracts.ts";
+import { prepareEffect } from "../../apps/server/src/modules/effects/index.ts";
+import { claimEffect } from "../../apps/server/src/modules/effects/claim.ts";
+import {
+  claimDepsFor,
+  effectRegistry,
+  seededEffectRig,
+} from "../helpers/external-effects.ts";
 import {
   bindProviderCallIntent,
   recordProviderUsageReceipt,
@@ -855,4 +862,70 @@ Deno.test("an evaluation.score result settles its judge receipt against the rese
       blocksNewAttempts: true,
       oldestUnknownAt: null,
     });
+  }));
+
+Deno.test("running a batch admits one offline run, reuses it, and refuses an external effect under it", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const batch = await admit(fixture, w, [w.schema]);
+    assertEquals(batch.runId, null);
+    const run = () =>
+      call(fixture, "POST", "/v1/evaluation-batches/" + batch.id + "/run", {
+        body: {},
+      });
+    const first = await ok(await run());
+    assertEquals(typeof first.runId, "string");
+    const kernelRun = await fixture.pgDatabase.query<
+      { environment: string; kind: string; status: string }
+    >(
+      `select environment, kind, status from bakery.workflow_runs
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, first.runId],
+    );
+    assertEquals(kernelRun.rows, [{
+      environment: "offline",
+      kind: "evaluation",
+      status: "completed",
+    }]);
+    const again = await ok(await run());
+    assertEquals(again.runId, first.runId);
+    const runs = await fixture.pgDatabase.query<{ n: number }>(
+      `select count(*)::int as n from bakery.workflow_runs
+        where organization_id = $1 and kind = 'evaluation'`,
+      [fixture.organizationId],
+    );
+    assertEquals(runs.rows[0]?.n, 1);
+
+    const step = await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.run_steps
+        where organization_id = $1 and run_id = $2`,
+      [fixture.organizationId, first.runId],
+    );
+    const runStepId = step.rows[0]?.id;
+    assert(runStepId !== undefined, "the offline run has its scoring step");
+    const rig = await seededEffectRig(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const prepared = await prepareEffect({
+      database: fixture.pgDatabase,
+      registry: effectRegistry,
+      snapshots: rig.port,
+    }, {
+      organizationId: fixture.organizationId,
+      envelope: rig.envelope,
+      input: rig.input(),
+      idempotencyKey: "offline-evaluation-effect",
+      runStepId,
+    });
+    const claim = await claimEffect(claimDepsFor(fixture.pgDatabase, rig), {
+      organizationId: fixture.organizationId,
+      effectId: prepared.effectId,
+      requestId: "request-offline-evaluation",
+      traceId: "trace-offline-evaluation",
+    });
+    assertEquals(claim.outcome, "blocked");
+    if (claim.outcome !== "blocked") return;
+    assertEquals(claim.failureCode, "environment_offline");
   }));

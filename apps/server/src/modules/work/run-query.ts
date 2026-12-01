@@ -377,6 +377,12 @@ export function createRunQueryHandlers(secret: string) {
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       const run = await assertRunVisible(transaction, organizationId, runId);
+      if (String(run.kind ?? "workflow") === "evaluation") {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "run_kind_unsupported" },
+        });
+      }
       return {
         ...toRun(
           run,

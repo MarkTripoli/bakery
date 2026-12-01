@@ -126700,6 +126700,21 @@ export const clientManifest = {
           ],
           "description": "EvaluationBatch.canceledBy may be null in this transport value."
         },
+        "runId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The offline kernel run the batch's scoring runs under, admitted by its first run and reused by every later one, so no external effect or brokered credential leaves Bakery for it; null until the batch is first run."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "EvaluationBatch.runId may be null in this transport value."
+        },
         "completedAt": {
           "anyOf": [
             {
@@ -126756,6 +126771,7 @@ export const clientManifest = {
         "hiddenCount",
         "canceledAt",
         "canceledBy",
+        "runId",
         "completedAt",
         "createdAt",
         "updatedAt",
@@ -127722,6 +127738,21 @@ export const clientManifest = {
                 ],
                 "description": "EvaluationBatch.canceledBy may be null in this transport value."
               },
+              "runId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The offline kernel run the batch's scoring runs under, admitted by its first run and reused by every later one, so no external effect or brokered credential leaves Bakery for it; null until the batch is first run."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "EvaluationBatch.runId may be null in this transport value."
+              },
               "completedAt": {
                 "anyOf": [
                   {
@@ -127778,6 +127809,7 @@ export const clientManifest = {
               "hiddenCount",
               "canceledAt",
               "canceledBy",
+              "runId",
               "completedAt",
               "createdAt",
               "updatedAt",

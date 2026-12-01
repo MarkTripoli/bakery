@@ -73,6 +73,7 @@ const batch = {
   hiddenCount: 0,
   canceledAt: null,
   canceledBy: null,
+  runId: null,
   completedAt: null,
   createdAt: AT,
   updatedAt: AT,
