@@ -7,6 +7,7 @@ import {
   test,
 } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { RULE_ENTRIES } from "./helpers/repository-rules-fixtures.ts";
 
@@ -775,7 +776,7 @@ test.describe("repository rules: the effective rules of one repository", () => {
       .toHaveCount(0);
   });
 
-  test("from 744 px the help is a tooltip anchored to its button, without the phone panel's label and close button", async ({ page }) => {
+  test("from 744 px the help is a tooltip next to its button, without the phone panel's label and close button", async ({ page }) => {
     test.skip(isPhone(page), "the tooltip is the wide-screen behaviour");
     await rulesFixture(page);
     await page.goto(RULES_PATH);
@@ -796,15 +797,14 @@ test.describe("repository rules: the effective rules of one repository", () => {
     await expect(panel.locator(".ui-help-tip__title")).toBeHidden();
     await expect(panel.getByRole("button", { name: "Close help" }))
       .toBeHidden();
-    // Anchored to the start of its button.
     const tip = await panel.boundingBox();
     const trigger = await button.boundingBox();
     if (!tip || !trigger) throw new Error("a box is missing");
-    expect(Math.abs(tip.x - trigger.x)).toBeLessThanOrEqual(2);
-    // Next to it without covering it: above, or below when the button is near the top of the window.
     expect(
-      tip.y + tip.height <= trigger.y + 1 ||
-        tip.y >= trigger.y + trigger.height - 1,
+      tip.x >= trigger.x + trigger.width - 1 ||
+        tip.x + tip.width <= trigger.x + 1 ||
+        tip.y >= trigger.y + trigger.height - 1 ||
+        tip.y + tip.height <= trigger.y + 1,
     ).toBe(true);
   });
 
@@ -1052,6 +1052,87 @@ test.describe("repository rules: the effective rules of one repository", () => {
     ).toHaveCount(1);
     await expect(page.getByRole("tooltip").filter({ visible: true }))
       .toHaveCount(1);
+  });
+
+  test("on a wide screen a help panel opens beside its icon and covers no other help icon", async ({ page }) => {
+    test.skip(isPhone(page), "the phone panel is pinned to the bottom");
+    await rulesFixture(page);
+    await page.goto(RULES_PATH);
+    await expect(
+      region(page).getByRole("button", { name: "About enforcement" }),
+    ).toBeVisible();
+    const buttons = region(page).locator(".ui-help-tip > .ui-icon-button");
+    const count = await buttons.count();
+    expect(count).toBeGreaterThan(1);
+    const boxes = [];
+    for (let index = 0; index < count; index++) {
+      boxes.push(await buttons.nth(index).boundingBox());
+    }
+    for (let index = 0; index < count; index++) {
+      await buttons.nth(index).click();
+      const panel = page.locator(".ui-help-tip__panel:visible");
+      await expect(panel).toHaveCount(1);
+      if (index === 0) await still(page, "help-in-a-header-row");
+      const box = await panel.boundingBox();
+      const icon = boxes[index];
+      expect(box).not.toBeNull();
+      expect(icon).not.toBeNull();
+      expect(box!.width).toBeLessThanOrEqual(320);
+      boxes.forEach((other, otherIndex) => {
+        if (otherIndex === index || other === null) return;
+        const overlaps = box!.x < other.x + other.width &&
+          other.x < box!.x + box!.width &&
+          box!.y < other.y + other.height &&
+          other.y < box!.y + box!.height;
+        expect(overlaps, `panel ${index} covers icon ${otherIndex}`).toBe(
+          false,
+        );
+      });
+    }
+  });
+
+  test("on a wide screen a help icon with free space beside it opens its panel there, top-aligned", async ({ page }) => {
+    test.skip(isPhone(page), "the phone panel is pinned to the bottom");
+    await rulesFixture(page);
+    await page.goto(RULES_PATH);
+    const button = details(page).getByRole("button", {
+      name: "About the rules fingerprint",
+    });
+    await button.click();
+    const panel = page.locator(".ui-help-tip__panel:visible");
+    await expect(panel).toHaveCount(1);
+    const box = await panel.boundingBox();
+    const icon = await button.boundingBox();
+    if (!box || !icon) throw new Error("a box is missing");
+    expect(box.x).toBeGreaterThanOrEqual(icon.x + icon.width);
+    expect(Math.abs(box.y - icon.y)).toBeLessThanOrEqual(1);
+    await still(page, "help-beside-icon");
+  });
+
+  test("on a wide screen pressing an open help panel closes it", async ({ page }) => {
+    test.skip(isPhone(page), "the phone panel has a close button instead");
+    await rulesFixture(page);
+    await page.goto(RULES_PATH);
+    const button = details(page).getByRole("button", {
+      name: "About the rules fingerprint",
+    });
+    await button.click();
+    const panel = page.locator(".ui-help-tip__panel:visible");
+    await expect(panel).toHaveCount(1);
+    await panel.click();
+    await expect(page.locator(".ui-help-tip__panel:visible")).toHaveCount(0);
+  });
+
+  test("on a wide screen pressing a second help icon opens its own and closes the first", async ({ page }) => {
+    test.skip(isPhone(page), "the phone panel is covered by its own test");
+    await rulesFixture(page);
+    await page.goto(RULES_PATH);
+    await region(page).getByRole("button", { name: "About enforcement" })
+      .click();
+    await region(page).getByRole("button", { name: "About source" }).click();
+    const visible = page.getByRole("tooltip").filter({ visible: true });
+    await expect(visible).toHaveCount(1);
+    await expect(visible).toContainText("Who decides this rule's setting.");
   });
 
   test("Copy says it copied, then goes back to Copy; a refused copy says so", async ({ page, context }) => {
