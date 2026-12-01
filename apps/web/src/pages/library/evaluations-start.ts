@@ -164,7 +164,7 @@ export function createInput(form: StartForm): EvaluationBatchCreate {
     scorerIds: [...form.scorerIds],
     ...(form.gate === "all"
       ? { requireAllPassed: true }
-      : { minPassRate: Number(form.rate) / 100 }),
+      : { requireAllPassed: false, minPassRate: Number(form.rate) / 100 }),
     repetitions: repeatsOf(form) as number,
     ...(stopAt === "" ? {} : { budgetLimitUsd: stopAt }),
   };

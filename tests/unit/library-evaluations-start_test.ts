@@ -146,6 +146,7 @@ Deno.test("an agent is pinned as an agent version, a share gate sends a fraction
       datasetId: "d1",
       candidate: { kind: "agentVersion", id: "a1", version: 3 },
       scorerIds: ["s1"],
+      requireAllPassed: false,
       minPassRate: 0.8,
       repetitions: 2,
       budgetLimitUsd: "12.50",

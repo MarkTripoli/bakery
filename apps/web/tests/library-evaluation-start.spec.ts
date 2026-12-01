@@ -158,8 +158,10 @@ for (
       const created = fixture.seen.find((entry) =>
         entry.method === "POST" && entry.path === "/v1/evaluation-batches"
       );
-      expect(created?.body).toMatchObject({ minPassRate: 0.8 });
-      expect(created?.body).not.toHaveProperty("requireAllPassed");
+      expect(created?.body).toMatchObject({
+        minPassRate: 0.8,
+        requireAllPassed: false,
+      });
     });
 
     test("a run too large to hold is explained under the summary and the dialog stays open", async ({ page }) => {
