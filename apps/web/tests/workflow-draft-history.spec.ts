@@ -119,11 +119,11 @@ test("a draft changed elsewhere refuses the undo and Reload reads the history ag
       "The draft changed since this list loaded. Reload the history, then try again.",
     ),
   ).toBeVisible();
+  await still(page, "draft-history-stale");
   const reads = seen.revisionReads;
   await panel(page).getByRole("button", { name: "Reload" }).click();
   await expect.poll(() => seen.revisionReads).toBeGreaterThan(reads);
   await expect(panel(page).getByText("The draft changed since")).toHaveCount(0);
-  await still(page, "draft-history-stale");
 });
 
 test("a draft with no changes says so and offers no Undo", async ({ page }) => {

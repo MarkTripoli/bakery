@@ -111,13 +111,11 @@ export function DraftHistoryPanel(
       id="editor-draft-history"
       label={say("title")}
       variant="column"
-      header={
-        <UI.Inline gap="compact" variant="between">
-          <UI.Text variant="strong">{say("title")}</UI.Text>
-          <UI.Button onClick={onClose} variant="quiet">
-            {say("close")}
-          </UI.Button>
-        </UI.Inline>
+      header={<UI.Text variant="strong">{say("title")}</UI.Text>}
+      footer={
+        <UI.Button onClick={onClose} variant="secondary">
+          {say("close")}
+        </UI.Button>
       }
     >
       <UI.Stack gap="standard">
