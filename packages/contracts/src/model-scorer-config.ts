@@ -10,6 +10,9 @@ export const ModelScorerConfig = z.object({
   harness: z.enum(MODEL_SCORER_HARNESSES).describe(
     "Machine harness that runs the scorer with the machine's own sign-in; the server never calls a model or holds a provider key.",
   ),
+  agentVersionId: z.uuid().describe(
+    "Agent version whose billing pays for the scorer's model calls; its harness and billed model must equal the ones pinned here.",
+  ),
   model: z.string().trim().min(1).max(200).describe(
     "Exact model the harness must use, pinned so two runs of the same batch score the same way.",
   ),

@@ -114,7 +114,7 @@ export async function world(fixture: Fixture) {
           revision,
           evaluatorType,
           config: evaluatorType === "model"
-            ? MODEL_SCORER_CONFIG
+            ? await modelScorerConfig(fixture)
             : { check: slug },
         },
       }),
@@ -137,6 +137,61 @@ export const MODEL_SCORER_CONFIG = Object.freeze({
   rubric: "Score 1 when the output answers the case input, else 0.",
   passThreshold: 0.5,
 });
+
+type AgentSeedFixture = Readonly<{
+  pgDatabase: Readonly<{
+    query: (sql: string, params: unknown[]) => Promise<unknown>;
+  }>;
+  organizationId: string;
+  principalId: string;
+}>;
+
+export async function billedScorerAgent(
+  fixture: AgentSeedFixture,
+  harness: string = MODEL_SCORER_CONFIG.harness,
+  model: string = MODEL_SCORER_CONFIG.model,
+): Promise<string> {
+  const agentId = crypto.randomUUID();
+  const versionId = crypto.randomUUID();
+  await fixture.pgDatabase.query(
+    `insert into bakery.agent_definitions (
+       id, organization_id, slug, name, description, enabled
+     ) values ($1, $2, $3, 'Scorer agent', '', true)`,
+    [agentId, fixture.organizationId, `scorer-agent-${agentId}`],
+  );
+  await fixture.pgDatabase.query(
+    `insert into bakery.agent_versions (
+       id, organization_id, agent_id, revision, config, digest, created_by
+     ) values ($1, $2, $3, 1, $4::jsonb, $5, $6)`,
+    [
+      versionId,
+      fixture.organizationId,
+      agentId,
+      JSON.stringify({
+        harness,
+        billing: {
+          provider: "anthropic",
+          billingAccountId: "scorer-test-account",
+          model,
+          billingRoute: "api",
+          maxTokens: 4096,
+          maxUsdReservation: 0.1,
+          pricingMetadataSnapshot: "scorer-test-price-v1",
+        },
+      }),
+      "a".repeat(64),
+      fixture.principalId,
+    ],
+  );
+  return versionId;
+}
+
+export async function modelScorerConfig(fixture: AgentSeedFixture) {
+  return {
+    ...MODEL_SCORER_CONFIG,
+    agentVersionId: await billedScorerAgent(fixture),
+  };
+}
 
 export async function results(
   fixture: Fixture,

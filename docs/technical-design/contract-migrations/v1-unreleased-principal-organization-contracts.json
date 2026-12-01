@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e"
+    "a2812df11038697d60f1cba82e2883f4ee03d5a3"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d",
-  "reason": "Close originKind of each draft revision (#39) to person, definition_proposal or edit_proposal, onto main 9e9eb45b.",
+  "reason": "Model scorers pin the agent version that bills their model calls (#427).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d",
+      "reason": "Close originKind of each draft revision (#39) to person, definition_proposal or edit_proposal, onto main 9e9eb45b."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

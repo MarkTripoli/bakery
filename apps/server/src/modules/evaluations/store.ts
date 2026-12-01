@@ -137,6 +137,29 @@ function modelScorerConfigOf(config: unknown): ModelScorerConfig {
   return parsed.data;
 }
 
+async function requireScorerAgentBilling(
+  tx: PgTransactionClient,
+  organizationId: string,
+  scorer: ModelScorerConfig,
+) {
+  const agent = (await tx.query<{ config: unknown }>(
+    `select config from bakery.agent_versions
+      where organization_id = $1 and id = $2`,
+    [organizationId, scorer.agentVersionId],
+  )).rows[0];
+  if (!agent) unprocessable("config", "model_scorer_agent_not_found");
+  const config = agent.config as {
+    harness?: unknown;
+    billing?: { model?: unknown } | null;
+  };
+  if (config.harness !== scorer.harness) {
+    unprocessable("config", "model_scorer_agent_harness_mismatch");
+  }
+  if (config.billing?.model !== scorer.model) {
+    unprocessable("config", "model_scorer_agent_model_mismatch");
+  }
+}
+
 /**
  * A scorer revision. The same slug and revision again with the same content
  * answers the stored row; with other content it is a conflict, since a
@@ -156,6 +179,13 @@ export async function createDefinition(
   const config = input.evaluatorType === "model"
     ? modelScorerConfigOf(input.config)
     : input.config;
+  if (input.evaluatorType === "model") {
+    await requireScorerAgentBilling(
+      tx,
+      organizationId,
+      config as ModelScorerConfig,
+    );
+  }
   const digest = await sha256(canonical({
     slug: input.slug,
     revision: input.revision,
@@ -552,6 +582,10 @@ export async function createBatch(context: ActionContext, input: BatchCreate) {
     optionalIds,
   );
   if (problem !== null) unprocessable(problem.field, problem.reason);
+  if (
+    scorerRows.rows.some((s) => s.evaluator_type === "model") &&
+    !(Number(input.budgetLimitUsd ?? 0) > 0)
+  ) unprocessable("budgetLimitUsd", "model_scorer_budget_required");
   const scorers: ScorerPin[] = scorerRows.rows
     .map((s) => ({
       scorerId: s.id,
