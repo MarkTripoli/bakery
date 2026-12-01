@@ -75,6 +75,11 @@ export type Options = {
     | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */
   existingCheck?: boolean;
+  /** The repository read names its newest finished check, as a fresh page sees it. */
+  newestCheck?: {
+    lastPassedAt: string | null;
+    lastPassedRevision: number | null;
+  };
   /**
    * The real server publishes the next version of the settings and puts it in
    * use when a check completes: the same here, so the page must read the
@@ -361,6 +366,16 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
     createdAt: STAMP,
     updatedAt: STAMP,
     version: state.version,
+    ...(options.newestCheck === undefined ? {} : {
+      latestCheckId: CHECK_ID,
+      latestCheckResult: (options.check ?? "ready") === "ready"
+        ? "passed"
+        : "failed",
+      latestCheckFinishedAt: STAMP,
+      latestCheckProfileRevision: observedRevision(),
+      lastPassedAt: options.newestCheck.lastPassedAt,
+      lastPassedProfileRevision: options.newestCheck.lastPassedRevision,
+    }),
   });
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,

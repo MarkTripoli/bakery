@@ -69,6 +69,11 @@ Deno.test("the repository read carries the newest finished check and the last pa
       return { profileId, digest };
     };
     const checkIds = new Map<string, string>();
+    const checkIdOf = (repositoryId: string, revision: number) => {
+      const id = checkIds.get(`${repositoryId}:${revision}`);
+      if (id === undefined) throw new Error("no check was recorded");
+      return id;
+    };
     const finishedCheck = async (
       repositoryId: string,
       revision: number,
@@ -134,7 +139,7 @@ Deno.test("the repository read carries the newest finished check and the last pa
       latestCheckResult: "failed",
       latestCheckFinishedAt: "2026-11-21T09:30:00.000Z",
       latestCheckProfileRevision: 2,
-      latestCheckId: checkIds.get(`${rerun}:2`),
+      latestCheckId: checkIdOf(rerun, 2),
       lastPassedAt: "2026-11-20T10:00:00.000Z",
       lastPassedProfileRevision: 1,
     });
@@ -155,7 +160,7 @@ Deno.test("the repository read carries the newest finished check and the last pa
       latestCheckResult: "failed",
       latestCheckFinishedAt: "2026-11-22T08:00:00.000Z",
       latestCheckProfileRevision: 1,
-      latestCheckId: checkIds.get(`${failedOnly}:1`),
+      latestCheckId: checkIdOf(failedOnly, 1),
       lastPassedAt: null,
       lastPassedProfileRevision: null,
     });
@@ -175,7 +180,7 @@ Deno.test("the repository read carries the newest finished check and the last pa
       latestCheckResult: "passed",
       latestCheckFinishedAt: "2026-11-23T12:00:00.000Z",
       latestCheckProfileRevision: 1,
-      latestCheckId: checkIds.get(`${running}:1`),
+      latestCheckId: checkIdOf(running, 1),
       lastPassedAt: "2026-11-23T12:00:00.000Z",
       lastPassedProfileRevision: 1,
     });

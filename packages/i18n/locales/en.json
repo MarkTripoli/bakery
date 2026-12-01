@@ -6323,6 +6323,8 @@
   "projects.repository.check.startFailure.action.openMachines": "Open Machines",
   "projects.repository.check.startFailure.action.openIntegrations": "Open Integrations",
   "projects.repository.setup.footnoteReady": "Bakery can start tasks here.",
+  "projects.repository.setup.footnoteCheckFailed": "The last readiness check did not pass. Fix what it found, then check again.",
+  "projects.repository.check.lastPassed": "It last passed {when}, for version {version}.",
   "projects.repository.badge.ready": "Ready",
   "projects.repository.badge.checkFailed": "Check failed",
   "projects.repository.check.reason.optionalSuffix": "This does not stop work.",
