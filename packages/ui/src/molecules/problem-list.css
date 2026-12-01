@@ -46,6 +46,9 @@
 .ui-problem-list [data-tone="warning"] > .ui-icon {
   color: var(--color-status-warning);
 }
+.ui-problem-list [data-tone="neutral"] > .ui-icon {
+  color: var(--color-fg-muted);
+}
 .ui-problem-list [data-tone="success"] > .ui-icon {
   color: var(--color-status-success);
 }
