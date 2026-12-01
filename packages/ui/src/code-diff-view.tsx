@@ -1,5 +1,5 @@
-import { type DiffFile, parseDiff } from "../code-diff.ts";
-import { useHighlightedCode } from "../use-highlighted-code.ts";
+import { type DiffFile, parseDiff } from "./code-diff.ts";
+import { useHighlightedCode } from "./use-highlighted-code.ts";
 
 const HIGHLIGHT_LIMIT = 1500;
 

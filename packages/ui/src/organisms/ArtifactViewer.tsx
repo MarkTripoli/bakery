@@ -7,7 +7,7 @@ import {
 } from "react";
 import "../artifacts.css";
 import type { CodeLanguage } from "../code-language.ts";
-import { CodeDiff, HighlightedCode } from "./CodeDiff.tsx";
+import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
 import { CodeEditor } from "./CodeEditor.tsx";
 import {
   type MarkdownLabels,

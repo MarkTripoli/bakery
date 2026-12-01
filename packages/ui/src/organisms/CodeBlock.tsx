@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../data.css";
-import { CodeDiff } from "./CodeDiff.tsx";
+import { CodeDiff } from "../code-diff-view.tsx";
 
 export type CodeBlockProps =
   & SemanticNativeProps<Omit<HTMLAttributes<HTMLElement>, "children">>
