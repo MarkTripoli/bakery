@@ -49,7 +49,6 @@ export type ExistingGitHubAppFormProps = {
   readonly stored: StoredSecretRevisions | null;
   readonly onChange: (field: keyof ExistingAppValues, value: string) => void;
   readonly onSubmit: () => void;
-  /** Whether the form names itself with a heading; a caller that names it elsewhere turns it off. */
   readonly heading?: boolean;
 };
 
