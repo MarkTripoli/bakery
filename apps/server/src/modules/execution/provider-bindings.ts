@@ -369,6 +369,36 @@ export async function chooseProviderBindingAccount(
   );
 }
 
+export async function disableProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.disable",
+    contractSchemas.Empty,
+    (workflows, base) =>
+      workflows.setProviderBindingEnabled({ ...base, enabled: false }),
+    "worker:manage",
+  );
+}
+
+export async function enableProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.enable",
+    contractSchemas.Empty,
+    (workflows, base) =>
+      workflows.setProviderBindingEnabled({ ...base, enabled: true }),
+    "worker:manage",
+  );
+}
+
 type PlacementActionBase = {
   organizationId: OrganizationId;
   principalId: string;
@@ -384,7 +414,9 @@ async function placementAction<Input>(
   action:
     | "workerProviderBindings.check"
     | "workerProviderBindings.signOut"
-    | "workerProviderBindings.chooseAccount",
+    | "workerProviderBindings.chooseAccount"
+    | "workerProviderBindings.disable"
+    | "workerProviderBindings.enable",
   schema: z.ZodType<Input>,
   run: (
     workflows: ReturnType<typeof readinessWorkflows>,
@@ -392,6 +424,7 @@ async function placementAction<Input>(
     actor: Parameters<typeof actorAllows>[0],
     input: Input,
   ) => Promise<unknown>,
+  permission: Parameters<typeof actorAllows>[1] = "providerAccount:manageOwn",
 ): Promise<Response> {
   const workerHostId = context.req.param("id") ?? "";
   const bindingId = context.req.param("bindingId") ?? "";
@@ -403,7 +436,7 @@ async function placementAction<Input>(
   return await machineTransaction(
     context,
     options,
-    "providerAccount:manageOwn",
+    permission,
     action,
     async (transaction, organization, principal, actor) => {
       const replay = {
