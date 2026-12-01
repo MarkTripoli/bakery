@@ -407,7 +407,7 @@ export function WorkflowDiagram(
     const facts = stepFacts(node);
     const marked = facts.codeOnly && !insideBox.has(node.id);
     return (
-      <div data-card={node.id}>
+      <div data-card={node.id} data-mark={marks?.get(node.id)}>
         <UI.StepCard
           aria-label={markedName(node, marked)}
           codeMark={marked ? codeMark() : undefined}
@@ -633,6 +633,7 @@ export function WorkflowDiagram(
         add={outlineAdd(node.id)}
         codeMark={marked ? codeMark() : undefined}
         data-card={node.id}
+        data-mark={marks?.get(node.id)}
         icon={facts.glyph === undefined
           ? undefined
           : <UI.IconGlyph name={facts.glyph as never} size="small" />}

@@ -31,6 +31,11 @@ type Options = {
   decide?: "decided" | "moved" | "forbidden";
   role?: "admin" | "developer";
   second?: boolean;
+  changed?: boolean;
+  listFails?: boolean;
+  openFails?: boolean;
+  undoFails?: boolean;
+  proposalVersion?: number;
 };
 
 const spec = (steps: readonly { id: string; uses: string }[]) => ({
@@ -71,7 +76,7 @@ const proposalBody = (
   changeSummary: {
     stepsAdded: ["brief"],
     stepsRemoved: ["review"],
-    stepsChanged: [],
+    stepsChanged: options.changed ? ["implement"] : [],
     requirementChanges: [],
     bindingChanges: [],
     workflowAgentsChanged: false,
@@ -90,7 +95,7 @@ const proposalBody = (
   createdAt: new Date(Date.now() - (id === OTHER_ID ? 5 : 2) * 3600_000)
     .toISOString(),
   updatedAt: "2026-02-02T10:00:00.000Z",
-  version: 1,
+  version: options.proposalVersion ?? 1,
 });
 
 async function editor(page: Page, options: Options = {}) {
@@ -108,7 +113,14 @@ async function editor(page: Page, options: Options = {}) {
   const state = {
     steps: BEFORE as readonly { id: string; uses: string }[],
     version: 1,
+    proposalVersion: 1,
   };
+  const shown = (id: string, status: "proposed" | "applied" | "rejected") =>
+    proposalBody(
+      id,
+      { ...options, proposalVersion: state.proposalVersion },
+      status,
+    );
   const decisions: { id: string; decision: unknown; ifMatch: string | null }[] =
     [];
   const undos: { ifMatch: string | null }[] = [];
@@ -143,23 +155,28 @@ async function editor(page: Page, options: Options = {}) {
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/edit-proposals$/.test(url.pathname),
     (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          items: [...open].map((id) => proposalBody(id, options, "proposed")),
-          nextCursor: null,
+      options.listFails
+        ? route.fulfill(problem(500, "INTERNAL_ERROR"))
+        : route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            items: [...open].map((id) => shown(id, "proposed")),
+            nextCursor: null,
+          }),
         }),
-      }),
   );
   await page.route(
     (url) => /^\/v1\/workflow-edit-proposals\/[^/]+$/.test(url.pathname),
     (route) => {
+      if (options.openFails) {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
       const id = new URL(route.request().url()).pathname.split("/").at(-1)!;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(proposalBody(id, options, "proposed")),
+        body: JSON.stringify(shown(id, "proposed")),
       });
     },
   );
@@ -180,6 +197,7 @@ async function editor(page: Page, options: Options = {}) {
         );
       }
       if (options.decide === "moved") {
+        state.proposalVersion = 2;
         return route.fulfill(problem(412, "PRECONDITION_FAILED"));
       }
       if (options.decide === "forbidden") {
@@ -194,11 +212,7 @@ async function editor(page: Page, options: Options = {}) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify(
-          proposalBody(
-            id,
-            options,
-            sent.decision === "approve" ? "applied" : "rejected",
-          ),
+          shown(id, sent.decision === "approve" ? "applied" : "rejected"),
         ),
       });
     },
@@ -208,6 +222,9 @@ async function editor(page: Page, options: Options = {}) {
       /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/undo$/.test(url.pathname),
     (route) => {
       undos.push({ ifMatch: route.request().headers()["if-match"] ?? null });
+      if (options.undoFails) {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
       state.steps = BEFORE;
       state.version = 3;
       return route.fulfill({
@@ -243,6 +260,11 @@ const card = (page: Page, id: string) => page.locator(`[data-card='${id}']`);
 const review = (page: Page) =>
   page.getByRole("button", { name: "Review", exact: true });
 const panel = (page: Page) => page.locator("#editor-step-panel");
+const block = (page: Page, id: string) =>
+  card(page, id).getByRole("button").first();
+const apply = (page: Page) =>
+  panel(page).getByRole("button", { name: "Apply to draft" });
+const phone = () => test.info().project.name === "mobile";
 
 test("a suggested change is read beside the draft, applied, and undone", async ({ page }) => {
   const { seen, decisions, undos } = await editor(page);
@@ -257,8 +279,14 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(card(page, "review")).toBeVisible();
   await expect(card(page, "brief")).toContainText("New");
   await expect(card(page, "review")).toContainText("Removed");
-  await expect(panel(page)).toContainText("Adds Write the task brief.");
-  await expect(panel(page)).toContainText("Removes Review.");
+  await expect(panel(page)).toContainText("Adds Write the task brief");
+  await expect(panel(page)).toContainText("Removes Review");
+  await expect(card(page, "review")).toHaveCSS("opacity", "0.6");
+  await expect(panel(page).getByRole("link", { name: "Open conversation" }))
+    .toBeVisible();
+  await panel(page).getByRole("button", { name: "Write the task brief" })
+    .click();
+  await expect(block(page, "brief")).toBeFocused();
   await expect(panel(page).getByText("Previewing a suggestion."))
     .toBeVisible();
   await still(page, "suggested-edit-review");
@@ -322,19 +350,144 @@ test("two suggestions are stepped through with Previous and Next", async ({ page
   await still(page, "suggested-edit-two");
 });
 
-test("a draft that moved on says the suggestion is stale and cannot be applied", async ({ page }) => {
+test("a draft that moved on says the suggestion is stale, hides the switch, and refuses on press", async ({ page }) => {
   const { decisions } = await editor(page, { baseDraftVersion: 5 });
   await review(page).click();
-  await expect(
-    panel(page).getByText("Your draft changed after this was suggested"),
-  )
-    .toBeVisible();
-  await expect(panel(page).getByRole("button", { name: "Apply to draft" }))
-    .toBeDisabled();
+  const stale = "Your draft changed after this was suggested";
+  await expect(panel(page).getByText(stale)).toBeVisible();
+  await expect(panel(page).getByRole("radio", { name: "Current" }))
+    .toHaveCount(0);
+  await expect(panel(page).getByText("Current", { exact: true }))
+    .toHaveCount(0);
+  await expect(card(page, "brief")).toBeVisible();
+  await expect(apply(page)).toBeEnabled();
+  await apply(page).click();
+  await expect(panel(page).getByRole("alert")).toContainText(stale);
+  expect(decisions).toEqual([]);
   await still(page, "suggested-edit-stale");
   await panel(page).getByRole("button", { name: "Reject", exact: true })
     .click();
   expect(decisions.map((entry) => entry.decision)).toEqual(["reject"]);
+});
+
+test("unsaved edits make the suggestion unappliable until they are saved", async ({ page }) => {
+  const { decisions } = await editor(page);
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/versions\/[^/]+$/.test(url.pathname),
+    async (route) => {
+      if (route.request().method() === "GET") return route.fallback();
+      await held;
+      return route.fallback();
+    },
+  );
+  await block(page, "implement").focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await review(page).click();
+  const edited = "You've edited the draft since this was suggested";
+  await expect(panel(page).getByText(edited)).toBeVisible();
+  await expect(apply(page)).toBeEnabled();
+  await apply(page).click();
+  await expect(panel(page).getByRole("alert")).toContainText(edited);
+  expect(decisions).toEqual([]);
+  await still(page, "suggested-edit-unsaved");
+  release();
+});
+
+test("offline, Apply says so and sends nothing", async ({ page, context }) => {
+  const { decisions } = await editor(page);
+  await review(page).click();
+  await expect(card(page, "brief")).toBeVisible();
+  await context.setOffline(true);
+  await apply(page).click();
+  await expect(panel(page).getByRole("alert")).toContainText(
+    "You're offline. Connect and try again.",
+  );
+  await expect(apply(page)).toBeEnabled();
+  expect(decisions).toEqual([]);
+  await still(page, "suggested-edit-offline");
+});
+
+test("a person refused on press is told to ask an Admin", async ({ page }) => {
+  await editor(page, { decide: "forbidden" });
+  await review(page).click();
+  await apply(page).click();
+  await expect(panel(page).getByRole("alert")).toContainText(
+    "You can't change this workflow. Ask an Admin for access.",
+  );
+});
+
+test("a suggestion that changed while open is read again with Review again", async ({ page }) => {
+  const { decisions } = await editor(page, { decide: "moved" });
+  await review(page).click();
+  await apply(page).click();
+  await expect(panel(page).getByRole("alert")).toContainText(
+    "This suggestion changed while you were looking at it.",
+  );
+  await panel(page).getByRole("button", { name: "Review again" }).click();
+  await expect(panel(page).getByRole("alert")).toHaveCount(0);
+  expect(decisions).toHaveLength(1);
+});
+
+test("a list that fails says so and the editor keeps working", async ({ page }) => {
+  await editor(page, { listFails: true });
+  await expect(page.getByText("Bakery couldn't check for suggested changes."))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(card(page, "research")).toBeVisible();
+});
+
+test("a suggestion that fails to open can be tried again or closed", async ({ page }) => {
+  await editor(page, { openFails: true });
+  await review(page).click();
+  await expect(panel(page).getByText("Bakery couldn't load this suggestion."))
+    .toBeVisible();
+  await expect(panel(page).getByRole("button", { name: "Try again" }))
+    .toBeVisible();
+  await panel(page).getByRole("button", { name: "Close" }).click();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("an undo that fails says so and offers Undo again", async ({ page }) => {
+  await editor(page, { undoFails: true });
+  await review(page).click();
+  await apply(page).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByText("Bakery couldn't undo the suggestion."))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo", exact: true }))
+    .toBeVisible();
+});
+
+test("a changed step is marked Changed and named in the list", async ({ page }) => {
+  await editor(page, { changed: true });
+  await review(page).click();
+  await expect(card(page, "implement")).toContainText("Changed");
+  await expect(panel(page)).toContainText("Changes Implement");
+});
+
+test("on a phone Review sits on its own line and the buttons stack full width", async ({ page }) => {
+  test.skip(!phone(), "phone layout only");
+  await editor(page);
+  const notice = page.getByText("Bakery suggested a change to this draft.");
+  const button = review(page);
+  const text = (await notice.boundingBox())!;
+  const at = (await button.boundingBox())!;
+  expect(at.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  await button.click();
+  const boxes = await Promise.all(
+    ["Apply to draft", "Reject", "Close"].map(async (name) =>
+      (await panel(page).getByRole("button", { name, exact: true })
+        .boundingBox())!
+    ),
+  );
+  for (const one of boxes) expect(one.x).toBeCloseTo(boxes[0]!.x, 0);
+  for (const one of boxes) expect(one.width).toBeCloseTo(boxes[0]!.width, 0);
+  expect(boxes[1]!.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1);
+  expect(boxes[2]!.y).toBeGreaterThan(boxes[1]!.y + boxes[1]!.height - 1);
 });
 
 test("a suggestion someone else decided says so", async ({ page }) => {

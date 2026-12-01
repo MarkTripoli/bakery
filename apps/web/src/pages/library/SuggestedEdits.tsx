@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
 import type { WorkflowEditProposalResponse } from "../../api/client.ts";
@@ -36,6 +37,7 @@ type Why =
   | "decided"
   | "forbidden"
   | "stale"
+  | "unsaved"
   | "changed"
   | "offline"
   | "failed";
@@ -63,6 +65,7 @@ export type SuggestedEdits = {
   readonly setView: (view: SuggestionView) => void;
   readonly preview: Preview | null;
   readonly stale: boolean;
+  readonly unsaved: boolean;
   readonly outcome: Outcome | null;
   readonly dismissOutcome: () => void;
   readonly decide: (decision: "approve" | "reject") => void;
@@ -82,10 +85,10 @@ export function useSuggestedEdits(options: {
     readonly normalizedSpec: unknown;
   } | null;
   readonly away: boolean;
-  readonly saveEdits: () => Promise<boolean>;
+  readonly unsaved: boolean;
   readonly reloadDraft: () => Promise<void>;
 }): SuggestedEdits {
-  const { away, draft, reloadDraft, saveEdits, workflowId } = options;
+  const { away, draft, reloadDraft, unsaved, workflowId } = options;
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -132,13 +135,12 @@ export function useSuggestedEdits(options: {
 
   const decideNow = useMutation({
     mutationKey: ["workflowEditProposalDecisions.create"],
+    networkMode: "always",
     mutationFn: async (decision: "approve" | "reject") => {
       if (shown === null) throw new Refused(null);
       if (away) throw new Refused("offline");
       if (decision === "approve" && stale) throw new Refused("stale");
-      if (decision === "approve" && !await saveEdits()) {
-        throw new Refused(null);
-      }
+      if (decision === "approve" && unsaved) throw new Refused("unsaved");
       const result = await api.decideWorkflowEditProposal({
         organizationId,
         proposalId: shown.id,
@@ -178,6 +180,7 @@ export function useSuggestedEdits(options: {
 
   const undoNow = useMutation({
     mutationKey: ["workflowDraftUndos.create"],
+    networkMode: "always",
     mutationFn: async () => {
       if (draft === null) throw new Refused(null);
       const result = await api.undoWorkflowDraft({
@@ -220,10 +223,11 @@ export function useSuggestedEdits(options: {
       setRefusal(null);
       focusAfterPaint(() => document.querySelector("[data-suggested-review]"));
     },
-    view,
+    view: stale ? "suggested" : view,
     setView,
     preview,
     stale,
+    unsaved,
     outcome,
     dismissOutcome: () => setOutcome(null),
     decide: (decision) => {
@@ -286,6 +290,7 @@ export function SuggestedEditNotice(
   if (edits.pending.length === 0) return null;
   return (
     <UI.InlineNotice
+      actionLayout="below"
       tone="information"
       role="status"
       action={
@@ -318,6 +323,7 @@ export function SuggestedEditPanel(
   },
 ) {
   const { locale, translate } = useI18n();
+  const navigate = useNavigate();
   const { shown } = edits;
   const body = (): ReactNode => {
     if (edits.openFailed) {
@@ -349,24 +355,44 @@ export function SuggestedEditPanel(
           {translate("library.suggested.source", {
             time: timeAgo(shown.createdAt, Date.now(), locale),
           })}
+          {shown.conversationId === null ? null : (
+            <>
+              {" "}
+              <UI.Link
+                variant="sentence"
+                href={`/shared/conversations/${shown.conversationId}`}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void navigate({
+                    to: "/shared/conversations/$conversationId",
+                    params: { conversationId: shown.conversationId as string },
+                  });
+                }}
+              >
+                {translate("library.suggested.openConversation")}
+              </UI.Link>
+            </>
+          )}
         </UI.Text>
-        <UI.SegmentedControl
-          aria-label={translate("library.suggested.switch.label")}
-          name="suggested-edit-view"
-          onChange={(value) => edits.setView(value as SuggestionView)}
-          options={[
-            {
-              label: translate("library.suggested.switch.suggested"),
-              value: "suggested",
-            },
-            {
-              label: translate("library.suggested.switch.current"),
-              value: "current",
-            },
-          ]}
-          value={edits.view}
-          variant="inline"
-        />
+        {edits.stale ? null : (
+          <UI.SegmentedControl
+            aria-label={translate("library.suggested.switch.label")}
+            name="suggested-edit-view"
+            onChange={(value) => edits.setView(value as SuggestionView)}
+            options={[
+              {
+                label: translate("library.suggested.switch.suggested"),
+                value: "suggested",
+              },
+              {
+                label: translate("library.suggested.switch.current"),
+                value: "current",
+              },
+            ]}
+            value={edits.view}
+            variant="inline"
+          />
+        )}
         {edits.view === "suggested"
           ? (
             <UI.Text variant="muted">
@@ -374,10 +400,14 @@ export function SuggestedEditPanel(
             </UI.Text>
           )
           : null}
-        {edits.stale
+        {edits.stale || edits.unsaved
           ? (
             <UI.InlineNotice tone="warning" role="status">
-              {translate("library.suggested.stale")}
+              {translate(
+                edits.stale
+                  ? "library.suggested.stale"
+                  : "library.suggested.unsaved",
+              )}
             </UI.InlineNotice>
           )
           : null}
@@ -460,30 +490,12 @@ export function SuggestedEditPanel(
       }
       footer={
         <UI.Stack gap="compact">
-          {refusalText === null ? null : (
-            <UI.Text role="alert">
-              {refusalText}
-              {edits.refusal === "changed"
-                ? (
-                  <>
-                    {" "}
-                    <UI.Button
-                      variant="quiet"
-                      onClick={edits.reviewAgain}
-                    >
-                      {translate("library.suggested.reviewAgain")}
-                    </UI.Button>
-                  </>
-                )
-                : null}
-            </UI.Text>
-          )}
           {canManage
             ? (
-              <UI.Inline gap="compact">
+              <UI.Inline data-suggested-actions="" gap="compact">
                 <UI.Button
                   variant="primary"
-                  disabled={shown === null || edits.stale}
+                  disabled={shown === null}
                   loading={edits.deciding === "approve"}
                   onClick={() => edits.decide("approve")}
                 >
@@ -509,17 +521,46 @@ export function SuggestedEditPanel(
                 <UI.Text variant="muted">
                   {translate("library.suggested.readOnly")}
                 </UI.Text>
-                <UI.Button variant="quiet" onClick={onClose}>
-                  {translate("library.suggested.close")}
-                </UI.Button>
+                <UI.Inline data-suggested-actions="" gap="compact">
+                  <UI.Button variant="quiet" onClick={onClose}>
+                    {translate("library.suggested.close")}
+                  </UI.Button>
+                </UI.Inline>
               </>
             )}
+          {refusalText === null ? null : (
+            <UI.Text role="alert" variant="strong">
+              {refusalText}
+              {edits.refusal === "changed"
+                ? (
+                  <>
+                    {" "}
+                    <UI.Button
+                      variant="quiet"
+                      onClick={edits.reviewAgain}
+                    >
+                      {translate("library.suggested.reviewAgain")}
+                    </UI.Button>
+                  </>
+                )
+                : null}
+            </UI.Text>
+          )}
         </UI.Stack>
       }
     >
       {body()}
     </UI.InspectorPanel>
   );
+}
+
+const SLOT = "\u0001";
+
+function showStep(id: string) {
+  const card = document.querySelector<HTMLElement>(`[data-card="${id}"]`);
+  const target = card?.matches("button") ? card : card?.querySelector("button");
+  (target ?? card)?.focus();
+  card?.scrollIntoView({ block: "nearest" });
 }
 
 function ChangeRow(
@@ -530,9 +571,24 @@ function ChangeRow(
   },
 ) {
   const { translate } = useI18n();
-  const text = NAMED.has(kind)
-    ? items.map(nameOf).join(", ")
-    : items.join(", ");
   const key = `library.suggested.line.${kind}` as never;
-  return <UI.Text>{translate(key, { names: text, items: text })}</UI.Text>;
+  if (!NAMED.has(kind)) {
+    const text = items.join(", ");
+    return <UI.Text>{translate(key, { names: text, items: text })}</UI.Text>;
+  }
+  const [before, after] = translate(key, { names: SLOT }).split(SLOT);
+  return (
+    <UI.Text>
+      {before}
+      {items.map((id, index) => (
+        <span key={id}>
+          {index === 0 ? null : ", "}
+          <UI.Button variant="quiet" onClick={() => showStep(id)}>
+            {nameOf(id)}
+          </UI.Button>
+        </span>
+      ))}
+      {after}
+    </UI.Text>
+  );
 }

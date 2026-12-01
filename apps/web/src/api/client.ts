@@ -2714,7 +2714,6 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionResponse>>;
-  /** One page of the edit suggestions made for this workflow, oldest first. */
   readonly listWorkflowEditProposals: (options: {
     readonly organizationId: string;
     readonly workflowId: string;
@@ -2727,13 +2726,11 @@ export type BakeryApiClient = {
       nextCursor: string | null;
     }>
   >;
-  /** One edit suggestion, with its proposed definition and change summary. */
   readonly getWorkflowEditProposal: (options: {
     readonly organizationId: string;
     readonly proposalId: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowEditProposalResponse>>;
-  /** Applies a suggestion to the draft or rejects it (If-Match is the suggestion's own version). */
   readonly decideWorkflowEditProposal: (options: {
     readonly organizationId: string;
     readonly proposalId: string;
@@ -2742,7 +2739,6 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowEditProposalResponse>>;
-  /** Puts the draft back as it was before its last change (If-Match is the draft's version). */
   readonly undoWorkflowDraft: (options: {
     readonly organizationId: string;
     readonly workflowId: string;

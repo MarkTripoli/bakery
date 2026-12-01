@@ -976,15 +976,6 @@ export function WorkflowEditorPage(
 
   const shownSave: SaveState = forcedSaveState() ?? saveState;
   const unsent = waits(shownSave.kind) || away && changed;
-  const saveEdits = async () => {
-    if (!changed && saveState.kind === "saved" && !save.isPending) return true;
-    try {
-      await save.mutateAsync(steps);
-      return true;
-    } catch {
-      return false;
-    }
-  };
   const suggested = useSuggestedEdits({
     workflowId,
     draft: draft === null ? null : {
@@ -994,7 +985,7 @@ export function WorkflowEditorPage(
       normalizedSpec: draft.normalizedSpec,
     },
     away,
-    saveEdits,
+    unsaved: unsaved === 1,
     reloadDraft,
   });
   const reading = suggested.open;
