@@ -471,6 +471,9 @@ for (
       );
       await expect(dialog.getByText("That did not work. Try again."))
         .toHaveCount(0);
+      await shot(page, "application-short-name-taken", [], {
+        windowOnly: true,
+      });
       await dialog.getByLabel("Short name").fill("payments-core");
       await expect(dialog.getByText("Another application already uses"))
         .toHaveCount(0);

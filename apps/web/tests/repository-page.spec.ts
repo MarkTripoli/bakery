@@ -1322,6 +1322,8 @@ test.describe("where the setup stands, in the header and the footnote", () => {
         name: "Check again",
       }),
     ).toBeEnabled();
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-fresh-check-failed");
   });
 
   test("a fresh page after a failed check that never passed has no last-passed line", async ({ page }) => {

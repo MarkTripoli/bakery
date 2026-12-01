@@ -4,6 +4,7 @@ import {
   mockBootstrappedInstallation,
 } from "./helpers/mock-session.ts";
 import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
+import { shot } from "./helpers/real-api.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 const AUTH_REQUIRED_PROBLEM = {
@@ -317,6 +318,7 @@ test.describe("sessions and expiry say only what is true", () => {
     await expect(page.getByRole("button", { name: /^Sign out \d/ }))
       .toHaveCount(0);
     expect(revokeCalls).toEqual([]);
+    await shot(page, "revoke-session-not-found");
     await page.getByRole("button", { name: "Back to sessions" }).click();
     await expect(page).toHaveURL("/settings/sessions");
     await expectBackSkipsDeadEnd(page, /\/settings\/sessions\/revoke/);

@@ -4,6 +4,7 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { shot } from "./helpers/real-api.ts";
 
 const ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e1";
 const SECOND_ENROLLMENT_ID = "00000000-0000-4000-8000-0000000000e2";
@@ -614,6 +615,7 @@ test.describe("add a machine with one command", () => {
     await expect(page.locator("#machine-add-name")).toHaveValue("build box");
     await expect(page.getByText("Bakery could not make the command."))
       .toHaveCount(0);
+    await shot(page, "machine-name-refused");
     await page.locator("#machine-add-name").fill("build box 2");
     await expect(page.getByText("Enter a name for this machine."))
       .toHaveCount(0);
