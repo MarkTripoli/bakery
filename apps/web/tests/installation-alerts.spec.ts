@@ -87,6 +87,10 @@ for (
         .toBeVisible();
       await expect(page.getByRole("tab", { name: "Alerts", selected: true }))
         .toBeVisible();
+      await expect(page.getByRole("tab", { name: "Alert channels" }))
+        .toBeVisible();
+      await expect(page.getByRole("tab", { name: "Alert history" }))
+        .toBeVisible();
       for (
         const name of [
           "A Bakery service stops",
@@ -108,10 +112,9 @@ for (
       await expect(page.getByText("Alerts go to every channel that is on."))
         .toBeVisible();
       await expect(page.getByText("Alerts have nowhere to go.")).toHaveCount(0);
-      await expect(
-        page.getByText("No alerts yet. When one fires, it shows here."),
-      )
-        .toBeVisible();
+      await expect(page.getByText("Recent alerts")).toHaveCount(0);
+      await expect(page.getByText("Work waits too long", { exact: true }))
+        .toHaveCount(1);
       await page.mouse.move(700, 700);
       await still(page, "alerts-tab");
     });
@@ -124,7 +127,13 @@ for (
           "Alerts have nowhere to go. Add a channel to receive them.",
         ),
       ).toBeVisible();
-      await page.getByRole("button", { name: "Add channel" }).first().click();
+      await page.getByRole("button", { name: "Add channel" }).click();
+      await expect(page).toHaveURL(/\/alerts\?tab=channels$/);
+      await expect(
+        page.getByRole("tab", { name: "Alert channels", selected: true }),
+      )
+        .toBeVisible();
+      await page.getByRole("button", { name: "Add channel" }).click();
       await expect(page).toHaveURL(/\/alerts\/channels\/new$/);
       await expect(
         page.getByRole("heading", { name: "Add a signed webhook", level: 1 }),
@@ -152,7 +161,13 @@ for (
         firing: FIRING,
       });
       await open(page, TAB);
-      await expect(page.getByRole("tab", { name: "Alerts 1" })).toBeVisible();
+      await expect(page.getByText("1 alert is happening now.")).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Alert channels" }))
+        .toContainText("A channel is failing");
+      await expect(page.getByRole("tab", { name: "Alert history 1" }))
+        .toBeVisible();
+      await page.getByRole("button", { name: "See alert history" }).click();
+      await expect(page).toHaveURL(/\/alerts\?tab=history$/);
       const happening = page.locator("[data-firing]");
       await expect(happening).toHaveCount(1);
       await expect(happening).toContainText("Work waits too long");
@@ -165,9 +180,13 @@ for (
       await expect(rows.nth(1)).toContainText("Over after 35 minutes");
       await expect(rows.nth(3)).toContainText("Test message");
       await expect(rows.nth(3)).toContainText("Not sent: no channel was on");
-      await expect(page.getByText("Failing", { exact: true })).toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "alerts-history");
+      await page.getByRole("tab", { name: "Alert channels" }).click();
+      await expect(page).toHaveURL(/\/alerts\?tab=channels$/);
+      await expect(page.getByText("Failing", { exact: true })).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "alerts-channels");
     });
 
     test("Load more reads the next page of recent alerts", async ({ page }) => {
@@ -184,7 +203,7 @@ for (
         channelsFailed: 0,
       }));
       await alertsFixture(page, { channels: [alertChannel(1)], events: many });
-      await open(page, TAB);
+      await open(page, `${TAB}?tab=history`);
       await expect(page.locator("[data-event]")).toHaveCount(25);
       await page.getByRole("button", { name: "Load more" }).click();
       await expect(page.locator("[data-event]")).toHaveCount(30);
@@ -319,7 +338,9 @@ test.describe("channels", () => {
       .toHaveCount(0);
     await still(page, "alert-channel-secret");
     await page.getByRole("button", { name: "I have copied it" }).click();
-    await expect(page).toHaveURL(/\/installation\/monitoring\/alerts$/);
+    await expect(page).toHaveURL(
+      /\/installation\/monitoring\/alerts\?tab=channels$/,
+    );
     await expect(page.getByRole("link", { name: "On-call hook" }))
       .toBeVisible();
     await expect(page.getByText("Not tested yet", { exact: true }))
@@ -349,31 +370,43 @@ test.describe("channels", () => {
     const { seen } = await alertsFixture(page, {
       channels: [alertChannel(1, { name: "Ops hook" })],
     });
-    await page.goto(TAB);
+    await page.goto(`${TAB}?tab=channels`);
     await page.getByRole("link", { name: "Ops hook" }).click();
     await expect(
       page.getByRole("heading", { name: "Ops hook", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Settings", selected: true }))
+      .toBeVisible();
+    await page.getByRole("tab", { name: "Test" }).click();
     await page.getByRole("button", { name: "Send a test alert" }).click();
     await expect(page.getByText("Test passed.")).toBeVisible();
     expect(seen.tests).toEqual([alertChannel(1).id]);
     await page.mouse.move(700, 700);
     await still(page, "alert-channel-tested");
+    await page.getByRole("tab", { name: "Settings" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill("Ops hook 2");
+    await expect(page.getByRole("tab", { name: "Settings · not saved" }))
+      .toBeVisible();
+    await page.getByRole("tab", { name: "Test" }).click();
     await expect(page.getByText("Test passed.")).toHaveCount(0);
     await expect(page.getByText("Save your changes first to test them."))
       .toBeVisible();
+    await page.getByRole("tab", { name: "Settings · not saved" }).click();
     await page.getByRole("textbox", { name: "Name" }).fill("Ops hook");
+    await page.getByRole("tab", { name: "Signing secret" }).click();
     await page.getByRole("button", { name: "Make a new secret" }).click();
     await page.getByRole("button", { name: "Make a new secret" }).last()
       .click();
     await expect(page.getByText("bkr_whsec_rotated_1")).toBeVisible();
     await page.getByRole("button", { name: "I have copied it" }).click();
     await expect(page.getByText("bkr_whsec_rotated_1")).toHaveCount(0);
+    await page.getByRole("tab", { name: "Settings" }).click();
     await page.getByRole("button", { name: "Remove this channel" }).click();
     await page.getByRole("button", { name: "Remove channel" }).click();
     await expect.poll(() => seen.channelRemoves.length).toBe(1);
-    await expect(page).toHaveURL(/\/installation\/monitoring\/alerts$/);
+    await expect(page).toHaveURL(
+      /\/installation\/monitoring\/alerts\?tab=channels$/,
+    );
     await expect(page.getByText("No channels yet.")).toBeVisible();
   });
 
@@ -393,11 +426,13 @@ test.describe("channels", () => {
         tookMs: 120,
       },
     });
-    await page.goto(TAB);
+    await page.goto(`${TAB}?tab=channels`);
     await expect(page.getByRole("button", { name: "Fix", exact: true }))
       .toBeVisible();
     await page.getByRole("button", { name: "Fix", exact: true }).click();
     await expect(page.getByText("Ops hook did not accept the last message."))
+      .toBeVisible();
+    await expect(page.getByRole("tab", { name: "Test", selected: true }))
       .toBeVisible();
     await page.getByRole("button", { name: "Send a test alert" }).click();
     await expect(page.getByText("Test failed.")).toBeVisible();
@@ -411,7 +446,7 @@ test.describe("channels", () => {
   });
 });
 
-test("Destinations shows the Alerts count while one is happening", async ({ page }) => {
+test("every tab shows the alert banner while one is happening", async ({ page }) => {
   await alertsFixture(page, {
     rules: [
       alertRule("service_down"),
@@ -447,9 +482,13 @@ test("Destinations shows the Alerts count while one is happening", async ({ page
       }),
   );
   await page.goto("/installation/monitoring");
-  await expect(page.getByRole("tab", { name: "Alerts 1" })).toBeVisible();
-  await page.getByRole("tab", { name: "Alerts 1" }).click();
-  await expect(page).toHaveURL(/\/installation\/monitoring\/alerts$/);
+  await expect(page.getByText("1 alert is happening now.")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Alert history 1" }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "See alert history" }).click();
+  await expect(page).toHaveURL(
+    /\/installation\/monitoring\/alerts\?tab=history$/,
+  );
   await page.getByRole("tab", { name: "Destinations" }).click();
   await expect(page).toHaveURL(/\/installation\/monitoring$/);
 });

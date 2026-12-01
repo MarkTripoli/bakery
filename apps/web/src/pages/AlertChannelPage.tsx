@@ -70,7 +70,7 @@ export function AlertChannelPage() {
     load();
   });
   useEffect(() => {
-    if (done) void navigate({ to: LIST });
+    if (done) void navigate({ to: LIST, search: { tab: "channels" } });
   }, [done, navigate]);
 
   const dirty = draft.name !== baseline.name ||
@@ -223,8 +223,9 @@ export function AlertChannelPage() {
         issued={issued}
         issues={issues}
         notice={notice}
-        onBack={() => void navigate({ to: LIST })}
-        onCancel={() => void navigate({ to: LIST })}
+        onBack={() => void navigate({ to: LIST, search: { tab: "channels" } })}
+        onCancel={() =>
+          void navigate({ to: LIST, search: { tab: "channels" } })}
         onChange={change}
         onCopy={() => void copy()}
         onReload={() => {

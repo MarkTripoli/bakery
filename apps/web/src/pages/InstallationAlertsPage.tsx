@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   useInfiniteQuery,
   useQuery,
@@ -22,10 +22,14 @@ import {
   rulesOf,
   ruleUpdate,
 } from "../screens/monitoring/alerts-display.ts";
-import { refreshAlerts } from "./alerts-shared.ts";
+import { monitoringTabTarget, refreshAlerts } from "./alerts-shared.ts";
 
 export function InstallationAlertsPage() {
   const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  const tab = search.tab === "channels" || search.tab === "history"
+    ? search.tab
+    : "alerts";
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
@@ -94,16 +98,12 @@ export function InstallationAlertsPage() {
         void channels.refetch();
       }}
       onRetryHistory={() => void history.refetch()}
-      onTab={(tab) =>
-        void navigate({
-          to: tab === "alerts"
-            ? "/installation/monitoring/alerts"
-            : "/installation/monitoring",
-        })}
+      onTab={(next) => void navigate(monitoringTabTarget(next))}
       onToggleRule={(rule, enabled) => void toggle(rule, enabled)}
       pendingRules={pendingRules}
       rules={rules.data === undefined ? [] : rulesOf(rules.data)}
       state={state}
+      tab={tab}
       toggleFailed={toggleFailed}
     />
   );

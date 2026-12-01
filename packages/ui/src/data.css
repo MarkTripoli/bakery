@@ -2647,6 +2647,15 @@
 .ui-settings-content[data-page="installation-monitoring-destination"] .bakery-page-header__summary {
   flex-direction: row;
 }
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header--split,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header--split {
+  align-items: flex-start;
+  padding: var(--space-0);
+}
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header__summary,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header__summary {
+  flex-direction: row;
+}
 /* A measurement: its box lines up with the label, and the help sits under the
    label on the label's own left edge. The touch target is the whole label. */
 .ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox {

@@ -1,6 +1,7 @@
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import { RouterLink } from "../app/router-link.tsx";
+import { useShellViewport } from "../app/responsive.ts";
 import { changedWhen } from "../pages/library/skills-state.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -35,6 +36,7 @@ const CHANNEL_STATE_WORDS = {
 >;
 
 export type InstallationAlertsScreenProps = {
+  readonly tab: "alerts" | "channels" | "history";
   readonly state: "loading" | "error" | "notFound" | "ready";
   readonly rules: readonly RuleRow[];
   readonly channels: readonly ChannelRow[];
@@ -59,6 +61,7 @@ export function InstallationAlertsScreen(
   props: InstallationAlertsScreenProps,
 ) {
   const { translate, locale, timeZone } = useI18n();
+  const phone = useShellViewport() === "phone";
   const happening = props.rules.reduce((total, rule) => total + rule.firing, 0);
   const now = new Date();
   const exact = (iso: string) =>
@@ -78,6 +81,15 @@ export function InstallationAlertsScreen(
       {translate(`${A}channels.add`)}
     </UI.Button>
   );
+  const goChannels = (
+    <UI.Button
+      onClick={() => props.onTab("channels")}
+      type="button"
+      variant="primary"
+    >
+      {translate(`${A}channels.add`)}
+    </UI.Button>
+  );
   const channelsOn = props.channels.some((channel) => channel.enabled);
 
   const header = (
@@ -89,9 +101,12 @@ export function InstallationAlertsScreen(
         variant="list"
       />
       <MonitoringTabs
+        channelFailing={props.channels.some((channel) =>
+          channel.state === "failing"
+        )}
         happening={happening}
         onSelect={props.onTab}
-        selected="alerts"
+        selected={props.tab}
       />
     </>
   );
@@ -155,6 +170,9 @@ export function InstallationAlertsScreen(
             props.onToggleRule(rule, event.currentTarget.checked)}
           pending={props.pendingRules.includes(rule.rule)}
         >
+          {phone
+            ? <span aria-hidden="true">{translate(`${A}rule.on`)}</span>
+            : null}
           <UI.VisuallyHidden>
             {translate(`${A}switchName`, {
               name: nameOf(rule.rule, rule.label),
@@ -360,126 +378,145 @@ export function InstallationAlertsScreen(
   return (
     <UI.SettingsContent data-page="installation-alerts" variant="wide">
       {header}
-      {props.toggleFailed
+      {props.tab === "alerts"
         ? (
-          <UI.InlineNotice tone="error">
-            {translate(`${A}toggleFailed`)}
-          </UI.InlineNotice>
-        )
-        : null}
-      {props.channels.length === 0 || !channelsOn
-        ? (
-          <UI.InlineNotice action={addChannel} tone="warning">
-            {translate(`${A}noChannels`)}
-          </UI.InlineNotice>
-        )
-        : null}
-      <UI.SettingsSection title={translate(`${A}title`)} variant="stack">
-        <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
-        <UI.DataTable
-          caption={translate(`${A}title`)}
-          captionHidden
-          columns={ruleColumns}
-          getRowAttributes={(rule) => ({ "data-alert-rule": rule.rule })}
-          getRowKey={(rule) => rule.rule}
-          rows={[...props.rules]}
-          variant="ruled"
-        />
-      </UI.SettingsSection>
-      <UI.SettingsSection
-        title={translate(`${A}channels.title`)}
-        variant="stack"
-      >
-        <UI.DataTable
-          caption={translate(`${A}channels.title`)}
-          captionHidden
-          columns={channelColumns}
-          emptyMessage={translate(`${A}channels.empty`)}
-          getRowAttributes={(channel) => ({ "data-channel": channel.id })}
-          getRowKey={(channel) => channel.id}
-          rows={[...props.channels]}
-          state={props.channels.length === 0 ? "empty" : "ready"}
-          variant="ruled"
-        />
-        {props.channels.length > 0
-          ? <UI.Inline gap="standard">{addChannel}</UI.Inline>
-          : null}
-      </UI.SettingsSection>
-      {props.firing.length > 0
-        ? (
-          <UI.SettingsSection
-            title={translate(`${A}happening.title`)}
-            variant="stack"
-          >
-            <UI.DataTable
-              caption={translate(`${A}happening.title`)}
-              captionHidden
-              columns={firingColumns}
-              getRowAttributes={(row) => ({
-                "data-firing": `${row.rule}:${row.subject}`,
-              })}
-              getRowKey={(row) => `${row.rule}:${row.subject}`}
-              rows={[...props.firing]}
-              variant="ruled"
-            />
-          </UI.SettingsSection>
-        )
-        : null}
-      <UI.SettingsSection title={translate(`${A}recent.title`)} variant="stack">
-        {props.historyState === "loading"
-          ? (
-            <UI.Stack aria-busy="true" gap="compact">
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
-          )
-          : props.historyState === "error"
-          ? (
-            <UI.InlineNotice
-              action={
-                <UI.Button
-                  onClick={props.onRetryHistory}
-                  type="button"
-                  variant="secondary"
-                >
-                  {translate(`${A}retry`)}
-                </UI.Button>
-              }
-              tone="error"
-            >
-              {translate(`${A}historyError`)}
-            </UI.InlineNotice>
-          )
-          : (
-            <>
+          <>
+            {props.toggleFailed
+              ? (
+                <UI.InlineNotice tone="error">
+                  {translate(`${A}toggleFailed`)}
+                </UI.InlineNotice>
+              )
+              : null}
+            {props.channels.length === 0 || !channelsOn
+              ? (
+                <UI.InlineNotice action={goChannels} tone="warning">
+                  {translate(`${A}noChannels`)}
+                </UI.InlineNotice>
+              )
+              : null}
+            <UI.SettingsSection title={translate(`${A}title`)} variant="stack">
+              <UI.Text variant="muted">{translate(`${A}intro`)}</UI.Text>
               <UI.DataTable
-                caption={translate(`${A}recent.title`)}
+                caption={translate(`${A}title`)}
                 captionHidden
-                columns={eventColumns}
-                emptyMessage={translate(`${A}recent.empty`)}
-                getRowAttributes={(event) => ({ "data-event": event.id })}
-                getRowKey={(event) => event.id}
-                rows={[...props.events]}
-                state={props.events.length === 0 ? "empty" : "ready"}
+                columns={ruleColumns}
+                getRowAttributes={(rule) => ({ "data-alert-rule": rule.rule })}
+                getRowKey={(rule) => rule.rule}
+                rows={[...props.rules]}
                 variant="ruled"
               />
-              {props.hasMore
+            </UI.SettingsSection>
+          </>
+        )
+        : null}
+      {props.tab === "channels"
+        ? (
+          <>
+            <UI.SettingsSection
+              title={translate(`${A}channels.title`)}
+              variant="stack"
+            >
+              <UI.DataTable
+                caption={translate(`${A}channels.title`)}
+                captionHidden
+                columns={channelColumns}
+                emptyMessage={translate(`${A}channels.empty`)}
+                getRowAttributes={(channel) => ({ "data-channel": channel.id })}
+                getRowKey={(channel) => channel.id}
+                rows={[...props.channels]}
+                state={props.channels.length === 0 ? "empty" : "ready"}
+                variant="ruled"
+              />
+              <UI.Inline gap="standard">{addChannel}</UI.Inline>
+            </UI.SettingsSection>
+          </>
+        )
+        : null}
+      {props.tab === "history"
+        ? (
+          <>
+            {props.firing.length > 0
+              ? (
+                <UI.SettingsSection
+                  title={translate(`${A}happening.title`)}
+                  variant="stack"
+                >
+                  <UI.DataTable
+                    caption={translate(`${A}happening.title`)}
+                    captionHidden
+                    columns={firingColumns}
+                    getRowAttributes={(row) => ({
+                      "data-firing": `${row.rule}:${row.subject}`,
+                    })}
+                    getRowKey={(row) => `${row.rule}:${row.subject}`}
+                    rows={[...props.firing]}
+                    variant="ruled"
+                  />
+                </UI.SettingsSection>
+              )
+              : null}
+            <UI.SettingsSection
+              title={translate(`${A}recent.title`)}
+              variant="stack"
+            >
+              {props.historyState === "loading"
                 ? (
-                  <UI.Inline gap="standard">
-                    <UI.Button
-                      loading={props.loadingMore}
-                      onClick={props.onLoadMore}
-                      type="button"
-                      variant="secondary"
-                    >
-                      {translate(`${A}recent.loadMore`)}
-                    </UI.Button>
-                  </UI.Inline>
+                  <UI.Stack aria-busy="true" gap="compact">
+                    <UI.Skeleton shape="row" />
+                    <UI.Skeleton shape="row" />
+                  </UI.Stack>
                 )
-                : null}
-            </>
-          )}
-      </UI.SettingsSection>
+                : props.historyState === "error"
+                ? (
+                  <UI.InlineNotice
+                    action={
+                      <UI.Button
+                        onClick={props.onRetryHistory}
+                        type="button"
+                        variant="secondary"
+                      >
+                        {translate(`${A}retry`)}
+                      </UI.Button>
+                    }
+                    tone="error"
+                  >
+                    {translate(`${A}historyError`)}
+                  </UI.InlineNotice>
+                )
+                : (
+                  <>
+                    <UI.DataTable
+                      caption={translate(`${A}recent.title`)}
+                      captionHidden
+                      columns={eventColumns}
+                      emptyMessage={translate(`${A}recent.empty`)}
+                      getRowAttributes={(event) => ({ "data-event": event.id })}
+                      getRowKey={(event) => event.id}
+                      rows={[...props.events]}
+                      state={props.events.length === 0 ? "empty" : "ready"}
+                      variant="ruled"
+                    />
+                    {props.hasMore
+                      ? (
+                        <UI.Inline gap="standard">
+                          <UI.Button
+                            loading={props.loadingMore}
+                            onClick={props.onLoadMore}
+                            type="button"
+                            variant="secondary"
+                          >
+                            {translate(`${A}recent.loadMore`)}
+                          </UI.Button>
+                        </UI.Inline>
+                      )
+                      : null}
+                  </>
+                )}
+            </UI.SettingsSection>
+          </>
+        )
+        : null}
     </UI.SettingsContent>
   );
 }

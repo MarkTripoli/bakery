@@ -153,7 +153,10 @@ for (
       await expect(page.getByText("Address", { exact: true })).toBeVisible();
       await expect(page.getByText("Sign-in header name")).toBeVisible();
       await expect(page.getByText("Sign-in header value")).toBeVisible();
-      // A measurement the kind cannot take is disabled and says why.
+      await expect(
+        page.getByText("What to send: Workflow results, System health"),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Change" }).click();
       await expect(page.getByRole("checkbox", { name: "Cost and token use" }))
         .toBeDisabled();
       await expect(page.getByText("Bakery does not send this yet.").first())
@@ -175,8 +178,6 @@ for (
       await expect(page.getByRole("button", { name: "Send a test" }))
         .toBeDisabled();
       if (viewport.width < 1280) {
-        // Narrow: fill the form, test it, then save, so Test sits between
-        // "What to send" and the save row.
         const send = await page.getByRole("heading", { name: "What to send" })
           .boundingBox();
         const test = await page.getByRole("heading", {
@@ -188,7 +189,7 @@ for (
         }).boundingBox();
         expect(send !== null && test !== null && save !== null).toBe(true);
         expect(test!.y).toBeGreaterThan(send!.y);
-        expect(test!.y).toBeLessThan(save!.y);
+        expect(test!.y).toBeGreaterThan(save!.y);
       }
       await expect(
         page.getByText("Fill in the connection fields to send a test."),
@@ -280,6 +281,7 @@ for (
       await page.goto(LIST);
       await page.getByRole("link", { name: "Grafana Cloud", exact: true })
         .click();
+      await page.getByRole("tab", { name: "Test and status" }).click();
       await expect(page.getByText("3 records", { exact: true }))
         .toBeVisible();
     });
@@ -292,6 +294,8 @@ for (
       await expect(
         page.getByRole("heading", { name: "Grafana Cloud", level: 1 }),
       ).toBeVisible();
+      await expect(page.getByRole("tab", { name: "Settings", selected: true }))
+        .toBeVisible();
       await expect(page.getByText(/^Saved /)).toBeVisible();
       await expect(page.getByRole("button", { name: "Replace" }))
         .toBeVisible();
@@ -303,18 +307,17 @@ for (
           "Enter the value again. A saved value is never sent to a different address.",
         ),
       ).toBeVisible();
-      // The test waits for the sign-in value, and the page says so.
+      await expect(page.getByRole("button", { name: "Save", exact: true }))
+        .toBeDisabled();
+      await page.mouse.move(700, 700);
+      await still(page, "monitoring-destination");
+      await page.getByRole("tab", { name: "Settings · not saved" }).hover();
+      await page.getByRole("tab", { name: "Test and status" }).click();
       await expect(page.getByRole("button", { name: "Send a test" }))
         .toBeDisabled();
       await expect(
         page.getByText("Enter the sign-in header value to send a test."),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Save", exact: true }))
-        .toBeDisabled();
-      await expect(page.getByRole("button", { name: "Send a test" }))
-        .toBeDisabled();
-      await page.mouse.move(700, 700);
-      await still(page, "monitoring-destination");
     });
 
     test("a test shows the destination's own answer", async ({ page }) => {
@@ -330,6 +333,7 @@ for (
       await page.goto(LIST);
       await page.getByRole("link", { name: "Grafana Cloud", exact: true })
         .click();
+      await page.getByRole("tab", { name: "Test and status" }).click();
       await page.getByRole("button", { name: "Send a test" }).click();
       await expect(page.getByText("Test failed.")).toBeVisible();
       await expect(page.getByText("invalid token")).toBeVisible();

@@ -138,7 +138,10 @@ export function AlertRuleScreen(props: AlertRuleScreenProps) {
         <UI.Stack gap="spacious">
           {hasLimit
             ? (
-              <UI.SettingsSection title={name} variant="stack">
+              <UI.SettingsSection
+                title={translate(`${A}rule.limitHeading`)}
+                variant="stack"
+              >
                 <UI.Field
                   error={props.invalid
                     ? translate(`${A}rule.limitError`, { max })

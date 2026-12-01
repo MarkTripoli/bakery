@@ -1,3 +1,4 @@
+import { type ReactNode, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
 import type { AlertChannelTestResult } from "../api/client.ts";
@@ -207,6 +208,130 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
     </UI.SettingsSection>
   );
 
+  const fields = (
+    <UI.SettingsSection
+      title={translate(`${A}channel.connection`)}
+      variant="stack"
+    >
+      <UI.Field
+        error={issues?.name}
+        hint={translate(`${A}channel.nameHelp`)}
+        htmlFor="alert-channel-name"
+        label={translate(`${A}channel.name`)}
+      >
+        <UI.TextInput
+          autoComplete="off"
+          id="alert-channel-name"
+          invalid={issues?.name !== undefined}
+          name="name"
+          onChange={(value) => props.onChange({ ...draft, name: value })}
+          type="text"
+          value={draft.name}
+        />
+      </UI.Field>
+      <UI.Field
+        error={issues?.address}
+        hint={translate(`${A}channel.addressHelp`)}
+        htmlFor="alert-channel-address"
+        label={translate(`${A}channel.address`)}
+      >
+        <UI.TextInput
+          autoComplete="off"
+          id="alert-channel-address"
+          invalid={issues?.address !== undefined}
+          name="address"
+          onChange={(value) => props.onChange({ ...draft, address: value })}
+          type="text"
+          value={draft.address}
+        />
+      </UI.Field>
+    </UI.SettingsSection>
+  );
+  const actions = (
+    <UI.Inline data-form-actions gap="standard" variant="end">
+      <UI.Button
+        onClick={props.onCancel}
+        type="button"
+        variant="secondary"
+      >
+        {translate(`${A}channel.cancel`)}
+      </UI.Button>
+      <UI.Button
+        disabled={missing || (editing !== null && !props.dirty)}
+        loading={props.saving}
+        onClick={props.onSave}
+        type="button"
+      >
+        {translate(
+          editing === null ? `${A}channel.save` : `${A}channel.saveEdit`,
+        )}
+      </UI.Button>
+    </UI.Inline>
+  );
+  const removeSection = editing === null ? null : (
+    <UI.SettingsSection
+      title={translate(`${A}channel.removeHeading`)}
+      variant="stack"
+    >
+      <UI.Text variant="muted">
+        {translate(`${A}channel.removeBody`)}
+      </UI.Text>
+      <UI.Inline gap="standard">
+        <UI.Button
+          onClick={() => props.onRemoveAsk(true)}
+          type="button"
+          variant="destructive-outline"
+        >
+          {translate(`${A}channel.remove`)}
+        </UI.Button>
+      </UI.Inline>
+    </UI.SettingsSection>
+  );
+  const secretSection = editing === null ? null : (
+    <UI.SettingsSection
+      title={translate(`${A}channel.secretHeading`)}
+      variant="stack"
+    >
+      <UI.Text variant="muted">
+        {translate(`${A}channel.secretLine`)}
+      </UI.Text>
+      {editing.signingSecretCreatedAt === null ? null : (
+        <UI.Text>
+          {translate(`${A}channel.secretMade`, {
+            date: when(editing.signingSecretCreatedAt),
+          })}
+        </UI.Text>
+      )}
+      <UI.Inline gap="standard">
+        <UI.Button
+          onClick={() => props.onRotateAsk(true)}
+          type="button"
+          variant="secondary"
+        >
+          {translate(`${A}channel.secretNew`)}
+        </UI.Button>
+      </UI.Inline>
+    </UI.SettingsSection>
+  );
+  const statusSection = editing === null ? null : (
+    <UI.SettingsSection
+      title={translate(`${A}channel.status.heading`)}
+      variant="stack"
+    >
+      <UI.DescriptionList>
+        <UI.DescriptionItem
+          description={editing.lastAnswerAt === null
+            ? translate(`${A}channel.status.never`)
+            : `${when(editing.lastAnswerAt)}${
+              editing.lastAnswerReason === null
+                ? ""
+                : ` · ${editing.lastAnswerReason}`
+            }`}
+          title={translate(`${A}channel.status.heading`)}
+        />
+      </UI.DescriptionList>
+    </UI.SettingsSection>
+  );
   return (
     <UI.SettingsContent data-page="installation-alert-channel">
       <UI.PageHeader
@@ -262,134 +387,34 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         )
         : null}
       {secretPanel}
-      <UI.Inline gap="spacious" variant="split">
-        <UI.Stack gap="spacious">
-          <UI.SettingsSection
-            title={translate(`${A}channel.connection`)}
-            variant="stack"
-          >
-            <UI.Field
-              error={issues?.name}
-              hint={translate(`${A}channel.nameHelp`)}
-              htmlFor="alert-channel-name"
-              label={translate(`${A}channel.name`)}
-            >
-              <UI.TextInput
-                autoComplete="off"
-                id="alert-channel-name"
-                invalid={issues?.name !== undefined}
-                name="name"
-                onChange={(value) => props.onChange({ ...draft, name: value })}
-                type="text"
-                value={draft.name}
-              />
-            </UI.Field>
-            <UI.Field
-              error={issues?.address}
-              hint={translate(`${A}channel.addressHelp`)}
-              htmlFor="alert-channel-address"
-              label={translate(`${A}channel.address`)}
-            >
-              <UI.TextInput
-                autoComplete="off"
-                id="alert-channel-address"
-                invalid={issues?.address !== undefined}
-                name="address"
-                onChange={(value) =>
-                  props.onChange({ ...draft, address: value })}
-                type="text"
-                value={draft.address}
-              />
-            </UI.Field>
-          </UI.SettingsSection>
-          <UI.Inline data-form-actions gap="standard" variant="end">
-            <UI.Button
-              onClick={props.onCancel}
-              type="button"
-              variant="secondary"
-            >
-              {translate(`${A}channel.cancel`)}
-            </UI.Button>
-            <UI.Button
-              disabled={missing || (editing !== null && !props.dirty)}
-              loading={props.saving}
-              onClick={props.onSave}
-              type="button"
-            >
-              {translate(
-                editing === null ? `${A}channel.save` : `${A}channel.saveEdit`,
-              )}
-            </UI.Button>
-          </UI.Inline>
-          {editing === null ? null : (
-            <>
-              <UI.SettingsSection
-                title={translate(`${A}channel.secretHeading`)}
-                variant="stack"
-              >
-                <UI.Text variant="muted">
-                  {translate(`${A}channel.secretLine`)}
-                </UI.Text>
-                {editing.signingSecretCreatedAt === null ? null : (
-                  <UI.Text>
-                    {translate(`${A}channel.secretMade`, {
-                      date: when(editing.signingSecretCreatedAt),
-                    })}
-                  </UI.Text>
-                )}
-                <UI.Inline gap="standard">
-                  <UI.Button
-                    onClick={() => props.onRotateAsk(true)}
-                    type="button"
-                    variant="secondary"
-                  >
-                    {translate(`${A}channel.secretNew`)}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.SettingsSection>
-              <UI.SettingsSection
-                title={translate(`${A}channel.removeHeading`)}
-                variant="stack"
-              >
-                <UI.Text variant="muted">
-                  {translate(`${A}channel.removeBody`)}
-                </UI.Text>
-                <UI.Inline gap="standard">
-                  <UI.Button
-                    onClick={() => props.onRemoveAsk(true)}
-                    type="button"
-                    variant="destructive-outline"
-                  >
-                    {translate(`${A}channel.remove`)}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.SettingsSection>
-            </>
-          )}
-        </UI.Stack>
-        {editing === null ? null : (
+      {editing === null
+        ? (
           <UI.Stack gap="spacious">
-            <UI.SettingsSection
-              title={translate(`${A}channel.status.heading`)}
-              variant="stack"
-            >
-              <UI.DescriptionList>
-                <UI.DescriptionItem
-                  description={editing.lastAnswerAt === null
-                    ? translate(`${A}channel.status.never`)
-                    : `${when(editing.lastAnswerAt)}${
-                      editing.lastAnswerReason === null
-                        ? ""
-                        : ` · ${editing.lastAnswerReason}`
-                    }`}
-                  title={translate(`${A}channel.status.heading`)}
-                />
-              </UI.DescriptionList>
-            </UI.SettingsSection>
-            {testSection}
+            {fields}
+            {actions}
           </UI.Stack>
+        )
+        : (
+          <ChannelTabs
+            dirty={props.dirty}
+            failing={editing.state === "failing"}
+            settings={
+              <UI.Stack gap="spacious">
+                {fields}
+                {actions}
+                <UI.Divider />
+                {removeSection}
+              </UI.Stack>
+            }
+            test={
+              <UI.Stack gap="spacious">
+                {statusSection}
+                {testSection}
+              </UI.Stack>
+            }
+            secret={secretSection}
+          />
         )}
-      </UI.Inline>
       <UI.AlertDialog
         cancelAction={
           <UI.Button
@@ -484,4 +509,46 @@ function TestResult({ test }: { readonly test: ChannelTest }) {
           : null}
       </UI.InlineNotice>
     );
+}
+
+function ChannelTabs(
+  { dirty, failing, settings, test, secret }: {
+    readonly dirty: boolean;
+    readonly failing: boolean;
+    readonly settings: ReactNode;
+    readonly test: ReactNode;
+    readonly secret: ReactNode;
+  },
+) {
+  const { translate } = useI18n();
+  const [selected, setSelected] = useState(failing ? "test" : "settings");
+  return (
+    <UI.Tabs
+      aria-label={translate(`${A}channel.tabs.label`)}
+      onSelect={setSelected}
+      selectedId={selected}
+      tabs={[
+        {
+          id: "settings",
+          label: translate(
+            dirty
+              ? `${A}channel.tabs.settingsUnsaved`
+              : `${A}channel.tabs.settings`,
+          ),
+          content: settings,
+        },
+        {
+          id: "test",
+          label: translate(`${A}channel.tabs.test`),
+          content: test,
+        },
+        {
+          id: "secret",
+          label: translate(`${A}channel.tabs.secret`),
+          content: secret,
+        },
+      ]}
+      variant="view"
+    />
+  );
 }

@@ -157,7 +157,7 @@ export function AlertRulePage() {
         }}
         onRetry={() => void read.refetch()}
         onSave={() => void save()}
-        onSeeAll={() => void navigate({ to: LIST })}
+        onSeeAll={() => void navigate({ to: LIST, search: { tab: "history" } })}
         onToggle={(enabled) => void toggle(enabled)}
         reading={firing?.text ?? null}
         rule={rule}

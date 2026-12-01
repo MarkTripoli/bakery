@@ -71,6 +71,7 @@ export type InstallationMonitoringScreenProps = {
   ) => void;
   readonly onRetry: () => void;
   readonly alertsHappening: number;
+  readonly channelFailing: boolean;
   readonly onTab: (tab: MonitoringTab) => void;
 };
 
@@ -279,6 +280,7 @@ export function InstallationMonitoringScreen(
         variant="list"
       />
       <MonitoringTabs
+        channelFailing={props.channelFailing}
         happening={props.alertsHappening}
         onSelect={props.onTab}
         selected="destinations"

@@ -2,12 +2,17 @@ import { useEffect, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import type { TelemetryDestination } from "../api/client.ts";
-import { alertRulesQueryOptions } from "../api/query.ts";
+import {
+  alertChannelsQueryOptions,
+  alertRulesQueryOptions,
+} from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
+  channelsOf,
   happeningCount,
   rulesOf,
 } from "../screens/monitoring/alerts-display.ts";
+import { monitoringTabTarget } from "./alerts-shared.ts";
 import { asyncKindForError } from "../app/async-state.ts";
 import {
   InstallationMonitoringScreen,
@@ -67,6 +72,11 @@ export function InstallationMonitoringPage() {
   const alertsHappening = alertRules.data === undefined
     ? 0
     : happeningCount(rulesOf(alertRules.data));
+  const alertChannels = useQuery(alertChannelsQueryOptions(api, scope));
+  const channelFailing = alertChannels.data !== undefined &&
+    channelsOf(alertChannels.data).some((channel) =>
+      channel.state === "failing"
+    );
   const [rowNotice, setRowNotice] = useState<SaveNotice | null>(null);
   const [pendingIds, setPendingIds] = useState<readonly string[]>([]);
 
@@ -111,12 +121,8 @@ export function InstallationMonitoringPage() {
   return (
     <InstallationMonitoringScreen
       alertsHappening={alertsHappening}
-      onTab={(tab) =>
-        void navigate({
-          to: tab === "alerts"
-            ? "/installation/monitoring/alerts"
-            : "/installation/monitoring",
-        })}
+      channelFailing={channelFailing}
+      onTab={(tab) => void navigate(monitoringTabTarget(tab))}
       destinationLimit={destinationLimit}
       destinations={destinations}
       failing={failing}

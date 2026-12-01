@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { ApiFailure } from "../api/client.ts";
 import { failureStatus } from "../app/async-state.ts";
+import type { MonitoringTab } from "../screens/monitoring/MonitoringTabs.tsx";
 import type { ChannelNotice } from "../screens/AlertChannelScreen.tsx";
 
 export function channelNoticeOf(error: ApiFailure): ChannelNotice {
@@ -24,3 +25,13 @@ const isAlertRead = (query: { queryKey: readonly unknown[] }) => {
 
 export const refreshAlerts = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({ predicate: isAlertRead });
+
+export function monitoringTabTarget(tab: MonitoringTab) {
+  if (tab === "destinations") {
+    return { to: "/installation/monitoring" as const, search: {} };
+  }
+  return {
+    to: "/installation/monitoring/alerts" as const,
+    search: tab === "alerts" ? {} : { tab },
+  };
+}
