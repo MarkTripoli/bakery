@@ -8508,6 +8508,5 @@
   "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧",
   "tasks.run.revision.patch": "⟦Þàŧçĥ⟧",
-  "tasks.run.revision.rangeFrom": "⟦Ƒŕôɱ⟧",
-  "tasks.run.revision.rangeTo": "⟦ŧô⟧"
+  "tasks.run.revision.range": "⟦Ƒŕôɱ {from} ŧô {to} ŧëšŧ⟧"
 }

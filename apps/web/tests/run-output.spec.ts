@@ -736,7 +736,10 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await expect(range).toContainText(
     `From ${"c".repeat(7)} to ${"b".repeat(7)}`,
   );
-  await expect(range.getByText("c".repeat(8))).toHaveCount(0);
+  const commits = range.locator("[data-ui-component='reference']");
+  await expect(commits).toHaveCount(2);
+  await expect(commits.first()).toHaveText("c".repeat(7));
+  await expect(commits.last()).toHaveText("b".repeat(7));
   await expect(
     page.getByText(
       "Observed repository state. No review or merge decision recorded.",
