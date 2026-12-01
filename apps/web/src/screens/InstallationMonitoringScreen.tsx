@@ -7,6 +7,10 @@ import { useShellViewport } from "../app/responsive.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
+  type MonitoringTab,
+  MonitoringTabs,
+} from "./monitoring/MonitoringTabs.tsx";
+import {
   type DestinationFilters,
   type DestinationKind,
   isStateFilter,
@@ -66,6 +70,9 @@ export type InstallationMonitoringScreenProps = {
     enabled: boolean,
   ) => void;
   readonly onRetry: () => void;
+  readonly alertsHappening: number;
+  readonly channelFailing: boolean;
+  readonly onTab: (tab: MonitoringTab) => void;
 };
 
 const STATE_LABEL: Readonly<Record<StateFilter, MessageKey>> = {
@@ -271,6 +278,12 @@ export function InstallationMonitoringScreen(
         flush
         title={translate("installation.monitoring.title")}
         variant="list"
+      />
+      <MonitoringTabs
+        channelFailing={props.channelFailing}
+        happening={props.alertsHappening}
+        onSelect={props.onTab}
+        selected="destinations"
       />
       {state === "loading"
         ? (
