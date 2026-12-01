@@ -54,6 +54,7 @@ import type {
   EvaluationBatch,
   EvaluationBatchPage,
   EvaluationBatchResultPage,
+  EvaluationComparison,
   EvaluationResultState,
   ExternalTicketListResponse,
   ExternalTicketResponse,
@@ -110,6 +111,8 @@ import type {
   PreviewAvailabilityResponse,
   PrincipalPage,
   ProviderRouteListResponse,
+  ProviderSignInListResponse,
+  ProviderSignInStatus,
   PullRequestListResponse,
   QuestionListResponse,
   RepositoryEffectiveRulesResponse,
@@ -967,6 +970,45 @@ export function modelProviderAccountsQueryOptions(
         client.modelProviderAccounts.list({ organizationId, cursor, signal })
       );
     },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function providerSignInsQueryOptions(
+  client: Pick<BakeryApiClient, "workerProviderBindings">,
+  scope: ApiScope,
+  filter: {
+    readonly q: string | undefined;
+    readonly status: ProviderSignInStatus | undefined;
+  },
+  limit = 50,
+) {
+  return infiniteQueryOptions<
+    ProviderSignInListResponse,
+    ApiFailure,
+    { pages: ProviderSignInListResponse[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "workerProviderBindings.listAll", {
+      q: filter.q ?? null,
+      status: filter.status ?? null,
+      limit,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.workerProviderBindings.listAll({
+          organizationId: requireOrganization(scope),
+          ...(filter.q === undefined ? {} : { q: filter.q }),
+          ...(filter.status === undefined ? {} : { status: filter.status }),
+          cursor: pageParam ?? undefined,
+          limit,
+          signal,
+        }),
+      ),
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
@@ -5255,6 +5297,33 @@ export function evaluationBatchQueryOptions(
       evaluationBatchIsLive(query.state.data?.state)
         ? EVALUATION_POLL_MS
         : false,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function evaluationComparisonQueryOptions(
+  client: Pick<BakeryApiClient, "compareEvaluationBatches">,
+  scope: ApiScope,
+  id: string,
+  other: string,
+  live = false,
+) {
+  return queryOptions<EvaluationComparison, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "evaluationBatches.compare", {
+      id,
+      other,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.compareEvaluationBatches({
+          organizationId: requireOrganization(scope),
+          id,
+          other,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && id !== "" && other !== "",
+    refetchInterval: live ? EVALUATION_POLL_MS : false,
     retry: retryNetworkOnce,
   });
 }

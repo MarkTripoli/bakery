@@ -44,6 +44,7 @@ import { FilesPage } from "./pages/FilesPage.tsx";
 import { FileVersionPage } from "./pages/FileVersionPage.tsx";
 import { folderPathOf } from "./pages/files/files-state.ts";
 import { AgentPage } from "./pages/AgentPage.tsx";
+import { EvaluationComparePage } from "./pages/EvaluationComparePage.tsx";
 import { EvaluationRunPage } from "./pages/EvaluationRunPage.tsx";
 import { AddSkillPage } from "./pages/AddSkillPage.tsx";
 import { SkillEditorPage } from "./pages/SkillEditorPage.tsx";
@@ -90,6 +91,7 @@ import { OrganizationRepositoryRuleEditorPage } from "./pages/OrganizationReposi
 import { OrganizationRepositoryRulesPage } from "./pages/OrganizationRepositoryRulesPage.tsx";
 import { RepositoryPage } from "./pages/RepositoryPage.tsx";
 import { RepositoryRulesPage } from "./pages/RepositoryRulesPage.tsx";
+import { AgentSignInsPage } from "./pages/AgentSignInsPage.tsx";
 import { OrganizationRolesPage } from "./pages/OrganizationRolesPage.tsx";
 import { PluginFramePage } from "./pages/PluginFramePage.tsx";
 import { PluginPage } from "./pages/PluginPage.tsx";
@@ -429,6 +431,20 @@ export const routeCoverage = [
   {
     id: "library-evaluation",
     path: "/library/evaluations/$batchId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-evaluation-compare",
+    path: "/library/evaluations/$batchId/compare",
     classification: "production",
     states: [
       "loading",
@@ -986,6 +1002,12 @@ export const routeCoverage = [
     path: "/settings/organization/roles",
     classification: "production",
     states: ["loading", "default", "error", "forbidden"],
+  },
+  {
+    id: "settings-agent-sign-ins",
+    path: "/settings/agent-sign-ins",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
   },
   {
     id: "settings-organization-plugins",
@@ -1871,6 +1893,23 @@ const evaluationRunRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const evaluationCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/evaluations/$batchId/compare",
+  validateSearch: (search: Record<string, unknown>): { other: string } => ({
+    other: typeof search.other === "string" ? search.other : "",
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <EvaluationComparePage
+      batchId={evaluationCompareRoute.useParams().batchId}
+      other={evaluationCompareRoute.useSearch().other}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
 const machinesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/machines",
@@ -2426,6 +2465,15 @@ const organizationSsoRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: SsoPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const agentSignInsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/agent-sign-ins",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AgentSignInsPage,
   errorComponent: ProtectedRouteError,
 });
 
@@ -3271,6 +3319,7 @@ const routeTree = rootRoute.addChildren([
   skillEditRoute,
   skillUpdateRoute,
   evaluationRunRoute,
+  evaluationCompareRoute,
   machineNewRoute,
   machineNewByHandRoute,
   machineLinkRoute,
@@ -3316,6 +3365,7 @@ const routeTree = rootRoute.addChildren([
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
   organizationRolesRoute,
+  agentSignInsRoute,
   organizationPluginsRoute,
   organizationPluginRoute,
   pluginFrameRoute,

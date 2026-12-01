@@ -11,6 +11,7 @@ import {
   removeSeededEffects,
   seedEffect,
 } from "../helpers/external-effects-seed.ts";
+import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 import { withReviewedRun } from "../helpers/review-repair/loop-world.ts";
 import {
   adminDatabaseUrl,
@@ -87,23 +88,17 @@ async function deployGoodThenBad(
       releaseId: prepared.releaseId,
       effectKey: `deploy-${sha}`,
     });
-    await database.query(
-      `insert into bakery.pull_requests (
-         id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-         base_sha,status,merged_sha,run_id,version
-       ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-      [
-        world.organizationId,
-        world.taskId,
-        world.repositoryId,
-        ++number,
-        `https://github.com/acme/widgets/pull/${number}`,
-        sha.replace(/./, "c"),
-        "1".repeat(40),
-        sha,
-        world.runId,
-      ],
-    );
+    const merged = await insertMergedPullRequest(database, {
+      organizationId: world.organizationId,
+      taskId: world.taskId,
+      repositoryId: world.repositoryId,
+      runId: world.runId,
+      providerNumber: ++number,
+      headSha: sha.replace(/./, "c"),
+      baseSha: "1".repeat(40),
+      mergedSha: sha,
+      requestedById: principal,
+    });
     await withPgTransaction(database, async (transaction) => {
       const row = await createDeployment(
         transaction,
@@ -118,6 +113,7 @@ async function deployGoodThenBad(
             environment: "staging",
             commitSha: sha,
             artifactDigest: prepared.artifactDigest,
+            mergeAttemptId: merged.mergeAttemptId,
           },
         },
       );

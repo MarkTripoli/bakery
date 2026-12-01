@@ -72,6 +72,10 @@
     "path": "/library/evaluations/$batchId"
   },
   {
+    "id": "library-evaluation-compare",
+    "path": "/library/evaluations/$batchId/compare"
+  },
+  {
     "id": "issues",
     "path": "/issues"
   },
@@ -270,6 +274,10 @@
   {
     "id": "settings-organization-roles",
     "path": "/settings/organization/roles"
+  },
+  {
+    "id": "settings-agent-sign-ins",
+    "path": "/settings/agent-sign-ins"
   },
   {
     "id": "settings-organization-plugins",

@@ -32,6 +32,10 @@ export function OrganizationSettingsNavigation(
           : "/settings/organization/access",
         label: translate("shell.navigation.members"),
       }, {
+        id: "organization-agent-sign-ins",
+        href: "/settings/agent-sign-ins",
+        label: translate("shell.navigation.agentSignIns"),
+      }, {
         id: "organization-service-accounts",
         href: "/settings/organization/service-accounts",
         label: translate("shell.navigation.serviceAccounts"),

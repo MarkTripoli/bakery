@@ -54,6 +54,7 @@ export type DeploymentRead = {
   previousDeploymentId: string | null;
   /** The commit of the release this one replaced: what a rollback restores. */
   previousCommitSha: string | null;
+  mergeAttemptId: string | null;
   status: DeploymentStatus;
   externalEffectId: string | null;
   healthEvidenceId: string | null;
@@ -73,6 +74,7 @@ type DeploymentRow = {
   artifact_digest: string;
   previous_deployment_id: string | null;
   previous_commit_sha: string | null;
+  merge_attempt_id: string | null;
   status: string;
   external_effect_id: string | null;
   health_evidence_id: string | null;
@@ -88,7 +90,7 @@ const COLUMNS = `d.id,d.repository_id,d.run_id,d.environment,d.commit_sha,
   (select p.commit_sha from bakery.deployments p
     where p.id = d.previous_deployment_id
       and p.organization_id = d.organization_id) as previous_commit_sha,
-  d.status,d.external_effect_id,
+  d.merge_attempt_id,d.status,d.external_effect_id,
   d.health_evidence_id,d.rollback_failed,d.created_at,d.updated_at,d.version,
   to_char(d.created_at at time zone 'UTC', '${TIMESTAMP_SQL}')
     as cursor_created_at`;
@@ -109,6 +111,7 @@ function deployment(row: DeploymentRow): DeploymentRead {
     artifactDigest: row.artifact_digest,
     previousDeploymentId: row.previous_deployment_id,
     previousCommitSha: row.previous_commit_sha,
+    mergeAttemptId: row.merge_attempt_id,
     // A status this code does not know is `unknown`, never a success.
     status: isDeploymentStatus(row.status) ? row.status : "unknown",
     externalEffectId: row.external_effect_id,
@@ -130,7 +133,8 @@ function unprocessable(reason: string): StandardError {
 
 function sameRequest(row: DeploymentRead, create: DeploymentCreateInput) {
   return row.runId === create.runId && row.commitSha === create.commitSha &&
-    row.artifactDigest === create.artifactDigest;
+    row.artifactDigest === create.artifactDigest &&
+    row.mergeAttemptId === create.mergeAttemptId;
 }
 
 async function inFlight(
@@ -150,24 +154,29 @@ async function inFlight(
   return row ? deployment(row) : null;
 }
 
-/**
- * Only a revision a pull request of this repository, opened by this run, was
- * merged into is deployed: the commit is the one the provider reported for the
- * merge, not one the caller chose.
- */
-async function assertMergedRevision(
+async function assertConfirmedMergeAttempt(
   transaction: PgTransactionClient,
   organizationId: string,
   create: DeploymentCreateInput,
 ): Promise<void> {
-  const merged = await transaction.query(
-    `select 1 from bakery.pull_requests
-      where organization_id = $1 and repository_id = $2 and run_id = $3
-        and status = 'merged' and merged_sha = $4
-      limit 1`,
-    [organizationId, create.repositoryId, create.runId, create.commitSha],
-  );
-  if (merged.rows.length === 0) throw unprocessable("revision_not_merged");
+  const attempt = (await transaction.query<
+    { state: string; merged_sha: string | null }
+  >(
+    `select a.state, a.merged_sha
+       from bakery.pull_request_merge_attempts a
+       join bakery.pull_requests p
+         on p.organization_id = a.organization_id and p.id = a.pull_request_id
+      where a.organization_id = $1 and a.id = $2
+        and a.repository_id = $3 and p.repository_id = $3 and p.run_id = $4`,
+    [organizationId, create.mergeAttemptId, create.repositoryId, create.runId],
+  )).rows[0];
+  if (!attempt) throw unprocessable("merge_attempt_not_found");
+  if (attempt.state !== "merged" || attempt.merged_sha === null) {
+    throw unprocessable("merge_not_confirmed");
+  }
+  if (attempt.merged_sha !== create.commitSha) {
+    throw unprocessable("revision_not_merged");
+  }
 }
 
 /** The release serving the environment now: its newest healthy or degraded one. */
@@ -212,7 +221,7 @@ export async function createDeployment(
   if (repository.rows.length === 0) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
-  await assertMergedRevision(transaction, organizationId, create);
+  await assertConfirmedMergeAttempt(transaction, organizationId, create);
 
   const active = await inFlight(
     transaction,
@@ -239,8 +248,8 @@ export async function createDeployment(
     `insert into bakery.deployments as d (
        organization_id,repository_id,run_id,environment,commit_sha,
        artifact_digest,previous_deployment_id,status,requested_by_id,
-       request_id,trace_id
-     ) values ($1,$2,$3,$4,$5,$6,$7,'queued',$8,$9,$10)
+       request_id,trace_id,merge_attempt_id
+     ) values ($1,$2,$3,$4,$5,$6,$7,'queued',$8,$9,$10,$11)
      on conflict do nothing
      returning ${COLUMNS}`,
     [
@@ -254,6 +263,7 @@ export async function createDeployment(
       principalId,
       input.requestId,
       input.traceId,
+      create.mergeAttemptId,
     ],
   );
   const row = inserted.rows[0];
@@ -291,6 +301,7 @@ export async function createDeployment(
       environment: create.environment,
       commitSha: create.commitSha,
       artifactDigest: create.artifactDigest,
+      mergeAttemptId: create.mergeAttemptId,
       previousDeploymentId: previous,
     },
   });

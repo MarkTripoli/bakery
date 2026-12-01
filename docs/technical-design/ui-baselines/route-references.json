@@ -5054,6 +5054,13 @@
       "frames": []
     },
     {
+      "routeId": "settings-agent-sign-ins",
+      "path": "/settings/agent-sign-ins",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #1137 addendum (every sign-in on every machine): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/agent-sign-ins.spec.ts on desktop and phone.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-plugins",
       "path": "/settings/organization/plugins",
       "status": "no-mock",
@@ -5324,6 +5331,13 @@
       "path": "/library/evaluations/$batchId",
       "status": "no-mock",
       "rationale": "One evaluation run (its quality gate, results by test case, attempts, what it used, Stop run) is designed by design-ux on #75 (revision 4, mocks at pr-evidence design-75/v4/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-evaluation-compare",
+      "path": "/library/evaluations/$batchId/compare",
+      "status": "no-mock",
+      "rationale": "Two evaluation runs set side by side (pass rates per scorer, then what changed, or the reason they cannot be compared) is designed by design-ux on #75 (revision 5, mocks at pr-evidence design-75/v5/); Paper has no frame for it.",
       "frames": []
     },
     {
