@@ -5621,9 +5621,7 @@
   "library.evaluation.attempts.error": "⟦Ŧĥë àŧŧëɱþŧš çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ⟧",
   "library.evaluation.attempts.line": "⟦Àŧŧëɱþŧ {number} · {time} · {state} ŧëšŧ çôþÿŧ⟧",
   "library.evaluation.attempts.hide": "⟦{count, plural, one {Hide # attempt} other {Hide # attempts}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "library.evaluations.rowLine": "⟦{set} · {started} ŧëš⟧",
   "library.evaluation.results.summary": "⟦{measured} ôƒ {required} ɱëàšûŕëð. Ŧĥë šïẋ çôûñŧš àļŵàÿš àðð ûþ ŧô {required}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "library.evaluation.used.testCasesValue": "⟦{set}, àš ïŧ šŧôôð ôñ {date} ŧëšŧ çô⟧",
   "mentions.picker.label": "⟦Þëôþļë ÿôû çàñ ɱëñŧïôñ ŧëšŧŧ⟧",
   "mentions.empty": "⟦Ñô ôñë ƒôûñð ïñ {organization}. ŧëšŧ çôþ⟧",
   "mentions.failed": "⟦Þëôþļë çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çô⟧",
@@ -6030,6 +6028,7 @@
   "library.skill.usedBy.title": "⟦Ûšëð ƀÿ…⟧",
   "library.skill.usedBy.agents": "⟦Àĝëñŧš…⟧",
   "library.skill.usedBy.workflows": "⟦Ŵôŕķƒļôŵš ŧ⟧",
+  "library.skill.usedBy.line": "⟦{name}, ṽëŕšïôñ {revision} ŧëšŧ çô⟧",
   "library.skill.usedBy.empty": "⟦Ñôŧĥïñĝ ûšëš ŧĥïš šķïļļ ÿëŧ. ŧëšŧ çô⟧",
   "library.skill.usedBy.error": "⟦Ŵĥàŧ ûšëš ŧĥïš šķïļļ ðïð ñôŧ ļôàð. ŧëšŧ çôþÿ⟧",
   "library.skill.access.title": "⟦Ŵĥô çàñ ûšë ïŧ ŧë⟧",
@@ -6099,6 +6098,7 @@
   "library.evaluation.sampled.help": "⟦À ɱôðëļ'š ôþïñïôñ ôñ à šàɱþļë ôƒ ŧĥë ŧëšŧ çàšëš. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.evaluation.sampled.show": "⟦Šĥôŵ ŧĥë {count, plural, one {# sampled result} other {# sampled results}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.evaluation.sampled.listLabel": "⟦Šàɱþļëð ŕëšûļŧš ŧëš⟧",
+  "library.skill.usedBy.linePins": "⟦{name}, ṽëŕšïôñ {revision} · {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
   "library.skill.access.shared": "⟦Ôñļÿ ÿôû çàñ ôþëñ ŧĥïš šķïļļ. Ŧĥëšë šĥàŕëð ŵôŕķƒļôŵš àŕë àļļôŵëð ŧô ûšë ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skill.access.line": "⟦Šŧëþ “{step}” · ṽëŕšïôñ {number} ôƒ ŧĥïš šķïļļ · šïñçë {date} ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "tasks.controls.menu.label": "⟦Ŕûñ àçŧïôñš ŧ⟧",
@@ -8892,6 +8892,8 @@
   "library.suggested.openConversation": "⟦Ôþëñ çôñṽëŕšàŧïôñ ŧëš⟧",
   "library.suggested.unsaved": "⟦Ÿôû'ṽë ëðïŧëð ŧĥë ðŕàƒŧ šïñçë ŧĥïš ŵàš šûĝĝëšŧëð. Àþþļÿïñĝ ïŧ ŵôûļð ŕëþļàçë ÿôûŕ ëðïŧš, šô ïŧ çàñ'ŧ ƀë àþþļïëð. Ŕëĵëçŧ ïŧ, ŧĥëñ àšķ ƒôŕ ŧĥë çĥàñĝë àĝàïñ ïñ ŧĥë çôñṽëŕšàŧïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "library.suggested.refusal.blocked": "⟦Ŧĥïš çàñ'ŧ ƀë àþþļïëð. Šëë ŧĥë ñôŧë àƀôṽë. ŧëšŧ çôþÿ ŧë⟧",
+  "library.evaluations.rowLine": "⟦{set}, {cases, plural, one {# test case} other {# test cases}} · {started} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
+  "library.evaluation.used.testCasesValue": "⟦{set}, {cases, plural, one {# test case} other {# test cases}}, àš ïŧ šŧôôð ôñ {date} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skill.usedBy.update": "⟦Ûþðàŧë…⟧",
   "library.skill.usedBy.updateNamed": "⟦Ûþðàŧë {name} ŧë⟧",
   "library.skill.usedBy.updateAll": "⟦{count, plural, =2 {Update both} other {Update all #}} ŧô ṽëŕšïôñ {version} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
@@ -8900,7 +8902,5 @@
   "library.skill.usedBy.updateAll.confirm": "⟦Ûþðàŧë {count} àĝëñŧš ŧëšŧŧ⟧",
   "library.skill.usedBy.updated": "⟦Ûþðàŧëð {count, plural, one {# agent} other {# agents}}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skill.usedBy.partial.before": "⟦Ûþðàŧëð {done} ôƒ {count}. ŧëšŧ çô⟧",
-  "library.skill.usedBy.partial.after": "⟦{count, plural, one {changed} other {changed}} šôɱëŵĥëŕë ëļšë, šô {count, plural, one {it was} other {they were}} ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "library.skill.usedBy.line": "⟦, ṽëŕšïôñ {revision} ŧëšŧ⟧",
-  "library.skill.usedBy.linePins": "⟦, ṽëŕšïôñ {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "library.skill.usedBy.partial.after": "⟦{count, plural, one {changed} other {changed}} šôɱëŵĥëŕë ëļšë, šô {count, plural, one {it was} other {they were}} ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

@@ -54,10 +54,33 @@ for (
         page.getByText("The quality gate is judged when the run ends.").first(),
       ).toBeVisible();
       // The set a run measured is named on its row, with when it started.
-      await expect(page.getByText(/Support questions · /).first())
+      await expect(
+        page.getByText(/Support questions, 5 test cases · /).first(),
+      )
         .toBeVisible();
       await page.mouse.move(700, 700);
       await still(page, "library-evaluations-list");
+    });
+
+    test("a run of one test case reads 1 test case on its row", async ({ page }) => {
+      await evaluationsFixture(page, { caseCount: 1 });
+      await page.goto(LIST);
+      await expect(
+        page.getByText(/Support questions, 1 test case · /).first(),
+      ).toBeVisible();
+      await expect(page.getByText(/1 test cases/)).toHaveCount(0);
+      await still(page, "library-evaluations-one-case");
+    });
+
+    test("a run of one test case reads 1 test case on its run page", async ({ page }) => {
+      await evaluationsFixture(page, { caseCount: 1 });
+      await page.goto(run(IDS.met));
+      await expect(
+        page.getByTestId("evaluation-used").getByText(
+          /Support questions, 1 test case, as it stood on /,
+        ),
+      ).toBeVisible();
+      await still(page, "evaluation-run-one-case");
     });
 
     test("with no runs the tab says what a run is and offers one way in, Start a run", async ({ page }) => {
@@ -173,7 +196,9 @@ for (
       await expect(used.getByText("Reviewed coding, version 4")).toBeVisible();
       await expect(used.getByText("Compared with")).toBeVisible();
       await expect(used.getByText("Reviewed coding, version 3")).toBeVisible();
-      await expect(used.getByText(/Support questions, as it stood on /))
+      await expect(
+        used.getByText(/Support questions, 5 test cases, as it stood on /),
+      )
         .toBeVisible();
       await expect(
         used.getByText(/exact-answer, revision 2; polite-tone, revision 1/),
@@ -551,7 +576,9 @@ for (
         ) listed.push(path);
       });
       await page.goto(LIST);
-      await expect(page.getByText(/Support questions · /).first())
+      await expect(
+        page.getByText(/Support questions, 5 test cases · /).first(),
+      )
         .toBeVisible();
       await page.goto(run(IDS.gaps));
       await expect(page.getByText("Measured on Support questions"))

@@ -27,6 +27,11 @@ for (
         name: "Compare with another run",
       });
       await expect(dialog.getByText("On the same test cases")).toBeVisible();
+      await expect(
+        dialog.locator('[data-run="' + IDS.met + '"]').getByText(
+          /Support questions, 5 test cases · /,
+        ),
+      ).toBeVisible();
       await expect(dialog.locator('[data-run="' + IDS.gaps + '"]')).toHaveCount(
         0,
       );

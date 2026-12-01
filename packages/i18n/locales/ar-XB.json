@@ -5620,9 +5620,7 @@
   "library.evaluation.attempts.error": "⟪The attempts could not be loaded.⟫",
   "library.evaluation.attempts.line": "⟪Attempt {number} · {time} · {state}⟫",
   "library.evaluation.attempts.hide": "⟪{count, plural, one {Hide # attempt} other {Hide # attempts}}⟫",
-  "library.evaluations.rowLine": "⟪{set} · {started}⟫",
   "library.evaluation.results.summary": "⟪{measured} of {required} measured. The six counts always add up to {required}.⟫",
-  "library.evaluation.used.testCasesValue": "⟪{set}, as it stood on {date}⟫",
   "mentions.picker.label": "⟪People you can mention⟫",
   "mentions.empty": "⟪No one found in {organization}.⟫",
   "mentions.failed": "⟪People could not be loaded.⟫",
@@ -6029,6 +6027,7 @@
   "library.skill.usedBy.title": "⟪Used by⟫",
   "library.skill.usedBy.agents": "⟪Agents⟫",
   "library.skill.usedBy.workflows": "⟪Workflows⟫",
+  "library.skill.usedBy.line": "⟪{name}, version {revision}⟫",
   "library.skill.usedBy.empty": "⟪Nothing uses this skill yet.⟫",
   "library.skill.usedBy.error": "⟪What uses this skill did not load.⟫",
   "library.skill.access.title": "⟪Who can use it⟫",
@@ -6098,6 +6097,7 @@
   "library.evaluation.sampled.help": "⟪A model's opinion on a sample of the test cases.⟫",
   "library.evaluation.sampled.show": "⟪Show the {count, plural, one {# sampled result} other {# sampled results}}⟫",
   "library.evaluation.sampled.listLabel": "⟪Sampled results⟫",
+  "library.skill.usedBy.linePins": "⟪{name}, version {revision} · {count, plural, one {uses version {list}} other {uses versions {list}}}⟫",
   "library.skill.access.shared": "⟪Only you can open this skill. These shared workflows are allowed to use it.⟫",
   "library.skill.access.line": "⟪Step “{step}” · version {number} of this skill · since {date}⟫",
   "auth.desktopSignIn.confirm.askedAgo": "⟪{minutes, plural, =0 {just now} one {# minute ago} other {# minutes ago}}⟫",
@@ -8892,6 +8892,8 @@
   "library.suggested.openConversation": "⟪Open conversation⟫",
   "library.suggested.unsaved": "⟪You've edited the draft since this was suggested. Applying it would replace your edits, so it can't be applied. Reject it, then ask for the change again in the conversation.⟫",
   "library.suggested.refusal.blocked": "⟪This can't be applied. See the note above.⟫",
+  "library.evaluations.rowLine": "⟪{set}, {cases, plural, one {# test case} other {# test cases}} · {started}⟫",
+  "library.evaluation.used.testCasesValue": "⟪{set}, {cases, plural, one {# test case} other {# test cases}}, as it stood on {date}⟫",
   "library.skill.usedBy.update": "⟪Update⟫",
   "library.skill.usedBy.updateNamed": "⟪Update {name}⟫",
   "library.skill.usedBy.updateAll": "⟪{count, plural, =2 {Update both} other {Update all #}} to version {version}⟫",
@@ -8900,7 +8902,5 @@
   "library.skill.usedBy.updateAll.confirm": "⟪Update {count} agents⟫",
   "library.skill.usedBy.updated": "⟪Updated {count, plural, one {# agent} other {# agents}}.⟫",
   "library.skill.usedBy.partial.before": "⟪Updated {done} of {count}.⟫",
-  "library.skill.usedBy.partial.after": "⟪{count, plural, one {changed} other {changed}} somewhere else, so {count, plural, one {it was} other {they were}} not updated.⟫",
-  "library.skill.usedBy.line": "⟪, version {revision}⟫",
-  "library.skill.usedBy.linePins": "⟪, version {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}}⟫"
+  "library.skill.usedBy.partial.after": "⟪{count, plural, one {changed} other {changed}} somewhere else, so {count, plural, one {it was} other {they were}} not updated.⟫"
 }

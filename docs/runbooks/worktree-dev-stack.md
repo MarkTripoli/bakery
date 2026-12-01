@@ -78,6 +78,17 @@ bytes are cleared by the `storage-purges` task, which connects with
   It prints `{"completed":N,"versionsPurged":M}`. Run as any role other than
   the owner it fails with AUTH_FORBIDDEN and changes nothing.
 
+The `agent-releases` task reads each coding agent's latest release from npm and
+stores it, so a machine page can offer Update. It connects with `DATABASE_URL`
+as the database owner.
+
+- Schedule: the `agent-releases` service in `infra/compose.yaml` runs it every
+  six hours after `migrate` succeeds. The server image runs it once with
+  `bash infra/railway/server-entrypoint.sh agent-releases`, for an external cron.
+- By hand: `pnpm --filter @bakery/server agent-releases`. It prints
+  `{"checked":N,"recorded":M}`. An agent npm cannot answer for keeps its last
+  recorded version.
+
 ## 5. Run a browser spec
 
 Playwright starts the Vite dev server itself (`pnpm dev` on `$BAKERY_WEB_PORT`).

@@ -1,4 +1,10 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import {
+  expect,
+  type Page,
+  type Route,
+  test,
+  type WebSocketRoute,
+} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
@@ -142,6 +148,8 @@ type State = {
   decisions: { key: string | undefined; body: Record<string, unknown> }[];
   reply?: (route: Route) => Promise<void>;
   runStatus: string;
+  stepStatus: string;
+  push: () => void;
 };
 
 type OpenOptions = {
@@ -153,6 +161,8 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     approvals: [approval()],
     decisions: [],
     runStatus: "running",
+    stepStatus: "waiting",
+    push: () => {},
   };
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/tasks/${id}`, (r) => r.fulfill({ json: task }));
@@ -180,22 +190,24 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
       return r.fulfill({
         json: list([
           stepRow(doneStepId, "design", "completed"),
-          stepRow(waitingStepId, "signoff", "waiting"),
+          stepRow(waitingStepId, "signoff", state.stepStatus),
         ]),
       });
     },
   );
-  await page.route(`**/v1/runs/${runId}/controls`, (r) =>
-    r.fulfill({
+  await page.route(`**/v1/runs/${runId}/controls`, (r) => {
+    const ended = state.runStatus === "completed";
+    return r.fulfill({
       json: {
         runId,
         actions: ["pause", "resume", "cancel", "interrupt"].map((action) => ({
           action,
-          canRequest: true,
-          reason: "allowed",
+          canRequest: !ended,
+          reason: ended ? "already_terminal" : "allowed",
         })),
       },
-    }));
+    });
+  });
   const empty = (r: Route) => r.fulfill({ json: list([]) });
   for (
     const pattern of [
@@ -244,6 +256,42 @@ async function open(page: Page, options: OpenOptions = {}): Promise<State> {
     ];
     await r.fulfill({ json: state.approvals[0] });
   });
+  const sockets: WebSocketRoute[] = [];
+  const requests = new Map<WebSocketRoute, string>();
+  let sequence = 1;
+  await page.routeWebSocket(/\/v1\/events/, (socket) => {
+    sockets.push(socket);
+    socket.send(JSON.stringify({
+      type: "hello",
+      protocolVersion: 1,
+      connectionId: crypto.randomUUID(),
+      highwater: "1",
+      retainedFrom: "0",
+    }));
+    socket.onMessage((message) => {
+      const frame = JSON.parse(String(message)) as Record<string, unknown>;
+      if (frame.type !== "subscribe") return;
+      requests.set(socket, String(frame.requestId));
+      sequence += 1;
+      socket.send(JSON.stringify({
+        type: "cursor",
+        requestId: requests.get(socket),
+        cursor: `cursor-${sequence}`,
+        highwater: String(sequence),
+      }));
+    });
+  });
+  state.push = () => {
+    const socket = sockets.at(-1);
+    if (!socket) return;
+    sequence += 1;
+    socket.send(JSON.stringify({
+      type: "cursor",
+      requestId: requests.get(socket),
+      cursor: `cursor-${sequence}`,
+      highwater: String(sequence),
+    }));
+  };
   await page.route("**/v1/sync*", (r) =>
     r.fulfill({
       json: {
@@ -399,6 +447,26 @@ test("Approve decides at once, closes the pane, announces it and says nothing is
     expectedVersion: 1,
   });
   expect(state.decisions[0].key).toBeTruthy();
+});
+
+test("after Approve the run card follows the run to Completed without a reload", async ({ page }) => {
+  const state = await open(page);
+  decideAs(state, "approve");
+  await review(page);
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(pane(page)).toHaveCount(0);
+  const card = page.locator("#task-run-heading").locator("..");
+  await expect(card.getByText("Running", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run actions" }))
+    .toBeVisible();
+  state.runStatus = "completed";
+  state.stepStatus = "completed";
+  state.push();
+  await expect(card.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(card.getByText("Running", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run actions" }))
+    .toHaveCount(0);
+  await expect(page.getByText("Waiting", { exact: true })).toHaveCount(0);
 });
 
 test("Request changes confirms, needs a note, and shows the run's outcome", async ({ page }) => {

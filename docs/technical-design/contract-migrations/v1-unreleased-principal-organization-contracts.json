@@ -1,13 +1,53 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "a2812df11038697d60f1cba82e2883f4ee03d5a3"
+    "62114a75eabaa9bca4bef24fe69516bbad19e251"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
-  "reason": "Model scorers pin the agent version that bills their model calls (#427).",
+  "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 62114a75. The earlier approval for 23848e3a is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "23848e3a93452fcbd91fc751514353ec95d7c921"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31",
+      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 23848e3a. The earlier approval for 5b31f677 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39), onto main 5b31f677."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "d07961d5ec79cd6ed4cd78089eaea15f69fb029b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "a2812df11038697d60f1cba82e2883f4ee03d5a3"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
+      "reason": "Model scorers pin the agent version that bills their model calls (#427)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -156,6 +156,7 @@ const tasks = [
   "restore-fence",
   "update",
   "probe-runner",
+  "agent-releases",
 ];
 if (!task || !tasks.includes(task)) {
   console.error(`Expected ${tasks.join(", ")}`);
@@ -187,6 +188,14 @@ if (task === "probe-runner") {
     "./platform/probe-runner-task.ts"
   );
   console.log(JSON.stringify(await runProbeRunnerTask(databaseConfig.url)));
+  Deno.exit(0);
+}
+
+if (task === "agent-releases") {
+  const { runAgentReleasesTask } = await import(
+    "./modules/execution/agent-releases.ts"
+  );
+  console.log(JSON.stringify(await runAgentReleasesTask(databaseConfig.url)));
   Deno.exit(0);
 }
 
