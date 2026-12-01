@@ -405,6 +405,8 @@ for (
       await still(page, "evaluation-run-again");
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(page).toHaveURL(/\/library\/evaluations\/[0-9a-f-]+$/);
+      await expect(page.getByTestId("evaluation-page")).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       const created = fixture.seen.find((entry) =>
         entry.method === "POST" && entry.path === "/v1/evaluation-batches"
       );

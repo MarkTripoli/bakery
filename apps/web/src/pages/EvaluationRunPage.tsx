@@ -419,7 +419,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const [filter, setFilter] = useState<ResultFilter | null>(null);
   const [stopping, setStopping] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [again, setAgain] = useState(false);
+  const [againFor, setAgainFor] = useState<string | null>(null);
   const offline = useConnectivity() === "offline";
   const [stopFailure, setStopFailure] = useState<"changed" | "failed" | null>(
     null,
@@ -764,7 +764,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         data-testid={RUN_AGAIN_OPENER}
         variant="secondary"
         disabled={offline}
-        onClick={() => setAgain(true)}
+        onClick={() => setAgainFor(batch.id)}
       >
         {translate("library.evaluation.again")}
       </UI.Button>
@@ -846,12 +846,12 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     <>
       {breadcrumbs}
       {!phone ? <ShellSlot name="actions">{headerActions}</ShellSlot> : null}
-      {again
+      {againFor === batch.id
         ? (
           <EvaluationStartDialog
             from={batch}
             onClose={() => {
-              setAgain(false);
+              setAgainFor(null);
               focusAfterPaint(() =>
                 document.querySelector(`[data-testid="${RUN_AGAIN_OPENER}"]`)
               );

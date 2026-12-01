@@ -50,7 +50,6 @@ export const IDS = {
   sampled: uuid(124),
   /** No limit, one cost not known. */
   noLimit: uuid(125),
-  /** Three repeats of one check, a share gate and a spending limit (only with `repeatRun`). */
   again: uuid(126),
 } as const;
 
@@ -254,7 +253,6 @@ export type EvaluationsOptions = {
   attemptCosts?: boolean;
   placeholderReasons?: boolean;
   repeats?: boolean;
-  /** Add a finished run made with repeats, a share gate and a limit. */
   repeatRun?: boolean;
   noStopRight?: boolean;
   adminWithoutStopRight?: boolean;
