@@ -791,6 +791,8 @@ async function viewOf(
       ? null
       : await pinDefinition(tx, organizationId, row.baseline),
     scorers,
+    repetitions,
+    minPassRate: row.gate_rule.minPassRate ?? null,
     pinDigest,
     state,
     requiredCount: required,

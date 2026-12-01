@@ -884,10 +884,16 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "a0d2618e4daaa6003ff89ac88b07c7240b599df1",
+    "bf651b3dd23c3533ce15aed259234e0f8c47f73c",
   ];
-  const beforeOfflineRunBase = "4a36be5e428a21635f7c821622b4f7eb6763a477";
-  const beforeOfflineRunDigest =
+  const batchFieldsRebindBase = "a0d2618e4daaa6003ff89ac88b07c7240b599df1";
+  const batchFieldsRebindDigest =
+    "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16";
+  const batchRuleFieldsBase = "f71fb93381d0aeb7399d670efb36516e6eaa1ccd";
+  const batchRuleFieldsDigest =
+    "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16";
+  const comparisonNamesRebindBase = "4a36be5e428a21635f7c821622b4f7eb6763a477";
+  const comparisonNamesRebindDigest =
     "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c";
   const comparisonNamesBase = "55cc9fd32463d3126f757bbbda06b0ea20e8c55b";
   const comparisonNamesDigest =
@@ -920,7 +926,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:9126282effd4d5a232c8e13a2c7481308e1bdca4ffd87960a2f937473432d3e5";
+    "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1368,7 +1374,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
-    beforeOfflineRun,
+    batchFieldsRebind,
+    batchRuleFields,
+    comparisonNamesRebind,
     comparisonNames,
     deployLink,
     deliveryTrace,
@@ -1385,7 +1393,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
-      beforeOfflineRun,
+      batchFieldsRebind,
+      batchRuleFields,
+      comparisonNamesRebind,
       comparisonNames,
       deployLink,
       deliveryTrace,
@@ -1405,7 +1415,9 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
-      [[beforeOfflineRunBase], beforeOfflineRunDigest],
+      [[batchFieldsRebindBase], batchFieldsRebindDigest],
+      [[batchRuleFieldsBase], batchRuleFieldsDigest],
+      [[comparisonNamesRebindBase], comparisonNamesRebindDigest],
       [[comparisonNamesBase], comparisonNamesDigest],
       [[deployLinkBase], deployLinkDigest],
       [[deliveryTraceBase], deliveryTraceDigest],
