@@ -100,7 +100,7 @@ async function exerciseStorageSection(page: Page): Promise<void> {
     secretAccessKey: `secret-real-api-${crypto.randomUUID()}`,
   };
   await signIn(page);
-  await page.goto(PAGE_PATH);
+  await page.goto(`${PAGE_PATH}?tab=storage`);
   await expect(
     storageSection(page).getByRole("heading", { name: "Object storage" }),
   ).toBeVisible();
@@ -231,7 +231,7 @@ test.describe("installation integrations against the real API", () => {
       .toBeVisible();
     await expect(page.getByText("No GitHub App registered")).toBeVisible();
     await expect(createButton(page)).toBeEnabled();
-    // The existing-App form shows empty write-only fields, never a value.
+    await page.getByText("Use an existing GitHub App", { exact: true }).click();
     const form = page.getByTestId("github-existing-app-register");
     for (const name of ["clientSecret", "webhookSecret"]) {
       await expect(form.locator(`input[name="${name}"]`)).toHaveValue("");
@@ -302,6 +302,7 @@ test.describe("installation integrations against the real API", () => {
     });
     await signIn(page);
     await page.goto(PAGE_PATH);
+    await page.getByText("Use an existing GitHub App", { exact: true }).click();
     const form = page.getByTestId("github-existing-app-register");
     const clientSecret = `client-secret-${crypto.randomUUID()}`;
     const fill = async (privateKey: string) => {

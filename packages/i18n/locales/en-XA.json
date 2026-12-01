@@ -8801,5 +8801,10 @@
   "installation.monitoring.alerts.channel.status.sectionHeading": "⟦Šŧàŧûš…⟧",
   "installation.monitoring.status.empty": "⟦Ñôŧĥïñĝ ĥàš ƀëëñ šëñŧ ŧô ŧĥïš ðëšŧïñàŧïôñ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "installation.monitoring.alerts.channel.test.failedBody": "⟦Ŧĥë ŕëçëïṽëŕ àñšŵëŕëð {status} ïñ {ms} ɱš. ŧëšŧ çôþÿ ŧë⟧",
-  "installation.monitoring.form.whatToSend": "⟦{names}…⟧"
+  "installation.monitoring.form.whatToSend": "⟦{names}…⟧",
+  "settings.integrations.tabs.app": "⟦Àþþ⟧",
+  "settings.integrations.tabs.label": "⟦Ïñŧëĝŕàŧïôñ šëçŧïôñš ŧëšŧ⟧",
+  "settings.integrations.tabs.providers": "⟦Þŕôṽïðëŕ çŕëðëñŧïàļš ŧëšŧ⟧",
+  "settings.integrations.tabs.replace": "⟦Ŕëþļàçë çŕëðëñŧïàļš ŧëšŧ⟧",
+  "settings.integrations.tabs.storage": "⟦Šŧôŕàĝë…⟧"
 }

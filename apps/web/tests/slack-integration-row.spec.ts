@@ -12,7 +12,7 @@ test.use({
 });
 
 const ORGANIZATION_PATH = "/settings/organization/integrations";
-const INSTALLATION_PATH = "/settings/installation/integrations";
+const INSTALLATION_PATH = "/settings/installation/integrations?tab=providers";
 const PURPOSE =
   "Send people requests in Slack, and let them approve work there.";
 
@@ -147,8 +147,9 @@ test("Connect Slack without app details says who enters them", async ({ page }) 
   await row.getByRole("link", { name: "Open installation integrations" })
     .click();
   await gitHubRead;
-  await expect(page.getByRole("button", { name: "Create GitHub App" }))
-    .toBeAttached();
+  await expect(
+    page.getByRole("tab", { name: "Provider credentials", selected: true }),
+  ).toBeVisible();
   const heading = page.getByTestId("slack-credentials").getByRole("heading")
     .first();
   await expect(heading).toBeInViewport();
