@@ -19,12 +19,12 @@ export type ProblemListRow = {
 export type ProblemListGroup = {
   readonly id: string;
   readonly title: string;
-  readonly tone: "danger" | "warning";
+  readonly tone: "danger" | "warning" | "neutral";
   readonly rows: readonly ProblemListRow[];
 };
 
 export type ProblemListProps = {
-  readonly status: string;
+  readonly status: ReactNode;
   readonly tone: "danger" | "warning" | "success";
   readonly groups?: readonly ProblemListGroup[];
   readonly toggle?: {
@@ -40,6 +40,7 @@ export type ProblemListProps = {
 const TONE_GLYPH = {
   danger: "error",
   warning: "warning",
+  neutral: "info",
   success: "check",
 } as const;
 

@@ -18,6 +18,7 @@
     "@bakery/workflow-sdk": "./packages/workflow-sdk/mod.ts",
     "@bakery/cli": "./packages/cli/src/mod.ts",
     "@bakery/contracts/client": "./packages/contracts/src/client.ts",
+    "@bakery/contracts/skill-md-rules": "./packages/contracts/src/skill-md-rules.ts",
     "@bakery/contracts/skill-storage-reasons": "./packages/contracts/src/skill-storage-reasons.ts",
     "@bakery/contracts/source-reasons": "./packages/contracts/src/source-reasons.ts",
     "@bakery/contracts/organization-invitations": "./packages/contracts/src/organization-invitations.ts",
