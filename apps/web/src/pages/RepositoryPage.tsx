@@ -239,8 +239,9 @@ export function RepositoryPage(
   }
 
   const active = activeProfile(current, profiles.items);
+  const settingsLoading = profilesQuery.isLoading;
   const archived = current.archivedAt !== null;
-  const status = (value: "done" | "todo" | "unknown") =>
+  const status = (value: "done" | "loading" | "todo" | "unknown") =>
     translate(`projects.repository.status.${value}` as never);
   const account = connection.data?.label ?? "";
   const connectionWorks = connection.data?.status === "enabled";
@@ -458,6 +459,8 @@ export function RepositoryPage(
                   : "failed"}
                 statusLabel={connection.isError
                   ? status("unknown")
+                  : connection.data === undefined
+                  ? status("loading")
                   : connectionWorks
                   ? status("done")
                   : status("todo")}
@@ -496,11 +499,15 @@ export function RepositoryPage(
               <UI.StepItem
                 data-testid="setup-settings"
                 status={active === null ? "running" : "done"}
-                statusLabel={status(active === null ? "todo" : "done")}
+                statusLabel={settingsLoading
+                  ? status("loading")
+                  : status(active === null ? "todo" : "done")}
                 title={translate(
                   "projects.repository.step.settings.title" as never,
                 )}
-                summary={active === null
+                summary={settingsLoading
+                  ? undefined
+                  : active === null
                   ? translate("projects.repository.step.settings.todo" as never)
                   : translate(
                     "projects.repository.step.settings.done" as never,
@@ -509,7 +516,9 @@ export function RepositoryPage(
                       version: active.revision,
                     },
                   )}
-                action={active === null
+                action={settingsLoading
+                  ? undefined
+                  : active === null
                   ? phone ? undefined : choose
                   : (
                     <UI.Button
@@ -523,7 +532,9 @@ export function RepositoryPage(
                     </UI.Button>
                   )}
               >
-                {active === null && phone ? choose : undefined}
+                {!settingsLoading && active === null && phone
+                  ? choose
+                  : undefined}
               </UI.StepItem>
               <ReadinessStep
                 repository={current}

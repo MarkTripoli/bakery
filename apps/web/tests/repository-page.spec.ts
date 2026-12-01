@@ -206,6 +206,35 @@ test.describe("a repository with no working settings", () => {
   });
 });
 
+test.describe("while the repository's reads are on their way", () => {
+  test("the settings step says Loading, then shows the version in use", async ({ page }) => {
+    await repositoryFixture(page, { profiles: SETTINGS, active: 2 });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === `/v1/repositories/${REPOSITORY_ID}/profiles`,
+      async (route) => {
+        await held;
+        await route.fallback();
+      },
+    );
+    await page.goto(`/projects/repositories/${REPOSITORY_ID}`);
+    const settings = page.getByTestId("setup-settings");
+    await expect(settings).toContainText("Loading");
+    await expect(settings).not.toContainText("Choose which branches");
+    await expect(page.getByRole("button", { name: "Choose settings" }))
+      .toHaveCount(0);
+    await expect(page.getByTestId("setup-connection")).toContainText(
+      "Connected to GitHub",
+    );
+    release();
+    await expect(settings).toContainText("Done");
+    await expect(settings).not.toContainText("Loading");
+  });
+});
+
 test.describe("a repository with working settings", () => {
   const WORLD: Options = { profiles: SETTINGS, active: 2 };
 
