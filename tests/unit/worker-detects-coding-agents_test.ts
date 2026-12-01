@@ -148,7 +148,7 @@ Deno.test("each installed agent reports its version, its sign-in state and the r
   assertEquals(found["harness.pi"]?.capabilities, []);
   assertEquals(found["harness.claude"]?.maintenanceSupport, {
     remoteLogin: "none",
-    verbs: [],
+    verbs: ["update_component"],
   });
   assertEquals(
     calls.filter((call) => call.agentKey === "pi").map((call) => call.args),
