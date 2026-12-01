@@ -57117,6 +57117,14 @@ export const clientManifest = {
           ],
           "description": "Current phase: queued, waiting_for_idle (running work finishes first), assigned, applying, reconciling, or a terminal succeeded, failed, canceled, expired; needs_attention when it waited too long or the outcome is unknown."
         },
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "auto"
+          ],
+          "description": "manual when an Admin asked for the operation; auto when Bakery started it because that agent's auto-update is on for this machine."
+        },
         "deadlineAt": {
           "type": "string",
           "format": "date-time",
@@ -57208,6 +57216,7 @@ export const clientManifest = {
         "expectedCredentialGeneration",
         "capturedDesiredMode",
         "phase",
+        "trigger",
         "deadlineAt",
         "expiresAt",
         "result",
@@ -57451,6 +57460,14 @@ export const clientManifest = {
                 ],
                 "description": "Current phase: queued, waiting_for_idle (running work finishes first), assigned, applying, reconciling, or a terminal succeeded, failed, canceled, expired; needs_attention when it waited too long or the outcome is unknown."
               },
+              "trigger": {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "auto"
+                ],
+                "description": "manual when an Admin asked for the operation; auto when Bakery started it because that agent's auto-update is on for this machine."
+              },
               "deadlineAt": {
                 "type": "string",
                 "format": "date-time",
@@ -57542,6 +57559,7 @@ export const clientManifest = {
               "expectedCredentialGeneration",
               "capturedDesiredMode",
               "phase",
+              "trigger",
               "deadlineAt",
               "expiresAt",
               "result",

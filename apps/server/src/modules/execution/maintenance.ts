@@ -78,6 +78,7 @@ export type OperationRow = {
   expected_credential_generation: number;
   captured_desired_mode: string;
   phase: string;
+  trigger: string;
   deadline_at: Date;
   expires_at: Date;
   request_digest: string;
@@ -89,7 +90,8 @@ export type OperationRow = {
 
 export const OPERATION_COLUMNS = `id, worker_host_id, verb, component_key,
   target_version, target_digest, requested_by, expected_inventory_revision,
-  expected_credential_generation, captured_desired_mode, phase, deadline_at,
+  expected_credential_generation, captured_desired_mode, phase, trigger,
+  deadline_at,
   expires_at, request_digest, result, created_at, updated_at, version`;
 
 export function projection(row: OperationRow) {
@@ -105,6 +107,7 @@ export function projection(row: OperationRow) {
     expectedCredentialGeneration: row.expected_credential_generation,
     capturedDesiredMode: row.captured_desired_mode,
     phase: row.phase,
+    trigger: row.trigger,
     deadlineAt: iso(row.deadline_at),
     expiresAt: iso(row.expires_at),
     result: row.result ?? null,

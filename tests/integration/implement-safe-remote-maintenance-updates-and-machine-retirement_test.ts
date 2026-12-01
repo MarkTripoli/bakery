@@ -17,6 +17,11 @@ import {
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
+import { recordAgentReleases } from "../../apps/server/src/modules/execution/agent-releases.ts";
+import {
+  queueAutomaticAgentUpdates,
+  shouldAutoUpdate,
+} from "../../apps/server/src/modules/execution/agent-auto-update.ts";
 import {
   archiveHost,
   cancelMaintenance,
@@ -296,6 +301,106 @@ Deno.test("externally managed and unknown components are refused", () =>
     });
     assertEquals(missingVersion.status, 422);
   }));
+
+Deno.test("auto-update queues one automatic update to a newer supported release and never repeats it", () =>
+  withWorkerFixture(async (fixture) => {
+    const hosts = [];
+    for (const name of ["issue1136-auto-on", "issue1136-auto-off"]) {
+      const worker = await registeredWorker(fixture, { name });
+      await reportMaintenanceInventory(fixture, worker, 1, [{
+        componentKey: "harness.codex",
+        kind: "harness",
+        actualVersion: "0.50.0",
+        installOwner: "external",
+        adapterVersion: "agent-detection-1",
+        observedAt: new Date().toISOString(),
+        capabilities: [],
+        maintenanceSupport: {
+          remoteLogin: "none",
+          verbs: ["update_component"],
+        },
+        agentKey: "codex",
+        signIn: "signed_in",
+        detectionTrigger: "start",
+      }]);
+      hosts.push(worker.registration.workerHostId);
+    }
+    const onHost = hosts[0];
+    await fixture.pgDatabase.query(
+      `update bakery.worker_agent_settings
+          set auto_update = true, auto_update_set_by = $2,
+              auto_update_set_at = now()
+        where worker_host_id = $1 and agent_key = 'codex'`,
+      [onHost, fixture.principalId],
+    );
+    await recordAgentReleases(fixture.pgDatabase, [
+      { agentKey: "codex", version: "0.64.0" },
+    ], new Date());
+    try {
+      assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 1);
+      assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 0);
+      const operations = await fixture.pgDatabase.query<{
+        worker_host_id: string;
+        component_key: string;
+        target_version: string;
+        requested_by: string;
+        phase: string;
+        trigger: string;
+      }>(
+        `select worker_host_id, component_key, target_version, requested_by,
+                phase, trigger
+           from bakery.worker_maintenance_operations
+          where worker_host_id = any($1::uuid[])`,
+        [hosts],
+      );
+      assertEquals(operations.rows, [{
+        worker_host_id: onHost!,
+        component_key: "harness.codex",
+        target_version: "0.64.0",
+        requested_by: fixture.principalId,
+        phase: "queued",
+        trigger: "auto",
+      }]);
+      const list = await adminRequest(
+        fixture,
+        `/v1/workers/${onHost}/maintenance`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(list.status, 200, await list.clone().text());
+      const items = (await list.json() as {
+        items: { trigger: string; targetVersion: string }[];
+      }).items;
+      assertEquals(
+        items.map((item) => [item.trigger, item.targetVersion]),
+        [["auto", "0.64.0"]],
+      );
+    } finally {
+      await fixture.pgDatabase.query(
+        `delete from bakery.coding_agent_releases where agent_key = 'codex'`,
+      );
+    }
+  }));
+
+Deno.test("only a newer supported release is an automatic update", () => {
+  assertEquals(
+    [
+      ["codex", "0.50.0", "0.64.0"],
+      ["codex", "0.64.0", "0.64.0"],
+      ["codex", "0.64.0", "0.50.0"],
+      ["claude_code", "2.1.41", "2.1.50"],
+      ["claude_code", "1.0.0", "2.0.0"],
+      ["mastra", "1.0.0", "2.0.0"],
+    ].map(([agentKey, actualVersion, latestVersion]) =>
+      shouldAutoUpdate({
+        agentKey: agentKey!,
+        actualVersion: actualVersion!,
+        latestVersion: latestVersion!,
+      })
+    ),
+    [true, false, false, true, false, false],
+  );
+});
 
 Deno.test("a Developer reads maintenance but cannot request or cancel it", () =>
   withWorkerFixture(async (fixture) => {

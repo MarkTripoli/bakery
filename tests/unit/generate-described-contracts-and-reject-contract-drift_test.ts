@@ -884,8 +884,9 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "5b31f677f4d76ec9157dcf0839347bbadeebe91e",
+    "62114a75eabaa9bca4bef24fe69516bbad19e251",
   ];
+  const proposalReboundBase = "5b31f677f4d76ec9157dcf0839347bbadeebe91e";
   const proposalReadBase = "d07961d5ec79cd6ed4cd78089eaea15f69fb029b";
   const proposalReadDigest =
     "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb";
@@ -950,7 +951,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb";
+    "sha256:ca698f5476f1c9687b13aa06f5822d4256e87dc86c366b04722b2ab7514e2382";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1398,6 +1399,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    proposalRebound,
     proposalRead,
     scorerAgentPin,
     draftOriginRead,
@@ -1425,6 +1427,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      proposalRebound,
       proposalRead,
       scorerAgentPin,
       draftOriginRead,
@@ -1455,6 +1458,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[proposalReboundBase], proposalReadDigest],
       [[proposalReadBase], proposalReadDigest],
       [[scorerAgentPinBase], scorerAgentPinDigest],
       [[draftOriginReadBase], draftOriginReadDigest],

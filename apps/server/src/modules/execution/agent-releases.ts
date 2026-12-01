@@ -3,6 +3,7 @@ import {
   readableAgentVersion,
 } from "@bakery/contracts/coding-agents";
 import { closePgDatabase, openPgDatabase } from "../../platform/database.ts";
+import { queueAutomaticAgentUpdates } from "./agent-auto-update.ts";
 import type { PgDatabase } from "@bakery/persistence";
 
 export const AGENT_RELEASE_TIMEOUT_MS = 10_000;
@@ -76,16 +77,17 @@ export async function recordAgentReleases(
 export async function runAgentReleasesTask(
   ownerDatabaseUrl: string,
   fetcher: ReleaseFetch = fetch,
-): Promise<{ checked: number; recorded: number }> {
+): Promise<{ checked: number; recorded: number; autoUpdates: number }> {
   const releases = await latestAgentReleases(fetcher);
   const database = openPgDatabase(ownerDatabaseUrl, 1);
   try {
     await recordAgentReleases(database, releases, new Date());
+    return {
+      checked: Object.keys(AGENT_RELEASE_PACKAGES).length,
+      recorded: releases.length,
+      autoUpdates: await queueAutomaticAgentUpdates(database),
+    };
   } finally {
     await closePgDatabase(database);
   }
-  return {
-    checked: Object.keys(AGENT_RELEASE_PACKAGES).length,
-    recorded: releases.length,
-  };
 }

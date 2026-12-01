@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
+    "62114a75eabaa9bca4bef24fe69516bbad19e251"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
-  "reason": "Workflow definition proposals read their message, step changes and built-in target (#39), onto main 5b31f677.",
+  "targetCompatibilityDigest": "sha256:ca698f5476f1c9687b13aa06f5822d4256e87dc86c366b04722b2ab7514e2382",
+  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5b31f677f4d76ec9157dcf0839347bbadeebe91e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb",
+      "reason": "Workflow definition proposals read their message, step changes and built-in target (#39), onto main 5b31f677."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
