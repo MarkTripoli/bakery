@@ -43,7 +43,7 @@ export function SharedConversationPage(
   const scope = useProtectedScope();
   const session = useSession();
   const landing = useRef(current).current;
-  const { translate: t } = useI18n();
+  const { translate: t, locale, timeZone } = useI18n();
   const organizationId = scope.organizationId;
   const principalId = session.identity?.principalId ?? null;
   const scoped = organizationId !== null;
@@ -62,7 +62,7 @@ export function SharedConversationPage(
   });
   const heading = notification.data?.destination.available === true
     ? notification.data.destination.title
-    : null;
+    : t("tasks.conversation.heading");
   const anchored = parseLanding(landing.at);
   const targetId = landing.gone === true
     ? null
@@ -152,9 +152,10 @@ export function SharedConversationPage(
       ? t("tasks.conversation.author.system")
       : t("tasks.conversation.author.agent");
   const time = (iso: string) =>
-    new Intl.DateTimeFormat(undefined, {
+    new Intl.DateTimeFormat(locale, {
       dateStyle: "medium",
       timeStyle: "short",
+      timeZone,
     }).format(new Date(iso));
   const tooLong = body.length > MESSAGE_MAX;
   const partGone = landing.gone === true || landed.missing;

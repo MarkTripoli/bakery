@@ -792,7 +792,7 @@ test("an old row with no reason says only what the resolver could say", async ({
   await still(page, "shared-unknown");
 });
 
-test("a shared conversation opened without its row carries no invented header", async ({ page }) => {
+test("a shared conversation opened without its row has a plain heading and no invented title", async ({ page }) => {
   await conversationWorld(page);
   await page.goto(CONVERSATION_PATH);
   const body = page.getByTestId("shared-conversation-page");
@@ -800,5 +800,8 @@ test("a shared conversation opened without its row carries no invented header", 
     "You can read and reply in this conversation. The rest of this task is not shared with you.",
   );
   await expect(body).not.toContainText("A conversation");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Conversation",
+  );
+  await still(page, "shared-conversation-direct");
 });
