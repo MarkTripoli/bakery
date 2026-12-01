@@ -62,7 +62,7 @@ for (
       await still(page, "library-evaluations-list");
     });
 
-    test("a run of one test case reads 1 test case on its row and on the run page", async ({ page }) => {
+    test("a run of one test case reads 1 test case on its row", async ({ page }) => {
       await evaluationsFixture(page, { caseCount: 1 });
       await page.goto(LIST);
       await expect(
@@ -70,6 +70,10 @@ for (
       ).toBeVisible();
       await expect(page.getByText(/1 test cases/)).toHaveCount(0);
       await still(page, "library-evaluations-one-case");
+    });
+
+    test("a run of one test case reads 1 test case on its run page", async ({ page }) => {
+      await evaluationsFixture(page, { caseCount: 1 });
       await page.goto(run(IDS.met));
       await expect(
         page.getByTestId("evaluation-used").getByText(
