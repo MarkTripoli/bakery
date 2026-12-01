@@ -7777,7 +7777,6 @@
   "tasks.run.revision.diff": "⟦Ôþëñ ŧĥë çĥàñĝëš ŧëš⟧",
   "tasks.run.revision.hideDiff": "⟦Çļôšë ŧĥë çĥàñĝëš ŧëš⟧",
   "tasks.run.revision.changeSummary": "⟦{files, plural, one {# file} other {# files}}, +{added} −{removed} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.run.revision.patchSummary": "⟦Þàŧçĥ: {files, plural, one {# file} other {# files}} · +{added} −{removed} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "machines.models.adminChangeOnly": "⟦Ôñļÿ àðɱïñïšŧŕàŧôŕš çàñ çĥàñĝë ɱôðëļš. ŧëšŧ çôþÿ ŧ⟧",
   "machines.models.note.revokedMember": "⟦Ïŧ çàññôŧ ƀë ŧûŕñëð ôñ àĝàïñ. Àñ àðɱïñïšŧŕàŧôŕ çàñ àðð ïŧ àš à ñëŵ ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.editor.published.used": "⟦Ṽëŕšïôñ {version} ïš þûƀļïšĥëð àñð ïñ ûšë. ŧëšŧ çôþÿ ŧë⟧",
@@ -8507,5 +8506,7 @@
   "library.evaluation.measureNext": "⟦Ṁëàšûŕë ŧĥë ñëẋŧ {count} ŧëšŧ ç⟧",
   "library.evaluation.measureFailed": "⟦Ṁëàšûŕïñĝ ðïð ñôŧ šŧàŕŧ. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧"
+  "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧",
+  "tasks.run.revision.patch": "⟦Þàŧçĥ⟧",
+  "tasks.run.revision.range": "⟦Ƒŕôɱ {from} ŧô {to} ŧëšŧ⟧"
 }

@@ -1,11 +1,16 @@
-import type { Extension } from "@codemirror/state";
+import type { Extension, Text } from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   gutter,
   GutterMarker,
+  keymap,
   ViewPlugin,
 } from "@codemirror/view";
+import {
+  type ProblemDirection,
+  problemIndexFrom,
+} from "./code-problem-order.ts";
 
 export type CodeProblemMark = {
   readonly id?: string;
@@ -145,6 +150,46 @@ const exposeProblemGutter = ViewPlugin.define((view) => {
   return { update: expose };
 });
 
+function problemStart(
+  doc: Text,
+  problem: CodeProblemMark,
+): number | null {
+  if (problem.line < 1 || problem.line > doc.lines) return null;
+  const line = doc.line(problem.line);
+  return line.from +
+    Math.min(Math.max((problem.column ?? 1) - 1, 0), line.length);
+}
+
+function announcementOf(problem: CodeProblemMark): string {
+  return [problem.where, problem.sentence].filter(Boolean).join(". ");
+}
+
+function stepToProblem(
+  problems: readonly CodeProblemMark[],
+  direction: ProblemDirection,
+) {
+  return (view: EditorView): boolean => {
+    const places = problems.flatMap((problem) => {
+      const from = problemStart(view.state.doc, problem);
+      return from === null ? [] : [{ from, problem }];
+    }).sort((a, b) => a.from - b.from);
+    const index = problemIndexFrom(
+      places.map((place) => place.from),
+      view.state.selection.main.head,
+      direction,
+    );
+    if (index === null) return false;
+    const { from, problem } = places[index];
+    const told = announcementOf(problem);
+    view.dispatch({
+      selection: { anchor: from },
+      scrollIntoView: true,
+      effects: told === "" ? [] : [EditorView.announce.of(told)],
+    });
+    return true;
+  };
+}
+
 export function codeProblemMarks(
   problems: readonly CodeProblemMark[],
   onFix: (id: string) => void = () => {},
@@ -159,6 +204,10 @@ export function codeProblemMarks(
   };
   return [
     exposeProblemGutter,
+    keymap.of([
+      { key: "F8", run: stepToProblem(problems, 1) },
+      { key: "Shift-F8", run: stepToProblem(problems, -1) },
+    ]),
     gutter({
       class: "ui-code-editor__problem-gutter",
       initialSpacer: () => new ProblemGlyph("danger", [], onFix),
@@ -177,8 +226,7 @@ export function codeProblemMarks(
         problems.flatMap((problem) => {
           if (problem.line < 1 || problem.line > state.doc.lines) return [];
           const line = state.doc.line(problem.line);
-          const start = line.from +
-            Math.min(Math.max((problem.column ?? 1) - 1, 0), line.length);
+          const start = problemStart(state.doc, problem) ?? line.from;
           const end = problem.endColumn == null ? line.to : line.from +
             Math.min(Math.max(problem.endColumn - 1, 0), line.length);
           const from = end > start ? start : line.from;

@@ -12,6 +12,8 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../app/query-scope.ts";
 import type { ApiFailure, ArtifactVersionResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { textContent, useMarkdownLabels } from "../app/text-content.ts";
+import { knownCommits, ReferenceText } from "../app/ReferenceText.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 
 export function TaskRunRevision(
@@ -256,8 +258,11 @@ function PatchContent(
   },
 ) {
   const { translate: t } = useI18n();
+  const labels = useMarkdownLabels();
   const [open, setOpen] = useState(false);
   const content = usePatchText(taskId, version);
+  const shortCommit = (sha: string | null) =>
+    sha === null ? t("tasks.run.unknown") : UI.shortReference("commit", sha);
   const summary = content.isError || content.data === undefined
     ? null
     : summarizePatch(content.data);
@@ -294,7 +299,16 @@ function PatchContent(
           </UI.Text>
           <FingerprintRow fingerprint={version.sha256} />
           <UI.Text>
-            {version.subjectBaseSha ?? baseSha} → {version.subjectHeadSha}
+            <ReferenceText
+              known={knownCommits([
+                version.subjectBaseSha ?? baseSha,
+                version.subjectHeadSha,
+              ])}
+              text={t("tasks.run.revision.range", {
+                from: shortCommit(version.subjectBaseSha ?? baseSha),
+                to: shortCommit(version.subjectHeadSha),
+              })}
+            />
           </UI.Text>
           {version.sizeBytes > 1024 * 1024
             ? <UI.Text>{t("tasks.run.revision.tooLarge")}</UI.Text>
@@ -304,16 +318,12 @@ function PatchContent(
             ? <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
             : (
               <>
-                <UI.Text>
-                  {summary
-                    ? t("tasks.run.revision.patchSummary", {
-                      files: summary.files,
-                      added: summary.added,
-                      removed: summary.removed,
-                    })
-                    : t("tasks.run.unknown")}
-                </UI.Text>
-                <UI.CodeBlock code={content.data} language="diff" />
+                <UI.ArtifactViewer
+                  content={textContent("patch", content.data, labels)}
+                  frame="bare"
+                  label={t("tasks.run.revision.patch")}
+                  size="full"
+                />
               </>
             )}
         </>
