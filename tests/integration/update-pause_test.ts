@@ -10,6 +10,7 @@ import {
   updatePaused,
 } from "../../apps/server/src/platform/maintenance.ts";
 import {
+  pauseForRollback,
   pauseForUpdate,
   readUnsureActions,
   readUpdateCounts,
@@ -335,6 +336,119 @@ async function pausedWithJob(fixture: WorkerFixture) {
   await pauseForUpdate(transact(fixture.pgDatabase));
   return job;
 }
+
+Deno.test("a rollback pause that cannot wait for a broken release to go quiet still fences its claims, keeps the pause and checkpoints", () =>
+  withFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "rollback-fence-holder",
+    });
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    const assignment = await seedLegacyLeasedModelAttempt(
+      fixture,
+      worker,
+      job.jobId,
+    );
+    const paused = await pauseForRollback(transact(fixture.pgDatabase), {
+      timeoutSeconds: 0,
+      sleep: () => Promise.resolve(),
+    });
+    assertEquals(paused.state, "quiesced");
+    assertEquals(paused.drained, false);
+    assertEquals(paused.attemptsFenced, 1);
+    assertEquals(await switchRow(fixture), {
+      state: "quiesced",
+      reason: "update",
+    });
+    assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals(checkpoint.snapshot.fencedAttemptIds, [assignment.attemptId]);
+    const [audit] = await audited(fixture, UPDATE_PAUSE_OPERATION);
+    assertEquals(audit.details.rollback, true);
+    assertEquals(audit.details.drained, false);
+
+    assertEquals(
+      (await resumeAfterUpdate(transact(fixture.pgDatabase))).released,
+      true,
+    );
+    assertEquals(await guard(fixture), "open");
+    const eventId = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      `/v1/worker/attempts/${assignment.attemptId}/events`,
+      eventBody(assignment, eventId, "1"),
+      { idempotencyKey: eventId },
+    );
+    assertEquals(await problemCode(response), "LEASE_FENCED");
+  }));
+
+Deno.test("a rollback pause with no claimed work drains and says so in the result and the audit row", () =>
+  withFixture(async (fixture) => {
+    const paused = await pauseForRollback(transact(fixture.pgDatabase));
+    assertEquals(paused.state, "quiesced");
+    assertEquals(paused.drained, true);
+    assertEquals(paused.attemptsFenced, 0);
+    const [audit] = await audited(fixture, UPDATE_PAUSE_OPERATION);
+    assertEquals(audit.details.rollback, true);
+    assertEquals(audit.details.drained, true);
+  }));
+
+Deno.test("a rollback pause that fails after taking the switch gives the installation back", () =>
+  withFixture(async (fixture) => {
+    await assertRejects(
+      () =>
+        pauseForRollback(transact(fixture.pgDatabase), {
+          sleep: () => Promise.reject(new Error("pause lost")),
+        }),
+      Error,
+      "pause lost",
+    );
+    assertEquals((await switchRow(fixture)).state, "off");
+    assertEquals(await guard(fixture), "open");
+  }));
+
+Deno.test("a rollback pause holds an outside action the broken release had in flight", () =>
+  withFixture(async (fixture) => {
+    await seedEffect(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      "submitted",
+      "github.issue.create",
+    );
+    const paused = await pauseForRollback(transact(fixture.pgDatabase), {
+      timeoutSeconds: 0,
+      sleep: () => Promise.resolve(),
+    });
+    assertEquals(paused.effectsHeld, 1);
+    const refusal = await assertRejects(
+      () => resumeAfterUpdate(transact(fixture.pgDatabase)),
+      UpdatePauseRefusal,
+    );
+    assertEquals(refusal.code, "UPDATE_EFFECT_UNCERTAIN");
+    assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
+  }));
+
+Deno.test("a rollback pause is refused like an update's under a restore hold or a backup", () =>
+  withFixture(async (fixture) => {
+    await holdInstallation(fixture.pgDatabase, { state: "draining" });
+    const refusal = await assertRejects(
+      () =>
+        pauseForRollback(transact(fixture.pgDatabase), {
+          timeoutSeconds: 0,
+          sleep: () => Promise.resolve(),
+        }),
+      UpdatePauseRefusal,
+    );
+    assertEquals(refusal.code, "MAINTENANCE_HELD");
+    assertEquals(await switchRow(fixture), {
+      state: "draining",
+      reason: "backup",
+    });
+  }));
 
 Deno.test("a pause fences a claim the old release still holds, so its holder is refused with LEASE_FENCED", () =>
   withFixture(async (fixture) => {
