@@ -622,7 +622,7 @@ for (
         .toContainText("Ada Rivera");
     });
 
-    test("the page waits for connected clients before it shows the client section", async ({ page }) => {
+    test("connected clients load on their own while the members show", async ({ page }) => {
       const world = { ...emptyWorld(), clients: fullWorld().clients };
       await accessFixture(page, world);
       // Registered last, so it takes the client read before the fixture does.
@@ -645,13 +645,48 @@ for (
           "/v1/access-bindings",
         ].every((path) => sent(world, "GET", path).length > 0)
       ).toBe(true);
-      await expect(page.getByTestId("org-access-loading")).toBeVisible();
+      await expect(page.getByTestId("org-access-clients-loading"))
+        .toBeVisible();
+      await expect(page.getByTestId("org-access-members"))
+        .toContainText("Ada Rivera");
+      await expect(page.getByTestId("org-access-loading")).toHaveCount(0);
+      await still(page, "org-access-clients-loading");
       release();
       await expect(page.getByTestId("org-access-clients")).toContainText(
         "Bakery CLI",
       );
+      await expect(page.getByTestId("org-access-clients-loading")).toHaveCount(
+        0,
+      );
+    });
+
+    test("the members wait on their own while the connected clients show", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        `**/v1/organizations/${ORG}/memberships*`,
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto("/settings/organization/access");
+      await expect(page.getByTestId("org-access-members-loading"))
+        .toBeVisible();
+      await expect(page.getByTestId("org-access-clients")).toContainText(
+        "Bakery CLI",
+      );
+      await expect(page.getByTestId("org-access-loading")).toHaveCount(0);
+      release();
       await expect(page.getByTestId("org-access-members"))
         .toContainText("Ada Rivera");
+      await expect(page.getByTestId("org-access-members-loading")).toHaveCount(
+        0,
+      );
     });
 
     test("a non-admin gets a notice and no admin data is read", async ({ page }) => {

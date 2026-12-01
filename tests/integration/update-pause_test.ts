@@ -40,6 +40,11 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { settleLapsedUpdatePause } from "../../apps/server/src/platform/update-checkpoint.ts";
+import {
+  casClaim,
+  casReconcileLease,
+  recordReconcileCheck,
+} from "../../apps/server/src/modules/effects/repository.ts";
 import { seedLegacyLeasedModelAttempt } from "../helpers/worker-execution/legacy-attempt.ts";
 
 /**
@@ -597,4 +602,191 @@ Deno.test("a lapsed pause with nothing moved resumes cleanly on the next claim",
     assertEquals((await checkpoints(fixture))[0].status, "resumed");
     assertEquals((await switchRow(fixture)).state, "off");
     assertEquals(await guard(fixture), "open");
+  }));
+
+const HELD_KIND = "github.issue.create";
+
+async function inFlightOnFencedAttempt(fixture: WorkerFixture, name: string) {
+  const worker = await registeredWorker(fixture, { name });
+  const job = await seedEligibleJob(
+    fixture.pgDatabase,
+    fixture.organizationId,
+    fixture.principalId,
+  );
+  const assignment = await seedLegacyLeasedModelAttempt(
+    fixture,
+    worker,
+    job.jobId,
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.job_attempts
+        set lease_expires_at = clock_timestamp() - interval '1 second'
+      where id = $1`,
+    [assignment.attemptId],
+  );
+  const effect = await seedEffect(
+    fixture.pgDatabase,
+    fixture.organizationId,
+    "submitted",
+    HELD_KIND,
+  );
+  await fixture.pgDatabase.query(
+    `update bakery.external_effects
+        set run_step_id = $2, dispatch_generation = 1,
+            lease_expires_at = clock_timestamp() + interval '5 minutes'
+      where id = $1`,
+    [effect, job.runStepId],
+  );
+  return { job, assignment, effect };
+}
+
+const effectRow = async (fixture: WorkerFixture, id: string) =>
+  (await fixture.pgDatabase.query<{
+    status: string;
+    generation: number;
+    evidence: Record<string, unknown> | null;
+  }>(
+    `select status, dispatch_generation as generation,
+            reconciliation_evidence as evidence
+       from bakery.external_effects where id = $1`,
+    [id],
+  )).rows[0];
+
+async function claimable(fixture: WorkerFixture, id: string) {
+  const generation = (await effectRow(fixture, id)).generation;
+  return await withPgTransaction(fixture.pgDatabase, async (transaction) => {
+    const claims = await Promise.all(
+      [generation - 1, generation].map((expected) =>
+        casClaim(transaction, fixture.organizationId, id, expected, 30)
+      ),
+    );
+    return claims.some((claim) => claim !== null);
+  });
+}
+
+async function reconcileConfirmed(fixture: WorkerFixture, id: string) {
+  await withPgTransaction(fixture.pgDatabase, async (transaction) => {
+    const leased = await casReconcileLease(
+      transaction,
+      fixture.organizationId,
+      id,
+      30,
+    );
+    assert(leased !== null, "the held action can be checked");
+    const checked = await recordReconcileCheck(
+      transaction,
+      fixture.organizationId,
+      id,
+      leased.version,
+      {
+        confirmed: { remoteId: null, safeResult: null },
+        evidence: { source: "test" },
+      },
+    );
+    assertEquals(checked?.status, "confirmed");
+  });
+}
+
+Deno.test("an outside action in flight on a fenced attempt is held the way a restore holds it, listed, and cannot be sent again", () =>
+  withFixture(async (fixture) => {
+    const { effect } = await inFlightOnFencedAttempt(
+      fixture,
+      "update-held-effect",
+    );
+    const prepared = await seedEffect(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      "prepared",
+      HELD_KIND,
+    );
+    const paused = await pauseForUpdate(transact(fixture.pgDatabase));
+    assertEquals(paused.attemptsFenced, 1);
+    assertEquals(paused.effectsHeld, 1);
+    assert(paused.carriedOver.outsideActionsUnsure >= 1);
+
+    const held = await effectRow(fixture, effect);
+    assertEquals(held.status, "uncertain");
+    assertEquals(
+      held.generation,
+      2,
+      "a late outcome of the old send is fenced",
+    );
+    assertEquals(held.evidence, {
+      source: "update",
+      reason: "outcome_unknown_after_update",
+      previousStatus: "submitted",
+      checkpointId: paused.checkpointId,
+    });
+    assertEquals(
+      (await effectRow(fixture, prepared)).status,
+      "prepared",
+      "an action that was never sent is not held",
+    );
+    const [checkpoint] = await checkpoints(fixture);
+    assertEquals(
+      (checkpoint.snapshot as { heldEffectIds?: string[] }).heldEffectIds,
+      [effect],
+    );
+    const unsure = await readUnsureActions(transact(fixture.pgDatabase));
+    assert(unsure.some((kind) => kind.operation === HELD_KIND));
+    assertEquals(await claimable(fixture, effect), false);
+    const [pause] = await audited(fixture, UPDATE_PAUSE_OPERATION);
+    assertEquals(pause.details.effectsHeld, 1);
+  }));
+
+Deno.test("a held outside action refuses every resume until it is reconciled, then the resume proceeds", () =>
+  withFixture(async (fixture) => {
+    const { effect } = await inFlightOnFencedAttempt(
+      fixture,
+      "update-held-reconcile",
+    );
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    assertEquals(await refusedResume(fixture), "UPDATE_EFFECT_UNCERTAIN");
+    assertEquals(await refusedResume(fixture), "UPDATE_EFFECT_UNCERTAIN");
+    const [blocked] = await checkpoints(fixture);
+    assertEquals([blocked.status, blocked.blocked_code], [
+      "blocked",
+      "UPDATE_EFFECT_UNCERTAIN",
+    ]);
+    assertEquals(await guard(fixture), "INSTALLATION_QUIESCED");
+    assertEquals(await claimable(fixture, effect), false);
+
+    await reconcileConfirmed(fixture, effect);
+    const resumed = await resumeAfterUpdate(transact(fixture.pgDatabase));
+    assertEquals(resumed.released, true);
+    assertEquals((await checkpoints(fixture))[0].status, "resumed");
+    assertEquals(await guard(fixture), "open");
+  }));
+
+Deno.test("a lapsed pause with a held outside action refuses claims and keeps the action held", () =>
+  withFixture(async (fixture) => {
+    const { effect } = await inFlightOnFencedAttempt(
+      fixture,
+      "update-held-lapse",
+    );
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    await lapse(fixture);
+    const response = await claimAfterLapse(fixture, "update-held-lapse-claim");
+    assertEquals(response.status, 503);
+    assertEquals(await problemCode(response), "UPDATE_EFFECT_UNCERTAIN");
+    assertEquals((await effectRow(fixture, effect)).status, "uncertain");
+    assertEquals(await claimable(fixture, effect), false);
+  }));
+
+Deno.test("going back with a held outside action keeps it held: the resume refuses, and a person letting work go neither sends nor forgets it", () =>
+  withFixture(async (fixture) => {
+    const { effect } = await inFlightOnFencedAttempt(
+      fixture,
+      "update-held-undo",
+    );
+    await pauseForUpdate(transact(fixture.pgDatabase));
+    assertEquals(await refusedResume(fixture), "UPDATE_EFFECT_UNCERTAIN");
+    const accepted = await resumeAfterUpdate(transact(fixture.pgDatabase), {
+      acceptMoved: true,
+    });
+    assertEquals(accepted.released, true);
+    assertEquals((await effectRow(fixture, effect)).status, "uncertain");
+    assertEquals(await claimable(fixture, effect), false);
+    const unsure = await readUnsureActions(transact(fixture.pgDatabase));
+    assert(unsure.some((kind) => kind.operation === HELD_KIND));
   }));

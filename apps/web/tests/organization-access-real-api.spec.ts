@@ -585,7 +585,7 @@ test.describe("organization access against the real API", () => {
               },
             );
             await probe.goto(ACCESS_PATH);
-            const loading = probe.getByTestId("org-access-loading");
+            const loading = probe.getByTestId("org-access-members-loading");
             await expect(loading).toBeVisible();
             await expect(probe.locator("main h1")).toHaveText(
               "Members",
