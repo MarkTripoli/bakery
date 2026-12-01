@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "23848e3a93452fcbd91fc751514353ec95d7c921",
+    "62114a75eabaa9bca4bef24fe69516bbad19e251",
   ];
+  const caseCountRebindTwoBase = "23848e3a93452fcbd91fc751514353ec95d7c921";
+  const caseCountRebindTwoDigest =
+    "sha256:38466e3a579d5c6a9628299e432614ca97cc55f4a1cdbe02739f88fa5dae2f31";
   const caseCountBase = "5b31f677f4d76ec9157dcf0839347bbadeebe91e";
   const caseCountDigest =
     "sha256:f717fb0ac893230550a63ae7ae45ce6807728e73f6624633844ca2ec95bfb9fb";
@@ -1401,6 +1404,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    caseCountRebindTwo,
     caseCount,
     proposalRead,
     scorerAgentPin,
@@ -1429,6 +1433,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      caseCountRebindTwo,
       caseCount,
       proposalRead,
       scorerAgentPin,
@@ -1460,6 +1465,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[caseCountRebindTwoBase], caseCountRebindTwoDigest],
       [[caseCountBase], caseCountDigest],
       [[proposalReadBase], proposalReadDigest],
       [[scorerAgentPinBase], scorerAgentPinDigest],
