@@ -5334,6 +5334,13 @@
       "frames": []
     },
     {
+      "routeId": "library-evaluation-compare",
+      "path": "/library/evaluations/$batchId/compare",
+      "status": "no-mock",
+      "rationale": "Two evaluation runs set side by side (pass rates per scorer, then what changed, or the reason they cannot be compared) is designed by design-ux on #75 (revision 5, mocks at pr-evidence design-75/v5/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
       "routeId": "notifications",
       "path": "/notifications",
       "status": "no-mock",
