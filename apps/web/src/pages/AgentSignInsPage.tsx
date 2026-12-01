@@ -187,7 +187,7 @@ export function AgentSignInsPage() {
     planLabel(row) ?? say("settings.signIns.planUnknown");
   const checkedOf = (row: ProviderSignIn) =>
     row.lastCheckedAt === null
-      ? say("machines.never")
+      ? say("machines.accounts.neverChecked")
       : changedWhen(row.lastCheckedAt, new Date(), locale, timeZone);
   const checkedLine = (row: ProviderSignIn) =>
     row.lastCheckedAt === null

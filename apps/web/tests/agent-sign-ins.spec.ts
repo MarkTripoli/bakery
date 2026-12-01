@@ -276,6 +276,7 @@ for (
       await expect(rows.nth(1)).toContainText("Claude Max");
       await expect(rows.nth(1)).toContainText("Studio Mac");
       await expect(rows.nth(2)).toContainText("Signed out");
+      await expect(rows.nth(2)).toContainText("Not checked yet");
       await expect(rows.nth(3)).toContainText("Off");
       await expect(rows.nth(3)).toContainText("You turned this off");
       await shot(page, "agent-sign-ins-list");
