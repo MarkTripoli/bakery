@@ -29,7 +29,7 @@ const openFile = async (page: Page, name: string) => {
 
 const typeInto = async (page: Page, name: string, text: string) => {
   const box = page.getByRole("textbox", { name: `Text of ${name}` });
-  await box.click();
+  await box.focus();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type(text);
 };
@@ -672,6 +672,7 @@ for (
         }],
       });
       await page.goto(EDITOR);
+      if (viewport.phone) await openFile(page, "SKILL.md");
       const bar = page.locator(".ui-code-fold");
       await expect(bar).toContainText(
         "Front matter · lines 1–4 · name, description",
@@ -1282,6 +1283,7 @@ for (
       await page.getByRole("textbox", { name: "Description" }).fill(
         "Writes in the house style. Use when drafting copy.",
       );
+      await page.getByRole("button", { name: "Show" }).click();
       await expect(page.getByTestId("skill-editor-text")).toContainText(
         "description: Writes in the house style. Use when drafting copy.",
       );

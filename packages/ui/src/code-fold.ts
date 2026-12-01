@@ -1,9 +1,15 @@
 import {
-  type EditorState,
+  EditorState,
   type Extension,
+  StateEffect,
   StateField,
 } from "@codemirror/state";
-import { Decoration, EditorView, WidgetType } from "@codemirror/view";
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  WidgetType,
+} from "@codemirror/view";
 
 export type CodeFold = {
   readonly endLine: number;
@@ -55,31 +61,81 @@ class FoldBar extends WidgetType {
   }
 }
 
+type FoldState = {
+  readonly open: boolean;
+  readonly decorations: DecorationSet;
+};
+
+const revealFold = StateEffect.define<boolean>();
+
+function foldEnd(state: EditorState, fold: CodeFold) {
+  return state.doc.line(Math.min(fold.endLine, state.doc.lines)).to;
+}
+
 function foldDecorations(
   state: EditorState,
   fold: CodeFold,
+  open: boolean,
   toggle: () => void,
-) {
-  const end = Math.min(fold.endLine, state.doc.lines);
-  const widget = new FoldBar(fold, toggle);
-  return fold.open
+): DecorationSet {
+  const widget = new FoldBar({ ...fold, open }, toggle);
+  return open
     ? Decoration.set([
       Decoration.widget({ widget, block: true, side: -1 }).range(0),
     ])
     : Decoration.set([
       Decoration.replace({ widget, block: true }).range(
         0,
-        state.doc.line(end).to,
+        foldEnd(state, fold),
       ),
     ]);
 }
 
 export function codeFold(fold: CodeFold, toggle: () => void): Extension {
-  const field = StateField.define({
-    create: (state) => foldDecorations(state, fold, toggle),
-    update: (_, transaction) =>
-      foldDecorations(transaction.state, fold, toggle),
-    provide: (value) => EditorView.decorations.from(value),
+  const field = StateField.define<FoldState>({
+    create: (state) => ({
+      open: fold.open,
+      decorations: foldDecorations(state, fold, fold.open, toggle),
+    }),
+    update: (value, transaction) => {
+      const revealed = transaction.effects.some((effect) =>
+        effect.is(revealFold)
+      );
+      const open = value.open || revealed;
+      if (open !== value.open || (open && transaction.docChanged)) {
+        return {
+          open,
+          decorations: foldDecorations(transaction.state, fold, open, toggle),
+        };
+      }
+      if (!transaction.docChanged) return value;
+      const folded = foldEnd(transaction.startState, fold);
+      return {
+        open,
+        decorations: transaction.changes.touchesRange(0, folded) === false
+          ? value.decorations.map(transaction.changes)
+          : Decoration.none,
+      };
+    },
+    provide: (value) =>
+      EditorView.decorations.from(value, (state) => state.decorations),
   });
-  return field;
+  const revealOnSelect = EditorState.transactionExtender.of((transaction) => {
+    const value = transaction.startState.field(field, false);
+    if (value === undefined || value.open) return null;
+    const selection = transaction.newSelection.main;
+    return !selection.empty && selection.from < foldEnd(transaction.state, fold)
+      ? { effects: revealFold.of(true) }
+      : null;
+  });
+  const tellToggle = EditorView.updateListener.of((update) => {
+    if (
+      update.transactions.some((transaction) =>
+        transaction.effects.some((effect) => effect.is(revealFold))
+      )
+    ) {
+      toggle();
+    }
+  });
+  return [field, revealOnSelect, tellToggle];
 }
