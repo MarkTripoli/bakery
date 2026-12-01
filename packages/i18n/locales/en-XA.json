@@ -7777,7 +7777,6 @@
   "tasks.run.revision.diff": "⟦Ôþëñ ŧĥë çĥàñĝëš ŧëš⟧",
   "tasks.run.revision.hideDiff": "⟦Çļôšë ŧĥë çĥàñĝëš ŧëš⟧",
   "tasks.run.revision.changeSummary": "⟦{files, plural, one {# file} other {# files}}, +{added} −{removed} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
-  "tasks.run.revision.patchSummary": "⟦Þàŧçĥ: {files, plural, one {# file} other {# files}} · +{added} −{removed} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "machines.models.adminChangeOnly": "⟦Ôñļÿ àðɱïñïšŧŕàŧôŕš çàñ çĥàñĝë ɱôðëļš. ŧëšŧ çôþÿ ŧ⟧",
   "machines.models.note.revokedMember": "⟦Ïŧ çàññôŧ ƀë ŧûŕñëð ôñ àĝàïñ. Àñ àðɱïñïšŧŕàŧôŕ çàñ àðð ïŧ àš à ñëŵ ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.editor.published.used": "⟦Ṽëŕšïôñ {version} ïš þûƀļïšĥëð àñð ïñ ûšë. ŧëšŧ çôþÿ ŧë⟧",
@@ -8445,5 +8444,7 @@
   "machines.accounts.defaultChosen": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ñôŵ ûšëš {account}. ŧëšŧ çôþÿ ŧë⟧",
   "machines.accounts.defaultChosenSignIn": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ŵïļļ ûšë {account} ôñçë ÿôû šïĝñ ïñ ŵïŧĥ ïŧ ôñ {machine}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "machines.accounts.defaultFailed": "⟦Ñôŧ çĥàñĝëð. Ɓàķëŕÿ çôûļð ñôŧ šŵïŧçĥ ÿôûŕ ðëƒàûļŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "tasks.run.revision.patch": "⟦Þàŧçĥ⟧"
+  "tasks.run.revision.patch": "⟦Þàŧçĥ⟧",
+  "tasks.run.revision.rangeFrom": "⟦Ƒŕôɱ⟧",
+  "tasks.run.revision.rangeTo": "⟦ŧô⟧"
 }

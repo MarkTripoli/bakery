@@ -295,9 +295,17 @@ function PatchContent(
             {t("tasks.run.revision.version", { revision: version.revision })}
           </UI.Text>
           <FingerprintRow fingerprint={version.sha256} />
-          <UI.Text>
-            {version.subjectBaseSha ?? baseSha} → {version.subjectHeadSha}
-          </UI.Text>
+          <UI.Inline gap="compact">
+            <UI.Text>{t("tasks.run.revision.rangeFrom")}</UI.Text>
+            <UI.DataText variant="code">
+              {(version.subjectBaseSha ?? baseSha)?.slice(0, 7) ??
+                t("tasks.run.unknown")}
+            </UI.DataText>
+            <UI.Text>{t("tasks.run.revision.rangeTo")}</UI.Text>
+            <UI.DataText variant="code">
+              {version.subjectHeadSha?.slice(0, 7) ?? t("tasks.run.unknown")}
+            </UI.DataText>
+          </UI.Inline>
           {version.sizeBytes > 1024 * 1024
             ? <UI.Text>{t("tasks.run.revision.tooLarge")}</UI.Text>
             : content.isError
@@ -306,17 +314,9 @@ function PatchContent(
             ? <UI.Text>{t("tasks.run.output.loading")}</UI.Text>
             : (
               <>
-                <UI.Text>
-                  {summary
-                    ? t("tasks.run.revision.patchSummary", {
-                      files: summary.files,
-                      added: summary.added,
-                      removed: summary.removed,
-                    })
-                    : t("tasks.run.unknown")}
-                </UI.Text>
                 <UI.ArtifactViewer
                   content={textContent("patch", content.data, labels)}
+                  frame="bare"
                   label={t("tasks.run.revision.patch")}
                   size="full"
                 />

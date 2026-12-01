@@ -724,18 +724,19 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     "run-revision",
     page.getByRole("region", { name: "Changes" }),
   );
-  await expect(page.getByText("Patch: 1 file · +1 −1", { exact: true }))
-    .toBeVisible();
+  await expect(page.getByText("Patch: 1 file · +1 −1")).toHaveCount(0);
   await expect(page.getByText("1 file, +1 −1", { exact: true }))
     .toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Changes" }).locator(
-      '[data-ui-component="artifactViewer"]',
-    ),
-  ).toContainText("+<script>unsafe()</script>");
-  await expect(
-    page.getByText(`${"c".repeat(40)} → ${"b".repeat(40)}`, { exact: true }),
-  ).toBeVisible();
+  const viewer = page.getByRole("region", { name: "Changes" }).locator(
+    '[data-ui-component="artifactViewer"]',
+  );
+  await expect(viewer).toContainText("+<script>unsafe()</script>");
+  await expect(viewer).toHaveCSS("border-top-width", "0px");
+  const range = page.getByRole("region", { name: "Changes" });
+  await expect(range.getByText("From", { exact: true })).toBeVisible();
+  await expect(range.getByText("c".repeat(7), { exact: true })).toBeVisible();
+  await expect(range.getByText("b".repeat(7), { exact: true })).toBeVisible();
+  await expect(range.getByText("c".repeat(8))).toHaveCount(0);
   await expect(
     page.getByText(
       "Observed repository state. No review or merge decision recorded.",
