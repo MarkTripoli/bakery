@@ -263,7 +263,10 @@ export class AgentDetector {
       adapterVersion: AGENT_DETECTION_ADAPTER_VERSION,
       observedAt: agent.observedAt,
       capabilities: [],
-      maintenanceSupport: { remoteLogin: "none", verbs: [] },
+      maintenanceSupport: {
+        remoteLogin: "none",
+        verbs: isCodingAgentKey(agent.agentKey) ? ["update_component"] : [],
+      },
       agentKey: agent.agentKey,
       signIn: agent.signIn,
       detectionTrigger: agent.trigger,

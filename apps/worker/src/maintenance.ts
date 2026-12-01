@@ -39,6 +39,8 @@ export interface MaintenanceComponentAdapter {
   readonly installOwner: "bakery" | "external";
   /** Inventory kind; defaults to "worker". */
   readonly kind?: "worker" | "harness" | "toolchain";
+  readonly updatesExternalInstall?: boolean;
+  versionDigest?(version: string): string;
   supports(verb: MaintenanceVerb): boolean;
   /** The release installed now, read from disk, or null when absent. */
   installed(): Promise<ComponentRelease | null>;
@@ -294,6 +296,7 @@ export class MaintenanceExecutor {
   ): Promise<WorkerInventoryComponent[]> {
     const components: WorkerInventoryComponent[] = [];
     for (const adapter of this.adapters.values()) {
+      if (adapter.updatesExternalInstall) continue;
       const installed = await adapter.installed();
       if (!installed) continue;
       components.push({
@@ -554,7 +557,10 @@ export class MaintenanceExecutor {
       await this.finish(entry, { phase: "failed", reason: "unsupported" });
       return;
     }
-    if (adapter.installOwner === "external") {
+    if (
+      adapter.installOwner === "external" &&
+      !(adapter.updatesExternalInstall && entry.verb === "update_component")
+    ) {
       await this.finish(entry, {
         phase: "failed",
         reason: "externally_managed",
@@ -613,7 +619,10 @@ export class MaintenanceExecutor {
     entry: MaintenanceJournalEntry,
     adapter: MaintenanceComponentAdapter,
   ): Promise<void> {
-    const target = entry.target.digest;
+    const target = entry.target.digest ??
+      (entry.target.version !== null && adapter.versionDigest
+        ? adapter.versionDigest(entry.target.version)
+        : null);
     if (target === null) {
       await this.finish(entry, { phase: "failed", reason: "target_missing" });
       return;
@@ -696,6 +705,14 @@ export class MaintenanceExecutor {
     if (await adapter.health()) {
       await this.finish(entry, {
         phase: "succeeded",
+        ...releaseFields(await adapter.installed()),
+      });
+      return;
+    }
+    if (adapter.updatesExternalInstall) {
+      await this.finish(entry, {
+        phase: "failed",
+        reason: "unsupported_after_update",
         ...releaseFields(await adapter.installed()),
       });
       return;
