@@ -1,6 +1,9 @@
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { observeDrain } from "../modules/backups/maintenance.ts";
-import { fenceClaimedAttempts } from "../modules/backups/restore-fence.ts";
+import {
+  fenceClaimedAttempts,
+  holdUnsettledEffects,
+} from "../modules/backups/restore-fence.ts";
 import {
   readUncertainActions,
   type UncertainActionKind,
@@ -43,6 +46,7 @@ import {
 export const MAINTENANCE_REASON_UPDATE = "update";
 export const UPDATE_PAUSE_OPERATION = "installation.update.pause";
 export const UPDATE_RESUME_OPERATION = "installation.update.resume";
+export const UPDATE_EVIDENCE_REASON = "outcome_unknown_after_update";
 
 /** Longer than the launcher's own 30 minute run limit, so a live run never loses it. */
 export const UPDATE_PAUSE_LEASE_SECONDS = 35 * 60;
@@ -81,6 +85,7 @@ export type UpdatePauseResult = {
   readonly carriedOver: CarriedOver;
   readonly checkpointId: string;
   readonly attemptsFenced: number;
+  readonly effectsHeld: number;
 };
 
 export type UpdateResumeResult = {
@@ -282,20 +287,32 @@ export async function pauseForUpdate(
       traceId: requestId,
       reason: MAINTENANCE_REASON_UPDATE,
     });
-    const checkpointId = await writeUpdateCheckpoint(transaction, {
+    const checkpointId = crypto.randomUUID();
+    const heldEffectIds = await holdUnsettledEffects(transaction, {
+      statuses: ["submitted"],
+      evidence: {
+        source: MAINTENANCE_REASON_UPDATE,
+        reason: UPDATE_EVIDENCE_REASON,
+        checkpointId,
+      },
+    });
+    await writeUpdateCheckpoint(transaction, {
       ...(await readUpdateState(transaction)),
       fencedAttemptIds: fenced.attemptIds,
-    });
+      heldEffectIds,
+    }, checkpointId);
     const carriedOver = await readCarriedOver(transaction);
     await audit(transaction, UPDATE_PAUSE_OPERATION, {
       ...carriedOver,
       attemptsFenced: fenced.attemptIds.length,
+      effectsHeld: heldEffectIds.length,
     });
     return {
       state: MaintenanceState.Quiesced,
       carriedOver,
       checkpointId,
       attemptsFenced: fenced.attemptIds.length,
+      effectsHeld: heldEffectIds.length,
     };
   });
 }
@@ -310,14 +327,15 @@ export async function resumeAfterUpdate(
   >(async (transaction) => {
     const checkpoint = await readUpdateCheckpoint(transaction);
     if (checkpoint !== undefined && checkpoint.status !== "resumed") {
-      const moved = checkpoint.status === "blocked"
-        ? checkpoint.blockedCode as UpdateStateMovement
-        : updateStateMovement(
-          checkpoint.snapshot,
-          await readUpdateState(transaction),
-        );
+      const stuck = checkpoint.blockedCode === "UPDATE_STATE_MOVED"
+        ? "UPDATE_STATE_MOVED"
+        : null;
+      const moved = updateStateMovement(
+        checkpoint.snapshot,
+        await readUpdateState(transaction),
+      ) ?? stuck;
       if (moved !== null && options.acceptMoved !== true) {
-        if (checkpoint.status === "open") {
+        if (checkpoint.status === "open" || checkpoint.blockedCode !== moved) {
           await closeUpdateCheckpoint(transaction, checkpoint.id, {
             status: "blocked",
             code: moved,

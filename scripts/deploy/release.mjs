@@ -711,7 +711,7 @@ async function undoUpdateOnce(
   { progress, askAbout, wentBack },
 ) {
   if (!askAbout || !(await asksFirst(operations, askAbout.from))) {
-    await recover(store, operations);
+    const blocked = await recoverUnlessBlocked(store, operations);
     // Bakery did it by itself, so no one is named.
     if (wentBack) {
       await note(operations, progress, {
@@ -720,7 +720,7 @@ async function undoUpdateOnce(
         ...wentBack,
       });
     }
-    return error;
+    return blocked ?? error;
   }
   const choice = await operations.ask(askAbout);
   if (choice !== "go_back" && choice !== "stay") {
@@ -740,9 +740,19 @@ async function undoUpdateOnce(
     await remember(operations, progress, choice, askAbout);
     return new Error("UPDATE_LEFT_UNHEALTHY");
   }
-  await recover(store, operations);
+  const blocked = await recoverUnlessBlocked(store, operations);
   await remember(operations, progress, choice, askAbout);
-  return error;
+  return blocked ?? error;
+}
+
+async function recoverUnlessBlocked(store, operations) {
+  try {
+    await recover(store, operations);
+    return null;
+  } catch (refusal) {
+    if (BLOCKED_RESUMES.has(refusal?.message)) return refusal;
+    throw refusal;
+  }
 }
 
 /**

@@ -22,6 +22,7 @@ export type UpdateState = {
 
 export type UpdateCheckpointSnapshot = UpdateState & {
   readonly fencedAttemptIds: readonly string[];
+  readonly heldEffectIds?: readonly string[];
 };
 
 export type UpdateCheckpointStatus = "open" | "resumed" | "blocked";
@@ -108,7 +109,10 @@ export async function readUpdateState(
   };
 }
 
-const canonical = (state: UpdateState): string =>
+const canonical = (
+  state: UpdateState,
+  held: ReadonlySet<string>,
+): string =>
   JSON.stringify([
     state.runs.map((run) => [
       run.id,
@@ -122,18 +126,30 @@ const canonical = (state: UpdateState): string =>
     ]),
     state.questionIds,
     state.approvalIds,
-    state.uncertainEffectIds,
+    state.uncertainEffectIds.filter((id) => !held.has(id)),
   ]);
 
+export function heldEffectsUnreconciled(
+  checkpoint: Pick<UpdateCheckpointSnapshot, "heldEffectIds">,
+  live: UpdateState,
+): readonly string[] {
+  const unsure = new Set(live.uncertainEffectIds);
+  return (checkpoint.heldEffectIds ?? []).filter((id) => unsure.has(id));
+}
+
 export function updateStateMovement(
-  checkpoint: UpdateState,
+  checkpoint: UpdateState & Pick<UpdateCheckpointSnapshot, "heldEffectIds">,
   live: UpdateState,
 ): UpdateStateMovement | null {
   const known = new Set(checkpoint.uncertainEffectIds);
-  if (live.uncertainEffectIds.some((id) => !known.has(id))) {
+  if (
+    heldEffectsUnreconciled(checkpoint, live).length > 0 ||
+    live.uncertainEffectIds.some((id) => !known.has(id))
+  ) {
     return "UPDATE_EFFECT_UNCERTAIN";
   }
-  return canonical(checkpoint) === canonical(live)
+  const held = new Set(checkpoint.heldEffectIds ?? []);
+  return canonical(checkpoint, held) === canonical(live, held)
     ? null
     : "UPDATE_STATE_MOVED";
 }
@@ -141,8 +157,8 @@ export function updateStateMovement(
 export async function writeUpdateCheckpoint(
   transaction: Query,
   snapshot: UpdateCheckpointSnapshot,
+  id: string = crypto.randomUUID(),
 ): Promise<string> {
-  const id = crypto.randomUUID();
   await transaction.query(
     `insert into bakery.update_checkpoints (id, pause_entered_at, snapshot)
      select $1, entered_at, $2::jsonb from bakery.installation_maintenance

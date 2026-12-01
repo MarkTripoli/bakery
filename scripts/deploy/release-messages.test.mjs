@@ -258,6 +258,7 @@ function harness(
   let state = structuredClone(initial);
   // `true` fails every resume; a number fails that many resumes, then works.
   let resumesToFail = resumeFails === true ? Infinity : resumeFails ?? 0;
+  let blockedResume = resumeBlocked;
   const calls = [];
   const store = {
     read: () => Promise.resolve(structuredClone(state)),
@@ -318,7 +319,7 @@ function harness(
       },
       resume: (sha) => {
         calls.push(`resume ${sha === green ? "green" : "other"}`);
-        if (resumeBlocked) return Promise.reject(new Error(resumeBlocked));
+        if (blockedResume) return Promise.reject(new Error(blockedResume));
         if (resumesToFail-- > 0) return Promise.reject(new Error("DB_DOWN"));
         return Promise.resolve({
           released: true,
@@ -373,7 +374,15 @@ function harness(
       return Promise.resolve();
     };
   }
-  return { store, operations, state: () => state, calls };
+  return {
+    store,
+    operations,
+    state: () => state,
+    calls,
+    reconcile: () => {
+      blockedResume = undefined;
+    },
+  };
 }
 
 const committed = {
@@ -445,6 +454,48 @@ test("an uncertain outside action blocks the resume the same way", async () => {
   assert.equal(h.state().active.sha, green);
 });
 
+test("an update that goes back with a held outside action serves the old version, keeps work paused and records going back", async () => {
+  const h = harness(committed, {
+    fail: true,
+    pause: null,
+    resumeBlocked: "UPDATE_EFFECT_UNCERTAIN",
+    events: true,
+  });
+  await assert.rejects(run(h, () => {}), /^Error: UPDATE_EFFECT_UNCERTAIN$/);
+  assert.equal(h.state().phase, "committed");
+  assert.equal(h.state().active.sha, blue, "the old version serves again");
+  assert.equal(h.state().paused, green, "work stays paused");
+  assert.ok(h.calls.includes("record went_back"), h.calls.join("|"));
+
+  await assert.rejects(
+    recover(h.store, h.operations),
+    /UPDATE_EFFECT_UNCERTAIN/,
+  );
+  assert.equal(h.state().paused, green, "recover refuses while it is held");
+
+  h.reconcile();
+  await recover(h.store, h.operations);
+  assert.equal("paused" in h.state(), false, "resumed once reconciled");
+  assert.equal(h.state().active.sha, blue);
+});
+
+test("a held outside action blocks the forward resume until it is reconciled, then recover resumes", async () => {
+  const h = harness(committed, {
+    pause: null,
+    resumeBlocked: "UPDATE_EFFECT_UNCERTAIN",
+  });
+  await assert.rejects(run(h, () => {}), /UPDATE_EFFECT_UNCERTAIN/);
+  await assert.rejects(
+    recover(h.store, h.operations),
+    /UPDATE_EFFECT_UNCERTAIN/,
+  );
+  assert.equal(h.state().paused, green);
+  h.reconcile();
+  await recover(h.store, h.operations);
+  assert.equal("paused" in h.state(), false);
+  assert.equal(h.state().active.sha, green);
+});
+
 test("a blocked resume says it is blocked, that work stays paused, and ends with its code", () => {
   const moved = failureLines(new Error("UPDATE_STATE_MOVED"), {
     active: green,
@@ -458,6 +509,11 @@ test("a blocked resume says it is blocked, that work stays paused, and ends with
   });
   assert.match(unsure[0], /^Blocked: an outside action/);
   assert.match(unsure.join(" "), /status --unsure/);
+  assert.match(unsure.join(" "), /It is held: Bakery will not send it again/);
+  assert.ok(
+    unsure.includes("Once it is reconciled, run: bakery-release recover"),
+    unsure.join("|"),
+  );
   assert.equal(unsure.at(-1), "[UPDATE_EFFECT_UNCERTAIN]");
   for (const lines of [moved, unsure]) {
     assert.ok(wide(lines.slice(0, -1)), lines.join("|"));
