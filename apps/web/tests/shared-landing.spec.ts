@@ -1,5 +1,8 @@
 import { expect as baseExpect, type Page, test } from "@playwright/test";
-import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import {
+  mockAuthenticatedSession,
+  mockUserPreferences,
+} from "./helpers/mock-session.ts";
 import {
   ARTIFACT_ID,
   COMMENT_ID,
@@ -245,6 +248,24 @@ for (
       );
       await expect(body.getByText("The part this notification was about"))
         .toHaveCount(1);
+    });
+
+    test("a message time is shown in the person's own time zone, not the browser's", async ({ page }) => {
+      await conversationWorld(page);
+      await mockUserPreferences(page, { timeZone: "Pacific/Auckland" });
+      await stubNotification(
+        page,
+        {
+          status: "available",
+          targetKind: "conversation_message",
+          path: `${CONVERSATION_PATH}?message=${MESSAGE_ID}`,
+          anchor: `message:${MESSAGE_ID}`,
+        },
+        { taskId: TASK_ID, targetId: MESSAGE_ID, title: MENTIONED },
+      );
+      await open(page);
+      const message = page.locator(`[data-message-id="${MESSAGE_ID}"]`);
+      await expect(message).toContainText("Feb 3, 2026, 10:15 PM");
     });
 
     test("a message on an older page is found, outlined, and marks the row read", async ({ page }) => {
