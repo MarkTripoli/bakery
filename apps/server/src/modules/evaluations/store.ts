@@ -12,6 +12,7 @@ import {
   type EvaluationCheckSpec,
 } from "@bakery/contracts/evaluation-scoring";
 import { StandardError } from "@bakery/contracts/http";
+import { ModelScorerConfig } from "@bakery/contracts/model-scorer-config";
 import {
   appendDomainEvent,
   type PgTransactionClient,
@@ -146,6 +147,10 @@ export async function createDefinition(
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
+  if (
+    input.evaluatorType === "model" &&
+    !ModelScorerConfig.safeParse(input.config).success
+  ) unprocessable("config", "model_scorer_config_invalid");
   const digest = await sha256(canonical({
     slug: input.slug,
     revision: input.revision,
