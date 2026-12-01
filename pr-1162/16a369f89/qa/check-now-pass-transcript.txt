@@ -1,6 +1,0 @@
-12:25:24Z +8.3s page open: button=Check now | Claude Code=Not signed in | Checked Nov 29, 2026, 7:24 AM
-12:25:24Z +8.3s terminal: Claude Code signed in on the machine (stand-in CLI marker written)
-12:25:25Z +9.9s pressed Check now
-12:25:26Z +10.2s button=Checking… | Claude Code=Not signed in | Checked Nov 29, 2026, 7:24 AM
-12:25:44Z +28.3s button=Check now | Claude Code=Ready | Checked Nov 29, 2026, 7:25 AM
-12:25:47Z +31.3s end: button=Check now | Claude Code=Ready | Checked Nov 29, 2026, 7:25 AM
