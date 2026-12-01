@@ -59,7 +59,8 @@ export type Call = {
 const DEFAULT_FILES: readonly EditFile[] = [
   {
     path: "SKILL.md",
-    text: "# House style\n\nWrite in plain words.\n",
+    text:
+      "---\nname: house-style\ndescription: Use when writing in the house style.\n---\n\n# House style\n\nWrite in plain words.\n",
     mediaType: "text/markdown",
   },
   {

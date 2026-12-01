@@ -10,6 +10,10 @@ import * as UI from "@bakery/ui";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  COMPARE_OPENER,
+  EvaluationComparePicker,
+} from "./EvaluationComparePicker.tsx";
+import {
   effectiveAccessQueryOptions,
   evaluationAttemptsQueryOptions,
   evaluationBatchIsLive,
@@ -408,6 +412,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const live = batch !== undefined && evaluationBatchIsLive(batch.state);
   const [filter, setFilter] = useState<ResultFilter | null>(null);
   const [stopping, setStopping] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [stopFailure, setStopFailure] = useState<"changed" | "failed" | null>(
     null,
   );
@@ -722,13 +727,31 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       </UI.Button>
     )
     : null;
+  const compareButton = (
+    <UI.Button
+      data-testid={COMPARE_OPENER}
+      variant="secondary"
+      onClick={() => setPicking(true)}
+    >
+      {translate("library.compare.button")}
+    </UI.Button>
+  );
+  const headerActions = (
+    <UI.Inline gap="compact">
+      {compareButton}
+      {stopButton}
+    </UI.Inline>
+  );
 
   return (
     <>
       {breadcrumbs}
-      {!phone && stopButton !== null
-        ? <ShellSlot name="actions">{stopButton}</ShellSlot>
-        : null}
+      {!phone ? <ShellSlot name="actions">{headerActions}</ShellSlot> : null}
+      <EvaluationComparePicker
+        current={batch}
+        onOpenChange={setPicking}
+        open={picking}
+      />
       <UI.SettingsContent data-testid="evaluation-page" variant="wide">
         <UI.PageHeader
           variant="list"
@@ -744,7 +767,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
               </UI.Inline>
             </UI.Stack>
           }
-          actions={phone ? stopButton : null}
+          actions={phone ? headerActions : null}
         />
         {stopFailure === "changed"
           ? (

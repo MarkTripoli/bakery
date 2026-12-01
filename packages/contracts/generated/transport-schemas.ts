@@ -25307,6 +25307,53 @@ const transportSchemas = {
       "pageOf": "WorkflowDefinitionProposal",
       "description": "Cursor page of one conversation's workflow definition proposals, oldest first (the order the coordinator proposed them), returned by GET /v1/conversations/{id}/workflow-definition-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
     },
+    "Page<WorkflowDraftRevision>": {
+      "pageOf": "WorkflowDraftRevision",
+      "description": "Cursor page of the revisions a workflow's draft has replaced, newest first, returned by GET /v1/workflows/{id}/draft-revisions. items and nextCursor are always present, with nextCursor=null marking the last page."
+    },
+    "WorkflowDraftRevision": {
+      "fields": [
+        "id",
+        "workflowId",
+        "draftId",
+        "draftVersion",
+        "sourceYaml",
+        "definition",
+        "digest",
+        "starts",
+        "writtenBy",
+        "replacedBy",
+        "replacedAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "workflowId": "uuid",
+        "draftId": "uuid",
+        "draftVersion": "integer",
+        "sourceYaml": "string",
+        "definition": "json",
+        "digest": "string",
+        "starts": "json",
+        "writtenBy": "uuid",
+        "replacedBy": "uuid",
+        "replacedAt": "timestamp"
+      },
+      "nullableFields": [],
+      "description": "One earlier content of a workflow's draft, kept when a save, an approved edit proposal or an undo replaced it. Undo restores the revision just before the draft's current version through the same compare-and-set draft write.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying the kept draft revision.",
+        "workflowId": "Workflow whose draft this revision belonged to.",
+        "draftId": "Draft this revision belonged to; publishing the draft removes its revisions.",
+        "draftVersion": "Draft compare-and-set version this content had before it was replaced.",
+        "sourceYaml": "Authored workflow definition of this revision.",
+        "definition": "Canonical workflow definition of this revision.",
+        "digest": "SHA-256 of the canonical definition of this revision.",
+        "starts": "The draft's starts at this revision.",
+        "writtenBy": "Principal who last wrote this content into the draft.",
+        "replacedBy": "Principal whose save, approval or undo replaced this content.",
+        "replacedAt": "When this content was replaced."
+      }
+    },
     "Page<WorkflowEditProposal>": {
       "pageOf": "WorkflowEditProposal",
       "description": "Cursor page of one workflow's edit proposals, oldest first, returned by GET /v1/workflows/{id}/edit-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
@@ -30165,7 +30212,7 @@ const transportSchemas = {
         "retainedFrom": "Earliest retained event sequence that can be used to establish a fresh sync position.",
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
-        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
+        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason workflow_locked, the organization's newest copy of the locked Bakery-managed workflow, which is the one to edit (absent when there is no copy yet: make one with workflows.copy); for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
@@ -37924,7 +37971,7 @@ const transportSchemas = {
       "description": "The result of checking a skill's draft as a publish would: whether it can be published, and each problem as a sentence tied to its file and, where known, its line.",
       "fieldDescriptions": {
         "ok": "True when the draft can be published as it is.",
-        "problems": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code, message in plain words, and missingPath: for referenced_file_missing the skill-relative path the instructions name, which adding a file at that path fixes; null when a file with that name in other letter case already exists (the link must change instead), and for every other code. At most 50.",
+        "problems": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), column (or null), severity (error blocks publishing; warning and left-to-write do not), params (the values the sentence for its code is made from), code, message in plain words, and missingPath: for referenced_file_missing the skill-relative path the instructions name, which adding a file at that path fixes; null when a file with that name in other letter case already exists (the link must change instead), and for every other code. At most 50.",
         "draftVersion": "The draft version that was checked; a later change makes the result stale."
       }
     },

@@ -35,6 +35,23 @@ export const Contract: StoryObj = {
           />
         </Field>
         <Field
+          counter={{ text: "1,030 / 1,024", over: true, announce: true }}
+          error="The description is 1,030 characters. Use 1,024 or fewer."
+          htmlFor={`${id}-counted`}
+          label="Description"
+          variant="textarea"
+        >
+          <textarea id={`${id}-counted`} defaultValue="Writes release notes." />
+        </Field>
+        <Field
+          counter={{ text: "12 / 64" }}
+          hint="Lowercase letters, numbers and hyphens."
+          htmlFor={`${id}-counting`}
+          label="Name"
+        >
+          <input id={`${id}-counting`} defaultValue="release-notes" />
+        </Field>
+        <Field
           error="Choose a supported environment."
           htmlFor={`${id}-select`}
           label="Environment"

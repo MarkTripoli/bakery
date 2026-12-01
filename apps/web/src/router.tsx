@@ -44,6 +44,7 @@ import { FilesPage } from "./pages/FilesPage.tsx";
 import { FileVersionPage } from "./pages/FileVersionPage.tsx";
 import { folderPathOf } from "./pages/files/files-state.ts";
 import { AgentPage } from "./pages/AgentPage.tsx";
+import { EvaluationComparePage } from "./pages/EvaluationComparePage.tsx";
 import { EvaluationRunPage } from "./pages/EvaluationRunPage.tsx";
 import { AddSkillPage } from "./pages/AddSkillPage.tsx";
 import { SkillEditorPage } from "./pages/SkillEditorPage.tsx";
@@ -429,6 +430,20 @@ export const routeCoverage = [
   {
     id: "library-evaluation",
     path: "/library/evaluations/$batchId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-evaluation-compare",
+    path: "/library/evaluations/$batchId/compare",
     classification: "production",
     states: [
       "loading",
@@ -1871,6 +1886,23 @@ const evaluationRunRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const evaluationCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/evaluations/$batchId/compare",
+  validateSearch: (search: Record<string, unknown>): { other: string } => ({
+    other: typeof search.other === "string" ? search.other : "",
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <EvaluationComparePage
+      batchId={evaluationCompareRoute.useParams().batchId}
+      other={evaluationCompareRoute.useSearch().other}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
 const machinesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/machines",
@@ -3271,6 +3303,7 @@ const routeTree = rootRoute.addChildren([
   skillEditRoute,
   skillUpdateRoute,
   evaluationRunRoute,
+  evaluationCompareRoute,
   machineNewRoute,
   machineNewByHandRoute,
   machineLinkRoute,

@@ -87,6 +87,17 @@ export function useSkillDraft(
   const text = declaredText &&
     (contentRead.data === undefined ||
       isTextContent(contentRead.data.contentBase64));
+  const entryFile = draft === undefined ? null : groupFiles(draft).entry;
+  const entryRead = useQuery({
+    ...skillDraftFileQueryOptions(
+      api,
+      scope,
+      skill.id,
+      entryFile !== null && isTextMedia(entryFile.mediaType)
+        ? entryFile.id
+        : "",
+    ),
+  });
 
   const putDraft = useCallback((next: SkillDraftResponse) => {
     latest.current = typedDraft(next);
@@ -161,6 +172,11 @@ export function useSkillDraft(
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), SAVE_REST_MS);
   }, [flush]);
+
+  const rewrite = useCallback((fileId: string, value: string) => {
+    edit(fileId, value);
+    setReloads((all) => ({ ...all, [fileId]: (all[fileId] ?? 0) + 1 }));
+  }, [edit]);
 
   const dirty = Object.keys(buffers).length > 0;
   useUnsavedChanges(dirty);
@@ -445,9 +461,20 @@ export function useSkillDraft(
       : base64ToText(contentRead.data.contentBase64);
   };
 
+  const entryText = ((): string | null => {
+    if (entryFile === null) return null;
+    const unsaved = buffers[entryFile.id];
+    if (unsaved !== undefined) return unsaved;
+    return entryRead.data === undefined ||
+        !isTextContent(entryRead.data.contentBase64)
+      ? null
+      : base64ToText(entryRead.data.contentBase64);
+  })();
+
   return {
     read,
     draft,
+    entryText,
     selected,
     selectedId: chosenId,
     select: setSelectedId,
@@ -458,6 +485,7 @@ export function useSkillDraft(
     retryBody: () => void contentRead.refetch(),
     reloads,
     edit,
+    rewrite,
     dirty,
     unsavedFiles: Object.keys(buffers).length,
     drop,
