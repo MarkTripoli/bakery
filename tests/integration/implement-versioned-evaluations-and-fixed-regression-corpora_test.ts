@@ -13,10 +13,18 @@ import { withPgTransaction } from "@bakery/persistence/postgres";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleJob } from "../helpers/worker-execution.ts";
 import { recordAttempt } from "../../apps/server/src/modules/evaluations/store.ts";
+import { createEvaluationScoringWorkflow } from "../../apps/server/src/modules/evaluations/scoring-workflow.ts";
+import { OutboxEventRecordSchema } from "../../apps/server/src/platform/outbox-types.ts";
+import { toEngineEvent } from "../../apps/server/src/platform/outbox-events.ts";
 import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
 import type { SkillFileStoreOperations } from "../../apps/server/src/modules/catalog/storage.ts";
 import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import {
+  definition,
+  runBatch,
+  scoreInBackground,
+} from "../helpers/evaluation-corpus.ts";
 
 type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 type Json = Record<string, unknown>;
@@ -575,29 +583,6 @@ Deno.test("two pins that differ only in the case of the id are one pin with one 
     );
   }));
 
-/** A scorer revision with its own config (a deterministic check is {kind, config}). */
-async function definition(
-  fixture: Fixture,
-  slug: string,
-  evaluatorType: string,
-  config: unknown,
-) {
-  return await ok(
-    await call(fixture, "POST", "/v1/evaluation-definitions", {
-      body: { slug, revision: 1, evaluatorType, config },
-    }),
-    201,
-  );
-}
-
-const runBatch = async (fixture: Fixture, batchId: unknown, status = 200) =>
-  await ok(
-    await call(fixture, "POST", "/v1/evaluation-batches/" + batchId + "/run", {
-      body: {},
-    }),
-    status,
-  );
-
 /** Each case x scorer with its verdict, in a fixed order: result ids are random, so listing order is not. */
 const outcome = (rows: Json[]) =>
   rows.map((r) => [r.caseName, r.scorerId, r.state, r.reason, r.score])
@@ -777,15 +762,25 @@ Deno.test("AC3: a canceled batch is not run, and two runs at once settle each re
       await admitWith(fixture, w, { scorerIds: [check.id] }),
       201,
     );
+    await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
     const both = await Promise.all([
-      call(fixture, "POST", "/v1/evaluation-batches/" + batch.id + "/run", {
-        body: {},
-      }),
-      call(fixture, "POST", "/v1/evaluation-batches/" + batch.id + "/run", {
-        body: {},
-      }),
+      scoreInBackground(fixture, batch.id),
+      scoreInBackground(fixture, batch.id),
     ]);
-    for (const response of both) await ok(response, 200);
+    assertEquals(
+      both.map((b) => b.settled).sort(),
+      [0, 2],
+      "one execution settles both results, the other finds none left",
+    );
     const rows = await results(fixture, batch.id);
     assertEquals(rows.map((r) => [r.state, r.attemptCount]), [["passed", 1], [
       "passed",
@@ -1082,7 +1077,7 @@ Deno.test("a local run reads an inline, a blob-backed and a purged recorded outp
       }),
       201,
     );
-    await runBatch(fixture, batch.id);
+    await runBatch(fixture, batch.id, blobs);
     const rows = await results(fixture, batch.id);
     const by = (name: string) =>
       rows.find((r) => r.caseName === "out-" + name)!;
@@ -1104,3 +1099,314 @@ Deno.test("a local run reads an inline, a blob-backed and a purged recorded outp
     assertEquals(String(by("huge").reason).includes("over the 1048576"), true);
   }, { skillFileStore: objects });
 });
+
+Deno.test("running a batch only admits its offline run; the background step scores it and completes the run", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-bg", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    assertEquals(typeof admitted.runId, "string");
+    assertEquals(admitted.state, "queued");
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["missing", 0], ["missing", 0]],
+      "the request scored nothing",
+    );
+    const runStatus = async () =>
+      (await fixture.pgDatabase.query<{ status: string; step: string }>(
+        `select r.status, s.status as step from bakery.workflow_runs r
+           join bakery.run_steps s
+             on s.organization_id = r.organization_id and s.run_id = r.id
+          where r.organization_id = $1 and r.id = $2`,
+        [fixture.organizationId, admitted.runId],
+      )).rows;
+    assertEquals(await runStatus(), [{ status: "running", step: "running" }]);
+    const requested = await fixture.pgDatabase.query<{ payload: Json }>(
+      `select payload from bakery.domain_events
+        where organization_id = $1 and event_type = 'evaluation.batch.run_requested'
+          and aggregate_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(requested.rows.map((r) => r.payload), [{ batchId: batch.id }]);
+
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 2);
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["passed", 1], ["passed", 1]],
+    );
+    assertEquals(await runStatus(), [{
+      status: "completed",
+      step: "completed",
+    }]);
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+    );
+    assertEquals(read.state, "completed");
+  }));
+
+Deno.test("a batch canceled after its run was admitted has nothing more settled by the background step", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-cancel", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/cancel",
+        { body: {}, ifMatch: Number(admitted.version) },
+      ),
+    );
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 0);
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["canceled", 0], ["canceled", 0]],
+    );
+    const attempts = await fixture.pgDatabase.query<{ n: number }>(
+      `select count(*)::int as n from bakery.evaluation_attempts a
+         join bakery.evaluation_results r
+           on r.organization_id = a.organization_id and r.id = a.result_id
+        where r.organization_id = $1 and r.batch_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(attempts.rows[0]?.n, 0);
+  }));
+
+Deno.test("a repeat run queues the scoring step again while the run is unsettled, and nothing once it is settled", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-again", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const runPath = "/v1/evaluation-batches/" + batch.id + "/run";
+    const pendingRequests = async () =>
+      (await fixture.pgDatabase.query<{ delivery_key: string }>(
+        `select o.delivery_key from bakery.outbox o
+           join bakery.domain_events e
+             on e.organization_id = o.organization_id and e.id = o.event_id
+          where o.organization_id = $1 and e.aggregate_id = $2
+            and e.event_type = 'evaluation.batch.run_requested'
+            and o.status = 'pending'`,
+        [fixture.organizationId, batch.id],
+      )).rows.map((r) => r.delivery_key);
+    const admitted = await ok(
+      await call(fixture, "POST", runPath, { body: {} }),
+    );
+    assertEquals(await pendingRequests(), [
+      "evaluation-batch-run:" + admitted.runId,
+    ]);
+    await fixture.pgDatabase.query(
+      `update bakery.outbox o set status = 'failed'
+         from bakery.domain_events e
+        where e.organization_id = o.organization_id and e.id = o.event_id
+          and o.organization_id = $1 and e.aggregate_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(await pendingRequests(), []);
+
+    const again = await ok(await call(fixture, "POST", runPath, { body: {} }));
+    assertEquals(again.runId, admitted.runId, "no second run is admitted");
+    const requeued = await pendingRequests();
+    assertEquals(requeued.length, 1);
+    assertEquals(
+      requeued[0]?.startsWith("evaluation-batch-run:" + admitted.runId + ":"),
+      true,
+    );
+
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 2);
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+    );
+    assertEquals(read.state, "completed");
+
+    const settledRun = await ok(
+      await call(fixture, "POST", runPath, { body: {} }),
+    );
+    assertEquals(settledRun.runId, admitted.runId);
+    assertEquals(await pendingRequests(), requeued);
+  }));
+
+type ScoringHandler = (input: {
+  event: { data: unknown };
+  step: { run: (name: string, fn: () => Promise<unknown>) => Promise<unknown> };
+}) => Promise<Json>;
+
+function scoringHandlerFor(fixture: Fixture, stepNames: string[]) {
+  let captured: ScoringHandler | null = null;
+  const client = {
+    createFunction(_config: unknown, handler: ScoringHandler) {
+      captured = handler;
+      return {};
+    },
+  };
+  createEvaluationScoringWorkflow({
+    client: client as never,
+    database: fixture.pgDatabase,
+  });
+  const handler = captured as ScoringHandler | null;
+  if (handler === null) throw new Error("scoring handler was not registered");
+  return (data: unknown) =>
+    handler({
+      event: { data },
+      step: {
+        run: (name, fn) => {
+          stepNames.push(name);
+          return fn();
+        },
+      },
+    });
+}
+
+async function runRequestedEvents(fixture: Fixture, batchId: unknown) {
+  const rows = await fixture.pgDatabase.query(
+    `select o.id, o.delivery_key as "deliveryKey", o.destination,
+            e.id as "eventId", e.organization_id as "organizationId",
+            e.organization_sequence::text as sequence,
+            e.event_type as "eventType", e.schema_version as "schemaVersion",
+            e.application_id as "applicationId",
+            e.repository_id as "repositoryId", e.task_id as "taskId",
+            e.conversation_id as "conversationId",
+            e.aggregate_id as "aggregateId",
+            e.aggregate_version as "aggregateVersion", e.payload,
+            e.trace_id as "traceId", e.created_at as "createdAt"
+       from bakery.outbox o
+       join bakery.domain_events e on e.id = o.event_id
+      where e.aggregate_id = $1
+        and e.event_type = 'evaluation.batch.run_requested'
+      order by e.created_at`,
+    [String(batchId)],
+  );
+  return rows.rows.map((row) =>
+    toEngineEvent(OutboxEventRecordSchema.parse(row))
+  );
+}
+
+async function runStatus(fixture: Fixture, runId: unknown) {
+  const run = await fixture.pgDatabase.query<{ status: string }>(
+    "select status from bakery.workflow_runs where id = $1",
+    [String(runId)],
+  );
+  return run.rows[0].status;
+}
+
+Deno.test("the outbox event for a batch run drives the scoring function until the batch and its run complete", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "event-has-hi", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    const events = await runRequestedEvents(fixture, batch.id);
+    assertEquals(events.length, 1);
+    assertEquals(events[0].name, "bakery/evaluation.batch.run_requested.v1");
+    const score = scoringHandlerFor(fixture, []);
+    assertEquals((await score({ nonsense: true })).kind, "ignored");
+    const outcome = await score(events[0].data);
+    assertEquals(outcome.kind, "scored");
+    assertEquals(outcome.settled, 2);
+    assertEquals(await runStatus(fixture, admitted.runId), "completed");
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+    );
+    assertEquals(read.state, "completed");
+    assertEquals((await score(events[0].data)).settled, 0);
+  }));
+
+Deno.test("a batch with more missing results than one chunk holds is scored in two steps and completes", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "chunk-has-hi", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    await fixture.pgDatabase.query(
+      `insert into bakery.evaluation_results
+         (organization_id, batch_id, role, case_id, case_revision, ordinal,
+          scorer_id, scorer_revision, repetition, required, state)
+       select r.organization_id, r.batch_id, r.role, r.case_id,
+              r.case_revision, r.ordinal, r.scorer_id, r.scorer_revision, g,
+              r.required, 'missing'
+         from (select * from bakery.evaluation_results
+                where batch_id = $1 order by ordinal, id limit 1) r,
+              generate_series(2, 2101) g`,
+      [String(batch.id)],
+    );
+    const total = await fixture.pgDatabase.query<{ n: number }>(
+      "select count(*)::int as n from bakery.evaluation_results where batch_id = $1",
+      [String(batch.id)],
+    );
+    const [event] = await runRequestedEvents(fixture, batch.id);
+    const stepNames: string[] = [];
+    const outcome = await scoringHandlerFor(fixture, stepNames)(event.data);
+    assertEquals(stepNames.length, 2);
+    assertEquals(outcome.settled, total.rows[0].n);
+    assertEquals(await runStatus(fixture, admitted.runId), "completed");
+  }));

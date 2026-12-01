@@ -16,6 +16,7 @@ import {
   ok,
   results,
   runBatch,
+  scoreInBackground,
   world,
 } from "../helpers/evaluation-corpus.ts";
 
@@ -61,20 +62,24 @@ Deno.test("a fixed corpus is admitted, run and read back on the shipped routes",
         assertEquals(listed, [a.id, b.id].sort());
 
         // AC3: two runs at once settle each result once.
-        const both = await Promise.all([a.id, a.id].map((id) =>
-          call(fixture, "POST", "/v1/evaluation-batches/" + id + "/run", {
-            body: {},
-          })
-        ));
-        for (const response of both) {
-          await ok(response, 200);
-        }
+        await ok(
+          await call(
+            fixture,
+            "POST",
+            "/v1/evaluation-batches/" + a.id + "/run",
+            {
+              body: {},
+            },
+          ),
+        );
+        await Promise.all([
+          scoreInBackground(fixture, a.id),
+          scoreInBackground(fixture, a.id),
+        ]);
         await runBatch(fixture, b.id);
         await runBatch(fixture, strict.id);
         const rows = await results(fixture, a.id);
-        const checks = rows.filter((r) =>
-          r.scorerId === check.id
-        );
+        const checks = rows.filter((r) => r.scorerId === check.id);
         assertEquals(checks.map((r) => [r.state, r.attemptCount]), [[
           "passed",
           1,
