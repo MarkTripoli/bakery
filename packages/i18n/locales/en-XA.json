@@ -8214,5 +8214,12 @@
   "issues.card.loading": "⟦Çĥëçķïñĝ ŵĥëŧĥëŕ ŧĥïš ïššûë çàñ šŧàŕŧ… ŧëšŧ çôþÿ ŧ⟧",
   "projects.repository.status.loading": "⟦Ļôàðïñĝ…⟧",
   "library.workflow.versions.paused": "⟦Þàûšëð…⟧",
-  "library.workflow.versions.pausedHelp": "⟦Ñëŵ ŧàšķš ĝëŧ ŧĥïš ṽëŕšïôñ àĝàïñ ŵĥëñ ŧĥë ŵôŕķƒļôŵ ïš ŧûŕñëð ôñ. Ŧàšķš àļŕëàðÿ ŕûññïñĝ ķëëþ ŧĥëïŕ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "library.workflow.versions.pausedHelp": "⟦Ñëŵ ŧàšķš ĝëŧ ŧĥïš ṽëŕšïôñ àĝàïñ ŵĥëñ ŧĥë ŵôŕķƒļôŵ ïš ŧûŕñëð ôñ. Ŧàšķš àļŕëàðÿ ŕûññïñĝ ķëëþ ŧĥëïŕ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "auth.settings.sessions.revoke.notFoundTitle": "⟦Ŧĥïš šëššïôñ ŵàšñ'ŧ ƒôûñð ŧëšŧ ç⟧",
+  "auth.settings.sessions.revoke.notFoundDescription": "⟦Ïŧ ɱàÿ ĥàṽë àļŕëàðÿ šïĝñëð ôûŧ. ŧëšŧ çôþ⟧",
+  "auth.settings.sessions.revoke.notFoundBack": "⟦Ɓàçķ ŧô šëššïôñš ŧëš⟧",
+  "projects.list.application.slugTaken": "⟦Àñôŧĥëŕ àþþļïçàŧïôñ àļŕëàðÿ ûšëš {slug}. Çĥôôšë à ðïƒƒëŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "machines.wizard.nameBlank": "⟦Ëñŧëŕ à ñàɱë ƒôŕ ŧĥïš ɱàçĥïñë. ŧëšŧ çôþ⟧",
+  "projects.repository.setup.footnoteCheckFailed": "⟦Ŧĥë ļàšŧ ŕëàðïñëšš çĥëçķ ðïð ñôŧ þàšš. Ƒïẋ ŵĥàŧ ïŧ ƒôûñð, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "projects.repository.check.lastPassed": "⟦Ïŧ ļàšŧ þàššëð {when}, ƒôŕ ṽëŕšïôñ {version}. ŧëšŧ çôþÿ ŧëš⟧"
 }

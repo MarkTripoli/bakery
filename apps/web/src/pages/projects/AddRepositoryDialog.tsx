@@ -1,7 +1,8 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { ApplicationResponse } from "../../api/client.ts";
+import { focusAfterPaint } from "../../app/focus.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
   addRepositoryErrors,
@@ -81,6 +82,7 @@ export function AddRepositoryDialog(
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
   const [tried, setTried] = useState(false);
+  const [submittedNewSlug, setSubmittedNewSlug] = useState<string | null>(null);
   const active = applications.filter((application) =>
     application.archivedAt === null
   );
@@ -97,7 +99,16 @@ export function AddRepositoryDialog(
         : "")
       : applicationId,
   });
-  const failureKey = failure === null
+  const newSlugTaken = failure === "slugTaken" &&
+    submittedNewSlug === shownNewSlug;
+  useEffect(() => {
+    if (failure === "slugTaken") {
+      focusAfterPaint(() =>
+        globalThis.document.getElementById(`${id}-app-slug`)
+      );
+    }
+  }, [failure, id]);
+  const failureKey = failure === null || failure === "slugTaken"
     ? null
     : failure === "already"
     ? "projects.list.add.already"
@@ -237,6 +248,7 @@ export function AddRepositoryDialog(
                 globalThis.document.getElementById(`${id}-branch`)?.focus();
               }
               if (Object.keys(errors).length > 0) return;
+              setSubmittedNewSlug(creatingApplication ? shownNewSlug : null);
               onSubmit({
                 candidate: picked,
                 slug: shownSlug,
@@ -319,6 +331,13 @@ export function AddRepositoryDialog(
                       error={tried && shownNewSlug !== "" &&
                           !APPLICATION_SLUG.test(shownNewSlug)
                         ? translate("projects.list.shortNameInvalid" as never)
+                        : newSlugTaken
+                        ? translate(
+                          "projects.list.application.slugTaken" as never,
+                          {
+                            slug: shownNewSlug,
+                          },
+                        )
                         : undefined}
                     >
                       <UI.TextInput
@@ -327,6 +346,7 @@ export function AddRepositoryDialog(
                         type="text"
                         autoComplete="off"
                         value={shownNewSlug}
+                        invalid={newSlugTaken || undefined}
                         onChange={(value) => {
                           setNewSlugEdited(true);
                           setNewSlug(value.slice(0, 100));

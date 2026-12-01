@@ -8214,5 +8214,12 @@
   "issues.card.loading": "⟪Checking whether this issue can start…⟫",
   "projects.repository.status.loading": "⟪Loading⟫",
   "library.workflow.versions.paused": "⟪Paused⟫",
-  "library.workflow.versions.pausedHelp": "⟪New tasks get this version again when the workflow is turned on. Tasks already running keep their version.⟫"
+  "library.workflow.versions.pausedHelp": "⟪New tasks get this version again when the workflow is turned on. Tasks already running keep their version.⟫",
+  "auth.settings.sessions.revoke.notFoundTitle": "⟪This session wasn't found⟫",
+  "auth.settings.sessions.revoke.notFoundDescription": "⟪It may have already signed out.⟫",
+  "auth.settings.sessions.revoke.notFoundBack": "⟪Back to sessions⟫",
+  "projects.list.application.slugTaken": "⟪Another application already uses {slug}. Choose a different one.⟫",
+  "machines.wizard.nameBlank": "⟪Enter a name for this machine.⟫",
+  "projects.repository.setup.footnoteCheckFailed": "⟪The last readiness check did not pass. Fix what it found, then check again.⟫",
+  "projects.repository.check.lastPassed": "⟪It last passed {when}, for version {version}.⟫"
 }
