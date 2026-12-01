@@ -14,6 +14,7 @@ import {
   lastCheckProblems,
   newPermissions,
   passedTry,
+  plainProblem,
 } from "../../app/plugin-authoring.ts";
 import { capabilitiesOf, type PluginCapability } from "../../app/plugins.ts";
 import { focusAfterPaint } from "../../app/focus.ts";
@@ -168,7 +169,15 @@ export function AuthoringResult(
               <UI.Stack gap="tight" role="list">
                 {problems.map((problem) => (
                   <div key={problem} role="listitem">
-                    <UI.Text>{problem}</UI.Text>
+                    <UI.Text>
+                      {plainProblem(
+                        problem,
+                        (capability) =>
+                          translate(
+                            `settings.plugins.permission.${capability}`,
+                          ),
+                      )}
+                    </UI.Text>
                   </div>
                 ))}
               </UI.Stack>
@@ -207,14 +216,15 @@ export function AuthoringResult(
     );
   }
 
+  const on = startedOn || turnedOn;
   const headline = outcome === "updated"
     ? translate("settings.plugins.create.result.updated", { name })
-    : startedOn
+    : on
     ? translate("settings.plugins.create.result.onHeading", { name })
     : translate("settings.plugins.create.result.ready", { name });
   const body = outcome === "updated"
     ? translate("settings.plugins.create.result.updatedBody")
-    : startedOn
+    : on
     ? translate("settings.plugins.create.result.onBody")
     : translate("settings.plugins.create.result.readyBody");
 

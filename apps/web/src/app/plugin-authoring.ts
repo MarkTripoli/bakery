@@ -122,6 +122,17 @@ export function lastCheckProblems(
   return [...new Set(last.diagnostics.map(problemText))].slice(0, MAX_PROBLEMS);
 }
 
+export function plainProblem(
+  text: string,
+  nameOf: (capability: PluginCapability) => string,
+): string {
+  return PLUGIN_CAPABILITIES.reduce(
+    (said, capability) =>
+      said.split(capability).join(`“${nameOf(capability)}”`),
+    text,
+  );
+}
+
 export function newPermissions(
   before: readonly PluginCapability[],
   ticked: readonly PluginCapability[],

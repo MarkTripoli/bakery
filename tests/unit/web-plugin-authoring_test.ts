@@ -8,6 +8,7 @@ import {
   newPermissions,
   normalizeBudget,
   passedTry,
+  plainProblem,
 } from "../../apps/web/src/app/plugin-authoring.ts";
 import {
   authoringRunOf,
@@ -169,6 +170,18 @@ Deno.test("the problems shown are the last try's, as plain sentences without rep
     '{"code":7}',
   ]);
   assertEquals(lastCheckProblems(run()), []);
+});
+
+Deno.test("a permission id in a problem is said as the name the person ticked", () => {
+  const nameOf = (capability: string) => `name of ${capability}`;
+  assertEquals(
+    plainProblem("asks for ui.page and jobs.schedule", nameOf),
+    "asks for “name of ui.page” and “name of jobs.schedule”",
+  );
+  assertEquals(
+    plainProblem("the page file is missing", nameOf),
+    "the page file is missing",
+  );
 });
 
 Deno.test("a version knows the run that wrote it only when Bakery wrote it", () => {

@@ -160,6 +160,20 @@ type Fixture = {
   networkFailure: boolean;
 };
 
+async function expectButtonsFullWidth(page: Page) {
+  if ((page.viewportSize()?.width ?? 1440) >= 744) return;
+  const gaps = await page.locator("[data-form-actions]").first().evaluate(
+    (row) => {
+      const width = Math.round(row.getBoundingClientRect().width);
+      return [...row.querySelectorAll("button")].map((button) =>
+        Math.round(button.getBoundingClientRect().width) - width
+      );
+    },
+  );
+  expect(gaps.length).toBeGreaterThan(0);
+  expect(gaps.every((gap) => gap === 0)).toBe(true);
+}
+
 async function authoringFixture(
   page: Page,
   options: {
@@ -398,6 +412,7 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("Cost: $0.42")).toBeVisible();
     await expect(page.getByText("Read the data it has saved")).toBeVisible();
     await still(page, "plugin-authoring-ready");
+    await expectButtonsFullWidth(page);
     if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
       await page.waitForTimeout(1500);
     }
@@ -414,6 +429,15 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("Meetings is on.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open plugin" }))
       .toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: "Meetings is installed for you and turned on.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByText("Meetings is ready.")).toHaveCount(0);
+    await expect(page.getByText("turned off. Read what it does")).toHaveCount(
+      0,
+    );
     const turnOn = fixture.sent[1];
     expect(turnOn.method).toBe("PATCH");
     expect(turnOn.body).toEqual({ status: "enabled" });
@@ -452,7 +476,7 @@ test.describe("Create with AI", () => {
           attempts: [
             failedAttempt(1, ["old problem"]),
             failedAttempt(2, [
-              "The manifest asks for ui.page, which was not allowed.",
+              "The plugin asks for ui.page, but you did not tick it.",
               { message: "The page file is missing." },
             ]),
           ],
@@ -469,11 +493,15 @@ test.describe("Create with AI", () => {
       }),
     ).toBeFocused();
     await expect(
-      page.getByText("The manifest asks for ui.page, which was not allowed."),
+      page.getByText(
+        "The plugin asks for “Add its own pages to Bakery”, but you did not tick it.",
+      ),
     ).toBeVisible();
+    await expect(page.getByText("manifest")).toHaveCount(0);
     await expect(page.getByText("The page file is missing.")).toBeVisible();
     await expect(page.getByText("old problem")).toHaveCount(0);
     await still(page, "plugin-authoring-blocked");
+    await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Change the request" }).click();
     await expect(page.getByLabel("What should the plugin do?")).toHaveValue(
       "Show my meetings",
@@ -526,6 +554,7 @@ test.describe("Create with AI", () => {
       }),
     ).toBeVisible();
     await still(page, "plugin-authoring-budget");
+    await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Raise the limit and try again" })
       .click();
     await expect(page.getByLabel("Spend limit")).toBeFocused();
@@ -544,6 +573,7 @@ test.describe("Create with AI", () => {
       ),
     ).toBeVisible();
     await still(page, "plugin-authoring-interrupted");
+    await expectButtonsFullWidth(page);
     await page.getByRole("button", { name: "Try again" }).click();
     await expect.poll(() => fixture.sent.length).toBe(2);
     expect(fixture.sent[0].key).not.toBe(fixture.sent[1].key);
