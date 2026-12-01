@@ -213,12 +213,80 @@ for (
 
     test("a set of test cases that no longer exists is explained under the field", async ({ page }) => {
       const { dialog } = await openDialog(page, {
-        start: { createFails: { status: 404, code: "RESOURCE_NOT_FOUND" } },
+        start: {
+          createFails: { status: 404, code: "RESOURCE_NOT_FOUND" },
+          lostAfterRefusal: "dataset",
+        },
       });
       await fillValid(dialog);
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(dialog.getByText("That set of test cases no longer exists."))
         .toBeVisible();
+    });
+
+    test("a scorer that no longer exists is explained under Scorers, not under the test cases", async ({ page }) => {
+      const { dialog } = await openDialog(page, {
+        start: {
+          createFails: { status: 404, code: "RESOURCE_NOT_FOUND" },
+          lostAfterRefusal: "scorer",
+        },
+      });
+      await fillValid(dialog);
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      await expect(
+        dialog.getByText("A scorer was turned off just now. Choose again."),
+      ).toBeVisible();
+      await expect(dialog.getByText("That set of test cases no longer exists."))
+        .toHaveCount(0);
+      await expect(dialog.getByRole("combobox", { name: /Test cases/ }))
+        .toHaveValue(IDS.dataset);
+      await still(page, "evaluation-start-scorer-gone");
+    });
+
+    test("a version that cannot be measured is explained under Version", async ({ page }) => {
+      const { dialog } = await openDialog(page, {
+        start: {
+          createFails: {
+            status: 422,
+            code: "UNPROCESSABLE",
+            issues: [{
+              path: "/candidate",
+              code: "not_published",
+              message: "not_published",
+            }],
+          },
+        },
+      });
+      await fillValid(dialog);
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      await expect(
+        dialog.getByText("That version cannot be measured. Choose another."),
+      ).toBeVisible();
+      await expect(
+        dialog.getByText(
+          "The run was not started. Nothing changed. Try again.",
+        ),
+      ).toHaveCount(0);
+    });
+
+    test("a list cut short says so", async ({ page }) => {
+      const { dialog } = await openDialog(page, {
+        start: { moreSetsThanListed: true },
+      });
+      await expect(
+        dialog.getByText(
+          "Only the first test-case sets and scorers are listed. Some may be missing.",
+        ),
+      ).toBeVisible();
+    });
+
+    test("with every error showing, the footer can still be scrolled to and pressed", async ({ page }) => {
+      const { dialog } = await openDialog(page, {});
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      const start = dialog.getByRole("button", { name: "Start run" });
+      await start.scrollIntoViewIfNeeded();
+      await expect(start).toBeInViewport();
+      await still(page, "evaluation-start-errors-scrolled");
     });
 
     test("any other refusal says nothing changed and the same press can be tried again", async ({ page }) => {

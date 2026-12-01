@@ -170,27 +170,58 @@ Deno.test("the measurement count multiplies the factors and the summary leaves o
   );
 });
 
+const known = {
+  datasetId: "d1",
+  scorerIds: ["s1"],
+  knownDatasetIds: ["d1"],
+  knownScorerIds: ["s1"],
+};
+
 Deno.test("a refusal is read from the server's issue path and code", () => {
   assertEquals(
     startRefusal(
       refusal(422, [{ path: "/datasetId", message: "batch_too_large" }]),
+      known,
     ),
     { field: "dataset", problem: "tooLarge", reload: false },
   );
   assertEquals(
     startRefusal(
       refusal(422, [{ path: "/scorerIds", message: "scorer_disabled" }]),
+      known,
     ),
     { field: "scorers", problem: "scorerOff", reload: true },
   );
-  assertEquals(startRefusal(refusal(404)), {
-    field: "dataset",
-    problem: "datasetGone",
-    reload: true,
-  });
-  assertEquals(startRefusal(refusal(500)), { field: null });
-  assertEquals(startRefusal({ kind: "network" }), { field: null });
-  assertEquals(startRefusal(new Error("boom")), { field: null });
+  assertEquals(
+    startRefusal(
+      refusal(422, [{ path: "/candidate", message: "not_published" }]),
+      known,
+    ),
+    { field: "version", problem: "versionRefused", reload: false },
+  );
+  assertEquals(startRefusal(refusal(500), known), { field: null });
+  assertEquals(startRefusal({ kind: "network" }, known), { field: null });
+  assertEquals(startRefusal(new Error("boom"), known), { field: null });
+});
+
+Deno.test("a 404 lands on whichever list no longer holds the chosen id", () => {
+  assertEquals(
+    startRefusal(refusal(404), { ...known, knownDatasetIds: ["d2"] }),
+    { field: "dataset", problem: "datasetGone", reload: true },
+  );
+  assertEquals(
+    startRefusal(refusal(404), { ...known, knownScorerIds: ["s9"] }),
+    { field: "scorers", problem: "scorerOff", reload: true },
+  );
+  assertEquals(
+    startRefusal(refusal(404), {
+      ...known,
+      knownDatasetIds: [],
+      knownScorerIds: [],
+    }),
+    { field: "dataset", problem: "datasetGone", reload: true },
+  );
+  assertEquals(startRefusal(refusal(404), known), { field: null });
 });
 
 Deno.test("only a run that is waiting or running has measurements still to make", () => {

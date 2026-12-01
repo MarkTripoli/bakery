@@ -5886,6 +5886,8 @@
   "library.evaluations.start.problem.tooLarge": "That is more than one run can hold. Choose fewer scorers or repeats, or a smaller set.",
   "library.evaluations.start.problem.scorerOff": "A scorer was turned off just now. Choose again.",
   "library.evaluations.start.problem.datasetGone": "That set of test cases no longer exists.",
+  "library.evaluations.start.problem.versionRefused": "That version cannot be measured. Choose another.",
+  "library.evaluations.start.truncated": "Only the first test-case sets and scorers are listed. Some may be missing.",
   "library.evaluations.start.failed": "The run was not started. Nothing changed. Try again.",
   "library.evaluation.notStarted": "This run has not started measuring.",
   "library.evaluation.notStarted.who": "Someone who can start runs must start it.",

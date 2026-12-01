@@ -118,10 +118,10 @@ export function LibraryPage() {
   const [importing, setImporting] = useState(false);
   const [newSkill, setNewSkill] = useState(false);
   const [startingRun, setStartingRun] = useState(false);
-  const importOpener = useRef<HTMLElement | null>(null);
+  const dialogOpener = useRef<HTMLElement | null>(null);
   const copyOpener = useRef<HTMLElement | null>(null);
   const openNewSkill = () => {
-    importOpener.current = document.activeElement instanceof HTMLElement
+    dialogOpener.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
     setNewSkill(true);
@@ -590,7 +590,7 @@ export function LibraryPage() {
         variant="primary"
         disabled={offlineNow}
         onClick={() => {
-          importOpener.current = document.activeElement instanceof HTMLElement
+          dialogOpener.current = document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
           setStartingRun(true);
@@ -607,7 +607,7 @@ export function LibraryPage() {
           variant="secondary"
           disabled={offlineNow}
           onClick={() => {
-            importOpener.current = document.activeElement instanceof HTMLElement
+            dialogOpener.current = document.activeElement instanceof HTMLElement
               ? document.activeElement
               : null;
             setImporting(true);
@@ -729,7 +729,7 @@ export function LibraryPage() {
           <SkillNewDialog
             onClose={() => {
               setNewSkill(false);
-              focusAfterPaint(() => importOpener.current);
+              focusAfterPaint(() => dialogOpener.current);
             }}
           />
         )
@@ -739,7 +739,7 @@ export function LibraryPage() {
           <EvaluationStartDialog
             onClose={() => {
               setStartingRun(false);
-              focusAfterPaint(() => importOpener.current);
+              focusAfterPaint(() => dialogOpener.current);
             }}
           />
         )
@@ -749,7 +749,7 @@ export function LibraryPage() {
           <ImportDialog
             onClose={() => {
               setImporting(false);
-              focusAfterPaint(() => importOpener.current);
+              focusAfterPaint(() => dialogOpener.current);
             }}
             onMade={(workflow) => {
               setImporting(false);

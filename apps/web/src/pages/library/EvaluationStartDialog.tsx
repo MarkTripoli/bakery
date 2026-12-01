@@ -132,7 +132,17 @@ export function EvaluationStartDialog(
     } catch (error) {
       const status = failureStatus(error);
       if (status !== null && status < 500) key.current = null;
-      const found = startRefusal(error);
+      const fresh = status === 404
+        ? await Promise.all([datasets.refetch(), definitions.refetch()])
+        : null;
+      const found = startRefusal(error, {
+        datasetId: form.datasetId,
+        scorerIds: form.scorerIds,
+        knownDatasetIds: (fresh?.[0].data?.items ?? datasets.data?.items ?? [])
+          .map((dataset) => dataset.id),
+        knownScorerIds: (fresh?.[1].data?.items ?? everyDefinition)
+          .map((definition) => definition.id),
+      });
       if (found.field === null) {
         setFailed(true);
         return;
@@ -284,6 +294,14 @@ export function EvaluationStartDialog(
     )
     : (
       <UI.Stack gap="standard">
+        {datasets.data?.truncated === true ||
+            definitions.data?.truncated === true
+          ? (
+            <UI.InlineNotice tone="warning" role="status">
+              {translate("library.evaluations.start.truncated")}
+            </UI.InlineNotice>
+          )
+          : null}
         <UI.Combobox
           label={translate("library.evaluations.start.what")}
           required

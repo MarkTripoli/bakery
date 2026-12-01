@@ -224,6 +224,8 @@ export type StartOptions = {
   runFails?: boolean;
   runLimit?: number;
   holdCreate?: boolean;
+  lostAfterRefusal?: "dataset" | "scorer";
+  moreSetsThanListed?: boolean;
 };
 
 export type EvaluationsOptions = {
@@ -972,6 +974,18 @@ export async function evaluationsFixture(
   });
   const pageJson = (route: Route, items: unknown[]) =>
     json(route, { items, nextCursor: null });
+  let refused = false;
+  const datasetFixture = {
+    id: IDS.dataset,
+    name: "Support questions",
+    cases: CASES.map((entry) => ({
+      caseId: entry.id,
+      caseRevision: 1,
+    })),
+    digest: "a".repeat(64),
+    createdAt: STAMP,
+  };
+
   await page.route(
     (url) => url.pathname === "/v1/workflows",
     (route) => {
@@ -1047,18 +1061,21 @@ export async function evaluationsFixture(
     (url) => url.pathname === "/v1/evaluation-datasets",
     (route) => {
       record(route);
+      const hasCursor = new URL(route.request().url()).searchParams.has(
+        "cursor",
+      );
+      if (start.moreSetsThanListed === true) {
+        return json(route, {
+          items: hasCursor ? [] : [datasetFixture],
+          nextCursor: "more",
+        });
+      }
       return pageJson(
         route,
-        start.noDatasets === true ? [] : [{
-          id: IDS.dataset,
-          name: "Support questions",
-          cases: CASES.map((entry) => ({
-            caseId: entry.id,
-            caseRevision: 1,
-          })),
-          digest: "a".repeat(64),
-          createdAt: STAMP,
-        }],
+        start.noDatasets === true ||
+          (refused && start.lostAfterRefusal === "dataset")
+          ? []
+          : [datasetFixture],
       );
     },
   );
@@ -1066,7 +1083,12 @@ export async function evaluationsFixture(
     (url) => url.pathname === "/v1/evaluation-definitions",
     (route) => {
       record(route);
-      return pageJson(route, definitions);
+      return pageJson(
+        route,
+        refused && start.lostAfterRefusal === "scorer"
+          ? definitions.filter((entry) => entry.id !== IDS.scorerExact)
+          : definitions,
+      );
     },
   );
   let made = 0;
@@ -1084,6 +1106,7 @@ export async function evaluationsFixture(
       const { request } = record(route);
       await heldCreate;
       if (start.createFails !== undefined) {
+        refused = true;
         return route.fulfill({
           status: start.createFails.status,
           contentType: "application/problem+json",
