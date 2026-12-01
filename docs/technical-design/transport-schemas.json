@@ -40425,6 +40425,7 @@
         "fromRelease",
         "toRelease",
         "detail",
+        "workHeld",
         "dismissedAt"
       ],
       "fieldTypes": {
@@ -40435,6 +40436,7 @@
         "fromRelease": "string|null",
         "toRelease": "string|null",
         "detail": "string|null",
+        "workHeld": "enum(state_moved|effect_uncertain)|null",
         "dismissedAt": "timestamp|null"
       },
       "nullableFields": [
@@ -40442,6 +40444,7 @@
         "fromRelease",
         "toRelease",
         "detail",
+        "workHeld",
         "dismissedAt"
       ],
       "description": "One thing that happened to the installed version of Bakery: an install, an update, a going back, a refusal, an answer given at the server's terminal, or a switch that was interrupted. Words and release ids only: no path, secret or task title. Installation administrators only.",
@@ -40453,6 +40456,7 @@
         "fromRelease": "The release id (the commit it was built from) the event moved away from or tried to move to, or null when it does not apply.",
         "toRelease": "The release id the event moved to or kept, or null when it does not apply.",
         "detail": "The launcher's first line for a refusal, in words; null for every other kind.",
+        "workHeld": "For rolled_back only: the going back worked but work stays held until a person checks it. state_moved: tasks, questions or budgets changed while Bakery was paused. effect_uncertain: an outside action may or may not have happened. Null when work resumed, and for every other kind.",
         "dismissedAt": "When an administrator dismissed the notice about this event, or null. The event stays in the history."
       }
     },

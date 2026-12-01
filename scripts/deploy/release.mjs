@@ -565,9 +565,12 @@ export async function transition(
   if (pausing) {
     await store.write({ ...old, paused: sha });
     try {
-      await (rollback
+      const quiet = await (rollback
         ? operations.pause(sha, { rollback: true })
         : operations.pause(sha));
+      if (rollback) {
+        reportPause(progress, quiet);
+      }
     } catch (error) {
       try {
         await store.write(old);
@@ -647,6 +650,7 @@ export async function transition(
           : UPDATE_EVENT_KINDS.Updated,
         from: old.active.sha,
         to: sha,
+        ...(rollback ? { detail: error.message } : {}),
       });
     }
     if (settled.has(error)) throw error;
@@ -711,6 +715,17 @@ async function setMarker(operations, on) {
 // Errors an undoUpdate has already dealt with. finish() undoes a failure and
 // rethrows it into transition(), whose own catch must not ask or record again.
 const settled = new WeakSet();
+
+function reportPause(progress, quiet) {
+  if (typeof quiet !== "object" || quiet === null) return;
+  progress({
+    paused: {
+      drained: quiet.drained === true,
+      attemptsFenced: Number(quiet.attemptsFenced) || 0,
+      effectsHeld: Number(quiet.effectsHeld) || 0,
+    },
+  });
+}
 
 async function undoUpdate(store, operations, error, context) {
   const result = await undoUpdateOnce(store, operations, error, context);
@@ -1441,6 +1456,10 @@ async function main() {
       notes.resumed = event.resumed;
       return;
     }
+    if ("paused" in event) {
+      notes.paused = event.paused;
+      return;
+    }
     if ("recorded" in event) {
       (notes.recorded ??= []).push(event.recorded);
       return;
@@ -1466,6 +1485,7 @@ async function main() {
         previous: state?.previous?.sha ?? null,
         phase: state?.phase ?? null,
         gate: error?.gate,
+        paused: notes.paused,
       })
     ) console.error(line);
     // A refusal that changed nothing is still a line of the history.
@@ -1568,7 +1588,15 @@ async function run(
         false,
         progress,
       );
-      for (const line of completionLines("rollback", done, state)) {
+      for (
+        const line of completionLines(
+          "rollback",
+          done,
+          state,
+          notes.resumed,
+          notes.paused,
+        )
+      ) {
         console.log(line);
       }
       break;

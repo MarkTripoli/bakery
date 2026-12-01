@@ -130872,6 +130872,23 @@ export const clientManifest = {
           ],
           "description": "InstallationUpdateEvent.detail may be null in this transport value."
         },
+        "workHeld": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "state_moved",
+                "effect_uncertain"
+              ],
+              "description": "For rolled_back only: the going back worked but work stays held until a person checks it. state_moved: tasks, questions or budgets changed while Bakery was paused. effect_uncertain: an outside action may or may not have happened. Null when work resumed, and for every other kind."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "InstallationUpdateEvent.workHeld may be null in this transport value."
+        },
         "dismissedAt": {
           "anyOf": [
             {
@@ -130896,6 +130913,7 @@ export const clientManifest = {
         "fromRelease",
         "toRelease",
         "detail",
+        "workHeld",
         "dismissedAt"
       ],
       "additionalProperties": false,
@@ -131060,6 +131078,23 @@ export const clientManifest = {
                   ],
                   "description": "InstallationUpdateEvent.detail may be null in this transport value."
                 },
+                "workHeld": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "state_moved",
+                        "effect_uncertain"
+                      ],
+                      "description": "For rolled_back only: the going back worked but work stays held until a person checks it. state_moved: tasks, questions or budgets changed while Bakery was paused. effect_uncertain: an outside action may or may not have happened. Null when work resumed, and for every other kind."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "InstallationUpdateEvent.workHeld may be null in this transport value."
+                },
                 "dismissedAt": {
                   "anyOf": [
                     {
@@ -131084,6 +131119,7 @@ export const clientManifest = {
                 "fromRelease",
                 "toRelease",
                 "detail",
+                "workHeld",
                 "dismissedAt"
               ],
               "additionalProperties": false,
@@ -131547,6 +131583,23 @@ export const clientManifest = {
                 ],
                 "description": "InstallationUpdateEvent.detail may be null in this transport value."
               },
+              "workHeld": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "state_moved",
+                      "effect_uncertain"
+                    ],
+                    "description": "For rolled_back only: the going back worked but work stays held until a person checks it. state_moved: tasks, questions or budgets changed while Bakery was paused. effect_uncertain: an outside action may or may not have happened. Null when work resumed, and for every other kind."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "InstallationUpdateEvent.workHeld may be null in this transport value."
+              },
               "dismissedAt": {
                 "anyOf": [
                   {
@@ -131571,6 +131624,7 @@ export const clientManifest = {
               "fromRelease",
               "toRelease",
               "detail",
+              "workHeld",
               "dismissedAt"
             ],
             "additionalProperties": false,
