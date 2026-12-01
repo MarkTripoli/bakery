@@ -8798,5 +8798,6 @@
   "installation.monitoring.alerts.channel.tabs.settingsUnsaved": "⟪Settings · not saved⟫",
   "installation.monitoring.alerts.channel.tabs.test": "⟪Test⟫",
   "installation.monitoring.alerts.channel.tabs.secret": "⟪Signing secret⟫",
-  "installation.monitoring.alerts.rule.limitHeading": "⟪The limit⟫"
+  "installation.monitoring.alerts.rule.limitHeading": "⟪The limit⟫",
+  "installation.monitoring.alerts.channel.status.sectionHeading": "⟪Status⟫"
 }

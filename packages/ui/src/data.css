@@ -1511,6 +1511,12 @@
   block-size: var(--space-1-5);
   inline-size: var(--space-1-5);
 }
+[role="tab"] .ui-status-dot {
+  background: transparent;
+  gap: var(--space-0);
+  margin-inline-start: var(--space-1-5);
+  padding: var(--space-0);
+}
 .ui-status-dot--strong {
   font: var(--type-label);
   gap: var(--space-1-5);

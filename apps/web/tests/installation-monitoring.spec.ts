@@ -156,6 +156,8 @@ for (
       await expect(
         page.getByText("What to send: Workflow results, System health"),
       ).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "monitoring-add");
       await page.getByRole("button", { name: "Change" }).click();
       await expect(page.getByRole("checkbox", { name: "Cost and token use" }))
         .toBeDisabled();
@@ -166,7 +168,7 @@ for (
       await expect(page.getByRole("button", { name: "Save and turn on" }))
         .toBeDisabled();
       await page.mouse.move(700, 700);
-      await still(page, "monitoring-add");
+      await still(page, "monitoring-add-what-to-send");
     });
 
     test("adding sends the form's values and lists the new destination", async ({ page }) => {

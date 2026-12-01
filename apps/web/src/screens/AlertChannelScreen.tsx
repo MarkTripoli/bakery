@@ -315,7 +315,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
   );
   const statusSection = editing === null ? null : (
     <UI.SettingsSection
-      title={translate(`${A}channel.status.heading`)}
+      title={translate(`${A}channel.status.sectionHeading`)}
       variant="stack"
     >
       <UI.DescriptionList>

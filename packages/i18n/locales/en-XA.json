@@ -8798,5 +8798,6 @@
   "installation.monitoring.alerts.channel.tabs.settingsUnsaved": "⟦Šëŧŧïñĝš · ñôŧ šàṽëð ŧëšŧ⟧",
   "installation.monitoring.alerts.channel.tabs.test": "⟦Ŧëšŧ⟧",
   "installation.monitoring.alerts.channel.tabs.secret": "⟦Šïĝñïñĝ šëçŕëŧ ŧë⟧",
-  "installation.monitoring.alerts.rule.limitHeading": "⟦Ŧĥë ļïɱïŧ ŧ⟧"
+  "installation.monitoring.alerts.rule.limitHeading": "⟦Ŧĥë ļïɱïŧ ŧ⟧",
+  "installation.monitoring.alerts.channel.status.sectionHeading": "⟦Šŧàŧûš…⟧"
 }

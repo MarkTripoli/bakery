@@ -8784,6 +8784,7 @@
   "installation.monitoring.alerts.channel.removeCancel": "Cancel",
   "installation.monitoring.alerts.channel.failing": "{name} did not accept the last message.",
   "installation.monitoring.alerts.channel.status.heading": "Last answer",
+  "installation.monitoring.alerts.channel.status.sectionHeading": "Status",
   "installation.monitoring.alerts.channel.status.never": "Nothing has been sent yet.",
   "installation.monitoring.alerts.channel.notFound.title": "This channel was not found",
   "installation.monitoring.alerts.channel.notFound.body": "It may have been removed. Go back to Alerts to see the others.",
