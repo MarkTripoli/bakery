@@ -17,7 +17,14 @@ const row = (
   caseId: string,
   left: Parameters<typeof compareGroupOf>[0],
   right: Parameters<typeof compareGroupOf>[1],
-) => ({ caseId, scorerId: "s1", left, right });
+) => ({
+  caseId,
+  caseName: `Case ${caseId}`,
+  scorerId: "s1",
+  scorerSlug: "slug-s1",
+  left,
+  right,
+});
 
 Deno.test("a pair is grouped by what happened to the case between the runs", () => {
   assertEquals(compareGroupOf("passed", "failed"), "nowFailing");
@@ -71,25 +78,40 @@ Deno.test("a measure reads its change from the percents shown, and an unmeasured
     measures: [
       {
         scorerId: "s1",
+        scorerSlug: "slug-s1",
         left: { passRate: 0.8, cases: 10 },
         right: { passRate: 0.85, cases: 10 },
         change: 0.05,
       },
       {
         scorerId: "s2",
+        scorerSlug: "slug-s2",
         left: { passRate: null, cases: 0 },
         right: { passRate: 0.5, cases: 4 },
         change: null,
       },
       {
         scorerId: "s3",
+        scorerSlug: "slug-s3",
         left: { passRate: 0.5, cases: 4 },
         right: { passRate: 0.5, cases: 4 },
         change: 0,
       },
     ],
-    cases: [{ caseId: "a", scorerId: "s1", left: "passed", right: "passed" }],
-    onlyLeft: [{ caseId: "b", scorerId: "s1" }],
+    cases: [{
+      caseId: "a",
+      caseName: "Case a",
+      scorerId: "s1",
+      scorerSlug: "slug-s1",
+      left: "passed",
+      right: "passed",
+    }],
+    onlyLeft: [{
+      caseId: "b",
+      caseName: "Case b",
+      scorerId: "s1",
+      scorerSlug: "slug-s1",
+    }],
     onlyRight: [],
   });
   assertEquals(measures[0].change, { kind: "up", points: 5 });

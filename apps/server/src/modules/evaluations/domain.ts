@@ -279,6 +279,38 @@ export function compareBatches(
   return { measures, cases, unpaired: { onlyLeft, onlyRight } };
 }
 
+export type ComparisonNames = Readonly<{
+  cases: ReadonlyMap<string, string>;
+  scorers: ReadonlyMap<string, string>;
+}>;
+
+export function nameComparison(
+  out: ReturnType<typeof compareBatches>,
+  names: ComparisonNames,
+) {
+  const known = (map: ReadonlyMap<string, string>, id: string) => {
+    const name = map.get(id);
+    if (name === undefined) throw new Error("comparison names no " + id);
+    return name;
+  };
+  const scorerSlug = (scorerId: string) => known(names.scorers, scorerId);
+  const pair = (x: { caseId: string; scorerId: string }) => ({
+    caseId: x.caseId,
+    caseName: known(names.cases, x.caseId),
+    scorerId: x.scorerId,
+    scorerSlug: scorerSlug(x.scorerId),
+  });
+  return {
+    measures: out.measures.map((m) => ({
+      ...m,
+      scorerSlug: scorerSlug(m.scorerId),
+    })),
+    cases: out.cases.map((c) => ({ ...pair(c), left: c.left, right: c.right })),
+    onlyLeft: out.unpaired.onlyLeft.map(pair),
+    onlyRight: out.unpaired.onlyRight.map(pair),
+  };
+}
+
 /**
  * The gate from per-state counts plus the blockers read for them: the same
  * answer as judgeGate, for a batch read that does not load every result.
