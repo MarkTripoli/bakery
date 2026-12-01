@@ -583,4 +583,5 @@ test("on a phone History and View as code sit in More and no toolbar label wraps
   await expect(
     page.getByRole("button", { name: "View as code", exact: true }),
   ).toBeVisible();
+  await still(page, "suggested-edit-more-menu");
 });
