@@ -39,12 +39,15 @@ import {
 } from "./maintenance.ts";
 import { reportMaintenance } from "./maintenance-delivery.ts";
 import { listWorkerAgents, updateWorkerAgent } from "./worker-agents.ts";
+import { listAllSignIns, listMachineSignIns } from "./provider-sign-ins.ts";
 import {
   cancelProviderAuthAttempt,
   checkProviderBinding,
   chooseProviderBindingAccount,
   createProviderAuthAttempt,
   createProviderBinding,
+  disableProviderBinding,
+  enableProviderBinding,
   getProviderAuthAttempt,
   listModelProviderAccounts,
   listProviderBindings,
@@ -288,6 +291,7 @@ export function createExecutionRoutes(
   app.use("/v1/workers/*", options.browserSession);
   app.use("/v1/workers/*", rejectMalformedWorkerIds(options.publicBaseUrl));
   app.use("/v1/model-provider-accounts", options.browserSession);
+  app.use("/v1/provider-bindings", options.browserSession);
   app.post(
     "/v1/worker-enrollments",
     routeHandler(options, (context) => enrollWorker(context, options)),
@@ -452,6 +456,28 @@ export function createExecutionRoutes(
       options,
       (context) => signOutProviderBinding(context, options),
     ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/turn-offs",
+    routeHandler(
+      options,
+      (context) => disableProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/turn-ons",
+    routeHandler(
+      options,
+      (context) => enableProviderBinding(context, options),
+    ),
+  );
+  app.get(
+    "/v1/provider-bindings",
+    routeHandler(options, (context) => listAllSignIns(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/sign-ins",
+    routeHandler(options, (context) => listMachineSignIns(context, options)),
   );
   app.post(
     "/v1/workers/:id/provider-bindings/:bindingId/account-choices",
