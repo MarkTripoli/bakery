@@ -709,12 +709,6 @@ type LineCountRow = {
   categories: LineCount["categories"];
 };
 
-/**
- * The organization's pull requests that can bear on the window, bounded: any
- * lifecycle time before the window's end and not finished before its start,
- * plus those registered in the window whose times are still unknown. A scope
- * larger than MAX_SCOPE_ROWS is refused rather than silently truncated.
- */
 async function readTaskQuality(
   tx: PgTransactionClient,
   organizationId: string,
@@ -765,6 +759,12 @@ async function readTaskQuality(
   return { firstPass, rounds };
 }
 
+/**
+ * The organization's pull requests that can bear on the window, bounded: any
+ * lifecycle time before the window's end and not finished before its start,
+ * plus those registered in the window whose times are still unknown. A scope
+ * larger than MAX_SCOPE_ROWS is refused rather than silently truncated.
+ */
 async function readFacts(
   tx: PgTransactionClient,
   organizationId: string,
