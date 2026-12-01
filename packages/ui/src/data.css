@@ -2677,8 +2677,6 @@
 .ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox + .ui-text {
   padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
 }
-/* On a phone the save row stacks, full width, Save first, and a button that
-   stands alone in a section is full width too. */
 @media (max-width: 743px) {
   .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions],
   .ui-settings-content[data-page="installation-alert-channel"] .ui-inline--end[data-form-actions],

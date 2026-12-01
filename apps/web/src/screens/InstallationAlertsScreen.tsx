@@ -6,7 +6,6 @@ import { changedWhen } from "../pages/library/skills-state.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
   type ChannelRow,
-  type ChannelState,
   type EventRow,
   firedBefore,
   type FiringRow,
@@ -14,6 +13,7 @@ import {
   spanBetween,
 } from "./monitoring/alerts-display.ts";
 import {
+  CHANNEL_STATE_WORDS,
   ruleName,
   ruleSentence,
   spanWords,
@@ -24,16 +24,6 @@ import {
 } from "./monitoring/MonitoringTabs.tsx";
 
 const A = "installation.monitoring.alerts." as const;
-
-const CHANNEL_STATE_WORDS = {
-  working: { key: `${A}channels.state.working`, tone: "success" },
-  not_tested_yet: { key: `${A}channels.state.notTested`, tone: "neutral" },
-  failing: { key: `${A}channels.state.failing`, tone: "danger" },
-  off: { key: `${A}channels.state.off`, tone: "neutral" },
-} as const satisfies Record<
-  ChannelState,
-  { readonly key: string; readonly tone: "success" | "neutral" | "danger" }
->;
 
 export type InstallationAlertsScreenProps = {
   readonly tab: "alerts" | "channels" | "history";

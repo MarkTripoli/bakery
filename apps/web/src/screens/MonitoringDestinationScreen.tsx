@@ -8,7 +8,8 @@ import type {
 } from "../api/client.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { plainAnswer } from "./monitoring/alerts-display.ts";
+import { TestResult } from "./monitoring/TestResult.tsx";
+import { ViewTabs } from "./monitoring/ViewTabs.tsx";
 import {
   NOTICE_KEYS,
   type SaveNotice,
@@ -316,7 +317,11 @@ export function MonitoringDestinationScreen(
         : null}
       {/* One live region stays mounted, so a result of either kind is announced. */}
       <div aria-live="polite" role="status">
-        <TestResult test={props.test} />
+        <TestResult
+          notices={TEST_NOTICE}
+          test={props.test}
+          words={DESTINATION_TEST_WORDS}
+        />
       </div>
     </UI.SettingsSection>
   );
@@ -578,24 +583,38 @@ export function MonitoringDestinationScreen(
           </UI.Inline>
         )
         : (
-          <DestinationTabs
-            dirty={props.dirty}
+          <ViewTabs
             failing={editing.state === "failing"}
-            settings={
-              <UI.Stack gap="spacious">
-                {connectionSection}
-                {measurementsSection}
-                {actions}
-                <UI.Divider />
-                {removeSection}
-              </UI.Stack>
-            }
-            test={
-              <UI.Stack gap="spacious">
-                {statusSection}
-                {testSection}
-              </UI.Stack>
-            }
+            label={translate("installation.monitoring.tabs.label")}
+            tabs={[
+              {
+                id: "settings",
+                label: translate(
+                  props.dirty
+                    ? "installation.monitoring.tabs.settingsUnsaved"
+                    : "installation.monitoring.tabs.settings",
+                ),
+                content: (
+                  <UI.Stack gap="spacious">
+                    {connectionSection}
+                    {measurementsSection}
+                    {actions}
+                    <UI.Divider />
+                    {removeSection}
+                  </UI.Stack>
+                ),
+              },
+              {
+                id: "test",
+                label: translate("installation.monitoring.tabs.test"),
+                content: (
+                  <UI.Stack gap="spacious">
+                    {statusSection}
+                    {testSection}
+                  </UI.Stack>
+                ),
+              },
+            ]}
           />
         )}
       <UI.AlertDialog
@@ -635,48 +654,12 @@ export function MonitoringDestinationScreen(
 
 const TEST_NOTICE: Readonly<Record<SaveNotice, MessageKey>> = NOTICE_KEYS;
 
-function TestResult({ test }: { readonly test: MonitoringTest }) {
-  const { translate } = useI18n();
-  if (test === null || test.state === "sending") return null;
-  if (test.state === "failed") {
-    return (
-      <UI.InlineNotice tone="error">
-        {translate(TEST_NOTICE[test.notice])}
-      </UI.InlineNotice>
-    );
-  }
-  const result = test.result;
-  return (
-    <>
-      {result.ok
-        ? (
-          <UI.InlineNotice tone="success">
-            <strong>{translate("installation.monitoring.test.passed")}</strong>
-            {" "}
-            {translate("installation.monitoring.test.passedBody", {
-              status: result.status ?? 0,
-              ms: result.tookMs,
-            })}
-          </UI.InlineNotice>
-        )
-        : (
-          <UI.InlineNotice tone="error">
-            <strong>{translate("installation.monitoring.test.failed")}</strong>
-            {" "}
-            {result.reason ?? ""}
-            {` ${
-              translate("installation.monitoring.test.took", {
-                ms: result.tookMs,
-              })
-            }`}
-            {plainAnswer(result.answer) !== null
-              ? <UI.DataText>{plainAnswer(result.answer)}</UI.DataText>
-              : null}
-          </UI.InlineNotice>
-        )}
-    </>
-  );
-}
+const DESTINATION_TEST_WORDS = {
+  passed: "installation.monitoring.test.passed",
+  passedBody: "installation.monitoring.test.passedBody",
+  failed: "installation.monitoring.test.failed",
+  took: "installation.monitoring.test.took",
+} as const satisfies Record<string, MessageKey>;
 
 function WhatToSend(
   { summary, changeLabel, children }: {
@@ -698,41 +681,5 @@ function WhatToSend(
         {changeLabel}
       </UI.Button>
     </UI.Inline>
-  );
-}
-
-function DestinationTabs(
-  { dirty, failing, settings, test }: {
-    readonly dirty: boolean;
-    readonly failing: boolean;
-    readonly settings: ReactNode;
-    readonly test: ReactNode;
-  },
-) {
-  const { translate } = useI18n();
-  const [selected, setSelected] = useState(failing ? "test" : "settings");
-  return (
-    <UI.Tabs
-      aria-label={translate("installation.monitoring.tabs.label")}
-      onSelect={setSelected}
-      selectedId={selected}
-      tabs={[
-        {
-          id: "settings",
-          label: translate(
-            dirty
-              ? "installation.monitoring.tabs.settingsUnsaved"
-              : "installation.monitoring.tabs.settings",
-          ),
-          content: settings,
-        },
-        {
-          id: "test",
-          label: translate("installation.monitoring.tabs.test"),
-          content: test,
-        },
-      ]}
-      variant="view"
-    />
   );
 }

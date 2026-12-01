@@ -1,13 +1,12 @@
-import { type ReactNode, useState } from "react";
 import * as UI from "@bakery/ui";
 import { formatDate } from "@bakery/i18n";
+import type { MessageKey } from "@bakery/i18n";
 import type { AlertChannelTestResult } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import {
-  type ChannelRow,
-  type ChannelState,
-  plainAnswer,
-} from "./monitoring/alerts-display.ts";
+import type { ChannelRow } from "./monitoring/alerts-display.ts";
+import { CHANNEL_STATE_WORDS } from "./monitoring/alerts-words.ts";
+import { TestResult } from "./monitoring/TestResult.tsx";
+import { ViewTabs } from "./monitoring/ViewTabs.tsx";
 
 const A = "installation.monitoring.alerts." as const;
 
@@ -28,6 +27,14 @@ export const CHANNEL_NOTICE_KEYS = {
   offline: `${A}channel.notice.offline`,
 } as const satisfies Record<ChannelNotice, string>;
 
+const CHANNEL_TEST_WORDS = {
+  passed: `${A}channel.test.passed`,
+  passedBody: `${A}channel.test.passedBody`,
+  failed: `${A}channel.test.failed`,
+  failedBody: `${A}channel.test.failedBody`,
+  took: `${A}channel.test.took`,
+} as const satisfies Record<string, MessageKey>;
+
 export type ChannelTest =
   | { readonly state: "sending" }
   | { readonly state: "done"; readonly result: AlertChannelTestResult }
@@ -46,16 +53,6 @@ export type IssuedSecret = {
   readonly secret: string;
   readonly created: boolean;
 };
-
-const STATE_WORDS = {
-  working: { key: `${A}channels.state.working`, tone: "success" },
-  not_tested_yet: { key: `${A}channels.state.notTested`, tone: "neutral" },
-  failing: { key: `${A}channels.state.failing`, tone: "danger" },
-  off: { key: `${A}channels.state.off`, tone: "neutral" },
-} as const satisfies Record<
-  ChannelState,
-  { readonly key: string; readonly tone: "success" | "neutral" | "danger" }
->;
 
 export type AlertChannelScreenProps = {
   readonly state: "loading" | "error" | "notFound" | "ready";
@@ -145,7 +142,7 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
     );
   }
 
-  const words = editing === null ? null : STATE_WORDS[editing.state];
+  const words = editing === null ? null : CHANNEL_STATE_WORDS[editing.state];
   const missing = draft.name.trim() === "" || draft.address.trim() === "";
   const secretPanel = props.issued === null ? null : (
     <UI.SettingsSection
@@ -207,7 +204,11 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         )
         : null}
       <div aria-live="polite" role="status">
-        <TestResult test={props.test} />
+        <TestResult
+          notices={CHANNEL_NOTICE_KEYS}
+          test={props.test}
+          words={CHANNEL_TEST_WORDS}
+        />
       </div>
     </UI.SettingsSection>
   );
@@ -398,24 +399,42 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
           </UI.Stack>
         )
         : (
-          <ChannelTabs
-            dirty={props.dirty}
+          <ViewTabs
             failing={editing.state === "failing"}
-            settings={
-              <UI.Stack gap="spacious">
-                {fields}
-                {actions}
-                <UI.Divider />
-                {removeSection}
-              </UI.Stack>
-            }
-            test={
-              <UI.Stack gap="spacious">
-                {statusSection}
-                {testSection}
-              </UI.Stack>
-            }
-            secret={props.issued === null ? secretSection : secretPanel}
+            label={translate(`${A}channel.tabs.label`)}
+            tabs={[
+              {
+                id: "settings",
+                label: translate(
+                  props.dirty
+                    ? `${A}channel.tabs.settingsUnsaved`
+                    : `${A}channel.tabs.settings`,
+                ),
+                content: (
+                  <UI.Stack gap="spacious">
+                    {fields}
+                    {actions}
+                    <UI.Divider />
+                    {removeSection}
+                  </UI.Stack>
+                ),
+              },
+              {
+                id: "test",
+                label: translate(`${A}channel.tabs.test`),
+                content: (
+                  <UI.Stack gap="spacious">
+                    {statusSection}
+                    {testSection}
+                  </UI.Stack>
+                ),
+              },
+              {
+                id: "secret",
+                label: translate(`${A}channel.tabs.secret`),
+                content: props.issued === null ? secretSection : secretPanel,
+              },
+            ]}
           />
         )}
       <UI.AlertDialog
@@ -478,85 +497,5 @@ export function AlertChannelScreen(props: AlertChannelScreenProps) {
         {translate(`${A}channel.secretNewBody`)}
       </UI.AlertDialog>
     </UI.SettingsContent>
-  );
-}
-
-function TestResult({ test }: { readonly test: ChannelTest }) {
-  const { translate } = useI18n();
-  if (test === null || test.state === "sending") return null;
-  if (test.state === "failed") {
-    return (
-      <UI.InlineNotice tone="error">
-        {translate(CHANNEL_NOTICE_KEYS[test.notice])}
-      </UI.InlineNotice>
-    );
-  }
-  const result = test.result;
-  const answer = plainAnswer(result.answer);
-  return result.ok
-    ? (
-      <UI.InlineNotice tone="success">
-        <strong>{translate(`${A}channel.test.passed`)}</strong>{" "}
-        {translate(`${A}channel.test.passedBody`, {
-          status: result.status ?? 0,
-          ms: result.tookMs,
-        })}
-      </UI.InlineNotice>
-    )
-    : (
-      <UI.InlineNotice tone="error">
-        <strong>{translate(`${A}channel.test.failed`)}</strong>{" "}
-        {result.status === null
-          ? `${result.reason ?? ""} ${
-            translate(`${A}channel.test.took`, { ms: result.tookMs })
-          }`
-          : translate(`${A}channel.test.failedBody`, {
-            status: result.status,
-            ms: result.tookMs,
-          })}
-        {answer !== null ? <UI.DataText>{answer}</UI.DataText> : null}
-      </UI.InlineNotice>
-    );
-}
-
-function ChannelTabs(
-  { dirty, failing, settings, test, secret }: {
-    readonly dirty: boolean;
-    readonly failing: boolean;
-    readonly settings: ReactNode;
-    readonly test: ReactNode;
-    readonly secret: ReactNode;
-  },
-) {
-  const { translate } = useI18n();
-  const [selected, setSelected] = useState(failing ? "test" : "settings");
-  return (
-    <UI.Tabs
-      aria-label={translate(`${A}channel.tabs.label`)}
-      onSelect={setSelected}
-      selectedId={selected}
-      tabs={[
-        {
-          id: "settings",
-          label: translate(
-            dirty
-              ? `${A}channel.tabs.settingsUnsaved`
-              : `${A}channel.tabs.settings`,
-          ),
-          content: settings,
-        },
-        {
-          id: "test",
-          label: translate(`${A}channel.tabs.test`),
-          content: test,
-        },
-        {
-          id: "secret",
-          label: translate(`${A}channel.tabs.secret`),
-          content: secret,
-        },
-      ]}
-      variant="view"
-    />
   );
 }

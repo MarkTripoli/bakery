@@ -1,6 +1,7 @@
 import type { MessageKey } from "@bakery/i18n";
 import type { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
+  type ChannelState,
   isRuleKind,
   limitOf,
   type RuleKind,
@@ -49,3 +50,28 @@ export function spanWords(span: Span, translate: Translate): string {
     { n: span.n },
   );
 }
+
+export const CHANNEL_STATE_WORDS = {
+  working: {
+    key: "installation.monitoring.alerts.channels.state.working",
+    tone: "success",
+  },
+  not_tested_yet: {
+    key: "installation.monitoring.alerts.channels.state.notTested",
+    tone: "neutral",
+  },
+  failing: {
+    key: "installation.monitoring.alerts.channels.state.failing",
+    tone: "danger",
+  },
+  off: {
+    key: "installation.monitoring.alerts.channels.state.off",
+    tone: "neutral",
+  },
+} as const satisfies Record<
+  ChannelState,
+  {
+    readonly key: MessageKey;
+    readonly tone: "success" | "neutral" | "danger";
+  }
+>;
