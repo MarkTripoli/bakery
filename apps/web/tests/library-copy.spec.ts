@@ -101,6 +101,17 @@ for (
       await shot(page, "library-built-in-rows");
     });
 
+    test("Escape on Make a copy closes it and returns focus to the row's button", async ({ page }) => {
+      await open(page, WORLD, "/library");
+      const button = builtIn(page).locator("[data-library-id=fixed-coding]")
+        .getByRole("button", { name: "Make a copy of Fixed coding" });
+      await button.click();
+      await expect(dialog(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(button).toBeFocused();
+    });
+
     test("a member sees the built-in rows without Make a copy", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" }, "/library");
       await expect(builtIn(page).getByRole("link", { name: "Fixed coding" }))

@@ -217,7 +217,7 @@ export async function evaluateReviewedChecks(
  * or job is gone or its input no longer yields a usable policy. The gate never
  * throws for a policy it cannot read: an unreadable policy is a block.
  */
-async function pinsOfDecision(
+export async function pinsOfDecision(
   transaction: PgTransactionClient,
   input: {
     readonly organizationId: string;

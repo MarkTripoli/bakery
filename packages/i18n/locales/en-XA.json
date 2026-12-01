@@ -8213,6 +8213,8 @@
   "tasks.conversation.sections.loading": "⟦Ļôàðïñĝ ŧĥë þļàñ àñð ǫûëšŧïôñš… ŧëšŧ çôþ⟧",
   "issues.card.loading": "⟦Çĥëçķïñĝ ŵĥëŧĥëŕ ŧĥïš ïššûë çàñ šŧàŕŧ… ŧëšŧ çôþÿ ŧ⟧",
   "projects.repository.status.loading": "⟦Ļôàðïñĝ…⟧",
+  "library.workflow.versions.paused": "⟦Þàûšëð…⟧",
+  "library.workflow.versions.pausedHelp": "⟦Ñëŵ ŧàšķš ĝëŧ ŧĥïš ṽëŕšïôñ àĝàïñ ŵĥëñ ŧĥë ŵôŕķƒļôŵ ïš ŧûŕñëð ôñ. Ŧàšķš àļŕëàðÿ ŕûññïñĝ ķëëþ ŧĥëïŕ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "shared.backToInbox": "⟦Ɓàçķ ŧô ñôŧïƒïçàŧïôñš ŧëšŧŧ⟧",
   "shared.document.notice": "⟦Ÿôû çàñ ŕëàð ŧĥïš ðôçûɱëñŧ àñð çôɱɱëñŧ ôñ ïŧ. Ŧĥë ŕëšŧ ôƒ ŧĥë ŧàšķ ïš ñôŧ šĥàŕëð ŵïŧĥ ÿôû. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "shared.document.sharedBy": "⟦{name} šĥàŕëð ŧĥïš ðôçûɱëñŧ ŵïŧĥ ÿôû ôñ {date}. ŧëšŧ çôþÿ ŧëšŧ⟧",

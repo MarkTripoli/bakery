@@ -417,6 +417,7 @@ export const DeliveryImplementedAction = Object.freeze(
     RunDeliveryDecisionsList: "runDeliveryDecisions.list",
     RunRepairAllowancesCreate: "runRepairAllowances.create",
     RunRepairTriesList: "runRepairTries.list",
+    RunDeliveryGet: "runDelivery.get",
     PullRequestsList: "pullRequests.list",
     PullRequestsRegister: "pullRequests.register",
     PullRequestsOpen: "pullRequests.open",
