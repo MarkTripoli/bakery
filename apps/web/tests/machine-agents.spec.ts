@@ -1912,3 +1912,223 @@ test.describe("the Accounts tab menu", () => {
     expect(w.bindingActions.length).toBe(2);
   });
 });
+
+type SignInRow = {
+  id: string;
+  workerHostId: string;
+  machineName: string;
+  personId: string;
+  personName: string;
+  mine: boolean;
+  modelProviderAccountId: string | null;
+  agentKey: string;
+  provider: string;
+  plan: string | null;
+  status: "signed_in" | "signed_out" | "off" | "checking";
+  lastCheckedAt: string | null;
+  changeKind: "turned_off" | "signed_out" | null;
+  changedById: string | null;
+  changedByName: string | null;
+  changedAt: string | null;
+};
+
+const GRACE_BINDING_ID = "00000000-0000-4000-8000-0000000000b2";
+const signInRow = (over: Partial<SignInRow> = {}): SignInRow => ({
+  id: BINDING_ID,
+  workerHostId: MACHINE_ID,
+  machineName: "fixture-host",
+  personId: MOCK_PRINCIPAL_ID,
+  personName: "Sam Admin",
+  mine: true,
+  modelProviderAccountId: mine().id,
+  agentKey: "claude_code",
+  provider: "anthropic",
+  plan: "max",
+  status: "signed_in",
+  lastCheckedAt: "2026-11-30T09:00:00.000Z",
+  changeKind: null,
+  changedById: null,
+  changedByName: null,
+  changedAt: null,
+  ...over,
+});
+const graceRow = (over: Partial<SignInRow> = {}) =>
+  signInRow({
+    id: GRACE_BINDING_ID,
+    personId: "00000000-0000-4000-8000-0000000000f9",
+    personName: "Grace Hopper",
+    mine: false,
+    modelProviderAccountId: null,
+    agentKey: "codex",
+    provider: "openai",
+    plan: "plus",
+    ...over,
+  });
+
+async function everyoneRoutes(
+  page: Page,
+  rows: SignInRow[],
+  options: { listStatus?: number } = {},
+) {
+  const state = { rows, reads: 0, writes: [] as string[] };
+  await page.route("**/v1/workers/*/sign-ins**", (route) => {
+    state.reads += 1;
+    if ((options.listStatus ?? 200) !== 200) {
+      return route.fulfill({
+        status: options.listStatus,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/internal",
+          title: "Internal error",
+          status: options.listStatus,
+          code: "INTERNAL_ERROR",
+          retryable: false,
+          detail: "Try again.",
+          requestId: "00000000-0000-4000-8000-00000000f004",
+          traceId: "00000000000000000000000000000004",
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: state.rows, nextCursor: null }),
+    });
+  });
+  await page.route(
+    /\/v1\/workers\/[^/]+\/provider-bindings\/([^/]+)\/(turn-offs|turn-ons)$/,
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      state.writes.push(path.split("/").pop()!);
+      const target = state.rows.find((row) => path.includes(row.id))!;
+      const off = path.endsWith("turn-offs");
+      Object.assign(target, {
+        status: off ? "off" : "signed_in",
+        changeKind: off ? "turned_off" : null,
+        changedById: off ? MOCK_PRINCIPAL_ID : null,
+        changedByName: off ? "Sam Admin" : null,
+        changedAt: off ? "2026-12-01T06:00:00.000Z" : null,
+      });
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: target.id,
+          workerHostId: MACHINE_ID,
+          componentKey: "harness.codex",
+          provider: target.provider,
+          billingRoute: "subscription",
+          paymentMethodSupported: true,
+          enabled: !off,
+          authMode: "host_native",
+          credentialLocation: "harness_host",
+          modelProviderAccountId: null,
+          authGeneration: 1,
+          lastCheckedAt: null,
+          safeProblem: null,
+        }),
+      });
+    },
+  );
+  return state;
+}
+
+const everyoneView = (page: Page) =>
+  page.getByRole("group", { name: "Whose accounts" }).getByText("Everyone", {
+    exact: true,
+  });
+
+test.describe("the Accounts tab, Everyone view", () => {
+  test("a developer sees no Mine or Everyone switch and never reads everyone's sign-ins", async ({ page }) => {
+    const w = signedInWorld({ role: "developer", canManageOwn: true });
+    await open(page, w, accountsPath);
+    const state = await everyoneRoutes(page, [signInRow()]);
+    await page.reload();
+    await expect(accountRow(page, "claude")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Whose accounts" }))
+      .toHaveCount(0);
+    expect(state.reads).toBe(0);
+  });
+
+  test("still: Everyone lists each person's sign-in with the plan only, and my own row keeps my menu", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await everyoneRoutes(page, [
+      signInRow(),
+      graceRow(),
+      graceRow({
+        id: "00000000-0000-4000-8000-0000000000b3",
+        agentKey: "pi",
+        provider: "other",
+        plan: null,
+        status: "off",
+        changeKind: "turned_off",
+        changedById: MOCK_PRINCIPAL_ID,
+        changedByName: "Sam Admin",
+        changedAt: "2026-11-29T15:00:00.000Z",
+      }),
+    ]);
+    await everyoneView(page).click();
+    const rows = page.locator("[data-sign-in]");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText("You");
+    await expect(rows.nth(0)).toContainText("Claude Max");
+    await expect(rows.nth(0).getByRole("button", { name: /^More for / }))
+      .toBeVisible();
+    await expect(rows.nth(1)).toContainText("Grace Hopper");
+    await expect(rows.nth(1)).toContainText("ChatGPT Plus");
+    await expect(rows.nth(1)).not.toContainText("@");
+    await expect(rows.nth(2)).toContainText("Off");
+    await expect(rows.nth(2)).toContainText("You turned this off on");
+    await still(page, "machine-accounts-everyone");
+  });
+
+  test("Turn off asks first, then turns another person's account off, and Turn on brings it back", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    const state = await everyoneRoutes(page, [signInRow(), graceRow()]);
+    await everyoneView(page).click();
+    await page.getByRole("button", {
+      name: /More for Grace Hopper's Codex account/,
+    }).click();
+    await page.getByRole("navigation", { name: /^More for / }).getByRole(
+      "button",
+      { name: "Turn off" },
+    ).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(
+      "Turn off Grace Hopper's Codex account here?",
+    );
+    expect(state.writes).toEqual([]);
+    await ask.getByRole("button", { name: "Turn off" }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(page.locator("[data-sign-in]").nth(1)).toContainText("Off");
+    await page.getByRole("button", {
+      name: /More for Grace Hopper's Codex account/,
+    }).click();
+    await page.getByRole("navigation", { name: /^More for / }).getByRole(
+      "button",
+      { name: "Turn on" },
+    ).click();
+    await expect(page.locator("[data-sign-in]").nth(1)).toContainText(
+      "Signed in",
+    );
+    expect(state.writes).toEqual(["turn-offs", "turn-ons"]);
+  });
+
+  test("an unreadable list says so and Try again reads again", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    const state = await everyoneRoutes(page, [], { listStatus: 500 });
+    await everyoneView(page).click();
+    await expect(page.getByText("could not load the sign-ins")).toBeVisible();
+    const before = state.reads;
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect.poll(() => state.reads).toBeGreaterThan(before);
+  });
+
+  test("with no one signed in the view says so", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await everyoneRoutes(page, []);
+    await everyoneView(page).click();
+    await expect(page.getByText("No one is signed in yet")).toBeVisible();
+    await expect(page.getByTestId("machine-everyone")).toHaveCount(0);
+  });
+});

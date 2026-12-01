@@ -1,7 +1,7 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -13,40 +13,11 @@ import {
 import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
 import { formatMachineDate } from "./machine-state.ts";
+import { AccountMenu } from "./AccountMenu.tsx";
+import { MachineEveryone } from "./MachineEveryone.tsx";
 import { MachineLoading } from "./MachineLoading.tsx";
 
 export type AccountsRead = "loading" | "failed" | "ready";
-
-export function AccountMenu(
-  { label, trigger, items, onSelect }: {
-    readonly label: string;
-    readonly trigger: ReactNode;
-    readonly items: { id: string; label: string; disabled: boolean }[];
-    readonly onSelect: (id: string) => void;
-  },
-) {
-  const [open, setOpen] = useState(false);
-  return (
-    <UI.Popover
-      label={label}
-      variant="interactive"
-      floating
-      open={open}
-      onOpenChange={setOpen}
-      triggerAppearance="toolbar"
-      trigger={trigger}
-    >
-      <UI.Menu
-        aria-label={label}
-        items={items}
-        onSelect={(id) => {
-          setOpen(false);
-          onSelect(id);
-        }}
-      />
-    </UI.Popover>
-  );
-}
 
 export function MachineAccounts(
   {
@@ -59,6 +30,7 @@ export function MachineAccounts(
     offline,
     signIn,
     actions,
+    isAdmin,
   }: {
     readonly machineId: string;
     readonly machineName: string;
@@ -69,9 +41,11 @@ export function MachineAccounts(
     readonly offline: boolean;
     readonly signIn: AgentSignIn;
     readonly actions: AccountActions;
+    readonly isAdmin: boolean;
   },
 ) {
   const navigate = useNavigate();
+  const [view, setView] = useState<"mine" | "everyone">("mine");
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
   const say = (key: string, values?: MessageArguments) =>
@@ -200,20 +174,53 @@ export function MachineAccounts(
     );
   };
 
+  const everyone = isAdmin && view === "everyone";
   return (
     <UI.Stack gap="standard" data-testid="machine-accounts">
-      <UI.Text>{say("machines.accounts.lead")}</UI.Text>
-      {offline
+      {isAdmin
+        ? (
+          <UI.SegmentedControl
+            aria-label={say("machines.accounts.view.label")}
+            name="machine-accounts-view"
+            value={view}
+            onChange={(next) =>
+              setView(next === "everyone" ? "everyone" : "mine")}
+            options={[
+              { value: "mine", label: say("machines.accounts.view.mine") },
+              {
+                value: "everyone",
+                label: say("machines.accounts.view.everyone"),
+              },
+            ]}
+          />
+        )
+        : null}
+      {everyone ? null : <UI.Text>{say("machines.accounts.lead")}</UI.Text>}
+      {offline && !everyone
         ? (
           <UI.Text variant="muted">
             {say("machines.accounts.offline", { machine: machineName })}
           </UI.Text>
         )
         : null}
-      {canSignIn
+      {canSignIn || everyone
         ? null
         : <UI.Text variant="muted">{say("machines.accounts.viewer")}</UI.Text>}
-      {phone
+      {everyone
+        ? (
+          <MachineEveryone
+            machineId={machineId}
+            machineName={machineName}
+            offline={offline}
+            mineAction={(row) => {
+              const line = lines.find((entry) =>
+                entry.row.binding?.id === row.id
+              );
+              return line === undefined ? null : actionCell(line);
+            }}
+          />
+        )
+        : phone
         ? (
           <UI.Stack
             gap="none"
