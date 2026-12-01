@@ -16,6 +16,7 @@ import { MAX_WORKFLOW_DEFINITION_BYTES } from "./validation.ts";
 import { DefinitionProposalState } from "./proposal-supersession.ts";
 import {
   assertPersonActs,
+  CATALOG_ORIGIN_KIND,
   COORDINATOR_ORIGIN_KIND,
   createWorkflowDraft,
   insertWorkflowDefinition,
@@ -58,6 +59,10 @@ type ProposalRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  message_id: string;
+  base_definition: JsonValue | null;
+  target_managed: boolean;
+  target_copy_workflow_id: string | null;
 };
 
 // The decider's current display name rides on every read and write; a
@@ -67,7 +72,49 @@ const PROPOSAL_COLUMNS =
    definition, digest, state, decided_by,
    (select principal.display_name from bakery.principals as principal
      where principal.id = decided_by) as decided_by_name,
-   decided_at, superseded_by_version_id, created_at, updated_at, version`;
+   decided_at, superseded_by_version_id, created_at, updated_at, version,
+   coalesce(
+     (select message.id from bakery.messages as message
+       where message.organization_id = workflow_definition_proposals.organization_id
+         and message.conversation_id = workflow_definition_proposals.conversation_id
+         and message.client_message_id =
+           'turn:' || workflow_definition_proposals.turn_id || ':reply:1'),
+     (select turn.trigger_message_id from bakery.conversation_turns as turn
+       where turn.organization_id = workflow_definition_proposals.organization_id
+         and turn.id = workflow_definition_proposals.turn_id)
+   ) as message_id,
+   case when workflow_definition_proposals.workflow_id is null then null else coalesce(
+     (select draft.definition from bakery.workflow_drafts as draft
+       where draft.organization_id = workflow_definition_proposals.organization_id
+         and draft.workflow_id = workflow_definition_proposals.workflow_id
+         and draft.version = workflow_definition_proposals.base_draft_version),
+     (select revision.definition
+        from bakery.workflow_draft_revisions as revision
+       where revision.organization_id = workflow_definition_proposals.organization_id
+         and revision.workflow_id = workflow_definition_proposals.workflow_id
+         and revision.draft_version = workflow_definition_proposals.base_draft_version
+         and revision.replaced_at >= workflow_definition_proposals.created_at
+       order by revision.replaced_at, revision.id
+       limit 1),
+     (select published.normalized_spec
+        from bakery.workflow_versions as published
+       where published.organization_id = workflow_definition_proposals.organization_id
+         and published.workflow_id = workflow_definition_proposals.workflow_id
+         and published.status = 'published'
+         and published.created_at <= workflow_definition_proposals.created_at
+       order by published.revision desc
+       limit 1)
+   ) end as base_definition,
+   coalesce((select target.origin_kind = 'catalog'
+       from bakery.workflow_definitions as target
+      where target.organization_id = workflow_definition_proposals.organization_id
+        and target.id = workflow_definition_proposals.workflow_id), false) as target_managed,
+   (select copy.id from bakery.workflow_definitions as copy
+     where copy.organization_id = workflow_definition_proposals.organization_id
+       and copy.origin_kind = 'copy'
+       and copy.origin_source_workflow_id = workflow_definition_proposals.workflow_id
+     order by copy.created_at desc, copy.id desc
+     limit 1) as target_copy_workflow_id`;
 
 function iso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
@@ -95,7 +142,88 @@ function toProposal(row: ProposalRow) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     version: row.version,
+    messageId: row.message_id,
+    stepChanges: proposalStepChanges(row.base_definition, row.definition),
+    targetManaged: row.target_managed,
+    targetCopyWorkflowId: row.target_managed
+      ? row.target_copy_workflow_id
+      : null,
   };
+}
+
+type LeafStep = { id: string; step: JsonValue };
+
+function leafSteps(definition: JsonValue, prefix = ""): LeafStep[] {
+  if (
+    definition === null || typeof definition !== "object" ||
+    Array.isArray(definition) || !Array.isArray(definition.steps)
+  ) return [];
+  const leaves: LeafStep[] = [];
+  for (const step of definition.steps) {
+    if (
+      step === null || typeof step !== "object" || Array.isArray(step) ||
+      typeof step.id !== "string"
+    ) continue;
+    const id = prefix + step.id;
+    if (Array.isArray(step.steps)) {
+      leaves.push(...leafSteps(step, id + "."));
+    } else {
+      leaves.push({ id, step });
+    }
+  }
+  return leaves;
+}
+
+export type ProposalStepChange = {
+  stepId: string;
+  change: "added" | "changed" | "removed";
+  before: JsonValue | null;
+  after: JsonValue | null;
+  previousStepId: string | null;
+};
+
+export function proposalStepChanges(
+  base: JsonValue | null,
+  proposed: JsonValue,
+): ProposalStepChange[] | null {
+  if (base === null) return null;
+  const before = new Map(leafSteps(base).map((leaf) => [leaf.id, leaf.step]));
+  const after = leafSteps(proposed);
+  const changes: ProposalStepChange[] = [];
+  let previousStepId: string | null = null;
+  for (const leaf of after) {
+    const prior = before.get(leaf.id);
+    if (prior === undefined) {
+      changes.push({
+        stepId: leaf.id,
+        change: "added",
+        before: null,
+        after: leaf.step,
+        previousStepId,
+      });
+    } else if (canonicalJson(prior) !== canonicalJson(leaf.step)) {
+      changes.push({
+        stepId: leaf.id,
+        change: "changed",
+        before: prior,
+        after: leaf.step,
+        previousStepId,
+      });
+    }
+    previousStepId = leaf.id;
+  }
+  const kept = new Set(after.map((leaf) => leaf.id));
+  for (const [stepId, step] of before) {
+    if (kept.has(stepId)) continue;
+    changes.push({
+      stepId,
+      change: "removed",
+      before: step,
+      after: null,
+      previousStepId: null,
+    });
+  }
+  return changes;
 }
 
 function proposalEffects(
@@ -112,12 +240,6 @@ type TargetRow = {
   origin_conversation_id: string | null;
 };
 
-/**
- * Why a turn's proposals cannot be recorded, or null. A target must be an
- * unlisted definition this same conversation's coordinator proposed; a
- * listed workflow is edited by people in the editor, never by a proposal
- * here. The document must fit the draft bound.
- */
 export async function definitionProposalProblem(
   transaction: PgTransactionClient,
   facts: Readonly<{
@@ -143,10 +265,11 @@ export async function definitionProposalProblem(
         where organization_id = $1 and id = $2`,
       [facts.organizationId, effect.workflowId],
     )).rows[0];
+    const proposedHere = target?.visibility === WorkflowVisibility.Unlisted &&
+      target.origin_kind === COORDINATOR_ORIGIN_KIND &&
+      target.origin_conversation_id === facts.conversationId;
     if (
-      !target || target.visibility !== WorkflowVisibility.Unlisted ||
-      target.origin_kind !== COORDINATOR_ORIGIN_KIND ||
-      target.origin_conversation_id !== facts.conversationId
+      !target || !(proposedHere || target.origin_kind === CATALOG_ORIGIN_KIND)
     ) {
       return {
         code: "definition_proposal_target_invalid",

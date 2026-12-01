@@ -2011,6 +2011,7 @@ export type ContractOutputName =
   | "WorkflowPreset"
   | "WorkflowPresetAvailability"
   | "WorkflowPresetStep"
+  | "WorkflowProposalStepChange"
   | "WorkflowStepBinding"
   | "WorkflowStepSkill"
   | "WorkflowVersion"
