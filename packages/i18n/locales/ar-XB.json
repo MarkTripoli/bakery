@@ -8251,5 +8251,8 @@
   "shared.unavailable.noLongerShared.body": "⟪Ask {granter} if you still need it.⟫",
   "shared.unavailable.noLongerShared.bodyAnon": "⟪Ask the person who shared it if you still need it.⟫",
   "shared.unavailable.unknown.title": "⟪This is no longer available⟫",
-  "shared.unavailable.unknown.body": "⟪It was deleted, or it is no longer shared with you.⟫"
+  "shared.unavailable.unknown.body": "⟪It was deleted, or it is no longer shared with you.⟫",
+  "library.import.atLine": "⟪Line {line}⟫",
+  "library.import.atColumn": "⟪Line {line}, column {column}⟫",
+  "library.import.located": "⟪{place}: {detail}⟫"
 }

@@ -8251,5 +8251,8 @@
   "shared.unavailable.noLongerShared.body": "⟦Àšķ {granter} ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿŧ⟧",
   "shared.unavailable.noLongerShared.bodyAnon": "⟦Àšķ ŧĥë þëŕšôñ ŵĥô šĥàŕëð ïŧ ïƒ ÿôû šŧïļļ ñëëð ïŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "shared.unavailable.unknown.title": "⟦Ŧĥïš ïš ñô ļôñĝëŕ àṽàïļàƀļë ŧëšŧ çô⟧",
-  "shared.unavailable.unknown.body": "⟦Ïŧ ŵàš ðëļëŧëð, ôŕ ïŧ ïš ñô ļôñĝëŕ šĥàŕëð ŵïŧĥ ÿôû. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "shared.unavailable.unknown.body": "⟦Ïŧ ŵàš ðëļëŧëð, ôŕ ïŧ ïš ñô ļôñĝëŕ šĥàŕëð ŵïŧĥ ÿôû. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.import.atLine": "⟦Ļïñë {line} ŧ⟧",
+  "library.import.atColumn": "⟦Ļïñë {line}, çôļûɱñ {column} ŧëšŧ çô⟧",
+  "library.import.located": "⟦{place}: {detail} ŧëš⟧"
 }
