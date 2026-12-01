@@ -45,6 +45,8 @@ const batch = {
   state: "running",
   requiredCount: 4,
   measuredCount: 2,
+  repetitions: 1,
+  minPassRate: null,
   counts: {
     passed: 1,
     failed: 1,

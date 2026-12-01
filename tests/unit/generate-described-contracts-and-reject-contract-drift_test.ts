@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "4a36be5e428a21635f7c821622b4f7eb6763a477",
+    "f71fb93381d0aeb7399d670efb36516e6eaa1ccd",
   ];
+  const batchRuleBase = "4a36be5e428a21635f7c821622b4f7eb6763a477";
+  const batchRuleDigest =
+    "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c";
   const comparisonNamesBase = "55cc9fd32463d3126f757bbbda06b0ea20e8c55b";
   const comparisonNamesDigest =
     "sha256:d20c4c8068369048aaaf44aed87e9993224126b1e346cb775e29e6e78ee0265e";
@@ -917,7 +920,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c";
+    "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1365,6 +1368,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    batchRule,
     comparisonNames,
     deployLink,
     deliveryTrace,
@@ -1381,6 +1385,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      batchRule,
       comparisonNames,
       deployLink,
       deliveryTrace,
@@ -1400,6 +1405,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[batchRuleBase], batchRuleDigest],
       [[comparisonNamesBase], comparisonNamesDigest],
       [[deployLinkBase], deployLinkDigest],
       [[deliveryTraceBase], deliveryTraceDigest],
