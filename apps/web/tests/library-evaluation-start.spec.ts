@@ -205,7 +205,9 @@ for (
       await fillValid(dialog);
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(
-        dialog.getByText("A scorer was turned off just now. Choose again."),
+        dialog.getByText(
+          "A scorer you chose was turned off just now. Choose again.",
+        ),
       ).toBeVisible();
       await expect(dialog.getByRole("checkbox", { name: "exact-answer" }))
         .not.toBeChecked();
@@ -234,7 +236,9 @@ for (
       await fillValid(dialog);
       await dialog.getByRole("button", { name: "Start run" }).click();
       await expect(
-        dialog.getByText("A scorer was turned off just now. Choose again."),
+        dialog.getByText(
+          "A scorer you chose was deleted just now. Choose again.",
+        ),
       ).toBeVisible();
       await expect(dialog.getByText("That set of test cases no longer exists."))
         .toHaveCount(0);
@@ -419,6 +423,21 @@ for (
         repetitions: 3,
         budgetLimitUsd: "12.5",
       });
+    });
+
+    test("Back from the new run returns to the first run without reopening the dialog", async ({ page }) => {
+      await evaluationsFixture(page, { repeatRun: true });
+      await page.goto("/library/evaluations/" + IDS.again);
+      await page.getByRole("button", { name: "Run again" }).click();
+      await page.getByRole("dialog", { name: "Start a run" })
+        .getByRole("button", { name: "Start run" }).click();
+      await expect(page).toHaveURL(/\/library\/evaluations\/[0-9a-f-]+$/);
+      await expect(page).not.toHaveURL(new RegExp(IDS.again));
+      await expect(page.getByTestId("evaluation-page")).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(IDS.again + "$"));
+      await expect(page.getByTestId("evaluation-page")).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 
     test("Run again drops a scorer Bakery cannot run, and Cancel returns focus to the button", async ({ page }) => {

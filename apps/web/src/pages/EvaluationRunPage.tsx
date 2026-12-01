@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useInfiniteQuery,
   useMutation,
@@ -421,6 +421,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const [stopping, setStopping] = useState(false);
   const [picking, setPicking] = useState(false);
   const [againFor, setAgainFor] = useState<string | null>(null);
+  useEffect(() => {
+    setAgainFor(null);
+  }, [batchId]);
   const offline = useConnectivity() === "offline";
   const [stopFailure, setStopFailure] = useState<"changed" | "failed" | null>(
     null,

@@ -8493,5 +8493,6 @@
   "library.evaluation.measureNext": "⟦Ṁëàšûŕë ŧĥë ñëẋŧ {count} ŧëšŧ ç⟧",
   "library.evaluation.measureFailed": "⟦Ṁëàšûŕïñĝ ðïð ñôŧ šŧàŕŧ. Ñôŧĥïñĝ çĥàñĝëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.evaluations.result.notRunModel": "⟦Ñôŧ ŕûñ: Ɓàķëŕÿ çàññôŧ ŕûñ šçôŕëŕš ŕëàð ƀÿ à ɱôðëļ ÿëŧ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.evaluations.start.problem.scorerGone": "⟦À šçôŕëŕ ÿôû çĥôšë ŵàš ðëļëŧëð ĵûšŧ ñôŵ. Çĥôôšë àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
   "library.evaluation.again": "⟦Ŕûñ àĝàïñ ŧ⟧"
 }
