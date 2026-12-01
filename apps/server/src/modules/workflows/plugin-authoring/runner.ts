@@ -270,7 +270,7 @@ async function loadBaseInstall(
   if (row.status !== "enabled" && row.status !== "disabled") {
     throw new StandardError({
       code: "STATE_CONFLICT",
-      params: { reason: "plugin_install_not_enabled" },
+      params: { reason: "plugin_install_uninstalled" },
     });
   }
   const stat = await bundles.stat(organizationId, row.bundle_digest);
