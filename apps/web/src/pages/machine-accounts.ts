@@ -86,7 +86,9 @@ export function accountMenuItems(
 ): readonly AccountMenuItem[] {
   if (line.account === null || line.row.binding === null) return [];
   return [
-    { id: "check", disabled: offline || line.status === "checking" },
+    ...(offline
+      ? []
+      : [{ id: "check", disabled: line.status === "checking" } as const]),
     { id: "signOut", disabled: false },
   ];
 }

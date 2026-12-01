@@ -121,7 +121,7 @@ Deno.test("the tab count is only my signed-out accounts, never agents I have not
   assertEquals(lines.filter((line) => line.status === "signedOut").length, 1);
 });
 
-Deno.test("my account's menu is Check sign-in and Sign out; offline turns Check off and keeps Sign out", () => {
+Deno.test("my account's menu is Check sign-in and Sign out; offline leaves Check out and keeps Sign out", () => {
   const [line] = accountLines(
     [agentRow("claude", "ready", binding("a1", null))],
     [account("a1", ME)],
@@ -132,7 +132,6 @@ Deno.test("my account's menu is Check sign-in and Sign out; offline turns Check 
     { id: "signOut", disabled: false },
   ]);
   assertEquals(accountMenuItems(line, true), [
-    { id: "check", disabled: true },
     { id: "signOut", disabled: false },
   ]);
 });
