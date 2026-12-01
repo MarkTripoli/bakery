@@ -47,10 +47,10 @@ export function proposalSteps(
 }
 
 export function isChangeToDraft(
-  proposal: Pick<WorkflowDefinitionProposalResponse, "workflowId">,
+  proposal: Pick<WorkflowDefinitionProposalResponse, "baseDraftVersion">,
 ): boolean {
-  return proposal.workflowId !== null &&
-    proposal.workflowId !== undefined;
+  return proposal.baseDraftVersion !== null &&
+    proposal.baseDraftVersion !== undefined;
 }
 
 export function decisionPhase(failure: {

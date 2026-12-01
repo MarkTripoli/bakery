@@ -5436,7 +5436,10 @@ test.describe("workflow proposals", () => {
 
   test("a proposal that changes a draft says so and replaces on accept", async ({ page }) => {
     await openProposal(page, {
-      change: { workflowId: "00000000-0000-4000-8000-000000000040" },
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+      },
     });
     await expect(
       card(page).getByRole("heading", {
@@ -5471,6 +5474,12 @@ test.describe("workflow proposals", () => {
     await expect(card(page)).toContainText(
       "Saved as a draft. Nothing ran and nothing was published.",
     );
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed workflow: Release checklist",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).not.toContainText("Accepting replaces");
     await expect(
       card(page).getByRole("link", { name: "Open in the editor" }),
     ).toHaveAttribute(
