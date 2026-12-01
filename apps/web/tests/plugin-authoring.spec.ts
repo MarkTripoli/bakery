@@ -15,7 +15,13 @@ import { still } from "./helpers/stills.ts";
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: laneBudgetMs(60_000) });
-test.use({ timezoneId: "UTC", locale: "en-US" });
+test.use({
+  timezoneId: "UTC",
+  locale: "en-US",
+  video: process.env.BAKERY_EVIDENCE_VIDEO === "1"
+    ? { mode: "on", size: { width: 1440, height: 900 } }
+    : "off",
+});
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
