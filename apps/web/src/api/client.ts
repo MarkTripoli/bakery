@@ -218,6 +218,18 @@ export type TelemetryDestinationTest =
   ClientInputMap["TelemetryDestinationTest"];
 export type TelemetryDestinationTestResult =
   ClientOutputMap["TelemetryDestinationTestResult"];
+export type AlertRule = ClientOutputMap["AlertRule"];
+export type AlertRuleList = ClientOutputMap["AlertRuleList"];
+export type AlertRuleUpdate = ClientInputMap["AlertRuleUpdate"];
+export type AlertChannel = ClientOutputMap["AlertChannel"];
+export type AlertChannelList = ClientOutputMap["AlertChannelList"];
+export type AlertChannelCreate = ClientInputMap["AlertChannelCreate"];
+export type AlertChannelUpdate = ClientInputMap["AlertChannelUpdate"];
+export type AlertChannelSecretIssued =
+  ClientOutputMap["AlertChannelSecretIssued"];
+export type AlertChannelTestResult = ClientOutputMap["AlertChannelTestResult"];
+export type AlertList = ClientOutputMap["AlertList"];
+export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type StorageSettings = ClientOutputMap["StorageSettings"];
 export type StorageSettingsPut = ClientInputMap["StorageSettingsPut"];
 export type SkillStorageSettings = ClientOutputMap["SkillStorageSettings"];
@@ -1789,6 +1801,55 @@ export type BakeryApiClient = {
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<TelemetryDestinationTestResult>>;
+  };
+  readonly alertRules: {
+    readonly list: (signal?: AbortSignal) => Promise<ApiResult<AlertRuleList>>;
+    readonly update: (options: {
+      readonly input: AlertRuleUpdate;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertRule>>;
+  };
+  readonly alertChannels: {
+    readonly list: (
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<AlertChannelList>>;
+    readonly create: (options: {
+      readonly input: AlertChannelCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelSecretIssued>>;
+    readonly update: (options: {
+      readonly id: string;
+      readonly input: Omit<AlertChannelUpdate, "id">;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannel>>;
+    readonly remove: (options: {
+      readonly id: string;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<undefined>>;
+    readonly test: (options: {
+      readonly id: string;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelTestResult>>;
+    readonly rotateSecret: (options: {
+      readonly id: string;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelSecretIssued>>;
+  };
+  readonly alerts: {
+    readonly list: (
+      query?: AlertListQuery,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<AlertList>>;
   };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
@@ -5585,6 +5646,137 @@ export function createBakeryApiClient({
                 signal: options.signal,
               },
             ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    alertRules: {
+      async list(signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertRules.list"]({}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertRules.update"](options.input, {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    alertChannels: {
+      async list(signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.list"]({}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.create"](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.update"](
+              { id: options.id, ...options.input },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async remove(options) {
+        try {
+          await client.actions["alertChannels.delete"](
+            { id: options.id },
+            {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            },
+          );
+          return { ok: true, data: undefined };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async test(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.test"](
+              { id: options.id },
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async rotateSecret(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.rotateSecret"](
+              { id: options.id },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    alerts: {
+      async list(query, signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alerts.list"](query ?? {}, { signal }),
           };
         } catch (error) {
           return failed(error);

@@ -239,6 +239,16 @@ function fakeApi(
       remove: rejecting,
       test: rejecting,
     },
+    alertRules: { list: rejecting, update: rejecting },
+    alertChannels: {
+      list: rejecting,
+      create: rejecting,
+      update: rejecting,
+      remove: rejecting,
+      test: rejecting,
+      rotateSecret: rejecting,
+    },
+    alerts: { list: rejecting },
     installationRestore: { get: rejecting, step: rejecting },
     backups: {
       status: rejecting,

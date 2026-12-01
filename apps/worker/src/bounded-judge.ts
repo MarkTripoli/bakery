@@ -13,6 +13,7 @@ import {
   runClaudeStructuredCall,
 } from "./claude-structured-call.ts";
 import type { JobAssignment, JsonValue, UsageReceipt } from "./types.ts";
+import { requestedJobHarness } from "./harness-dispatch.ts";
 
 /**
  * The bounded judge behind `evaluation.score` (#44): one model call with a
@@ -314,6 +315,25 @@ export async function runBoundedJudge(
       answer,
     ),
     ...billed,
+  };
+}
+
+export function createHarnessJudgeTransport(
+  transports: Readonly<Record<string, JudgeTransport>>,
+): JudgeTransport {
+  return (call) => {
+    const harness = requestedJobHarness(call.assignment) ?? "claude_code";
+    const transport = Object.hasOwn(transports, harness)
+      ? transports[harness]
+      : undefined;
+    if (transport === undefined) {
+      return Promise.resolve({
+        kind: "unavailable",
+        reason:
+          `no judge for the ${harness} harness is configured on this worker`,
+      });
+    }
+    return transport(call);
   };
 }
 

@@ -330,6 +330,7 @@ export function createDefaultInngestFunctions(options: {
     createEvaluationScoringWorkflow({
       client: options.client,
       database: options.database,
+      dispatch: { budgetPolicy: options.budget },
       ...(options.storageBlobStore === undefined
         ? {}
         : { blobStore: options.storageBlobStore }),

@@ -138,6 +138,16 @@ export const MODEL_SCORER_CONFIG = Object.freeze({
   passThreshold: 0.5,
 });
 
+export const SCORER_BILLING = Object.freeze({
+  provider: "anthropic",
+  billingAccountId: "scorer-test-account",
+  model: MODEL_SCORER_CONFIG.model,
+  billingRoute: "api",
+  maxTokens: 4096,
+  maxUsdReservation: 0.1,
+  pricingMetadataSnapshot: "scorer-test-price-v1",
+});
+
 type AgentSeedFixture = Readonly<{
   pgDatabase: Readonly<{
     query: (sql: string, params: unknown[]) => Promise<unknown>;
@@ -169,15 +179,7 @@ export async function billedScorerAgent(
       agentId,
       JSON.stringify({
         harness,
-        billing: {
-          provider: "anthropic",
-          billingAccountId: "scorer-test-account",
-          model,
-          billingRoute: "api",
-          maxTokens: 4096,
-          maxUsdReservation: 0.1,
-          pricingMetadataSnapshot: "scorer-test-price-v1",
-        },
+        billing: { ...SCORER_BILLING, model },
       }),
       "a".repeat(64),
       fixture.principalId,
