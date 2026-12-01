@@ -31,12 +31,34 @@ export type PreviewRelay = (call: PreviewCall) => Promise<PreviewCallAnswer>;
 
 const deny = (denial: string): PreviewCallAnswer => ({ ok: false, denial });
 
+async function previewMayUse(
+  transaction: PgTransactionClient,
+  input: Readonly<{
+    organizationId: string;
+    installId: string;
+    declaredCapabilities: readonly string[];
+  }>,
+  status: string,
+  operation: string,
+) {
+  if (status === "disabled") {
+    return input.declaredCapabilities.includes(operation);
+  }
+  const grants = await transaction.query<{ capability: string }>(
+    `select capability from bakery.plugin_install_grants
+      where organization_id = $1 and plugin_install_id = $2`,
+    [input.organizationId, input.installId],
+  );
+  return grants.rows.some((grant) => grant.capability === operation);
+}
+
 export function createPreviewRelay(
   transaction: PgTransactionClient,
   input: Readonly<{
     organizationId: string;
     installId: string;
     stateNamespaces: readonly string[];
+    declaredCapabilities: readonly string[];
   }>,
 ): PreviewRelay {
   return async ({ operation, args }) => {
@@ -55,13 +77,7 @@ export function createPreviewRelay(
     if (row === undefined || row.status === "uninstalled") {
       return deny("install_gone");
     }
-    if (row.status !== "enabled") return deny("install_off");
-    const grants = await transaction.query<{ capability: string }>(
-      `select capability from bakery.plugin_install_grants
-        where organization_id = $1 and plugin_install_id = $2`,
-      [input.organizationId, input.installId],
-    );
-    if (!grants.rows.some((grant) => grant.capability === operation)) {
+    if (!await previewMayUse(transaction, input, row.status, operation)) {
       return deny("not_granted");
     }
     const { namespace, key } = args;
