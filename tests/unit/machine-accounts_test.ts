@@ -150,3 +150,47 @@ Deno.test("an agent with no account of mine has no menu, and neither does someon
   );
   assertEquals(accountMenuItems(theirs, false), []);
 });
+
+Deno.test("two accounts of mine for the agent give a default line and an alternative to switch to", () => {
+  const lines = accountLines(
+    [agentRow("claude", "ready", binding("a1", "2026-11-30T11:00:00Z"))],
+    [
+      { ...account("a1", ME), provider: "anthropic", authState: "signed_in" },
+      {
+        ...account("a2", ME),
+        displayIdentity: "sam@work.example",
+        provider: "anthropic",
+        authState: "signed_out",
+      },
+    ],
+    ME,
+  );
+  assertEquals(lines.map((line) => [line.account?.id, line.isDefault]), [
+    ["a1", true],
+    ["a2", false],
+  ]);
+  assertEquals(lines.every((line) => line.hasSeveral), true);
+  assertEquals(lines[1].status, "signedOut");
+  assertEquals(accountMenuItems(lines[1], false).map((item) => item.id), [
+    "useDefault",
+  ]);
+  assertEquals(accountMenuItems(lines[1], true), []);
+  assertEquals(accountMenuItems(lines[0], false).map((item) => item.id), [
+    "check",
+    "signOut",
+  ]);
+});
+
+Deno.test("another person's account and another provider's account are never alternatives", () => {
+  const lines = accountLines(
+    [agentRow("claude", "ready", binding("a1", null))],
+    [
+      { ...account("a1", ME), provider: "anthropic" },
+      { ...account("a2", OTHER), provider: "anthropic" },
+      { ...account("a3", ME), provider: "openai" },
+    ],
+    ME,
+  );
+  assertEquals(lines.length, 1);
+  assertEquals(lines[0].hasSeveral, false);
+});

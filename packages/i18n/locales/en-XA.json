@@ -8430,5 +8430,9 @@
   "settings.signIns.change.turnedOff.person": "⟦{person} ŧûŕñëð ŧĥïš ôƒƒ {date}. ŧëšŧ çôþÿ⟧",
   "settings.signIns.change.signedOut.you": "⟦Ÿôû šïĝñëð ŧĥïš ôûŧ {date}. ŧëšŧ çô⟧",
   "settings.signIns.change.signedOut.person": "⟦{person} šïĝñëð ŧĥïš ôûŧ {date}. ŧëšŧ çôþÿ⟧",
-  "machines.software.intro": "⟦Ŵĥàŧ ïš ïñšŧàļļëð ôñ ŧĥïš ɱàçĥïñë. Ɓàķëŕÿ ûþðàŧëš ôñļÿ ŧĥë šôƒŧŵàŕë ïŧ ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "machines.software.intro": "⟦Ŵĥàŧ ïš ïñšŧàļļëð ôñ ŧĥïš ɱàçĥïñë. Ɓàķëŕÿ ûþðàŧëš ôñļÿ ŧĥë šôƒŧŵàŕë ïŧ ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "machines.accounts.menu.useDefault": "⟦Ûšë ƀÿ ðëƒàûļŧ ŧë⟧",
+  "machines.accounts.defaultTag": "⟦Ÿôûŕ ðëƒàûļŧ ŧë⟧",
+  "machines.accounts.defaultChosen": "⟦Ÿôûŕ {agent} ŵôŕķ ĥëŕë ñôŵ ûšëš {account}. ŧëšŧ çôþÿ ŧë⟧",
+  "machines.accounts.defaultFailed": "⟦Ñôŧ çĥàñĝëð. Ɓàķëŕÿ çôûļð ñôŧ šŵïŧçĥ ÿôûŕ ðëƒàûļŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
 }

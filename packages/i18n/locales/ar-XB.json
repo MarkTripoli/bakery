@@ -8430,5 +8430,9 @@
   "settings.signIns.change.turnedOff.person": "⟪{person} turned this off {date}.⟫",
   "settings.signIns.change.signedOut.you": "⟪You signed this out {date}.⟫",
   "settings.signIns.change.signedOut.person": "⟪{person} signed this out {date}.⟫",
-  "machines.software.intro": "⟪What is installed on this machine. Bakery updates only the software it installed.⟫"
+  "machines.software.intro": "⟪What is installed on this machine. Bakery updates only the software it installed.⟫",
+  "machines.accounts.menu.useDefault": "⟪Use by default⟫",
+  "machines.accounts.defaultTag": "⟪Your default⟫",
+  "machines.accounts.defaultChosen": "⟪Your {agent} work here now uses {account}.⟫",
+  "machines.accounts.defaultFailed": "⟪Not changed. Bakery could not switch your default. Try again in a moment.⟫"
 }

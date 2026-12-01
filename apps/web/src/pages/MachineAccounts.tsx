@@ -9,6 +9,7 @@ import {
   type AccountLine,
   accountMenuItems,
   type AccountStatus,
+  lineKey,
 } from "./machine-accounts.ts";
 import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
@@ -136,11 +137,19 @@ export function MachineAccounts(
         items={items}
         onSelect={(id) => {
           if (id === "check") actions.check(line);
+          else if (id === "useDefault") actions.useByDefault(line);
           else actions.openSignOut(line);
         }}
       />
     );
   };
+  const defaultTag = (line: AccountLine) =>
+    line.isDefault && line.hasSeveral
+      ? say("machines.accounts.defaultTag")
+      : null;
+  const accountDetail = (line: AccountLine) =>
+    [line.account?.plan, defaultTag(line)].filter((part) => Boolean(part))
+      .join(" · ");
   const accountText = (line: AccountLine) =>
     line.account === null
       ? say("machines.accounts.waits", { agent: nameOf(line) })
@@ -197,6 +206,23 @@ export function MachineAccounts(
         )
         : null}
       {everyone ? null : <UI.Text>{say("machines.accounts.lead")}</UI.Text>}
+      {!everyone && actions.chosen !== null
+        ? (
+          <UI.InlineNotice tone="success">
+            {say("machines.accounts.defaultChosen", {
+              agent: say(`machines.agent.${actions.chosen.agent}`),
+              account: actions.chosen.account,
+            })}
+          </UI.InlineNotice>
+        )
+        : null}
+      {!everyone && actions.chooseFailed
+        ? (
+          <UI.InlineNotice tone="error">
+            {say("machines.accounts.defaultFailed")}
+          </UI.InlineNotice>
+        )
+        : null}
       {offline && !everyone
         ? (
           <UI.Text variant="muted">
@@ -232,9 +258,11 @@ export function MachineAccounts(
           >
             {lines.map((line) => (
               <div
-                key={line.agent}
+                key={lineKey(line)}
                 role="listitem"
-                data-testid={`account-${line.agent}`}
+                data-testid={line.isDefault || !line.hasSeveral
+                  ? `account-${line.agent}`
+                  : `account-${line.agent}-other`}
                 data-agent-account={line.agent}
               >
                 <UI.StackedRow
@@ -245,9 +273,10 @@ export function MachineAccounts(
                   {line.account === null
                     ? null
                     : <UI.Text variant="caption">{accountText(line)}</UI.Text>}
-                  {line.account?.plan
-                    ? <UI.Text variant="caption">{line.account.plan}</UI.Text>
-                    : null}
+                  {accountDetail(line) === ""
+                    ? null
+                    : <UI.Text variant="caption">{accountDetail(line)}
+                    </UI.Text>}
                   {line.checkedAt
                     ? (
                       <UI.Text variant="caption">
@@ -273,9 +302,11 @@ export function MachineAccounts(
             rows={[...lines]}
             state="ready"
             emptyMessage={say("machines.accounts.empty.title")}
-            getRowKey={(line) => line.agent}
+            getRowKey={lineKey}
             getRowAttributes={(line) => ({
-              "data-testid": `account-${line.agent}`,
+              "data-testid": line.isDefault || !line.hasSeveral
+                ? `account-${line.agent}`
+                : `account-${line.agent}-other`,
               "data-agent-account": line.agent,
             })}
             columns={[
@@ -297,7 +328,9 @@ export function MachineAccounts(
                       <UI.Stack gap="none">
                         <UI.CellStack
                           title={accountText(line)}
-                          detail={line.account.plan}
+                          detail={accountDetail(line) === ""
+                            ? null
+                            : accountDetail(line)}
                         />
                         {checkFailure(line)}
                       </UI.Stack>
