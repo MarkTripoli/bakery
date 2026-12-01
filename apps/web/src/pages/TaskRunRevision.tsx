@@ -13,6 +13,7 @@ import { protectedQueryKey } from "../app/query-scope.ts";
 import type { ApiFailure, ArtifactVersionResponse } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { textContent, useMarkdownLabels } from "../app/text-content.ts";
+import { ReferenceLink } from "../app/ReferenceLink.tsx";
 import { FingerprintRow } from "./FingerprintRow.tsx";
 
 export function TaskRunRevision(
@@ -249,6 +250,13 @@ function RunFileCount(
   return null;
 }
 
+function CommitOrUnknown({ sha }: { readonly sha: string | null }) {
+  const { translate: t } = useI18n();
+  return sha === null
+    ? <UI.Text>{t("tasks.run.unknown")}</UI.Text>
+    : <ReferenceLink kind="commit" value={sha} />;
+}
+
 function PatchContent(
   { taskId, version, baseSha }: {
     readonly taskId: string;
@@ -295,13 +303,12 @@ function PatchContent(
             {t("tasks.run.revision.version", { revision: version.revision })}
           </UI.Text>
           <FingerprintRow fingerprint={version.sha256} />
-          <UI.DataText variant="code">
-            {t("tasks.run.revision.range", {
-              from: (version.subjectBaseSha ?? baseSha)?.slice(0, 7) ??
-                t("tasks.run.unknown"),
-              to: version.subjectHeadSha?.slice(0, 7) ?? t("tasks.run.unknown"),
-            })}
-          </UI.DataText>
+          <UI.Text>
+            {t("tasks.run.revision.rangeFrom")}{" "}
+            <CommitOrUnknown sha={version.subjectBaseSha ?? baseSha} />{" "}
+            {t("tasks.run.revision.rangeTo")}{" "}
+            <CommitOrUnknown sha={version.subjectHeadSha} />
+          </UI.Text>
           {version.sizeBytes > 1024 * 1024
             ? <UI.Text>{t("tasks.run.revision.tooLarge")}</UI.Text>
             : content.isError
