@@ -40811,6 +40811,21 @@ export const clientManifest = {
                   }
                 ]
               },
+              "latestCheckId": {
+                "description": "Repository.latestCheckId may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Stable UUID of the newest finished readiness check of this repository (#1170), or null when no check has finished; reading that check gives the result and rows the page shows on a fresh load. Served by repositories.get; other repository responses omit it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "lastPassedAt": {
                 "description": "Repository.lastPassedAt may be null in this transport value.",
                 "anyOf": [
@@ -63847,6 +63862,21 @@ export const clientManifest = {
               "minimum": -9007199254740991,
               "maximum": 9007199254740991,
               "description": "Revision of the working-settings version the newest finished readiness check made (#1170), or null when no check has finished. Served by repositories.get; other repository responses omit it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "latestCheckId": {
+          "description": "Repository.latestCheckId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the newest finished readiness check of this repository (#1170), or null when no check has finished; reading that check gives the result and rows the page shows on a fresh load. Served by repositories.get; other repository responses omit it."
             },
             {
               "type": "null",
