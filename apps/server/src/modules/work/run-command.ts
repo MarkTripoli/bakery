@@ -248,7 +248,14 @@ type SkillImportRunRow = RunBaseRow & {
   skill_source_id: string;
 };
 
-export type RunRow = WorkflowRunRow | SkillImportRunRow;
+type EvaluationRunRow = RunBaseRow & {
+  kind: "evaluation";
+  task_id: null;
+  workflow_version_id: null;
+  skill_source_id: null;
+};
+
+export type RunRow = WorkflowRunRow | SkillImportRunRow | EvaluationRunRow;
 const runStatuses: Record<RunOutput["status"], true> = {
   queued: true,
   running: true,
@@ -555,6 +562,7 @@ export function toRun(
   budgetSummary: RunOutput["budgetSummary"] | RunBudgetSummary =
     runBudgetSummary(row),
 ): RunOutput {
+  if (row.kind === "evaluation") throw new Error("WORK_READ_RUN_INVALID");
   const kind = row.kind ?? "workflow";
   const validOwner = kind === "workflow"
     ? row.task_id !== null && row.workflow_version_id !== null &&
