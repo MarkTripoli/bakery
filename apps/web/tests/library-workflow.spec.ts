@@ -398,6 +398,11 @@ for (
       await expect(steps.locator("[data-card=implement]")).toContainText(
         "Agent: Code writer, version 2",
       );
+      if (viewport.name === "phone") {
+        await expect(steps.locator("[data-card=implement]")).toContainText(
+          /repository\. Agent: Code writer/,
+        );
+      }
       await expect(steps.locator("[data-card=review]")).toContainText(
         "Review",
       );
