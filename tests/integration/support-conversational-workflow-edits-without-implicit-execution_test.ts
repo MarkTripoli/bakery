@@ -7,6 +7,7 @@ import {
   factsFor,
   json,
   PROPOSED,
+  publish,
   PUBLISHABLE,
   refusal,
   seedWaitingProposal,
@@ -715,6 +716,25 @@ Deno.test("undo restores the revision an approved proposal replaced, through the
     assertEquals(audit.rows[0].details.restoredDraftVersion, draft.version);
     assertEquals(audit.rows[0].details.replacedDraftVersion, draft.version + 1);
     await nothingRan(fixture, seed.organizationId, workflowId);
+    await json(await publish(fixture, person, workflowId, restored), 200);
+    const published = await json<{ items: VersionOrigin[] }>(
+      await send(
+        fixture,
+        person,
+        "GET",
+        `/v1/workflows/${workflowId}/versions`,
+      ),
+      200,
+    );
+    assertEquals(
+      published.items.map((item) => [
+        item.status,
+        item.originKind,
+        item.originProposalId,
+        item.originConversationId,
+      ]),
+      [["published", null, null, null]],
+    );
   }));
 
 Deno.test("a locked source refuses a proposal's approval and names the organization's copy", () =>
