@@ -220,7 +220,7 @@ async function signInPage(
   );
 }
 
-function seesEveryone(actor: OrganizationActor): boolean {
+export function seesEveryone(actor: OrganizationActor): boolean {
   try {
     authorize(actor, "worker:manage", {
       action: "workerProviderBindings.listAll",
@@ -228,7 +228,9 @@ function seesEveryone(actor: OrganizationActor): boolean {
     return true;
   } catch (denied) {
     if (
-      denied instanceof StandardError && denied.code === "AUTH_FORBIDDEN"
+      denied instanceof StandardError &&
+      (denied.code === "AUTH_FORBIDDEN" ||
+        denied.code === "INSUFFICIENT_SCOPE")
     ) {
       return false;
     }
