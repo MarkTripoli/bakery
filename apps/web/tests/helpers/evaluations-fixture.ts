@@ -216,7 +216,23 @@ function statesOf(counts: Record<State, number>): State[] {
   );
 }
 
+export type StartOptions = {
+  noDatasets?: boolean;
+  noChecks?: boolean;
+  createFails?: {
+    status: number;
+    code: string;
+    issues?: readonly { path: string; code: string; message: string }[];
+  };
+  runFails?: boolean;
+  runLimit?: number;
+  holdCreate?: boolean;
+  lostAfterRefusal?: "dataset" | "scorer";
+  moreSetsThanListed?: boolean;
+};
+
 export type EvaluationsOptions = {
+  start?: StartOptions;
   /** No runs at all. */
   empty?: boolean;
   /** Add this many finished runs after the usual ones, to fill more than a page. */
@@ -263,6 +279,8 @@ export type Seen = {
   path: string;
   search: string;
   ifMatch: string | null;
+  idempotencyKey: string | null;
+  body: unknown;
 };
 
 /** Stubs the session and every evaluation read and Stop; returns what it saw and the runs. */
@@ -558,6 +576,8 @@ export async function evaluationsFixture(
       path: url.pathname,
       search: url.search,
       ifMatch: request.headers()["if-match"] ?? null,
+      idempotencyKey: request.headers()["idempotency-key"] ?? null,
+      body: request.method() === "POST" ? request.postDataJSON() : null,
     });
     return { request, url };
   };
@@ -919,5 +939,256 @@ export async function evaluationsFixture(
       });
     },
   );
-  return { seen, runs, release: () => release() };
+  const start = options.start ?? {};
+  const definitionOf = (
+    id: string,
+    slug: string,
+    evaluatorType: string,
+    enabled = true,
+  ) => ({
+    id,
+    slug,
+    revision: 2,
+    evaluatorType,
+    config: {},
+    digest: "d".repeat(64),
+    enabled,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    version: 1,
+  });
+  const definitions = start.noChecks === true
+    ? [definitionOf(IDS.scorerTone, "polite-tone", "model")]
+    : [
+      definitionOf(IDS.scorerExact, "exact-answer", "deterministic"),
+      definitionOf(IDS.scorerTone, "polite-tone", "model"),
+      definitionOf(uuid(6), "length-limit", "deterministic", false),
+    ];
+  const nameOf = (id: string, name: string) => ({
+    id,
+    slug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+    name,
+    description: "",
+    activeVersionId: null,
+    enabled: true,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    version: 1,
+  });
+  const pageJson = (route: Route, items: unknown[]) =>
+    json(route, { items, nextCursor: null });
+  let refused = false;
+  const datasetFixture = {
+    id: IDS.dataset,
+    name: "Support questions",
+    cases: CASES.map((entry) => ({
+      caseId: entry.id,
+      caseRevision: 1,
+    })),
+    digest: "a".repeat(64),
+    createdAt: STAMP,
+  };
+
+  await page.route(
+    (url) => url.pathname === "/v1/workflows",
+    (route) => {
+      record(route);
+      return pageJson(route, [{
+        ...nameOf(IDS.workflow, "Reviewed coding"),
+        origin: {
+          kind: "authored",
+          catalogKey: null,
+          catalogVersion: null,
+          sourceWorkflowId: null,
+          sourceVersionId: null,
+          sourceDigest: null,
+        },
+      }]);
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/agents",
+    (route) => {
+      record(route);
+      return pageJson(route, [nameOf(IDS.agent, "Reviewer")]);
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/versions$/.test(url.pathname),
+    (route) => {
+      record(route);
+      return pageJson(
+        route,
+        [
+          [7, "draft"],
+          [6, "published"],
+          [5, "published"],
+        ].map(([revision, status]) => ({
+          id: uuid(600 + Number(revision)),
+          workflowId: IDS.workflow,
+          revision,
+          sourceYaml: "kind: fixed\n",
+          normalizedSpec: {},
+          digest: "e".repeat(64),
+          status,
+          createdBy: uuid(700),
+          createdAt: STAMP,
+          updatedAt: STAMP,
+          version: 1,
+          starts: [],
+        })),
+      );
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/agents\/[^/]+\/versions$/.test(url.pathname),
+    (route) => {
+      record(route);
+      return pageJson(
+        route,
+        [3, 2].map((revision) => ({
+          id: uuid(650 + revision),
+          agentId: IDS.agent,
+          revision,
+          config: {},
+          digest: "f".repeat(64),
+          createdBy: uuid(700),
+          createdAt: STAMP,
+          updatedAt: STAMP,
+          version: 1,
+        })),
+      );
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/evaluation-datasets",
+    (route) => {
+      record(route);
+      const hasCursor = new URL(route.request().url()).searchParams.has(
+        "cursor",
+      );
+      if (start.moreSetsThanListed === true) {
+        return json(route, {
+          items: hasCursor ? [] : [datasetFixture],
+          nextCursor: "more",
+        });
+      }
+      return pageJson(
+        route,
+        start.noDatasets === true ||
+          (refused && start.lostAfterRefusal === "dataset")
+          ? []
+          : [datasetFixture],
+      );
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/evaluation-definitions",
+    (route) => {
+      record(route);
+      return pageJson(
+        route,
+        refused && start.lostAfterRefusal === "scorer"
+          ? definitions.filter((entry) => entry.id !== IDS.scorerExact)
+          : definitions,
+      );
+    },
+  );
+  let made = 0;
+  let runFailures = start.runFails === true ? 1 : 0;
+  let releaseCreate: () => void = () => {};
+  const heldCreate = start.holdCreate === true
+    ? new Promise<void>((resolve) => {
+      releaseCreate = resolve;
+    })
+    : null;
+  await page.route(
+    (url) => url.pathname === "/v1/evaluation-batches",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      const { request } = record(route);
+      await heldCreate;
+      if (start.createFails !== undefined) {
+        refused = true;
+        return route.fulfill({
+          status: start.createFails.status,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            type: "https://bakery.example/problems/start",
+            title: start.createFails.code,
+            status: start.createFails.status,
+            detail: start.createFails.code,
+            code: start.createFails.code,
+            requestId: "00000000-0000-4000-8000-0000000000e1",
+            traceId: "00000000-0000-4000-8000-0000000000e2",
+            retryable: false,
+            issues: start.createFails.issues,
+          }),
+        });
+      }
+      const input = request.postDataJSON() as {
+        scorerIds: string[];
+        repetitions?: number;
+        candidate: unknown;
+      };
+      made += 1;
+      const required = CASES.length * input.scorerIds.length *
+        (input.repetitions ?? 1);
+      const created = withReport(run(uuid(900 + made), 0, {
+        candidate: input.candidate,
+        state: "queued",
+        requiredCount: required,
+        measuredCount: 0,
+        counts: { ...ZERO, missing: required },
+        completedAt: null,
+        gate: {
+          decision: "cannot_be_judged",
+          rule: "every required result passes",
+          blockers: [],
+        },
+        version: 1,
+      }));
+      runs.push(created);
+      return json(route, created, 201);
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/evaluation-batches\/[^/]+\/run$/.test(url.pathname),
+    (route) => {
+      record(route);
+      if (runFailures > 0) {
+        runFailures -= 1;
+        return problem(route, 500, "SERVER_ERROR");
+      }
+      const id = new URL(route.request().url()).pathname.split("/")[3];
+      const found = runs.find((entry) => entry.id === id);
+      if (found === undefined) return problem(route, 404, "RESOURCE_NOT_FOUND");
+      const required = found.requiredCount as number;
+      const measured = Math.min(
+        required,
+        (found.measuredCount as number) + (start.runLimit ?? 2000),
+      );
+      const finished = measured === required;
+      Object.assign(found, {
+        state: finished ? "completed" : "running",
+        measuredCount: measured,
+        counts: { ...ZERO, passed: measured, missing: required - measured },
+        gate: finished
+          ? {
+            decision: "met",
+            rule: "every required result passes",
+            blockers: [],
+          }
+          : found.gate,
+        version: found.version + 1,
+      });
+      return json(route, found);
+    },
+  );
+  return {
+    seen,
+    runs,
+    release: () => release(),
+    releaseCreate: () => releaseCreate(),
+  };
 }

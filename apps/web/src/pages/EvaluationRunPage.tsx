@@ -50,6 +50,10 @@ import {
   statesOfFilter,
   type Words,
 } from "./library/evaluations-state.ts";
+import {
+  nextBatchSize,
+  pendingMeasurements,
+} from "./library/evaluations-start.ts";
 
 /** Money in the page's words: an amount under a cent reads "Less than $0.01", never "$0.00". */
 function useMoney(): (amount: string) => string {
@@ -491,6 +495,22 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
 
   const canStop =
     access.data?.capabilities.includes("evaluationRun:write") === true;
+  const [measureFailed, setMeasureFailed] = useState(false);
+  const measure = useMutation({
+    mutationKey: ["evaluationBatches.run"],
+    mutationFn: async (current: EvaluationBatch) => {
+      const result = await api.runEvaluationBatch({
+        organizationId,
+        id: current.id,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!result.ok) throw result.error;
+      return result.data;
+    },
+    onMutate: () => setMeasureFailed(false),
+    onError: () => setMeasureFailed(true),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
+  });
 
   const when = (iso: string, withTime = false) =>
     new Intl.DateTimeFormat(locale, {
@@ -612,6 +632,11 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     ? null
     : words(pinTitle(batch.baseline, batch.baselineDefinition));
 
+  const modelScorers = new Set(
+    batch.scorers
+      .filter((scorer) => scorer.evaluatorType === "model")
+      .map((scorer) => scorer.scorerId),
+  );
   const scorerLine = (result: EvaluationBatchResult) => {
     const base = scorerName(result.scorerId);
     const scorer = result.repetition > 1
@@ -620,7 +645,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         n: result.repetition,
       })
       : base;
-    const text = words(resultWords(result, live));
+    const text = words(
+      resultWords(result, live, modelScorers.has(result.scorerId)),
+    );
     return result.score === null
       ? translate("library.evaluation.result.line", { scorer, words: text })
       : translate("library.evaluation.result.lineScore", {
@@ -736,6 +763,61 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       {translate("library.compare.button")}
     </UI.Button>
   );
+  const unstarted = batch.state === "queued" && batch.measuredCount === 0;
+  const waiting = pendingMeasurements(batch);
+  const partial = !unstarted && batch.measuredCount > 0 && waiting > 0;
+  const measureButton = (label: string) => (
+    <UI.Button
+      data-testid="evaluation-measure"
+      loading={measure.isPending}
+      onClick={() => measure.mutate(batch)}
+      type="button"
+      variant="secondary"
+    >
+      {label}
+    </UI.Button>
+  );
+  const measuringNotice = unstarted || partial
+    ? (
+      <UI.Stack gap="compact" data-testid="evaluation-measuring">
+        <UI.InlineNotice
+          tone={unstarted ? "warning" : "information"}
+          action={canStop
+            ? measureButton(
+              unstarted
+                ? translate("library.evaluation.measureStart")
+                : translate("library.evaluation.measureNext", {
+                  count: nextBatchSize(waiting),
+                }),
+            )
+            : undefined}
+        >
+          {unstarted
+            ? (
+              <UI.Stack gap="none">
+                <UI.Text>{translate("library.evaluation.notStarted")}</UI.Text>
+                {canStop ? null : (
+                  <UI.Text variant="caption">
+                    {translate("library.evaluation.notStarted.who")}
+                  </UI.Text>
+                )}
+              </UI.Stack>
+            )
+            : translate("library.evaluation.partial", {
+              done: batch.measuredCount,
+              total: batch.requiredCount,
+            })}
+        </UI.InlineNotice>
+        {measureFailed
+          ? (
+            <UI.Text variant="error" role="alert">
+              {translate("library.evaluation.measureFailed")}
+            </UI.Text>
+          )
+          : null}
+      </UI.Stack>
+    )
+    : null;
   const headerActions = (
     <UI.Inline gap="compact">
       {compareButton}
@@ -776,6 +858,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             </UI.InlineNotice>
           )
           : null}
+        {measuringNotice}
         <UI.Stack gap="spacious">
           <UI.InlineNotice
             data-testid="evaluation-gate"

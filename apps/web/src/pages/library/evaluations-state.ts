@@ -372,8 +372,12 @@ export function resultWords(
     readonly state: EvaluationBatchResult["state"] | "interrupted";
   },
   live: boolean,
+  readByModel = false,
 ): Words {
   const reason = result.reason?.trim() ?? "";
+  if (readByModel && result.state === "missing") {
+    return { key: "library.evaluations.result.notRunModel" };
+  }
   switch (result.state) {
     case "passed":
       return { key: "library.evaluations.result.passed" };
