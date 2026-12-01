@@ -64,6 +64,20 @@ test("the release contract pins every value the launcher and server share", () =
   ]);
 });
 
+test("each refusal name map names exactly the codes its exit-code map numbers", () => {
+  for (
+    const [names, exits] of [
+      [contract.PAUSE_REFUSAL_CODES, contract.PAUSE_REFUSAL_EXIT_CODES],
+      [contract.BLOCKED_RESUME_CODES, contract.RESUME_REFUSAL_EXIT_CODES],
+    ]
+  ) {
+    assert.deepEqual(Object.keys(names).sort(), Object.keys(exits).sort());
+    for (const [key, value] of Object.entries(names)) {
+      assert.equal(value, key);
+    }
+  }
+});
+
 test("every export of the release contract is frozen", () => {
   for (const value of Object.values(contract)) {
     assert.equal(Object.isFrozen(value), true);
