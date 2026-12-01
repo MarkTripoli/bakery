@@ -25,6 +25,8 @@ const t = (key: string, values: Record<string, string | number> = {}) => {
   return text.replace(/\{(\w+)\}/g, (_, name) => String(values[name]));
 };
 
+const shortCommit = (sha: string) => sha.slice(0, 7);
+
 const deployment = (
   over: Partial<DeliveryDeployment> = {},
 ): DeliveryDeployment => ({
@@ -81,6 +83,7 @@ const release = (
   kind: "release",
   status: "healthy",
   environment: "staging",
+  previousCommitSha: PREVIOUS,
   rollbackFailed: false,
   goBack: "none",
   ...over,
@@ -144,6 +147,7 @@ Deno.test("Go back is offered to who may deploy, only with a release before it",
     releaseView([deployment(over)], true, may)?.goBack;
   assertEquals(go({}, true), "offer");
   assertEquals(go({ status: "degraded" }, true), "offer");
+  assertEquals(go({ status: "failed" }, true), "offer");
   assertEquals(go({}, false), "viewer");
   assertEquals(go({ previousCommitSha: null }, true), "none");
   assertEquals(go({ previousCommitSha: null }, false), "none");
@@ -152,7 +156,6 @@ Deno.test("Go back is offered to who may deploy, only with a release before it",
       "queued",
       "deploying",
       "verifying",
-      "failed",
       "unknown",
       "rolling_back",
       "rolled_back",
@@ -170,87 +173,88 @@ Deno.test("each release status says what the design says", () => {
     string,
     string | null,
   ][] = [
-    [
-      release({ status: "queued" }),
-      "information",
-      "Releasing to staging",
-      "Bakery is putting this change on staging. Nothing for you to do yet.",
-      null,
-    ],
-    [
-      release({ status: "deploying" }),
-      "information",
-      "Releasing to staging",
-      "Bakery is putting this change on staging. Nothing for you to do yet.",
-      null,
-    ],
-    [
-      release({ status: "verifying" }),
-      "information",
-      "Checking the release",
-      "The change is on staging. Bakery is checking that it is healthy.",
-      null,
-    ],
+    ...(["queued", "deploying", "verifying"] as const).map((status) =>
+      [
+        release({ status }),
+        "information",
+        "Releasing to staging",
+        "Bakery checks its health next. Nothing for you to do yet.",
+        null,
+      ] as [
+        NowCard & { kind: "release" },
+        string,
+        string,
+        string,
+        string | null,
+      ]
+    ),
     [
       release({ status: "healthy", goBack: "offer" }),
       "success",
-      "Released to staging",
-      "The release is healthy. This change is done.",
+      "Nothing is waiting for you",
+      "",
       "chooseNext",
     ],
     [
       release({ status: "degraded", goBack: "offer" }),
       "warning",
-      "Released to staging, but not fully healthy",
-      "Some health checks fail. You can go back to the release before it.",
+      "The release in staging is not healthy",
+      "Roll back to restore 4be19c2.",
       "goBack",
     ],
     [
       release({ status: "degraded", goBack: "viewer" }),
       "warning",
-      "Released to staging, but not fully healthy",
-      "Some health checks fail. Someone who may deploy can go back to the release before it.",
+      "The release in staging is not healthy",
+      "Some health checks fail. Someone who may deploy can roll back to 4be19c2.",
       null,
     ],
     [
       release({ status: "degraded", goBack: "none" }),
       "warning",
-      "Released to staging, but not fully healthy",
+      "The release in staging is not healthy",
       "Some health checks fail.",
       null,
     ],
     [
+      release({ status: "failed", goBack: "offer" }),
+      "error",
+      "The release in staging is failing",
+      "The release did not finish. Roll back to restore 4be19c2.",
+      "goBack",
+    ],
+    [
       release({ status: "failed" }),
       "error",
-      "The release to staging failed",
+      "The release in staging is failing",
       "The release did not finish. Send a message to say what to do next.",
       "tell",
     ],
     [
       release({ status: "unknown" }),
       "warning",
-      "Bakery cannot tell whether the release finished",
-      "Nothing else is released to staging until this is known. Bakery keeps checking.",
+      "Bakery lost the answer from staging",
+      "It reads it again on its own. Nothing was changed.",
       null,
     ],
     [
       release({ status: "rolling_back", environment: "production" }),
       "information",
-      "Going back to the last release",
-      "Production is returning to the release before this one. Nothing for you to do yet.",
+      "Rolling back to 4be19c2",
+      "",
       null,
     ],
     [
       release({ status: "rolled_back", environment: "production" }),
       "information",
-      "Went back to the last release",
-      "Production runs the release before this one again. This change is merged, but not released.",
+      "Rolled back to 4be19c2",
+      "",
       null,
     ],
   ];
   for (const [now, tone, title, body, action] of rows) {
-    const copy = releaseCopy(t, now);
-    assertEquals(releaseTone(now.status), tone, `${now.status} tone`);
+    const copy = releaseCopy(t, now, shortCommit);
+    assertEquals(releaseTone(now), tone, `${now.status} tone`);
     assertEquals(copy.title, title);
     assertEquals(copy.body, body);
     assertEquals(copy.action, action, `${now.status} action`);
@@ -258,33 +262,29 @@ Deno.test("each release status says what the design says", () => {
 });
 
 Deno.test("the preview environment is never called Preview", () => {
-  const copy = releaseCopy(t, release({ environment: "preview" }));
-  assertEquals(copy.title, "Released to the preview environment");
-  const back = releaseCopy(
+  const copy = releaseCopy(
     t,
-    release({ environment: "preview", status: "rolling_back" }),
+    release({ environment: "preview", status: "unknown" }),
+    shortCommit,
   );
   assertEquals(
-    back.body,
-    "The preview environment is returning to the release before this one. Nothing for you to do yet.",
+    copy.title,
+    "Bakery lost the answer from the preview environment",
   );
 });
 
-Deno.test("a failed going-back adds one sentence before the last, whatever the status", () => {
-  const failed = releaseCopy(
-    t,
-    release({ status: "failed", rollbackFailed: true }),
-  );
-  assertEquals(
-    failed.body,
-    "The release did not finish. Bakery could not put staging back on the release before it, so check staging now. Send a message to say what to do next.",
-  );
-  assertEquals(
-    releaseCopy(t, release({ status: "failed" })).body.includes(
-      "could not put",
-    ),
-    false,
-  );
+Deno.test("a rollback that failed is the headline, whatever the status", () => {
+  for (const status of ["failed", "healthy", "degraded"] as const) {
+    const now = release({ status, rollbackFailed: true, goBack: "offer" });
+    const failed = releaseCopy(t, now, shortCommit);
+    assertEquals(failed.title, "The rollback did not finish");
+    assertEquals(
+      failed.body,
+      "Staging may not be running any release. Ask an administrator to check it.",
+    );
+    assertEquals(failed.action, null);
+    assertEquals(releaseTone(now), "error");
+  }
 });
 
 Deno.test("the Details group names this release and the one kept before it", () => {
@@ -294,7 +294,7 @@ Deno.test("the Details group names this release and the one kept before it", () 
   assertEquals(details.thisRelease, "91d0aa3 to staging");
   assertEquals(
     details.before,
-    "4be19c2 · kept, so staging can go back to it",
+    "4be19c2 · kept, so staging can roll back to it",
   );
   const first = releaseView(
     [deployment({ previousCommitSha: null })],

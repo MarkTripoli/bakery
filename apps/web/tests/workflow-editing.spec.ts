@@ -110,6 +110,19 @@ test("the keys leave a step written in code alone", async ({ page }) => {
   await expect(page.locator('[data-ui-component="toast"]')).toHaveCount(0);
 });
 
+test("a version's code opens in a read-only editor with its text highlighted", async ({ page }) => {
+  await editor(page, [
+    { id: "research", uses: "rpi.research" },
+    { id: "brief", uses: "task.brief" },
+  ]);
+  await page.getByRole("button", { name: "View as code" }).first().click();
+  const code = page.getByTestId("workflow-code");
+  await expect(code).toBeVisible();
+  await expect(code).toContainText("task.brief");
+  await expect(code).toHaveAttribute("data-state", "readOnly");
+  await still(page, "workflow-code-view");
+});
+
 test("a save sends the authored text with its comment and the new order", async ({ page }) => {
   const { seen, saved } = await editor(page);
   await block(page, "implement").focus();

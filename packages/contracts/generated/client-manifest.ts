@@ -6999,6 +6999,105 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Providers",
+      "method": "GET",
+      "path": "/v1/provider-bindings",
+      "action": "workerProviderBindings.listAll",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "ProviderSignInQuery",
+      "output": "Page<ProviderSignIn>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Read; opaque cursor pagination",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "GET",
+      "path": "/v1/workers/{id}/sign-ins",
+      "action": "workerProviderBindings.listSignIns",
+      "access": "Developer",
+      "permission": "worker:read",
+      "input": "CursorQuery",
+      "output": "Page<ProviderSignIn>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Read; opaque cursor pagination",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/turn-offs",
+      "action": "workerProviderBindings.disable",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/turn-ons",
+      "action": "workerProviderBindings.enable",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Worker protocol",
       "method": "GET",
       "path": "/v1/worker/provider-placements",
@@ -21462,6 +21561,10 @@ export const clientManifest = {
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "workerProviderBindings.listAll",
+            "workerProviderBindings.listSignIns",
+            "workerProviderBindings.disable",
+            "workerProviderBindings.enable",
             "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
@@ -25273,6 +25376,42 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
+    },
+    "ProviderSignInQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "q": {
+          "description": "Text to find in the person's name or the machine's name, matched case-insensitively as a substring (wildcard characters match literally); omit to list every sign-in. A cursor is bound to this text. ProviderSignInQuery.q must contain at least 1 characters. ProviderSignInQuery.q must contain at most 200 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "description": "Restricts the page to sign-ins in this status: signed_in, signed_out (signed out or never finished signing in), off (an Admin turned it off) or checking (a sign-in is in progress). Omit to list every status. A cursor is bound to this filter.",
+          "type": "string",
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "off",
+            "checking"
+          ]
+        },
+        "cursor": {
+          "description": "Opaque continuation token from a prior page of this list with the same search and status; rejected if replayed for another search, status, principal or organization. ProviderSignInQuery.cursor must contain at most 512 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 512
+        },
+        "limit": {
+          "description": "Maximum sign-ins returned per page; defaults to 25 and cannot exceed 100. ProviderSignInQuery.limit must be at least 1. ProviderSignInQuery.limit must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false,
+      "description": "Query for the Admin list of every coding-agent sign-in on the organization's machines, sorted by person name, then machine name, then sign-in id."
     },
     "WorkerProviderAuthAttemptCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -53262,6 +53401,10 @@ export const clientManifest = {
                   "workerProviderBindings.check",
                   "workerProviderBindings.signOut",
                   "workerProviderBindings.chooseAccount",
+                  "workerProviderBindings.listAll",
+                  "workerProviderBindings.listSignIns",
+                  "workerProviderBindings.disable",
+                  "workerProviderBindings.enable",
                   "worker.providerPlacements",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
@@ -57920,6 +58063,249 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Cursor page of WorkerProviderBinding."
+    },
+    "Page<ProviderSignIn>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the provider binding (placement) this sign-in lives on; the row menu acts on it."
+              },
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the machine the sign-in is on."
+              },
+              "machineName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Current name of that machine."
+              },
+              "personId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the person who owns the signed-in account."
+              },
+              "personName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Display name of that person in Bakery; never the provider sign-in name or email."
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "True when the caller owns this account."
+              },
+              "modelProviderAccountId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The account this placement uses, given only on the caller's own rows so they can choose a default; null on everyone else's."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.modelProviderAccountId may be null in this transport value."
+              },
+              "agentKey": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Coding agent the sign-in is for, such as claude_code or codex."
+              },
+              "provider": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Provider the account belongs to, such as anthropic or openai."
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Plan the account is on, such as max or pro; null when the provider did not say."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.plan may be null in this transport value."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "signed_in",
+                  "signed_out",
+                  "off",
+                  "checking"
+                ],
+                "description": "signed_in; signed_out (signed out, or never finished signing in on this machine); off (an Admin turned it off, nothing is signed out); checking (a sign-in is in progress)."
+              },
+              "lastCheckedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the sign-in was last checked on the machine; null before the first check."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.lastCheckedAt may be null in this transport value."
+              },
+              "changeKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "turned_off",
+                      "signed_out"
+                    ],
+                    "description": "Set when someone changed this sign-in and it still shows: turned_off while it is off, signed_out while it is signed out after someone signed it out. Null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.changeKind may be null in this transport value."
+              },
+              "changedById": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Person who made that change; null when there is none or the person was removed."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.changedById may be null in this transport value."
+              },
+              "changedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of that person; null when there is no change or the person was removed."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.changedByName may be null in this transport value."
+              },
+              "changedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When that change was made; null when there is none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "ProviderSignIn.changedAt may be null in this transport value."
+              }
+            },
+            "required": [
+              "id",
+              "workerHostId",
+              "machineName",
+              "personId",
+              "personName",
+              "mine",
+              "modelProviderAccountId",
+              "agentKey",
+              "provider",
+              "plan",
+              "status",
+              "lastCheckedAt",
+              "changeKind",
+              "changedById",
+              "changedByName",
+              "changedAt"
+            ],
+            "additionalProperties": false,
+            "description": "One person's coding-agent sign-in on one machine, safe for an Admin or a machine reader: the person, agent, plan, machine, status and who last turned it off or signed it out. It never carries the provider sign-in name, email, billing identity, credential or where the credential lives."
+          },
+          "description": "ProviderSignIn items in this cursor page. Page<ProviderSignIn>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<ProviderSignIn>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<ProviderSignIn>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<ProviderSignIn>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<ProviderSignIn>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of ProviderSignIn."
     },
     "Page<Preview>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -79544,6 +79930,10 @@ export const clientManifest = {
             "workerProviderBindings.check",
             "workerProviderBindings.signOut",
             "workerProviderBindings.chooseAccount",
+            "workerProviderBindings.listAll",
+            "workerProviderBindings.listSignIns",
+            "workerProviderBindings.disable",
+            "workerProviderBindings.enable",
             "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",

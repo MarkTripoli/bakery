@@ -410,6 +410,7 @@ export function FilePreview(
             cut ? lines.slice(0, PANEL_LINES).join("\n") : all,
             markdownLabels,
             cut,
+            UI.codeLanguage(mediaType, file.name),
           );
         })()}
     />

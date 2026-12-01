@@ -153,10 +153,39 @@ export function isTextContent(contentBase64: string): boolean {
   }
 }
 
-export function mediaTypeFor(path: string, contentBase64: string): string {
-  return isTextContent(contentBase64)
-    ? mediaTypeOf(path)
-    : "application/octet-stream";
+const SIGNATURES: readonly (readonly [string, readonly number[]])[] = [
+  ["image/png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+  ["image/jpeg", [0xff, 0xd8, 0xff]],
+  ["image/gif", [0x47, 0x49, 0x46, 0x38]],
+  ["application/pdf", [0x25, 0x50, 0x44, 0x46, 0x2d]],
+];
+
+function signatureType(bytes: Uint8Array): string | null {
+  for (const [type, prefix] of SIGNATURES) {
+    if (prefix.every((value, index) => bytes[index] === value)) return type;
+  }
+  const riff = [0x52, 0x49, 0x46, 0x46];
+  const webp = [0x57, 0x45, 0x42, 0x50];
+  return riff.every((value, index) => bytes[index] === value) &&
+      webp.every((value, index) => bytes[8 + index] === value)
+    ? "image/webp"
+    : null;
+}
+
+export function mediaTypeFor(
+  path: string,
+  contentBase64: string,
+  declared = "",
+): string {
+  const bytes = base64ToBytes(contentBase64);
+  const sniffed = signatureType(bytes);
+  if (sniffed !== null) return sniffed;
+  if (isTextContent(contentBase64)) return mediaTypeOf(path);
+  const base = declared.split(";")[0]!.trim().toLowerCase();
+  return base === "" || base === "application/octet-stream" ||
+      isTextMedia(base)
+    ? "application/octet-stream"
+    : base;
 }
 
 function base64ToBytes(value: string): Uint8Array {

@@ -6,6 +6,9 @@ import {
   useId,
 } from "react";
 import "../artifacts.css";
+import type { CodeLanguage } from "../code-language.ts";
+import { CodeDiff, HighlightedCode } from "../code-diff-view.tsx";
+import { CodeEditor } from "./CodeEditor.tsx";
 import {
   type MarkdownLabels,
   MarkdownPreview,
@@ -17,7 +20,8 @@ type TextContent = {
 };
 
 export type ArtifactViewerContent =
-  | TextContent & { readonly kind: "text" | "patch" | "log" }
+  | TextContent & { readonly kind: "patch" | "log" }
+  | TextContent & { readonly kind: "text"; readonly language?: CodeLanguage }
   | TextContent & {
     readonly kind: "markdown";
     readonly labels: MarkdownLabels;
@@ -61,7 +65,22 @@ export type ArtifactViewerProps = {
   readonly "data-testid"?: string;
 };
 
-function preview(content: ArtifactViewerContent): ReactNode {
+function plain(
+  content: TextContent,
+  children: ReactNode = content.text,
+): ReactNode {
+  return (
+    <pre
+      dir="ltr"
+      data-ui-overflow="wrap"
+      data-cut={content.cut === true ? "panel" : undefined}
+    >
+      <code>{children}</code>
+    </pre>
+  );
+}
+
+function preview(content: ArtifactViewerContent, label: string): ReactNode {
   switch (content.kind) {
     case "markdown":
       return (
@@ -72,18 +91,30 @@ function preview(content: ArtifactViewerContent): ReactNode {
         />
       );
     case "text":
-    case "log":
+      if (content.language !== undefined && content.language !== "text") {
+        return content.cut === true
+          ? plain(
+            content,
+            <HighlightedCode
+              language={content.language}
+              text={content.text}
+            />,
+          )
+          : (
+            <CodeEditor
+              aria-label={label}
+              initialText={content.text}
+              key={content.text}
+              language={content.language}
+              readOnly
+            />
+          );
+      }
+      return plain(content);
     case "patch":
-      return (
-        <pre
-          // Code and log text read left to right whatever the page direction.
-          dir="ltr"
-          data-ui-overflow="wrap"
-          data-cut={content.cut === true ? "panel" : undefined}
-        >
-          <code>{content.text}</code>
-        </pre>
-      );
+      return plain(content, <CodeDiff code={content.text} />);
+    case "log":
+      return plain(content);
     case "image":
       return content.src.startsWith("blob:")
         ? (
@@ -162,7 +193,9 @@ export function ArtifactViewer(
     /* Opened full size, the page names the file above the card: the heading
       stays only to name the card for assistive technology, and is not shown. */
     <h2 id={titleId} hidden={size === "full"}>{label}</h2>,
-    state === "ready" ? preview(content) : null,
+    state === "ready"
+      ? preview(content, typeof label === "string" ? label : "")
+      : null,
     footer,
   );
 }

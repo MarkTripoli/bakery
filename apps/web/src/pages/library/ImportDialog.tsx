@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { EditorView } from "@codemirror/view";
 import * as UI from "@bakery/ui";
 import type {
   ValidationReportResponse,
@@ -63,6 +64,9 @@ export function ImportDialog(
   const [tried, setTried] = useState(false);
   const [fileName, setFileName] = useState("");
   const turn = useRef(0);
+  const editor = useRef<EditorView | null>(null);
+  const notice = useRef<HTMLDivElement | null>(null);
+  const reason = useRef<HTMLDivElement | null>(null);
 
   const validate = useMutation({
     mutationKey: ["workflows.validate"],
@@ -154,7 +158,13 @@ export function ImportDialog(
       void file.text().then((content) => {
         setFileName(file.name);
         if (!nameTouched) setName(clip(nameFromFile(file.name), NAME_LIMIT));
-        setText(content);
+        const view = editor.current;
+        if (view === null) setText(content);
+        else {
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: content },
+          });
+        }
       });
     };
     picker.click();
@@ -291,8 +301,27 @@ export function ImportDialog(
       { path: where(problem) },
     );
   };
+  const place = (problem: ImportProblem, line: number) =>
+    translate(
+      (problem.column === undefined
+        ? "library.import.atLine"
+        : "library.import.atColumn") as never,
+      { line, column: problem.column },
+    );
+  const detail = (problem: ImportProblem) =>
+    [problem.message, problem.fix].filter((part) =>
+      part !== undefined && part !== ""
+    ).join(" ");
+  const located = (problem: ImportProblem): string | null =>
+    problem.line === undefined
+      ? null
+      : translate("library.import.located" as never, {
+        place: place(problem, problem.line),
+        detail: detail(problem),
+      });
   const errorLine = (problem: ImportProblem) =>
-    sentence(problem) ?? generic(problem) ?? problem.message;
+    located(problem) ?? sentence(problem) ?? generic(problem) ??
+      problem.message;
   const warningLine = (problem: ImportProblem) =>
     problem.where.kind === "step"
       ? translate("library.import.warningStep" as never, {
@@ -320,11 +349,26 @@ export function ImportDialog(
       : translate(`${key}Steps` as never, { count: steps });
   };
 
+  const marks = check.state === "invalid"
+    ? check.problems.flatMap((problem) =>
+      problem.line === undefined ? [] : [{
+        where: place(problem, problem.line),
+        sentence: detail(problem),
+        line: problem.line,
+        column: problem.column,
+        tone: "danger" as const,
+      }]
+    )
+    : [];
   const valid = check.state === "valid";
   const emptyName = name.trim() === "";
   const submit = async () => {
     setTried(true);
-    if (check.state !== "valid" || emptyName) return;
+    if (check.state !== "valid") {
+      (check.state === "empty" ? reason : notice).current?.focus();
+      return;
+    }
+    if (emptyName) return;
     const workflow = await draft.create({
       name: name.trim(),
       description: "",
@@ -371,24 +415,30 @@ export function ImportDialog(
                 : <UI.Text variant="caption">{fileName}</UI.Text>}
             </UI.Inline>
           </UI.Field>
-          <UI.Field
-            label={translate("library.import.paste" as never)}
-            htmlFor="workflow-import-text"
-            variant="textarea"
-          >
-            <textarea
-              id="workflow-import-text"
-              name="definition"
-              rows={8}
-              cols={80}
-              spellCheck={false}
-              autoComplete="off"
-              disabled={draft.pending || made !== null}
-              value={text}
-              onChange={(event) => setText(event.target.value)}
+          <UI.Field label={translate("library.import.paste" as never)}>
+            <UI.CodeEditor
+              aria-label={translate("library.import.paste" as never)}
+              data-testid="workflow-import-text"
+              extensions={[
+                EditorView.updateListener.of((update) => {
+                  if (update.docChanged) setText(update.state.doc.toString());
+                }),
+              ]}
+              language="yaml"
+              onViewChange={(view) => {
+                editor.current = view;
+              }}
+              problems={marks}
+              readOnly={draft.pending || made !== null}
             />
           </UI.Field>
-          <div role="status" aria-live="polite" data-import-state={check.state}>
+          <div
+            role="status"
+            aria-live="polite"
+            data-import-state={check.state}
+            ref={notice}
+            tabIndex={-1}
+          >
             {check.state === "checking"
               ? (
                 <UI.Text variant="muted">
@@ -508,7 +558,7 @@ export function ImportDialog(
             <UI.Button
               type="submit"
               variant="primary"
-              disabled={draft.pending || (!valid && made === null)}
+              disabled={draft.pending}
             >
               {translate(
                 (made !== null
@@ -519,9 +569,11 @@ export function ImportDialog(
           </UI.Inline>
           {check.state === "empty"
             ? (
-              <UI.Text variant="muted" data-testid="import-reason">
-                {translate("library.import.empty" as never)}
-              </UI.Text>
+              <div ref={reason} tabIndex={-1} data-testid="import-reason">
+                <UI.Text variant="muted">
+                  {translate("library.import.empty" as never)}
+                </UI.Text>
+              </div>
             )
             : null}
         </UI.Stack>
