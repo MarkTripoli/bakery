@@ -223,7 +223,7 @@ function SoftwareSection(
     const action = updateAction(row);
     return (
       <UI.Stack gap="compact">
-        <UI.Text>
+        <UI.Text data-hung-tip>
           {updateText(row)}
           {row.installedBy === "external"
             ? (

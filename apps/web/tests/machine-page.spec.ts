@@ -1452,35 +1452,52 @@ test.describe("machine page: software changes", () => {
     await expect(badge.filter({ hasText: /^Updating$/ })).toHaveCount(0);
   });
 
-  test("on desktop the Update cell starts at the same height as the other cells of its row", async ({ page }) => {
-    test.skip(test.info().project.name !== "desktop");
-    const f = fixture({}, { components: UPDATABLE });
-    await open(page, f);
-    await openChecks(page);
-    const row = page.getByTestId("machine-software").getByRole("row").filter({
-      hasText: "worker-supervisor",
-    });
-    const textTop = (text: string) =>
-      row.evaluate((element, wanted) => {
-        const walker = element.ownerDocument.createTreeWalker(
-          element,
-          4,
-        );
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (node.textContent?.trim() === wanted) {
-            const range = element.ownerDocument.createRange();
-            range.selectNodeContents(node);
-            return range.getBoundingClientRect().top;
-          }
-        }
-        return null;
-      }, text);
-    const name = await textTop("worker-supervisor");
-    const status = await textTop("3.1.0 is available");
-    expect(name).not.toBeNull();
-    expect(status).not.toBeNull();
-    expect(Math.abs(status! - name!)).toBeLessThanOrEqual(1);
-  });
+  for (
+    const aligned of [
+      {
+        row: "worker-supervisor",
+        name: "worker-supervisor",
+        status: "3.1.0 is available",
+      },
+      {
+        row: "Claude Code",
+        name: "Claude Code",
+        status: "Updated on the machine",
+      },
+    ]
+  ) {
+    test(
+      "on desktop the Update cell of " + aligned.row +
+        " starts at the same height as the other cells of its row",
+      async ({ page }) => {
+        test.skip(test.info().project.name !== "desktop");
+        const f = fixture({}, { components: UPDATABLE });
+        await open(page, f);
+        await openChecks(page);
+        const row = page.getByTestId("machine-software").getByRole("row")
+          .filter({
+            hasText: aligned.row,
+          });
+        const textTop = (text: string) =>
+          row.evaluate((element, wanted) => {
+            const walker = element.ownerDocument.createTreeWalker(element, 4);
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              if (node.textContent?.trim() === wanted) {
+                const range = element.ownerDocument.createRange();
+                range.selectNodeContents(node);
+                return range.getBoundingClientRect().top;
+              }
+            }
+            return null;
+          }, text);
+        const name = await textTop(aligned.name);
+        const status = await textTop(aligned.status);
+        expect(name).not.toBeNull();
+        expect(status).not.toBeNull();
+        expect(Math.abs(status! - name!)).toBeLessThanOrEqual(0.5);
+      },
+    );
+  }
   test("a retired machine lists what is available but offers no Update", async ({ page }) => {
     const f = fixture({ status: "revoked", desiredMode: "revoked" }, {
       components: UPDATABLE,
