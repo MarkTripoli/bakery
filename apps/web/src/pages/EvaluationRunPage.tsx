@@ -37,6 +37,7 @@ import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { subtractDecimalStrings, usd } from "../screens/usage/usage-money.ts";
 import {
   attemptCostKind,
+  candidateLink,
   costDetail,
   countLines,
   gateCard,
@@ -626,6 +627,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const badge = runBadge(batch);
   const gate = gateCard(batch);
   const setName = batch.datasetName;
+  const candidateTo = candidateLink(batch.candidate);
   const lines = countLines(batch.counts);
   const chips = stateChips(batch.counts);
   const groups = groupByCase(results.items);
@@ -1111,9 +1113,26 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
             <UI.DescriptionList>
               <UI.DescriptionItem
                 title={translate("library.evaluation.used.measured")}
-                description={words(
-                  pinTitle(batch.candidate, batch.candidateDefinition),
-                )}
+                description={candidateTo === null
+                  ? words(pinTitle(batch.candidate, batch.candidateDefinition))
+                  : (
+                    <UI.Link
+                      href={candidateTo.href}
+                      onClick={(event) => {
+                        if (
+                          event.defaultPrevented || event.button !== 0 ||
+                          event.metaKey || event.ctrlKey || event.shiftKey ||
+                          event.altKey
+                        ) return;
+                        event.preventDefault();
+                        void navigate(candidateTo);
+                      }}
+                    >
+                      {words(
+                        pinTitle(batch.candidate, batch.candidateDefinition),
+                      )}
+                    </UI.Link>
+                  )}
               />
               {baseline === null ? null : (
                 <UI.DescriptionItem
