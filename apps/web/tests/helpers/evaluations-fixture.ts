@@ -161,6 +161,7 @@ const run = (
   id,
   datasetId: IDS.dataset,
   datasetName: "Support questions",
+  caseCount: 5,
   datasetDigest: "sha256:aaaa",
   candidate: { kind: "workflowVersion", id: IDS.workflow, version: 5 },
   candidateDefinition: {
@@ -254,6 +255,7 @@ export type EvaluationsOptions = {
   costRuns?: boolean;
   /** Attempts carry what they cost, and the first one was interrupted. */
   attemptCosts?: boolean;
+  caseCount?: number;
   placeholderReasons?: boolean;
   repeats?: boolean;
   repeatRun?: boolean;
@@ -580,7 +582,11 @@ export async function evaluationsFixture(
       (_, index) => run(uuid(1000 + index), 10 + index, {}),
     ),
   ];
-  const runs: Run[] = baseRuns.map(withReport);
+  const runs: Run[] = baseRuns.map(withReport).map((made) =>
+    options.caseCount === undefined
+      ? made
+      : { ...made, caseCount: options.caseCount }
+  );
   let release: () => void = () => {};
   const held = options.holdGet === true
     ? new Promise<void>((resolve) => {
@@ -1052,6 +1058,9 @@ export async function evaluationsFixture(
           normalizedSpec: {},
           digest: "e".repeat(64),
           status,
+          originKind: "person",
+          originProposalId: null,
+          originConversationId: null,
           createdBy: uuid(700),
           createdAt: STAMP,
           updatedAt: STAMP,
