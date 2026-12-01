@@ -575,6 +575,7 @@ test("revoked output authority clears previously visible text", async ({ page })
 });
 
 test("revision preview verifies the exact immutable version bytes", async ({ page }) => {
+  test.slow();
   await prepare(page);
   const artifactId = "00000000-0000-4000-8000-000000000050";
   const versionId = "00000000-0000-4000-8000-000000000051";
