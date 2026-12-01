@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import {
   type AccountFacts,
   accountLines,
+  accountMenuItems,
 } from "../../apps/web/src/pages/machine-accounts.ts";
 import type { AgentRow } from "../../apps/web/src/pages/machine-agents.ts";
 
@@ -118,4 +119,35 @@ Deno.test("the tab count is only my signed-out accounts, never agents I have not
     ME,
   );
   assertEquals(lines.filter((line) => line.status === "signedOut").length, 1);
+});
+
+Deno.test("my account's menu is Check sign-in and Sign out; offline turns Check off and keeps Sign out", () => {
+  const [line] = accountLines(
+    [agentRow("claude", "ready", binding("a1", null))],
+    [account("a1", ME)],
+    ME,
+  );
+  assertEquals(accountMenuItems(line, false), [
+    { id: "check", disabled: false },
+    { id: "signOut", disabled: false },
+  ]);
+  assertEquals(accountMenuItems(line, true), [
+    { id: "check", disabled: true },
+    { id: "signOut", disabled: false },
+  ]);
+});
+
+Deno.test("an agent with no account of mine has no menu, and neither does someone else's", () => {
+  const [none] = accountLines(
+    [agentRow("claude", "notSignedIn", null)],
+    [],
+    ME,
+  );
+  assertEquals(accountMenuItems(none, false), []);
+  const [theirs] = accountLines(
+    [agentRow("claude", "ready", binding("a1", null))],
+    [account("a1", OTHER)],
+    ME,
+  );
+  assertEquals(accountMenuItems(theirs, false), []);
 });

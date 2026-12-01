@@ -1,17 +1,65 @@
 import type { MessageArguments, MessageKey } from "@bakery/i18n";
 import * as UI from "@bakery/ui";
 import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useState } from "react";
 import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ACCOUNT_STATUS_TONE, type AccountLine } from "./machine-accounts.ts";
+import {
+  ACCOUNT_STATUS_TONE,
+  type AccountLine,
+  accountMenuItems,
+  type AccountStatus,
+} from "./machine-accounts.ts";
+import type { AccountActions } from "./machine-account-actions.ts";
 import type { AgentSignIn } from "./CodingAgents.tsx";
 import { formatMachineDate } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
 
 export type AccountsRead = "loading" | "failed" | "ready";
 
+function AccountMenu(
+  { label, trigger, items, onSelect }: {
+    readonly label: string;
+    readonly trigger: ReactNode;
+    readonly items: { id: string; label: string; disabled: boolean }[];
+    readonly onSelect: (id: string) => void;
+  },
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <UI.Popover
+      label={label}
+      variant="interactive"
+      floating
+      open={open}
+      onOpenChange={setOpen}
+      triggerAppearance="toolbar"
+      trigger={trigger}
+    >
+      <UI.Menu
+        aria-label={label}
+        items={items}
+        onSelect={(id) => {
+          setOpen(false);
+          onSelect(id);
+        }}
+      />
+    </UI.Popover>
+  );
+}
+
 export function MachineAccounts(
-  { machineId, machineName, lines, read, retry, canSignIn, offline, signIn }: {
+  {
+    machineId,
+    machineName,
+    lines,
+    read,
+    retry,
+    canSignIn,
+    offline,
+    signIn,
+    actions,
+  }: {
     readonly machineId: string;
     readonly machineName: string;
     readonly lines: readonly AccountLine[];
@@ -20,6 +68,7 @@ export function MachineAccounts(
     readonly canSignIn: boolean;
     readonly offline: boolean;
     readonly signIn: AgentSignIn;
+    readonly actions: AccountActions;
   },
 ) {
   const navigate = useNavigate();
@@ -72,11 +121,52 @@ export function MachineAccounts(
   }
 
   const nameOf = (line: AccountLine) => say(`machines.agent.${line.agent}`);
+  const statusOf = (line: AccountLine): AccountStatus =>
+    actions.checkingId !== null && actions.checkingId === line.row.binding?.id
+      ? "checking"
+      : line.status;
   const badge = (line: AccountLine) => (
-    <UI.Badge tone={ACCOUNT_STATUS_TONE[line.status]}>
-      {say(`machines.accounts.status.${line.status}`)}
+    <UI.Badge tone={ACCOUNT_STATUS_TONE[statusOf(line)]}>
+      {say(`machines.accounts.status.${statusOf(line)}`)}
     </UI.Badge>
   );
+  const checkFailure = (line: AccountLine) =>
+    actions.checkFailedId !== null &&
+      actions.checkFailedId === line.row.binding?.id
+      ? (
+        <UI.Text variant="muted">
+          {say("machines.accounts.checkFailed")}
+        </UI.Text>
+      )
+      : null;
+  const menu = (line: AccountLine) => {
+    if (!canSignIn || line.account === null) return null;
+    const items = accountMenuItems(line, offline).map((item) => ({
+      id: item.id,
+      disabled: item.disabled,
+      label: say(`machines.accounts.menu.${item.id}`),
+    }));
+    if (items.length === 0) return null;
+    const account = line.account.displayIdentity;
+    return (
+      <AccountMenu
+        label={say("machines.accounts.moreNamed", { account })}
+        trigger={
+          <>
+            {say("machines.accounts.more")}
+            <UI.VisuallyHidden>
+              {say("machines.accounts.moreAbout", { account })}
+            </UI.VisuallyHidden>
+          </>
+        }
+        items={items}
+        onSelect={(id) => {
+          if (id === "check") actions.check(line);
+          else actions.openSignOut(line);
+        }}
+      />
+    );
+  };
   const accountText = (line: AccountLine) =>
     line.account === null
       ? say("machines.accounts.waits", { agent: nameOf(line) })
@@ -97,6 +187,18 @@ export function MachineAccounts(
         </UI.Button>
       )
       : null;
+
+  const actionCell = (line: AccountLine) => {
+    const button = action(line);
+    const more = menu(line);
+    if (button === null && more === null) return null;
+    return (
+      <UI.Inline gap="compact">
+        {button}
+        {more}
+      </UI.Inline>
+    );
+  };
 
   return (
     <UI.Stack gap="standard" data-testid="machine-accounts">
@@ -145,7 +247,8 @@ export function MachineAccounts(
                       </UI.Text>
                     )
                     : null}
-                  {action(line)}
+                  {checkFailure(line)}
+                  {actionCell(line)}
                 </UI.StackedRow>
               </div>
             ))}
@@ -181,10 +284,13 @@ export function MachineAccounts(
                   line.account === null
                     ? <UI.Text variant="muted">{accountText(line)}</UI.Text>
                     : (
-                      <UI.CellStack
-                        title={accountText(line)}
-                        detail={line.account.plan}
-                      />
+                      <UI.Stack gap="none">
+                        <UI.CellStack
+                          title={accountText(line)}
+                          detail={line.account.plan}
+                        />
+                        {checkFailure(line)}
+                      </UI.Stack>
                     ),
               },
               {
@@ -207,11 +313,61 @@ export function MachineAccounts(
                 width: "16%",
                 align: "end" as const,
                 header: say("machines.accounts.col.action"),
-                cell: action,
+                cell: actionCell,
               },
             ]}
           />
         )}
+      {actions.signOutLine === null ? null : (
+        <UI.AlertDialog
+          open
+          onOpenChange={(next) => !next && actions.closeSignOut()}
+          state={actions.signingOut ? "confirming" : "open"}
+          title={say("machines.accounts.signOut.title", {
+            account: actions.signOutLine.account?.displayIdentity ?? "",
+            machine: machineName,
+          })}
+          cancelAction={
+            <UI.Button variant="secondary" onClick={actions.closeSignOut}>
+              {say("core.actions.cancel")}
+            </UI.Button>
+          }
+          confirmAction={
+            <UI.Button
+              variant="primary"
+              disabled={actions.signingOut}
+              onClick={actions.confirmSignOut}
+            >
+              {say("machines.accounts.signOut.confirm")}
+            </UI.Button>
+          }
+        >
+          <UI.Stack gap="compact">
+            <UI.Text>
+              {say("machines.accounts.signOut.body", {
+                agent: nameOf(actions.signOutLine),
+                machine: machineName,
+              })}
+            </UI.Text>
+            {offline
+              ? (
+                <UI.Text variant="muted">
+                  {say("machines.accounts.signOut.offline", {
+                    machine: machineName,
+                  })}
+                </UI.Text>
+              )
+              : null}
+            {actions.signOutFailed
+              ? (
+                <UI.InlineNotice tone="error">
+                  {say("machines.accounts.signOut.failed")}
+                </UI.InlineNotice>
+              )
+              : null}
+          </UI.Stack>
+        </UI.AlertDialog>
+      )}
     </UI.Stack>
   );
 }

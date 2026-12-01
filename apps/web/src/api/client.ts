@@ -1567,6 +1567,20 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly check: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
+    readonly signOut: (options: {
+      readonly organizationId: string;
+      readonly workerId: string;
+      readonly bindingId: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerProviderBindingResponse>>;
   };
   readonly workerProviderAuth: {
     readonly create: (options: {
@@ -4272,6 +4286,32 @@ export function createBakeryApiClient({
             scoped.actions["workerProviderBindings.create"]({
               id: options.workerId,
               ...options.input,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      check(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.check"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      signOut(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerProviderBindings.signOut"]({
+              id: options.workerId,
+              bindingId: options.bindingId,
             }, {
               idempotencyKey: options.idempotencyKey,
               signal: options.signal,

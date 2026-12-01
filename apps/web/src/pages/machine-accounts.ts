@@ -74,3 +74,19 @@ export const ACCOUNT_STATUS_TONE: Readonly<
   checking: "neutral",
   notSignedIn: "warning",
 };
+
+export type AccountMenuItem = Readonly<{
+  id: "check" | "signOut";
+  disabled: boolean;
+}>;
+
+export function accountMenuItems(
+  line: AccountLine,
+  offline: boolean,
+): readonly AccountMenuItem[] {
+  if (line.account === null || line.row.binding === null) return [];
+  return [
+    { id: "check", disabled: offline || line.status === "checking" },
+    { id: "signOut", disabled: false },
+  ];
+}

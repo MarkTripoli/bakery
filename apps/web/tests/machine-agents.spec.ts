@@ -52,6 +52,9 @@ type World = {
   createdBindings: unknown[];
   createdAttempts: string[];
   cancels: string[];
+  bindingActions: { bindingId: string; action: string }[];
+  failBindingActions: number;
+  holdBindingActions: Promise<void> | null;
   reads: number;
   listReads: number;
   /** How many attempt creations answer 500 before they work. */
@@ -109,6 +112,9 @@ function world(over: Partial<World> = {}): World {
     createdBindings: [],
     createdAttempts: [],
     cancels: [],
+    bindingActions: [],
+    failBindingActions: 0,
+    holdBindingActions: null,
     reads: 0,
     listReads: 0,
     failAttempts: 0,
@@ -282,6 +288,45 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         updatedAt: "2026-01-01T00:00:00.000Z",
         version: 1,
       }, method === "POST" ? 201 : 200));
+    }
+    const bindingAction = path.match(
+      /\/provider-bindings\/([^/]+)\/(checks|sign-outs)$/,
+    );
+    if (bindingAction && method === "POST") {
+      return (async () => {
+        const bindingId = bindingAction[1]!;
+        const action = bindingAction[2]!;
+        w.bindingActions.push({ bindingId, action });
+        if (w.holdBindingActions) await w.holdBindingActions;
+        const target = w.bindings.find((entry) => entry.id === bindingId);
+        if (w.failBindingActions > 0 || !target) {
+          w.failBindingActions = Math.max(0, w.failBindingActions - 1);
+          return route.fulfill({
+            status: 500,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/internal",
+              title: "Internal error",
+              status: 500,
+              code: "INTERNAL_ERROR",
+              retryable: true,
+              detail: "Try again.",
+              requestId: "00000000-0000-4000-8000-00000000f003",
+              traceId: "00000000000000000000000000000003",
+            }),
+          });
+        }
+        if (action === "sign-outs") {
+          target.safeProblem = "signed_out";
+          w.reports[target.componentKey] = {
+            ...w.reports[target.componentKey],
+            signIn: "signed_out",
+          };
+        } else {
+          target.lastCheckedAt = "2026-11-30T10:00:00.000Z";
+        }
+        return route.fulfill(json(wire(target)));
+      })();
     }
     if (path.endsWith("/provider-bindings") && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, string>;
@@ -1564,7 +1609,7 @@ test.describe("the Accounts tab", () => {
     await expect(line).toContainText("sam@example.com");
     await expect(line).toContainText("Claude Max");
     await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
-    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(line.getByRole("button", { name: /^Sign in/ })).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
     await still(page, "machine-accounts-mine-signed-in");
   });
@@ -1618,7 +1663,7 @@ test.describe("the Accounts tab", () => {
     await expect(dialog(page)).toContainText("Signed in.");
     await dialog(page).getByRole("button", { name: "Done" }).first().click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(line.getByRole("button", { name: /^Sign in/ })).toHaveCount(0);
     await expect(line).toBeFocused();
   });
 
@@ -1713,5 +1758,137 @@ test.describe("the Accounts tab", () => {
     );
     expect(overflow).toBe(false);
     await still(page, "machine-accounts-phone");
+  });
+});
+
+const moreButton = (page: Page, agent: string) =>
+  accountRow(page, agent).getByRole("button", { name: /^More for / });
+
+test.describe("the Accounts tab menu", () => {
+  test("my account's menu offers Check sign-in and Sign out", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    const more = moreButton(page, "claude");
+    await expect(more).toHaveAccessibleName("More for sam@example.com");
+    await more.click();
+    const menu = page.getByRole("navigation", {
+      name: "More for sam@example.com",
+    });
+    await expect(menu.getByRole("button", { name: "Check sign-in" }))
+      .toBeEnabled();
+    await expect(menu.getByRole("button", { name: "Sign out" })).toBeEnabled();
+    const panel = page.getByRole("dialog", {
+      name: "More for sam@example.com",
+    });
+    const frame = (await panel.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    for (const name of ["Check sign-in", "Sign out"]) {
+      const item = (await menu.getByRole("button", { name }).boundingBox())!;
+      expect(item.y).toBeGreaterThanOrEqual(frame.y);
+      expect(item.y + item.height).toBeLessThanOrEqual(frame.y + frame.height);
+      expect(item.y + item.height).toBeLessThanOrEqual(viewport.height);
+      expect(item.x + item.width).toBeLessThanOrEqual(viewport.width);
+    }
+    expect(
+      await panel.evaluate((element) =>
+        element.scrollHeight - element.clientHeight
+      ),
+    ).toBeLessThanOrEqual(0);
+    await still(page, "machine-accounts-menu");
+  });
+
+  test("an agent with no account of mine has no menu", async ({ page }) => {
+    await open(page, world(), accountsPath);
+    await expect(accountRow(page, "claude")).toBeVisible();
+    await expect(moreButton(page, "claude")).toHaveCount(0);
+  });
+
+  test("Check sign-in reads Checking while the machine looks, then the row's own reading", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const w = signedInWorld({
+      holdBindingActions: new Promise<void>((resolve) => (release = resolve)),
+    });
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Check sign-in" }).click();
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Checking", { exact: true })).toBeVisible();
+    release();
+    await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
+    expect(w.bindingActions).toEqual([{
+      bindingId: BINDING_ID,
+      action: "checks",
+    }]);
+    await expect(line).not.toContainText("Bakery could not check this.");
+  });
+
+  test("a check that fails says so on the row and can be tried again", async ({ page }) => {
+    const w = signedInWorld({ failBindingActions: 1 });
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Check sign-in" }).click();
+    const line = accountRow(page, "claude");
+    await expect(line).toContainText(
+      "Bakery could not check this. Try again in a moment.",
+    );
+    await still(page, "machine-accounts-check-failed");
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Check sign-in" }).click();
+    await expect(line).not.toContainText("Bakery could not check this.");
+    expect(w.bindingActions.length).toBe(2);
+  });
+
+  test("Sign out asks first, names the account and the machine, and Cancel changes nothing", async ({ page }) => {
+    const w = signedInWorld();
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const ask = page.getByRole("alertdialog");
+    await expect(ask).toContainText(
+      "Sign out of sam@example.com on fixture-host?",
+    );
+    await expect(ask).toContainText(
+      "Bakery signs this Claude Code account out on fixture-host and deletes its folder there.",
+    );
+    await expect(ask).toContainText(
+      "Other machines, and any Claude Code sign-in on fixture-host outside Bakery, stay as they are.",
+    );
+    await still(page, "machine-accounts-sign-out-ask", ask);
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(ask).toHaveCount(0);
+    expect(w.bindingActions).toEqual([]);
+  });
+
+  test("Sign out asks the machine once, then the row reads Signed out with Sign in again", async ({ page }) => {
+    const w = signedInWorld();
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.getByRole("alertdialog").getByRole("button", {
+      name: "Sign out",
+    }).click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in again" }))
+      .toBeVisible();
+    expect(w.bindingActions).toEqual([{
+      bindingId: BINDING_ID,
+      action: "sign-outs",
+    }]);
+  });
+
+  test("a sign-out that fails keeps the dialog open and says so", async ({ page }) => {
+    const w = signedInWorld({ failBindingActions: 1 });
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    const ask = page.getByRole("alertdialog");
+    await ask.getByRole("button", { name: "Sign out" }).click();
+    await expect(ask).toContainText(
+      "Bakery could not sign this out. Try again in a moment.",
+    );
+    await ask.getByRole("button", { name: "Sign out" }).click();
+    await expect(ask).toHaveCount(0);
+    expect(w.bindingActions.length).toBe(2);
   });
 });

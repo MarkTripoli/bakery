@@ -8212,5 +8212,16 @@
   "settings.orgAccess.regionLoading": "⟪Loading this section…⟫",
   "tasks.conversation.sections.loading": "⟪Loading the plan and questions…⟫",
   "issues.card.loading": "⟪Checking whether this issue can start…⟫",
-  "projects.repository.status.loading": "⟪Loading⟫"
+  "projects.repository.status.loading": "⟪Loading⟫",
+  "machines.accounts.more": "⟪More⟫",
+  "machines.accounts.moreAbout": "⟪ for {account}⟫",
+  "machines.accounts.moreNamed": "⟪More for {account}⟫",
+  "machines.accounts.menu.check": "⟪Check sign-in⟫",
+  "machines.accounts.menu.signOut": "⟪Sign out⟫",
+  "machines.accounts.checkFailed": "⟪Bakery could not check this. Try again in a moment.⟫",
+  "machines.accounts.signOut.title": "⟪Sign out of {account} on {machine}?⟫",
+  "machines.accounts.signOut.body": "⟪Bakery signs this {agent} account out on {machine} and deletes its folder there. Your {agent} work here waits until you sign in again. Other machines, and any {agent} sign-in on {machine} outside Bakery, stay as they are.⟫",
+  "machines.accounts.signOut.offline": "⟪{machine} is offline, so this finishes when it is back.⟫",
+  "machines.accounts.signOut.failed": "⟪Bakery could not sign this out. Try again in a moment.⟫",
+  "machines.accounts.signOut.confirm": "⟪Sign out⟫"
 }
