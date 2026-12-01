@@ -219,22 +219,27 @@ function SoftwareSection(
       </UI.Button>
     );
   };
-  const updateCell = (row: SoftwareRow) => (
-    <UI.Inline gap="compact">
-      {updateText(row)}
-      {row.installedBy === "external"
-        ? (
-          <UI.HelpTip
-            closeLabel={translate("core.actions.close")}
-            label={updateText(row)}
-          >
-            {message(translate, "machines.software.update.externalHelp")}
-          </UI.HelpTip>
-        )
-        : null}
-      {updateAction(row)}
-    </UI.Inline>
-  );
+  const updateCell = (row: SoftwareRow) => {
+    const action = updateAction(row);
+    return (
+      <UI.Stack gap="compact">
+        <UI.Text>
+          {updateText(row)}
+          {row.installedBy === "external"
+            ? (
+              <UI.HelpTip
+                closeLabel={translate("core.actions.close")}
+                label={updateText(row)}
+              >
+                {message(translate, "machines.software.update.externalHelp")}
+              </UI.HelpTip>
+            )
+            : null}
+        </UI.Text>
+        {action === null ? null : <UI.Inline>{action}</UI.Inline>}
+      </UI.Stack>
+    );
+  };
   return (
     <UI.SettingsSection
       title={message(translate, "machines.software.title")}

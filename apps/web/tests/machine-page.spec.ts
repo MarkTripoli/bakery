@@ -1452,6 +1452,85 @@ test.describe("machine page: software changes", () => {
     await expect(badge.filter({ hasText: /^Updating$/ })).toHaveCount(0);
   });
 
+  test("on desktop the Update cell starts at the same height as the other cells of its row", async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop");
+    const f = fixture({}, { components: UPDATABLE });
+    await open(page, f);
+    await openChecks(page);
+    const row = page.getByTestId("machine-software").getByRole("row").filter({
+      hasText: "worker-supervisor",
+    });
+    const textTop = (text: string) =>
+      row.evaluate((element, wanted) => {
+        const walker = element.ownerDocument.createTreeWalker(
+          element,
+          4,
+        );
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.textContent?.trim() === wanted) {
+            const range = element.ownerDocument.createRange();
+            range.selectNodeContents(node);
+            return range.getBoundingClientRect().top;
+          }
+        }
+        return null;
+      }, text);
+    const name = await textTop("worker-supervisor");
+    const status = await textTop("3.1.0 is available");
+    expect(name).not.toBeNull();
+    expect(status).not.toBeNull();
+    expect(Math.abs(status! - name!)).toBeLessThanOrEqual(1);
+  });
+  test("a retired machine lists what is available but offers no Update", async ({ page }) => {
+    const f = fixture({ status: "revoked", desiredMode: "revoked" }, {
+      components: UPDATABLE,
+    });
+    await open(page, f);
+    await openChecks(page);
+    const software = page.getByTestId("machine-software");
+    await expect(software).toContainText("3.1.0 is available");
+    await expect(software.getByRole("button", { name: /^Update / }))
+      .toHaveCount(0);
+  });
+
+  const withoutUpdatingBadge: [
+    string,
+    Partial<Facts>,
+    Partial<Fixture>,
+    string,
+  ][] = [
+    ["offline", { connectivity: "offline" }, {}, "Offline"],
+    [
+      "needing attention",
+      {
+        readiness: "needs_attention",
+        readinessReason: "check_failed",
+        failedCheckIds: ["capability:git"],
+      },
+      {
+        blockedCapabilities: ["git"],
+        failedChecks: [{ checkId: "capability:git", reason: "git missing" }],
+      },
+      "Needs attention",
+    ],
+  ];
+  for (const [name, facts, extra, badge] of withoutUpdatingBadge) {
+    test(`a machine ${name} keeps its own header badge while a change is open`, async ({ page }) => {
+      const f = fixture(facts, {
+        ...extra,
+        capabilities: ["git", "shell"],
+        operations: [operation({ phase: "waiting_for_idle" })],
+      });
+      await open(page, f);
+      const badges = page.getByTestId("machine-detail-page").locator(
+        '[data-ui-component="badge"]',
+      );
+      await expect(badges.filter({ hasText: new RegExp(`^${badge}$`) }))
+        .toHaveCount(1);
+      await expect(badges.filter({ hasText: /^Updating$/ })).toHaveCount(0);
+    });
+  }
+
   test("a member sees the table and the card but no buttons", async ({ page }) => {
     const f = fixture({}, {
       components: UPDATABLE,
