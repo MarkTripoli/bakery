@@ -13,6 +13,11 @@ export type FieldProps = {
    * reading order, so tabbing from the field before reaches the control first.
    */
   labelEnd?: ReactNode;
+  counter?: {
+    readonly text: ReactNode;
+    readonly over?: boolean;
+    readonly announce?: boolean;
+  };
   /** Quiet line under an inline label, e.g. "Optional". */
   note?: ReactNode;
   /** `inline` puts the label in a left column beside the control (collapses to stacked on narrow screens). */
@@ -27,6 +32,7 @@ export type FieldProps = {
 export function Field(
   {
     children,
+    counter,
     error,
     hint,
     htmlFor,
@@ -40,6 +46,15 @@ export function Field(
     variant = "input",
   }: FieldProps,
 ) {
+  const counterLine = counter === undefined ? null : (
+    <div
+      className="ui-field__counter"
+      data-over={counter.over ? "" : undefined}
+      aria-live={counter.announce ? "polite" : "off"}
+    >
+      {counter.text}
+    </div>
+  );
   return (
     <div
       className={[
@@ -80,6 +95,7 @@ export function Field(
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>
               : null}
+            {counterLine}
           </div>
         )
         : (
@@ -91,6 +107,7 @@ export function Field(
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>
               : null}
+            {counterLine}
             {labelEnd && layout === "stacked"
               ? <div className="ui-field__label-end">{labelEnd}</div>
               : null}
