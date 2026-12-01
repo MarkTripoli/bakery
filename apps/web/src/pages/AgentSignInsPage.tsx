@@ -35,7 +35,7 @@ import {
   statusOfFilter,
 } from "./agent-sign-ins.ts";
 import { AccountMenu } from "./MachineAccounts.tsx";
-import { formatMachineDate } from "./machine-state.ts";
+import { changedWhen } from "./library/skills-state.ts";
 
 type Say = (key: string, values?: MessageArguments) => string;
 type Pending = Readonly<{ kind: "turnOff" | "signOut"; row: ProviderSignIn }>;
@@ -91,8 +91,6 @@ export function AgentSignInsPage() {
   });
   const rows = (list.data?.pages ?? []).flatMap((page) => page.items);
   const filtering = listing.q !== undefined || listing.status !== undefined;
-  const time = (value: string | null) =>
-    formatMachineDate(value, locale, timeZone, say("machines.never"));
 
   const changed = async () => {
     await queryClient.invalidateQueries({
@@ -175,15 +173,26 @@ export function AgentSignInsPage() {
     </Link>
   );
   const lineOf = (row: ProviderSignIn) => {
-    const words = changeLine(row, me, time);
+    const words = changeLine(
+      row,
+      me,
+      (value) =>
+        value === null
+          ? say("machines.never")
+          : changedWhen(value, new Date(), locale, timeZone),
+    );
     return words === null ? null : say(words.key, words.values);
   };
   const planOf = (row: ProviderSignIn) =>
     planLabel(row) ?? say("settings.signIns.planUnknown");
   const checkedOf = (row: ProviderSignIn) =>
     row.lastCheckedAt === null
+      ? say("machines.never")
+      : changedWhen(row.lastCheckedAt, new Date(), locale, timeZone);
+  const checkedLine = (row: ProviderSignIn) =>
+    row.lastCheckedAt === null
       ? say("machines.accounts.neverChecked")
-      : time(row.lastCheckedAt);
+      : say("machines.accounts.checked", { time: checkedOf(row) });
   const menuLabel = (id: SignInMenuId) => say(`settings.signIns.menu.${id}`);
   const menu = (row: ProviderSignIn) => {
     if (row.mine) {
@@ -296,7 +305,7 @@ export function AgentSignInsPage() {
               {lineOf(row) === null
                 ? null
                 : <UI.Text variant="caption">{lineOf(row)}</UI.Text>}
-              <UI.Text variant="caption">{checkedOf(row)}</UI.Text>
+              <UI.Text variant="caption">{checkedLine(row)}</UI.Text>
               {menu(row)}
             </UI.StackedRow>
           </div>
@@ -347,11 +356,13 @@ export function AgentSignInsPage() {
           },
           {
             id: "checked",
+            width: "14%",
             header: say("settings.signIns.col.checked"),
             cell: checkedOf,
           },
           {
             id: "action",
+            width: "14%",
             align: "end" as const,
             header: say("settings.signIns.col.action"),
             cell: menu,

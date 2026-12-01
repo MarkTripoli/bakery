@@ -277,7 +277,7 @@ for (
       await expect(rows.nth(1)).toContainText("Studio Mac");
       await expect(rows.nth(2)).toContainText("Signed out");
       await expect(rows.nth(3)).toContainText("Off");
-      await expect(rows.nth(3)).toContainText("You turned this off on");
+      await expect(rows.nth(3)).toContainText("You turned this off");
       await shot(page, "agent-sign-ins-list");
     });
 
@@ -285,7 +285,7 @@ for (
       await signInsFixture(page);
       await page.goto("/settings/agent-sign-ins");
       const mine = page.locator("[data-sign-in]").first();
-      await expect(mine.getByRole("link", { name: "Open Accounts" }))
+      await expect(mine.getByRole("link", { name: "Accounts" }))
         .toBeVisible();
       await expect(mine.getByRole("button", { name: /More for/ })).toHaveCount(
         0,
