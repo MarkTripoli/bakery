@@ -611,8 +611,7 @@ export function WorkflowDiagram(
         selected={selectedId === node.id}
         summary={facts.extra === undefined ? facts.summary : (
           <>
-            {facts.summary}
-            <span data-step-extra="true">{facts.extra}</span>
+            {facts.summary} <span data-step-extra="true">{facts.extra}</span>
           </>
         )}
         title={cardName(node)}
