@@ -5965,6 +5965,54 @@ const transportSchemas = {
       ],
       "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
+    "ProviderSignInQuery": {
+      "fields": [
+        {
+          "name": "q",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "Text to find in the person's name or the machine's name, matched case-insensitively as a substring (wildcard characters match literally); omit to list every sign-in. A cursor is bound to this text."
+        },
+        {
+          "name": "status",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "off",
+            "checking"
+          ],
+          "description": "Restricts the page to sign-ins in this status: signed_in, signed_out (signed out or never finished signing in), off (an Admin turned it off) or checking (a sign-in is in progress). Omit to list every status. A cursor is bound to this filter."
+        },
+        {
+          "name": "cursor",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 512
+          },
+          "description": "Opaque continuation token from a prior page of this list with the same search and status; rejected if replayed for another search, status, principal or organization."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100,
+            "default": 25
+          },
+          "description": "Maximum sign-ins returned per page; defaults to 25 and cannot exceed 100."
+        }
+      ],
+      "pagination": "pagination",
+      "description": "Query for the Admin list of every coding-agent sign-in on the organization's machines, sorted by person name, then machine name, then sign-in id."
+    },
     "WorkerProviderAuthAttemptCreate": {
       "fields": [],
       "rules": [
@@ -22569,6 +22617,10 @@ const transportSchemas = {
       "pageOf": "WorkerProviderBinding",
       "description": "Cursor page of one machine's provider bindings with placement, auth mode and health; Admin-only and never carrying credential material."
     },
+    "Page<ProviderSignIn>": {
+      "pageOf": "ProviderSignIn",
+      "description": "Keyset page of coding-agent sign-ins sorted by person name, then machine name, then id; null nextCursor marks the last page. No row carries a sign-in name or credential."
+    },
     "Page<Preview>": {
       "pageOf": "Preview",
       "description": "Cursor page of authenticated development-preview URL registrations for this task's work, returned by `GET /v1/previews`. `nextCursor: null` marks the last page; there are no page numbers or offsets."
@@ -28889,6 +28941,63 @@ const transportSchemas = {
         "lastCheckedAt": "UTC timestamp of the last auth-health check, when one exists.",
         "safeProblem": "Bounded safe Problem reference for the latest failure, when any."
       }
+    },
+    "ProviderSignIn": {
+      "fields": [
+        "id",
+        "workerHostId",
+        "machineName",
+        "personId",
+        "personName",
+        "mine",
+        "modelProviderAccountId",
+        "agentKey",
+        "provider",
+        "plan",
+        "status",
+        "lastCheckedAt",
+        "changeKind",
+        "changedById",
+        "changedByName",
+        "changedAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "workerHostId": "uuid",
+        "machineName": "string",
+        "personId": "uuid",
+        "personName": "string",
+        "mine": "boolean",
+        "modelProviderAccountId": "uuid|null",
+        "agentKey": "string",
+        "provider": "string",
+        "plan": "string|null",
+        "status": "enum(signed_in|signed_out|off|checking)",
+        "lastCheckedAt": "timestamp|null",
+        "changeKind": "enum(turned_off|signed_out)|null",
+        "changedById": "uuid|null",
+        "changedByName": "string|null",
+        "changedAt": "timestamp|null"
+      },
+      "fieldDescriptions": {
+        "id": "Stable UUID of the provider binding (placement) this sign-in lives on; the row menu acts on it.",
+        "workerHostId": "Stable UUID of the machine the sign-in is on.",
+        "machineName": "Current name of that machine.",
+        "personId": "Stable UUID of the person who owns the signed-in account.",
+        "personName": "Display name of that person in Bakery; never the provider sign-in name or email.",
+        "mine": "True when the caller owns this account.",
+        "modelProviderAccountId": "The account this placement uses, given only on the caller's own rows so they can choose a default; null on everyone else's.",
+        "agentKey": "Coding agent the sign-in is for, such as claude_code or codex.",
+        "provider": "Provider the account belongs to, such as anthropic or openai.",
+        "plan": "Plan the account is on, such as max or pro; null when the provider did not say.",
+        "status": "signed_in; signed_out (signed out, or never finished signing in on this machine); off (an Admin turned it off, nothing is signed out); checking (a sign-in is in progress).",
+        "lastCheckedAt": "When the sign-in was last checked on the machine; null before the first check.",
+        "changeKind": "Set when someone changed this sign-in and it still shows: turned_off while it is off, signed_out while it is signed out after someone signed it out. Null otherwise.",
+        "changedById": "Person who made that change; null when there is none or the person was removed.",
+        "changedByName": "Display name of that person; null when there is no change or the person was removed.",
+        "changedAt": "When that change was made; null when there is none."
+      },
+      "description": "One person's coding-agent sign-in on one machine, safe for an Admin or a machine reader: the person, agent, plan, machine, status and who last turned it off or signed it out. It never carries the provider sign-in name, email, billing identity, credential or where the credential lives."
     },
     "WorkerProviderAuthAttempt": {
       "fields": [

@@ -7,7 +7,7 @@ import "../feedback.css";
 export type AlertDialogProps =
   & Omit<
     SemanticNativeProps<DialogHTMLAttributes<HTMLDialogElement>>,
-    "open" | "role"
+    "open" | "role" | "title"
   >
   & {
     cancelAction: ReactNode;

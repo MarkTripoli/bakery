@@ -18,6 +18,7 @@ import {
 } from "./model.ts";
 import type { DecisionPhase } from "./use-approval-decision.ts";
 import type { GoBackPhase } from "./use-go-back.ts";
+import { type DeliveryTrace, mayDo } from "./trace.ts";
 import { environmentWord, releaseCopy, releaseTone } from "./release-copy.ts";
 import {
   MERGE_NOTICE_KEYS,
@@ -65,6 +66,7 @@ export type DeliverySectionViewProps = Readonly<{
   goBackPhase: GoBackPhase;
   onGoBack: (deploymentId: string, reason: string) => Promise<GoBackPhase>;
   onClearGoBack: () => void;
+  trace: DeliveryTrace | null;
   mayGiveMoreTries: boolean;
   moreTriesPhase: MoreTriesPhase;
   onGiveMoreTries: (tries: number) => Promise<MoreTriesPhase>;
@@ -223,7 +225,7 @@ function nowCopy(
         action: null,
       };
     case "release":
-      return releaseCopy(t, now);
+      return releaseCopy(t, now, (sha) => UI.shortReference("commit", sha));
     case "changesRequested":
       return {
         title: t("tasks.delivery.now.changesRequested.title"),
@@ -360,7 +362,7 @@ function nowTone(
 ): "success" | "information" | "warning" | "error" {
   switch (now.kind) {
     case "release":
-      return releaseTone(now.status);
+      return releaseTone(now);
     case "clean":
     case "approved":
       return "success";
@@ -397,6 +399,7 @@ export function DeliverySectionView(
     model,
     moreTriesPhase,
     offline,
+    trace,
     onCheckAgain,
     goBackPhase,
     onClearGoBack,
@@ -454,6 +457,7 @@ export function DeliverySectionView(
             decisionPhase={decisionPhase}
             lastUpdated={lastUpdated}
             mayGiveMoreTries={mayGiveMoreTries}
+            trace={trace}
             mergePhase={mergePhase}
             mergeTarget={mergeTarget}
             model={model}
@@ -524,8 +528,10 @@ function ReadyView(
     onOpenRules,
     onRetryApprovals,
     onTellBakery,
+    trace,
   }: Readonly<{
     model: DeliveryModel;
+    trace: DeliveryTrace | null;
     offline: boolean;
     lastUpdated: string | null;
     decisionPhase: DecisionPhase;
@@ -720,31 +726,34 @@ function ReadyView(
   );
 
   const mergeDisabled = offline || mergeWorking;
-  const mergeButton = (variant: "primary" | "secondary", again = false) => (
-    <UI.Button
-      disabled={mergeDisabled}
-      key="merge"
-      onClick={openMerge}
-      variant={variant}
-    >
-      {t(
-        again
-          ? "tasks.delivery.merge.again.button"
-          : "tasks.delivery.merge.button",
-      )}
-    </UI.Button>
-  );
-  const checkAgainButton = (
-    <UI.Button
-      disabled={mergeDisabled}
-      key="checkAgain"
-      loading={mergeWorking}
-      onClick={() => void checkAgain()}
-      variant="primary"
-    >
-      {t("tasks.delivery.merge.checkAgain.button")}
-    </UI.Button>
-  );
+  const mergeButton = (variant: "primary" | "secondary", again = false) =>
+    !mayDo(trace, "merge", true) ? null : (
+      <UI.Button
+        disabled={mergeDisabled}
+        key="merge"
+        onClick={openMerge}
+        variant={variant}
+      >
+        {t(
+          again
+            ? "tasks.delivery.merge.again.button"
+            : "tasks.delivery.merge.button",
+        )}
+      </UI.Button>
+    );
+  const checkAgainButton = !mayDo(trace, "reconcile_merge", true)
+    ? null
+    : (
+      <UI.Button
+        disabled={mergeDisabled}
+        key="checkAgain"
+        loading={mergeWorking}
+        onClick={() => void checkAgain()}
+        variant="primary"
+      >
+        {t("tasks.delivery.merge.checkAgain.button")}
+      </UI.Button>
+    );
   const openOnGitHub = merge === null ? null : (
     <UI.Link
       href={merge.url}
@@ -1000,7 +1009,7 @@ function ReadyView(
   const nowContent = copy === null ? null : (
     <>
       <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        {copy.title}
+        <ReferenceText known={known} text={copy.title} />
       </UI.Heading>
       {copy.body === "" ? null : (
         <UI.Text>
@@ -1053,6 +1062,7 @@ function ReadyView(
             : null}
           model={model}
           onOpenRules={onOpenRules}
+          trace={trace}
         />
       )}
       <UI.AlertDialog
@@ -1278,7 +1288,17 @@ function ReadyView(
             : goBackNotice !== null
             ? "error"
             : "open"}
-          title={t("tasks.delivery.release.dialog.title")}
+          title={
+            <ReferenceText
+              known={known}
+              text={t("tasks.delivery.release.dialog.title", {
+                environment: environmentWord(t, release.environment),
+                commit: release.previousCommitSha === null
+                  ? t("tasks.delivery.release.previousFallback")
+                  : UI.shortReference("commit", release.previousCommitSha),
+              })}
+            />
+          }
           variant="destructive"
         >
           <UI.Stack gap="compact">
