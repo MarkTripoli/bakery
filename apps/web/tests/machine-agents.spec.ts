@@ -1821,6 +1821,26 @@ test.describe("the Accounts tab menu", () => {
     await expect(line).not.toContainText("Bakery could not check this.");
   });
 
+  test("a second press of Check sign-in while the machine looks sends nothing more", async ({ page }) => {
+    let release: () => void = () => undefined;
+    const w = signedInWorld({
+      holdBindingActions: new Promise<void>((resolve) => (release = resolve)),
+    });
+    await open(page, w, accountsPath);
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Check sign-in" }).click();
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Checking", { exact: true })).toBeVisible();
+    await moreButton(page, "claude").click();
+    await page.getByRole("button", { name: "Check sign-in" }).click();
+    release();
+    await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
+    expect(w.bindingActions).toEqual([{
+      bindingId: BINDING_ID,
+      action: "checks",
+    }]);
+  });
+
   test("a check that fails says so on the row and can be tried again", async ({ page }) => {
     const w = signedInWorld({ failBindingActions: 1 });
     await open(page, w, accountsPath);
