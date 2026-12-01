@@ -235,6 +235,15 @@ export type EvaluationsOptions = {
   repeats?: boolean;
   noStopRight?: boolean;
   adminWithoutStopRight?: boolean;
+  compare?: {
+    status?: number;
+    reason?:
+      | "different_dataset"
+      | "different_case_revision"
+      | "different_scorer_version";
+    unmatched?: boolean;
+    unchanged?: boolean;
+  };
 };
 
 export type Seen = {
@@ -637,6 +646,91 @@ export async function evaluationsFixture(
         version: found.version + 1,
       });
       return json(route, found);
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/evaluation-batches\/[^/]+\/compare$/.test(url.pathname),
+    (route) => {
+      record(route);
+      const settings = options.compare ?? {};
+      if (settings.status !== undefined) {
+        return problem(
+          route,
+          settings.status,
+          settings.status === 404 ? "RESOURCE_NOT_FOUND" : "SERVER_ERROR",
+        );
+      }
+      if (settings.reason !== undefined) {
+        return json(route, {
+          compatible: false,
+          reason: settings.reason,
+          measures: [],
+          cases: [],
+          onlyLeft: [],
+          onlyRight: [],
+        });
+      }
+      const pair = (
+        index: number,
+        scorerId: string,
+        left: State,
+        right: State,
+      ) => ({ caseId: CASES[index].id, scorerId, left, right });
+      const cases = settings.unchanged === true
+        ? CASES.flatMap((_, index) => [
+          pair(index, IDS.scorerExact, "passed", "passed"),
+          pair(index, IDS.scorerTone, "passed", "passed"),
+        ]).concat(Array.from({ length: 14 }, (_, index) => ({
+          caseId: uuid(400 + index),
+          scorerId: IDS.scorerExact,
+          left: "passed" as State,
+          right: "passed" as State,
+        })))
+        : [
+          pair(0, IDS.scorerExact, "passed", "failed"),
+          pair(1, IDS.scorerExact, "passed", "passed"),
+          pair(2, IDS.scorerExact, "passed", "passed"),
+          pair(3, IDS.scorerExact, "passed", "passed"),
+          pair(4, IDS.scorerExact, "passed", "missing"),
+          pair(0, IDS.scorerTone, "failed", "passed"),
+          pair(1, IDS.scorerTone, "failed", "failed"),
+          pair(2, IDS.scorerTone, "passed", "passed"),
+          pair(3, IDS.scorerTone, "passed", "passed"),
+          pair(4, IDS.scorerTone, "passed", "passed"),
+        ];
+      const measures = settings.unchanged === true
+        ? [IDS.scorerExact, IDS.scorerTone].map((scorerId) => ({
+          scorerId,
+          left: { passRate: 1, cases: 5 },
+          right: { passRate: 1, cases: 5 },
+          change: 0,
+        }))
+        : [
+          {
+            scorerId: IDS.scorerExact,
+            left: { passRate: 1, cases: 5 },
+            right: { passRate: 0.75, cases: 4 },
+            change: -0.25,
+          },
+          {
+            scorerId: IDS.scorerTone,
+            left: { passRate: 0.6, cases: 5 },
+            right: { passRate: 0.8, cases: 5 },
+            change: 0.2,
+          },
+        ];
+      return json(route, {
+        compatible: true,
+        reason: null,
+        measures,
+        cases,
+        onlyLeft: settings.unmatched === true
+          ? [{ caseId: uuid(250), scorerId: IDS.scorerExact }]
+          : [],
+        onlyRight: settings.unmatched === true
+          ? [{ caseId: uuid(251), scorerId: IDS.scorerTone }]
+          : [],
+      });
     },
   );
   await page.route(
