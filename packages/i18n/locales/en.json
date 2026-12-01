@@ -6781,7 +6781,6 @@
   "library.suggested.line.other": "Also changes {items}",
   "library.suggested.refusal.decided": "Someone already applied or rejected this suggestion.",
   "library.suggested.refusal.forbidden": "You can't change this workflow. Ask an Admin for access.",
-  "library.suggested.refusal.stale": "Your draft changed after this was suggested, so it can't be applied. Reject it, then ask for the change again in the conversation.",
   "library.suggested.refusal.changed": "This suggestion changed while you were looking at it. Review it again.",
   "library.suggested.refusal.offline": "You're offline. Connect and try again.",
   "library.suggested.refusal.failed": "Bakery couldn't finish that. Try again.",
@@ -8621,5 +8620,5 @@
   "shell.states.statusMaintenanceDescription": "This page reloads by itself when it’s done.",
   "library.suggested.openConversation": "Open conversation",
   "library.suggested.unsaved": "You've edited the draft since this was suggested. Applying it would replace your edits, so it can't be applied. Reject it, then ask for the change again in the conversation.",
-  "library.suggested.refusal.unsaved": "You've edited the draft since this was suggested. Applying it would replace your edits, so it can't be applied. Reject it, then ask for the change again in the conversation."
+  "library.suggested.refusal.blocked": "This can't be applied. See the note above."
 }

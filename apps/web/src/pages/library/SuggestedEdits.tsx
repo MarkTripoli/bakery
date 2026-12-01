@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -107,6 +108,13 @@ export function useSuggestedEdits(options: {
   const [view, setView] = useState<SuggestionView>("suggested");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [refusal, setRefusal] = useState<Why | null>(null);
+  const refreshProposals = () =>
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        queryKey[0] === "protected" &&
+        (queryKey[3] === "library.workflowEditProposals" ||
+          queryKey[3] === "library.workflowEditProposal"),
+    });
   const detail = useQuery({
     ...workflowEditProposalQueryOptions(api, scope, openId ?? ""),
     enabled: openId !== null && scope.organizationId !== null,
@@ -164,17 +172,13 @@ export function useSuggestedEdits(options: {
       setRefusal(null);
       setOpenId(null);
       if (decision === "approve") await reloadDraft();
-      else {
-        await queryClient.invalidateQueries({ queryKey: ["protected"] });
-      }
+      else await refreshProposals();
       setOutcome(decision === "approve" ? "applied" : "rejected");
     },
     onError: (error) => {
       const why = error instanceof Refused ? error.why : "failed";
       setRefusal(why);
-      if (why === "decided") {
-        void queryClient.invalidateQueries({ queryKey: ["protected"] });
-      }
+      if (why === "decided") void refreshProposals();
     },
   });
 
@@ -325,6 +329,7 @@ export function SuggestedEditPanel(
   const { locale, translate } = useI18n();
   const navigate = useNavigate();
   const { shown } = edits;
+  const blockedNotice = useRef<HTMLDivElement>(null);
   const body = (): ReactNode => {
     if (edits.openFailed) {
       return (
@@ -402,7 +407,12 @@ export function SuggestedEditPanel(
           : null}
         {edits.stale || edits.unsaved
           ? (
-            <UI.InlineNotice tone="warning" role="status">
+            <UI.InlineNotice
+              ref={blockedNotice}
+              role="alert"
+              tabIndex={-1}
+              tone="warning"
+            >
               {translate(
                 edits.stale
                   ? "library.suggested.stale"
@@ -446,9 +456,13 @@ export function SuggestedEditPanel(
       </UI.Stack>
     );
   };
-  const refusalText = edits.refusal === null
-    ? null
-    : translate(`library.suggested.refusal.${edits.refusal}` as never);
+  const refusalText = edits.refusal === null ? null : translate(
+    `library.suggested.refusal.${
+      edits.refusal === "stale" || edits.refusal === "unsaved"
+        ? "blocked"
+        : edits.refusal
+    }` as never,
+  );
   return (
     <UI.InspectorPanel
       data-testid="suggested-edit-panel"
@@ -492,12 +506,17 @@ export function SuggestedEditPanel(
         <UI.Stack gap="compact">
           {canManage
             ? (
-              <UI.Inline data-suggested-actions="" gap="compact">
+              <UI.Inline gap="compact" variant="stack">
                 <UI.Button
                   variant="primary"
                   disabled={shown === null}
                   loading={edits.deciding === "approve"}
-                  onClick={() => edits.decide("approve")}
+                  onClick={() => {
+                    if (edits.stale || edits.unsaved) {
+                      blockedNotice.current?.focus();
+                    }
+                    edits.decide("approve");
+                  }}
                 >
                   {edits.deciding === "approve"
                     ? translate("library.suggested.applying")
@@ -521,7 +540,7 @@ export function SuggestedEditPanel(
                 <UI.Text variant="muted">
                   {translate("library.suggested.readOnly")}
                 </UI.Text>
-                <UI.Inline data-suggested-actions="" gap="compact">
+                <UI.Inline gap="compact" variant="stack">
                   <UI.Button variant="quiet" onClick={onClose}>
                     {translate("library.suggested.close")}
                   </UI.Button>

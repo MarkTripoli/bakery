@@ -224,6 +224,10 @@
 .ui-step-card--needs-setup {
   border-color: var(--color-destructive);
 }
+.ui-step-card[data-faded="true"],
+.ui-outline__item[data-faded="true"] {
+  opacity: 0.6;
+}
 .ui-step-card__icon {
   align-items: center;
   background: var(--color-surface-subtle);

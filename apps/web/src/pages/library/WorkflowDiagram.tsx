@@ -390,13 +390,11 @@ export function WorkflowDiagram(
   };
   const chipOf = (node: TreeStep): ReactNode => {
     const mark = marks?.get(node.id);
-    return mark === undefined
-      ? null
-      : (
-        <UI.Badge data-mark={mark} tone={MARK_TONE[mark]}>
-          {translate(`library.suggested.chip.${mark}` as never)}
-        </UI.Badge>
-      );
+    return mark === undefined ? null : (
+      <UI.Badge tone={MARK_TONE[mark]}>
+        {translate(`library.suggested.chip.${mark}` as never)}
+      </UI.Badge>
+    );
   };
   const titleOf = (node: TreeStep): ReactNode =>
     marks?.get(node.id) === "removed"
@@ -407,10 +405,11 @@ export function WorkflowDiagram(
     const facts = stepFacts(node);
     const marked = facts.codeOnly && !insideBox.has(node.id);
     return (
-      <div data-card={node.id} data-mark={marks?.get(node.id)}>
+      <div data-card={node.id}>
         <UI.StepCard
           aria-label={markedName(node, marked)}
           codeMark={marked ? codeMark() : undefined}
+          faded={marks?.get(node.id) === "removed"}
           icon={facts.glyph === undefined
             ? undefined
             : <UI.IconGlyph name={facts.glyph as never} size="small" />}
@@ -633,7 +632,7 @@ export function WorkflowDiagram(
         add={outlineAdd(node.id)}
         codeMark={marked ? codeMark() : undefined}
         data-card={node.id}
-        data-mark={marks?.get(node.id)}
+        faded={marks?.get(node.id) === "removed"}
         icon={facts.glyph === undefined
           ? undefined
           : <UI.IconGlyph name={facts.glyph as never} size="small" />}

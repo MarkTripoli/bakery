@@ -264,6 +264,7 @@ const block = (page: Page, id: string) =>
   card(page, id).getByRole("button").first();
 const apply = (page: Page) =>
   panel(page).getByRole("button", { name: "Apply to draft" });
+const blocked = "This can't be applied. See the note above.";
 const phone = () => test.info().project.name === "mobile";
 
 test("a suggested change is read beside the draft, applied, and undone", async ({ page }) => {
@@ -281,7 +282,7 @@ test("a suggested change is read beside the draft, applied, and undone", async (
   await expect(card(page, "review")).toContainText("Removed");
   await expect(panel(page)).toContainText("Adds Write the task brief");
   await expect(panel(page)).toContainText("Removes Review");
-  await expect(card(page, "review")).toHaveCSS("opacity", "0.6");
+  await expect(block(page, "review")).toHaveCSS("opacity", "0.6");
   await expect(panel(page).getByRole("link", { name: "Open conversation" }))
     .toBeVisible();
   await panel(page).getByRole("button", { name: "Write the task brief" })
@@ -362,7 +363,10 @@ test("a draft that moved on says the suggestion is stale, hides the switch, and 
   await expect(card(page, "brief")).toBeVisible();
   await expect(apply(page)).toBeEnabled();
   await apply(page).click();
-  await expect(panel(page).getByRole("alert")).toContainText(stale);
+  await expect(panel(page).getByRole("alert").filter({ hasText: stale }))
+    .toBeFocused();
+  await expect(panel(page).getByText(stale)).toHaveCount(1);
+  await expect(panel(page).getByText(blocked)).toBeVisible();
   expect(decisions).toEqual([]);
   await still(page, "suggested-edit-stale");
   await panel(page).getByRole("button", { name: "Reject", exact: true })
@@ -391,7 +395,10 @@ test("unsaved edits make the suggestion unappliable until they are saved", async
   await expect(panel(page).getByText(edited)).toBeVisible();
   await expect(apply(page)).toBeEnabled();
   await apply(page).click();
-  await expect(panel(page).getByRole("alert")).toContainText(edited);
+  await expect(panel(page).getByRole("alert").filter({ hasText: edited }))
+    .toBeFocused();
+  await expect(panel(page).getByText(edited)).toHaveCount(1);
+  await expect(panel(page).getByText(blocked)).toBeVisible();
   expect(decisions).toEqual([]);
   await still(page, "suggested-edit-unsaved");
   release();
