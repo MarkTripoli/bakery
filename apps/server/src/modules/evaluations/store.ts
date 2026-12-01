@@ -131,17 +131,17 @@ const definition = (row: DefinitionRow) => ({
   version: Number(row.version),
 });
 
-/**
- * A scorer revision. The same slug and revision again with the same content
- * answers the stored row; with other content it is a conflict, since a
- * revision never changes.
- */
 function modelScorerConfigOf(config: unknown): ModelScorerConfig {
   const parsed = ModelScorerConfig.safeParse(config);
   if (!parsed.success) unprocessable("config", "model_scorer_config_invalid");
   return parsed.data;
 }
 
+/**
+ * A scorer revision. The same slug and revision again with the same content
+ * answers the stored row; with other content it is a conflict, since a
+ * revision never changes.
+ */
 export async function createDefinition(
   context: ActionContext,
   input: {
