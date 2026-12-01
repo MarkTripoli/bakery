@@ -128018,6 +128018,11 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The scorer."
               },
+              "scorerSlug": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read."
+              },
               "left": {
                 "type": "object",
                 "properties": {
@@ -128094,6 +128099,7 @@ export const clientManifest = {
             },
             "required": [
               "scorerId",
+              "scorerSlug",
               "left",
               "right",
               "change"
@@ -128114,11 +128120,21 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The case."
               },
+              "caseName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The case's name, so the comparison can show it without a second read."
+              },
               "scorerId": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The scorer."
+              },
+              "scorerSlug": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read."
               },
               "left": {
                 "type": "string",
@@ -128149,7 +128165,9 @@ export const clientManifest = {
             },
             "required": [
               "caseId",
+              "caseName",
               "scorerId",
+              "scorerSlug",
               "left",
               "right"
             ],
@@ -128169,16 +128187,28 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The case."
               },
+              "caseName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The case's name, so the comparison can show it without a second read."
+              },
               "scorerId": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The scorer."
+              },
+              "scorerSlug": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read."
               }
             },
             "required": [
               "caseId",
-              "scorerId"
+              "caseName",
+              "scorerId",
+              "scorerSlug"
             ],
             "additionalProperties": false,
             "description": "Cases only the path batch has. Each array item follows this format."
@@ -128196,16 +128226,28 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The case."
               },
+              "caseName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The case's name, so the comparison can show it without a second read."
+              },
               "scorerId": {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "The scorer."
+              },
+              "scorerSlug": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read."
               }
             },
             "required": [
               "caseId",
-              "scorerId"
+              "caseName",
+              "scorerId",
+              "scorerSlug"
             ],
             "additionalProperties": false,
             "description": "Cases only the other batch has. Each array item follows this format."
