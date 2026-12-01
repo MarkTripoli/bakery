@@ -61,7 +61,7 @@ Deno.test("only an Admin lists every sign-in or turns one off or on; a Developer
     })
   ));
 
-Deno.test("a Developer reads a machine's sign-ins without anyone's sign-in name or another person's account; a Viewer cannot read them", () =>
+Deno.test("a Developer reads only their own sign-ins on a machine, an Admin reads everyone's without sign-in names, and a Viewer cannot read them", () =>
   withWorkerFixture((fixture) =>
     withMember(
       fixture,
@@ -80,12 +80,22 @@ Deno.test("a Developer reads a machine's sign-ins without anyone's sign-in name 
           const path = `/v1/workers/${machine.hostId}/sign-ins`;
           const page = await readPage(fixture, path, developer);
           assertNoIdentity(page, IDENTITIES);
-          const other = page.items.find((item) => item.id === admins.bindingId);
-          assertEquals(other?.modelProviderAccountId, null);
-          assertEquals(other?.mine, false);
-          const own = page.items.find((item) => item.id === mine.bindingId);
+          assertEquals(page.items.map((item) => item.id), [mine.bindingId]);
+          const own = page.items[0];
           assertEquals(own?.modelProviderAccountId, mine.accountId);
           assertEquals(own?.mine, true);
+
+          const everyone = await readPage(fixture, path);
+          assertNoIdentity(everyone, IDENTITIES);
+          assertEquals(
+            everyone.items.map((item) => item.id).sort(),
+            [admins.bindingId, mine.bindingId].sort(),
+          );
+          const other = everyone.items.find((item) =>
+            item.id === mine.bindingId
+          );
+          assertEquals(other?.modelProviderAccountId, null);
+          assertEquals(other?.mine, false);
 
           const hidden = await readAs(fixture, path, viewer);
           assertEquals(hidden.status, 404);

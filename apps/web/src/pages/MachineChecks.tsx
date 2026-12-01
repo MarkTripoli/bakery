@@ -7,6 +7,12 @@ import { MachineLoading } from "./MachineLoading.tsx";
 import { MachineCheckTable } from "./MachineCheckTable.tsx";
 import { checkRows, type ReportedCheck } from "./machine-checks.ts";
 import { type SoftwareRow, softwareRows } from "./machine-software.ts";
+import type { SoftwareChange } from "./machine-software-change.ts";
+import {
+  SoftwareConfirm,
+  softwareName,
+  SoftwareOperationCard,
+} from "./MachineSoftwareChange.tsx";
 
 function message(
   translate: Translator,
@@ -44,6 +50,10 @@ export type MachineChecksProps = {
   readonly onLoadMore: (cursor: string) => void;
   readonly isRetired: boolean;
   readonly focusChecks: boolean;
+  readonly change: SoftwareChange;
+  readonly machine: string;
+  readonly isAdmin: boolean;
+  readonly offline: boolean;
 };
 
 export function MachineChecks(
@@ -60,6 +70,10 @@ export function MachineChecks(
     onLoadMore,
     isRetired,
     focusChecks,
+    change,
+    machine,
+    isAdmin,
+    offline,
   }: MachineChecksProps,
 ) {
   const { translate } = useI18n();
@@ -131,26 +145,50 @@ export function MachineChecks(
         nextComponentCursor={nextComponentCursor}
         onLoadMore={onLoadMore}
         rows={rows}
+        change={change}
+        machine={machine}
+        isAdmin={isAdmin}
+        offline={offline}
+        isRetired={isRetired}
+        formatDate={formatDate}
       />
     </UI.Stack>
   );
 }
 
 function SoftwareSection(
-  { components, componentContinuation, nextComponentCursor, onLoadMore, rows }:
-    {
-      readonly components: MachineChecksProps["components"];
-      readonly componentContinuation:
-        MachineChecksProps["componentContinuation"];
-      readonly nextComponentCursor: string | null | undefined;
-      readonly onLoadMore: (cursor: string) => void;
-      readonly rows: readonly SoftwareRow[];
-    },
+  {
+    components,
+    componentContinuation,
+    nextComponentCursor,
+    onLoadMore,
+    rows,
+    change,
+    machine,
+    isAdmin,
+    offline,
+    isRetired,
+    formatDate,
+  }: {
+    readonly components: MachineChecksProps["components"];
+    readonly componentContinuation: MachineChecksProps["componentContinuation"];
+    readonly nextComponentCursor: string | null | undefined;
+    readonly onLoadMore: (cursor: string) => void;
+    readonly rows: readonly SoftwareRow[];
+    readonly change: SoftwareChange;
+    readonly machine: string;
+    readonly isAdmin: boolean;
+    readonly offline: boolean;
+    readonly isRetired: boolean;
+    readonly formatDate: (value: string) => string;
+  },
 ) {
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
   const updateText = (row: SoftwareRow) =>
-    row.update.kind === "available"
+    row.installedBy === "external"
+      ? message(translate, "machines.software.update.external")
+      : row.update.kind === "available"
       ? message(translate, "machines.software.update.available", {
         version: row.update.version,
       })
@@ -160,12 +198,81 @@ function SoftwareSection(
           ? "machines.software.update.upToDate"
           : "machines.software.update.notReported",
       );
+  const updateAction = (row: SoftwareRow) => {
+    const update = row.update;
+    if (
+      !isAdmin || isRetired || row.installedBy !== "bakery" ||
+      update.kind !== "available"
+    ) return null;
+    return (
+      <UI.Button
+        variant="secondary"
+        aria-label={message(translate, "machines.software.updateLabel", {
+          name: softwareName(translate, row.name),
+          version: update.version,
+        })}
+        onClick={() => change.ask({ name: row.name, version: update.version })}
+      >
+        {message(translate, "machines.software.updateButton", {
+          version: update.version,
+        })}
+      </UI.Button>
+    );
+  };
+  const updateCell = (row: SoftwareRow) => {
+    const action = updateAction(row);
+    return (
+      <UI.Stack gap="compact">
+        <UI.Text data-hung-tip>
+          {updateText(row)}
+          {row.installedBy === "external"
+            ? (
+              <UI.HelpTip
+                closeLabel={translate("core.actions.close")}
+                label={updateText(row)}
+              >
+                {message(translate, "machines.software.update.externalHelp")}
+              </UI.HelpTip>
+            )
+            : null}
+        </UI.Text>
+        {action === null ? null : <UI.Inline>{action}</UI.Inline>}
+      </UI.Stack>
+    );
+  };
   return (
     <UI.SettingsSection
       title={message(translate, "machines.software.title")}
       variant="stack"
       data-testid="machine-software"
     >
+      {change.readFailed
+        ? (
+          <UI.InlineNotice
+            tone="error"
+            action={
+              <UI.Button
+                loading={change.readRetrying}
+                onClick={change.retryRead}
+                type="button"
+                variant="quiet"
+              >
+                {message(translate, "machines.retry")}
+              </UI.Button>
+            }
+          >
+            {message(translate, "machines.software.readFailed")}
+          </UI.InlineNotice>
+        )
+        : null}
+      <SoftwareOperationCard
+        change={change}
+        machine={machine}
+        oldVersion={rows.find((row) => row.name === change.card?.name)
+          ?.version ?? null}
+        isAdmin={isAdmin}
+        formatDate={formatDate}
+      />
       <UI.Text variant="muted">
         {message(translate, "machines.software.intro")}
       </UI.Text>
@@ -216,6 +323,7 @@ function SoftwareSection(
                     </UI.Badge>
                   }
                 >
+                  {updateAction(row)}
                   <UI.Text variant="caption">
                     {message(translate, "machines.software.line", {
                       kind: message(
@@ -271,7 +379,7 @@ function SoftwareSection(
               {
                 id: "update",
                 header: message(translate, "machines.software.col.update"),
-                cell: updateText,
+                cell: updateCell,
               },
             ]}
             emptyMessage={message(translate, "machines.software.empty")}
@@ -282,6 +390,19 @@ function SoftwareSection(
         : components.isSuccess
         ? <UI.Text>{message(translate, "machines.software.empty")}</UI.Text>
         : <MachineLoading label={message(translate, "machines.loading")} />}
+      {change.notice === null ? null : (
+        <UI.Text variant="error" role="alert">
+          {message(
+            translate,
+            change.notice === "inProgress"
+              ? "machines.software.notice.inProgress"
+              : change.notice === "readFailed"
+              ? "machines.software.notice.readFailed"
+              : "machines.software.notice.failed",
+          )}
+        </UI.Text>
+      )}
+      <SoftwareConfirm change={change} machine={machine} offline={offline} />
       {componentContinuation.isError
         ? (
           <UI.AlertBanner tone="error">
