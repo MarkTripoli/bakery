@@ -11,6 +11,7 @@ export type OutlineRowProps =
     selected?: boolean;
     controls?: string;
     needsSetup?: boolean;
+    faded?: boolean;
     needsSetupLabel?: ReactNode;
     codeMark?: ReactNode;
     selectLabel?: string;
@@ -27,6 +28,7 @@ export function OutlineRow(
     children,
     codeMark,
     controls,
+    faded = false,
     icon,
     needsSetup = false,
     needsSetupLabel,
@@ -58,6 +60,7 @@ export function OutlineRow(
       {...props}
       className="ui-outline__item"
       data-caption={caption ? "true" : undefined}
+      data-faded={faded ? "true" : undefined}
       data-needs-setup={needsSetup ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
       data-state={needsSetup

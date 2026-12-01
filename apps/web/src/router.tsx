@@ -84,6 +84,7 @@ import {
   parseRegistrationOutcome,
   REGISTRATION_OUTCOME_PARAMETER,
 } from "./pages/InstallationIntegrationsPage.tsx";
+import { parseIntegrationsTab } from "./screens/InstallationIntegrationsScreen.tsx";
 import { ScimConnectionPage } from "./pages/ScimConnectionPage.tsx";
 import { AuditEventsPage } from "./pages/AuditEventsPage.tsx";
 import { OrganizationAccessPage } from "./pages/OrganizationAccessPage.tsx";
@@ -106,6 +107,9 @@ import {
 import { ConnectionPage } from "./pages/integrations/ConnectionPage.tsx";
 import { SsoPage } from "./pages/SsoPage.tsx";
 import { InstallationSettingsPage } from "./pages/InstallationSettingsPage.tsx";
+import { AlertChannelPage } from "./pages/AlertChannelPage.tsx";
+import { AlertRulePage } from "./pages/AlertRulePage.tsx";
+import { InstallationAlertsPage } from "./pages/InstallationAlertsPage.tsx";
 import { InstallationMonitoringPage } from "./pages/InstallationMonitoringPage.tsx";
 import { MonitoringDestinationPage } from "./pages/MonitoringDestinationPage.tsx";
 import { InstallationBackupsPage } from "./pages/InstallationBackupsPage.tsx";
@@ -872,6 +876,30 @@ export const routeCoverage = [
       "conflict",
       "forbidden",
     ],
+  },
+  {
+    id: "installation-alerts",
+    path: "/installation/monitoring/alerts",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "installation-alert-rule",
+    path: "/installation/monitoring/alerts/$rule",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-alert-channel-new",
+    path: "/installation/monitoring/alerts/channels/new",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-alert-channel",
+    path: "/installation/monitoring/alerts/channels/$channelId",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
   },
   {
     id: "installation-monitoring-new",
@@ -2261,18 +2289,23 @@ const installationIntegrationsRoute = createRoute({
     search: Record<string, unknown>,
   ): {
     githubAppRegistration?: ReturnType<typeof parseRegistrationOutcome>;
+    tab?: ReturnType<typeof parseIntegrationsTab>;
   } => ({
     githubAppRegistration: parseRegistrationOutcome(
       search[REGISTRATION_OUTCOME_PARAMETER],
     ),
+    tab: parseIntegrationsTab(search.tab),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { githubAppRegistration } = installationIntegrationsRoute
+    const { githubAppRegistration, tab } = installationIntegrationsRoute
       .useSearch();
     return (
-      <InstallationIntegrationsPage outcome={githubAppRegistration ?? null} />
+      <InstallationIntegrationsPage
+        outcome={githubAppRegistration ?? null}
+        tab={tab ?? "app"}
+      />
     );
   },
   errorComponent: ProtectedRouteError,
@@ -2288,6 +2321,46 @@ const installationMonitoringRoute = createRoute({
       <InstallationMonitoringPage />
     </InstallationBreadcrumbs>
   ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="shell.navigation.monitoring">
+      <InstallationAlertsPage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertRuleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/$rule",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertRulePage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertChannelNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/channels/new",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertChannelPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertChannelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/channels/$channelId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertChannelPage />,
   errorComponent: ProtectedRouteError,
 });
 
@@ -3381,6 +3454,10 @@ const routeTree = rootRoute.addChildren([
   organizationStorageRoute,
   installationSettingsRoute,
   installationMonitoringRoute,
+  installationAlertsRoute,
+  installationAlertRuleRoute,
+  installationAlertChannelNewRoute,
+  installationAlertChannelRoute,
   installationMonitoringNewRoute,
   installationMonitoringDestinationRoute,
   installationUsageRoute,

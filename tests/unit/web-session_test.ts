@@ -239,6 +239,16 @@ function fakeApi(
       remove: rejecting,
       test: rejecting,
     },
+    alertRules: { list: rejecting, update: rejecting },
+    alertChannels: {
+      list: rejecting,
+      create: rejecting,
+      update: rejecting,
+      remove: rejecting,
+      test: rejecting,
+      rotateSecret: rejecting,
+    },
+    alerts: { list: rejecting },
     installationRestore: { get: rejecting, step: rejecting },
     backups: {
       status: rejecting,
@@ -339,6 +349,8 @@ function fakeApi(
     listApplicationRepositoryRoles: rejecting,
     listQuestions: rejecting,
     answerQuestion: rejecting,
+    listWorkflowDefinitionProposals: rejecting,
+    decideWorkflowDefinitionProposal: rejecting,
     updateTask: rejecting,
     listArtifacts: rejecting,
     getArtifact: rejecting,
@@ -484,6 +496,9 @@ function fakeApi(
     setSkillActiveVersion: rejecting,
     deleteSkillUseGrant: rejecting,
     validateWorkflow: rejecting,
+    listWorkflowEditProposals: rejecting,
+    getWorkflowEditProposal: rejecting,
+    decideWorkflowEditProposal: rejecting,
   };
 }
 

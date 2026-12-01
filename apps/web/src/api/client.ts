@@ -218,6 +218,18 @@ export type TelemetryDestinationTest =
   ClientInputMap["TelemetryDestinationTest"];
 export type TelemetryDestinationTestResult =
   ClientOutputMap["TelemetryDestinationTestResult"];
+export type AlertRule = ClientOutputMap["AlertRule"];
+export type AlertRuleList = ClientOutputMap["AlertRuleList"];
+export type AlertRuleUpdate = ClientInputMap["AlertRuleUpdate"];
+export type AlertChannel = ClientOutputMap["AlertChannel"];
+export type AlertChannelList = ClientOutputMap["AlertChannelList"];
+export type AlertChannelCreate = ClientInputMap["AlertChannelCreate"];
+export type AlertChannelUpdate = ClientInputMap["AlertChannelUpdate"];
+export type AlertChannelSecretIssued =
+  ClientOutputMap["AlertChannelSecretIssued"];
+export type AlertChannelTestResult = ClientOutputMap["AlertChannelTestResult"];
+export type AlertList = ClientOutputMap["AlertList"];
+export type AlertListQuery = ClientInputMap["AlertListQuery"];
 export type StorageSettings = ClientOutputMap["StorageSettings"];
 export type StorageSettingsPut = ClientInputMap["StorageSettingsPut"];
 export type SkillStorageSettings = ClientOutputMap["SkillStorageSettings"];
@@ -449,6 +461,9 @@ export type ApplicationResponse = ClientOutputMap["Application"];
 export type WorkflowDefinitionResponse = ClientOutputMap["Workflow"];
 export type WorkflowDefinitionListResponse = ClientOutputMap["Page<Workflow>"];
 export type WorkflowVersionResponse = ClientOutputMap["WorkflowVersion"];
+export type WorkflowEditProposalResponse =
+  ClientOutputMap["WorkflowEditProposal"];
+export type WorkflowEditProposalDecision = "approve" | "reject";
 /** Every skill the steps of one workflow version name, as the reader may see them. */
 export type WorkflowVersionSkills = ClientOutputMap["WorkflowVersionSkills"];
 export type WorkflowStepSkill = WorkflowVersionSkills["items"][number];
@@ -578,6 +593,10 @@ export type MessageListResponse = ClientOutputMap["Page<Message>"];
 export type ConversationTurnResponse = ClientOutputMap["ConversationTurn"];
 export type ConversationTurnListResponse =
   ClientOutputMap["Page<ConversationTurn>"];
+export type WorkflowDefinitionProposalResponse =
+  ClientOutputMap["WorkflowDefinitionProposal"];
+export type WorkflowDefinitionProposalListResponse =
+  ClientOutputMap["Page<WorkflowDefinitionProposal>"];
 export type PlanRevisionResponse = ClientOutputMap["PlanRevision"];
 export type PlanRevisionListResponse = ClientOutputMap["Page<PlanRevision>"];
 export type ApprovalResponse = ClientOutputMap["Approval"];
@@ -1787,6 +1806,55 @@ export type BakeryApiClient = {
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<TelemetryDestinationTestResult>>;
   };
+  readonly alertRules: {
+    readonly list: (signal?: AbortSignal) => Promise<ApiResult<AlertRuleList>>;
+    readonly update: (options: {
+      readonly input: AlertRuleUpdate;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertRule>>;
+  };
+  readonly alertChannels: {
+    readonly list: (
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<AlertChannelList>>;
+    readonly create: (options: {
+      readonly input: AlertChannelCreate;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelSecretIssued>>;
+    readonly update: (options: {
+      readonly id: string;
+      readonly input: Omit<AlertChannelUpdate, "id">;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannel>>;
+    readonly remove: (options: {
+      readonly id: string;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<undefined>>;
+    readonly test: (options: {
+      readonly id: string;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelTestResult>>;
+    readonly rotateSecret: (options: {
+      readonly id: string;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AlertChannelSecretIssued>>;
+  };
+  readonly alerts: {
+    readonly list: (
+      query?: AlertListQuery,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<AlertList>>;
+  };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
     readonly get: (options: {
@@ -2743,6 +2811,31 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionResponse>>;
+  readonly listWorkflowEditProposals: (options: {
+    readonly organizationId: string;
+    readonly workflowId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<
+    ApiResult<{
+      items: WorkflowEditProposalResponse[];
+      nextCursor: string | null;
+    }>
+  >;
+  readonly getWorkflowEditProposal: (options: {
+    readonly organizationId: string;
+    readonly proposalId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowEditProposalResponse>>;
+  readonly decideWorkflowEditProposal: (options: {
+    readonly organizationId: string;
+    readonly proposalId: string;
+    readonly decision: WorkflowEditProposalDecision;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowEditProposalResponse>>;
   /** Checks a definition without saving it; the report lists errors and warnings. */
   readonly validateWorkflow: (options: {
     readonly organizationId: string;
@@ -3252,6 +3345,21 @@ export type BakeryApiClient = {
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<QuestionResponse>>;
+  readonly listWorkflowDefinitionProposals: (options: {
+    readonly organizationId: string;
+    readonly conversationId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDefinitionProposalListResponse>>;
+  readonly decideWorkflowDefinitionProposal: (options: {
+    readonly organizationId: string;
+    readonly proposalId: string;
+    readonly decision: "accept" | "reject";
+    readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<WorkflowDefinitionProposalResponse>>;
 };
 
 function boundedString(value: unknown): value is string {
@@ -5564,6 +5672,137 @@ export function createBakeryApiClient({
       },
     },
 
+    alertRules: {
+      async list(signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertRules.list"]({}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertRules.update"](options.input, {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    alertChannels: {
+      async list(signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.list"]({}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async create(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.create"](options.input, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async update(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.update"](
+              { id: options.id, ...options.input },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async remove(options) {
+        try {
+          await client.actions["alertChannels.delete"](
+            { id: options.id },
+            {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            },
+          );
+          return { ok: true, data: undefined };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async test(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.test"](
+              { id: options.id },
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async rotateSecret(options) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alertChannels.rotateSecret"](
+              { id: options.id },
+              {
+                ifMatch: versionEtag(options.version),
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    alerts: {
+      async list(query, signal) {
+        try {
+          return {
+            ok: true,
+            data: await client.actions["alerts.list"](query ?? {}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
     storageSettings: {
       async get(options) {
         try {
@@ -7116,6 +7355,46 @@ export function createBakeryApiClient({
         const data = await client.actions["questions.answer"](
           { id: options.questionId, ...options.input },
           { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listWorkflowDefinitionProposals(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowDefinitionProposals.list"](
+          {
+            id: options.conversationId,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async decideWorkflowDefinitionProposal(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions[
+          "workflowDefinitionProposalDecisions.create"
+        ](
+          { id: options.proposalId, decision: options.decision },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
         );
         return { ok: true, data };
       } catch (error) {
@@ -8758,6 +9037,60 @@ export function createBakeryApiClient({
             signal: options.signal,
           },
         );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listWorkflowEditProposals(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowEditProposals.list"](
+          {
+            id: options.workflowId,
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getWorkflowEditProposal(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["workflowEditProposals.get"](
+          { id: options.proposalId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async decideWorkflowEditProposal(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions
+          ["workflowEditProposalDecisions.create"](
+            { id: options.proposalId, decision: options.decision },
+            {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            },
+          );
         return { ok: true, data };
       } catch (error) {
         return failed(error);

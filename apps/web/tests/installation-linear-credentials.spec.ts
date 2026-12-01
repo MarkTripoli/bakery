@@ -11,7 +11,7 @@ import {
  * The Bakery API is mocked: this proves the states and what the browser sends and
  * keeps. The real-API half is `tests/integration/store-integration-client-credentials_test.ts`.
  */
-const INSTALLATION_PATH = "/settings/installation/integrations";
+const INSTALLATION_PATH = "/settings/installation/integrations?tab=providers";
 const ORGANIZATION_PATH = "/settings/organization/integrations";
 const CALLBACK = "https://bakery.example/v1/integration-auth/linear/callback";
 const CLIENT_ID = "linear-client-0123";

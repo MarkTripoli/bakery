@@ -45,7 +45,10 @@ Deno.test("every metric key has a definition with a unit and a cohort", () => {
   for (const key of KEYS) {
     const definition = METRIC_DEFINITIONS[key];
     assert(definition.cohort.length > 20, key);
-    assert(["count", "ratio", "hours", "lines"].includes(definition.unit), key);
+    assert(
+      ["count", "ratio", "hours", "lines", "rounds"].includes(definition.unit),
+      key,
+    );
   }
 });
 

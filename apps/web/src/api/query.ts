@@ -8,6 +8,9 @@ import type { MembershipPage } from "./access-client.ts";
 import type {
   AgentDefinitionResponse,
   AgentVersionResponse,
+  AlertChannelList,
+  AlertList,
+  AlertRuleList,
   ApiFailure,
   ApiResult,
   ApplicationListResponse,
@@ -177,6 +180,7 @@ import type {
   UsageSummary,
   UserPreferences,
   UserProfile,
+  ValidationReportResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
   WorkerComponentListResponse,
@@ -186,9 +190,12 @@ import type {
   WorkerProviderAuthAttemptResponse,
   WorkerProviderBindingListResponse,
   WorkerResponse,
+  WorkflowDefinitionProposalListResponse,
   WorkflowDefinitionResponse,
   WorkflowDraftRevisionListResponse,
+  WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
+  WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
 } from "./client.ts";
@@ -4056,6 +4063,61 @@ export function workflowVersionsQueryOptions(
   });
 }
 
+export function workflowEditProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowEditProposals">,
+  scope: ApiScope,
+  workflowId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposals", {
+      workflowId,
+    }),
+    queryFn: async ({ signal }) => {
+      const items: WorkflowEditProposalResponse[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listWorkflowEditProposals({
+            organizationId: requireOrganization(scope),
+            workflowId,
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(...read.items);
+        if (read.nextCursor === null) break;
+        cursor = read.nextCursor;
+      }
+      return items;
+    },
+    enabled: Boolean(scope.organizationId) && workflowId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowEditProposalQueryOptions(
+  client: Pick<BakeryApiClient, "getWorkflowEditProposal">,
+  scope: ApiScope,
+  proposalId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposal", {
+      proposalId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getWorkflowEditProposal({
+          organizationId: requireOrganization(scope),
+          proposalId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && proposalId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
 export function workflowDraftRevisionsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowDraftRevisions">,
   scope: ApiScope,
@@ -4296,6 +4358,53 @@ export function conversationTurnsQueryOptions(
           signal,
         }),
       ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowDefinitionProposals">,
+  scope: ApiScope,
+  conversationId: string,
+) {
+  return queryOptions<WorkflowDefinitionProposalListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.list", {
+      conversationId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listWorkflowDefinitionProposals({
+          organizationId: requireOrganization(scope),
+          conversationId,
+          limit: 25,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionCheckQueryOptions(
+  client: Pick<BakeryApiClient, "validateWorkflow">,
+  scope: ApiScope,
+  proposalId: string,
+  digest: string,
+  definition: WorkflowValidationInput["definition"],
+) {
+  return queryOptions<ValidationReportResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.check", {
+      proposalId,
+      digest,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.validateWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
     retry: retryNetworkOnce,
   });
 }
@@ -5321,6 +5430,69 @@ export function telemetryDestinationsQueryOptions(
       ),
     enabled: Boolean(scope.organizationId),
     refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export const ALERT_POLL_MS = 15_000;
+
+export function alertRulesQueryOptions(
+  client: Pick<BakeryApiClient, "alertRules">,
+  scope: ApiScope,
+) {
+  return queryOptions<AlertRuleList, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "alertRules.list", {}),
+    queryFn: async ({ signal }) => unwrap(await client.alertRules.list(signal)),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function alertChannelsQueryOptions(
+  client: Pick<BakeryApiClient, "alertChannels">,
+  scope: ApiScope,
+) {
+  return queryOptions<AlertChannelList, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "alertChannels.list", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(await client.alertChannels.list(signal)),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function alertsQueryOptions(
+  client: Pick<BakeryApiClient, "alerts">,
+  scope: ApiScope,
+  limit = 25,
+) {
+  return infiniteQueryOptions<
+    AlertList,
+    ApiFailure,
+    { pages: AlertList[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "alerts.list", { limit }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.alerts.list(
+          { limit, ...(pageParam === null ? {} : { cursor: pageParam }) },
+          signal,
+        ),
+      ),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: retryNetworkOnce,
