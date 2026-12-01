@@ -2069,7 +2069,7 @@ export function WorkflowEditorPage(
         }}
         variant="secondary"
       >
-        {translate("library.workflow.editor.history.open" as never)}
+        {translate("library.workflow.editor.history.open")}
       </UI.Button>
     )
     : null;

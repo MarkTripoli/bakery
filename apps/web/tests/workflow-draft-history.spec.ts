@@ -134,6 +134,50 @@ test("Undo this change sends the draft's version, then the draft and the list sh
   await still(page, "draft-history-undone");
 });
 
+test("a change a proposal wrote reads as Bakery's, accepted by the person, and links to the conversation", async ({ page }) => {
+  const conversationId = uuid(4001);
+  const proposed: DraftRevisionRow[] = [
+    {
+      ...REVISIONS[0]!,
+      origin: {
+        kind: "edit_proposal",
+        proposalId: uuid(5001),
+        conversationId,
+      },
+    },
+    { ...REVISIONS[1]! },
+  ];
+  await open(page, { revisions: proposed });
+  await history(page).click();
+  const rows = panel(page).locator("[data-revision]");
+  await expect(rows.nth(0)).toContainText("Dana Okafor");
+  await expect(rows.nth(0)).not.toContainText("Bakery");
+  await expect(rows.nth(1)).toContainText("Bakery, accepted by Dana Okafor");
+  await expect(
+    rows.nth(1).getByRole("link", { name: "Bakery, accepted by Dana Okafor" }),
+  ).toHaveAttribute("href", `/shared/conversations/${conversationId}`);
+  await still(page, "draft-history-bakery");
+});
+
+test("a proposal whose conversation is gone reads as Bakery's without a link", async ({ page }) => {
+  const proposed: DraftRevisionRow[] = [
+    {
+      ...REVISIONS[0]!,
+      origin: {
+        kind: "definition_proposal",
+        proposalId: uuid(5002),
+        conversationId: null,
+      },
+    },
+    { ...REVISIONS[1]! },
+  ];
+  await open(page, { revisions: proposed });
+  await history(page).click();
+  const row = panel(page).locator("[data-revision]").nth(1);
+  await expect(row).toContainText("Bakery, accepted by Dana Okafor");
+  await expect(row.getByRole("link")).toHaveCount(0);
+});
+
 test("a draft changed elsewhere refuses the undo and Reload reads the history again", async ({ page }) => {
   const seen = await open(page, { revisions: REVISIONS, undo: "stale" });
   await history(page).click();

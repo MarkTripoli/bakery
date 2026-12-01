@@ -8598,5 +8598,6 @@
   "library.workflow.editor.history.undoneOther": "⟦àñ ëðïŧ ŧô ŧĥë ðŕàƒŧ ŧëšŧ⟧",
   "library.workflow.editor.history.conflict": "⟦Ŧĥë ðŕàƒŧ çĥàñĝëð šïñçë ŧĥïš ļïšŧ ļôàðëð. Ŕëļôàð ŧĥë ĥïšŧôŕÿ, ŧĥëñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.workflow.editor.history.reload": "⟦Ŕëļôàð…⟧",
-  "library.workflow.editor.history.undoFailed": "⟦Ŧĥë çĥàñĝë çôûļð ñôŧ ƀë ûñðôñë. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧"
+  "library.workflow.editor.history.undoFailed": "⟦Ŧĥë çĥàñĝë çôûļð ñôŧ ƀë ûñðôñë. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧë⟧",
+  "library.workflow.editor.history.byBakery": "⟦Ɓàķëŕÿ, àççëþŧëð ƀÿ {name} ŧëšŧ çô⟧"
 }

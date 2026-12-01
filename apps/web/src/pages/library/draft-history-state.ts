@@ -7,10 +7,16 @@ export type StepChange = {
   readonly name?: string;
 };
 
+export type ChangeOrigin = {
+  readonly kind: WorkflowDraftRevisionResponse["originKind"];
+  readonly conversationId: string | null;
+};
+
 export type HistoryEntry = {
   readonly id: string;
   readonly replacedAt: string;
   readonly replacedBy: string;
+  readonly origin: ChangeOrigin;
   readonly changes: readonly StepChange[];
   readonly undone: readonly StepChange[] | null;
 };
@@ -18,7 +24,16 @@ export type HistoryEntry = {
 export type DraftContent = {
   readonly definition: unknown;
   readonly digest: string;
+  readonly originKind?: WorkflowDraftRevisionResponse["originKind"];
+  readonly originConversationId?: string | null;
 };
+
+function originOfContent(content: DraftContent): ChangeOrigin {
+  return {
+    kind: content.originKind ?? "person",
+    conversationId: content.originConversationId ?? null,
+  };
+}
 
 type StepFacts = {
   readonly uses: string;
@@ -92,6 +107,7 @@ export function historyEntries(
       id: revision.id,
       replacedAt: revision.replacedAt,
       replacedBy: revision.replacedBy,
+      origin: originOfContent(after),
       changes: changesBetween(revision.definition, after.definition),
       undone: earlier !== undefined && earlier.digest === after.digest
         ? changesBetween(earlier.definition, revision.definition)

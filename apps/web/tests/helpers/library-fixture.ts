@@ -114,6 +114,11 @@ export type DraftRevisionRow = {
   steps: { id: string; uses: string }[];
   replacedAt: string;
   replacedBy: string;
+  origin?: {
+    kind: "definition_proposal" | "edit_proposal";
+    proposalId: string;
+    conversationId: string | null;
+  };
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -468,9 +473,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     digest: digestOf(row.steps),
     starts: [],
     writtenBy: row.replacedBy,
-    originKind: "person",
-    originProposalId: null,
-    originConversationId: null,
+    originKind: row.origin?.kind ?? "person",
+    originProposalId: row.origin?.proposalId ?? null,
+    originConversationId: row.origin?.conversationId ?? null,
     replacedBy: row.replacedBy,
     replacedAt: row.replacedAt,
   });

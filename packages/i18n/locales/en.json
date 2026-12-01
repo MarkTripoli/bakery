@@ -6831,6 +6831,7 @@
   "library.workflow.editor.history.colWho": "Who",
   "library.workflow.editor.history.colWhat": "What changed",
   "library.workflow.editor.history.someone": "Someone",
+  "library.workflow.editor.history.byBakery": "Bakery, accepted by {name}",
   "library.workflow.editor.history.added": "Added “{step}”",
   "library.workflow.editor.history.changed": "Changed “{step}”",
   "library.workflow.editor.history.removed": "Removed “{step}”",

@@ -8,6 +8,7 @@ import {
   workflowDraftRevisionsQueryOptions,
 } from "../../api/query.ts";
 import { isConflictFailure } from "../../app/async-state.ts";
+import type { MessageKey } from "@bakery/i18n";
 import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
@@ -19,7 +20,10 @@ import {
 import { changedWhen } from "./skills-state.ts";
 import { stepName } from "./workflow-state.ts";
 
-const KEY = "library.workflow.editor.history";
+const KEY = "library.workflow.editor.history" as const;
+
+type HistoryName = Extract<MessageKey, `${typeof KEY}.${string}`> extends
+  `${typeof KEY}.${infer Name}` ? Name : never;
 
 export function DraftHistoryPanel(
   { workflowId, draft, saved, onClose, onUndone }: {
@@ -34,8 +38,8 @@ export function DraftHistoryPanel(
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
-  const say = (name: string, values?: Record<string, string | number>) =>
-    translate(`${KEY}.${name}` as never, values as never);
+  const say = (name: HistoryName, values?: Record<string, string | number>) =>
+    translate(`${KEY}.${name}` as const, values);
 
   const revisions = useInfiniteQuery(
     workflowDraftRevisionsQueryOptions(api, scope, workflowId),
@@ -76,7 +80,7 @@ export function DraftHistoryPanel(
         agentVersionId: null,
         ...(change.name === undefined ? {} : { name: change.name }),
       },
-      translate as never,
+      translate,
     );
   const summaryOf = (changes: readonly StepChange[]) => {
     const [only] = changes;
@@ -96,16 +100,28 @@ export function DraftHistoryPanel(
     if (changes.length > 1 || only === undefined) {
       return say("undoneMany", { count: changes.length });
     }
-    return say(`undone_${only.kind}`, { step: nameOfStep(only) });
+    return say(`undone_${only.kind}` as const, { step: nameOfStep(only) });
   };
   const lastChangeOf = (entry: HistoryEntry) =>
     entry.undone === null
       ? say("lastChange", { summary: summaryOf(entry.changes) })
       : say("lastUndid", { summary: undoneWordsOf(entry.undone) });
-  const whoOf = (entry: HistoryEntry) =>
+  const nameOfPerson = (entry: HistoryEntry) =>
     members.data?.items.find((member) =>
       member.principalId === entry.replacedBy
     )?.displayName ?? say("someone");
+  const whoOf = (entry: HistoryEntry) => {
+    const name = nameOfPerson(entry);
+    if (entry.origin.kind === "person") return name;
+    const words = say("byBakery", { name });
+    return entry.origin.conversationId === null
+      ? words
+      : (
+        <UI.Link href={`/shared/conversations/${entry.origin.conversationId}`}>
+          {words}
+        </UI.Link>
+      );
+  };
 
   const now = new Date();
   const last = entries[0];
@@ -136,7 +152,7 @@ export function DraftHistoryPanel(
             disabled={!saved || undo.isPending}
             loading={undo.isPending}
             onClick={() => undo.mutate()}
-            variant="secondary"
+            variant="primary"
           >
             {say("undo")}
           </UI.Button>
