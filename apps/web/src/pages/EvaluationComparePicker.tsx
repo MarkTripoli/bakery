@@ -5,9 +5,12 @@ import type { EvaluationBatch } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import { evaluationBatchesQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
+import { focusAfterPaint } from "../app/focus.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { olderFirst, pickerSections } from "./library/evaluations-compare.ts";
 import { gateLine, pinTitle, runBadge } from "./library/evaluations-state.ts";
+
+export const COMPARE_OPENER = "evaluation-compare-opener";
 
 function RunChoices(
   { runs, onPick }: {
@@ -155,6 +158,12 @@ export function EvaluationComparePicker(
 ) {
   const { translate } = useI18n();
   const navigate = useNavigate();
+  const dismiss = () => {
+    onOpenChange(false);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>(`[data-testid="${COMPARE_OPENER}"]`)
+    );
+  };
   const pick = (chosen: EvaluationBatch) => {
     const order = olderFirst(current, chosen);
     onOpenChange(false);
@@ -167,7 +176,7 @@ export function EvaluationComparePicker(
   return (
     <UI.Dialog
       dismissLabel={translate("library.compare.picker.cancel")}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => next ? onOpenChange(true) : dismiss()}
       open={open}
       title={translate("library.compare.picker.title")}
       variant="form"
@@ -178,7 +187,7 @@ export function EvaluationComparePicker(
         </UI.Text>
         {open ? <PickerBody current={current} onPick={pick} /> : null}
         <UI.Button
-          onClick={() => onOpenChange(false)}
+          onClick={dismiss}
           type="button"
           variant="secondary"
         >

@@ -243,6 +243,12 @@ export type EvaluationsOptions = {
       | "different_scorer_version";
     unmatched?: boolean;
     unchanged?: boolean;
+    measures?: readonly {
+      scorerId: string;
+      left: { passRate: number | null; cases: number };
+      right: { passRate: number | null; cases: number };
+      change: number | null;
+    }[];
   };
 };
 
@@ -698,7 +704,7 @@ export async function evaluationsFixture(
           pair(3, IDS.scorerTone, "passed", "passed"),
           pair(4, IDS.scorerTone, "passed", "passed"),
         ];
-      const measures = settings.unchanged === true
+      const defaultMeasures = settings.unchanged === true
         ? [IDS.scorerExact, IDS.scorerTone].map((scorerId) => ({
           scorerId,
           left: { passRate: 1, cases: 5 },
@@ -719,6 +725,7 @@ export async function evaluationsFixture(
             change: 0.2,
           },
         ];
+      const measures = settings.measures ?? defaultMeasures;
       return json(route, {
         compatible: true,
         reason: null,
@@ -831,9 +838,15 @@ export async function evaluationsFixture(
           },
         ]
         : rows;
+      const lonely = options.compare?.unmatched === true
+        ? [
+          { caseId: uuid(250), caseName: "Close an account", id: uuid(9100) },
+          { caseId: uuid(251), caseName: "Move to a new plan", id: uuid(9101) },
+        ].map((extra) => ({ ...repeated[0], ...extra }))
+        : [];
       const requiredFilter = url.searchParams.get("required");
       const wanted = url.searchParams.get("state");
-      const filtered = repeated.filter((row) =>
+      const filtered = [...repeated, ...lonely].filter((row) =>
         (wanted === null || row.state === wanted) &&
         (requiredFilter === null || String(row.required) === requiredFilter)
       );

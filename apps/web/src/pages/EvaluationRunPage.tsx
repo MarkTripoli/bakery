@@ -9,7 +9,10 @@ import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { EvaluationBatch, EvaluationBatchResult } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
-import { EvaluationComparePicker } from "./EvaluationComparePicker.tsx";
+import {
+  COMPARE_OPENER,
+  EvaluationComparePicker,
+} from "./EvaluationComparePicker.tsx";
 import {
   effectiveAccessQueryOptions,
   evaluationAttemptsQueryOptions,
@@ -726,6 +729,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     : null;
   const compareButton = (
     <UI.Button
+      data-testid={COMPARE_OPENER}
       variant="secondary"
       onClick={() => setPicking(true)}
     >

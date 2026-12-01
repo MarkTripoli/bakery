@@ -21,6 +21,10 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
+  COMPARE_OPENER,
+  EvaluationComparePicker,
+} from "./EvaluationComparePicker.tsx";
+import {
   CLOSED_COMPARE_GROUPS,
   COMPARE_GROUPS,
   COMPARE_PAGE_SIZE,
@@ -35,6 +39,7 @@ import {
   compareTitle,
   groupCompareRows,
   liveSides,
+  percentOf,
   sharedCaseCount,
 } from "./library/evaluations-compare.ts";
 import {
@@ -255,7 +260,7 @@ function SideCell({ side }: { readonly side: CompareSide }) {
     <UI.Stack gap="none">
       <UI.Text>
         {translate("library.compare.side.rate", {
-          rate: Math.round(side.rate * 100).toLocaleString(locale),
+          rate: percentOf(side.rate).toLocaleString(locale),
         })}
       </UI.Text>
       <UI.Text variant="caption">
@@ -276,6 +281,7 @@ export function EvaluationComparePage(
   const navigate = useNavigate();
   const { translate } = useI18n();
   const phone = useShellViewport() === "phone";
+  const [picking, setPicking] = useState(false);
   useRestoreOrganizationScope();
   const left = useQuery(evaluationBatchQueryOptions(api, scope, batchId));
   const right = useQuery(evaluationBatchQueryOptions(api, scope, other));
@@ -428,6 +434,11 @@ export function EvaluationComparePage(
         {breadcrumbs}
         <UI.SettingsContent data-testid="evaluation-compare" variant="wide">
           <UI.PageHeader variant="list" flush title={heading2} />
+          <EvaluationComparePicker
+            current={first}
+            onOpenChange={setPicking}
+            open={picking}
+          />
           <UI.EmptyState
             data-testid="evaluation-compare-refused"
             title={translate("library.compare.refused.title")}
@@ -439,12 +450,9 @@ export function EvaluationComparePage(
               : translate(`library.compare.refused.${refusal}`)}
             action={
               <UI.Button
+                data-testid={COMPARE_OPENER}
                 variant="secondary"
-                onClick={() =>
-                  void navigate({
-                    to: "/library/evaluations/$batchId",
-                    params: { batchId },
-                  })}
+                onClick={() => setPicking(true)}
               >
                 {translate("library.compare.refused.action")}
               </UI.Button>

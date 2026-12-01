@@ -134,7 +134,87 @@ for (
       await expect(page.getByText(/No match in the other run\./)).toHaveCount(
         2,
       );
+      await expect(page.getByText("Close an account")).toBeVisible();
+      await expect(page.getByText("Move to a new plan")).toBeVisible();
+      await expect(page.getByText("00000000")).toHaveCount(0);
       await still(page, "evaluation-compare-unmatched");
+    });
+
+    test("a rate that rounds to 0 or 100 is shown as 1 or 99, in the cell and in the change", async ({ page }) => {
+      await evaluationsFixture(page, {
+        compare: {
+          measures: [
+            {
+              scorerId: IDS.scorerExact,
+              left: { passRate: 0.996, cases: 5 },
+              right: { passRate: 1, cases: 5 },
+              change: 0.004,
+            },
+            {
+              scorerId: IDS.scorerTone,
+              left: { passRate: 0.004, cases: 5 },
+              right: { passRate: 0, cases: 5 },
+              change: -0.004,
+            },
+          ],
+        },
+      });
+      await page.goto(compare(IDS.met, IDS.gaps));
+      const measures = page.getByTestId("evaluation-compare-measures");
+      await expect(measures.getByText("99% passed")).toBeVisible();
+      await expect(measures.getByText("100% passed")).toBeVisible();
+      await expect(measures.getByText("Up 1 point")).toBeVisible();
+      await expect(measures.getByText("1% passed", { exact: true }))
+        .toBeVisible();
+      await expect(measures.getByText("0% passed", { exact: true }))
+        .toBeVisible();
+      await expect(measures.getByText("Down 1 point")).toBeVisible();
+    });
+
+    test("a side that measured nothing says so and shows no change", async ({ page }) => {
+      await evaluationsFixture(page, {
+        compare: {
+          measures: [
+            {
+              scorerId: IDS.scorerExact,
+              left: { passRate: null, cases: 0 },
+              right: { passRate: 0.75, cases: 4 },
+              change: null,
+            },
+            {
+              scorerId: IDS.scorerTone,
+              left: { passRate: 0.6, cases: 5 },
+              right: { passRate: 0.8, cases: 5 },
+              change: 0.2,
+            },
+          ],
+        },
+      });
+      await page.goto(compare(IDS.met, IDS.gaps));
+      const measures = page.getByTestId("evaluation-compare-measures");
+      await expect(measures.getByText("Nothing measured")).toBeVisible();
+      await expect(measures.getByText("No change can be shown")).toBeVisible();
+      await expect(measures.getByText("Up 20 points")).toBeVisible();
+    });
+
+    test("closing the chooser with Escape or Cancel returns focus to the Compare button", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto(run(IDS.gaps));
+      const open = page.getByRole("button", {
+        name: "Compare with another run",
+      });
+      const dialog = page.getByRole("dialog", {
+        name: "Compare with another run",
+      });
+      await open.dispatchEvent("click");
+      await expect(dialog).toBeVisible();
+      await expect(open).not.toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+      await open.blur();
+      await open.dispatchEvent("click");
+      await dialog.getByRole("button", { name: "Cancel" }).last().click();
+      await expect(open).toBeFocused();
     });
 
     test("a run that is still going says the comparison is of what is measured so far", async ({ page }) => {
@@ -204,11 +284,26 @@ for (
             await page.mouse.move(700, 700);
             await still(page, "evaluation-compare-refused");
           }
-          await refused.getByRole("button", { name: "Choose another run" })
-            .click();
-          await expect(page).toHaveURL(
-            new RegExp("/library/evaluations/" + IDS.met + "$"),
-          );
+          const choose = refused.getByRole("button", {
+            name: "Choose another run",
+          });
+          await choose.click();
+          const dialog = page.getByRole("dialog", {
+            name: "Compare with another run",
+          });
+          await expect(dialog).toBeVisible();
+          await dialog.getByRole("button", { name: "Cancel" }).last().click();
+          await expect(choose).toBeFocused();
+          await choose.click();
+          await page.keyboard.press("Escape");
+          await expect(choose).toBeFocused();
+          await choose.click();
+          await dialog.getByRole("button", {
+            name: "Compare with Reviewer, version 2",
+          }).click();
+          await expect(page).toHaveURL(/\/compare\?other=/);
+          await expect(page.getByTestId("evaluation-compare-refused"))
+            .toBeVisible();
         },
       );
     }
