@@ -136,6 +136,12 @@ const definition = (row: DefinitionRow) => ({
  * answers the stored row; with other content it is a conflict, since a
  * revision never changes.
  */
+function modelScorerConfigOf(config: unknown): ModelScorerConfig {
+  const parsed = ModelScorerConfig.safeParse(config);
+  if (!parsed.success) unprocessable("config", "model_scorer_config_invalid");
+  return parsed.data;
+}
+
 export async function createDefinition(
   context: ActionContext,
   input: {
@@ -147,15 +153,14 @@ export async function createDefinition(
 ) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
-  if (
-    input.evaluatorType === "model" &&
-    !ModelScorerConfig.safeParse(input.config).success
-  ) unprocessable("config", "model_scorer_config_invalid");
+  const config = input.evaluatorType === "model"
+    ? modelScorerConfigOf(input.config)
+    : input.config;
   const digest = await sha256(canonical({
     slug: input.slug,
     revision: input.revision,
     evaluatorType: input.evaluatorType,
-    config: input.config,
+    config,
   }));
   const inserted = await tx.query<DefinitionRow>(
     `insert into bakery.evaluation_definitions
@@ -168,7 +173,7 @@ export async function createDefinition(
       input.slug,
       input.revision,
       input.evaluatorType,
-      JSON.stringify(input.config),
+      JSON.stringify(config),
       digest,
       principalId,
     ],

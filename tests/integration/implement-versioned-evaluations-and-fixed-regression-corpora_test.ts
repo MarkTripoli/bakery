@@ -1440,7 +1440,13 @@ Deno.test("a model scorer pins its harness, model, rubric and pass score, and an
       assertEquals(refused.status, 422, slug + " " + text);
       assertEquals(text.includes("model_scorer_config_invalid"), true, text);
     }
-    const created = await ok(await create("pinned", MODEL_SCORER_CONFIG), 201);
+    const created = await ok(
+      await create("pinned", {
+        ...MODEL_SCORER_CONFIG,
+        model: ` ${MODEL_SCORER_CONFIG.model} `,
+      }),
+      201,
+    );
     assertEquals(created.config, MODEL_SCORER_CONFIG);
     assertEquals(
       (await definition(fixture, "a-check-scorer", "deterministic", {
