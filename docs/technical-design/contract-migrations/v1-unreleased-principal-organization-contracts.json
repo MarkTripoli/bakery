@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "868347327e08de2bdeea36c3aa3812fa16f11415"
+    "a2812df11038697d60f1cba82e2883f4ee03d5a3"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:afc45c2e6c069ccfe29d2c701bfdb0658541bb4709029ae9ca7b71d8dc598e26",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 86834732. The earlier approval for 9e9eb45b is displaced.",
+  "targetCompatibilityDigest": "sha256:1e6ba90bff7dae62a96b3aa462206273acd069da969b37985c363c19c91b7be6",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main a2812df1. The earlier approval for 86834732 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "868347327e08de2bdeea36c3aa3812fa16f11415"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
+      "reason": "Add the draft origin to the workflow version read (#39), onto main 86834732."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -9,6 +9,7 @@ import {
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
+  draftOriginOf,
   requireWorkflowVisible,
   toWorkflowVersion,
   updateWorkflowDraft,
@@ -46,22 +47,6 @@ const DRAFT_REVISION_SOURCE = `bakery.workflow_draft_revisions r
     on ep.organization_id = r.organization_id
    and ep.id = r.origin_edit_proposal_id`;
 
-function originOf(row: DraftRevisionRow) {
-  if (row.origin_definition_proposal_id !== null) {
-    return {
-      originKind: "definition_proposal",
-      originProposalId: row.origin_definition_proposal_id,
-    };
-  }
-  if (row.origin_edit_proposal_id !== null) {
-    return {
-      originKind: "edit_proposal",
-      originProposalId: row.origin_edit_proposal_id,
-    };
-  }
-  return { originKind: "person", originProposalId: null };
-}
-
 const LIST_ORDERING = "revision:desc,id:desc";
 
 function toDraftRevision(row: DraftRevisionRow) {
@@ -75,8 +60,7 @@ function toDraftRevision(row: DraftRevisionRow) {
     digest: row.digest,
     starts: row.starts,
     writtenBy: row.written_by,
-    ...originOf(row),
-    originConversationId: row.origin_conversation_id,
+    ...draftOriginOf(row),
     replacedBy: row.replaced_by,
     replacedAt:
       (row.replaced_at instanceof Date

@@ -1828,7 +1828,9 @@ test.describe("the editor header on a phone", () => {
     await expect(saveStatus(page)).toContainText("Not saved");
     await expect(header(page).getByRole("button", { name: "Try again" }))
       .toBeVisible();
-    await expect(actions(page).getByRole("button")).toHaveCount(2);
+    await expect(actions(page).getByRole("button")).toHaveCount(3);
+    await expect(actions(page).getByRole("button", { name: "Try again" }))
+      .toHaveCount(0);
     await expect(actions(page).getByRole("button", { name: "Publish" }))
       .not.toHaveAttribute("aria-disabled", "true");
     await expect(page.getByText("Ready to publish")).toHaveCount(0);

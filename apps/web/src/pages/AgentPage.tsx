@@ -32,6 +32,7 @@ import {
   newestFirst,
   summaryOf,
 } from "./library/agent-state.ts";
+import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
 
 /** How many versions the Versions card lists before "Show all". */
@@ -236,7 +237,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       mastra: "Mastra",
     } as Record<string, string>)[harness] ?? harness;
   // A label with the help button that says what the identifiers below it mean.
-  const helpLabel = (key: "tools" | "prompts" | "skills") => (
+  const helpLabel = (key: "tools" | "prompts") => (
     <UI.Inline gap="compact">
       {translate(`library.agent.${key}` as never)}
       <UI.HelpTip
@@ -642,13 +643,19 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                     >
                       {names(summary.prompts)}
                     </UI.DetailRow>
-                    <UI.DetailRow labelWidth="wide" label={helpLabel("skills")}>
-                      {names(summary.skills)}
-                    </UI.DetailRow>
                   </UI.DescriptionList>
                 )}
               </UI.ListSection>
             )}
+          {versions.isPending || versions.isError ? null : (
+            <AgentSkills
+              agent={current}
+              agentName={shownAs(current.name)}
+              canManage={canManage}
+              offline={offline}
+              versions={all}
+            />
+          )}
           {versions.isPending || versions.isError
             ? versionsRegion(
               "agent-versions",
