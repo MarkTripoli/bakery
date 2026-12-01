@@ -386,6 +386,17 @@ Deno.test("a rollback pause that cannot wait for a broken release to go quiet st
     assertEquals(await problemCode(response), "LEASE_FENCED");
   }));
 
+Deno.test("a rollback pause with no claimed work drains and says so in the result and the audit row", () =>
+  withFixture(async (fixture) => {
+    const paused = await pauseForRollback(transact(fixture.pgDatabase));
+    assertEquals(paused.state, "quiesced");
+    assertEquals(paused.drained, true);
+    assertEquals(paused.attemptsFenced, 0);
+    const [audit] = await audited(fixture, UPDATE_PAUSE_OPERATION);
+    assertEquals(audit.details.rollback, true);
+    assertEquals(audit.details.drained, true);
+  }));
+
 Deno.test("a rollback pause holds an outside action the broken release had in flight", () =>
   withFixture(async (fixture) => {
     await seedEffect(

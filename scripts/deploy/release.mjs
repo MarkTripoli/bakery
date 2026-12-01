@@ -1288,6 +1288,10 @@ export function gateApprovalDeps({ yes = false } = {}, io = {}) {
   };
 }
 
+export function pauseArguments({ rollback = false } = {}) {
+  return rollback ? [ROLLBACK_PAUSE] : [];
+}
+
 export function hostOperations(
   config,
   { yes = false, acceptMoved = false } = {},
@@ -1300,7 +1304,7 @@ export function hostOperations(
   };
   return {
     pause: (sha, { rollback = false } = {}) =>
-      updateTask(sha, "pause", ...(rollback ? [ROLLBACK_PAUSE] : [])),
+      updateTask(sha, "pause", ...pauseArguments({ rollback })),
     resume: (sha) =>
       updateTask(sha, "resume", ...(acceptMoved ? [ACCEPT_MOVED] : [])),
     policy: (sha) => updateTask(sha, "policy"),
