@@ -761,6 +761,19 @@ export async function updateWorkflowDefinition(
   return toWorkflowDefinition(row);
 }
 
+const DRAFT_ORIGIN_COLUMNS =
+  `origin_definition_proposal_id, origin_edit_proposal_id,
+          coalesce(
+            (select dp.conversation_id
+               from bakery.workflow_definition_proposals dp
+              where dp.organization_id = workflow_drafts.organization_id
+                and dp.id = workflow_drafts.origin_definition_proposal_id),
+            (select ep.conversation_id
+               from bakery.workflow_edit_proposals ep
+              where ep.organization_id = workflow_drafts.organization_id
+                and ep.id = workflow_drafts.origin_edit_proposal_id)
+          ) as origin_conversation_id`;
+
 const PUBLISHED_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, normalized_spec as spec,
           digest, status, created_by, created_at, updated_at, version, starts,
@@ -772,17 +785,7 @@ const PUBLISHED_VERSION_SELECT =
 const DRAFT_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, definition as spec,
           digest, 'draft'::text as status, created_by, created_at, updated_at,
-          version, starts, origin_definition_proposal_id, origin_edit_proposal_id,
-          coalesce(
-            (select dp.conversation_id
-               from bakery.workflow_definition_proposals dp
-              where dp.organization_id = workflow_drafts.organization_id
-                and dp.id = workflow_drafts.origin_definition_proposal_id),
-            (select ep.conversation_id
-               from bakery.workflow_edit_proposals ep
-              where ep.organization_id = workflow_drafts.organization_id
-                and ep.id = workflow_drafts.origin_edit_proposal_id)
-          ) as origin_conversation_id
+          version, starts, ${DRAFT_ORIGIN_COLUMNS}
      from bakery.workflow_drafts
     where organization_id = $1 and workflow_id = $2`;
 
@@ -968,17 +971,7 @@ function readDraftStarts(starts: unknown): string | null {
 const DRAFT_RETURNING =
   `id, workflow_id, revision, source_yaml, definition as spec, digest,
    'draft'::text as status, created_by, created_at, updated_at, version,
-   starts, origin_definition_proposal_id, origin_edit_proposal_id,
-          coalesce(
-            (select dp.conversation_id
-               from bakery.workflow_definition_proposals dp
-              where dp.organization_id = workflow_drafts.organization_id
-                and dp.id = workflow_drafts.origin_definition_proposal_id),
-            (select ep.conversation_id
-               from bakery.workflow_edit_proposals ep
-              where ep.organization_id = workflow_drafts.organization_id
-                and ep.id = workflow_drafts.origin_edit_proposal_id)
-          ) as origin_conversation_id`;
+   starts, ${DRAFT_ORIGIN_COLUMNS}`;
 
 /**
  * A definition installed from the code-owned catalog is system managed: only
