@@ -333,11 +333,20 @@ export async function decideWorkflowEditProposal(
   }
   const facts = writeFactsOf(context);
   const applied = decision === "approve"
-    ? await updateWorkflowDraft(transaction, facts, {
-      workflowId: row.workflow_id,
-      versionId: row.draft_id,
-      expectedVersion: row.base_draft_version,
-    }, { definition: row.definition })
+    ? await updateWorkflowDraft(
+      transaction,
+      facts,
+      {
+        workflowId: row.workflow_id,
+        versionId: row.draft_id,
+        expectedVersion: row.base_draft_version,
+      },
+      { definition: row.definition },
+      {
+        definitionProposalId: null,
+        editProposalId: row.id,
+      },
+    )
     : null;
   const decided = (await transaction.query<EditProposalRow>(
     `update bakery.workflow_edit_proposals

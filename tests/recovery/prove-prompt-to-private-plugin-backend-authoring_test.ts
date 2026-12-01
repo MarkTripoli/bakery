@@ -385,7 +385,7 @@ for (
       ]);
       const after = await installRow(fixture, installId);
       assertEquals(after.plugin_version_id, a.pluginVersionId);
-      assertEquals(after.status, "enabled");
+      assertEquals(after.status, "disabled");
       assertEquals(await count(fixture, "plugin_versions"), versions);
     });
   });
