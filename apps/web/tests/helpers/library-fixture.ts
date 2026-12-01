@@ -106,7 +106,6 @@ export type Options = {
   saveDelayMs?: number;
   revisions?: DraftRevisionRow[];
   revisionReads?: "fail" | "hold";
-  /** An undo that answers 412 (the draft changed since the list loaded) or 500. */
   undo?: "stale" | "fail";
 };
 

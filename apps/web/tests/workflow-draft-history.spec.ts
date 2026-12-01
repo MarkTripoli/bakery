@@ -82,6 +82,25 @@ const panel = (page: Page) =>
 const history = (page: Page) =>
   page.getByRole("button", { name: "History", exact: true });
 
+test("on a phone the panel runs the full page width", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 600, "phone only");
+  await open(page);
+  await history(page).click();
+  const heading = await page.getByRole("heading", {
+    name: "Release train",
+    level: 1,
+  }).boundingBox();
+  const box = await panel(page).boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(heading).not.toBeNull();
+  expect(box).not.toBeNull();
+  expect(Math.abs((box?.x ?? 0) - (heading?.x ?? 99))).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((box?.x ?? 0) + (box?.width ?? 0) - (width - (heading?.x ?? 0))),
+  )
+    .toBeLessThanOrEqual(1);
+});
+
 test("History lists each change with when, who and what, and says what Undo takes back", async ({ page }) => {
   await open(page);
   await history(page).click();
@@ -107,10 +126,10 @@ test("Undo this change sends the draft's version, then the draft and the list sh
   await expect(page.locator("[data-card='implement']")).toBeVisible();
   await expect(panel(page).getByRole("row")).toHaveCount(4);
   const rows = panel(page).getByRole("row");
-  await expect(rows.nth(1)).toContainText("Undid “Added “Review””");
+  await expect(rows.nth(1)).toContainText("Undid: Added “Review”");
   await expect(rows.nth(2)).toContainText("Added “Review”");
   await expect(rows.nth(3)).toContainText("Added “Implement”");
-  await expect(panel(page).getByText("Last change: Undid “Added “Review””."))
+  await expect(panel(page).getByText("Last change: undid adding “Review”."))
     .toBeVisible();
   await still(page, "draft-history-undone");
 });

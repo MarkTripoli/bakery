@@ -4014,7 +4014,6 @@ export function workflowVersionsQueryOptions(
   });
 }
 
-/** The earlier contents of one workflow's draft, newest first, read a page at a time. */
 export function workflowDraftRevisionsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowDraftRevisions">,
   scope: ApiScope,

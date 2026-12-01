@@ -8,6 +8,7 @@ import {
   workflowDraftRevisionsQueryOptions,
 } from "../../api/query.ts";
 import { isConflictFailure } from "../../app/async-state.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -32,6 +33,7 @@ export function DraftHistoryPanel(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
+  const phone = useShellViewport() === "phone";
   const say = (name: string, values?: Record<string, string | number>) =>
     translate(`${KEY}.${name}` as never, values as never);
 
@@ -88,6 +90,18 @@ export function DraftHistoryPanel(
     entry.undone === null
       ? summaryOf(entry.changes)
       : say("undid", { summary: summaryOf(entry.undone) });
+  const undoneWordsOf = (changes: readonly StepChange[]) => {
+    const [only] = changes;
+    if (changes.length === 0) return say("undoneOther");
+    if (changes.length > 1 || only === undefined) {
+      return say("undoneMany", { count: changes.length });
+    }
+    return say(`undone_${only.kind}`, { step: nameOfStep(only) });
+  };
+  const lastChangeOf = (entry: HistoryEntry) =>
+    entry.undone === null
+      ? say("lastChange", { summary: summaryOf(entry.changes) })
+      : say("lastUndid", { summary: undoneWordsOf(entry.undone) });
   const whoOf = (entry: HistoryEntry) =>
     members.data?.items.find((member) =>
       member.principalId === entry.replacedBy
@@ -106,130 +120,149 @@ export function DraftHistoryPanel(
     ? "empty"
     : "ready";
 
-  return (
-    <UI.InspectorPanel
-      id="editor-draft-history"
-      label={say("title")}
-      variant="column"
-      header={<UI.Text variant="strong">{say("title")}</UI.Text>}
-      footer={
-        <UI.Button onClick={onClose} variant="secondary">
-          {say("close")}
-        </UI.Button>
-      }
-    >
-      <UI.Stack gap="standard">
-        {last === undefined ? null : (
-          <UI.Stack gap="compact">
-            <UI.Text>{say("lastChange", { summary: wordsOf(last) })}</UI.Text>
-            <UI.Button
-              disabled={!saved || undo.isPending}
-              loading={undo.isPending}
-              onClick={() => undo.mutate()}
-              variant="secondary"
-            >
-              {say("undo")}
-            </UI.Button>
-            {saved
-              ? null
-              : <UI.Text variant="muted">{say("undoWait")}</UI.Text>}
-          </UI.Stack>
-        )}
-        {!undo.isError ? null : (
-          <UI.InlineNotice role="alert" tone="error">
-            <UI.Stack gap="compact">
-              <UI.Text>
-                {conflict ? say("conflict") : say("undoFailed")}
-              </UI.Text>
-              {!conflict ? null : (
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    onClick={() => {
-                      undo.reset();
-                      void revisions.refetch();
-                    }}
-                    variant="secondary"
-                  >
-                    {say("reload")}
-                  </UI.Button>
-                </UI.Inline>
-              )}
-            </UI.Stack>
-          </UI.InlineNotice>
-        )}
-        {state === "error"
-          ? (
-            <UI.InlineNotice role="alert" tone="error">
-              <UI.Stack gap="compact">
-                <UI.Text>{say("failed")}</UI.Text>
-                <UI.Inline gap="compact">
-                  <UI.Button
-                    onClick={() => void revisions.refetch()}
-                    variant="secondary"
-                  >
-                    {say("retry")}
-                  </UI.Button>
-                </UI.Inline>
-              </UI.Stack>
-            </UI.InlineNotice>
-          )
-          : state === "loading"
-          ? (
-            <UI.Stack gap="compact" role="status">
-              <UI.Text variant="muted">{say("loading")}</UI.Text>
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-              <UI.Skeleton shape="row" />
-            </UI.Stack>
-          )
-          : (
-            <UI.DataTable<HistoryEntry>
-              caption={say("caption")}
-              captionHidden
-              columns={[
-                {
-                  id: "when",
-                  header: say("colWhen"),
-                  cell: (entry) => (
-                    <UI.Text
-                      title={new Date(entry.replacedAt).toLocaleString(
-                        locale,
-                        { timeZone },
-                      )}
-                    >
-                      {changedWhen(entry.replacedAt, now, locale, timeZone)}
-                    </UI.Text>
-                  ),
-                },
-                {
-                  id: "who",
-                  header: say("colWho"),
-                  cell: (entry) => whoOf(entry),
-                },
-                {
-                  id: "what",
-                  header: say("colWhat"),
-                  cell: (entry) => wordsOf(entry),
-                },
-              ]}
-              emptyMessage={say("empty")}
-              getRowKey={(entry) => entry.id}
-              getRowAttributes={(entry) => ({ "data-revision": entry.id })}
-              rows={[...entries]}
-              state={entries.length === 0 ? "empty" : "ready"}
-            />
-          )}
-        {!revisions.hasNextPage ? null : (
+  const closeButton = (
+    <UI.Button onClick={onClose} variant="secondary">
+      {say("close")}
+    </UI.Button>
+  );
+  const title = <UI.Text variant="strong">{say("title")}</UI.Text>;
+
+  const content = (
+    <UI.Stack gap="standard">
+      {last === undefined ? null : (
+        <UI.Stack gap="compact">
+          <UI.Text>{lastChangeOf(last)}</UI.Text>
           <UI.Button
-            disabled={revisions.isFetchingNextPage}
-            loading={revisions.isFetchingNextPage}
-            onClick={() => void revisions.fetchNextPage()}
+            disabled={!saved || undo.isPending}
+            loading={undo.isPending}
+            onClick={() => undo.mutate()}
             variant="secondary"
           >
-            {say("older")}
+            {say("undo")}
           </UI.Button>
+          {saved ? null : <UI.Text variant="muted">{say("undoWait")}</UI.Text>}
+        </UI.Stack>
+      )}
+      {!undo.isError ? null : (
+        <UI.InlineNotice role="alert" tone="error">
+          <UI.Stack gap="compact">
+            <UI.Text>
+              {conflict ? say("conflict") : say("undoFailed")}
+            </UI.Text>
+            {!conflict ? null : (
+              <UI.Inline gap="compact">
+                <UI.Button
+                  onClick={() => {
+                    undo.reset();
+                    void revisions.refetch();
+                  }}
+                  variant="secondary"
+                >
+                  {say("reload")}
+                </UI.Button>
+              </UI.Inline>
+            )}
+          </UI.Stack>
+        </UI.InlineNotice>
+      )}
+      {state === "error"
+        ? (
+          <UI.InlineNotice role="alert" tone="error">
+            <UI.Stack gap="compact">
+              <UI.Text>{say("failed")}</UI.Text>
+              <UI.Inline gap="compact">
+                <UI.Button
+                  onClick={() => void revisions.refetch()}
+                  variant="secondary"
+                >
+                  {say("retry")}
+                </UI.Button>
+              </UI.Inline>
+            </UI.Stack>
+          </UI.InlineNotice>
+        )
+        : state === "loading"
+        ? (
+          <UI.Stack gap="compact" role="status">
+            <UI.Text variant="muted">{say("loading")}</UI.Text>
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        )
+        : (
+          <UI.DataTable<HistoryEntry>
+            caption={say("caption")}
+            captionHidden
+            columns={[
+              {
+                id: "when",
+                header: say("colWhen"),
+                cell: (entry) => (
+                  <UI.Text
+                    title={new Date(entry.replacedAt).toLocaleString(
+                      locale,
+                      { timeZone },
+                    )}
+                  >
+                    {changedWhen(entry.replacedAt, now, locale, timeZone)}
+                  </UI.Text>
+                ),
+              },
+              {
+                id: "who",
+                header: say("colWho"),
+                cell: (entry) => whoOf(entry),
+              },
+              {
+                id: "what",
+                header: say("colWhat"),
+                cell: (entry) => wordsOf(entry),
+              },
+            ]}
+            emptyMessage={say("empty")}
+            getRowKey={(entry) => entry.id}
+            getRowAttributes={(entry) => ({ "data-revision": entry.id })}
+            rows={[...entries]}
+            state={entries.length === 0 ? "empty" : "ready"}
+          />
         )}
-      </UI.Stack>
-    </UI.InspectorPanel>
+      {!revisions.hasNextPage ? null : (
+        <UI.Button
+          disabled={revisions.isFetchingNextPage}
+          loading={revisions.isFetchingNextPage}
+          onClick={() => void revisions.fetchNextPage()}
+          variant="secondary"
+        >
+          {say("older")}
+        </UI.Button>
+      )}
+    </UI.Stack>
   );
+
+  return phone
+    ? (
+      <UI.InspectorPanel
+        id="editor-draft-history"
+        label={say("title")}
+        variant="sections"
+      >
+        <UI.Stack gap="standard">
+          {title}
+          {content}
+          {closeButton}
+        </UI.Stack>
+      </UI.InspectorPanel>
+    )
+    : (
+      <UI.InspectorPanel
+        id="editor-draft-history"
+        label={say("title")}
+        variant="column"
+        header={title}
+        footer={closeButton}
+      >
+        {content}
+      </UI.InspectorPanel>
+    );
 }

@@ -2476,7 +2476,6 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowVersionListResponse>>;
-  /** The earlier contents of one workflow's draft, newest first, one page of a cursor list. */
   readonly listWorkflowDraftRevisions: (options: {
     readonly organizationId: string;
     readonly workflowId: string;
@@ -2484,7 +2483,6 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<WorkflowDraftRevisionListResponse>>;
-  /** Puts the draft back as it was before its last change; `version` is the draft's, sent as If-Match. */
   readonly undoWorkflowDraft: (options: {
     readonly organizationId: string;
     readonly workflowId: string;
