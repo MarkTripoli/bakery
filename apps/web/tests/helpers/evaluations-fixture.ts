@@ -170,6 +170,8 @@ const run = (
   baseline: null,
   baselineDefinition: null,
   scorers: SCORERS,
+  repetitions: 1,
+  minPassRate: 0.8,
   pinDigest: "b".repeat(64),
   state: "completed",
   requiredCount: 10,

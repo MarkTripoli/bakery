@@ -1,4 +1,8 @@
 import {
+  UPDATE_FLAGS,
+  UPDATE_REFUSAL_EXIT_CODES as CONTRACT_REFUSAL_EXIT_CODES,
+} from "../../../../scripts/deploy/release-contract.mjs";
+import {
   closePgDatabase,
   openPgDatabase,
   withPgTransaction,
@@ -10,6 +14,7 @@ import {
   UpdateEventKind,
 } from "./update-history.ts";
 import {
+  pauseForRollback,
   pauseForUpdate,
   readUnsureActions,
   readUpdateCounts,
@@ -37,18 +42,13 @@ import {
  */
 export const UPDATE_REFUSAL_EXIT_CODES: Readonly<
   Record<UpdatePauseRefusalCode, number>
-> = Object.freeze({
-  DRAIN_TIMEOUT: 74,
-  INSTALLATION_RESTORING: 75,
-  MAINTENANCE_HELD: 76,
-  UPDATE_STATE_MOVED: 77,
-  UPDATE_EFFECT_UNCERTAIN: 78,
-});
+> = CONTRACT_REFUSAL_EXIT_CODES;
 
 export type UpdateCommand =
   | {
-    readonly name: "pause" | "counts" | "unsure" | "policy";
+    readonly name: "counts" | "unsure" | "policy";
   }
+  | { readonly name: "pause"; readonly rollback?: true }
   | { readonly name: "resume"; readonly acceptMoved?: true }
   | { readonly name: "record"; readonly event: UpdateEventInput };
 
@@ -65,7 +65,8 @@ const DETAIL = {
     }),
 };
 const NONE = "-";
-const ACCEPT_MOVED = "--accept-moved";
+const ACCEPT_MOVED = UPDATE_FLAGS.AcceptMoved;
+const ROLLBACK = UPDATE_FLAGS.Rollback;
 const KINDS: ReadonlySet<string> = new Set(Object.values(UpdateEventKind));
 
 const optional = (
@@ -113,6 +114,9 @@ export function parseUpdateArgs(args: readonly string[]): UpdateCommand {
     rest[0] === ACCEPT_MOVED
   ) return { name: "resume", acceptMoved: true };
   if (
+    subcommand === "pause" && rest.length === 1 && rest[0] === ROLLBACK
+  ) return { name: "pause", rollback: true };
+  if (
     subcommand !== "pause" && subcommand !== "resume" &&
     subcommand !== "counts" && subcommand !== "unsure" &&
     subcommand !== "policy"
@@ -131,7 +135,9 @@ export async function runUpdateTask(
   try {
     switch (command.name) {
       case "pause":
-        return await pauseForUpdate(transact);
+        return command.rollback === true
+          ? await pauseForRollback(transact)
+          : await pauseForUpdate(transact);
       case "resume":
         return await resumeAfterUpdate(transact, {
           acceptMoved: command.acceptMoved === true,

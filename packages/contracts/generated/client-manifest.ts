@@ -126212,6 +126212,25 @@ export const clientManifest = {
           },
           "description": "The scorer revisions pinned, each with whether the gate requires it."
         },
+        "repetitions": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "How many times each case is measured per scorer and side, as admitted; 1 to 5, and 1 for a batch admitted without it."
+        },
+        "minPassRate": {
+          "anyOf": [
+            {
+              "type": "number",
+              "description": "The gate rule's required pass rate: the smallest share of required measured results that must pass, from 0 to 1 as admitted; null when the gate sets no rate."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "EvaluationBatch.minPassRate may be null in this transport value."
+        },
         "pinDigest": {
           "type": "string",
           "maxLength": 65536,
@@ -126744,6 +126763,8 @@ export const clientManifest = {
         "baseline",
         "baselineDefinition",
         "scorers",
+        "repetitions",
+        "minPassRate",
         "pinDigest",
         "state",
         "requiredCount",
@@ -127233,6 +127254,25 @@ export const clientManifest = {
                   "description": "The scorer revisions pinned, each with whether the gate requires it. Each array item follows this format."
                 },
                 "description": "The scorer revisions pinned, each with whether the gate requires it."
+              },
+              "repetitions": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "How many times each case is measured per scorer and side, as admitted; 1 to 5, and 1 for a batch admitted without it."
+              },
+              "minPassRate": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "description": "The gate rule's required pass rate: the smallest share of required measured results that must pass, from 0 to 1 as admitted; null when the gate sets no rate."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "EvaluationBatch.minPassRate may be null in this transport value."
               },
               "pinDigest": {
                 "type": "string",
@@ -127766,6 +127806,8 @@ export const clientManifest = {
               "baseline",
               "baselineDefinition",
               "scorers",
+              "repetitions",
+              "minPassRate",
               "pinDigest",
               "state",
               "requiredCount",

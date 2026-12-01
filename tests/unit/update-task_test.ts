@@ -30,6 +30,23 @@ Deno.test("resume takes --accept-moved, the way out after a blocked update", () 
   );
 });
 
+Deno.test("pause takes --rollback, the pause a hand-run rollback takes without waiting on a broken release", () => {
+  assertEquals(parseUpdateArgs(["pause", "--rollback"]), {
+    name: "pause",
+    rollback: true,
+  });
+  assertThrows(
+    () => parseUpdateArgs(["resume", "--rollback"]),
+    Error,
+    "UPDATE_ARGUMENT_INVALID",
+  );
+  assertThrows(
+    () => parseUpdateArgs(["pause", "--rollback", "--rollback"]),
+    Error,
+    "UPDATE_ARGUMENT_INVALID",
+  );
+});
+
 Deno.test("no subcommand, an unknown one, or anything after it is refused", () => {
   assertThrows(() => parseUpdateArgs([]), Error, "UPDATE_SUBCOMMAND_INVALID");
   assertThrows(

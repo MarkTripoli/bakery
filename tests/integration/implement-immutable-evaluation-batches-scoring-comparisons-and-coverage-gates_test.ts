@@ -164,6 +164,7 @@ async function admit(
   fixture: Fixture,
   w: Awaited<ReturnType<typeof world>>,
   scorers: Json[],
+  rule: Json = {},
 ) {
   return await ok(
     await call(fixture, "POST", "/v1/evaluation-batches", {
@@ -175,6 +176,7 @@ async function admit(
           version: 2,
         },
         scorerIds: scorers.map((s) => s.id),
+        ...rule,
       },
     }),
     201,
@@ -293,6 +295,35 @@ Deno.test("admission lists every required result; duplicates add nothing; the ga
       "met",
     ]);
     assertEquals(read.measuredCount, 4);
+  }));
+
+Deno.test("a batch read serves its repetitions and the gate's required pass rate", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const repeated = await admit(fixture, w, [w.schema], {
+      repetitions: 3,
+      requireAllPassed: false,
+      minPassRate: 0.75,
+    });
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + repeated.id),
+    );
+    assertEquals([read.repetitions, read.minPassRate, read.requiredCount], [
+      3,
+      0.75,
+      6,
+    ]);
+    const listed = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches"),
+    );
+    const inList = (listed.items as Json[]).find((b) => b.id === repeated.id);
+    assertEquals([inList?.repetitions, inList?.minPassRate], [3, 0.75]);
+
+    const plain = await admit(fixture, w, [w.schema]);
+    const plainRead = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + plain.id),
+    );
+    assertEquals([plainRead.repetitions, plainRead.minPassRate], [1, null]);
   }));
 
 Deno.test("a batch and its results carry the names a list shows, and a cancel names who stopped it", () =>
