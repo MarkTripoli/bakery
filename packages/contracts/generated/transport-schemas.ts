@@ -2009,9 +2009,15 @@ const transportSchemas = {
           "type": "sha256",
           "required": true,
           "description": "SHA-256 digest of the built release artifact being deployed, verified against the stored artifact before the delivery adapter runs prepare."
+        },
+        {
+          "name": "mergeAttemptId",
+          "type": "uuid",
+          "required": true,
+          "description": "Merge attempt whose confirmed merge commit this deployment runs; the attempt must belong to a pull request of this run and repository, must have merged, and its merged SHA must equal commitSha, otherwise the deployment is refused."
         }
       ],
-      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only a merged, tested revision is accepted."
+      "description": "Registers a release for deployment to one environment; deployments to the same environment are serialized and only the commit a named merge attempt of this run confirmed is accepted."
     },
     "DeploymentRollback": {
       "fields": [
@@ -27441,6 +27447,7 @@ const transportSchemas = {
         "artifactDigest",
         "previousDeploymentId",
         "previousCommitSha",
+        "mergeAttemptId",
         "status",
         "externalEffectId",
         "healthEvidenceId",
@@ -27459,6 +27466,7 @@ const transportSchemas = {
         "artifactDigest": "string",
         "previousDeploymentId": "uuid|null",
         "previousCommitSha": "string|null",
+        "mergeAttemptId": "uuid|null",
         "status": "enum(queued|deploying|verifying|healthy|degraded|failed|unknown|rolling_back|rolled_back)",
         "externalEffectId": "uuid|null",
         "healthEvidenceId": "uuid|null",
@@ -27471,12 +27479,14 @@ const transportSchemas = {
       "nullableFields": [
         "previousDeploymentId",
         "previousCommitSha",
+        "mergeAttemptId",
         "externalEffectId",
         "healthEvidenceId",
         "address"
       ],
       "optionalFields": [
         "previousCommitSha",
+        "mergeAttemptId",
         "rollbackFailed",
         "address"
       ],
@@ -27490,6 +27500,7 @@ const transportSchemas = {
         "artifactDigest": "Digest of the artifact deployed by the record.",
         "previousDeploymentId": "Stable UUID linking this record to the related previous deployment entity.",
         "previousCommitSha": "Commit SHA of the release this one replaced, the one a rollback restores; null when it replaced nothing.",
+        "mergeAttemptId": "Merge attempt whose confirmed merge commit this deployment runs; null only for a deployment recorded before deployments named their merge attempt.",
         "status": "Current lifecycle status of the record.",
         "externalEffectId": "Stable UUID linking this record to the related external effect entity.",
         "healthEvidenceId": "Stable UUID linking this record to the related health evidence entity.",
@@ -39779,12 +39790,14 @@ const transportSchemas = {
     "EvaluationMeasure": {
       "fields": [
         "scorerId",
+        "scorerSlug",
         "left",
         "right",
         "change"
       ],
       "fieldTypes": {
         "scorerId": "uuid",
+        "scorerSlug": "string",
         "left": "EvaluationMeasureSide",
         "right": "EvaluationMeasureSide",
         "change": "number|null"
@@ -39795,6 +39808,7 @@ const transportSchemas = {
       "description": "One scorer's pass rate on both sides of a comparison.",
       "fieldDescriptions": {
         "scorerId": "The scorer.",
+        "scorerSlug": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read.",
         "left": "The path batch's side.",
         "right": "The other batch's side.",
         "change": "right minus left pass rate; null when either side measured nothing."
@@ -39821,20 +39835,26 @@ const transportSchemas = {
     "EvaluationCaseSides": {
       "fields": [
         "caseId",
+        "caseName",
         "scorerId",
+        "scorerSlug",
         "left",
         "right"
       ],
       "fieldTypes": {
         "caseId": "uuid",
+        "caseName": "string",
         "scorerId": "uuid",
+        "scorerSlug": "string",
         "left": "enum(passed|failed|error|unscored|canceled|skipped|missing)",
         "right": "enum(passed|failed|error|unscored|canceled|skipped|missing)"
       },
       "description": "A case and scorer's state on both sides.",
       "fieldDescriptions": {
         "caseId": "The case.",
+        "caseName": "The case's name, so the comparison can show it without a second read.",
         "scorerId": "The scorer.",
+        "scorerSlug": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read.",
         "left": "State in the path batch.",
         "right": "State in the other batch."
       }
@@ -39842,16 +39862,22 @@ const transportSchemas = {
     "EvaluationUnpaired": {
       "fields": [
         "caseId",
-        "scorerId"
+        "caseName",
+        "scorerId",
+        "scorerSlug"
       ],
       "fieldTypes": {
         "caseId": "uuid",
-        "scorerId": "uuid"
+        "caseName": "string",
+        "scorerId": "uuid",
+        "scorerSlug": "string"
       },
       "description": "A case and scorer only one side has.",
       "fieldDescriptions": {
         "caseId": "The case.",
-        "scorerId": "The scorer."
+        "caseName": "The case's name, so the comparison can show it without a second read.",
+        "scorerId": "The scorer.",
+        "scorerSlug": "The scorer's slug as pinned on the batch, so the comparison can name it without a second read."
       }
     },
     "EvaluationComparison": {

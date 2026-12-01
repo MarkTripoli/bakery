@@ -6,6 +6,7 @@ import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import { createDeployment } from "../../apps/server/src/modules/delivery/deployments.ts";
 import { seedFundedModelJob } from "../helpers/funded-model-job.ts";
 import { mergeDispatchStub } from "../helpers/merge-dispatch-stub.ts";
+import { insertMergedPullRequest } from "../helpers/merged-pull-request.ts";
 import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 
 const SECRET = "deployment-address-cursor-secret";
@@ -62,23 +63,17 @@ Deno.test("deployment reads and writes name the environment's address, or null w
       `select repository_id as id from bakery.workflow_runs where id = $1`,
       [job.runId],
     )).rows[0].id;
-    await database.query(
-      `insert into bakery.pull_requests (
-         id,organization_id,task_id,repository_id,provider_number,url,head_sha,
-         base_sha,status,merged_sha,run_id,version
-       ) values (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,'merged',$8,$9,1)`,
-      [
-        organizationId,
-        job.taskId,
-        repositoryId,
-        1,
-        "https://github.com/acme/widgets/pull/1",
-        SHA(1001),
-        SHA(1),
-        SHA(1000),
-        job.runId,
-      ],
-    );
+    const merged = await insertMergedPullRequest(database, {
+      organizationId,
+      taskId: job.taskId,
+      repositoryId,
+      runId: job.runId,
+      providerNumber: 1,
+      headSha: SHA(1001),
+      baseSha: SHA(1),
+      mergedSha: SHA(1000),
+      requestedById: principal,
+    });
     try {
       const created = await withPgTransaction(
         database,
@@ -92,6 +87,7 @@ Deno.test("deployment reads and writes name the environment's address, or null w
               environment: "staging",
               commitSha: SHA(1000),
               artifactDigest: DIGEST(1000),
+              mergeAttemptId: merged.mergeAttemptId,
             },
           }),
       );
@@ -149,6 +145,7 @@ Deno.test("deployment reads and writes name the environment's address, or null w
                 environment: "staging",
                 commitSha: SHA(1000),
                 artifactDigest: DIGEST(1000),
+                mergeAttemptId: merged.mergeAttemptId,
               },
             ),
         ),
@@ -180,6 +177,10 @@ Deno.test("deployment reads and writes name the environment's address, or null w
       );
       assertEquals(rolledBackWithoutAddress.address, null);
     } finally {
+      await database.query(
+        "delete from bakery.deployments where organization_id = $1 and run_id = $2",
+        [organizationId, job.runId],
+      );
       await database.query(
         "delete from bakery.pull_requests where organization_id = $1 and run_id = $2",
         [organizationId, job.runId],
