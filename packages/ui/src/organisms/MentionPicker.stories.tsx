@@ -30,7 +30,7 @@ export const Contract: StoryObj = {
             {
               id: "sam",
               name: "Sam Patel",
-              label: "Sam Patel, no access yet",
+              label: "Sam Patel No access yet",
               kind: "gains",
               note: "No access yet",
             },

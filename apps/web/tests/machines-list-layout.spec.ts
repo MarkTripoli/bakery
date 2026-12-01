@@ -157,7 +157,9 @@ test.describe("machines list layout", () => {
       expect([...widths], "one width for Fix and Open").toHaveLength(1);
       // One badge, one line and one button per machine, and no second status.
       const first = rows.first();
-      await expect(first).toContainText("macOS · Claude Code, Codex · 1 slot");
+      await expect(first).toContainText(
+        "macOS · Claude Code, Codex · 0 of 1 tasks",
+      );
       await expect(first).toContainText("Ready");
       await expect(first.getByRole("button", { name: `Open ${LONG_NAME}` }))
         .toBeVisible();
@@ -200,7 +202,7 @@ test.describe("machines list layout", () => {
       "Machine",
       "System",
       "Coding agents",
-      "Tasks at once",
+      "Tasks",
       "Last seen",
       "Status",
       "Action",
@@ -229,12 +231,12 @@ test.describe("machines list layout", () => {
       );
       await expect(expired).toContainText(EXPIRED_NAME);
       await expect(expired).toContainText("Expired");
-      await expect(expired).toContainText("The settings expired.");
+      await expect(expired).toContainText("The setup expired.");
       // Either can be given new settings or canceled.
       await expect(expired.getByRole("button")).toHaveCount(2);
       await expect(pending.getByRole("button")).toHaveCount(2);
 
-      for (const label of ["Get new settings", "Cancel setup"]) {
+      for (const label of ["Continue setup", "Cancel setup"]) {
         const button = pending.getByRole("button", { name: label });
         await expect(button).toBeVisible();
         const box = await button.boundingBox();

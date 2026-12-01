@@ -1,4 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
+import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 import {
@@ -6,6 +8,7 @@ import {
   LONG_NAME,
   type Seen,
   skillsFixture,
+  versionId,
 } from "./helpers/skills-fixture.ts";
 
 registerPageHealth(test);
@@ -39,6 +42,22 @@ for (
         await expect(page.getByRole("radio", { name: label })).toBeChecked();
       }
     };
+
+    test("a long code line scrolls inside its box and widens nothing", async ({ page }) => {
+      await skillsFixture(page, {
+        instructions: "# Wide\n\n```\n" + "pnpm-test-".repeat(40) + "\n```\n",
+      });
+      await page.goto(skillPage(IDS.houseStyle));
+      const code = page.locator('[data-ui-component="markdownPreview"] pre');
+      await expect(code).toBeVisible();
+      const box = (await code.boundingBox())!;
+      const card = (await page.getByTestId("skill-files").boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width + 1);
+      expect(card.x + card.width).toBeLessThanOrEqual(viewport.width);
+      expect(
+        await code.evaluate((node) => node.scrollWidth > node.clientWidth),
+      ).toBe(true);
+    });
 
     test("All lists every skill with who it belongs to, its version and its badges", async ({ page }) => {
       const { seen } = await skillsFixture(page);
@@ -98,7 +117,9 @@ for (
         ).toBeVisible();
       }
       await expect(page.getByText("Only mine")).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /New skill|Make a copy/ }))
+      await expect(page.getByRole("button", { name: "New skill" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Make a copy" }))
         .toHaveCount(0);
       await expect(page.getByRole("searchbox", { name: "Find a skill" }))
         .toBeVisible();
@@ -147,6 +168,28 @@ for (
       await page.mouse.move(700, 700);
       await still(page, "library-skills-empty-filter");
       expectReadsOnly(seen);
+    });
+
+    test("an empty filter offers New skill to someone who may add one", async ({ page }) => {
+      await skillsFixture(page, {
+        emptyScopes: ["organization", "personal"],
+        role: "admin",
+      });
+      await page.goto(`${LIST}&scope=organization`);
+      const list = page.getByTestId("library-skills");
+      await expect(list).toContainText(
+        "Make a copy of a skill for the organization, or write one.",
+      );
+      await list.getByRole("button", { name: "New skill" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.goto(`${LIST}&scope=personal`);
+      await expect(list).toContainText(
+        "Make a copy of a skill for yourself, or write one.",
+      );
+      await expect(list.getByRole("button", { name: "New skill" }))
+        .toBeVisible();
+      await still(page, "library-skills-empty-private");
     });
 
     test("a search that finds nothing offers Clear search", async ({ page }) => {
@@ -271,7 +314,9 @@ for (
           "href",
           /\/library\/workflows\/00000000-0000-4000-8000-000000000702$/,
         );
-      await expect(access.getByRole("button")).toHaveText(["Stop allowing"]);
+      await expect(access.getByRole("list").getByRole("button")).toHaveText([
+        "Stop allowing",
+      ]);
       await expect(access.getByText(/\/steps\//)).toHaveCount(0);
       // The original's name is a link to its page, in the same sentence.
       const origin = page.getByTestId("skill-origin");
@@ -282,10 +327,15 @@ for (
         .toHaveAttribute("href", `${skillPage(IDS.writingGuide)}`);
       await expect(
         page.getByRole("button", {
-          name: /Edit|Check for updates|Make a copy/,
+          name: /Check for updates|Make a copy/,
         }),
       )
         .toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Continue editing" }).or(
+          page.getByRole("button", { name: "Edit", exact: true }),
+        ),
+      ).toHaveCount(1);
       await expect(
         page.getByRole("button", { name: /^Stop allowing/ }),
       ).toHaveCount(1);
@@ -295,6 +345,235 @@ for (
       await origin.getByRole("link", { name: "Writing guide" }).click();
       await expect(page).toHaveURL(new RegExp(skillPage(IDS.writingGuide)));
       expectReadsOnly(seen);
+    });
+
+    test("a skill's instructions and other files can be read on its page", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.houseStyle));
+      const files = page.getByTestId("skill-files");
+      await expect(files.getByRole("heading", { name: "How we write" }))
+        .toBeVisible();
+      await expect(files.getByText("Short sentences")).toBeVisible();
+      await expect(files).not.toContainText("name: house-style");
+      const example = files.getByRole("button", {
+        name: "examples/good-answer.md",
+      });
+      await example.click();
+      await expect(example).toHaveAttribute("aria-expanded", "true");
+      await expect(files.getByText("It says one thing first.")).toBeVisible();
+      await files.scrollIntoViewIfNeeded();
+      await still(page, "skill-files");
+      await example.click();
+      await expect(files.getByText("It says one thing first.")).toHaveCount(0);
+      await files.getByRole("button", { name: "scripts/check.sh" }).click();
+      await expect(files).toContainText(
+        "This file cannot be shown here.",
+      );
+      await still(page, "skill-file-cannot-show");
+    });
+
+    test("a huge table is cut off and an address with brackets links", async ({ page }) => {
+      const address = "https://api.test/items?page[size]=2";
+      await skillsFixture(page, {
+        extraFiles: [{
+          path: "huge.md",
+          mediaType: "text/markdown",
+          words: `[docs](${address})\n\n${"a|".repeat(40)}\n${
+            "-|".repeat(40)
+          }\n${"|\n".repeat(400)}`,
+        }],
+      });
+      await page.goto(skillPage(IDS.houseStyle));
+      const files = page.getByTestId("skill-files");
+      await files.getByRole("button", { name: "huge.md" }).click();
+      await expect(files.getByRole("link", { name: "docs" })).toHaveAttribute(
+        "href",
+        address,
+      );
+      await expect(files.getByRole("columnheader")).toHaveCount(40);
+      await expect(files.getByRole("cell")).toHaveCount(4_960);
+      await expect(files.locator("pre").last()).toContainText("|");
+    });
+
+    test("awkward files stay inside the page and lose nothing", async ({ page }) => {
+      const longName =
+        "references/a-very-long-reference-file-name-for-the-team.md";
+      await skillsFixture(page, {
+        extraFiles: [
+          {
+            path: "long.sh",
+            mediaType: "text/x-shellscript",
+            words: `#!/bin/sh\necho ${"x".repeat(600)}\n`,
+          },
+          {
+            path: "rules.md",
+            mediaType: "text/markdown",
+            words:
+              "---\n\nNever publish without approval.\n\n---\n\n| Rule | Why |\n| --- | --- |\n| Ask first | Mistakes |\n",
+          },
+          { path: "empty.txt", mediaType: "text/plain", words: "" },
+          {
+            path: "wide.md",
+            mediaType: "text/markdown",
+            words: `| ${
+              Array.from({ length: 12 }, (_, i) => `Column ${i + 1}`).join(
+                " | ",
+              )
+            } |\n|${" --- |".repeat(12)}\n| ${
+              Array.from({ length: 12 }, () => "measurement").join(" | ")
+            } |\n`,
+          },
+          { path: longName, mediaType: "text/markdown", words: "Short." },
+        ],
+      });
+      await page.goto(skillPage(IDS.houseStyle));
+      const files = page.getByTestId("skill-files");
+      await files.getByRole("button", { name: "long.sh" }).click();
+      const script = files.getByRole("textbox", {
+        name: "Contents of long.sh",
+      });
+      await expect(script).toContainText("xxxxxxxxxx");
+      await expect(script).toHaveAttribute("aria-readonly", "true");
+      await expect(files.locator(".ui-syntax-comment").first()).toContainText(
+        "#!/bin/sh",
+      );
+      expect(
+        await page.evaluate(() =>
+          document.documentElement.scrollWidth - globalThis.innerWidth
+        ),
+      ).toBeLessThanOrEqual(0);
+      await files.scrollIntoViewIfNeeded();
+      await still(page, "skill-files-long-line");
+      await files.getByRole("button", { name: "rules.md" }).click();
+      await expect(files).toContainText("Never publish without approval.");
+      await expect(files.getByRole("separator")).toHaveCount(2);
+      await expect(files.getByRole("columnheader", { name: "Rule" }))
+        .toBeVisible();
+      await expect(files.getByRole("cell", { name: "Ask first" }))
+        .toBeVisible();
+      await still(page, "skill-files-table");
+      await files.getByRole("button", { name: "wide.md" }).click();
+      const wide = files.getByRole("group", { name: /^Column 1, / });
+      await expect(wide).toBeVisible();
+      expect(
+        await page.evaluate(() =>
+          document.documentElement.scrollWidth - globalThis.innerWidth
+        ),
+      ).toBeLessThanOrEqual(0);
+      expect(
+        await files.getByRole("cell", { name: "measurement" }).first()
+          .evaluate((cell) => cell.getBoundingClientRect().width),
+      ).toBeGreaterThan(60);
+      if (test.info().project.name === "mobile") {
+        expect(
+          await wide.evaluate((box) => box.scrollWidth > box.clientWidth),
+        ).toBe(true);
+      }
+      await still(page, "skill-files-wide-table");
+      await files.getByRole("button", { name: "empty.txt" }).click();
+      await expect(files).toContainText("This file is empty.");
+      const long = files.getByRole("button", { name: longName });
+      await expect(long).toContainText("…");
+      await expect(long).toHaveAttribute("title", longName);
+      await files.scrollIntoViewIfNeeded();
+      await still(page, "skill-files-awkward");
+    });
+
+    test("a file that does not load says so and can be tried again", async ({ page }) => {
+      await skillsFixture(page);
+      let fail = true;
+      await page.route(
+        (url) => url.pathname.endsWith("/files/SKILL.md"),
+        (route) => fail ? route.fulfill({ status: 500 }) : route.fallback(),
+      );
+      await page.goto(skillPage(IDS.houseStyle));
+      const files = page.getByTestId("skill-files");
+      await expect(files.getByText("This file did not load.")).toBeVisible();
+      fail = false;
+      await files.getByRole("button", { name: "Try again" }).click();
+      await expect(files.getByText("Write plainly.")).toBeVisible();
+    });
+
+    test("the scope tip never leaves a blank where the organization's name goes", async ({ page }) => {
+      await skillsFixture(page);
+      await page.route(
+        (url) => url.pathname === "/v1/organizations",
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                id: MOCK_ORGANIZATION_ID,
+                name: "",
+                slug: "fixture-org",
+                logo: null,
+                defaultLocale: null,
+                metadata: {},
+                createdAt: "2026-11-25T10:00:00.000Z",
+                updatedAt: "2026-11-25T10:00:00.000Z",
+                version: 1,
+                role: "developer",
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(skillPage(IDS.releaseNotes));
+      await page.getByRole("button", { name: "What Organization means" })
+        .click();
+      await expect(
+        page.getByText("Everyone in your organization can see and use it."),
+      ).toBeVisible();
+    });
+
+    test("a skill page explains its scope, versions and who may change it", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.releaseNotes));
+      await expect(
+        page.getByText(
+          "Only organization administrators can change organization skills.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByTestId("skill-files")).toContainText(
+        "A version never changes after it is published.",
+      );
+      await page.getByRole("button", { name: "What Organization means" })
+        .click();
+      await expect(
+        page.getByText("Everyone in Fixture Org can see and use it."),
+      )
+        .toBeVisible();
+      await page.keyboard.press("Escape");
+      const fingerprintHelp = page.getByRole("button", {
+        name: "What a fingerprint is",
+      });
+      await fingerprintHelp.scrollIntoViewIfNeeded();
+      await page.evaluate(() =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        )
+      );
+      await fingerprintHelp.click();
+      await expect(
+        page.getByText("A fingerprint identifies the exact files", {
+          exact: false,
+        }),
+      ).toBeVisible();
+      await still(page, "skill-guidance");
+      await page.keyboard.press("Escape");
+      await page.goto(skillPage(IDS.houseStyle));
+      const access = page.getByTestId("skill-access");
+      const sentence = access.getByRole("paragraph").first();
+      const button = access.getByRole("button", {
+        name: "What allowing a workflow means",
+      });
+      await expect(button).toBeVisible();
+      const [text, tip] = await Promise.all([
+        sentence.boundingBox(),
+        button.boundingBox(),
+      ]);
+      expect(tip!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1);
+      expect(Math.abs(tip!.y + tip!.height / 2 - (text!.y + 12)))
+        .toBeLessThan(10);
     });
 
     test("an organization skill: its description, what uses it in two groups, written here", async ({ page }) => {
@@ -433,6 +712,7 @@ for (
       await expect(page.getByText("This skill is not here")).toBeVisible();
       await page.getByRole("button", { name: "Back to Skills" }).click();
       await expect(page).toHaveURL(/tab=skills/);
+      await expectBackSkipsDeadEnd(page, new RegExp(IDS.missing));
     });
 
     test("the filter and search share one row on a wide screen and stack on a phone", async ({ page }) => {
@@ -592,7 +872,7 @@ for (
     const menuItem = (page: Page, name: string) =>
       menu(page).getByRole("button", { name });
     const more = (page: Page) =>
-      page.getByTestId("skill-actions").getByRole("button");
+      page.getByTestId("skill-actions").getByRole("button", { name: "More" });
 
     test("a skill shared by Bakery can only be copied, and says why", async ({ page }) => {
       const { seen } = await skillsFixture(page);
@@ -635,7 +915,7 @@ for (
         /\/library\/skills\/00000000-0000-4000-8000-000000000\d+$/,
       );
       await expect(page.getByTestId("skill-toast")).toContainText(
-        "Copied as Writing guide for me.",
+        "Copied. Writing guide for me starts at version 1.",
       );
       await expect(
         page.getByRole("heading", { name: "Writing guide for me" }),
@@ -684,7 +964,7 @@ for (
       await dialog.getByRole("button", { name: "Make a copy" }).click();
       await expect(
         dialog.getByText(
-          "A skill with this name already exists. Choose another name.",
+          "You already have a skill with this name here. Choose another.",
         ),
       ).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${IDS.writingGuide}$`));
@@ -730,7 +1010,7 @@ for (
       await dialog.getByRole("button", { name: "Rename" }).click();
       await expect(
         dialog.getByText(
-          "A skill with this name already exists. Choose another name.",
+          "You already have a skill with this name here. Choose another.",
         ),
       ).toBeVisible();
       await dialog.getByLabel("Name").fill("Company style");
@@ -745,6 +1025,30 @@ for (
       expect(patches[1].ifMatch).toContain("1");
     });
 
+    test("a private skill's page and turn-off dialog do not speak of agents", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.toneOfVoice));
+      const files = page.getByTestId("skill-files");
+      await expect(files).toContainText(
+        "A version never changes after it is published.",
+      );
+      await expect(files).not.toContainText(/agents keep/i);
+      await still(page, "skill-files-private");
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toContainText("No workflow uses it.");
+      await expect(dialog).not.toContainText(/agent/i);
+    });
+
+    test("an organization skill's page says agents keep their version", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.releaseNotes));
+      await expect(page.getByTestId("skill-files")).toContainText(
+        "Agents keep the version they were given until someone changes it.",
+      );
+    });
+
     test("turning a skill off asks first, then offers Turn on", async ({ page }) => {
       const { seen } = await skillsFixture(page);
       await page.goto(skillPage(IDS.houseStyle));
@@ -752,8 +1056,17 @@ for (
       await menuItem(page, "Turn off").click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog.getByText("Turn off House style?")).toBeVisible();
-      await expect(dialog.getByText(/keep working with the version they have/))
-        .toBeVisible();
+      await expect(dialog).toContainText(
+        "Turning it off stops it everywhere, and it cannot be added to anything new, until you turn it on again.",
+      );
+      await expect(dialog).toContainText(
+        "These use this skill. Their new runs will be refused where they need it.",
+      );
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Weekly digest"]);
+      await expect(dialog.getByRole("list", { name: "Agents" })).toHaveCount(0);
+      await expect(dialog).not.toContainText("keep working");
       await page.mouse.move(700, 700);
       await still(page, "skill-turn-off-dialog");
       await dialog.getByRole("button", { name: "Turn off" }).click();
@@ -765,12 +1078,136 @@ for (
         .toHaveCount(0);
       await menuItem(page, "Turn on").click();
       await expect(page.getByTestId("skill-toast")).toContainText(
-        "House style is turned on.",
+        "House style is on again.",
       );
       await expect(page.getByText("Turned off", { exact: true })).toHaveCount(
         0,
       );
       expect(writes(seen).at(-1)?.body).toMatchObject({ enabled: true });
+    });
+
+    test("turning off a skill only an agent uses names the agent", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.releaseNotes}/used-by`,
+        (route) =>
+          route.fulfill({
+            json: {
+              items: [{
+                kind: "agent",
+                definitionId: "00000000-0000-4000-8000-000000000621",
+                definitionName: "Writer",
+                versionId: "00000000-0000-4000-8000-000000000622",
+                revision: 1,
+                skillVersionIds: [versionId(IDS.releaseNotes, 1)],
+                createdAt: "2026-11-15T09:00:00.000Z",
+              }],
+              nextCursor: null,
+            },
+          }),
+      );
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Writer"]);
+      await expect(dialog).not.toContainText("No agent or workflow uses it.");
+    });
+
+    test("turning off an organization skill names every workflow that uses it", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(
+        dialog.getByRole("list", { name: "Agents" }).getByRole("listitem"),
+      ).toHaveText(["Reviewer"]);
+      await expect(
+        dialog.getByRole("list", { name: "Workflows" }).getByRole("listitem"),
+      ).toHaveText(["Release", "Nightly build"]);
+      await page.mouse.move(700, 700);
+      await still(page, "skill-turn-off-organization");
+    });
+
+    test("turning off says when it could not check what uses the skill", async ({ page }) => {
+      await skillsFixture(page, { role: "admin", usedByStatus: 500 });
+      await page.goto(skillPage(IDS.releaseNotes));
+      await more(page).click();
+      await menuItem(page, "Turn off").click();
+      await expect(page.getByRole("alertdialog")).toContainText(
+        "Bakery could not check what uses it.",
+      );
+    });
+
+    test("an administrator shares a copy of a private skill with the organization", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.goto(skillPage(IDS.houseStyle));
+      const share = page.getByRole("button", {
+        name: "Share a copy with the organization…",
+      });
+      await share.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("radio", { name: "Organization" }))
+        .toBeChecked();
+      await expect(dialog.getByRole("textbox", { name: /Name/ })).toHaveValue(
+        "House style (Fixture Org)",
+      );
+      await page.keyboard.press("Escape");
+      await expect(share).toBeFocused();
+      await still(page, "skill-share-copy");
+    });
+
+    test("a skill with no published version is not offered to share, and copying it says why", async ({ page }) => {
+      await skillsFixture(page, { role: "admin" });
+      await page.route(
+        (url) => url.pathname === `/v1/skills/${IDS.scratch}/copy`,
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "about:blank",
+              title: "x",
+              detail: "x",
+              status: 409,
+              code: "STATE_CONFLICT",
+              reason: "skill_has_no_published_version",
+              requestId: "00000000-0000-4000-8000-000000000110",
+              traceId: "00000000-0000-4000-8000-000000000111",
+              retryable: false,
+            }),
+          }),
+      );
+      await page.goto(skillPage(IDS.scratch));
+      await expect(page.getByTestId("skill-access")).toBeVisible();
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
+      await more(page).click();
+      await menuItem(page, "Make a copy").click();
+      const dialog = page.getByRole("dialog", { name: "Make a copy" });
+      await dialog.getByRole("button", { name: "Make a copy" }).click();
+      await expect(dialog).toContainText(
+        "Publish Scratch idea first. A skill with no published version has nothing to copy.",
+      );
+    });
+
+    test("someone who cannot add organization skills is not offered to share one", async ({ page }) => {
+      await skillsFixture(page);
+      await page.goto(skillPage(IDS.houseStyle));
+      await expect(page.getByTestId("skill-access")).toContainText(
+        "Weekly digest",
+      );
+      await expect(
+        page.getByRole("button", {
+          name: "Share a copy with the organization…",
+        }),
+      ).toHaveCount(0);
     });
 
     test("a change the server refuses says nothing changed", async ({ page }) => {

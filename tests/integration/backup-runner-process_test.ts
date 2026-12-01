@@ -118,6 +118,8 @@ function fakeApi(options: {
           leaseExpiresAt: new Date(Date.now() + 300_000).toISOString(),
           liveAttempts: 0,
           openTransactions: 0,
+          livePluginRuns: 0,
+          liveMachineOperations: 0,
           retryAfterSeconds: 0,
         });
       }

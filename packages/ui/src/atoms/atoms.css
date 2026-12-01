@@ -55,6 +55,18 @@
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
+.ui-heading[data-tone="muted"] {
+  color: var(--color-fg-muted);
+}
+.ui-heading[data-tone="danger"] {
+  align-items: flex-start;
+  color: var(--color-destructive);
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-heading[data-tone="danger"] > .ui-icon {
+  block-size: 1lh;
+}
 .ui-heading--page {
   font: var(--type-heading-page);
   letter-spacing: var(--tracking-heading-page);
@@ -118,6 +130,9 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-stack[hidden] {
+  display: none;
+}
 .ui-inline {
   align-items: center;
   display: flex;
@@ -136,6 +151,20 @@
 .ui-inline[data-line="status"] > .ui-text {
   flex: 1 1 0%;
   min-inline-size: 0;
+}
+.ui-inline[data-line="row-action"] {
+  padding-block-end: var(--space-3);
+}
+.ui-inline[data-line="help"] {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.ui-inline[data-line="help"] > .ui-text {
+  min-inline-size: 0;
+}
+.ui-inline[data-line="help"] > .ui-help-tip {
+  flex: none;
+  margin-block: calc(var(--space-2-5) * -1);
 }
 /* On a wide screen an item marked for the end of the line sits there (the run
    actions at the end of the run line); on a phone the row wraps as before. */

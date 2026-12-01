@@ -1,5 +1,6 @@
 import type { ExecutionTelemetry } from "./modules/execution/telemetry.ts";
 import { createDeliveryStepRunner } from "./modules/delivery/delivery-steps.ts";
+import { createOpenPullRequestStepRunner } from "./modules/delivery/open-pull-request-step.ts";
 import { createToolCallStepRunner } from "./modules/tool-call/tool-call-step.ts";
 import { createPostgresMcpPinnedStatePort } from "./modules/mcp/postgres.ts";
 import { createRemoteMcpToolTransport } from "./modules/mcp/tool-transport.ts";
@@ -48,6 +49,8 @@ import { createRouteContinuationRoutes } from "./modules/execution/route-continu
 import { createRepositoryRulesRoutes } from "./modules/repository-rules/index.ts";
 import { createArtifactKindsRoutes } from "./modules/artifact-kinds/index.ts";
 import { createMemoryRoutes } from "./modules/knowledge/memory-routes.ts";
+import { createMemoryActionRegistry } from "./modules/knowledge/memory-actions.ts";
+import { createMemoryHandlers } from "./modules/knowledge/memory-handlers.ts";
 import { createPluginPackageRoutes } from "./modules/catalog/plugin-routes.ts";
 import { githubIngress } from "./modules/catalog/integration-providers/github-ingress.ts";
 import {
@@ -68,6 +71,7 @@ import { createPluginInstallRoutes } from "./modules/catalog/plugin-install-rout
 import { createPluginAuthoringRoutes } from "./modules/workflows/plugin-authoring/routes.ts";
 import type { PluginAuthoringDependencies } from "./modules/workflows/plugin-authoring/runner.ts";
 import { createDeliveryRoutes } from "./modules/delivery/index.ts";
+import { githubConnectedRepositories } from "./modules/integrations/callbacks.ts";
 import { createEvaluationRoutes } from "./modules/evaluations/routes.ts";
 import {
   createFetchGitHubAppClient,
@@ -79,9 +83,11 @@ import {
   type InstallationTokenBroker,
 } from "./modules/integrations/index.ts";
 import { createProviderRequestPort } from "./modules/integrations/credential-port.ts";
+import { PROVIDERS } from "./modules/integrations/registry.ts";
 import { GITHUB_PROVIDER } from "./modules/integrations/registry.ts";
 import { selectTicketSourceReader } from "./modules/work/ticket-reader-selection.ts";
 import { readAppCredentials } from "./modules/integrations/callbacks.ts";
+import type { OAuth2Fetch } from "./modules/integrations/oauth2-connect.ts";
 import { loadSnapshot } from "./modules/catalog/authority-snapshot-postgres.ts";
 import { withPgTransaction } from "./platform/database.ts";
 import { createDesktopCors } from "./platform/desktop-cors.ts";
@@ -91,12 +97,14 @@ import {
   activateDeployedIntegrations,
   createCatalogRoutes,
   deployedIntegrations,
+  deployedProviderGates,
   deployedProviders,
 } from "./modules/catalog/index.ts";
 import {
   createSkillSourceAdapter,
-  type normalizeSkillSourceLocator,
+  normalizeSkillSourceLocatorWithoutLookup,
   type SkillSourceAdapter,
+  type SkillSourceLocatorNormalizer,
 } from "./modules/catalog/source-adapters.ts";
 import type { SkillImportProcessHooks } from "./modules/catalog/import-workflow.ts";
 import { type SkillFileStoreOperations } from "./modules/catalog/storage.ts";
@@ -257,6 +265,7 @@ export function createApp(options: {
   pluginBrokerOperations?: readonly BrokerOperation[];
   /** GitHub App API port; the fetch client against api.github.com by default. */
   githubAppClient?: GitHubAppClient;
+  oauth2Fetch?: OAuth2Fetch;
   /**
    * The process's installation token broker; tests inject one to drive a
    * reconcile against the same cache the API uses.
@@ -306,7 +315,7 @@ export function createApp(options: {
    */
   mcpToolTransport?: ReturnType<typeof httpsMcpTransport>;
   skillSourceAdapter?: SkillSourceAdapter;
-  skillSourceLocatorNormalizer?: typeof normalizeSkillSourceLocator;
+  skillSourceLocatorNormalizer?: SkillSourceLocatorNormalizer;
   skillImportProcessHooks?: SkillImportProcessHooks;
   eventsSocket?: {
     registry?: EventsSocketRegistry;
@@ -333,6 +342,7 @@ export function createApp(options: {
     deployedIntegrations,
     undefined,
     deployedProviders,
+    deployedProviderGates,
   );
   if (!options.config.auth) throw new Error(AuthErrorCode.ConfigRequired);
   const installationSettings = options.installationSettings ??
@@ -346,6 +356,10 @@ export function createApp(options: {
   };
   const skillFileStore = options.skillFileStore ??
     createSkillObjectStore(options.pgDatabase, skillStorage);
+  const skillSourceLocatorNormalizer = options.skillSourceLocatorNormalizer ??
+    (options.config.environment === "test"
+      ? normalizeSkillSourceLocatorWithoutLookup
+      : undefined);
   const skillSourceAdapter = options.skillSourceAdapter ??
     createSkillSourceAdapter(options.config.skillFileRoot?.root);
   const auth = options.auth ?? createAuthProvider({
@@ -368,6 +382,8 @@ export function createApp(options: {
   // store and the sender are created together or not at all.
   const providerRequests = createProviderRequestPort({
     database: options.pgDatabase,
+    secretsKey: options.config.secretsKey,
+    providers: PROVIDERS,
     broker: installationTokenBroker,
     readAppCredentials,
     // The same broker the port mints through, so the counter the broker compares
@@ -503,7 +519,7 @@ export function createApp(options: {
   const catalogRegistry = createCatalogActionRegistry(
     withGlobalSkillInstall(
       createCatalogHandlers(options.config.auth.secret, {
-        normalizeSourceLocator: options.skillSourceLocatorNormalizer,
+        normalizeSourceLocator: skillSourceLocatorNormalizer,
         // A draft is started from a published version's files, read from here.
         skillFileStore,
       }),
@@ -557,7 +573,10 @@ export function createApp(options: {
     },
   );
   const projectsRegistry = createProjectsActionRegistry(
-    createProjectsHandlers(options.config.auth.secret),
+    createProjectsHandlers(
+      options.config.auth.secret,
+      githubConnectedRepositories(installationTokenBroker),
+    ),
     {
       authorityRunner: new PostgresAuthorityRunner(options.pgDatabase),
       commandRunner: createPostgresCommandRunner(),
@@ -818,6 +837,9 @@ export function createApp(options: {
       ...(skillFileStore
         ? { storageBlobStore: new ScopedOrganizationBlobStore(skillFileStore) }
         : {}),
+      allowPlainLoopbackEmail: options.config.environment === "test",
+      emailSend: options.emailSend,
+      requestSlackGate: { registry: integrationRegistry, providerRequests },
       integrations,
       ticketNoteWriter,
       ticketLabelWriter,
@@ -843,6 +865,10 @@ export function createApp(options: {
               transport: options.mcpToolTransport ?? httpsMcpTransport(),
             }),
           },
+        }),
+        createOpenPullRequestStepRunner({
+          database: options.pgDatabase,
+          registration: { database: options.pgDatabase, ...integrations },
         }),
         ...(options.config.deliveryTarget
           ? [createDeliveryStepRunner({
@@ -886,6 +912,10 @@ export function createApp(options: {
             cursorSecret: options.config.auth.secret,
             secretsKey: options.config.secretsKey,
           }),
+          createMemoryActionRegistry(
+            options.pgDatabase,
+            createMemoryHandlers(),
+          ),
         ],
         offered: sessionOperationScopes(),
       }),
@@ -1167,6 +1197,9 @@ export function createApp(options: {
       // providers instead of re-deriving one.
       integrationRegistry,
       providerRequests,
+      ...(options.oauth2Fetch === undefined
+        ? {}
+        : { oauth2Fetch: options.oauth2Fetch }),
     }),
   );
   app.route(
@@ -1353,7 +1386,7 @@ export function createApp(options: {
       skillFileRoot: options.config.skillFileRoot?.root,
       skillFileStore,
       sourceAdapter: skillSourceAdapter,
-      normalizeSourceLocator: options.skillSourceLocatorNormalizer,
+      normalizeSourceLocator: skillSourceLocatorNormalizer,
       registry: catalogRegistry,
     }),
   );

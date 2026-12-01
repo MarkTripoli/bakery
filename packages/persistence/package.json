@@ -1,6 +1,7 @@
 {
   "name": "@bakery/persistence",
   "private": true,
+  "license": "AGPL-3.0-only",
   "version": "0.0.0",
   "exports": {
     ".": "./src/index.ts",
@@ -16,6 +17,7 @@
     "./results": "./src/results.ts",
     "./coordination": "./src/coordination.ts",
     "./secret-identity": "./src/secret-identity.ts",
+    "./model-key-coverage": "./src/model-key-coverage.ts",
     "./budget-release": "./src/budget-release.ts",
     "./external-effect-holds": "./src/external-effect-holds.ts"
   },
@@ -26,8 +28,8 @@
   "dependencies": {
     "@bakery/config": "workspace:*",
     "@bakery/contracts": "workspace:*",
-    "pg": "8.23.0",
-    "postgres": "npm:postgres@3.4.7"
+    "pg": "8.23.1",
+    "postgres": "npm:postgres@4.1.1"
   },
   "devDependencies": {
     "@types/pg": "8.23.1"

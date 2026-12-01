@@ -19,6 +19,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ArtifactAnchorDescription } from "./ArtifactCommentAnchor.tsx";
 import { ArtifactCommentEditor } from "./ArtifactCommentEditor.tsx";
+import { initialsOf } from "./author-name.ts";
 
 export function ArtifactCommentThread(
   {
@@ -53,15 +54,13 @@ export function ArtifactCommentThread(
   const scope = useProtectedScope();
   const { translate: t, locale, timeZone } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const authorOf = (name: string | null | undefined) =>
+    name ?? t("artifact.author.unknown");
   const profile = useQuery(userProfileQueryOptions(api, scope));
   const access = useQuery({
     ...effectiveAccessQueryOptions(api, scope),
     enabled: scope.organizationId !== null,
   });
-  const authorOf = (id: string) =>
-    profile.data?.principalId === id
-      ? t("tasks.conversation.author.you")
-      : t("tasks.conversation.author.member");
   const when = (iso: string) =>
     new Intl.DateTimeFormat(locale, {
       dateStyle: "medium",
@@ -106,8 +105,8 @@ export function ArtifactCommentThread(
       <ArtifactDiscussionView
         composer={composer}
         title={t("artifact.comments.discussion")}
-        author={authorOf(root.authorId)}
-        initials={authorOf(root.authorId).slice(0, 1).toUpperCase()}
+        author={authorOf(root.authorName)}
+        initials={initialsOf(authorOf(root.authorName))}
         timestamp={when(root.createdAt)}
         body={root.deletedAt ? t("artifact.comments.deleted") : root.body}
         location={root.artifactVersionId !== viewVersionId
@@ -132,7 +131,7 @@ export function ArtifactCommentThread(
             item,
           ) => ({
             id: item.id,
-            author: authorOf(item.authorId),
+            author: authorOf(item.authorName),
             body: (
               <>
                 <UI.Text>
@@ -189,7 +188,7 @@ export function ArtifactCommentThread(
           {t("artifact.comments.replies")}
         </UI.Button>
       </UI.Inline>
-      {!root.deletedAt && selectable
+      {!root.deletedAt && selectable && artifact.taskTitle
         ? (
           <UI.Checkbox
             checked={selected}

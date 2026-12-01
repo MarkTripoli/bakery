@@ -1,7 +1,15 @@
 import * as UI from "@bakery/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ACTION_LINES } from "./workflow-state.ts";
+
+import {
+  ApprovalPanelBody,
+  type ApprovalPanelProps,
+} from "./ApprovalPanel.tsx";
+import { NotifyPanelBody, type NotifyPanelProps } from "./NotifyPanel.tsx";
+import { StartPanelBody, type StartPanelProps } from "./StartPanel.tsx";
+import { TaskPanelBody, type TaskPanelProps } from "./TaskPanel.tsx";
 
 /**
  * The panel beside the diagram (#67, slice 1): what the person selected, and
@@ -84,15 +92,17 @@ export type LoopValues = {
 
 /** What the panel is showing. */
 export type PanelTarget =
-  | { readonly kind: "start" }
+  | { readonly kind: "start"; readonly starts: StartPanelProps }
   | {
     readonly kind: "loop";
+    readonly at: string;
     readonly name: string;
     readonly fix: boolean;
     readonly values: LoopValues;
     readonly cap: number;
     readonly help?: string | undefined;
     readonly onCommit: (values: LoopValues) => void;
+    readonly onPending: (pending: boolean) => void;
   }
   | {
     readonly kind: "codeOnly";
@@ -117,6 +127,9 @@ export type PanelTarget =
     readonly code: string | undefined;
     readonly problem: string | undefined;
     readonly agentFromSetup?: boolean;
+    readonly approval?: ApprovalPanelProps | undefined;
+    readonly notify?: NotifyPanelProps | undefined;
+    readonly task?: TaskPanelProps | undefined;
     /** The skills the step names (#431). */
     readonly skills: StepSkills;
     /** The picker that attaches a skill; null when the page cannot edit. */
@@ -128,6 +141,34 @@ export type PanelTarget =
     readonly onMoveDown: () => void;
     readonly onRemove: () => void;
   };
+
+function MoveButton(
+  { atEnd, label, locked, onMove, reason }: {
+    readonly atEnd: boolean;
+    readonly label: string;
+    readonly locked: boolean;
+    readonly onMove: () => void;
+    readonly reason: string;
+  },
+) {
+  const blocked = atEnd && !locked;
+  return (
+    <UI.Tooltip
+      align="start"
+      content={blocked ? reason : ""}
+      variant="description"
+    >
+      <UI.Button
+        aria-disabled={blocked || undefined}
+        disabled={locked}
+        onClick={blocked ? undefined : onMove}
+        variant="secondary"
+      >
+        {label}
+      </UI.Button>
+    </UI.Tooltip>
+  );
+}
 
 export function StepPanel(
   { target, onViewAsCode }: {
@@ -146,19 +187,23 @@ export function StepPanel(
         variant="column"
         header={
           <UI.Text variant="strong">
-            {translate("library.editor.howItStarts" as never)}
+            {translate("library.editor.start.title")}
           </UI.Text>
         }
       >
-        <UI.Text>
-          {translate("library.editor.startsByHand" as never)}
-        </UI.Text>
+        <StartPanelBody {...target.starts} />
       </UI.InspectorPanel>
     );
   }
 
   if (target.kind === "loop") {
-    return <LoopPanel onViewAsCode={onViewAsCode} target={target} />;
+    return (
+      <LoopPanel
+        key={target.at}
+        onViewAsCode={onViewAsCode}
+        target={target}
+      />
+    );
   }
 
   if (target.kind === "codeOnly") {
@@ -207,31 +252,36 @@ export function StepPanel(
     );
   }
 
-  const lineKey = ACTION_LINES[target.uses];
+  const lineKey = target.approval !== undefined
+    ? "library.editor.ask.panelLine"
+    : target.notify !== undefined
+    ? "library.editor.notify.panelLine"
+    : ACTION_LINES[target.uses];
   const line = lineKey === undefined ? undefined : translate(lineKey as never);
 
+  const locked = target.disabled && !target.deletable;
   return (
     <UI.InspectorPanel
       id="editor-step-panel"
       label={label}
       variant="column"
       header={<UI.Text variant="strong">{target.name}</UI.Text>}
-      footer={
+      footer={locked ? undefined : (
         <UI.Inline gap="compact">
-          <UI.Button
-            variant="secondary"
-            disabled={target.disabled || !target.canMoveUp}
-            onClick={target.onMoveUp}
-          >
-            {translate("library.editor.panel.moveUp" as never)}
-          </UI.Button>
-          <UI.Button
-            variant="secondary"
-            disabled={target.disabled || !target.canMoveDown}
-            onClick={target.onMoveDown}
-          >
-            {translate("library.editor.panel.moveDown" as never)}
-          </UI.Button>
+          <MoveButton
+            atEnd={!target.canMoveUp}
+            label={translate("library.editor.panel.moveUp" as never)}
+            locked={target.disabled}
+            onMove={target.onMoveUp}
+            reason={translate("library.editor.panel.firstAlready")}
+          />
+          <MoveButton
+            atEnd={!target.canMoveDown}
+            label={translate("library.editor.panel.moveDown" as never)}
+            locked={target.disabled}
+            onMove={target.onMoveDown}
+            reason={translate("library.editor.panel.lastAlready")}
+          />
           <UI.Button
             variant="destructive"
             // A step Bakery cannot read is exactly the one a person must be
@@ -243,9 +293,16 @@ export function StepPanel(
             {translate("library.editor.panel.remove" as never)}
           </UI.Button>
         </UI.Inline>
-      }
+      )}
     >
       <UI.Stack gap="compact">
+        {locked
+          ? (
+            <UI.Text>
+              {translate("library.editor.panel.codeOnly")}
+            </UI.Text>
+          )
+          : null}
         {line === undefined ? null : <UI.Text>{line}</UI.Text>}
         {target.agentFromSetup === true
           ? (
@@ -267,6 +324,18 @@ export function StepPanel(
               code: target.code,
             })}
           </UI.Text>
+        )}
+        {target.notify === undefined
+          ? null
+          : <NotifyPanelBody key={target.notify.stepId} {...target.notify} />}
+        {target.task === undefined
+          ? null
+          : <TaskPanelBody key={target.task.stepId} {...target.task} />}
+        {target.approval === undefined ? null : (
+          <ApprovalPanelBody
+            key={target.approval.stepId}
+            {...target.approval}
+          />
         )}
         {target.skills.kind === "hidden"
           ? null
@@ -310,6 +379,8 @@ function loopProblem(
   return null;
 }
 
+const LOOP_PAUSE_MS = 400;
+
 function LoopPanel(
   { target, onViewAsCode }: {
     readonly target: Extract<PanelTarget, { readonly kind: "loop" }>;
@@ -334,14 +405,30 @@ function LoopPanel(
     setDraft(asDraft(target.values));
     setShown(null);
   }
+  const typed = (): LoopValues => ({
+    min: draft.min.trim() === "" ? null : wholeNumber(draft.min),
+    max: wholeNumber(draft.max) as number,
+    allow: draft.allow.trim() === "" ? null : wholeNumber(draft.allow),
+  });
   const commit = () => {
     const problem = loopProblem(draft, target.cap, t);
     setShown(problem);
-    if (problem !== null) return;
-    const min = draft.min.trim() === "" ? null : wholeNumber(draft.min);
-    const allow = draft.allow.trim() === "" ? null : wholeNumber(draft.allow);
-    target.onCommit({ min, max: wholeNumber(draft.max) as number, allow });
+    if (problem === null) target.onCommit(typed());
   };
+  useEffect(() => {
+    if (loopProblem(draft, target.cap, t) !== null) return;
+    const next = typed();
+    if (`${next.min}/${next.max}/${next.allow}` === committed) return;
+    target.onPending(true);
+    const timer = setTimeout(() => {
+      target.onPending(false);
+      target.onCommit(next);
+    }, LOOP_PAUSE_MS);
+    return () => {
+      clearTimeout(timer);
+      target.onPending(false);
+    };
+  }, [draft]);
   const hintFor = (field: LoopField): string => {
     if (field === "min") {
       if (draft.min.trim() !== "") {

@@ -173,7 +173,13 @@ export function evaluateRunControlCapabilities(
     : "attemptStatus" in attempts
     ? [attempts]
     : attempts;
-  const terminalRun = ["completed", "failed", "canceled", "blocked"].includes(
+  const terminalRun = [
+    "completed",
+    "failed",
+    "canceled",
+    "blocked",
+    "needs_human",
+  ].includes(
     runStatus,
   );
   if (live.length === 0) {
@@ -377,7 +383,7 @@ export async function runControlAction(
   }
   if (
     run.task_id === null || run.workflow_version_id === null ||
-    run.application_id === null || run.conversation_id === null
+    run.conversation_id === null
   ) {
     throw new Error("WORKFLOW_RUN_OWNER_INVALID");
   }
@@ -412,7 +418,11 @@ export async function runControlAction(
   // control reaches every one of them, not only the first.
   const attempts = attemptResult.rows;
   if (attempts.length === 0) {
-    if (["completed", "failed", "canceled", "blocked"].includes(run.status)) {
+    if (
+      ["completed", "failed", "canceled", "blocked", "needs_human"].includes(
+        run.status,
+      )
+    ) {
       throw new StandardError({ code: "ALREADY_TERMINAL" });
     }
     // A run waiting for a retry or for admission has no worker to command.
@@ -714,7 +724,7 @@ export function createRunControlRegistry(
     name: ExecutionImplementedAction.RunStepsGiven,
     method: HttpMethod.Get,
     path: "/v1/runs/:id/steps/:stepKey/given",
-    input: contractSchemas.IdPath,
+    input: contractSchemas.StepGivenQuery,
     output: contractSchemas.StepGiven,
     policy: {
       type: ActionKind.Query,
@@ -722,7 +732,7 @@ export function createRunControlRegistry(
       organizationContext:
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
-    handler: async (context) => {
+    handler: async (context, input) => {
       const { transaction, organizationId } = requireWorkTransaction(context);
       const runId = context.params.id;
       const stepKey = context.params.stepKey;
@@ -733,6 +743,9 @@ export function createRunControlRegistry(
         organizationId,
         runId,
         stepKey,
+        ...(input.runStepId === undefined
+          ? {}
+          : { runStepId: input.runStepId }),
         readerMayRead: readerMayReadArtifactVersions(context),
       });
       if (given === null) {

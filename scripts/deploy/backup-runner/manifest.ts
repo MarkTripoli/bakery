@@ -38,8 +38,15 @@ export const LEGACY_MANIFEST_FORMAT = 1;
 
 export type StoreStatus = "captured" | "excluded" | "failed";
 
+export type StoreOwner = {
+  readonly module: string;
+  readonly issue: number | null;
+};
+
 export type StoreDefinition = {
   readonly id: string;
+  readonly owners: readonly StoreOwner[];
+  readonly paths: readonly string[];
   readonly title: string;
   /** Where the data lives and how backup.sh captures it. */
   readonly source: string;
@@ -61,6 +68,21 @@ export type StoreDefinition = {
 export const STORES: readonly StoreDefinition[] = Object.freeze([
   {
     id: "postgres-bakery",
+    owners: [
+      { module: "apps/server/src/modules/agents", issue: null },
+      { module: "apps/server/src/modules/artifact-kinds", issue: null },
+      { module: "apps/server/src/modules/auth", issue: null },
+      { module: "apps/server/src/modules/catalog", issue: null },
+      { module: "apps/server/src/modules/delivery", issue: null },
+      { module: "apps/server/src/modules/integrations", issue: null },
+      { module: "apps/server/src/modules/knowledge", issue: null },
+      { module: "apps/server/src/modules/mcp", issue: null },
+      { module: "apps/server/src/modules/projects", issue: null },
+      { module: "apps/server/src/modules/repository-rules", issue: null },
+      { module: "apps/server/src/modules/work", issue: null },
+      { module: "apps/server/src/platform", issue: null },
+    ],
+    paths: ["/var/lib/bakery/postgres"],
     title: "Bakery database",
     source: "pg_dump --format=custom of the `bakery` database",
     required: true,
@@ -68,6 +90,11 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "postgres-inngest",
+    owners: [{
+      module: "apps/server/src/modules/workflow-adapter",
+      issue: null,
+    }],
+    paths: ["/var/lib/bakery/postgres"],
     title: "Workflow engine database",
     source: "pg_dump --format=custom of the `inngest` database",
     required: true,
@@ -75,6 +102,11 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "redis",
+    owners: [{
+      module: "apps/server/src/modules/workflow-adapter",
+      issue: null,
+    }],
+    paths: ["/var/lib/bakery/redis"],
     title: "Workflow engine queue state",
     source: "a Redis SAVE, then the RDB snapshot (/var/lib/bakery/redis)",
     required: true,
@@ -82,6 +114,11 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "files",
+    owners: [{ module: "apps/server/src/modules/catalog", issue: null }, {
+      module: "apps/worker",
+      issue: null,
+    }],
+    paths: ["/var/lib/bakery/skills", "/var/lib/bakery/worker"],
     title: "Skill and worker files",
     source: "/var/lib/bakery/skills and /var/lib/bakery/worker, tarred",
     required: true,
@@ -89,6 +126,8 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "release-journal",
+    owners: [{ module: "scripts/deploy", issue: null }],
+    paths: ["/var/lib/bakery/deploy/state.json"],
     title: "Release journal",
     source: "/var/lib/bakery/deploy/state.json",
     required: true,
@@ -96,6 +135,11 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "object-references",
+    owners: [{ module: "apps/server/src/modules/catalog", issue: null }, {
+      module: "apps/server/src/modules/knowledge",
+      issue: null,
+    }],
+    paths: [],
     title: "Object references",
     source:
       "every skill file and blob the database refers to, by object key and SHA-256, so a restore can read each object back; the bytes are not copied",
@@ -104,6 +148,8 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "postgres-base-backup",
+    owners: [{ module: "apps/server/src/modules/backups", issue: 64 }],
+    paths: ["/var/lib/bakery/postgres"],
     title: "Point-in-time base backup",
     source:
       "pg_basebackup of the whole Postgres cluster as one tar, taken only while Restore to any minute is on; the WAL archived off-site since it lets a restore stop at any minute",
@@ -113,6 +159,11 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "secrets-key-identity",
+    owners: [{ module: "apps/server/src/modules/secrets", issue: null }, {
+      module: "apps/server/src/modules/backups",
+      issue: 64,
+    }],
+    paths: [],
     title: "Secrets key identity",
     source:
       "the id of the key that protects saved secrets (BAKERY_SECRETS_KEY_ID) and a fingerprint of the key file, so a restore can check it has the right key; the key itself is operator-held and never copied, and the file is read once, only to compute the fingerprint",
@@ -121,6 +172,8 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "incoming",
+    owners: [{ module: "scripts/deploy", issue: null }],
+    paths: ["/var/lib/bakery/incoming"],
     title: "Upload staging",
     source: "/var/lib/bakery/incoming",
     required: false,
@@ -130,6 +183,8 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "host-configuration",
+    owners: [{ module: "scripts/deploy", issue: null }],
+    paths: ["/etc/bakery"],
     title: "Host configuration and keys",
     source: "/etc/bakery (env files, the secrets key, the age identity)",
     required: false,
@@ -139,6 +194,8 @@ export const STORES: readonly StoreDefinition[] = Object.freeze([
   },
   {
     id: "postgres-roles",
+    owners: [{ module: "infra/production", issue: null }],
+    paths: [],
     title: "Database roles",
     source: "cluster-wide roles of the Postgres instance",
     required: false,

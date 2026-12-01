@@ -398,6 +398,12 @@
   overflow-wrap: normal;
   white-space: pre;
 }
+.ui-code-block__line[data-change="added"] {
+  color: var(--color-syntax-success);
+}
+.ui-code-block__line[data-change="removed"] {
+  color: var(--color-syntax-danger);
+}
 .ui-code-block__copied {
   color: var(--color-syntax-success);
   inset-block-start: var(--space-2);
@@ -513,6 +519,7 @@
 .ui-description-item__title {
   color: var(--color-fg);
   font: var(--type-heading-subsection);
+  overflow-wrap: anywhere;
 }
 /* A name with a help tip keeps the tip beside its text, however far the text wraps.
    When the name and its tip cannot share the line (a long name in a narrow row),
@@ -529,6 +536,7 @@
 .ui-description-item__description {
   color: var(--color-fg-muted);
   font: var(--type-auth-hint); /* auth.css:8 .hint 13px on the root's 1.5 */
+  overflow-wrap: anywhere;
 }
 .ui-description-item__action {
   flex: none;
@@ -666,6 +674,10 @@
   overflow-wrap: anywhere;
   padding: var(--space-3); /* auth.css:10 .code 12px */
   user-select: all; /* auth.css:22 .setup-key */
+}
+
+.ui-setup-key[data-variant="pairing"] {
+  font: var(--type-otp);
 }
 .ui-backup-code-list {
   background: var(--color-surface-subtle); /* auth.css:23 .backup-code-list */
@@ -1465,6 +1477,33 @@
 .ui-inline[data-controls="filters"] {
   align-items: flex-end;
 }
+.ui-inline[data-controls="person"] {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+}
+.ui-inline[data-controls="person"] > button {
+  flex: none;
+}
+.ui-inline[data-controls="person"] > [data-ui-component="badge"] {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-inline[data-controls="file-row"] {
+  align-items: center;
+  border-block-start: var(--border-default) solid var(--color-border);
+  flex-wrap: nowrap;
+}
+.ui-inline[data-controls="file-row"] > .ui-list-row {
+  border-block: var(--border-none);
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-inline[data-controls="figures"] > .ui-stat-tile {
+  flex: 0 0 auto;
+}
 /* A header with a long path wraps the path under the name and keeps its action
    at the end of the line, never dropped beneath the text. */
 @media (min-width: 744px) {
@@ -1549,9 +1588,18 @@
   min-block-size: var(--target-coarse);
 }
 /* A title that may wrap: no touch frame with negative margins, which would pull the next line up under it. */
-.ui-stacked-row[data-title-lines="wrap"] .ui-link {
+.ui-stacked-row[data-title-lines="wrap"] .ui-link,
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
   margin-block: var(--space-0);
   min-block-size: var(--space-0);
+}
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {
@@ -1714,6 +1762,9 @@
 .ui-list-row:last-child {
   border-block-end: var(--border-default) solid var(--color-border);
 }
+.ui-stack--none[role="list"] > [role="listitem"]:not(:last-child) > .ui-list-row:last-child {
+  border-block-end: var(--border-none);
+}
 .ui-list-row[data-selected="true"] {
   background: var(--color-surface-subtle);
 }
@@ -1767,12 +1818,30 @@
   color: var(--color-fg);
   font: var(--type-control);
 }
+.ui-list-row__title[data-middle="true"] {
+  display: flex;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: pre;
+}
+.ui-list-row__title-start {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-list-row__title-end {
+  flex: 0 0 auto;
+}
 .ui-list-row__detail {
   color: var(--color-fg-muted);
   font: var(--type-caption);
 }
-/* A clamped text keeps its first lines and ends in an ellipsis; the whole text
-   is the element's title. */
+.ui-text[data-lines="6"] {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  display: -webkit-box;
+  overflow: hidden;
+}
 .ui-text[data-lines="3"] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -1785,6 +1854,27 @@
   -webkit-line-clamp: 2;
   display: -webkit-box;
   overflow: hidden;
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  font: var(--type-control);
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline > .ui-icon {
+  block-size: 1lh;
+  flex: none;
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.ui-list-row[data-tone="danger"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="danger"] .ui-list-row__title {
+  color: var(--color-destructive);
+}
+.ui-list-row[data-tone="warning"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="warning"] .ui-list-row__title {
+  color: var(--color-status-warning);
 }
 .ui-list-row__detail[data-tone="warning"] {
   color: var(--color-status-warning);
@@ -1821,6 +1911,9 @@
 }
 .ui-data-table--ruled[data-inset="edge"][data-rows="double"] td {
   block-size: calc(var(--space-12) + var(--space-3) - var(--border-default));
+}
+.ui-data-table--ruled[data-inset="edge"][data-rows="auto"] td {
+  padding-block: var(--space-3);
 }
 .ui-data-table button.ui-data-table__select {
   background: transparent;
@@ -2607,4 +2700,7 @@
     inline-size: 100%;
     min-block-size: var(--target-coarse);
   }
+}
+.ui-menu button[data-tone="danger"] {
+  color: var(--color-destructive);
 }

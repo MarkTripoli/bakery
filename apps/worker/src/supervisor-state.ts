@@ -32,9 +32,20 @@ import type {
 export type SupervisorMaintenance = {
   accept(assignments: readonly WorkerMaintenanceAssignment[]): Promise<void>;
   claimsClosed(): boolean;
+  busy?(): boolean;
   /** Managed components for the regular inventory report. */
   inventoryComponents?(observedAt: string): Promise<WorkerInventoryComponent[]>;
 };
+export type SupervisorAgentDetection = {
+  detect(trigger: "refresh"): Promise<void>;
+  inventoryComponents(): WorkerInventoryComponent[];
+  detectWhenDue(): Promise<void> | null;
+  firstDetection(): Promise<void>;
+};
+export type SupervisorAccountFolders = {
+  sync(signal: AbortSignal): Promise<boolean>;
+};
+
 export type SupervisorState = {
   config: WorkerConfig;
   client: WorkerApiClient;
@@ -45,6 +56,8 @@ export type SupervisorState = {
   skillMaterializer: Pick<SkillMaterializer, "prepare" | "recover"> | null;
   skillRecoveryComplete: boolean;
   maintenance: SupervisorMaintenance | null;
+  agentDetection: SupervisorAgentDetection | null;
+  accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
   processSessionId: string;
   processSessionGeneration: string;
@@ -107,6 +120,8 @@ export function createSupervisorState(options: {
   preparedSecretInvoker?: PreparedSecretInvoker;
   skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
   maintenance?: SupervisorMaintenance;
+  agentDetection?: SupervisorAgentDetection;
+  accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
   monotonicNow?: () => number;
 }): SupervisorState {
@@ -121,6 +136,8 @@ export function createSupervisorState(options: {
     skillMaterializer: options.skillMaterializer ?? null,
     skillRecoveryComplete: false,
     maintenance: options.maintenance ?? null,
+    agentDetection: options.agentDetection ?? null,
+    accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
     processSessionId: crypto.randomUUID(),
     processSessionGeneration: "0",

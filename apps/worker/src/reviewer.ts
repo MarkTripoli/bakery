@@ -55,6 +55,17 @@ import type {
   JsonValue,
   WorkerInventoryCheck,
 } from "./types.ts";
+import {
+  type AccountHomeFor,
+  type AccountHomes,
+  accountSourceDir,
+  anyAccountHomeReady,
+  type MeteredModelKey,
+  meteredModelKey,
+  type ReadModelKey,
+  redactionSourceDir,
+} from "./model-key.ts";
+import { CLAUDE_MODEL_KEY_VARIABLES } from "./claude-harness.ts";
 
 /**
  * The independent reviewer (issue #94): the worker executor of
@@ -155,6 +166,8 @@ const CLI_MISSING_REASON = "The Claude Code CLI is not runnable on this host.";
 export type ReviewerClaudeOptions = {
   /** Directory holding the Claude Code credentials file; required. */
   readonly authSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
+  readonly accountHomes?: AccountHomes;
   /** Pinned `claude` executable; defaults to the operator's PATH. */
   readonly claudeExecutable?: string;
   /** Model selector passed as `--model`. */
@@ -175,6 +188,7 @@ export type ReviewerExecutorOptions = {
   /** Private worker state root; attempt roots live in its `reviews` subdirectory. */
   readonly stateDir: string;
   readonly claude: ReviewerClaudeOptions;
+  readonly readModelKey?: ReadModelKey;
   /** Values that must never reach a report (configured secrets). */
   readonly redactionSecrets?: readonly string[];
   /** Credential and state files of the worker; the attempt root keeps clear of them. */
@@ -575,13 +589,36 @@ async function executeReview(
   }
   const claude = options.claude;
   if (signal.aborted) return provenCanceledOutcome();
-  if (!await claudeAuthSourceAvailable(claude.authSourceDir)) {
+  let metered: MeteredModelKey | null;
+  try {
+    metered = await meteredModelKey(
+      assignment,
+      options.readModelKey,
+      CLAUDE_MODEL_KEY_VARIABLES,
+    );
+  } catch {
     return unavailable(CLI_CREDENTIAL_REASON);
+  }
+  let authDir = claude.authSourceDir;
+  if (metered === null) {
+    try {
+      authDir = await accountSourceDir(
+        claude.accountHomeFor,
+        assignment,
+        claude.authSourceDir,
+        "CLAUDE_HARNESS_AUTH_UNAVAILABLE",
+      )();
+    } catch {
+      return unavailable(CLI_CREDENTIAL_REASON);
+    }
+    if (!await claudeAuthSourceAvailable(authDir)) {
+      return unavailable(CLI_CREDENTIAL_REASON);
+    }
   }
   let credentialSecrets: readonly string[];
   try {
-    credentialSecrets = await harnessCredentialSecrets(
-      join(claude.authSourceDir, CLAUDE_CREDENTIALS_FILE),
+    credentialSecrets = metered?.secrets ?? await harnessCredentialSecrets(
+      join(authDir, CLAUDE_CREDENTIALS_FILE),
     );
   } catch {
     return unavailable(CLI_CREDENTIAL_REASON);
@@ -690,7 +727,9 @@ async function executeReview(
     try {
       await Deno.mkdir(configPath, { mode: 0o700 });
       await Deno.chmod(configPath, 0o700);
-      await prepareClaudeAuth(claude.authSourceDir, configPath);
+      if (metered === null) {
+        await prepareClaudeAuth(authDir, configPath);
+      }
     } catch {
       return unavailable(CLI_CREDENTIAL_REASON);
     }
@@ -745,6 +784,7 @@ async function executeReview(
       output,
       groupKillExecutable: claude.groupKillExecutable,
       environment: {
+        ...metered?.environment,
         HOME: layout.home,
         CLAUDE_CONFIG_DIR: configPath,
         TMPDIR: layout.tmp,
@@ -923,7 +963,13 @@ export function createReviewerExecutor(
   let probe: { readonly runnable: boolean; readonly at: number } | undefined;
   const readinessCheck = async (): Promise<WorkerInventoryCheck> => {
     let result: Readiness = { ok: true };
-    if (!await claudeAuthSourceAvailable(options.claude.authSourceDir)) {
+    if (
+      !await anyAccountHomeReady(
+        options.claude.accountHomes,
+        options.claude.authSourceDir,
+        claudeAuthSourceAvailable,
+      )
+    ) {
       result = { ok: false, reason: CLI_CREDENTIAL_REASON };
     } else {
       const now = Date.now();
@@ -956,8 +1002,19 @@ export function createReviewerExecutor(
       if (assignment.action !== REVIEW_ACTION) {
         return await inner.credentialRedactionSecrets?.(assignment) ?? [];
       }
+      const metered = await meteredModelKey(
+        assignment,
+        options.readModelKey,
+        CLAUDE_MODEL_KEY_VARIABLES,
+      );
+      if (metered !== null) return metered.secrets;
+      const source = await redactionSourceDir(
+        options.claude.accountHomeFor,
+        assignment,
+        options.claude.authSourceDir,
+      );
       return await harnessCredentialSecrets(
-        join(options.claude.authSourceDir, CLAUDE_CREDENTIALS_FILE),
+        join(source, CLAUDE_CREDENTIALS_FILE),
       );
     },
     async readinessChecks() {

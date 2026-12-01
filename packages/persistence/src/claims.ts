@@ -1,3 +1,7 @@
+import {
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { jobAssignmentPayloadSchema } from "@bakery/contracts/contracts";
@@ -41,6 +45,12 @@ import {
   rebindPreparedIdentityOperation as rebindPreparedIdentityOperationInternal,
 } from "./secret-identity.ts";
 import type { SealedCredentialOperation } from "@bakery/contracts/secret-identity";
+import {
+  coveringModelKey,
+  hostHoldsModelKey,
+  permittedAccountPlacement,
+  readJobKeyScope,
+} from "./model-key-coverage.ts";
 
 /**
  * The agent session a claim hands an attempt of a job (the `agentSessionId`
@@ -167,6 +177,7 @@ export type ClaimLease =
 export type ClaimsRepository = {
   acquireClaimLock(workerHostId: string, claimKey: string): Promise<void>;
   readinessGate(): Promise<DispatchGate>;
+  holdsModelKey(): Promise<boolean>;
   loadReplay(
     workerHostId: string,
     claimKey: string,
@@ -188,6 +199,7 @@ export type ClaimsRepository = {
     supportedActions: readonly string[] | undefined;
     metadata: RequestMetadata;
     principalId: string | null;
+    meteredModelOnly?: boolean;
   }): Promise<ClaimableJob | null>;
   nextAttemptNumber(jobId: string): Promise<number | undefined>;
   createLeasedAttempt(options: {
@@ -199,6 +211,7 @@ export type ClaimsRepository = {
     attemptNo: number;
     fence: bigint;
     leaseToken: string;
+    claimCapabilities: readonly string[];
     metadata: RequestMetadata;
   }): Promise<ClaimLease>;
   prepareIdentityOperation(
@@ -253,6 +266,15 @@ function claimHostFromRow(host: WorkerIdentity["host"]): ClaimHost {
     workerSessionId: host.workerSessionId,
     workerSessionGeneration: host.workerSessionGeneration,
   };
+}
+
+function requiresModel(requirements: unknown): boolean {
+  const capabilities = Array.isArray(requirements)
+    ? requirements
+    : requirements !== null && typeof requirements === "object"
+    ? (requirements as { capabilities?: unknown }).capabilities
+    : [];
+  return Array.isArray(capabilities) && capabilities.includes("model");
 }
 
 export function createClaimsRepository(
@@ -312,6 +334,13 @@ export function createClaimsRepository(
         return { ...gate, allBlocked: true };
       }
       return gate;
+    },
+    async holdsModelKey() {
+      return await hostHoldsModelKey(
+        transaction,
+        identity.host.organizationId,
+        identity.host.id,
+      );
     },
     async acquireClaimLock(workerHostId, claimKey) {
       await transaction.query(
@@ -387,15 +416,22 @@ export function createClaimsRepository(
       supportedActions,
       metadata,
       principalId,
+      meteredModelOnly,
     }) {
-      const enrolled = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities.filter((value): value is string =>
-          typeof value === "string"
-        )
-        : [];
+      const enrolled = hostAllowedCapabilities(
+        Array.isArray(identity.host.capabilities)
+          ? identity.host.capabilities.filter((value): value is string =>
+            typeof value === "string"
+          )
+          : [],
+        requestedCapabilities,
+      );
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
       ) => enrolled.includes(capability));
+      const advertisedHarnesses = authenticatedCapabilities.filter(
+        isHarnessCapability,
+      );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
       await transaction.query(
@@ -494,9 +530,9 @@ export function createClaimsRepository(
               where candidate_step.organization_id = jobs.organization_id
                 and candidate_step.id = jobs.run_step_id
                 and candidate_run.status not in
-                  ('completed', 'failed', 'canceled', 'blocked')
+                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
                 and candidate_step.status not in
-                  ('completed', 'failed', 'canceled', 'blocked')
+                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
                 and candidate_task.status not in ('completed', 'failed', 'canceled')
                 and candidate_task.current_run_id = candidate_run.id
            )
@@ -511,6 +547,46 @@ export function createClaimsRepository(
            end
          ) <@ $2::jsonb
          and (requirements->>'platform' is null or requirements->>'platform' = $4::text)
+         and (
+           cardinality($5::text[]) = 0
+           or jsonb_typeof(agent_config) is distinct from 'object'
+           or agent_config->>'harness' is null
+           or ('harness:' || (agent_config->>'harness')) = any($5::text[])
+         )
+         and not exists (
+           select 1
+             from bakery.worker_agent_settings turned_off_agent
+            where turned_off_agent.organization_id = jobs.organization_id
+              and turned_off_agent.worker_host_id = $6::uuid
+              and turned_off_agent.enabled = false
+              and jsonb_typeof(jobs.agent_config) = 'object'
+              and turned_off_agent.agent_key = jobs.agent_config->>'harness'
+         )
+         and (
+           not exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+                and host_agent.agent_key not like 'acp:%'
+           )
+           or exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+                and host_agent.agent_key not like 'acp:%'
+                and host_agent.enabled
+           )
+         )
        order by priority desc, available_at asc, id asc
        for update skip locked`,
         [
@@ -520,6 +596,8 @@ export function createClaimsRepository(
           JSON.stringify(hostSatisfiedCapabilities(authenticatedCapabilities)),
           supportedActions,
           identity.host.os,
+          advertisedHarnesses,
+          identity.host.id,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
@@ -550,6 +628,31 @@ export function createClaimsRepository(
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
           break;
+        }
+        const keyScope = requiresModel(row.requirements)
+          ? await readJobKeyScope(transaction, organizationId, row.id)
+          : undefined;
+        if (
+          keyScope !== undefined &&
+          (
+            (meteredModelOnly &&
+              !(await coveringModelKey(
+                transaction,
+                organizationId,
+                identity.host.id,
+                keyScope,
+              )).ok) ||
+            !(await permittedAccountPlacement(
+              transaction,
+              organizationId,
+              identity.host.id,
+              keyScope,
+            )).ok
+          )
+        ) {
+          await transaction.query("rollback to savepoint claim_candidate");
+          await transaction.query("release savepoint claim_candidate");
+          continue;
         }
         if (row.action !== "repository.inspect") {
           try {
@@ -739,8 +842,9 @@ export function createClaimsRepository(
         `insert into bakery.job_attempts (
          organization_id, job_id, worker_host_id,
          worker_session_id, worker_session_generation,
-         attempt_no, fence, lease_token_hash, lease_expires_at, status
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased')
+         attempt_no, fence, lease_token_hash, lease_expires_at, status,
+         claim_capabilities
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased', $10::jsonb)
        returning id`,
         [
           options.organizationId,
@@ -752,6 +856,7 @@ export function createClaimsRepository(
           options.fence.toString(),
           await sha256Hex(options.leaseToken),
           timingRow.expires_at,
+          JSON.stringify(options.claimCapabilities),
         ],
       );
       const jobUpdate = await transaction.query<{ version: number }>(

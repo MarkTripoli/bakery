@@ -35,6 +35,10 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   font: inherit;
 }
 
+.ui-tabs__tab > [data-ui-component="badge"] {
+  margin-inline-start: var(--space-2);
+}
+
 .ui-button,
 .ui-icon-button {
   align-items: center;
@@ -102,6 +106,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   padding-inline: var(--space-3-5);
 }
 .ui-button:disabled,
+.ui-button[aria-disabled="true"],
 .ui-icon-button:disabled {
   cursor: not-allowed;
   opacity: .55;
@@ -118,7 +123,8 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
    the three. --color-fg-muted would also clear the floor (7.29:1) but it is the
    token for text that is really pressable, so it made a disabled primary
    out-shout a disabled secondary and read as available. */
-[data-theme="dark"] .ui-button--primary:disabled {
+[data-theme="dark"] .ui-button--primary:disabled,
+[data-theme="dark"] .ui-button--primary[aria-disabled="true"] {
   background: var(--color-surface-subtle);
   border-color: var(--color-border);
   color: var(--color-fg-tertiary);
@@ -235,6 +241,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-field__error {
   color: var(--color-destructive);
   font: var(--type-hint);
+  overflow-wrap: anywhere;
 }
 .ui-search-field {
   position: relative;
@@ -374,25 +381,24 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-tabs__list::-webkit-scrollbar {
   display: none;
 }
-/* A fade, as a mask on the list itself so it is right in light and dark and
-   never blocks a tap, on each side that has more tabs. Tabs.tsx sets these from
-   the real scroll position and the reading direction; when every tab fits there
-   is no fade at any width. */
-.ui-tabs__list[data-fade-left="true"] {
+.ui-tabs__list[data-fade-left="true"],
+.ui-markdown__code[data-fade-left="true"] {
   mask-image: linear-gradient(
     to right,
     transparent,
     black var(--space-6)
   );
 }
-.ui-tabs__list[data-fade-right="true"] {
+.ui-tabs__list[data-fade-right="true"],
+.ui-markdown__code[data-fade-right="true"] {
   mask-image: linear-gradient(
     to left,
     transparent,
     black var(--space-6)
   );
 }
-.ui-tabs__list[data-fade-left="true"][data-fade-right="true"] {
+.ui-tabs__list[data-fade-left="true"][data-fade-right="true"],
+.ui-markdown__code[data-fade-left="true"][data-fade-right="true"] {
   mask-image: linear-gradient(
     to right,
     transparent,
@@ -472,9 +478,9 @@ input.ui-one-time-code-input[data-kind="totp"] {
   cursor: not-allowed;
   opacity: .55;
 }
-/* auth.css:8 `input[readonly]` — the attribute, not `:read-only`, which
-   would also tint a disabled input Paper leaves on the plain surface. */
-.ui-text-input[readonly] {
+.ui-text-input[readonly],
+.ui-field--textarea textarea[readonly]:not(.ui-text-input) {
+  border-color: var(--color-border);
   background: var(--color-surface-subtle);
 }
 .ui-password-input {
@@ -763,6 +769,10 @@ input.ui-password-input__field {
   gap: var(--space-2);
   list-style: none;
   min-block-size: max(var(--size-control), var(--target-min));
+}
+.ui-disclosure[data-variant="row"] > .ui-disclosure__summary {
+  display: flex;
+  justify-content: space-between;
 }
 .ui-disclosure__summary::-webkit-details-marker {
   display: none;

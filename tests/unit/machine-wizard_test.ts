@@ -1,9 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
-  agentOfCapabilities,
   enrollmentInput,
   environmentValue,
-  harnessRepositorySetting,
   initialAnswers,
   installState,
   minutesLeft,
@@ -14,14 +12,10 @@ import {
   workerEnvironment,
 } from "../../apps/web/src/pages/machine-wizard.ts";
 
-// #70 slice 1: the add-a-machine wizard asks three questions and makes one
-// enrollment from the answers.
-
 Deno.test("with two supported systems none is chosen at first, and the first step says so", () => {
   const answers = initialAnswers();
   assertEquals([answers.os, answers.architecture], [null, ""]);
   assertEquals(answers.slots, "1");
-  assertEquals(answers.agent, null);
   assertEquals(systemProblems(answers), ["nameRequired", "systemRequired"]);
 });
 
@@ -79,22 +73,20 @@ Deno.test("a system is required: none chosen, or one Bakery cannot set up, is th
   );
 });
 
-Deno.test("the enrollment is made only from complete answers, with the capabilities a coding machine needs and the chosen agent", () => {
+Deno.test("the enrollment is made only from complete answers, with the capabilities a coding machine needs and no agent named", () => {
   const complete = {
     name: "  build-arm-01 ",
     os: "linux" as const,
     architecture: "arm64",
     slots: "2",
-    agent: "codex" as const,
   };
   assertEquals(enrollmentInput(complete), {
     name: "build-arm-01",
     os: "linux",
     architecture: "arm64",
-    capabilities: ["git", "shell", "web", "model", "codex"],
+    capabilities: ["git", "shell", "web", "model"],
     slots: 2,
   });
-  assertEquals(enrollmentInput({ ...complete, agent: null }), null);
   assertEquals(enrollmentInput({ ...complete, name: "" }), null);
   assertEquals(enrollmentInput({ ...complete, slots: "0" }), null);
   assertEquals(enrollmentInput({ ...complete, architecture: "  " }), null);
@@ -124,52 +116,26 @@ Deno.test("the enrollment is made only from complete answers, with the capabilit
   }
 });
 
-Deno.test("the worker settings name the machine, its slots and capabilities and exactly the chosen agent's, and never the setup code", () => {
-  const answers = {
-    name: "ci-linux-02",
-    os: "linux" as const,
-    architecture: "arm64",
-    slots: "3",
-  };
-  const settings = (agent: "claude" | "codex" | "pi") =>
-    workerEnvironment({
-      serverUrl: "https://bakery.example",
-      input: enrollmentInput({ ...answers, agent })!,
-      agent,
-    });
-  const claude = settings("claude").split("\n");
-  assertEquals(claude, [
+Deno.test("the worker settings name the machine, its slots and where agents work, no agent, and never the setup code", () => {
+  const settings = workerEnvironment({
+    serverUrl: "https://bakery.example",
+    input: enrollmentInput({
+      name: "ci-linux-02",
+      os: "linux",
+      architecture: "arm64",
+      slots: "3",
+    })!,
+  });
+  assertEquals(settings.split("\n"), [
     "BAKERY_SERVER_URL=https://bakery.example",
     "BAKERY_WORKER_STATE_DIR=/var/lib/bakery/worker",
     "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE=/var/lib/bakery/worker/enrollment-token",
     "BAKERY_WORKER_NAME=ci-linux-02",
     "BAKERY_WORKER_SLOTS=3",
-    "BAKERY_WORKER_CAPABILITIES=git,shell,web,model,claude",
-    "BAKERY_CLAUDE_HARNESS=1",
-    "BAKERY_CLAUDE_HARNESS_REPOSITORY=/workspace/repository",
-    "BAKERY_CLAUDE_HARNESS_TIME_LIMIT_MS=120000",
-    "BAKERY_CLAUDE_HARNESS_EXECUTABLE=claude",
+    "BAKERY_WORKER_CAPABILITIES=git,shell,web,model",
+    "BAKERY_WORKER_AGENT_WORKSPACE=/workspace/repository",
   ]);
-  // One agent only: a worker refuses to start with two harnesses enabled.
-  for (
-    const [agent, prefix, others] of [
-      ["codex", "CODEX", /CLAUDE|BAKERY_PI_/],
-      ["pi", "PI", /CLAUDE|CODEX/],
-    ] as const
-  ) {
-    const lines = settings(agent);
-    assertEquals(lines.includes(`BAKERY_${prefix}_HARNESS=1`), true, agent);
-    assertEquals(others.test(lines), false, agent);
-    assertEquals(
-      lines.includes(`BAKERY_${prefix}_HARNESS_EXECUTABLE=${agent}`),
-      true,
-    );
-  }
-  // The code travels in a file, not in the settings.
-  assertEquals(
-    /TOKEN=|TOKEN_FD|enrollmentToken/.test(settings("claude")),
-    false,
-  );
+  assertEquals(/TOKEN=|TOKEN_FD|enrollmentToken/.test(settings), false);
 });
 
 Deno.test("a machine name the settings file could misread is quoted so the service reads it back exactly", () => {
@@ -181,9 +147,7 @@ Deno.test("a machine name the settings file could misread is quoted so the servi
         os: "linux",
         architecture: "arm64",
         slots: "1",
-        agent: "claude",
       })!,
-      agent: "claude",
     }).split("\n").find((entry) => entry.startsWith("BAKERY_WORKER_NAME="));
   // Plain names stay as they are.
   assertEquals(line("ci-linux-02"), "BAKERY_WORKER_NAME=ci-linux-02");
@@ -215,70 +179,6 @@ Deno.test("the setup code is typed into a file only its owner can read, and a Li
     "sudo systemctl enable --now bakery-worker",
   );
   assertEquals(startWorkerCommand("macos"), null);
-});
-
-Deno.test("the repository setting is named per agent", () => {
-  assertEquals(
-    harnessRepositorySetting("claude"),
-    "BAKERY_CLAUDE_HARNESS_REPOSITORY",
-  );
-  assertEquals(
-    harnessRepositorySetting("codex"),
-    "BAKERY_CODEX_HARNESS_REPOSITORY",
-  );
-  assertEquals(harnessRepositorySetting("pi"), "BAKERY_PI_HARNESS_REPOSITORY");
-  // The setting the sentence names is the one in the settings block.
-  const input = enrollmentInput({
-    name: "x",
-    os: "linux",
-    architecture: "arm64",
-    slots: "1",
-    agent: "pi",
-  })!;
-  const settings = workerEnvironment({
-    serverUrl: "https://b.example",
-    input,
-    agent: "pi",
-  });
-  assertEquals(
-    settings.includes(
-      `${harnessRepositorySetting("pi")}=/workspace/repository`,
-    ),
-    true,
-  );
-});
-
-Deno.test("a machine with no known coding agent gets the settings without any agent's", () => {
-  const input = {
-    name: "old-box",
-    os: "linux" as const,
-    architecture: "arm64",
-    capabilities: ["git", "shell"],
-    slots: 1,
-  };
-  const lines = workerEnvironment({
-    serverUrl: "https://b.example",
-    input,
-    agent: null,
-  }).split("\n");
-  assertEquals(lines, [
-    "BAKERY_SERVER_URL=https://b.example",
-    "BAKERY_WORKER_STATE_DIR=/var/lib/bakery/worker",
-    "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE=/var/lib/bakery/worker/enrollment-token",
-    "BAKERY_WORKER_NAME=old-box",
-    "BAKERY_WORKER_SLOTS=1",
-    "BAKERY_WORKER_CAPABILITIES=git,shell",
-  ]);
-});
-
-Deno.test("an existing enrollment's agent is read back from its capabilities", () => {
-  assertEquals(
-    agentOfCapabilities(["git", "shell", "web", "model", "codex"]),
-    "codex",
-  );
-  assertEquals(agentOfCapabilities(["git"]), null);
-  assertEquals(agentOfCapabilities("claude"), null);
-  assertEquals(agentOfCapabilities(null), null);
 });
 
 Deno.test("the install step counts whole minutes left and reads the enrollment's state against the clock", () => {

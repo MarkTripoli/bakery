@@ -296,7 +296,7 @@ export function ArtifactComments(
           />
         ),
       },
-    agentAction: agentRequest
+    agentAction: agentRequest && artifact.taskTitle
       ? (
         <ArtifactAgentRequest
           conversationId={task.data?.conversationId ?? null}

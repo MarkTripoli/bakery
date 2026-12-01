@@ -35,16 +35,28 @@ import {
   RunRulesDetails,
   useRunRules,
 } from "./RunRules.tsx";
-import { stepTimelineEvents, stepTitle } from "./task-timeline.ts";
+import {
+  passName,
+  repeatedStepKeys,
+  stepLabels,
+  stepTimelineEvents,
+  stepTitle,
+  type TimelineRow,
+} from "./task-timeline.ts";
+import { focusAfterPaint } from "../app/focus.ts";
+import { GivenPanel } from "./task-given/GivenPanel.tsx";
+import { useStepGiven } from "./task-given/use-step-given.ts";
 import { TaskRunSectionView } from "./task-run-section-view.tsx";
 import { runOutcome, stepName } from "./task-step-approval/model.ts";
 import { useStepApproval } from "./task-step-approval/use-step-approval.ts";
 import { LINK_SLOT, withLink } from "./with-link.tsx";
 import { DeliverySection } from "./task-delivery/DeliverySection.tsx";
+import { stoppedAtLimit } from "./task-delivery/model.ts";
 import { focusMessageField } from "./task-delivery/focus-message.ts";
 import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
 import { RouteWaiting } from "./task-waiting/RouteWaiting.tsx";
+import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 
@@ -93,6 +105,7 @@ const RUN_TONES = {
   completed: "success",
   failed: "danger",
   blocked: "warning",
+  needs_human: "warning",
 } as const;
 
 /** Where the server caps the tasks a blocked run names (work/run-query.ts). */
@@ -190,6 +203,14 @@ export function TaskRunSection(
   const { translate: t, locale, timeZone } = useI18n();
   const online = useConnectivity() === "online";
   const [outputStepId, setOutputStepId] = useState<string | null>(null);
+  const [changed, setChanged] = useState<
+    { readonly runId: string; readonly files: number } | null
+  >(null);
+  const reportFiles = useCallback(
+    (files: number | null) =>
+      setChanged(files === null ? null : { runId, files }),
+    [runId],
+  );
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const authority =
     `${scope.sessionGeneration}:${scope.organizationId}:${taskId}:${runId}`;
@@ -232,7 +253,16 @@ export function TaskRunSection(
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
     !waitingOnYou;
-  const approvalStepName = stepName(stepApproval.step?.stepKey ?? null);
+  const repeated = repeatedStepKeys(steps.data?.items ?? []);
+  const labels = stepLabels(t, steps.data?.items ?? []);
+  const approvalStepName = stepApproval.step
+    ? passName(
+      t,
+      stepName(stepApproval.step.stepKey),
+      stepApproval.step,
+      repeated,
+    )
+    : stepName(null);
   const outcome = runOutcome(stepApproval.latest, run.data?.status);
   const outcomePerson = outcome === null
     ? null
@@ -265,7 +295,8 @@ export function TaskRunSection(
         | "completed"
         | "failed"
         | "skipped"
-        | "canceled";
+        | "canceled"
+        | "needs_human";
     } | null
   >(null);
   const cursor = cursors.at(-1);
@@ -283,7 +314,12 @@ export function TaskRunSection(
       const latest = changed.at(-1);
       if (latest) {
         setStepUpdate({
-          name: stepName(latest.stepKey),
+          name: passName(
+            t,
+            stepName(latest.stepKey),
+            latest,
+            repeatedStepKeys(steps.data.items),
+          ),
           status: latest.status,
         });
       }
@@ -294,7 +330,7 @@ export function TaskRunSection(
       cursor,
       statuses: new Map(steps.data.items.map((step) => [step.id, step.status])),
     };
-  }, [activeRun, cursor, runId, steps.data, steps.isError]);
+  }, [activeRun, cursor, runId, steps.data, steps.isError, t]);
   const mismatch = !!run.data && run.data.taskId !== taskId;
   const invalidSteps = steps.data?.items.some((step) => step.runId !== runId);
   const selectedStepId = resolveOutputStepId(steps.data?.items, outputStepId);
@@ -317,9 +353,9 @@ export function TaskRunSection(
     : otherRunning
     ? runningThread
     : selectedThread;
-  const runningStepKey = steps.data?.items.find((step) =>
-    step.id === runningStepId
-  )?.stepKey;
+  const runningStepName = runningStepId === null
+    ? undefined
+    : labels.get(runningStepId);
   const threadShown = selectedThread.phase === "ready";
   // The line about the running step lives in the footer above the composer, so
   // it stays in view however far the page has scrolled; where the page has no
@@ -334,14 +370,12 @@ export function TaskRunSection(
         ? (
           <SessionRunNow
             source={runningSource}
-            stepName={otherRunning && runningStepKey !== undefined
-              ? stepTitle(t, runningStepKey)
-              : undefined}
+            stepName={otherRunning ? runningStepName : undefined}
             onSelect={selectRunning}
           />
         )
         : null,
-    [runningSource, otherRunning, runningStepKey, selectRunning, t],
+    [runningSource, otherRunning, runningStepName, selectRunning],
   );
   const nowLinePublished = usePublishNowLine(nowLine);
   const usageAuthority = `${authority}:${selectedStepId}`;
@@ -369,7 +403,7 @@ export function TaskRunSection(
   });
   const stepNames = new Map(
     (steps.data?.items ?? []).map((step) =>
-      [step.id, stepName(step.stepKey)] as const
+      [step.id, passName(t, stepName(step.stepKey), step, repeated)] as const
     ),
   );
   const showRulesDetails = () => {
@@ -451,9 +485,13 @@ export function TaskRunSection(
       case "blocked":
         return <BlockedNotice run={current} />;
       case "failed":
-        return (
-          <UI.Text data-placement="line">{t("tasks.run.line.failed")}</UI.Text>
-        );
+        return stoppedAtLimit(current.limitStop)
+          ? null
+          : (
+            <UI.Text data-placement="line">
+              {t("tasks.run.line.failed")}
+            </UI.Text>
+          );
       case "canceled":
         return (
           <UI.Text data-placement="line">
@@ -483,17 +521,23 @@ export function TaskRunSection(
         const whole = Math.round(lasted / 1000);
         return (
           <UI.Text data-placement="line">
-            {t("tasks.run.line.finished", {
-              steps: steps.data.items.length,
-              duration: lasted < 1000
-                ? t("tasks.run.duration.instant")
-                : whole < 60
-                ? t("tasks.run.duration.seconds", { seconds: whole })
-                : t("tasks.run.duration.minutes", {
-                  minutes: Math.floor(whole / 60),
-                  seconds: whole % 60,
-                }),
-            })}
+            {t(
+              changed?.runId === runId
+                ? "tasks.run.line.finishedFiles"
+                : "tasks.run.line.finished",
+              {
+                files: changed?.runId === runId ? changed.files : 0,
+                steps: steps.data.items.length,
+                duration: lasted < 1000
+                  ? t("tasks.run.duration.instant")
+                  : whole < 60
+                  ? t("tasks.run.duration.seconds", { seconds: whole })
+                  : t("tasks.run.duration.minutes", {
+                    minutes: Math.floor(whole / 60),
+                    seconds: whole % 60,
+                  }),
+              },
+            )}
           </UI.Text>
         );
       }
@@ -507,6 +551,54 @@ export function TaskRunSection(
     steps.data?.items ?? [],
     activeRun && !invalidSteps,
   );
+  const given = useStepGiven(
+    runId,
+    activeRun && !invalidSteps ? steps.data?.items ?? [] : [],
+  );
+  const [givenStepId, setGivenStepId] = useState<string | null>(null);
+  const givenOffer = givenStepId === null ? undefined : given.get(givenStepId);
+  const closeGiven = () => {
+    const id = givenStepId;
+    setGivenStepId(null);
+    focusAfterPaint(() =>
+      document.querySelector<HTMLElement>(`[data-given-step="${id}"]`)
+    );
+  };
+  const withGiven = (row: TimelineRow): UI.RunTimelineEvent => {
+    const offer = given.get(row.id);
+    if (offer === undefined) return row;
+    return {
+      ...row,
+      description: (
+        <UI.Stack gap="tight">
+          <span>{row.description}</span>
+          <UI.Inline>
+            <UI.Button
+              aria-haspopup="dialog"
+              aria-label={repeated.has(offer.step.stepKey)
+                ? t("tasks.run.given.forStepPass", {
+                  label: t("tasks.run.given.open"),
+                  step: row.title,
+                  time: row.timeLabel ?? "",
+                })
+                : t("tasks.run.given.forStep", {
+                  label: t("tasks.run.given.open"),
+                  step: row.title,
+                })}
+              data-given-step={row.id}
+              onClick={() => {
+                setGivenStepId(row.id);
+                void offer.read.refetch();
+              }}
+              variant="quiet"
+            >
+              {t("tasks.run.given.open")}
+            </UI.Button>
+          </UI.Inline>
+        </UI.Stack>
+      ),
+    };
+  };
   const stepEvents =
     validRun && run.data && !steps.isPending && !steps.isError &&
       !invalidSteps && steps.data && steps.data.items.length > 0
@@ -525,13 +617,15 @@ export function TaskRunSection(
               dateStyle: "medium",
               timeStyle: "short",
             }),
-        ),
+        ).map(withGiven),
         ...handoverEvents,
         ...(receipts.authority === authority ? receipts.events : []),
       ].reverse()
       : null;
   const folds = stepEvents !== null && run.data !== undefined &&
-    ["completed", "failed", "canceled", "paused"].includes(run.data.status) &&
+    ["completed", "failed", "canceled", "needs_human", "paused"].includes(
+      run.data.status,
+    ) &&
     stepEvents.length > 3;
   const timelineProps = {
     label: t("tasks.run.timeline"),
@@ -598,6 +692,16 @@ export function TaskRunSection(
               )
               : null}
           </UI.Inline>
+          {activeRun && run.data !== undefined &&
+              !["completed", "canceled"].includes(run.data.status)
+            ? (
+              <WaitingFor
+                runFailed={run.data.status === "failed"}
+                runId={runId}
+                steps={steps.data?.items ?? []}
+              />
+            )
+            : null}
           {steeringUnsupported && (
             <UI.InlineNotice
               tone="information"
@@ -766,20 +870,36 @@ export function TaskRunSection(
           !steps.isPending && !steps.isError && !invalidSteps
         ? (
           <TaskRunRevision
+            onFiles={reportFiles}
             taskId={taskId}
             runId={runId}
             baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
           />
         )
         : null}
-      artifacts={artifacts}
+      artifacts={
+        <>
+          {artifacts}
+          {givenOffer === undefined ? null : (
+            <GivenPanel
+              key={givenOffer.step.id}
+              offer={givenOffer}
+              onClose={closeGiven}
+              stepName={labels.get(givenOffer.step.id) ??
+                stepTitle(t, givenOffer.step.stepKey)}
+            />
+          )}
+        </>
+      }
       delivery={activeRun && run.data
         ? (
           <DeliverySection
+            key={runId}
             taskId={taskId}
             runId={runId}
             enabled={activeRun}
             baseSha={run.data.workspaceBaseSha ?? run.data.baseSha}
+            limitStop={run.data.limitStop}
             paused={run.data.status === "paused"}
             offline={connectivity === "offline" ||
               connectivity === "reconnecting"}
@@ -849,7 +969,7 @@ export function TaskRunSection(
                           value={selectedStepId}
                           options={steps.data.items.map((step) => ({
                             value: step.id,
-                            label: stepTitle(t, step.stepKey),
+                            label: labels.get(step.id)!,
                           }))}
                           onChange={(event) =>
                             setOutputStepId(event.target.value)}

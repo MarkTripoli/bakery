@@ -1,0 +1,121 @@
+import { assert, assertEquals } from "@std/assert";
+import type {
+  ExecutionOutcome,
+  WorkerExecutor,
+} from "../../apps/worker/src/executor.ts";
+import {
+  createHarnessDispatchExecutor,
+  initializeOnce,
+} from "../../apps/worker/src/harness-dispatch.ts";
+import type { JobAssignment } from "../../apps/worker/src/types.ts";
+
+function fakeExecutor(name: string, ran: string[]): WorkerExecutor {
+  return {
+    supportedActions: [`${name}.action`],
+    execute(assignment): Promise<ExecutionOutcome> {
+      ran.push(`${name}:${assignment.jobId}`);
+      return Promise.resolve({ status: "completed", result: { ranOn: name } });
+    },
+  };
+}
+
+function assignment(id: string, agentConfig: unknown): JobAssignment {
+  return {
+    jobId: id,
+    action: "agent.freeform",
+    agentConfig,
+  } as unknown as JobAssignment;
+}
+
+function faultCode(outcome: ExecutionOutcome): unknown {
+  return outcome.status === "failed"
+    ? (outcome.fault as Record<string, unknown>).code
+    : undefined;
+}
+
+Deno.test("each assignment runs on the harness its agent config names", async () => {
+  const ran: string[] = [];
+  const claude = fakeExecutor("claude", ran);
+  const codex = fakeExecutor("codex", ran);
+  const dispatcher = createHarnessDispatchExecutor(
+    new Map([["claude_code", claude], ["codex", codex]]),
+    claude,
+  );
+  const signal = new AbortController().signal;
+  const onCodex = await dispatcher.execute(
+    assignment("job-codex", { harness: "codex" }),
+    signal,
+  );
+  const onClaude = await dispatcher.execute(
+    assignment("job-claude", { harness: "claude_code" }),
+    signal,
+  );
+  assertEquals(onCodex, { status: "completed", result: { ranOn: "codex" } });
+  assertEquals(onClaude, { status: "completed", result: { ranOn: "claude" } });
+  assertEquals(ran, ["codex:job-codex", "claude:job-claude"]);
+  assertEquals(dispatcher.supportedActions, ["claude.action", "codex.action"]);
+});
+
+Deno.test("a job that names no harness runs on the default harness", async () => {
+  const ran: string[] = [];
+  const claude = fakeExecutor("claude", ran);
+  const dispatcher = createHarnessDispatchExecutor(
+    new Map([["claude_code", claude], ["pi", fakeExecutor("pi", ran)]]),
+    claude,
+  );
+  const signal = new AbortController().signal;
+  await dispatcher.execute(assignment("job-null", null), signal);
+  await dispatcher.execute(assignment("job-empty", {}), signal);
+  assertEquals(ran, ["claude:job-null", "claude:job-empty"]);
+});
+
+Deno.test("an unknown or not-enabled harness fails the attempt and never falls back", async () => {
+  const ran: string[] = [];
+  const claude = fakeExecutor("claude", ran);
+  const dispatcher = createHarnessDispatchExecutor(
+    new Map([["claude_code", claude]]),
+    claude,
+  );
+  const signal = new AbortController().signal;
+  const notEnabled = await dispatcher.execute(
+    assignment("job-pi", { harness: "pi" }),
+    signal,
+  );
+  const unknown = await dispatcher.execute(
+    assignment("job-other", { harness: "gemini" }),
+    signal,
+  );
+  assertEquals(notEnabled.status, "failed");
+  assertEquals(faultCode(notEnabled), "HARNESS_NOT_ENABLED");
+  assertEquals(unknown.status, "failed");
+  assertEquals(faultCode(unknown), "HARNESS_UNKNOWN");
+  assertEquals(ran, []);
+  assertEquals(
+    await dispatcher.credentialRedactionSecrets?.(
+      assignment("job-pi", { harness: "pi" }),
+    ),
+    [],
+  );
+});
+
+Deno.test("a shared inner executor initializes once for every harness", async () => {
+  let initialized = 0;
+  const shared = initializeOnce({
+    initialize() {
+      initialized++;
+      return Promise.resolve();
+    },
+    execute: () => Promise.resolve({ status: "completed", result: null }),
+  });
+  const wrap = (): WorkerExecutor => ({
+    initialize: async () => await shared.initialize?.(),
+    execute: shared.execute,
+  });
+  const first = wrap();
+  const dispatcher = createHarnessDispatchExecutor(
+    new Map([["claude_code", first], ["codex", wrap()]]),
+    first,
+  );
+  await dispatcher.initialize?.();
+  assert(initialized === 1, `initialized ${initialized} times`);
+});

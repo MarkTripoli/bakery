@@ -57,7 +57,8 @@ export type IconGlyphName =
   | "bell"
   | "warning"
   | "question"
-  | "code";
+  | "code"
+  | "error";
 
 // Additional shell glyphs: approved K-0 9VJ-0/9ZB-0 exports; listening bars:
 // AR1-0. Exact paths and viewports, theme-aware ink; never a font substitute.
@@ -511,6 +512,12 @@ const GLYPH_PATHS: Record<IconGlyphName, ReactNode> = {
     </>
   ),
 
+  error: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m9 9 6 6m0-6-6 6" />
+    </>
+  ),
   code: (
     <>
       <path d="m8 7-5 5 5 5" />

@@ -26,7 +26,8 @@ import {
   type SlackInstallation,
 } from "./slack-scope.ts";
 import { lockSlackIdentityLink } from "./slack-identity-links.ts";
-import { SLACK_IGNORE_REASONS } from "./slack-request.ts";
+import { SLACK_IGNORE_REASONS, SLACK_REMOVAL_CAUSES } from "./slack-request.ts";
+import { markSlackConnectionsRemoved } from "./slack-removal.ts";
 
 export const SLACK_RECEIPT_RETENTION_DAYS = 7;
 
@@ -84,6 +85,7 @@ export type RegisterSlackInstallationResult =
   | {
     readonly ok: true;
     readonly created: boolean;
+    readonly reclaimed?: true;
     readonly installation: SlackInstallationRecord;
   }
   | {
@@ -110,40 +112,154 @@ export async function registerSlackInstallation(
     (signingSecretId !== undefined && !isUuid(signingSecretId))
   ) return { ok: false, reason: "malformed" };
 
-  const inserted = await transaction.query<InstallationRow>(
-    `insert into bakery.slack_installations (
-       id, organization_id, app_id, team_id, enterprise_id, bot_user_id,
-       signing_secret_id, status)
-     values ($1, $2, $3, $4, $5, $6, $7, 'active')
-     on conflict (app_id, team_id) do nothing
-     returning ${INSTALLATION_COLUMNS}`,
-    [
-      crypto.randomUUID(),
-      organizationId,
-      installation.appId,
-      installation.teamId,
-      installation.enterpriseId ?? null,
-      installation.botUserId,
-      signingSecretId ?? null,
-    ],
-  );
-  if (inserted.rows.length === 1) {
-    return {
-      ok: true,
-      created: true,
-      installation: installationRecord(inserted.rows[0]!),
-    };
-  }
+  const insert = () =>
+    transaction.query<InstallationRow>(
+      `insert into bakery.slack_installations (
+         id, organization_id, app_id, team_id, enterprise_id, bot_user_id,
+         signing_secret_id, status)
+       values ($1, $2, $3, $4, $5, $6, $7, 'active')
+       on conflict (app_id, team_id) where status = 'active' do nothing
+       returning ${INSTALLATION_COLUMNS}`,
+      [
+        crypto.randomUUID(),
+        organizationId,
+        installation.appId,
+        installation.teamId,
+        installation.enterpriseId ?? null,
+        installation.botUserId,
+        signingSecretId ?? null,
+      ],
+    );
   const existing = await transaction.query<InstallationRow>(
     `select ${INSTALLATION_COLUMNS} from bakery.slack_installations
-      where app_id = $1 and team_id = $2`,
-    [installation.appId, installation.teamId],
+      where app_id = $1 and team_id = $2
+      order by status = 'active' desc, organization_id = $3 desc
+      for update`,
+    [installation.appId, installation.teamId, organizationId],
   );
-  const row = existing.rows[0]!;
-  if (row.organizationId !== organizationId) {
+  const held = existing.rows[0];
+  if (held?.status === "active" || held?.organizationId === organizationId) {
+    return held.organizationId === organizationId
+      ? { ok: true, created: false, installation: installationRecord(held) }
+      : { ok: false, reason: "claimed_elsewhere" };
+  }
+  if (held !== undefined && await holderStillConnected(transaction, held)) {
     return { ok: false, reason: "claimed_elsewhere" };
   }
-  return { ok: true, created: false, installation: installationRecord(row) };
+  const inserted = await insert();
+  const made = inserted.rows[0];
+  if (made === undefined) {
+    return await registerSlackInstallation(transaction, input);
+  }
+  return {
+    ok: true,
+    created: true,
+    ...(held === undefined ? {} : { reclaimed: true as const }),
+    installation: installationRecord(made),
+  };
+}
+
+async function holderStillConnected(
+  transaction: PgTransactionClient,
+  holder: InstallationRow,
+): Promise<boolean> {
+  const live = await transaction.query(
+    `select 1 from bakery.integration_connections connection
+       join bakery.integration_installations installation
+         on installation.id = connection.installation_id
+      where connection.organization_id = $1
+        and installation.external_authorization_id = $2
+        and connection.status <> 'revoked'
+      limit 1`,
+    [holder.organizationId, holder.teamId],
+  );
+  return live.rows.length > 0;
+}
+
+export async function connectSlackInstallation(
+  transaction: PgTransactionClient,
+  input: {
+    readonly organizationId: string;
+    readonly installation: SlackInstallation;
+    readonly signingSecretId: string | null;
+  },
+): Promise<RegisterSlackInstallationResult> {
+  const registered = await registerSlackInstallation(transaction, {
+    organizationId: input.organizationId,
+    installation: input.installation,
+    ...(input.signingSecretId === null
+      ? {}
+      : { signingSecretId: input.signingSecretId }),
+  });
+  if (!registered.ok || registered.created) return registered;
+  const current = registered.installation;
+  const updated = await transaction.query<InstallationRow>(
+    `update bakery.slack_installations
+        set signing_secret_id = $3, status = 'active', updated_at = now(),
+            connected_at = now(),
+            version = version + 1
+      where id = $1 and organization_id = $2
+      returning ${INSTALLATION_COLUMNS}`,
+    [current.installationId, input.organizationId, input.signingSecretId],
+  );
+  return {
+    ok: true,
+    created: false,
+    installation: installationRecord(updated.rows[0]!),
+  };
+}
+
+export async function followConnectionStatus(
+  transaction: PgTransactionClient,
+  input: {
+    readonly organizationId: string;
+    readonly connectionId: string;
+    readonly status: SlackInstallationStatus;
+  },
+): Promise<number> {
+  const updated = await transaction.query(
+    `update bakery.slack_installations as slack
+        set status = $3, updated_at = now(), version = slack.version + 1
+      where slack.organization_id = $1 and slack.status <> $3
+        and not exists (
+          select 1 from bakery.slack_installations other
+           where $3 = 'active' and other.status = 'active'
+             and other.app_id = slack.app_id and other.team_id = slack.team_id
+             and other.id <> slack.id
+        )
+        and exists (
+          select 1 from bakery.integration_connections connection
+           join bakery.integration_installations installation
+             on installation.id = connection.installation_id
+          where connection.organization_id = $1 and connection.id = $2
+            and installation.external_authorization_id = slack.team_id
+        )`,
+    [input.organizationId, input.connectionId, input.status],
+  );
+  return updated.rowCount ?? 0;
+}
+
+export async function adoptRegistrationSigningSecret(
+  transaction: PgTransactionClient,
+  input: { readonly registrationId: string; readonly signingSecretId: string },
+): Promise<number> {
+  const updated = await transaction.query(
+    `update bakery.slack_installations as slack
+        set signing_secret_id = $2, updated_at = now(),
+            version = slack.version + 1
+      where slack.signing_secret_id is null
+        and exists (
+          select 1 from bakery.integration_installations installation
+           join bakery.integration_connections connection
+             on connection.installation_id = installation.id
+          where installation.registration_id = $1
+            and installation.external_authorization_id = slack.team_id
+            and connection.organization_id = slack.organization_id
+            and connection.archived_at is null
+        )`,
+    [input.registrationId, input.signingSecretId],
+  );
+  return updated.rowCount ?? 0;
 }
 
 export async function findSlackInstallation(
@@ -206,8 +322,24 @@ const SlackThreadReplyDecisionSchema = z.object({
   ...SlackReceiptWorkFields,
 }).strict().describe("Verified and binding-authorized Slack thread reply.");
 
+const SlackRemovedDecisionSchema = z.object({
+  kind: z.literal("removed").describe(
+    "Marks a verified event saying Slack removed Bakery from the workspace.",
+  ),
+  eventId: SlackReceiptWorkFields.eventId,
+  cause: z.enum(SLACK_REMOVAL_CAUSES).describe(
+    "Which Slack event removed Bakery: the app was uninstalled or its bot token revoked.",
+  ),
+  eventTime: z.number().int().nonnegative().nullable().describe(
+    "Slack's event_time in Unix seconds; a removal dated before the workspace last connected is ignored.",
+  ),
+}).strict().describe(
+  "Verified Slack removal that ends the workspace's connections as removed by Slack.",
+);
+
 export const PersistedSlackDecisionSchema = z.discriminatedUnion("kind", [
   SlackIgnoredDecisionSchema,
+  SlackRemovedDecisionSchema,
   SlackMentionDecisionSchema,
   SlackThreadReplyDecisionSchema,
 ]).describe(
@@ -236,11 +368,12 @@ export type CommitSlackReceiptResult =
 type ActiveSlackInstallation = {
   readonly organizationId: string;
   readonly teamId: string;
+  readonly connectedAt: Date;
 };
 
 type SlackReceiptWork = Exclude<
   PersistedSlackDecision,
-  { readonly kind: "ignore" }
+  { readonly kind: "ignore" } | { readonly kind: "removed" }
 >;
 const PERMANENT_SLACK_ADMISSION_CODES = new Set([
   "AUTH_FORBIDDEN",
@@ -403,7 +536,8 @@ export async function commitSlackReceipt(
     return { kind: "malformed" };
   }
   const found = await transaction.query<ActiveSlackInstallation>(
-    `select organization_id as "organizationId", team_id as "teamId"
+    `select organization_id as "organizationId", team_id as "teamId",
+            connected_at as "connectedAt"
        from bakery.slack_installations
       where app_id = $1 and id = $2 and status = 'active'
       for share`,
@@ -454,15 +588,30 @@ export async function commitSlackReceipt(
   }
   if (work === null) return { kind: "recorded", receiptId, outcome };
   let handedOff = false;
-  try {
-    handedOff = await handoffSlackWork(transaction, {
-      installation: { ...active, installationId: input.installationId },
-      appId: input.appId,
-      eventId: input.eventId,
-      work,
-    });
-  } catch (error) {
-    if (!isPermanentSlackAdmissionError(error)) throw error;
+  if (work.kind === "removed") {
+    const stale = work.eventTime !== null &&
+      work.eventTime <
+        Math.floor(new Date(active.connectedAt).getTime() / 1000);
+    if (!stale) {
+      await markSlackConnectionsRemoved(transaction, {
+        organizationId: active.organizationId,
+        teamId: active.teamId,
+        eventId: input.eventId,
+        cause: work.cause,
+      });
+    }
+    handedOff = !stale;
+  } else {
+    try {
+      handedOff = await handoffSlackWork(transaction, {
+        installation: { ...active, installationId: input.installationId },
+        appId: input.appId,
+        eventId: input.eventId,
+        work,
+      });
+    } catch (error) {
+      if (!isPermanentSlackAdmissionError(error)) throw error;
+    }
   }
   const settledOutcome: SlackReceiptOutcome = handedOff
     ? "accepted"

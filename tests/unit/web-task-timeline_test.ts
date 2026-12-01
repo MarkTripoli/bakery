@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  stepLabels,
   stepTimelineEvents,
   stepTitle,
 } from "../../apps/web/src/pages/task-timeline.ts";
@@ -54,5 +55,27 @@ Deno.test("a step reads as its title, or as its key in words", () => {
   assertEquals(
     stepTimelineEvents([step("s1", { stepKey: "flow.hold" })], t)[0]!.title,
     "Flow hold",
+  );
+});
+
+const withPass =
+  ((key: string, values?: Record<string, unknown>) =>
+    values === undefined
+      ? key
+      : `${values.step}, pass ${values.pass}`) as typeof t;
+
+Deno.test("each pass of a repeated step is named by its pass number", () => {
+  const steps = [
+    step("s1", { stepKey: "gate", iteration: 0 }),
+    step("s2", { stepKey: "gate", iteration: 1 }),
+    step("s3", { stepKey: "flow.hold", iteration: 0 }),
+  ];
+  assertEquals(
+    [...stepLabels(withPass, steps)],
+    [["s1", "Gate, pass 1"], ["s2", "Gate, pass 2"], ["s3", "Flow hold"]],
+  );
+  assertEquals(
+    stepTimelineEvents(steps, withPass).map((row) => row.title),
+    ["Gate, pass 1", "Gate, pass 2", "Flow hold"],
   );
 });

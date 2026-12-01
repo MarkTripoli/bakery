@@ -617,6 +617,8 @@ Deno.test("the maintenance request and answer have their own strict shapes", () 
     leaseExpiresAt: "2026-11-20T12:05:00.000Z",
     liveAttempts: 2,
     openTransactions: 0,
+    livePluginRuns: 1,
+    liveMachineOperations: 0,
     retryAfterSeconds: 2,
   };
   assert(contractSchemas.BackupMaintenance.safeParse(answer).success);

@@ -294,6 +294,12 @@
 .ui-task-inbox__filters .ui-popover__trigger .ui-icon {
   flex: 0 0 auto;
 }
+.ui-task-inbox__filters > .ui-popover,
+.ui-task-inbox__filters > .ui-popover .ui-popover__trigger--toolbar,
+.ui-task-inbox__filters > .ui-popover .ui-data-text {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
 /* With a search applied, the narrowest phones keep the applications filter as
    its icon alone; its name stays for assistive technology (and its tooltip). */
 @media (max-width: 360px) {
@@ -356,7 +362,14 @@
   padding-inline: var(--space-5);
 }
 .ui-task-inbox--sheet .ui-task-inbox__filters > .ui-popover {
+  flex: 1 1 0;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters > .ui-popover > .ui-popover__trigger {
+  inline-size: 100%;
+}
+.ui-task-inbox--sheet .ui-task-inbox__filters:has(> .ui-inline > .ui-icon-button) > .ui-popover {
   flex: 0 0 auto;
+  max-inline-size: 55%;
 }
 .ui-task-inbox--sheet .ui-task-inbox__results {
   padding-inline: var(--space-0);
@@ -1601,12 +1614,12 @@
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__main > header {
   align-items: center;
-  block-size: calc(var(--space-12) + var(--space-1));
+  min-block-size: calc(var(--space-12) + var(--space-1));
   border-block-end: var(--border-default) solid var(--color-border);
   box-sizing: border-box;
   flex-direction: row;
   gap: var(--space-2);
-  padding: var(--space-0) var(--space-4);
+  padding: var(--space-1) var(--space-4);
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__titles {
   display: flex;
@@ -1617,12 +1630,13 @@
 .ui-task-detail--conversation.ui-task-detail--sheet h1 {
   font: var(--type-heading-subsection);
   letter-spacing: var(--space-0);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__subtitle {
   font: var(--type-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ui-task-detail--conversation.ui-task-detail--sheet .ui-task-detail__stages {
   padding: var(--space-3) var(--space-4);
@@ -2570,6 +2584,9 @@ button.ui-activity-line__row:hover {
   border-radius: var(--radius-control);
   outline: var(--focus-width) solid var(--color-status-warning);
   outline-offset: var(--space-0);
+}
+.ui-document-editor .cm-line.ui-document-editor__marked {
+  background: var(--color-status-warning-surface);
 }
 /* Other people's carets and selections, each in their own presence colour. */
 .ui-document-editor .ui-document-editor__caret {

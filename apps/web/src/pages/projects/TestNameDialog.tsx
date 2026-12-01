@@ -176,7 +176,7 @@ export function TestNameDialog(
           void navigate({
             to: "/projects/repositories/$repositoryId",
             params: { repositoryId: id },
-            search: { check: undefined },
+            search: { check: undefined, settings: undefined },
           });
         },
       )
@@ -232,8 +232,12 @@ export function TestNameDialog(
             label={translate("projects.repository.test.name" as never)}
             htmlFor="test-name"
             required
-            error={tried && (name.trim() === "" || name.trim().length > 200)
+            error={tried && name.trim() === ""
               ? translate("projects.repository.test.empty" as never)
+              : tried && name.trim().length > 200
+              ? translate("projects.repository.test.tooLong" as never, {
+                count: name.trim().length,
+              })
               : undefined}
           >
             <UI.TextInput
@@ -241,7 +245,8 @@ export function TestNameDialog(
               id="test-name"
               name="name"
               autoComplete="off"
-              invalid={tried && name.trim() === ""}
+              invalid={tried &&
+                (name.trim() === "" || name.trim().length > 200)}
               value={name}
               onChange={(next) => {
                 generation.current += 1;

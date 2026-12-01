@@ -1,6 +1,16 @@
 import { type Context } from "hono";
+import type { z } from "zod";
 import type { AuthVariables } from "../auth/middleware.ts";
-import { parseStrongIfMatch, StandardError } from "@bakery/contracts/http";
+import {
+  parseIdempotencyKey,
+  parseStrongIfMatch,
+  StandardError,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
+import {
+  readScopedCommandReplay,
+  storeScopedCommandReplay,
+} from "../../platform/command-replay.ts";
 import {
   type CursorBinding,
   decodeCursor,
@@ -17,9 +27,11 @@ import {
 } from "./coding-agent-payment.ts";
 import { jsonResponse, parseContract } from "./http.ts";
 import {
+  actorAllows,
   machineTransaction,
   type MachineTransactionClient,
   noStoreJsonResponse,
+  parseCursorQuery,
   readinessWorkflows,
 } from "./machines.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
@@ -32,19 +44,21 @@ export async function listModelProviderAccounts(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "modelProviderAccounts.list",
-    async (transaction, organization, principal) => {
+    async (transaction, organization, principal, actor) => {
+      const ownerFilter = actorAllows(actor, "worker:manage")
+        ? null
+        : principal.principalId;
       const binding: CursorBinding = {
         action: "modelProviderAccounts.list",
         organizationId: organization,
         principalId: principal.principalId,
         ordering: "createdAt:asc,id:asc",
-        filters: JSON.stringify({}),
+        filters: JSON.stringify({ ownerPrincipalId: ownerFilter }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const position = await decodeCursor(options.secret, cursor, binding);
       const rows = await transaction.query<
         Record<string, unknown> & {
@@ -52,7 +66,8 @@ export async function listModelProviderAccounts(
           id: string;
         }
       >(
-        `select id, provider, billing_route as "billingRoute",
+        `select id, provider, owner_principal_id as "ownerPrincipalId", kind,
+                plan, billing_route as "billingRoute",
                 display_identity as "displayIdentity", verified_at as "verifiedAt",
                 auth_state as "authState", last_checked_at as "lastCheckedAt",
                 quota_source as "quotaSource", quota_remaining as "quotaRemaining",
@@ -60,6 +75,7 @@ export async function listModelProviderAccounts(
          from bakery.model_provider_accounts
          where organization_id = $1
            and ($2::timestamptz is null or (created_at, id) > ($2, $3::uuid))
+           and ($5::uuid is null or owner_principal_id = $5)
          order by created_at asc, id asc
          limit $4`,
         [
@@ -67,10 +83,11 @@ export async function listModelProviderAccounts(
           position?.createdAt ?? null,
           position?.id ?? null,
           limit + 1,
+          ownerFilter,
         ],
       );
       const visible = rows.rows.slice(0, limit);
-      const items = visible.map((row) =>
+      const items = visible.map(({ created_at: _, ...row }) =>
         contractSchemas.ModelProviderAccount.parse({
           ...row,
           verifiedAt: row.verifiedAt ? iso(row.verifiedAt as Date) : null,
@@ -80,8 +97,6 @@ export async function listModelProviderAccounts(
           quotaObservedAt: row.quotaObservedAt
             ? iso(row.quotaObservedAt as Date)
             : null,
-          createdAt: undefined,
-          id: row.id,
         })
       );
       const last = visible.at(-1);
@@ -108,7 +123,7 @@ export async function listProviderBindings(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "worker:read",
     "workerProviderBindings.list",
     async (transaction, organization, principal) => {
       const binding: CursorBinding = {
@@ -119,8 +134,7 @@ export async function listProviderBindings(
         filters: JSON.stringify({ workerHostId }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const position = await decodeCursor(options.secret, cursor, binding);
       const rows = await transaction.query<
         Record<string, unknown> & {
@@ -286,7 +300,7 @@ export async function createProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.create",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
@@ -308,6 +322,148 @@ export async function createProviderAuthAttempt(
   );
 }
 
+export async function checkProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.check",
+    contractSchemas.Empty,
+    (workflows, base) => workflows.checkProviderBinding(base),
+  );
+}
+
+export async function signOutProviderBinding(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.signOut",
+    contractSchemas.Empty,
+    (workflows, base, actor) =>
+      workflows.signOutProviderBinding({
+        ...base,
+        mayManageMachines: actorAllows(actor, "worker:manage"),
+      }),
+  );
+}
+
+export async function chooseProviderBindingAccount(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  return await placementAction(
+    context,
+    options,
+    "workerProviderBindings.chooseAccount",
+    contractSchemas.WorkerProviderBindingAccountChoice,
+    (workflows, base, _actor, input) =>
+      workflows.chooseProviderBindingAccount({
+        ...base,
+        modelProviderAccountId: input.modelProviderAccountId,
+      }),
+  );
+}
+
+type PlacementActionBase = {
+  organizationId: OrganizationId;
+  principalId: string;
+  workerHostId: string;
+  bindingId: string;
+  metadata: { requestId: string; traceId: string };
+  now: Date;
+};
+
+async function placementAction<Input>(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+  action:
+    | "workerProviderBindings.check"
+    | "workerProviderBindings.signOut"
+    | "workerProviderBindings.chooseAccount",
+  schema: z.ZodType<Input>,
+  run: (
+    workflows: ReturnType<typeof readinessWorkflows>,
+    base: PlacementActionBase,
+    actor: Parameters<typeof actorAllows>[0],
+    input: Input,
+  ) => Promise<unknown>,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  const bindingId = context.req.param("bindingId") ?? "";
+  const idempotencyKey = parseIdempotencyKey(
+    context.req.header("Idempotency-Key"),
+  );
+  const input = await parseContract(context, schema);
+  const metadata = requestMetadataLocal(context);
+  return await machineTransaction(
+    context,
+    options,
+    "providerAccount:manageOwn",
+    action,
+    async (transaction, organization, principal, actor) => {
+      const replay = {
+        transaction,
+        scope: "organization" as const,
+        organizationId: organization,
+        principalId: principal.principalId,
+      };
+      const command = {
+        operation: action,
+        idempotencyKey,
+        target: `${workerHostId}/${bindingId}`,
+      };
+      const stored = await readScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+      });
+      if (stored) {
+        return jsonResponse(
+          JSON.parse(new TextDecoder().decode(stored.body)),
+          200,
+          true,
+        );
+      }
+      const workflows = readinessWorkflows(transaction, options);
+      await run(
+        workflows,
+        {
+          organizationId: organization,
+          principalId: principal.principalId,
+          workerHostId,
+          bindingId,
+          metadata,
+          now: new Date(),
+        },
+        actor,
+        input,
+      );
+      const projection = await bindingProjection(
+        transaction,
+        organization,
+        workerHostId,
+        bindingId,
+      );
+      await storeScopedCommandReplay({
+        replay,
+        input,
+        metadata: command,
+        encoded: {
+          status: 200,
+          body: new TextEncoder().encode(JSON.stringify(projection)),
+          headers: { "content-type": "application/json" },
+        },
+      });
+      return jsonResponse(projection, 200, false);
+    },
+  );
+}
+
 export async function getProviderAuthAttempt(
   context: Context<{ Variables: AuthVariables }>,
   options: ExecutionRouteOptions,
@@ -318,12 +474,13 @@ export async function getProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.get",
-    async (transaction, organization) => {
+    async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
       const result = await workflows.getProviderAuthAttempt({
         organizationId: organization,
+        principalId: principal.principalId,
         workerHostId,
         bindingId,
         authAttemptId,
@@ -349,7 +506,7 @@ export async function cancelProviderAuthAttempt(
   return await machineTransaction(
     context,
     options,
-    "worker:manage",
+    "providerAccount:manageOwn",
     "workerProviderAuth.cancel",
     async (transaction, organization, principal) => {
       const workflows = readinessWorkflows(transaction, options);
@@ -402,13 +559,19 @@ export async function reportProviderAuth(
       });
     },
   );
+  if (result.refusedReason) {
+    throw new StandardError({
+      code: "AUTH_FORBIDDEN",
+      params: { reason: result.refusedReason },
+    });
+  }
   const response = contractSchemas.WorkerProviderAuthAttempt.parse(
     result.response,
   );
   return noStoreJsonResponse(response, 200);
 }
 
-function requireIfMatchVersion(
+export function requireIfMatchVersion(
   context: Context<{ Variables: AuthVariables }>,
 ): number {
   const version = parseStrongIfMatch(context.req.header("If-Match"));
@@ -418,11 +581,15 @@ function requireIfMatchVersion(
   return version;
 }
 
-function requestMetadataLocal(context: Context<{ Variables: AuthVariables }>) {
+export function requestMetadataLocal(
+  context: Context<{ Variables: AuthVariables }>,
+) {
   return {
-    requestId: context.req.header("X-Bakery-Request-Id") ??
+    requestId:
+      suppliedCorrelationId(context.req.header("X-Bakery-Request-Id")) ??
+        crypto.randomUUID(),
+    traceId: suppliedCorrelationId(context.req.header("X-Bakery-Trace-Id")) ??
       crypto.randomUUID(),
-    traceId: context.req.header("X-Bakery-Trace-Id") ?? crypto.randomUUID(),
   };
 }
 

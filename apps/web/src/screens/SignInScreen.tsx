@@ -39,7 +39,10 @@ export type SignInScreenProps = {
    */
   readonly emailReadOnly?: boolean;
   readonly emailInvalid?: boolean;
+  readonly emailError?: MessageKey;
   readonly passwordInvalid?: boolean;
+  readonly passwordError?: MessageKey;
+  readonly passwordErrorParams?: Readonly<Record<string, string>>;
   /** The message under the fields when a sign-in attempt failed. */
   readonly failure?: MessageKey | null;
   /** Values for the failure message, such as the wait before another try. */
@@ -48,6 +51,7 @@ export type SignInScreenProps = {
   readonly failureTone?: "error" | "warning";
   /** Informational notice above the form (a second factor was demanded). */
   readonly notice?: MessageKey | null;
+  readonly returnKept?: boolean;
   /** Submit is disabled, `aria-busy`, and reads "Working…". */
   readonly pending?: boolean;
   readonly title?: MessageKey;
@@ -90,6 +94,7 @@ export function SignInScreen(
     context,
     description = "auth.signIn.description",
     email,
+    emailError = "problems.VALIDATION_FAILED.title",
     emailInvalid = false,
     emailReadOnly = false,
     failure = null,
@@ -109,9 +114,12 @@ export function SignInScreen(
     onSubmit,
     onUseDifferentAccount,
     password,
+    passwordError = "auth.signIn.passwordRequired",
+    passwordErrorParams,
     passwordInvalid = false,
     pending = false,
     registerHref,
+    returnKept = false,
     state,
     submitLabel = "auth.signIn.submit",
     title = "auth.signIn.title",
@@ -136,9 +144,13 @@ export function SignInScreen(
           description={translate("auth.sessionExpired.description")}
           title={translate("auth.sessionExpired.title")}
         />
-        <UI.InlineNotice tone="information">
-          {translate("auth.expired.notice")}
-        </UI.InlineNotice>
+        {returnKept
+          ? (
+            <UI.InlineNotice tone="information">
+              {translate("auth.expired.notice")}
+            </UI.InlineNotice>
+          )
+          : null}
         <UI.Button onClick={onSignInAgain}>
           {translate("auth.expired.signInAgain")}
         </UI.Button>
@@ -209,9 +221,7 @@ export function SignInScreen(
       >
         <UI.Stack gap="standard">
           <UI.Field
-            error={emailInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
-              : undefined}
+            error={emailInvalid ? translate(emailError) : undefined}
             htmlFor={SIGN_IN_EMAIL_FIELD_ID}
             label={translate("auth.signIn.email")}
             state={emailReadOnly ? "readonly" : "default"}
@@ -233,7 +243,7 @@ export function SignInScreen(
           </UI.Field>
           <UI.Field
             error={passwordInvalid
-              ? translate("problems.VALIDATION_FAILED.title")
+              ? translate(passwordError, passwordErrorParams)
               : undefined}
             htmlFor={SIGN_IN_PASSWORD_FIELD_ID}
             label={translate("auth.signIn.password")}

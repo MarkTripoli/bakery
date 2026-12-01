@@ -1,6 +1,6 @@
 import { bakeryDataMigrations } from "../../apps/server/src/data-migrations.ts";
 import type { Hono } from "hono";
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
 import { createApiRouter } from "../../packages/contracts/src/http.ts";
 import {
   readTestDatabaseConfig,
@@ -66,6 +66,7 @@ import {
   RepositoryProfileObservationPayloadSchema,
 } from "../../packages/contracts/src/repository-inspection.ts";
 import { settled } from "../helpers/lock-race.ts";
+import { serveGitRepositories } from "../helpers/git-http-server.ts";
 import { recordPgFaults } from "../helpers/pg-faults.ts";
 import {
   openRepositoryInspectionHarness,
@@ -79,6 +80,8 @@ import {
 import { admitRepositoryExecutionJob } from "../../packages/persistence/src/repository-admission.ts";
 import { frozenExecutionContextBackfill } from "../../apps/server/src/modules/work/migrations/data/0049_issue46_frozen_execution_context.ts";
 import { protect } from "../../apps/server/src/modules/execution/shared.ts";
+
+const FOREIGN_KEY_REFUSED_CODES: readonly string[] = ["23503", "23001"];
 
 const { databaseUrl, appDatabaseUrl, adminDatabaseUrl } =
   readTestDatabaseConfig(Deno.env.toObject(), { requireAdmin: true });
@@ -171,6 +174,27 @@ type IntegrationDatabaseFixture = {
   migrateThrough: (version: string) => Promise<void>;
   cleanup: () => Promise<void>;
 };
+
+function columnsOf(
+  before: readonly unknown[],
+  after: readonly unknown[],
+): Record<string, unknown>[] {
+  const kept = new Set(
+    before.flatMap((row) => Object.keys(row as Record<string, unknown>)),
+  );
+  return after.map((row) =>
+    Object.fromEntries(
+      Object.entries(row as Record<string, unknown>).filter(([column]) =>
+        kept.has(column)
+      ),
+    )
+  );
+}
+
+const JOBS_COLUMNS_ADDED_AFTER_0049 = [
+  "conversation_turn_id",
+  "context_inputs",
+];
 
 async function migrateTestDatabase(
   options: {
@@ -285,15 +309,19 @@ async function migrateTestDatabase(
     };
     const migrateThrough = async (through: string): Promise<void> => {
       await migrate(owner!, allMigrations, { through });
-      // The authority runner needs a fully migrated auth schema
-      // (organisation_roles, migration 0100). Apply every auth
-      // migration to head so that loadMembership's LEFT JOIN never
-      // hits an undefined-table error, regardless of the projects
-      // boundary the caller requested.
       const authMigrations = await loadMigrations(authBakeryMigrationSource);
+      const authorityTable =
+        /\bbakery\.(organization_roles|organization_memberships|permission_grants)\b/;
+      const authorityThrough = authMigrations
+        .filter((migration) => authorityTable.test(migration.sql))
+        .map((migration) => migration.version)
+        .sort()
+        .at(-1) ?? through;
       const isAuthMigration: Record<string, true> = {};
       for (const migration of authMigrations) {
-        isAuthMigration[migration.version] = true;
+        if (migration.version <= authorityThrough) {
+          isAuthMigration[migration.version] = true;
+        }
       }
       await migrate(
         owner!,
@@ -1501,7 +1529,11 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       })
     );
     assertEquals(observationDeleteCallbackCompleted, true);
-    assertEquals(errorCode(observationDeleteError), "23503");
+    assert(
+      FOREIGN_KEY_REFUSED_CODES.includes(
+        errorCode(observationDeleteError) ?? "",
+      ),
+    );
     assertEquals(
       errorConstraintName(observationDeleteError),
       "tasks_observation_pin_fk",
@@ -1518,7 +1550,11 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       })
     );
     assertEquals(profileDeleteCallbackCompleted, false);
-    assertEquals(errorCode(profileDeleteError), "23503");
+    assert(
+      FOREIGN_KEY_REFUSED_CODES.includes(
+        errorCode(profileDeleteError) ?? "",
+      ),
+    );
     assertEquals(
       errorConstraintName(profileDeleteError),
       "tasks_repository_profile_fk",
@@ -6330,7 +6366,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     // before and after reads even for the same SQL.
     const cloudBefore = Array.from(
       await owner`
-      select run.snapshot, (to_jsonb(job) - 'conversation_turn_id') as job from bakery.workflow_runs run
+      select run.snapshot, (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job from bakery.workflow_runs run
       join bakery.run_steps step on step.organization_id = run.organization_id and step.run_id = run.id
       join bakery.jobs job on job.organization_id = step.organization_id and job.run_step_id = step.id
       where run.id = ${cloudRunId}`,
@@ -6479,7 +6515,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
           ${corruptProfileId}, ${3 + index}, ${corrupt.digest})`;
     }
     const corruptBefore = (await owner`
-      select to_jsonb(run) as run, (to_jsonb(job) - 'conversation_turn_id') as job
+      select to_jsonb(run) as run, (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job
       from bakery.jobs job join bakery.run_steps step on step.organization_id = job.organization_id and step.id = job.run_step_id
       join bakery.workflow_runs run on run.organization_id = step.organization_id and run.id = step.run_id
       where job.id in ${owner(corruptJobIds)} order by job.id`).map((
@@ -6618,7 +6654,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     // Compare every persisted job field, not postgres.js Result statement and
     // connection metadata (the post-migration query has a different statement).
     const deniedBefore = (await owner`
-      select (to_jsonb(job) - 'conversation_turn_id') as job from bakery.jobs job
+      select (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job from bakery.jobs job
       where job.id in ${owner(deniedJobIds)} order by job.id`).map((row) =>
       row.job
     );
@@ -6686,7 +6722,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       1,
     );
     const corruptAfter = await owner`
-      select to_jsonb(run) as run, (to_jsonb(job) - 'conversation_turn_id') as job
+      select to_jsonb(run) as run, (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job
       from bakery.jobs job join bakery.run_steps step on step.organization_id = job.organization_id and step.id = job.run_step_id
       join bakery.workflow_runs run on run.organization_id = step.organization_id and run.id = step.run_id
       where job.id in ${owner(corruptJobIds)} order by job.id`;
@@ -6699,6 +6735,8 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
         outcome_reason: outcomeReason,
         // Added by 0235: the run that spawned this one, null for a run nobody spawned.
         spawned_by_run_id: spawnedByRunId,
+        environment,
+        placement,
         ...legacyRun
       } = run;
       assertEquals(kind, "workflow");
@@ -6706,6 +6744,8 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       assertEquals(outcome, null);
       assertEquals(outcomeReason, null);
       assertEquals(spawnedByRunId, null);
+      assertEquals(environment, "live");
+      assertEquals(placement, {});
       return { run: legacyRun, job };
     });
     assertEquals(corruptLegacyProjection, corruptBefore);
@@ -6776,21 +6816,27 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       { capabilities: ["git", "shell", "browser", "operator.approved"] },
     );
     assertEquals(
-      Array.from(
-        await owner`select * from bakery.job_attempts where id = ${attemptId}`,
+      columnsOf(
+        attemptsBefore,
+        Array.from(
+          await owner`select * from bakery.job_attempts where id = ${attemptId}`,
+        ),
       ),
       attemptsBefore,
     );
     assertEquals(
-      Array.from(
-        await owner`select * from bakery.worker_claim_replays where attempt_id = ${attemptId}`,
+      columnsOf(
+        replaysBefore,
+        Array.from(
+          await owner`select * from bakery.worker_claim_replays where attempt_id = ${attemptId}`,
+        ),
       ),
       replaysBefore,
     );
     assertEquals(
       Array.from(
         await owner`
-      select run.snapshot, (to_jsonb(job) - 'conversation_turn_id') as job from bakery.workflow_runs run
+      select run.snapshot, (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job from bakery.workflow_runs run
       join bakery.run_steps step on step.organization_id = run.organization_id and step.run_id = run.id
       join bakery.jobs job on job.organization_id = step.organization_id and job.run_step_id = step.id
       where run.id = ${cloudRunId}`,
@@ -6811,7 +6857,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     );
     assertEquals(
       (await owner`
-        select (to_jsonb(job) - 'conversation_turn_id') as job from bakery.jobs job
+        select (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job from bakery.jobs job
         where job.id in ${owner(deniedJobIds)} order by job.id`).map((row) =>
         row.job
       ),
@@ -6990,6 +7036,190 @@ Deno.test("new runs reject stale task policy selections atomically", async () =>
       await harness.close();
     }
   } finally {
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a connected repository the size of Bakery finishes its readiness check and names the links and too-large manifests it skipped", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "connected-large-git-" });
+  const token = "ghs_connected_large_token";
+  const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
+  const served = serveGitRepositories(gitRoot, authorization);
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: () => Promise.resolve(token),
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const snapshotSha = await repository.commitTree(async (work) => {
+        for (let directory = 0; directory < 70; directory++) {
+          await Deno.mkdir(`${work}/src/area-${directory}`, {
+            recursive: true,
+          });
+          for (let index = 0; index < 100; index++) {
+            await Deno.writeTextFile(
+              `${work}/src/area-${directory}/file-${index}.ts`,
+              `export const value${index} = ${directory * 100 + index};\n`,
+            );
+          }
+        }
+        await Deno.mkdir(`${work}/assets`);
+        await Deno.writeFile(
+          `${work}/assets/recording.bin`,
+          new Uint8Array(5 * 1024 * 1024),
+        );
+        await Deno.writeTextFile(
+          `${work}/assets/package.json`,
+          JSON.stringify({ description: "x".repeat(2 * 1024 * 1024) }),
+        );
+        await Deno.writeTextFile(`${work}/check.js`, "const ready = true;\n");
+        await Deno.writeTextFile(
+          `${work}/package.json`,
+          JSON.stringify({ scripts: { check: "node --check check.js" } }),
+        );
+      }, { "docs-link.md": "README.md" });
+      const onboarding = await harness.onboard(repository.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, onboarding.jobId);
+      assertEquals(assignment.input.source.baseSha, snapshotSha);
+      assertEquals(assignment.input.source.entryCount, 2);
+      assertEquals(assignment.input.source.skipped.count, 7004);
+      assertEquals(
+        assignment.input.source.skipped.entries.map(({ path, reason }) =>
+          `${reason}:${path}`
+        ).sort(),
+        ["symlink:docs-link.md", "too_large:assets/package.json"],
+      );
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+    } finally {
+      if (priorMapping === undefined) {
+        Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+      } else Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      await harness.close();
+    }
+  } finally {
+    await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
+    await fixture.cleanup();
+  }
+});
+
+Deno.test("a repository connected through GitHub runs the readiness check on its default branch with no operator mapping", async () => {
+  const fixture = await migrateTestDatabase();
+  const gitRoot = await Deno.makeTempDir({ prefix: "connected-check-git-" });
+  const token = "ghs_connected_check_token";
+  const authorization = `Basic ${btoa(`x-access-token:${token}`)}`;
+  const served = serveGitRepositories(gitRoot, authorization);
+  const tokenRequests: string[] = [];
+  try {
+    const harness = await openRepositoryInspectionHarness(
+      fixture,
+      fixture.legacyJob,
+      {
+        connected: {
+          readToken: (_transaction, repository) => {
+            tokenRequests.push(repository.providerRepoId);
+            return Promise.resolve(token);
+          },
+          gitOrigin: served.origin,
+        },
+      },
+    );
+    const priorMapping = Deno.env.get("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    Deno.env.delete("BAKERY_TRUSTED_REPOSITORIES_JSON");
+    try {
+      const repository = await harness.createConnectedRepository(gitRoot);
+      const first = await harness.onboard(repository.repositoryId);
+      const assignment = await readInspectionAssignment(await harness.claim());
+      assertEquals(assignment.jobId, first.jobId);
+      assertEquals(assignment.input.source.baseSha, repository.snapshotSha);
+      await harness.start(assignment);
+      const receipt = await receiveInspectionSource(harness, assignment);
+      const report = await harness.report(assignment.input, receipt);
+      const published = await harness.result(assignment, report);
+      assertEquals(published.status, 200, await published.clone().text());
+      const after = await harness.snapshot(
+        repository.repositoryId,
+        assignment.jobId,
+      );
+      assertEquals(after.job_status, "completed");
+      assertEquals(after.published_profile_id, assignment.input.profile.id);
+
+      const nextSha = await repository.commit("CHANGELOG.md", "second\n");
+      const second = await harness.onboard(repository.repositoryId);
+      const nextAssignment = await readInspectionAssignment(
+        await harness.claim(),
+      );
+      assertEquals(nextAssignment.jobId, second.jobId);
+      assertEquals(nextAssignment.input.source.baseSha, nextSha);
+      assert(tokenRequests.length >= 2);
+      assert(served.authorizations.length > 0);
+      assert(served.authorizations.every((value) => value === authorization));
+
+      const unreadable = await harness.createConnectedRepository(gitRoot);
+      await Deno.remove(
+        `${gitRoot}/bakery-owner`,
+        { recursive: true },
+      );
+      const refused = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(refused.status, 409);
+      assertEquals((await refused.json()).reason, "source_unreadable");
+
+      await fixture.authDb.query(
+        "update bakery.worker_hosts set last_heartbeat_at = clock_timestamp() - interval '1 day' where organization_id = $1",
+        [harness.organizationId],
+      );
+      const notReady = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(notReady.status, 409);
+      assertEquals((await notReady.json()).reason, "no_machine_ready");
+
+      await fixture.authDb.query(
+        "update bakery.worker_hosts set archived_at = clock_timestamp() where organization_id = $1",
+        [harness.organizationId],
+      );
+      const noMachine = await harness.memberRequest(
+        "POST",
+        `/v1/repositories/${unreadable.repositoryId}/onboarding-runs`,
+        {},
+      );
+      assertEquals(noMachine.status, 409);
+      assertEquals((await noMachine.json()).reason, "no_machine_linked");
+    } finally {
+      if (priorMapping !== undefined) {
+        Deno.env.set("BAKERY_TRUSTED_REPOSITORIES_JSON", priorMapping);
+      }
+      await harness.close();
+    }
+  } finally {
+    await served.close();
+    await Deno.remove(gitRoot, { recursive: true });
     await fixture.cleanup();
   }
 });

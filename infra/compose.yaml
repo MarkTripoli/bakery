@@ -7,9 +7,9 @@ secrets:
 services:
   s3-fixture:
     profiles: ["s3-fixture"]
-    image: docker.io/adobe/s3mock:4.5.0@sha256:c7e19931d107941feae26b5b9c5a2e331f2a2ff661dc64b4afb3fb10bb10ae22
+    image: docker.io/adobe/s3mock:5.2.3@sha256:ab01a6946750f451ca215a47e91030695b260e4003b8a5a6201d25029b8fca92
     environment:
-      initialBuckets: bakery-skill-fixture
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: bakery-skill-fixture
     ports:
       - target: 9090
         published: "${BAKERY_S3_FIXTURE_PORT:-0}"
@@ -18,7 +18,7 @@ services:
     mem_limit: 768m
 
   config-guard:
-    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     command:
       - sh
       - -eu
@@ -37,7 +37,7 @@ services:
     restart: "no"
 
   postgres:
-    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     # Local and test stacks only (production Postgres is configured elsewhere):
     # commits are acknowledged before their WAL flush. On a shared developer
     # disk a durable flush can take seconds (#275: fdatasync ~2 s/op measured
@@ -51,6 +51,7 @@ services:
       - -c
       - synchronous_commit=${BAKERY_LOCAL_POSTGRES_SYNCHRONOUS_COMMIT:-off}
     environment:
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${BAKERY_LOCAL_POSTGRES_PASSWORD:-bakery-local-postgres}
       POSTGRES_DB: postgres
@@ -83,7 +84,7 @@ services:
         condition: service_completed_successfully
 
   redis:
-    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     command: [
       "redis-server",
       "--appendonly",
@@ -111,7 +112,7 @@ services:
       retries: 30
 
   inngest:
-    image: inngest/inngest:v1.44.0@sha256:d5365a31f8bf504dc2d54ddd114fcdc1a0413f8b57a450365c095ab6234ad8c2
+    image: inngest/inngest:v1.53.0@sha256:cae99a7f08bf0c5c4b94d311c51f8bb90c18ecf5d24595933243e97a22d35bb4
     command:
       - sh
       - -eu
@@ -168,7 +169,7 @@ services:
       retries: 30
 
   migrate:
-    image: denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
     working_dir: /workspace
     command:
       - deno
@@ -197,7 +198,7 @@ services:
   # facts are the point, and a file uploaded a minute ago should have them. Runs
   # as the owner because it writes probe answers and clears requests.
   probe-runner:
-    image: denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
     working_dir: /workspace
     command:
       - sh
@@ -215,7 +216,7 @@ services:
     restart: unless-stopped
 
   storage-purges:
-    image: denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
     working_dir: /workspace
     command:
       - sh
@@ -233,7 +234,10 @@ services:
     restart: unless-stopped
 
   server:
-    image: denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+      target: tooling
     working_dir: /workspace
     command:
       - sh
@@ -263,10 +267,13 @@ services:
           # server may run: it takes one UUID and execs Deno on the fixed
           # worker module with pinned flags. Granting Deno itself would allow
           # anything through `deno eval`.
-          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid --allow-run=/workspace/infra/draft-worker/launch.sh apps/server/src/main.ts
+          repository_check_parent="$$(mktemp -d)"
+          export TMPDIR="$$repository_check_parent"
+          exec deno run "$$@" --allow-env --allow-net --allow-sys=uid "--allow-read=apps/server/src/modules/catalog/bundled-skills,$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" "--allow-write=$$BAKERY_SKILL_FILE_ROOT,$$repository_check_parent" --allow-run=/workspace/infra/draft-worker/launch.sh,/workspace/infra/server-exec/git.sh,/usr/bin/stat apps/server/src/main.ts
     environment:
       BAKERY_ENV: ${BAKERY_ENV:-development}
       BAKERY_SERVER_HOST: 0.0.0.0
+      BAKERY_SKILL_FILE_ROOT: /var/lib/bakery/skills
       BAKERY_DRAFT_ISOLATION: process
       # Isolated draft workers at once (#243, #297); empty = the default (4).
       BAKERY_DRAFT_WORKER_POOL_SIZE: ${BAKERY_DRAFT_WORKER_POOL_SIZE:-}
@@ -304,6 +311,7 @@ services:
       BAKERY_INNGEST_LOCAL_COMPOSE: "1"
     volumes:
       - ..:/workspace:ro
+      - skill-files:/var/lib/bakery
     depends_on:
       postgres:
         condition: service_healthy
@@ -332,7 +340,7 @@ services:
 
   worker:
     profiles: ["worker"]
-    image: denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
     working_dir: /workspace
     command:
       - sh
@@ -412,6 +420,7 @@ volumes:
   postgres-data:
   redis-data:
   worker-state:
+  skill-files:
 
 networks:
   app:

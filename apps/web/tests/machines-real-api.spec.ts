@@ -142,8 +142,6 @@ test.describe("real API machines authenticated projections", () => {
     );
     await page.getByLabel("Name").fill(name);
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
-    await page.getByRole("button", { name: "Continue" }).click();
     const request = await requestPromise;
     expect(request.headers()["idempotency-key"]).toBeTruthy();
     await expect(page.locator('[data-ui-component="setupKey"]')).toBeVisible();
@@ -218,6 +216,7 @@ test.describe("real API machines authenticated projections", () => {
         "failedChecks",
         "credentialGeneration",
         "inventoryRevision",
+        "meteredModelReady",
       ]),
     );
     for (const check of body.failedChecks) {

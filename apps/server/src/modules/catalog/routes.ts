@@ -8,7 +8,12 @@ import type {
 import type { ActionRegistry } from "@bakery/contracts/action-registry";
 import type { Context } from "hono";
 import { contractSchemas } from "@bakery/contracts/contracts";
-import { createApiRouter, StandardError } from "@bakery/contracts/http";
+import {
+  createApiRouter,
+  SKILL_FILE_STORAGE_UNCONFIGURED,
+  StandardError,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
 import { CatalogImplementedAction } from "@bakery/contracts/implemented-actions";
 import type { PgDatabase } from "../../platform/database.ts";
 import type { AuthVariables } from "../auth/middleware.ts";
@@ -42,8 +47,8 @@ import {
 } from "./publication.ts";
 import { SkillFileStore, type SkillFileStoreOperations } from "./storage.ts";
 import type {
-  normalizeSkillSourceLocator,
   SkillSourceAdapter,
+  SkillSourceLocatorNormalizer,
 } from "./source-adapters.ts";
 import type { LocalSkillVersionInput } from "./validation.ts";
 import {
@@ -144,8 +149,10 @@ function actionContext(
   return {
     request: context.req.raw,
     params: context.req.param(),
-    requestId: context.req.header("x-request-id") ?? crypto.randomUUID(),
-    traceId: context.req.header("x-trace-id") ?? crypto.randomUUID(),
+    requestId: suppliedCorrelationId(context.req.header("x-request-id")) ??
+      crypto.randomUUID(),
+    traceId: suppliedCorrelationId(context.req.header("x-trace-id")) ??
+      crypto.randomUUID(),
     signal: context.req.raw.signal,
     ...createActionContext(context),
   };
@@ -159,7 +166,7 @@ export function createCatalogRoutes(options: {
   skillFileRoot?: string;
   skillFileStore?: SkillFileStoreOperations;
   sourceAdapter?: SkillSourceAdapter;
-  normalizeSourceLocator?: typeof normalizeSkillSourceLocator;
+  normalizeSourceLocator?: SkillSourceLocatorNormalizer;
   /**
    * A registry built by the caller, so the same catalog operations can be
    * composed into another surface (the worker tool gateway) without a second
@@ -253,7 +260,10 @@ export function createCatalogRoutes(options: {
         throw new Error("SKILL_VERSION_PUBLICATION_PREPARATION_MISSING");
       }
       if (!store) {
-        throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+        throw new StandardError({
+          code: "DEPENDENCY_UNAVAILABLE",
+          params: { reason: SKILL_FILE_STORAGE_UNCONFIGURED },
+        });
       }
       stage.proof = await storeLocalSkillVersionPublication(
         stage.preparation,

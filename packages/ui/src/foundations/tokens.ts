@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 28c03083b428943dacd15a8a938e1142c6555a8ed598a3030f01219e988b35c6. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest c6d3a59ab014c98a2ff9a50dbf33df2339919d4cbebd88a597f86ca88c74b884. */
 export const semanticTokens = {
   "border.default": "--border-default",
   "border.emphasis": "--border-emphasis",
@@ -55,7 +55,12 @@ export const semanticTokens = {
   "color.surface": "--color-surface",
   "color.surface.raised": "--color-surface-raised",
   "color.surface.subtle": "--color-surface-subtle",
+  "color.syntax.comment": "--color-syntax-comment",
+  "color.syntax.danger": "--color-syntax-danger",
   "color.syntax.foreground": "--color-syntax-foreground",
+  "color.syntax.key": "--color-syntax-key",
+  "color.syntax.literal": "--color-syntax-literal",
+  "color.syntax.string": "--color-syntax-string",
   "color.syntax.success": "--color-syntax-success",
   "color.syntax.surface": "--color-syntax-surface",
   "color.theme.preview.dark.accent": "--color-theme-preview-dark-accent",

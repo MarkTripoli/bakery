@@ -340,7 +340,7 @@ Deno.test("an administrator reads and tunes the alert rules, pages the history a
     await f.pgDatabase.query("delete from bakery.alert_states");
     await f.pgDatabase.query("delete from bakery.alert_events");
     await hook.close();
-    await f.close();
+    await f.finish();
     await Deno.remove(keyFile);
   }
 });

@@ -1,3 +1,5 @@
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "@bakery/contracts/skill-storage-reasons";
+import { SOURCE_UNAVAILABLE_REASONS } from "@bakery/contracts/source-reasons";
 import {
   type ApiProblem,
   ApiProblemError,
@@ -39,6 +41,7 @@ export type SafeProblem = Readonly<{
    * `source_policy_changed`; never free text.
    */
   reason?: string;
+  existingResourceId?: string;
   /** Stable issue codes of a 422, such as a storage probe outcome. */
   issueCodes?: readonly string[];
   /** A 422's field paths (JSON Pointers) and plain messages. */
@@ -49,6 +52,14 @@ export type ApiFailure =
   | { readonly kind: "problem"; readonly problem: SafeProblem }
   | { readonly kind: "network" }
   | { readonly kind: "invalid-response"; readonly status: number };
+
+export const ACCOUNT_NOT_YOURS_REASON = "account_not_yours";
+
+export function isAccountNotYours(failure: ApiFailure): boolean {
+  return failure.kind === "problem" &&
+    failure.problem.code === "AUTH_FORBIDDEN" &&
+    failure.problem.reason === ACCOUNT_NOT_YOURS_REASON;
+}
 
 export type ApiResult<T> =
   | { readonly ok: true; readonly data: T }
@@ -64,6 +75,11 @@ export type NotificationMarkAllReadResponse =
   ClientOutputMap["NotificationMarkAllReadResult"];
 export type NotificationCursorQuery = ClientInputMap["NotificationCursorQuery"];
 
+export type WorkerMaintenanceResponse =
+  ClientOutputMap["WorkerMaintenanceOperation"];
+export type WorkerLinkRequestResponse = ClientOutputMap["WorkerLinkRequest"];
+export type WorkerLinkRequestApprove =
+  ClientInputMap["WorkerLinkRequestApprove"];
 export type TaskListResponse = ClientOutputMap["Page<Task>"];
 export type TaskCursorQuery = ClientInputMap["TaskCursorQuery"];
 export type TaskCreate = ClientInputMap["TaskCreate"];
@@ -83,6 +99,9 @@ export type WorkflowDraftUpdate = ClientInputMap["WorkflowDraftUpdate"];
 export type ValidationReportResponse = ClientOutputMap["ValidationReport"];
 export type TaskResponse = ClientOutputMap["Task"];
 export type RunListResponse = ClientOutputMap["Page<Run>"];
+export type RunRequestsResponse = ClientOutputMap["RunRequests"];
+export type GroupsResponse = ClientOutputMap["Groups"];
+export type RunRequestResponse = RunRequestsResponse["requests"][number];
 export type RunResponse = ClientOutputMap["Run"];
 export type RunControlCapabilities = ClientOutputMap["RunControlCapabilities"];
 export type RouteContinuationOffersResponse =
@@ -90,6 +109,7 @@ export type RouteContinuationOffersResponse =
 export type RouteContinuationAdmit = ClientInputMap["RouteContinuationAdmit"];
 export type RouteContinuationResponse = ClientOutputMap["RouteContinuation"];
 export type HandoffManifestResponse = ClientOutputMap["HandoffManifestRecord"];
+export type StepGivenResponse = ClientOutputMap["StepGiven"];
 export type HandoffContinueInput = ClientInputMap["HandoffContinue"];
 export type HandoffContinuationResponse =
   ClientOutputMap["HandoffContinuation"];
@@ -216,6 +236,9 @@ export type IntegrationResourceUpdate =
 export type ConnectionCheck = ClientOutputMap["ConnectionCheck"];
 export type IntegrationAuthAttemptCreated =
   ClientOutputMap["IntegrationAuthAttemptCreated"];
+export type MySlackLink = ClientOutputMap["MySlackLink"];
+export type MySlackLinkAttemptCreated =
+  ClientOutputMap["MySlackLinkAttemptCreated"];
 export type AuditEventPage = ClientOutputMap["Page<AuditEvent>"];
 export type AuditEventItem = AuditEventPage["items"][number];
 export type AuditEventsQuery = ClientInputMap["AuditQuery"];
@@ -302,12 +325,18 @@ export type TicketRoutingRulesReplace =
   ClientInputMap["TicketRoutingRulesReplace"];
 export type WorkerResponse = ClientOutputMap["WorkerHost"];
 export type DispatchBlockersResponse = ClientOutputMap["DispatchBlockers"];
+export type MachineModelListResponse = ClientOutputMap["Page<MachineModel>"];
 export type WorkerEnrollmentListResponse =
   ClientOutputMap["Page<WorkerEnrollmentSummary>"];
 export type WorkerEnrollmentResponse = ClientOutputMap["WorkerEnrollment"];
 export type EnrollmentStatus = ClientOutputMap["EnrollmentStatus"];
 export type WorkerComponentListResponse =
   ClientOutputMap["Page<WorkerComponent>"];
+export type WorkerAttemptListResponse =
+  ClientOutputMap["Page<WorkerAttemptRead>"];
+export type WorkerAttemptResponse = WorkerAttemptListResponse["items"][number];
+export type WorkerAttemptState =
+  ClientInputMap["WorkerAttemptListQuery"]["state"];
 export type WorkerProviderBindingListResponse =
   ClientOutputMap["Page<WorkerProviderBinding>"];
 export type WorkerProviderAuthAttemptResponse =
@@ -318,6 +347,9 @@ export type WorkerProviderBindingResponse =
   ClientOutputMap["WorkerProviderBinding"];
 export type WorkerProviderBindingCreate =
   ClientInputMap["WorkerProviderBindingCreate"];
+export type ModelProviderAccountListResponse =
+  ClientOutputMap["Page<ModelProviderAccount>"];
+export type SkillFileBytes = ClientOutputMap["BinarySkillFile"];
 export type ProviderRouteListResponse = ClientOutputMap["Page<ProviderRoute>"];
 export type ProviderRouteResponse = ClientOutputMap["ProviderRoute"];
 export type RouteHealthResponse = ClientOutputMap["RouteHealth"];
@@ -410,6 +442,20 @@ export type SkillListResponse = ClientOutputMap["Page<Skill>"];
 export type SkillScope = SkillResponse["scope"];
 /** One revision of a skill, draft, published or retired, with its file manifest. */
 export type SkillVersionResponse = ClientOutputMap["SkillVersion"];
+export type SkillCreate = ClientInputMap["SkillCreate"];
+export type SkillSourceCreate = ClientInputMap["SkillSourceCreate"];
+export type SkillImport = ClientInputMap["SkillImport"];
+export type SkillImportResult = ClientOutputMap["SkillImportResult"];
+export type SkillImportRun = ClientOutputMap["Run"];
+export type SkillSourceCheck = ClientOutputMap["SkillSourceUpdateCheck"];
+export type SkillDraftResponse = ClientOutputMap["SkillDraft"];
+export type SkillDraftFileResponse = ClientOutputMap["SkillDraftFile"];
+export type SkillDraftCheckResponse = ClientOutputMap["SkillDraftCheck"];
+export type SkillDraftUpdate = Omit<ClientInputMap["SkillDraftUpdate"], "id">;
+export type SkillDraftFileSave = Omit<
+  ClientInputMap["SkillDraftFileSave"],
+  "id"
+>;
 export type SkillVersionListResponse = ClientOutputMap["Page<SkillVersion>"];
 /** One agent or workflow version that names a skill, and which of its versions. */
 export type SkillUsageListResponse = ClientOutputMap["Page<SkillUsage>"];
@@ -1373,6 +1419,13 @@ export type BakeryApiClient = {
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerResponse>>;
   };
+  readonly modelProviderAccounts: {
+    readonly list: (options: {
+      readonly organizationId: string;
+      readonly cursor?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<ModelProviderAccountListResponse>>;
+  };
   /** The models work may be sent to (`/v1/provider-routes`). The server lists them for the whole organization. */
   readonly providerRoutes: {
     readonly list: (options: {
@@ -1410,6 +1463,33 @@ export type BakeryApiClient = {
       readonly id: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<DispatchBlockersResponse>>;
+    readonly models: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<MachineModelListResponse>>;
+  };
+  readonly workerLinkRequests: {
+    readonly find: (options: {
+      readonly organizationId: string;
+      readonly userCode: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerLinkRequestResponse>>;
+    readonly approve: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly input: WorkerLinkRequestApprove;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerLinkRequestResponse>>;
+    readonly decline: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerLinkRequestResponse>>;
   };
   readonly workerEnrollments: {
     readonly list: (options: {
@@ -1446,6 +1526,30 @@ export type BakeryApiClient = {
       readonly limit?: number;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerComponentListResponse>>;
+  };
+  readonly workerMaintenance: {
+    readonly refreshInventory: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly operationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerMaintenanceResponse>>;
+  };
+  readonly workerAttempts: {
+    readonly list: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly state: WorkerAttemptState;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerAttemptListResponse>>;
   };
   readonly workerProviderBindings: {
     readonly list: (options: {
@@ -1803,6 +1907,12 @@ export type BakeryApiClient = {
       readonly idempotencyKey: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationConnection>>;
+    readonly remove: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly version: number;
+      readonly idempotencyKey: string;
+    }) => Promise<ApiResult<IntegrationConnection>>;
     /** `POST /v1/integration-connections/:id/checks`: the provider health probe. */
     readonly check: (options: {
       readonly organizationId: string;
@@ -1837,6 +1947,7 @@ export type BakeryApiClient = {
      * session storage only.
      */
     readonly create: (options: {
+      readonly provider?: "github" | "slack";
       readonly organizationId: string;
       readonly idempotencyKey: string;
       /** Refresh this connection's access instead of adding a new one. */
@@ -1845,6 +1956,18 @@ export type BakeryApiClient = {
       readonly returnPath?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<IntegrationAuthAttemptCreated>>;
+  };
+  readonly mySlackLink: {
+    readonly get: (
+      organizationId: string,
+      signal?: AbortSignal,
+    ) => Promise<ApiResult<MySlackLink>>;
+    readonly start: (
+      organizationId: string,
+    ) => Promise<ApiResult<MySlackLinkAttemptCreated>>;
+    readonly unlink: (
+      organizationId: string,
+    ) => Promise<ApiResult<MySlackLink>>;
   };
   readonly browserSessions: {
     readonly list: (
@@ -1960,6 +2083,35 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<RunListResponse>>;
+  readonly listGroups: (options: {
+    readonly organizationId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<GroupsResponse>>;
+  readonly listRunRequests: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunRequestsResponse>>;
+  readonly listMyRunRequests: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunRequestsResponse>>;
+  readonly readStepGiven: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly stepKey: string;
+    readonly runStepId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<StepGivenResponse>>;
+  readonly restartRunStep: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly stepKey: string;
+    readonly note?: string;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<unknown>>;
   readonly controlRun: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -2126,7 +2278,7 @@ export type BakeryApiClient = {
     readonly tries: number;
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
-  }) => Promise<ApiResult<null>>;
+  }) => Promise<ApiResult<{ readonly addedTries: number }>>;
   /** Settles an unknown attempt by reading GitHub; it never sends a second merge. */
   readonly reconcileMergeAttempts: (options: {
     readonly organizationId: string;
@@ -2187,6 +2339,12 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SkillVersionListResponse>>;
+  readonly readSkillFile: (options: {
+    readonly organizationId: string;
+    readonly versionId: string;
+    readonly path: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillFileBytes>>;
   /** The agent and workflow versions that use one skill, one page of a cursor list. */
   readonly listSkillUsedBy: (options: {
     readonly organizationId: string;
@@ -2250,6 +2408,124 @@ export type BakeryApiClient = {
     readonly idempotencyKey?: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<SkillResponse>>;
+  readonly listSkillSources: (options: {
+    readonly organizationId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<ClientOutputMap["Page<SkillSource>"]>>;
+  readonly createSkillSource: (options: {
+    readonly organizationId: string;
+    readonly input: SkillSourceCreate;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillSource>>;
+  readonly importSkill: (options: {
+    readonly organizationId: string;
+    readonly input: SkillImport;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillImportRun>>;
+  readonly getSkillImport: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillImportResult>>;
+  readonly checkSkillSource: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillSourceCheck>>;
+  readonly takeSkillSourceUpdate: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly revision: string;
+    readonly version: number;
+    readonly idempotencyKey: string;
+  }) => Promise<ApiResult<SkillImportRun>>;
+  readonly setSkillActiveVersion: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly versionId: string;
+    readonly version: number;
+    readonly idempotencyKey: string;
+  }) => Promise<ApiResult<SkillResponse>>;
+  readonly createSkill: (options: {
+    readonly organizationId: string;
+    readonly input: SkillCreate;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillResponse>>;
+  readonly openSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly getSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly getSkillDraftFile: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly fileId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftFileResponse>>;
+  readonly updateSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly input: SkillDraftUpdate;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly saveSkillDraftFile: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly input: SkillDraftFileSave;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly renameSkillDraftFile: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly path: string;
+    readonly newPath: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly deleteSkillDraftFile: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly fileId: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftResponse>>;
+  readonly discardSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<void>>;
+  readonly checkSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillDraftCheckResponse>>;
+  readonly publishSkillDraft: (options: {
+    readonly organizationId: string;
+    readonly id: string;
+    readonly version: number;
+    readonly idempotencyKey?: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<SkillVersionResponse>>;
   readonly copySkill: (options: {
     readonly organizationId: string;
     readonly id: string;
@@ -2843,10 +3119,20 @@ function safeProblem(problem: ApiProblem): SafeProblem | null {
       }
       : {}),
     ...((problem.code === "STATE_CONFLICT" ||
-        problem.code === "PRECONDITION_FAILED") &&
-        typeof problem.reason === "string" &&
-        /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason)
+            problem.code === "PRECONDITION_FAILED") &&
+          typeof problem.reason === "string" &&
+          /^[a-z][a-z0-9_]{0,63}$/.test(problem.reason) ||
+        problem.code === "DEPENDENCY_UNAVAILABLE" &&
+          typeof problem.reason === "string" &&
+          (SOURCE_UNAVAILABLE_REASONS.has(problem.reason) ||
+            problem.reason === SKILL_FILE_STORAGE_UNCONFIGURED) ||
+        problem.code === "AUTH_FORBIDDEN" &&
+          problem.reason === ACCOUNT_NOT_YOURS_REASON
       ? { reason: problem.reason }
+      : {}),
+    ...(problem.code === "STATE_CONFLICT" &&
+        typeof problem.existingResourceId === "string"
+      ? { existingResourceId: problem.existingResourceId }
       : {}),
     ...(problem.issueCodes ? { issueCodes: problem.issueCodes } : {}),
     ...(problem.issues ? { issues: problem.issues } : {}),
@@ -3754,6 +4040,17 @@ export function createBakeryApiClient({
         );
       },
     },
+    modelProviderAccounts: {
+      list(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["modelProviderAccounts.list"]({
+              cursor: options.cursor,
+            }, { signal: options.signal }),
+        );
+      },
+    },
     providerRoutes: {
       list(options) {
         return workerResult(
@@ -3807,6 +4104,52 @@ export function createBakeryApiClient({
           options.organizationId,
           (scoped) =>
             scoped.actions["machines.dispatchBlockers"]({ id: options.id }, {
+              signal: options.signal,
+            }),
+        );
+      },
+      models(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["machines.models"]({
+              id: options.id,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+    },
+    workerLinkRequests: {
+      find(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerLinkRequests.find"](
+              { userCode: options.userCode },
+              { signal: options.signal },
+            ),
+        );
+      },
+      approve(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerLinkRequests.approve"](
+              { id: options.id, ...options.input },
+              {
+                idempotencyKey: options.idempotencyKey,
+                signal: options.signal,
+              },
+            ),
+        );
+      },
+      decline(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerLinkRequests.decline"]({ id: options.id }, {
+              idempotencyKey: options.idempotencyKey,
               signal: options.signal,
             }),
         );
@@ -3866,6 +4209,45 @@ export function createBakeryApiClient({
           (scoped) =>
             scoped.actions["workerComponents.list"]({
               id: options.id,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+    },
+    workerMaintenance: {
+      refreshInventory(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.create"]({
+              id: options.id,
+              verb: "refresh_inventory",
+            }, {
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+      get(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerMaintenance.get"]({
+              id: options.id,
+              operationId: options.operationId,
+            }, { signal: options.signal }),
+        );
+      },
+    },
+    workerAttempts: {
+      list(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerAttempts.list"]({
+              id: options.id,
+              state: options.state,
               cursor: options.cursor,
               limit: options.limit,
             }, { signal: options.signal }),
@@ -5396,6 +5778,21 @@ export function createBakeryApiClient({
           return failed(error);
         }
       },
+      async remove(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "integrationConnections.remove"
+            ]({ id: options.id }, {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+            }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
       async check(options) {
         try {
           return {
@@ -5458,7 +5855,7 @@ export function createBakeryApiClient({
             data: await scoped(options.organizationId).actions[
               "integrationAuthAttempts.create"
             ]({
-              provider: "github",
+              provider: options.provider ?? "github",
               ...(options.reconnectConnectionId === undefined
                 ? {}
                 : { reconnectConnectionId: options.reconnectConnectionId }),
@@ -5469,6 +5866,48 @@ export function createBakeryApiClient({
               idempotencyKey: options.idempotencyKey,
               signal: options.signal,
             }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    mySlackLink: {
+      async get(organizationId, signal) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(organizationId).actions["mySlackLink.get"](
+              {},
+              { signal },
+            ),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+
+      async start(organizationId) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(organizationId).actions[
+              "mySlackLinkAttempts.create"
+            ]({}),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+
+      async unlink(organizationId) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(organizationId).actions["mySlackLink.delete"](
+              {},
+            ),
           };
         } catch (error) {
           return failed(error);
@@ -6609,6 +7048,28 @@ export function createBakeryApiClient({
       }
     },
 
+    async readStepGiven(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runSteps.given"](
+          {
+            id: options.runId,
+            stepKey: options.stepKey,
+            runStepId: options.runStepId,
+          },
+          { signal: options.signal },
+        );
+        if (data.stepKey !== options.stepKey) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
     async getHandoffManifest(options) {
       organizationId = options.organizationId;
       try {
@@ -6703,6 +7164,73 @@ export function createBakeryApiClient({
         ) {
           throw new ApiTransportError("protocol", 201);
         }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listGroups(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["groups.list"]({}, {
+          signal: options.signal,
+        });
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listRunRequests(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runRequests.list"](
+          { id: options.runId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listMyRunRequests(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runRequests.mine"](
+          { id: options.runId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async restartRunStep(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runSteps.takeOver"](
+          {
+            id: options.runId,
+            stepKey: options.stepKey,
+            mode: "restart",
+            ...(options.note === undefined ? {} : { note: options.note }),
+          },
+          {
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);
@@ -6959,11 +7487,11 @@ export function createBakeryApiClient({
     async allowMoreRepairTries(options) {
       organizationId = options.organizationId;
       try {
-        await client.actions["runRepairAllowances.create"](
+        const data = await client.actions["runRepairAllowances.create"](
           { id: options.runId, tries: options.tries },
           { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );
-        return { ok: true, data: null };
+        return { ok: true, data };
       } catch (error) {
         return failed(error);
       } finally {
@@ -7159,6 +7687,21 @@ export function createBakeryApiClient({
             ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
             ...(options.limit === undefined ? {} : { limit: options.limit }),
           },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async readSkillFile(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillFiles.get"](
+          { id: options.versionId, path: options.path },
           { signal: options.signal },
         );
         return { ok: true, data };
@@ -7435,6 +7978,312 @@ export function createBakeryApiClient({
         if (data.id !== options.id) {
           throw new ApiTransportError("protocol", 200);
         }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listSkillSources(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillSources.list"](
+          { cursor: options.cursor, limit: options.limit },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createSkillSource(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillSources.create"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async importSkill(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skills.import"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getSkillImport(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillImports.get"](
+          { id: options.id },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async checkSkillSource(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skills.sourceUpdate"](
+          { id: options.id },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        if (data.skillId !== options.id) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async takeSkillSourceUpdate(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skills.takeSourceUpdate"](
+          { id: options.id, revision: options.revision },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async setSkillActiveVersion(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skills.setActiveVersion"](
+          { id: options.id, versionId: options.versionId },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+          },
+        );
+        if (data.id !== options.id) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createSkill(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skills.create"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async openSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDrafts.open"](
+          { id: options.id },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDrafts.get"](
+          { id: options.id },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getSkillDraftFile(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDraftFiles.get"](
+          { id: options.id, fileId: options.fileId },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async updateSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDrafts.update"](
+          { id: options.id, ...options.input },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async saveSkillDraftFile(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDraftFiles.save"](
+          { id: options.id, ...options.input },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async renameSkillDraftFile(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDraftFiles.rename"](
+          { id: options.id, path: options.path, newPath: options.newPath },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async deleteSkillDraftFile(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDraftFiles.delete"](
+          { id: options.id, fileId: options.fileId },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async discardSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        await client.actions["skillDrafts.discard"](
+          { id: options.id },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
+        return { ok: true, data: undefined };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async checkSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDrafts.check"](
+          { id: options.id },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async publishSkillDraft(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["skillDrafts.publish"](
+          { id: options.id },
+          {
+            ifMatch: versionEtag(options.version),
+            idempotencyKey: options.idempotencyKey,
+            signal: options.signal,
+          },
+        );
         return { ok: true, data };
       } catch (error) {
         return failed(error);
@@ -7965,7 +8814,7 @@ export function createBakeryApiClient({
             ...options.input,
           },
           {
-            ifMatch: String(options.input.expectedVersion),
+            ifMatch: versionEtag(options.input.expectedVersion),
             idempotencyKey: options.idempotencyKey,
             signal: options.signal,
           },

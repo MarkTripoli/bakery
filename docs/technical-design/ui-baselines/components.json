@@ -1,5 +1,5 @@
 {
-  "revision": "280ddb1ddce9c8a1d526b6bcccbc4e489305d22fefaafca4d72a8b9510007620",
+  "revision": "83a9adfa741fd21c32d1d154aa78b265c3e68be67e1cb90c314cda9570ac714c",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -461,8 +461,10 @@
         "keyboard": []
       },
       "tokens": [
+        "--color-destructive",
         "--color-fg",
         "--space-0",
+        "--space-2",
         "--tracking-heading-page",
         "--tracking-heading-section",
         "--tracking-normal",
@@ -1541,7 +1543,8 @@
         "book",
         "plus",
         "chevron-right",
-        "close"
+        "close",
+        "error"
       ],
       "states": [
         "default"
@@ -1603,7 +1606,8 @@
             "book",
             "plus",
             "chevron-right",
-            "close"
+            "close",
+            "error"
           ],
           "states": [
             "default"
@@ -6982,6 +6986,369 @@
       }
     },
     {
+      "id": "ui.statusPage",
+      "name": "StatusPage",
+      "description": "Fills the content area with a scene, one heading, one sentence and one next step when a page cannot be shown: not found, a server error, no access, offline, reconnecting or maintenance.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/StatusPage",
+      "usage": {
+        "whenToUse": "Explain why a whole page cannot show and give one way forward: a missing page, a failed route, no access or a lost connection.",
+        "whenNotToUse": "Do not use it for a failure inside one region of a drawn page (use ErrorState) or while waiting (use PageSkeleton or LoadingScreen).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "region",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "The heading takes focus when the page appears. The scene is decorative."
+      },
+      "tokens": [
+        "--color-fg",
+        "--color-fg-muted",
+        "--layout-field-label",
+        "--layout-inspector",
+        "--space-0",
+        "--space-10",
+        "--space-2",
+        "--space-4",
+        "--space-6",
+        "--type-body",
+        "--type-heading-page"
+      ],
+      "variants": [
+        "not-found",
+        "server-error",
+        "forbidden",
+        "offline",
+        "reconnecting",
+        "maintenance"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws the status page with its scene, heading, sentence and button.",
+          "variants": [
+            "not-found",
+            "server-error",
+            "forbidden",
+            "offline",
+            "reconnecting",
+            "maintenance"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component StatusPage; no Paper frame names it."
+    },
+    {
+      "id": "ui.pageSkeleton",
+      "name": "PageSkeleton",
+      "description": "Draws the shape of a page while its data loads, in four layouts, under the page's own title when it is known, so nothing moves when the content arrives.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/PageSkeleton",
+      "usage": {
+        "whenToUse": "Hold a page's place for a short wait inside the app shell: a list, a detail page, settings or a task.",
+        "whenNotToUse": "Do not use it for the whole-app wait before the shell can draw (use LoadingScreen) or after an error is known.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "Announced once as a busy status with its label; the shapes are hidden from assistive tech."
+      },
+      "tokens": [
+        "--layout-field-label",
+        "--layout-inspector",
+        "--space-0",
+        "--space-3",
+        "--space-6"
+      ],
+      "variants": [
+        "table",
+        "detail",
+        "settings",
+        "task"
+      ],
+      "states": [
+        "loading"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws each page layout: table, detail, settings and task.",
+          "variants": [
+            "table",
+            "detail",
+            "settings",
+            "task"
+          ],
+          "states": [
+            "loading"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component PageSkeleton; no Paper frame names it."
+    },
+    {
+      "id": "ui.loadingScreen",
+      "name": "LoadingScreen",
+      "description": "Fills the window with the loading scene and one line while the app cannot draw its shell yet.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/LoadingScreen",
+      "usage": {
+        "whenToUse": "Cover the wait before the app shell can draw: the first load, the session check and the organization load.",
+        "whenNotToUse": "Do not use it inside the app shell or together with a page skeleton: a wait there shows PageSkeleton.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "Announced once as a busy status with its line; the scene is decorative. The line stops pulsing when the person asks for reduced motion."
+      },
+      "tokens": [
+        "--color-fg-muted",
+        "--color-surface",
+        "--duration-disclosure",
+        "--ease-standard",
+        "--layout-inspector",
+        "--space-0",
+        "--space-10",
+        "--space-4",
+        "--space-6",
+        "--type-body"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "loading"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws the loading scene in the active theme with its line.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "loading"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component LoadingScreen; no Paper frame names it."
+    },
+    {
       "id": "ui.spinner",
       "name": "Spinner",
       "description": "A small turning ring beside a line that says what is being waited for; it stays still under reduced motion and is hidden from screen readers.",
@@ -8045,6 +8412,143 @@
       "paperAbsentReason": "Designed in the #71 UX design comment (2026-11-13), section A \"Editor\"; no Paper frame names it."
     },
     {
+      "id": "ui.codeEditor",
+      "name": "CodeEditor",
+      "description": "Shows or edits code and files with line numbers and syntax colour, on CodeMirror; read-only it is the viewer.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/CodeEditor",
+      "usage": {
+        "whenToUse": "Shows or edits code and files with line numbers and syntax colour, on CodeMirror; read-only it is the viewer.",
+        "whenNotToUse": "Do not use it for prose that people write together (use DocumentEditor) or for a single value (use a text field).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "textbox",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab adds two spaces; Shift+Tab removes them",
+          "Escape, then Tab, leaves the editor",
+          "Read-only, Tab moves focus on",
+          "Mod-Z undoes and Mod-Shift-Z redoes"
+        ],
+        "targetSize": "The whole editing surface is the target",
+        "notes": "One multi-line text field named by aria-label. Read-only keeps the text selectable and reports aria-readonly."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-surface",
+        "--color-syntax-comment",
+        "--color-syntax-key",
+        "--color-syntax-literal",
+        "--color-syntax-string",
+        "--focus-offset",
+        "--focus-width",
+        "--font-mono",
+        "--radius-surface",
+        "--space-0",
+        "--space-16",
+        "--space-3",
+        "--space-5",
+        "--type-caption",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "editable",
+        "readOnly"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an editable YAML file, a Markdown file with front matter and a read-only shell script.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "editable",
+            "readOnly"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1146, not in Paper."
+    },
+    {
       "id": "ui.suggestionCard",
       "name": "SuggestionCard",
       "description": "One suggestion from an agent beside the text it would change, with Accept and Reject; it says plainly when it no longer fits or when its outcome is not known.",
@@ -8238,7 +8742,8 @@
         "--type-control"
       ],
       "variants": [
-        "default"
+        "default",
+        "row"
       ],
       "states": [
         "closed",
@@ -8269,7 +8774,8 @@
           "id": "contract",
           "description": "Exercises the documented Disclosure states across required contexts: closed and open.",
           "variants": [
-            "default"
+            "default",
+            "row"
           ],
           "states": [
             "closed",
@@ -20708,6 +21214,262 @@
       "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no segmented or stacked bar."
     },
     {
+      "id": "ui.problemList",
+      "name": "ProblemList",
+      "description": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/ProblemList",
+      "usage": {
+        "whenToUse": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+        "whenNotToUse": "Do not use it for one condition about nearby content (use InlineNotice) or for form field errors (use Field).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [
+          "Enter on a row jumps to the problem",
+          "Enter on the toggle shows or hides the list"
+        ],
+        "targetSize": "Rows and buttons are at least the coarse target height",
+        "notes": "The status line is a polite live region and can take focus. Rows that jump are buttons named by where and what."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-destructive",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-status-success",
+        "--color-status-warning",
+        "--focus-offset",
+        "--focus-width",
+        "--space-0",
+        "--space-16",
+        "--space-2",
+        "--space-3",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-control",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "open",
+        "closed"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an open list with errors, a fix and warnings, and a closed ready line.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "open",
+            "closed"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1146 UX design comment, component ProblemList; no Paper frame names it."
+    },
+    {
+      "id": "ui.markdownPreview",
+      "name": "MarkdownPreview",
+      "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/MarkdownPreview",
+      "usage": {
+        "whenToUse": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "group",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "A code box or table that scrolls sideways takes focus and a name; the caller supplies translated labels."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--color-border",
+        "--color-canvas",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-selection",
+        "--color-surface-subtle",
+        "--font-mono",
+        "--radius-control",
+        "--space-2",
+        "--space-4",
+        "--type-caption",
+        "--type-meta"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1146, not in Paper."
+    },
+    {
       "id": "ui.statTile",
       "name": "StatTile",
       "description": "One figure with its label, a line of detail and an optional help tip; it can be chosen when it carries an action.",
@@ -23810,6 +24572,7 @@
         "--border-default",
         "--border-none",
         "--color-border",
+        "--color-destructive",
         "--color-fg",
         "--color-fg-muted",
         "--color-status-warning",

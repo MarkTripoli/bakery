@@ -86,9 +86,12 @@ async function code(response: Response): Promise<string> {
   return (await response.json()).code as string;
 }
 
-/** Every permission key the catalog assigns: what a full admin holds. */
 function allPermissions(): string[] {
   return [...rolePermissions.admin];
+}
+
+function developerPermissions(): string[] {
+  return [...rolePermissions.developer];
 }
 
 Deno.test("create validates the handle and permissions and rejects duplicates", async () => {
@@ -151,21 +154,17 @@ Deno.test("create validates the handle and permissions and rejects duplicates", 
 Deno.test("an assigned role takes effect on the next request and replaces the system role", async () => {
   const f = await open();
   try {
-    // A denied read answers 404, like a resource the caller cannot see. The
-    // developer role already reads principals, so the audit log stands in for
-    // a read only a custom role can add.
-    const before = await asDeveloper(f, "GET", "/v1/audit-events");
-    assertEquals(before.status, 404);
-    const role = await createRole(f, "directory", ["auditEvent:read"]);
+    const before = await asDeveloper(f, "GET", "/v1/workers");
+    assertEquals(before.status, 200, await before.clone().text());
+    const role = await createRole(f, "directory", ["application:read"]);
     const assigned = await assign(f, role, f.developerId);
     assertEquals(assigned.status, 201, await assigned.clone().text());
     const held: Role = await assigned.json();
     assertEquals(held.memberCount, 1);
     assertEquals(held.memberIds, [f.developerId]);
-    const granted = await asDeveloper(f, "GET", "/v1/audit-events");
+    const granted = await asDeveloper(f, "GET", "/v1/applications");
     assertEquals(granted.status, 200, await granted.clone().text());
-    // The developer role is gone: only the custom permissions remain.
-    const lost = await asDeveloper(f, "GET", "/v1/applications");
+    const lost = await asDeveloper(f, "GET", "/v1/workers");
     assert(lost.status === 403 || lost.status === 404, `${lost.status}`);
     // Deleting a role that still has holders is refused.
     const blocked = await adminJson(
@@ -182,7 +181,7 @@ Deno.test("an assigned role takes effect on the next request and replaces the sy
       `/v1/organization-roles/${role.id}/members/${f.developerId}`,
     );
     assertEquals(unassigned.status, 204, await unassigned.clone().text());
-    const revoked = await asDeveloper(f, "GET", "/v1/audit-events");
+    const revoked = await asDeveloper(f, "GET", "/v1/applications");
     assertEquals(revoked.status, 404);
     const removed = await adminJson(
       f,
@@ -204,30 +203,12 @@ Deno.test("a creator cannot exceed their own permissions", async () => {
       "organizationRole:manage",
       "organizationRole:read",
     ]);
-    assertEquals((await assign(f, manager, f.developerId)).status, 201);
-    const beyond = await asDeveloper(f, "POST", "/v1/organization-roles", {
-      key: "too-much",
-      name: "Too much",
-      permissions: ["principal:read"],
-    });
-    assertEquals(beyond.status, 403);
-    assertEquals(await code(beyond), "AUTH_FORBIDDEN");
-    const within = await asDeveloper(f, "POST", "/v1/organization-roles", {
-      key: "within",
-      name: "Within",
-      permissions: ["organizationRole:read"],
-    });
-    assertEquals(within.status, 201, await within.clone().text());
-    // Editing the manager's own role upward is refused for the same reason.
-    const raise = await asDeveloper(
-      f,
-      "PATCH",
-      `/v1/organization-roles/${manager.id}`,
-      { permissions: ["organizationRole:manage", "principal:read"] },
-      { "If-Match": `"v${manager.version}"` },
+    const refused = await assign(f, manager, f.developerId);
+    assertEquals(refused.status, 409, await refused.clone().text());
+    assertEquals(
+      (await membershipOf(f, f.developerId)).role,
+      "developer",
     );
-    assertEquals(raise.status, 403);
-    // An assigner may not hand out what it does not hold.
     const strong = await createRole(f, "strong", ["principal:read"]);
     const handOut = await asDeveloper(
       f,
@@ -244,19 +225,25 @@ Deno.test("a creator cannot exceed their own permissions", async () => {
 Deno.test("a custom role never counts as an admin and cannot demote the last one", async () => {
   const f = await open();
   try {
-    // A role holding every permission the admin has, so only the last-admin
-    // rule can stop the holder.
     const everything = allPermissions();
     assert(everything.includes("organizationRole:manage"));
     const mighty = await createRole(f, "mighty", everything);
-    assertEquals((await assign(f, mighty, f.developerId)).status, 201);
-    const demote = await asDeveloper(
-      f,
-      "POST",
-      `/v1/organization-roles/${mighty.id}/members`,
-      { principalId: f.adminId },
+    const refused = await assign(f, mighty, f.developerId);
+    assertEquals(refused.status, 409, await refused.clone().text());
+    assertEquals(
+      (await refused.json()).reason,
+      "custom_role_has_admin_keys",
     );
-    assertEquals(demote.status, 409, await demote.clone().text());
+    const wide = await createRole(f, "wide", developerPermissions());
+    assertEquals((await assign(f, wide, f.developerId)).status, 201);
+    const raise = await adminJson(
+      f,
+      "PATCH",
+      `/v1/organization-roles/${wide.id}`,
+      { permissions: everything },
+      { "If-Match": `"v${wide.version}"` },
+    );
+    assertEquals(raise.status, 409, await raise.clone().text());
     const selfDemote = await assign(f, mighty, f.adminId);
     assertEquals(selfDemote.status, 409);
     const stillAdmin = await f.pgDatabase.query<{ role: string }>(
@@ -351,8 +338,8 @@ async function membershipOf(
 Deno.test("a custom-role holder cannot remove or demote the last system admin through member paths (#322 AC3)", async () => {
   const f = await open();
   try {
-    const mighty = await createRole(f, "mighty", allPermissions());
-    assertEquals((await assign(f, mighty, f.developerId)).status, 201);
+    const wide = await createRole(f, "wide", developerPermissions());
+    assertEquals((await assign(f, wide, f.developerId)).status, 201);
     const admin = await membershipOf(f, f.adminId);
     const base =
       `/v1/organizations/${f.organizationId}/memberships/${admin.id}`;

@@ -23,11 +23,12 @@ type Destination = NonNullable<ReturnType<typeof landingDestination>>;
  * reader can no longer reach, says so here and offers the way back.
  */
 export function NotificationOpening(
-  { id, revision, onLand, onBack }: {
+  { id, revision, onLand, onBack, onMissing }: {
     id: string;
     revision: number | null;
     onLand: (destination: Destination) => void;
     onBack: () => void;
+    onMissing: () => void;
   },
 ) {
   const { translate } = useI18n();
@@ -69,6 +70,12 @@ export function NotificationOpening(
     onLand(destination);
   }, [destination, onLand]);
 
+  const missing = target.isError && target.error.kind === "problem" &&
+    target.error.problem.code === "RESOURCE_NOT_FOUND";
+  useEffect(() => {
+    if (missing) onMissing();
+  }, [missing, onMissing]);
+
   const gone = !target.isPending && !target.isError && destination === null;
   const sharedKind = target.data === undefined
     ? null
@@ -88,7 +95,7 @@ export function NotificationOpening(
   return (
     <UI.Stack gap="spacious">
       <UI.Heading level="page">{translate("notifications.title")}</UI.Heading>
-      {target.isError
+      {target.isError && !missing
         ? (
           <UI.InlineNotice
             tone="error"

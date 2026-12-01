@@ -1,6 +1,7 @@
 {
   "name": "@bakery/config",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "version": "0.0.0",
   "exports": {
@@ -22,8 +23,8 @@
     "build": "deno check src/env.ts"
   },
   "dependencies": {
-    "@sentry/core": "11.6.0",
-    "@sentry/deno": "11.6.0",
-    "zod": "4.5.4"
+    "@sentry/core": "11.20.0",
+    "@sentry/deno": "11.20.0",
+    "zod": "4.6.7"
   }
 }

@@ -20,6 +20,7 @@ export type ApiProblem = {
   retryWithoutAfter?: boolean;
   /** Which state rule a 409 STATE_CONFLICT refused on, e.g. `approval_required`. */
   reason?: string;
+  existingResourceId?: string;
   /** Stable `code` of each reported issue, in order, e.g. a probe outcome. */
   issueCodes?: readonly string[];
   /** Each reported issue's field path (a JSON Pointer) and plain message, bounded. */
@@ -146,7 +147,7 @@ export type BinaryArtifactClientResponse =
     contentRange: string;
   };
 export type ClientOutputMap = {
-  [Name in ClientSchemaName]: Name extends "BinaryArtifact"
+  [Name in ClientSchemaName]: Name extends "BinaryArtifact" | "BinarySkillFile"
     ? BinaryArtifactClientResponse
     : ClientInputMap[Name];
 };
@@ -645,6 +646,9 @@ function safeProblem(value: unknown): ApiProblem | undefined {
       ? { retryWithoutAfter: declared.retryWithoutAfter }
       : {}),
     ...(typeof declared.reason === "string" ? { reason: declared.reason } : {}),
+    ...(typeof declared.existingResourceId === "string"
+      ? { existingResourceId: declared.existingResourceId }
+      : {}),
     ...(issueCodes(declared.issues)
       ? { issueCodes: issueCodes(declared.issues) }
       : {}),
@@ -756,7 +760,8 @@ export function createBakeryClient(options: BakeryClientOptions): BakeryClient {
         path = path.replace(`{${name}}`, encodeURIComponent(value));
       }
 
-      const binaryOutput = descriptor.output === "BinaryArtifact";
+      const binaryOutput = descriptor.output === "BinaryArtifact" ||
+        descriptor.output === "BinarySkillFile";
       const headers = new Headers({
         Accept: binaryOutput ? "application/octet-stream" : "application/json",
         "X-Request-Id": requestOptions.requestId ?? createRequestId(),

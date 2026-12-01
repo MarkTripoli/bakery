@@ -5,6 +5,7 @@ import {
   createRouter,
   Navigate,
   redirect,
+  useLocation,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -23,10 +24,12 @@ import { installationStatus } from "./app/installation-status-cache.ts";
 import type { SessionController } from "./app/session.ts";
 import {
   AppLayout,
+  AppLoadingScreen,
   RouteError,
   RouteNotFound,
   RoutePending,
 } from "./shell/AppLayout.tsx";
+import { ROUTE_PENDING_MS } from "./shell/page-skeleton-variant.ts";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { IssuePage } from "./pages/IssuePage.tsx";
 import { ProjectsPage } from "./pages/ProjectsPage.tsx";
@@ -42,7 +45,10 @@ import { FileVersionPage } from "./pages/FileVersionPage.tsx";
 import { folderPathOf } from "./pages/files/files-state.ts";
 import { AgentPage } from "./pages/AgentPage.tsx";
 import { EvaluationRunPage } from "./pages/EvaluationRunPage.tsx";
+import { AddSkillPage } from "./pages/AddSkillPage.tsx";
+import { SkillEditorPage } from "./pages/SkillEditorPage.tsx";
 import { SkillPage } from "./pages/SkillPage.tsx";
+import { SkillUpdatePage } from "./pages/SkillUpdatePage.tsx";
 import { skillFilter, skillSearch } from "./pages/library/skills-state.ts";
 import { BuiltInWorkflowPage } from "./pages/BuiltInWorkflowPage.tsx";
 import { WorkflowPage } from "./pages/WorkflowPage.tsx";
@@ -50,6 +56,7 @@ import { MachinesPage } from "./pages/MachinesPage.tsx";
 import { MachineDetailPage } from "./pages/MachineDetailPage.tsx";
 import { MachineModelNewPage } from "./pages/MachineModelNewPage.tsx";
 import { MachineAddPage } from "./pages/MachineAddPage.tsx";
+import { MachineLinkPage } from "./pages/MachineLinkPage.tsx";
 import { MachineWizardPage } from "./pages/MachineWizardPage.tsx";
 import { TaskCoordinationPage } from "./pages/task-coordination/TaskCoordinationPage.tsx";
 import { WorkflowEditorPage } from "./pages/library/WorkflowEditorPage.tsx";
@@ -116,6 +123,10 @@ import { TotpSetupPage } from "./pages/TotpSetupPage.tsx";
 import { BackupCodesPage } from "./pages/BackupCodesPage.tsx";
 import { TotpDisablePage } from "./pages/TotpDisablePage.tsx";
 import { SecurityHubPage } from "./pages/SecurityHubPage.tsx";
+import {
+  isSlackLinkNotice,
+  type SlackLinkNotice,
+} from "./screens/LinkedSlackSection.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
 import { PasskeysPage } from "./pages/PasskeysPage.tsx";
 import { AddPasskeyPage } from "./pages/AddPasskeyPage.tsx";
@@ -360,8 +371,50 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "library-skill-add",
+    path: "/library/skills/add",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
     id: "library-skill",
     path: "/library/skills/$skillId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-skill-edit",
+    path: "/library/skills/$skillId/edit",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-skill-update",
+    path: "/library/skills/$skillId/update",
     classification: "production",
     states: [
       "loading",
@@ -505,6 +558,19 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "machine-link",
+    path: "/machines/link",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "error",
+      "forbidden",
+      "offline",
+    ],
+  },
+  {
     id: "machine-new-by-hand",
     path: "/machines/new/by-hand",
     classification: "production",
@@ -534,8 +600,38 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "machine-accounts",
+    path: "/machines/$machineId/accounts",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
     id: "machine-checks",
     path: "/machines/$machineId/checks",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "machine-work",
+    path: "/machines/$machineId/work",
     classification: "production",
     states: [
       "loading",
@@ -1378,7 +1474,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppLayout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
-  pendingComponent: RoutePending,
+  pendingComponent: AppLoadingScreen,
+  pendingMs: ROUTE_PENDING_MS,
 });
 
 const projectsRoute = createRoute({
@@ -1723,12 +1820,43 @@ const strippedLanding = {
   resetScroll: false,
 } as const;
 
+const skillAddRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/add",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AddSkillPage,
+  errorComponent: ProtectedRouteError,
+});
+
 const skillRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library/skills/$skillId",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => <SkillPage skillId={skillRoute.useParams().skillId} />,
+  errorComponent: ProtectedRouteError,
+});
+
+const skillUpdateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/$skillId/update",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <SkillUpdatePage skillId={skillUpdateRoute.useParams().skillId} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const skillEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/$skillId/edit",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <SkillEditorPage skillId={skillEditRoute.useParams().skillId} />
+  ),
   errorComponent: ProtectedRouteError,
 });
 
@@ -1765,6 +1893,15 @@ const machineNewRoute = createRoute({
   component: () => (
     <MachineAddPage finishId={machineNewRoute.useSearch().finish} />
   ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/link",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: MachineLinkPage,
   errorComponent: ProtectedRouteError,
 });
 
@@ -1818,6 +1955,34 @@ const machineChecksRoute = createRoute({
       machineId={machineChecksRoute.useParams().machineId}
       tab="checks"
       focusChecks={machineChecksRoute.useSearch().focus === "checks"}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineAccountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/accounts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineAccountsRoute.useParams().machineId}
+      tab="accounts"
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineWorkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/work",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineWorkRoute.useParams().machineId}
+      tab="work"
     />
   ),
   errorComponent: ProtectedRouteError,
@@ -2168,13 +2333,28 @@ const installationAuditRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const organizationAccessRoute = createRoute({
+function OrganizationAccessRoutePage() {
+  const onInvitations = useLocation({
+    select: (location) =>
+      location.pathname.replace(/\/$/, "").endsWith("/invitations"),
+  });
+  return (
+    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
+  );
+}
+
+const organizationAccessLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/settings/organization/access",
+  id: "organization-access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="members" />,
+  component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
+});
+
+const organizationAccessRoute = createRoute({
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access",
 });
 
 const organizationServiceAccountsRoute = createRoute({
@@ -2187,12 +2367,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => organizationAccessLayoutRoute,
   path: "/settings/organization/access/invitations",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="invitations" />,
-  errorComponent: ProtectedRouteError,
 });
 
 const repositoryRoute = createRoute({
@@ -2203,6 +2379,7 @@ const repositoryRoute = createRoute({
     check: typeof search.check === "string" && isUuid(search.check)
       ? search.check
       : undefined,
+    settings: search.settings === true ? true : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
@@ -2301,13 +2478,20 @@ const organizationIntegrationsRoute = createRoute({
     search: Record<string, unknown>,
   ): {
     githubConnection?: ReturnType<typeof parseConnectionOutcome>;
+    slackConnection?: ReturnType<typeof parseConnectionOutcome>;
     connectionId?: string;
+    removed?: string;
   } => {
     const connectionId = search[CONNECTION_ID_PARAMETER];
+    const removed = search.removed;
     return {
+      removed: typeof removed === "string" && isUuid(removed)
+        ? removed
+        : undefined,
       githubConnection: parseConnectionOutcome(
         search[CONNECTION_OUTCOME_PARAMETER],
       ),
+      slackConnection: parseConnectionOutcome(search.slackConnection),
       connectionId: typeof connectionId === "string" && isUuid(connectionId)
         ? connectionId
         : undefined,
@@ -2316,39 +2500,58 @@ const organizationIntegrationsRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { githubConnection, connectionId } = organizationIntegrationsRoute
-      .useSearch();
+    const { githubConnection, slackConnection, connectionId, removed } =
+      organizationIntegrationsRoute.useSearch();
     return (
       <OrganizationIntegrationsPage
+        removedId={removed ?? null}
         connectionId={connectionId ?? null}
-        outcome={githubConnection ?? null}
+        outcome={githubConnection ?? slackConnection ?? null}
+        outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
     );
   },
   errorComponent: ProtectedRouteError,
 });
 
+function parseRepositoriesAdded(value: unknown): number | undefined {
+  const count = typeof value === "number"
+    ? value
+    : typeof value === "string" && /^\d{1,6}$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 const organizationIntegrationConnectionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/integrations/$connectionId",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { githubConnection?: ReturnType<typeof parseConnectionOutcome> } => ({
+  ): {
+    githubConnection?: ReturnType<typeof parseConnectionOutcome>;
+    slackConnection?: ReturnType<typeof parseConnectionOutcome>;
+    repositoriesAdded?: number;
+  } => ({
     githubConnection: parseConnectionOutcome(
       search[CONNECTION_OUTCOME_PARAMETER],
     ),
+    slackConnection: parseConnectionOutcome(search.slackConnection),
+    repositoriesAdded: parseRepositoriesAdded(search.repositoriesAdded),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
     const { connectionId } = organizationIntegrationConnectionRoute
       .useParams();
-    const { githubConnection } = organizationIntegrationConnectionRoute
-      .useSearch();
+    const { githubConnection, slackConnection, repositoriesAdded } =
+      organizationIntegrationConnectionRoute.useSearch();
     return (
       <ConnectionPage
         connectionId={connectionId}
-        outcome={githubConnection ?? null}
+        repositoriesAdded={repositoriesAdded ?? null}
+        outcome={githubConnection ?? slackConnection ?? null}
+        outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
     );
   },
@@ -2482,16 +2685,22 @@ const securityRoute = createRoute({
   path: "/settings/security",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { confirmed?: boolean } => ({
+  ): { confirmed?: boolean; slackLink?: SlackLinkNotice } => ({
     confirmed: searchFlag(search.confirmed) || undefined,
+    slackLink: isSlackLinkNotice(search.slackLink)
+      ? search.slackLink
+      : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { confirmed } = securityRoute.useSearch();
+    const { confirmed, slackLink } = securityRoute.useSearch();
     return (
       <InSettings section="shell.navigation.security">
-        <SecurityHubPage confirmed={confirmed === true} />
+        <SecurityHubPage
+          confirmed={confirmed === true}
+          slackResult={slackLink ?? null}
+        />
       </InSettings>
     );
   },
@@ -2698,8 +2907,10 @@ const notificationsRoute = createRoute({
     item?: string;
     open?: string;
     r?: number;
+    missing?: boolean;
   } => ({
     view: isNotificationView(search.view) ? search.view : undefined,
+    missing: searchFlag(search.missing) || undefined,
     item: typeof search.item === "string" && isUuid(search.item)
       ? search.item
       : undefined,
@@ -2714,7 +2925,7 @@ const notificationsRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { view, item, open, r } = notificationsRoute.useSearch();
+    const { view, item, open, r, missing } = notificationsRoute.useSearch();
     const navigate = notificationsRoute.useNavigate();
     const landNavigate = useNavigate();
     if (open !== undefined) {
@@ -2737,12 +2948,21 @@ const notificationsRoute = createRoute({
               search: {},
               replace: true,
             })}
+          onMissing={() =>
+            void navigate({
+              to: NOTIFICATIONS_PATH,
+              search: { missing: true },
+              replace: true,
+            })}
         />
       );
     }
     return (
       <NotificationsPage
         item={item ?? null}
+        missing={missing === true}
+        onMissingShown={() =>
+          void navigate({ to: NOTIFICATIONS_PATH, search: {}, replace: true })}
         view={view ?? "all"}
         onOpenRow={(row) =>
           void navigate({
@@ -3048,12 +3268,18 @@ const routeTree = rootRoute.addChildren([
   workflowEditorRoute,
   builtInWorkflowRoute,
   agentRoute,
+  skillAddRoute,
   skillRoute,
+  skillEditRoute,
+  skillUpdateRoute,
   evaluationRunRoute,
   machineNewRoute,
   machineNewByHandRoute,
+  machineLinkRoute,
   machineDetailRoute,
   machineChecksRoute,
+  machineAccountsRoute,
+  machineWorkRoute,
   machineModelsRoute,
   machineModelNewRoute,
   statusRoute,
@@ -3084,8 +3310,10 @@ const routeTree = rootRoute.addChildren([
   deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute,
-  organizationInvitationsRoute,
+  organizationAccessLayoutRoute.addChildren([
+    organizationAccessRoute,
+    organizationInvitationsRoute,
+  ]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
@@ -3135,7 +3363,8 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 
 export const router = createRouter({
   routeTree,
-  defaultPendingMs: 0,
+  defaultPendingComponent: RoutePending,
+  defaultPendingMs: ROUTE_PENDING_MS,
   // Populated per render by `<RouterProvider context={{ api, session }} />`
   // in `main.tsx`, once those singletons exist; `createRouter` only needs a
   // value satisfying the type.

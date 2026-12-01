@@ -102,29 +102,33 @@ Deno.test("Slack's documented plain, rotating and warning responses parse", () =
   assertEquals(slackTokenResponseSchema.parse(warned), warned);
 });
 
-Deno.test("the app registration is exactly the client pair the host stores", () => {
+Deno.test("the app registration is the client pair plus the signing secret the host stores", () => {
   const registration = slackProviderManifest.appRegistration;
   assertEquals(registration?.kind, "client-credentials");
   if (registration?.kind !== "client-credentials") return;
   assertEquals(
     registration.fields.map((field) => field.id),
-    ["client_id", "client_secret"],
+    ["client_id", "client_secret", "signing_secret"],
   );
   assertEquals(
     registration.fields.map((field) => field.secret),
-    [false, true],
+    [false, true, true],
   );
 });
 
-Deno.test("the bot asks for the features that exist and no private-channel history", () => {
+Deno.test("the bot asks for the features that exist, direct messages included, and thread history wherever it is invited", () => {
   assertEquals([...SLACK_BOT_SCOPES], [
     "app_mentions:read",
     "channels:history",
     "channels:read",
     "chat:write",
     "commands",
+    "groups:history",
+    "im:history",
+    "im:read",
+    "im:write",
+    "mpim:history",
   ]);
-  assertEquals(SLACK_BOT_SCOPES.includes("groups:history" as never), false);
   assertEquals(
     [...slackServerProvider.impl.connect.scopes],
     [...SLACK_BOT_SCOPES],
@@ -251,7 +255,7 @@ Deno.test("an organization-wide grant never validates as a workspace installatio
 Deno.test("a refusal this build does not name still offers a retry", async () => {
   assertEquals(
     await slackServerProvider.impl.health.check(
-      context(() => json({ ok: false, error: "not_authed" })),
+      context(() => json({ ok: false, error: "fatal_error" })),
     ),
     { healthy: false, reason: "dependency_refused", retryable: true },
   );

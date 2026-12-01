@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useId } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -31,6 +31,7 @@ export type RegisteredApp = {
   readonly ownerLogin: string;
   readonly ownerType: string;
   readonly registeredAt: string | null;
+  readonly public: boolean | null;
   readonly permissions: readonly (readonly [name: string, level: string])[];
   /** Active revision of each stored secret; never a value. */
   readonly secrets: StoredSecretRevisions;
@@ -60,6 +61,31 @@ export function parseAppName(value: string): string | null {
   return name.length >= 1 && name.length <= APP_NAME_MAX_LENGTH ? name : null;
 }
 
+export type AppOwner = "account" | "organization";
+
+export type AppOwnerChoice = {
+  readonly owner: AppOwner;
+  readonly organizationLogin: string;
+  readonly anyAccount: boolean;
+  readonly onOwnerChange: (owner: AppOwner) => void;
+  readonly onOrganizationLoginChange: (value: string) => void;
+  readonly onAnyAccountChange: (anyAccount: boolean) => void;
+};
+
+export function parseOrganizationLogin(value: string): string | null {
+  const login = value.trim();
+  return login.length >= 1 ? login : null;
+}
+
+export function appAdvancedSettingsUrl(app: RegisteredApp): string {
+  const slug = encodeURIComponent(app.slug);
+  return app.ownerType === "Organization"
+    ? `https://github.com/organizations/${
+      encodeURIComponent(app.ownerLogin)
+    }/settings/apps/${slug}/advanced`
+    : `https://github.com/settings/apps/${slug}/advanced`;
+}
+
 export type CreateStatus =
   | "idle"
   | "starting"
@@ -76,6 +102,7 @@ export type InstallationIntegrationsScreenProps = {
   /** The App name the manifest asks GitHub for. */
   readonly appName: string;
   readonly onAppNameChange: (value: string) => void;
+  readonly ownerChoice: AppOwnerChoice;
   readonly onCreate: () => void;
   readonly onReload: () => void;
   readonly onDismissOutcome: () => void;
@@ -129,6 +156,7 @@ export function InstallationIntegrationsScreen(
     handoff,
     appName,
     onAppNameChange,
+    ownerChoice,
     onCreate,
     onReload,
     onDismissOutcome,
@@ -139,12 +167,28 @@ export function InstallationIntegrationsScreen(
 ) {
   const { translate, locale, timeZone } = useI18n();
   const appNameId = useId();
+  const organizationId = useId();
+  const [organizationTouched, setOrganizationTouched] = useState(false);
   const busy = createStatus === "starting" || createStatus === "handoff";
   const appNameValid = parseAppName(appName) !== null;
+  const forOrganization = ownerChoice.owner === "organization";
+  const organizationValid = !forOrganization ||
+    parseOrganizationLogin(ownerChoice.organizationLogin) !== null;
+  const organizationName = forOrganization
+    ? parseOrganizationLogin(ownerChoice.organizationLogin)
+    : null;
+  const ownerName = organizationName ??
+    translate("settings.integrations.install.yourAccount");
   const submitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!organizationValid) {
+      setOrganizationTouched(true);
+      globalThis.document?.getElementById(organizationId)?.focus();
+      return;
+    }
     if (appNameValid && !busy) onCreate();
   };
+  const showOrganizationError = organizationTouched && !organizationValid;
   const date = (value: string | null) =>
     value
       ? new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone })
@@ -194,6 +238,86 @@ export function InstallationIntegrationsScreen(
             value={appName}
           />
         </UI.Field>
+        <UI.Stack
+          aria-label={translate("settings.integrations.owner.question")}
+          gap="tight"
+          role="radiogroup"
+        >
+          <UI.Heading level="section">
+            {translate("settings.integrations.owner.question")}
+          </UI.Heading>
+          <UI.PresetOption
+            checked={!forOrganization}
+            disabled={busy}
+            name="github-app-owner"
+            onChange={() => ownerChoice.onOwnerChange("account")}
+            title={translate("settings.integrations.owner.yourAccount")}
+            value="account"
+          />
+          <UI.PresetOption
+            checked={forOrganization}
+            disabled={busy}
+            name="github-app-owner"
+            onChange={() => ownerChoice.onOwnerChange("organization")}
+            title={translate("settings.integrations.owner.anOrganization")}
+            value="organization"
+          />
+          {forOrganization
+            ? (
+              <UI.Field
+                error={showOrganizationError
+                  ? translate("settings.integrations.organization.missing")
+                  : undefined}
+                hint={translate("settings.integrations.organization.hint")}
+                htmlFor={organizationId}
+                label={translate("settings.integrations.organization")}
+                required
+                state={showOrganizationError ? "invalid" : "default"}
+              >
+                <UI.TextInput
+                  autoComplete="off"
+                  disabled={busy}
+                  id={organizationId}
+                  invalid={showOrganizationError}
+                  name="organizationLogin"
+                  onChange={ownerChoice.onOrganizationLoginChange}
+                  required
+                  type="text"
+                  value={ownerChoice.organizationLogin}
+                />
+              </UI.Field>
+            )
+            : null}
+        </UI.Stack>
+        <UI.Stack
+          aria-label={translate("settings.integrations.install.question")}
+          gap="tight"
+          role="radiogroup"
+        >
+          <UI.Heading level="section">
+            {translate("settings.integrations.install.question")}
+          </UI.Heading>
+          <UI.PresetOption
+            checked={ownerChoice.anyAccount}
+            description={translate("settings.integrations.install.anyHint")}
+            disabled={busy}
+            name="github-app-install"
+            onChange={() => ownerChoice.onAnyAccountChange(true)}
+            title={translate("settings.integrations.install.any")}
+            value="any"
+          />
+          <UI.PresetOption
+            checked={!ownerChoice.anyAccount}
+            description={translate("settings.integrations.install.onlyHint")}
+            disabled={busy}
+            name="github-app-install"
+            onChange={() => ownerChoice.onAnyAccountChange(false)}
+            title={translate("settings.integrations.install.only", {
+              owner: ownerName,
+            })}
+            value="only"
+          />
+        </UI.Stack>
         <div>
           <UI.Button
             disabled={busy || !appNameValid}
@@ -379,6 +503,41 @@ export function InstallationIntegrationsScreen(
                     },
                   )}
                   title={translate("settings.integrations.registered.owner")}
+                />
+                <UI.DescriptionItem
+                  description={
+                    <UI.Stack gap="tight">
+                      <UI.Text>
+                        {app.public === true
+                          ? translate("settings.integrations.whoCanInstall.any")
+                          : app.public === false
+                          ? translate(
+                            "settings.integrations.whoCanInstall.only",
+                            {
+                              owner: app.ownerType === "Organization"
+                                ? app.ownerLogin
+                                : translate(
+                                  "settings.integrations.install.yourAccount",
+                                ),
+                            },
+                          )
+                          : translate(
+                            "settings.integrations.whoCanInstall.unknown",
+                          )}
+                      </UI.Text>
+                      {app.public === true ? null : (
+                        <UI.Link
+                          href={appAdvancedSettingsUrl(app)}
+                          variant="external"
+                        >
+                          {translate(
+                            "settings.integrations.whoCanInstall.change",
+                          )}
+                        </UI.Link>
+                      )}
+                    </UI.Stack>
+                  }
+                  title={translate("settings.integrations.whoCanInstall")}
                 />
                 {app.registeredAt
                   ? (

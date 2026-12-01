@@ -509,6 +509,42 @@ export async function importDraftUpdateCandidate(
   };
 }
 
+export type StoredDraftProblem = "state" | "text" | "update";
+
+export async function storedDraftProblem(stored: {
+  readonly state: Uint8Array;
+  readonly text: string;
+  readonly textDigest: string;
+  readonly updates: readonly {
+    readonly bytes: Uint8Array;
+    readonly digest: string;
+  }[];
+}): Promise<StoredDraftProblem | null> {
+  let text: string;
+  try {
+    text = importDocument(stored.state).getText("body").toString();
+  } catch {
+    return "state";
+  }
+  if (text !== stored.text || await textDigest(text) !== stored.textDigest) {
+    return "text";
+  }
+  for (const update of stored.updates) {
+    if (await digest(update.bytes) !== update.digest) return "update";
+    if (update.bytes.byteLength === 0) continue;
+    try {
+      const replayed = await importDraftUpdateCandidate(
+        stored.state,
+        update.bytes,
+      );
+      if (replayed.text !== text) return "update";
+    } catch {
+      return "update";
+    }
+  }
+  return null;
+}
+
 export async function createDraftSliceCandidate(
   state: Uint8Array,
   startUtf16: number,

@@ -1,6 +1,7 @@
 {
   "name": "@bakery/contracts",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "exports": {
@@ -11,8 +12,11 @@
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
     "./client": "./src/client.ts",
+    "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
+    "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
+    "./coding-agents": "./src/coding-agents.ts",
     "./coordinator-turn": "./src/coordinator-turn.ts",
     "./description-quality": "./src/description-quality.ts",
     "./evaluation-scoring": "./src/evaluation-scoring.ts",
@@ -25,6 +29,7 @@
     "./installation-settings": "./src/installation-settings.ts",
     "./integrations": "./src/integrations.ts",
     "./mcp-capabilities": "./src/mcp-capabilities.ts",
+    "./organization-invitations": "./src/organization-invitations.ts",
     "./output": "./src/output.ts",
     "./plugin-sdk": "./src/plugin-sdk.ts",
     "./repository-inspection": "./src/repository-inspection.ts",
@@ -45,13 +50,13 @@
     "./workflow-starts": "./src/workflow-starts.ts"
   },
   "scripts": {
-    "typecheck": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts",
-    "build": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts"
+    "typecheck": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts src/coding-agents.ts src/organization-invitations.ts",
+    "build": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts src/coding-agents.ts src/organization-invitations.ts"
   },
   "dependencies": {
     "@bakery/i18n": "workspace:*",
-    "hono": "4.13.7",
-    "yaml": "2.8.1",
-    "zod": "4.5.4"
+    "hono": "4.13.23",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   }
 }

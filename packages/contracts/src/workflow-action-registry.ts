@@ -13,6 +13,7 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "coordination.split",
     "delivery.candidate_evidence",
     "delivery.prepare",
+    "delivery.openPullRequest",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -213,6 +214,18 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
         faults: ["DEPENDENCY_UNAVAILABLE"],
       },
       effectPolicy: "external_prepare",
+    }),
+    "delivery.openPullRequest": metadata({
+      input: "OpenPullRequestInput",
+      output: "PullRequest",
+      capabilities: ["delivery"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "external_effect_keyed",
     }),
     "delivery.merge": metadata({
       input: "MergeInput",
@@ -453,6 +466,42 @@ export const HOST_CAPABILITY_SUBSTITUTES: Readonly<
 
 /** The worker host capability a Claude harness worker advertises (#436). */
 export const TOOL_GATEWAY_CAPABILITY = "tool-gateway" as const;
+
+export const HARNESS_CAPABILITY_PREFIX = "harness:" as const;
+
+export function harnessCapability(harness: string): string {
+  return `${HARNESS_CAPABILITY_PREFIX}${harness}`;
+}
+
+export const HARNESS_CAPABILITIES: ReadonlySet<string> = new Set([
+  harnessCapability("claude_code"),
+  harnessCapability("pi"),
+  harnessCapability("codex"),
+]);
+
+export function isHarnessCapability(capability: string): boolean {
+  return HARNESS_CAPABILITIES.has(capability);
+}
+
+const CLAUDE_HOST_CAPABILITIES: ReadonlySet<string> = new Set([
+  "claude",
+  "claude-code",
+]);
+
+export function hostAllowedCapabilities(
+  ceiling: readonly string[],
+  advertised: readonly string[],
+): readonly string[] {
+  const allowed = new Set([
+    ...ceiling,
+    ...advertised.filter(isHarnessCapability),
+  ]);
+  const runsClaude =
+    ceiling.some((capability) => CLAUDE_HOST_CAPABILITIES.has(capability)) ||
+    advertised.includes(harnessCapability("claude_code"));
+  if (runsClaude) allowed.add(TOOL_GATEWAY_CAPABILITY);
+  return [...allowed];
+}
 
 /**
  * A host's capabilities with every action capability its substitutes meet

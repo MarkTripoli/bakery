@@ -147,6 +147,7 @@ export async function main(
     directory: parsed.directory,
     identityFile: parsed.identityFile,
     releaseRoot: parsed.releaseRoot,
+    allowLoopbackEndpoint: options.env.BAKERY_ENV === "test",
     ...(parsed.keyFile === undefined ? {} : { keyFile: parsed.keyFile }),
     ...(parsed.scratchRoot === undefined
       ? {}

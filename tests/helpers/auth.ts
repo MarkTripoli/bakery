@@ -40,7 +40,9 @@ import {
 import {
   readRuntimeConfig,
   readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
 } from "../../packages/config/src/env.ts";
+import { resetToMigratedBaseline } from "./migrated-database.ts";
 import { parseTotpSecret, totpCode } from "./totp.ts";
 
 export const authTestOrigin = "http://127.0.0.1:8788";
@@ -123,12 +125,15 @@ export function nextClientEnv(): SyntheticClientEnv {
   return { remoteAddr: { transport: "tcp", hostname, port: 1 } };
 }
 
+let openAuthFixtureCount = 0;
+
 export async function openAuthFixture(options: {
   databaseConfig?: ReturnType<typeof readTestDatabaseConfig>;
   secretsKey?: Parameters<typeof createApp>[0]["config"]["secretsKey"];
   secretsFetch?: typeof fetch;
   /** GitHub App API port; tests pass the fake from fake-github-app.ts. */
   githubAppClient?: Parameters<typeof createApp>[0]["githubAppClient"];
+  oauth2Fetch?: Parameters<typeof createApp>[0]["oauth2Fetch"];
   /** Telemetry the execution routes tell about renewals, completions and settlements. */
   telemetry?: Parameters<typeof createApp>[0]["telemetry"];
   /** Token broker the app's API and a test's reconcile share. */
@@ -279,6 +284,7 @@ export async function openAuthFixture(options: {
       collaborationSocket: options.collaborationSocket,
       secretsFetch: options.secretsFetch,
       githubAppClient: options.githubAppClient,
+      oauth2Fetch: options.oauth2Fetch,
       telemetry: options.telemetry,
       installationTokenBroker: options.installationTokenBroker,
       ticketReader: options.ticketReader,
@@ -316,6 +322,7 @@ export async function openAuthFixture(options: {
       headers.set(REMOTE_ADDRESS_HEADER, nextClientEnv().remoteAddr.hostname);
       return originalHandler(new Request(request, { headers }));
     };
+    openAuthFixtureCount += 1;
     return {
       app,
       auth,
@@ -337,12 +344,23 @@ export async function openAuthFixture(options: {
             ],
           );
         }
-        await Promise.all([
-          closePgDatabase(runtimePgDatabase!),
-          closeDatabase(runtimeDatabase!),
-          closePgDatabase(pgDatabase),
-          closeDatabase(database),
-        ]);
+        openAuthFixtureCount -= 1;
+        try {
+          const resetOptions = readTestDatabaseResetOptions();
+          if (openAuthFixtureCount === 0 && resetOptions.confirmation) {
+            await resetToMigratedBaseline(database, pgDatabase, {
+              targetUrl: url,
+              ...resetOptions,
+            });
+          }
+        } finally {
+          await Promise.all([
+            closePgDatabase(runtimePgDatabase!),
+            closeDatabase(runtimeDatabase!),
+            closePgDatabase(pgDatabase),
+            closeDatabase(database),
+          ]);
+        }
       },
     };
   } catch (error) {

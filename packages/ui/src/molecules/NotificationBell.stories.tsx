@@ -8,7 +8,10 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-const unreadLabel = (count: number) => `Notifications, ${count} unread`;
+const unreadLabel = (count: number) =>
+  count > 99
+    ? `Notifications, ${count} unread, 99+`
+    : `Notifications, ${count} unread`;
 
 export const Contract: StoryObj = {
   render: () => {

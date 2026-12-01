@@ -7,6 +7,7 @@ import {
   formatMachineDate,
   machineBadge,
   machineBadgeTone,
+  type MachineReason,
   machineReason,
   machineRowAction,
 } from "./machine-state.ts";
@@ -23,21 +24,35 @@ export function machineLine(
   translate: Translator,
 ): string {
   const reason = machineReason(row);
-  if (reason !== null) {
-    return reason.kind === "checkFailed"
-      ? translate("machines.reason.checkFailed" as never, {
-        count: reason.count,
-      })
-      : translate(`machines.reason.${reason.kind}` as never);
-  }
+  if (reason !== null) return reasonText(reason, translate);
   const agents = codingAgents(row.capabilities).map((agent) =>
     translate(`machines.agent.${agent}` as never)
   );
   return [
     translate(`machines.os.${row.os}` as never),
     ...(agents.length > 0 ? [agents.join(", ")] : []),
-    translate("machines.slotCount" as never, { count: row.slots }),
+    translate("machines.row.tasks" as never, {
+      running: row.activeAttemptCount,
+      slots: row.slots,
+    }),
   ].join(" · ");
+}
+
+export function tasksAtRisk(row: MachineRow): number {
+  const badge = machineBadge(row);
+  return badge === "offline" || badge === "notResponding"
+    ? row.unsettledAttemptCount ?? 0
+    : 0;
+}
+
+function atRiskLine(
+  row: MachineRow,
+  translate: Translator,
+): string | undefined {
+  const count = tasksAtRisk(row);
+  return count === 0
+    ? undefined
+    : translate("machines.row.mayBeLost" as never, { count });
 }
 
 function machineReasonLine(
@@ -45,12 +60,26 @@ function machineReasonLine(
   translate: Translator,
 ): string | undefined {
   const reason = machineReason(row);
-  if (reason === null) return undefined;
-  return reason.kind === "checkFailed"
-    ? translate("machines.reason.checkFailed" as never, {
+  return reason === null ? undefined : reasonText(reason, translate);
+}
+
+function reasonText(reason: MachineReason, translate: Translator): string {
+  if (reason.kind !== "checkFailed") {
+    return translate(`machines.reason.${reason.kind}` as never);
+  }
+  if (reason.unchecked === undefined) {
+    return translate("machines.reason.checkFailed" as never, {
       count: reason.count,
+    });
+  }
+  return reason.count === 0
+    ? translate("machines.reason.checkUnchecked" as never, {
+      count: reason.unchecked,
     })
-    : translate(`machines.reason.${reason.kind}` as never);
+    : translate("machines.reason.checkMixed" as never, {
+      failed: reason.count,
+      unchecked: reason.unchecked,
+    });
 }
 
 function MachineBadge(
@@ -167,7 +196,8 @@ export function MachineList(
               status={<MachineBadge row={row} translate={translate} />}
             >
               <UI.Text variant="caption">
-                {machineLine(row, translate)}
+                {[machineLine(row, translate), atRiskLine(row, translate)]
+                  .filter(Boolean).join(" ")}
               </UI.Text>
               <RowAction
                 row={row}
@@ -201,7 +231,10 @@ export function MachineList(
           cell: (row) => (
             <UI.CellStack
               title={row.name}
-              detail={machineReasonLine(row, translate)}
+              detail={[
+                machineReasonLine(row, translate),
+                atRiskLine(row, translate),
+              ].filter(Boolean).join(" ") || undefined}
             />
           ),
         },
@@ -226,7 +259,11 @@ export function MachineList(
           id: "slots",
           align: "end",
           header: translate("machines.column.slots" as never),
-          cell: (row) => String(row.slots),
+          cell: (row) =>
+            translate("machines.row.tasksShort" as never, {
+              running: row.activeAttemptCount,
+              slots: row.slots,
+            }),
         },
         {
           id: "lastSeen",

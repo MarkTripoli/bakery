@@ -49,15 +49,19 @@ Deno.test("YAML and JSON definitions are read to plain data", async () => {
   assertEquals(json.ok && json.name, null);
 });
 
+Deno.test("steps inside a group are counted, not the group", async () => {
+  const nested = await readImport(
+    "steps:\n  - id: flow\n    steps:\n      - id: brief\n        uses: task.brief\n      - id: implement\n        uses: harness.implement\n",
+  );
+  assertEquals(nested.ok && nested.steps, 2);
+});
+
 Deno.test("text the runtime would refuse is refused with where and why", async () => {
   const broken = await readImport("steps: [");
   assertEquals(broken.ok, false);
   if (!broken.ok) {
     assertEquals(broken.problems[0]?.where, { kind: "whole" });
-    assertEquals(
-      broken.problems[0]?.message,
-      "The definition is not valid YAML 1.2.",
-    );
+    assertEquals(broken.problems[0]?.code, "yaml_bracket_unclosed");
   }
   const anchor = await readImport("a: &x 1\nb: *x\n");
   assertEquals(anchor.ok, false);

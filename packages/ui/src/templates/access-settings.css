@@ -86,6 +86,9 @@
   color: var(--color-fg-muted);
   font: var(--type-hint);
 }
+.ui-access-settings__before {
+  padding-block-end: var(--space-4);
+}
 .ui-access-settings__section-actions {
   display: flex;
   flex-wrap: wrap;
@@ -123,6 +126,9 @@
 }
 .ui-access-settings__empty-action {
   display: flex;
+  padding-block-start: var(--space-3);
+}
+.ui-access-settings__section > form {
   padding-block-start: var(--space-3);
 }
 .ui-access-settings__rows {

@@ -98,6 +98,8 @@ export type Version = {
   revision: number;
   isCurrent: boolean;
   sizeBytes: number;
+  mediaType?: string;
+  createdAt?: string;
   contentRemoved?: boolean;
   makerKind?: "person" | "step" | "agent";
   makerName?: string | null;
@@ -438,9 +440,9 @@ export async function filesFixture(page: Page, options: FilesOptions = {}) {
           id: uuid(500 + version.revision),
           revision: version.revision,
           isCurrent: version.isCurrent,
-          createdAt: "2026-01-02T10:00:00.000Z",
+          createdAt: version.createdAt ?? "2026-01-02T10:00:00.000Z",
           sizeBytes: version.sizeBytes,
-          mediaType: "text/markdown",
+          mediaType: version.mediaType ?? "text/markdown",
           sha256: "0".repeat(64),
           contentRemoved: version.contentRemoved ?? false,
           removedAt: version.contentRemoved ? "2026-01-05T10:00:00.000Z" : null,

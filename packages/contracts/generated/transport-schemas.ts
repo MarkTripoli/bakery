@@ -231,6 +231,16 @@ const transportSchemas = {
       "retryable": true,
       "slug": "installation-quiesced"
     },
+    "UPDATE_STATE_MOVED": {
+      "status": 503,
+      "retryable": false,
+      "slug": "update-state-moved"
+    },
+    "UPDATE_EFFECT_UNCERTAIN": {
+      "status": 503,
+      "retryable": false,
+      "slug": "update-effect-uncertain"
+    },
     "INSTALLATION_RESTORING": {
       "status": 503,
       "retryable": false,
@@ -1921,7 +1931,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": false,
           "bounds": {
             "maxLength": 200
@@ -2799,10 +2809,10 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 8000
           },
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted."
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike."
         }
       ],
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede."
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active."
     },
     "MemoryRevisionCreate": {
       "fields": [
@@ -3055,7 +3065,7 @@ const transportSchemas = {
         },
         {
           "name": "name",
-          "type": "string",
+          "type": "nonBlankString",
           "required": true,
           "bounds": {
             "maxLength": 200
@@ -4037,9 +4047,12 @@ const transportSchemas = {
           "name": "provider",
           "type": "enum",
           "required": true,
-          "description": "Fixed credential verifier; no caller-selected endpoint.",
+          "description": "Fixed credential verifier; no caller-selected endpoint. github is checked against the GitHub user read; anthropic, openai and openrouter (a coding agent's model API key) are checked once against that provider's fixed models read.",
           "enum": [
-            "github"
+            "github",
+            "anthropic",
+            "openai",
+            "openrouter"
           ]
         },
         {
@@ -4620,8 +4633,8 @@ const transportSchemas = {
         {
           "name": "applicationId",
           "type": "uuid",
-          "required": true,
-          "description": "Identifier of the Bakery application this task belongs to."
+          "required": false,
+          "description": "Identifier of the Bakery application this task belongs to. Left out for work from a ticket source that names no application; a task with no application names no repository."
         },
         {
           "name": "repositoryId",
@@ -5392,6 +5405,12 @@ const transportSchemas = {
             "min": 1
           },
           "description": "The run version the person saw when they chose to hand the step off. If the run changed since, the submission is refused as a failed precondition and nothing is committed."
+        },
+        {
+          "name": "mode",
+          "type": "enum(exact|fresh)",
+          "required": false,
+          "description": "How the person asks the new session to start. fresh always starts a new conversation from the summary and records the reason fresh_requested. exact, or leaving it out, lets the server decide as before: it picks up exactly only when it can prove that is safe, otherwise it starts fresh and says why."
         }
       ],
       "rules": [
@@ -5431,7 +5450,7 @@ const transportSchemas = {
       "fields": [],
       "rules": [
         "The predecessor's intended name/OS/architecture/slot ceiling/capabilities are copied unchanged into the successor.",
-        "A still-pending predecessor is atomically canceled; an expired predecessor remains an expired audit record; a consumed enrollment never yields another usable token."
+        "A pending or expired predecessor is atomically canceled, so an expired or canceled setup can always get a new command; a predecessor that is consumed or already has a successor never yields another usable token."
       ],
       "description": "Empty Admin replacement body for POST /v1/worker-enrollments/{id}/replacements: atomically invalidates the unused predecessor enrollment and issues a new one-use token with the same intended machine configuration."
     },
@@ -5485,6 +5504,7 @@ const transportSchemas = {
       "rules": [
         "components[i].capabilities must stay within the host's granted capability set: a component or check advertising capacity beyond the enrollment ceiling returns UNPROCESSABLE and the report is not applied.",
         "checkId either names a global readiness check (credential_isolation, supervisor_health, spool_access, disk_threshold, protocol_compatible) or gates one granted capability as capability:<capability>.",
+        "components[i].agentKey, signIn and detectionTrigger come together and only on a harness component whose componentKey is that agent's own (harness.claude, harness.codex, harness.pi, or harness.acp:<slug> for acp:<slug>); source and the feature flags only come with agentKey, a built-in key takes only source builtin, and an acp: key needs source acp_known and a key on the shipped known list; any other combination returns UNPROCESSABLE and the report is not applied.",
         "Unsafe host reports (failing credential isolation or a fresh failed required check) block scheduling; the server never trusts worker liveness or clock values."
       ],
       "description": "Authenticated worker inventory/check report: bounded allowlisted component and check entries carrying the report ID, boot context, expected inventory revision and current host generation; the server assigns receipt time and rejects stale generations."
@@ -5586,6 +5606,70 @@ const transportSchemas = {
             "maxBytes": 8000
           },
           "description": "Structured adapter support flags, including the remoteLogin capability (device, browser or none) used to decide remote provider-login support."
+        },
+        {
+          "name": "agentKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 68,
+            "pattern": "^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$"
+          },
+          "description": "Coding agent this harness component is, set only by agent detection and only on that agent's own component key: claude_code, codex or pi on harness.claude, harness.codex or harness.pi, or acp:<slug> (1 to 64 lowercase letters, digits or dashes) for an Agent Client Protocol agent on harness.acp:<slug>. Omitted for every other component. The server derives whether its actualVersion is supported from this key."
+        },
+        {
+          "name": "source",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "builtin",
+            "acp_known",
+            "acp_registry"
+          ],
+          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
+        },
+        {
+          "name": "featureSteering",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent can be steered while a job runs; null or omitted when unknown. Only with agentKey."
+        },
+        {
+          "name": "featureToolGateway",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent can use the Bakery tool gateway; null or omitted when unknown. Only with agentKey."
+        },
+        {
+          "name": "featureUsage",
+          "type": "boolean",
+          "required": false,
+          "nullable": true,
+          "description": "Whether the agent reports token usage; null or omitted when unknown. Only with agentKey."
+        },
+        {
+          "name": "signIn",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "signed_in",
+            "signed_out",
+            "unknown"
+          ],
+          "description": "Whether the agent's own sign-in status command said it is signed in (exit 0), signed out (exit 1), or neither (unknown, also for an agent with no such command). Only this state word is sent: never the command's output, an account name, a token or any credential content. Required with agentKey, omitted otherwise."
+        },
+        {
+          "name": "detectionTrigger",
+          "type": "enum",
+          "required": false,
+          "enum": [
+            "start",
+            "schedule",
+            "refresh"
+          ],
+          "description": "What started the detection run that produced this entry: the worker starting, the fifteen-minute schedule, or a refresh_inventory maintenance request. Required with agentKey, omitted otherwise."
         }
       ],
       "description": "One bounded inventory component entry reported by a versioned host adapter; every field is allowlisted and no path, secret or raw tool output is accepted."
@@ -5866,15 +5950,20 @@ const transportSchemas = {
             "local"
           ],
           "description": "Updated billing route for the binding."
-        },
+        }
+      ],
+      "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+    },
+    "WorkerProviderBindingAccountChoice": {
+      "fields": [
         {
           "name": "modelProviderAccountId",
           "type": "uuid",
-          "required": false,
-          "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account."
+          "required": true,
+          "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
         }
       ],
-      "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+      "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
     "WorkerProviderAuthAttemptCreate": {
       "fields": [],
@@ -5910,7 +5999,7 @@ const transportSchemas = {
           "bounds": {
             "maxBytes": 32000
           },
-          "description": "Strictly redacted protocol result: completion carries the verified billing identity and optional quota observation; credentials are never accepted or stored."
+          "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored."
         }
       ],
       "rules": [
@@ -6482,6 +6571,46 @@ const transportSchemas = {
         }
       ],
       "description": "Save as workflow: copies one published version of an unlisted definition into a new listed definition with its own draft, through the same copy writer as Make a copy, whose origin is copy naming the source definition, version and digest. The unlisted source and its runs are unchanged. If-Match is the source definition's version (stale: PRECONDITION_FAILED). Only a person may save; an agent is refused with AUTH_FORBIDDEN, a listed source is STATE_CONFLICT workflow_already_listed, and a source version already copied is STATE_CONFLICT workflow_copy_exists with existingResourceId naming that copy. An Idempotency-Key replay returns the original 201."
+    },
+    "WorkflowEditProposalCreate": {
+      "fields": [
+        {
+          "name": "baseDraftVersion",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1
+          },
+          "description": "Draft version the proposal was written against: exactly the version the conversation opened. A draft that has moved on refuses the proposal with PRECONDITION_FAILED."
+        },
+        {
+          "name": "definition",
+          "type": "json",
+          "required": true,
+          "bounds": {
+            "maxBytes": 100000
+          },
+          "description": "Complete proposed workflow definition document, the same shape a draft saves. It is validated and compared with the current draft, never written to it by this call."
+        },
+        {
+          "name": "conversationId",
+          "type": "uuid",
+          "required": false,
+          "description": "Conversation the proposal came from, when it came from one; it records where the change was asked for and grants nothing."
+        }
+      ],
+      "description": "Proposes a change to a workflow's draft. The proposal is validated against the current draft and stored with a typed change summary and diagnostics; nothing is written to the draft and nothing runs, publishes or activates. Needs the same permission as editing the draft; a catalog workflow is refused with STATE_CONFLICT workflow_locked."
+    },
+    "WorkflowEditProposalDecision": {
+      "fields": [
+        {
+          "name": "decision",
+          "type": "enum(approve|reject)",
+          "required": true,
+          "description": "approve writes the proposed definition into the draft through the editor's draft update, under the proposal's base draft version; reject records the decision and writes nothing."
+        }
+      ],
+      "description": "A person decides one proposed workflow edit under its If-Match version. An agent is refused with AUTH_FORBIDDEN; a decided proposal is STATE_CONFLICT; a draft changed since the proposal is PRECONDITION_FAILED and the proposal stays proposed. Approving never publishes or activates."
     },
     "WorkflowDefinitionProposalDecision": {
       "fields": [
@@ -7237,15 +7366,16 @@ const transportSchemas = {
           "type": "enum",
           "required": true,
           "enum": [
-            "github"
+            "github",
+            "slack"
           ],
-          "description": "Integration provider to authorize against; only github is supported. The server builds the authorization URL from the provider app registered for this Bakery installation, never from request data."
+          "description": "Integration provider to authorize against: github through its registered App, or slack through the OAuth2 client credentials saved for this Bakery installation. The server builds the authorization URL from that registration, never from request data."
         },
         {
           "name": "reconnectConnectionId",
           "type": "uuid",
           "required": false,
-          "description": "When reconnecting an existing connection of the caller's organization, identifies it; completion for the same verified GitHub account refreshes that connection, and a different account creates a new pending connection and leaves this one unchanged. An unknown, archived or other organization's connection is refused as not found and no attempt is created."
+          "description": "When reconnecting an existing connection of the caller's organization, identifies it; completion for the same verified account (the GitHub account, or the Slack workspace) refreshes that connection, and a different account creates a new connection (pending for GitHub until repositories are chosen, enabled for Slack) and leaves this one unchanged. An unknown, archived or other organization's connection is refused as not found and no attempt is created."
         },
         {
           "name": "returnPath",
@@ -7557,6 +7687,52 @@ const transportSchemas = {
       ],
       "description": "A split: the parent run's step owns a plan of child work items joined by typed artifacts (chapter 25 section 5). The engine starts the lanes that name what they run, as many at a time as the plan's capacity allows."
     },
+    "PeopleTagEscalation": {
+      "fields": [
+        {
+          "name": "afterHours",
+          "type": "positiveInteger",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 72
+          },
+          "description": "Hours to wait after the first ask before asking the next person; 24 when left out, at most 72."
+        },
+        {
+          "name": "recipientId",
+          "type": "uuid",
+          "required": false,
+          "description": "The one person to ask next: an active human member of this organization. Resolved when the step runs and frozen on the request. Name exactly one recipient field here."
+        },
+        {
+          "name": "recipientRoleKey",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "A role to ask next instead of one person: admin, developer or a custom role's key. Every active member holding the role is tagged, each with their own request, resolved and frozen when the step runs."
+        },
+        {
+          "name": "recipientGroupId",
+          "type": "uuid",
+          "required": false,
+          "description": "A group to ask next instead of one person. Every active member of the group is tagged, each with their own request, resolved and frozen when the step runs."
+        },
+        {
+          "name": "recipientRunRole",
+          "type": "enum(starter|task_owner)",
+          "required": false,
+          "description": "A person worked out from the run instead of named: starter is the person who started the run, task_owner the person who created its work item."
+        }
+      ],
+      "rules": [
+        "Name exactly one recipient, resolved when the second ask is made, with the same rules as the first."
+      ],
+      "description": "The second ask of a waiting Notify step: who to ask, and after how many hours of no response."
+    },
     "PeopleTagInput": {
       "fields": [
         {
@@ -7613,13 +7789,26 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "True waits for a response before the run goes on; false, the default, carries on as soon as the tag is sent. Only a review can be waited for, because an FYI asks for nothing back."
+        },
+        {
+          "name": "ifNobodyAnswers",
+          "type": "PeopleTagEscalation",
+          "required": false,
+          "description": "Who to ask next if nobody tagged has responded after a while. Needs wait: the step keeps waiting, now on both asks, and completes responded when anyone answers."
+        },
+        {
+          "name": "onExpiry",
+          "type": "enum(stop|continue)",
+          "required": false,
+          "description": "What a waiting step does when every request has expired with no response. stop, the default, ends the run needs_human so a person decides what happens next; continue completes the step expired so a later condition can branch on it. Needs wait."
         }
       ],
       "rules": [
         "A step with no agent. The workflow tags on behalf of the person who started the run, who must still be able to write runs; the organization, the run and the step come from the run, never from this payload.",
         "Name exactly one recipient. Every rule of a request made on the run holds: a recipient who cannot be resolved falls back to the person who started the run, with a visible note, and a role or group too large to ask is refused whole.",
         "The step tags once, keyed by the run and the step, so a step looked at again finds its requests instead of tagging again.",
-        "A waiting step completes responded when anyone tagged responds, and expired when every request has expired or been withdrawn first. Nothing is approved by silence."
+        "A waiting step completes responded when anyone tagged responds. When every request has expired or been withdrawn first, it ends the run needs_human, or completes expired when onExpiry is continue. Nothing is approved by silence.",
+        "If ifNobodyAnswers names someone, the step asks them once, when afterHours have passed since the first ask and nobody has responded. Their request has its own seven days; the step completes expired only when every request has ended unanswered."
       ],
       "description": "A Notify step (chapter 25 section 19): tag a person, a role, a group or someone worked out from the run, then carry on or wait for the response."
     },
@@ -9226,6 +9415,56 @@ const transportSchemas = {
         }
       ]
     },
+    "OpenPullRequestInput": {
+      "description": "Input to the delivery.openPullRequest workflow action: the pushed branch to open a pull request from, and its title and description. A retried step registers the pull request already open from that branch instead of opening another.",
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": false,
+          "description": "Repository to open the pull request in; omitted, the step's own repository."
+        },
+        {
+          "name": "headBranch",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "description": "Branch that holds the changes, already pushed, normally the branch a preceding implement step pushed."
+        },
+        {
+          "name": "baseBranch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "description": "Branch the changes should merge into; omitted, the repository's default branch."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": "Pull request title GitHub shows."
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 65536
+          },
+          "description": "Pull request description in Markdown; omitted, empty."
+        }
+      ]
+    },
     "PrepareInput": {
       "description": "Input to the delivery.prepare workflow action: the exact merged commit to turn into a release candidate and the repository profile revision that governs how it is built.",
       "fields": [
@@ -9483,7 +9722,7 @@ const transportSchemas = {
       "fields": [
         {
           "name": "actionId",
-          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+          "type": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
           "required": true,
           "description": "Registered workflow action name, for example harness.implement or delivery.candidate_evidence; an unknown name answers not found."
         },
@@ -9645,6 +9884,47 @@ const transportSchemas = {
           "type": "enum(draft|queued|active|waiting_input|blocked|completed|failed|canceled)",
           "required": true,
           "description": "Current status of the dependency task; never completed, because a completed dependency no longer blocks the run."
+        }
+      ]
+    },
+    "RunLimitStop": {
+      "description": "Where a failed run stopped at a repeat's ask-a-person limit: the repeat, the rounds it ran, the rounds it may run without a decision, and its most. Read live from the run's last plan failure.",
+      "fields": [
+        {
+          "name": "repeatKey",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1
+          },
+          "description": "Step key of the repeat block that stopped."
+        },
+        {
+          "name": "iterations",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 0
+          },
+          "description": "Rounds the repeat ran before it stopped."
+        },
+        {
+          "name": "allowed",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 0
+          },
+          "description": "Rounds allowed before a person must decide, after earlier decisions."
+        },
+        {
+          "name": "max",
+          "type": "integer",
+          "required": true,
+          "bounds": {
+            "min": 1
+          },
+          "description": "The repeat's most rounds; no decision goes past it."
         }
       ]
     },
@@ -12025,6 +12305,62 @@ const transportSchemas = {
       ],
       "description": "Registers one task-owned pull request from its Bakery repository identity and provider number; the server derives organization, installation, URL, commits, lifecycle and source evidence from live trusted state."
     },
+    "PullRequestOpen": {
+      "fields": [
+        {
+          "name": "repositoryId",
+          "type": "uuid",
+          "required": true,
+          "description": "Bakery repository to open the pull request in; it must be bound to the task and its enabled selected integration resource."
+        },
+        {
+          "name": "headBranch",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "description": "Branch that holds the changes, already pushed to the repository; any name git accepts. A pull request already open from it into the base is registered instead of a second one."
+        },
+        {
+          "name": "baseBranch",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "description": "Branch the changes should merge into; omitted, the repository's default branch."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "bounds": {
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "description": "Pull request title GitHub shows; at most 256 characters, and not only spaces."
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxLength": 65536
+          },
+          "description": "Pull request description in Markdown; omitted, empty."
+        },
+        {
+          "name": "runId",
+          "type": "uuid",
+          "required": false,
+          "description": "Workflow run of this task and repository that is opening the pull request; omit only when no workflow run opens it."
+        }
+      ],
+      "description": "Opens one task-owned pull request on the provider from a pushed branch and registers it, as pullRequests.register would; the server derives organization, installation, URL and commits from live trusted state."
+    },
     "PullRequestMerge": {
       "fields": [
         {
@@ -12081,8 +12417,7 @@ const transportSchemas = {
           "type": "integer",
           "required": true,
           "bounds": {
-            "minimum": 0,
-            "maximum": 5368709120
+            "minimum": 0
           },
           "description": "Total size of the file in bytes, declared up front and bounded by the 5 GiB per-blob limit. Declaring it lets the server refuse an incomplete assembly instead of accepting a truncated file."
         },
@@ -13619,12 +13954,19 @@ const transportSchemas = {
           "type": "secretString",
           "required": true,
           "description": "The OAuth application's client secret. Write-only: it is sealed under the installation key and never returned; saving always replaces the stored secret with this one."
+        },
+        {
+          "name": "signingSecret",
+          "type": "secretString",
+          "required": false,
+          "description": "The secret the provider's app signs the requests it sends Bakery with (Slack's signing secret), accepted only for a provider whose manifest declares a signing_secret field. Write-only: it is sealed under the installation key as the next revision of one installation secret and never returned. Leaving it out keeps the signing secret already saved."
         }
       ],
       "rules": [
-        "clientSecret is write-only and is never returned by any operation, audit row or log."
+        "clientSecret is write-only and is never returned by any operation, audit row or log.",
+        "signingSecret is write-only and is never returned by any operation, audit row or log."
       ],
-      "description": "Registers or replaces the OAuth client credentials an installation uses to connect organizations to one integration provider. Both fields are required every time: a replacement states the whole pair, so the stored client ID and secret can never disagree."
+      "description": "Registers or replaces the OAuth client credentials an installation uses to connect organizations to one integration provider. The client ID and secret are required every time: a replacement states the whole pair, so the stored client ID and secret can never disagree. A signing secret is optional and replaced only when sent."
     },
     "McpToolClassificationPut": {
       "fields": [
@@ -14004,7 +14346,7 @@ const transportSchemas = {
       "rules": [
         "Developer or Admin who can see the run. Bounded by the asker: nobody hands over a right they do not hold. Asking the same person for the same thing again while a request is open reminds them and returns the open request.",
         "Name exactly one recipient: recipientId, recipientRoleKey or recipientGroupId (request_recipient_required). A role or group nobody else holds is request_audience_empty, one only the asker holds is request_self, an unknown one is request_audience_not_found. One with more than 50 people to ask is refused whole with STATE_CONFLICT request_audience_too_large, and nobody is asked.",
-        "An agent asks only on the run its session belongs to (AUTH_FORBIDDEN agent_ask_own_run_only) and only a role or group a live ask grant on its workflow names (agent_ask_audience_not_granted; no ask grant at all is agent_power_requires_grant, a lapsed one agent_power_grant_expired). The response is the first member's request; runRequests.list shows each member's."
+        "An agent asks only on the run its session belongs to (AUTH_FORBIDDEN agent_ask_own_run_only). Without a grant it asks one person already involved in the run (its starter, the task's or workflow's owner, someone already asked, an approval's audience, or someone who steered one of its steps or left a step a note) and only for a power that person already holds; someone new is agent_ask_not_involved, a power they lack is agent_ask_power_not_held, unless a live ask grant names a role or group they belong to. A role or group is asked only where a live ask grant names it (agent_ask_audience_not_granted; a lapsed one is agent_power_grant_expired). An agent makes at most 3 tags per step and 10 per run (STATE_CONFLICT agent_ask_step_limit, agent_ask_run_limit); asking someone already tagged reminds them and does not count. The response is the first member's request; runRequests.list shows each member's."
       ],
       "description": "Asks one person, or every member of one role or group, on one run, for one thing. Gives each person asked the right to see this run and, for approve, answer, review and take_over, to do that one thing until the request ends."
     },
@@ -15268,13 +15610,22 @@ const transportSchemas = {
           "type": "boolean",
           "required": false,
           "description": "true also lists archived (revoked and retired) machines; omitted or false lists only machines that are not archived."
+        },
+        {
+          "name": "query",
+          "type": "string",
+          "required": false,
+          "bounds": {
+            "maxBytes": 200
+          },
+          "description": "Text to find in a machine's name, matched case-insensitively as a substring; wildcard characters match literally. Omitted or blank lists every machine. A cursor is good only with the same query."
         }
       ],
       "pagination": "pagination",
       "rules": [
-        "Cursor pagination only: reject page, offset and skip. Order is createdAt then id ascending; a cursor is good only with the same includeArchived value."
+        "Cursor pagination only: reject page, offset and skip. Order is createdAt then id ascending; a cursor is good only with the same includeArchived and query values."
       ],
-      "description": "Page window for the machine list, with an explicit opt-in to include archived machines that are hidden by default."
+      "description": "Page window for the machine list, with an optional name search and an explicit opt-in to include archived machines that are hidden by default."
     },
     "WorkerLinkCodeInspect": {
       "fields": [
@@ -15975,6 +16326,54 @@ const transportSchemas = {
           "description": "What changed on the issue, when pausedBy is bakery, in the words the issue page uses for a paused request; null otherwise, and when the change is none of those four."
         }
       ]
+    },
+    "StepGivenQuery": {
+      "fields": [
+        {
+          "name": "runStepId",
+          "type": "uuid",
+          "required": false,
+          "description": "Identifier of one pass of the step, from the run's step list. When given, the answer is what that pass was given; when left out, it is the latest pass. A pass of another step or run is not found."
+        }
+      ],
+      "description": "Chooses which pass of a workflow step to describe; a step that repeats has one pass per iteration, each with its own start time, remembered facts and session."
+    },
+    "WorkerAgentUpdate": {
+      "fields": [
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "required": false,
+          "description": "Turn this agent on or off on this machine. Turning off the default moves the default to the enabled agent highest in the order, or leaves none when no agent is on; turning off the last enabled agent is allowed and leaves the machine with no agent to run jobs."
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "required": false,
+          "bounds": {
+            "min": 1,
+            "max": 100
+          },
+          "description": "Where this agent goes in the machine's order, counted from 1. The other agents shift to keep the order 1, 2, 3 with no gaps; a number past the end puts the agent last."
+        },
+        {
+          "name": "isDefault",
+          "type": "boolean",
+          "required": false,
+          "description": "True makes this agent the machine's one default, used when a run names no agent; a disabled agent cannot be the default (UNPROCESSABLE). False on the current enabled default is UNPROCESSABLE: choose another default instead."
+        },
+        {
+          "name": "autoUpdate",
+          "type": "boolean",
+          "required": false,
+          "description": "Whether Bakery may update this agent on this machine by itself when a newer supported version appears; off by default. Changing it records who changed it and when, and is audited."
+        }
+      ],
+      "rules": [
+        "The If-Match header carries the agent row's settingsVersion; a stale value returns PRECONDITION_FAILED and nothing changes.",
+        "Every rule is checked under the machine's row lock: a machine has exactly one default among its enabled agents, or none when no agent is enabled."
+      ],
+      "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
     }
   },
   "projections": {
@@ -16303,7 +16702,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "conversationId": "uuid",
         "parentTaskId": "uuid|null",
@@ -16482,7 +16881,7 @@ const transportSchemas = {
         "baseSha": "gitSha|null",
         "requestedBy": "uuid",
         "inngestRunId": "string|null",
-        "status": "enum(queued|running|waiting_input|waiting_capacity|paused|canceling|canceled|completed|failed|blocked)",
+        "status": "enum(queued|running|waiting_input|waiting_capacity|paused|canceling|canceled|completed|failed|blocked|needs_human)",
         "budgetLimitUsd": "decimal",
         "startedAt": "timestamp|null",
         "finishedAt": "timestamp|null",
@@ -16576,7 +16975,7 @@ const transportSchemas = {
         "runId": "uuid",
         "stepKey": "string",
         "iteration": "integer",
-        "status": "enum(pending|running|waiting|completed|failed|skipped|canceled)",
+        "status": "enum(pending|running|waiting|completed|failed|skipped|canceled|needs_human)",
         "input": "json",
         "output": "json|null",
         "error": "json|null",
@@ -17649,7 +18048,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github)",
+        "provider": "enum(github|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
@@ -17682,7 +18081,7 @@ const transportSchemas = {
       "description": "Explicit safe projection list. Runtime serializers use this allowlist; never auto-export new database columns. Config JSON is validated/redacted by its provider or action schema.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds; only github is supported.",
+        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
@@ -21272,6 +21671,72 @@ const transportSchemas = {
         "inputs": "Every input pinned for this attempt's run, ordered as the pins were created."
       }
     },
+    "WorkerProviderPlacement": {
+      "fields": [
+        "id",
+        "agentKey",
+        "authGeneration",
+        "enabled",
+        "signedOut"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "agentKey": "enum(claude_code|codex|pi)",
+        "authGeneration": "integer",
+        "enabled": "boolean",
+        "signedOut": "boolean"
+      },
+      "description": "One coding-agent account placement on the calling machine, as the worker needs it to keep that account's own folder. It carries no credential, account identity or owner.",
+      "fieldDescriptions": {
+        "id": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it.",
+        "agentKey": "The coding agent this placement signs in to.",
+        "authGeneration": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once.",
+        "enabled": "False while an Admin has turned the placement off; the worker keeps its folder.",
+        "signedOut": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+      }
+    },
+    "WorkerProviderPlacementList": {
+      "fields": [
+        "placements"
+      ],
+      "fieldTypes": {
+        "placements": "WorkerProviderPlacement[]"
+      },
+      "bounds": {
+        "placementsMaxItems": 500
+      },
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included.",
+      "fieldDescriptions": {
+        "placements": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted."
+      }
+    },
+    "WorkerAttemptAccountPlacement": {
+      "fields": [
+        "placementId"
+      ],
+      "fieldTypes": {
+        "placementId": "uuid|null"
+      },
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential.",
+      "fieldDescriptions": {
+        "placementId": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+      }
+    },
+    "WorkerModelKey": {
+      "fields": [
+        "provider",
+        "apiKey"
+      ],
+      "fieldTypes": {
+        "provider": "enum(anthropic|openai|openrouter)",
+        "apiKey": "string"
+      },
+      "description": "The model API key a coding agent pays with on a metered route, read by the worker holding the attempt's live lease. It comes from the enabled api_secret binding of this machine, the job's harness and the job's provider, and is never stored by the worker or shown in output.",
+      "fieldDescriptions": {
+        "provider": "The model provider the key belongs to; the worker hands it to the harness under that provider's own variable.",
+        "apiKey": "The decrypted key from the binding's secret; the worker passes it to the coding agent's process and redacts it from every output."
+      }
+    },
     "CoordinationPlan": {
       "projection": "coordination_plans",
       "fields": [
@@ -21492,6 +21957,46 @@ const transportSchemas = {
     "Page<WorkerAttemptRead>": {
       "pageOf": "WorkerAttemptRead",
       "description": "Keyset page of one machine's attempts in one state, newest first; null nextCursor marks the last page."
+    },
+    "MachineModel": {
+      "fields": [
+        "id",
+        "provider",
+        "model",
+        "harness",
+        "billingRoute",
+        "status",
+        "health",
+        "inferenceVerifiedAt",
+        "createdAt"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "provider": "string",
+        "model": "string",
+        "harness": "enum(pi|claude_code|codex|mastra)",
+        "billingRoute": "enum(subscription|api_metered|local)",
+        "status": "enum(active|disabled|revoked)",
+        "health": "enum(healthy|degraded|open|unverified)",
+        "inferenceVerifiedAt": "timestamp|null",
+        "createdAt": "timestamp"
+      },
+      "fieldDescriptions": {
+        "id": "Stable identity of the model route on this machine.",
+        "provider": "Model provider the route calls, such as anthropic or openai.",
+        "model": "Model name the route sends work to.",
+        "harness": "Coding agent on the machine that runs the model.",
+        "billingRoute": "How the model's use is paid for: the coding agent's subscription, metered API use, or a local model.",
+        "status": "Whether the model takes work: active, turned off (disabled), or removed for good (revoked).",
+        "health": "Last known health: healthy, degraded, open (paused while it is probed) or unverified.",
+        "inferenceVerifiedAt": "When the machine last proved the model answers; null before it has.",
+        "createdAt": "When the model was added; stable keyset position."
+      },
+      "description": "One model a machine may send work to, read through the machine itself, with no account, endpoint, credential or incident detail."
+    },
+    "Page<MachineModel>": {
+      "pageOf": "MachineModel",
+      "description": "Keyset page of the models one machine may use, newest first; null nextCursor marks the last page."
     },
     "JobAttemptRead": {
       "fields": [
@@ -22101,6 +22606,7 @@ const transportSchemas = {
       "fields": [
         "id",
         "taskId",
+        "taskTitle",
         "artifactType",
         "name",
         "currentVersionId",
@@ -22112,6 +22618,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
+        "taskTitle": "string|null",
         "taskId": "uuid",
         "artifactType": "enum(research|plan|design|check|review|log|image|patch|other)",
         "name": "string",
@@ -22129,6 +22636,7 @@ const transportSchemas = {
       ],
       "description": "The stable, task-owned identity of one artifact: its type and display name, and a pointer to its current version, which is null before the first version is published.",
       "fieldDescriptions": {
+        "taskTitle": "Title of the artifact's task, present only for a reader who can see the task; absent for a reader with a grant to the document alone.",
         "id": "Stable UUID identifying the artifact record.",
         "taskId": "Stable UUID linking this record to the related task entity.",
         "artifactType": "Classification of artifact content.",
@@ -22141,6 +22649,7 @@ const transportSchemas = {
         "pinnedBy": "Principal who pinned the artifact, null when unpinned."
       },
       "optionalFields": [
+        "taskTitle",
         "pinnedAt",
         "pinnedBy"
       ]
@@ -22202,6 +22711,7 @@ const transportSchemas = {
         "id",
         "artifactVersionId",
         "authorId",
+        "authorName",
         "body",
         "anchor",
         "status",
@@ -22218,6 +22728,7 @@ const transportSchemas = {
         "id": "uuid",
         "artifactVersionId": "uuid",
         "authorId": "uuid",
+        "authorName": "string|null",
         "body": "string|null",
         "anchor": "CommentAnchor|null",
         "status": "enum(open|resolved)|null",
@@ -22241,12 +22752,14 @@ const transportSchemas = {
       ],
       "description": "placement is derived only when viewVersionId is requested and never changes the stored anchor. Deleted rows expose body:null and redact quote/context text from both original and placement anchors, retaining their kind and position.",
       "optionalFields": [
+        "authorName",
         "placement"
       ],
       "fieldDescriptions": {
         "id": "Stable UUID identifying the artifact comment record.",
         "artifactVersionId": "Stable UUID linking this record to the related artifact version entity.",
         "authorId": "Stable UUID linking this record to the related author entity.",
+        "authorName": "Display name of the comment's author, shown to every reader who can see the comment, including a reader with a grant to the document alone; null when the author has no display name.",
         "body": "User-visible body content carried by the record.",
         "anchor": "Source location anchored by the comment.",
         "status": "Current lifecycle status of the record.",
@@ -22303,6 +22816,7 @@ const transportSchemas = {
         "revision",
         "runStepId",
         "authorId",
+        "authorName",
         "mediaType",
         "sizeBytes",
         "sha256",
@@ -22325,6 +22839,7 @@ const transportSchemas = {
         "artifactId": "uuid",
         "revision": "integer",
         "runStepId": "uuid|null",
+        "authorName": "string|null",
         "authorId": "uuid",
         "mediaType": "string",
         "sizeBytes": "integer",
@@ -22355,6 +22870,7 @@ const transportSchemas = {
       ],
       "description": "Metadata for one immutable artifact version published by a worker through its attempt lease: media type, size, server-computed digest, the run step that produced it, optional subject head/base commit SHAs, and validated metadata. Content bytes are not included.",
       "fieldDescriptions": {
+        "authorName": "Display name of the version's publisher, shown to every reader who can see the version, including a reader with a grant to the document alone; null when the publisher has no display name.",
         "id": "Stable UUID identifying the artifact version record.",
         "artifactId": "Stable UUID linking this record to the related artifact entity.",
         "revision": "Monotonic revision number used to order updates to the record.",
@@ -22378,6 +22894,7 @@ const transportSchemas = {
         "refusedReason": "Why the version was refused: the failing rule's message, the probe refusal code (too-large, malformed, unreadable), probe-abandoned when the probe failed on the host until the runner gave up, or bytes-missing when the bytes were gone before the probe could read them. Null unless publicationStatus is refused."
       },
       "optionalFields": [
+        "authorName",
         "retentionClass",
         "expiresAt",
         "purgedAt",
@@ -22395,6 +22912,7 @@ const transportSchemas = {
         "revision",
         "runStepId",
         "authorId",
+        "authorName",
         "mediaType",
         "sizeBytes",
         "sha256",
@@ -22417,6 +22935,7 @@ const transportSchemas = {
         "artifactId": "uuid",
         "revision": "integer",
         "runStepId": "uuid|null",
+        "authorName": "string|null",
         "authorId": "uuid",
         "mediaType": "string",
         "sizeBytes": "integer",
@@ -22447,6 +22966,7 @@ const transportSchemas = {
       ],
       "description": "Metadata for one immutable artifact version returned to the developer after artifactVersions.create or artifactVersions.import: digest, size, media type, and server-verified provenance without content bytes.",
       "fieldDescriptions": {
+        "authorName": "Display name of the version's publisher, shown to every reader who can see the version, including a reader with a grant to the document alone; null when the publisher has no display name.",
         "id": "Stable UUID identifying the artifact version metadata record.",
         "artifactId": "Stable UUID linking this record to the related artifact entity.",
         "revision": "Monotonic revision number used to order updates to the record.",
@@ -22470,6 +22990,7 @@ const transportSchemas = {
         "refusedReason": "Why the version was refused: the failing rule's message, the probe refusal code (too-large, malformed, unreadable), probe-abandoned when the probe failed on the host until the runner gave up, or bytes-missing when the bytes were gone before the probe could read them. Null unless publicationStatus is refused."
       },
       "optionalFields": [
+        "authorName",
         "retentionClass",
         "expiresAt",
         "purgedAt",
@@ -22691,7 +23212,7 @@ const transportSchemas = {
         "runId": "uuid",
         "stepKey": "string",
         "iteration": "integer",
-        "status": "enum(pending|running|waiting|completed|failed|skipped|canceled)",
+        "status": "enum(pending|running|waiting|completed|failed|skipped|canceled|needs_human)",
         "input": "json",
         "output": "json|null",
         "error": "json|null",
@@ -23699,7 +24220,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "applicationId": "uuid",
+        "applicationId": "uuid|null",
         "repositoryId": "uuid|null",
         "conversationId": "uuid",
         "parentTaskId": "uuid|null",
@@ -23870,7 +24391,11 @@ const transportSchemas = {
         "blockedReason",
         "blockingTasks",
         "waitingOnModel",
-        "releaseStep"
+        "agentWaitReason",
+        "releaseStep",
+        "limitStop",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -23887,7 +24412,7 @@ const transportSchemas = {
         "workspaceBaseSha": "gitSha|null",
         "requestedBy": "uuid",
         "inngestRunId": "string|null",
-        "status": "enum(queued|running|waiting_input|waiting_capacity|paused|canceling|canceled|completed|failed|blocked)",
+        "status": "enum(queued|running|waiting_input|waiting_capacity|paused|canceling|canceled|completed|failed|blocked|needs_human)",
         "budgetLimitUsd": "decimal",
         "environment": "enum(live|offline)",
         "startedAt": "timestamp|null",
@@ -23899,7 +24424,11 @@ const transportSchemas = {
         "blockedReason": "string|null",
         "blockingTasks": "RunBlockingTask[]",
         "waitingOnModel": "boolean",
-        "releaseStep": "enum(yes|no|unknown)"
+        "releaseStep": "enum(yes|no|unknown)",
+        "limitStop": "RunLimitStop|null",
+        "agentWaitReason": "enum(agent_not_enabled)",
+        "agentWaitAgentKey": "string|null",
+        "agentWaitMachines": "AgentWaitMachine[]"
       },
       "description": "Kind-aware safe run projection. Workflow runs retain task and workflow ownership; skill imports expose null workflow owners and one registered source owner.",
       "nullableFields": [
@@ -23916,7 +24445,10 @@ const transportSchemas = {
         "inngestRunId",
         "startedAt",
         "finishedAt",
-        "blockedReason"
+        "blockedReason",
+        "limitStop",
+        "agentWaitReason",
+        "agentWaitAgentKey"
       ],
       "optionalFields": [
         "kind",
@@ -23925,7 +24457,11 @@ const transportSchemas = {
         "blockedReason",
         "blockingTasks",
         "waitingOnModel",
-        "releaseStep"
+        "agentWaitReason",
+        "releaseStep",
+        "limitStop",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "computedFields": {
         "budgetSummary": "Join budget_accounts + outstanding reservations for this run and the applicable installation period under one consistent read snapshot.",
@@ -23933,7 +24469,8 @@ const transportSchemas = {
         "blockedReason": "snapshot.admission.reason of the run while status is blocked; null otherwise.",
         "blockingTasks": "task_dependencies of the run's task joined to tasks of the same organization whose status is not completed, only while blockedReason is dependency_incomplete.",
         "waitingOnModel": "True when a live job of a non-terminal run is pinned to an active provider route with an open incident that the step has not been continued past; the same rule as routeContinuations.list.",
-        "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read."
+        "releaseStep": "Whether the run's frozen workflow plan runs a release step (delivery.deploy) after its merge step (delivery.merge): yes when one follows, no when none follows or the plan has no merge step, unknown when the plan cannot be read. Served on the run read.",
+        "limitStop": "The limit stop of a failed run whose last plan failure was a repeat reaching its ask-a-person limit; null otherwise. Served on the run read."
       },
       "fieldDescriptions": {
         "id": "Stable UUID identifying the run record.",
@@ -23962,7 +24499,11 @@ const transportSchemas = {
         "blockedReason": "Why the run is blocked, as admission recorded it (for example dependency_incomplete); null unless status is blocked. Served by runs.get and runs.list; omitted by other run responses.",
         "blockingTasks": "For a run blocked with dependency_incomplete, the dependency tasks of the run's task that have not completed, read live and limited to the run's organization, oldest dependency first, at most 25; empty otherwise. Served by runs.get and runs.list; omitted by other run responses.",
         "waitingOnModel": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
-        "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses."
+        "releaseStep": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
+        "limitStop": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses.",
+        "agentWaitReason": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+        "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
+        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
       },
       "fieldBounds": {
         "blockingTasks": {
@@ -24313,6 +24854,146 @@ const transportSchemas = {
     "Page<WorkflowDefinitionProposal>": {
       "pageOf": "WorkflowDefinitionProposal",
       "description": "Cursor page of one conversation's workflow definition proposals, oldest first (the order the coordinator proposed them), returned by GET /v1/conversations/{id}/workflow-definition-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
+    },
+    "Page<WorkflowEditProposal>": {
+      "pageOf": "WorkflowEditProposal",
+      "description": "Cursor page of one workflow's edit proposals, oldest first, returned by GET /v1/workflows/{id}/edit-proposals. items and nextCursor are always present, with nextCursor=null marking the last page."
+    },
+    "WorkflowEditIssue": {
+      "fields": [
+        "path",
+        "code",
+        "message"
+      ],
+      "fieldTypes": {
+        "path": "string",
+        "code": "string",
+        "message": "string"
+      },
+      "description": "One validation finding recorded with a workflow edit proposal: a JSON Pointer into the proposed definition, a stable code and safe display text, never the submitted value.",
+      "fieldDescriptions": {
+        "path": "JSON Pointer into the proposed definition, or an empty string for the whole document.",
+        "code": "Stable validation code.",
+        "message": "Human-readable validation message."
+      }
+    },
+    "WorkflowEditDiagnostics": {
+      "fields": [
+        "valid",
+        "errors",
+        "warnings"
+      ],
+      "fieldTypes": {
+        "valid": "boolean",
+        "errors": "WorkflowEditIssue[]",
+        "warnings": "WorkflowEditIssue[]"
+      },
+      "description": "What the workflow validator said about the proposed definition when it was proposed.",
+      "fieldDescriptions": {
+        "valid": "Whether the proposed definition validated without errors.",
+        "errors": "Blocking validation findings, at most 100.",
+        "warnings": "Non-blocking validation findings, at most 100."
+      }
+    },
+    "WorkflowEditChangeSummary": {
+      "fields": [
+        "stepsAdded",
+        "stepsRemoved",
+        "stepsChanged",
+        "requirementChanges",
+        "bindingChanges",
+        "workflowAgentsChanged",
+        "otherChanges",
+        "diagnostics"
+      ],
+      "fieldTypes": {
+        "stepsAdded": "string[]",
+        "stepsRemoved": "string[]",
+        "stepsChanged": "string[]",
+        "requirementChanges": "string[]",
+        "bindingChanges": "string[]",
+        "workflowAgentsChanged": "boolean",
+        "otherChanges": "string[]",
+        "diagnostics": "WorkflowEditDiagnostics"
+      },
+      "description": "Typed difference between the draft a proposal was made against and the proposed definition, with the validator's diagnostics. Steps are named by id, or by JSON Pointer when a step has no id.",
+      "fieldDescriptions": {
+        "stepsAdded": "Steps the proposal adds.",
+        "stepsRemoved": "Steps the proposal removes.",
+        "stepsChanged": "Steps present in both whose content changes.",
+        "requirementChanges": "Changed steps whose requires list changes.",
+        "bindingChanges": "Changed steps whose action or agent binding changes.",
+        "workflowAgentsChanged": "Whether the definition's workflow-level agents map changes.",
+        "otherChanges": "Other top-level definition fields that change, sorted.",
+        "diagnostics": "Validation result of the proposed definition."
+      }
+    },
+    "WorkflowEditProposal": {
+      "fields": [
+        "id",
+        "workflowId",
+        "draftId",
+        "baseDraftVersion",
+        "conversationId",
+        "turnId",
+        "definition",
+        "digest",
+        "changeSummary",
+        "status",
+        "proposedBy",
+        "decidedBy",
+        "decidedAt",
+        "appliedDraftVersion",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "id": "uuid",
+        "workflowId": "uuid",
+        "draftId": "uuid",
+        "baseDraftVersion": "integer",
+        "conversationId": "uuid|null",
+        "turnId": "uuid|null",
+        "definition": "json",
+        "digest": "string",
+        "changeSummary": "WorkflowEditChangeSummary",
+        "status": "enum(proposed|applied|rejected)",
+        "proposedBy": "uuid",
+        "decidedBy": "uuid|null",
+        "decidedAt": "timestamp|null",
+        "appliedDraftVersion": "integer|null",
+        "createdAt": "timestamp",
+        "updatedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [
+        "conversationId",
+        "turnId",
+        "decidedBy",
+        "decidedAt",
+        "appliedDraftVersion"
+      ],
+      "description": "A proposed change to a workflow's draft, waiting for a person allowed to edit the draft to approve or reject it. Approving writes it through the editor's draft update; nothing runs, publishes or activates.",
+      "fieldDescriptions": {
+        "id": "Stable UUID identifying the edit proposal.",
+        "workflowId": "Workflow whose draft the proposal changes.",
+        "draftId": "Draft the proposal was made against.",
+        "baseDraftVersion": "Draft version the proposal was made against; approving refuses with PRECONDITION_FAILED when the draft has moved on.",
+        "conversationId": "Conversation the proposal came from, or null.",
+        "turnId": "Coordinator turn that made the proposal, or null.",
+        "definition": "Complete proposed workflow definition, stored as canonical JSON.",
+        "digest": "SHA-256 of the canonical proposed definition.",
+        "changeSummary": "Typed difference from the base draft and the validator's diagnostics.",
+        "status": "proposed until decided; then applied or rejected.",
+        "proposedBy": "Principal that made the proposal: a person or an agent.",
+        "decidedBy": "Person who approved or rejected the proposal; null while proposed.",
+        "decidedAt": "When the proposal was decided; null while proposed.",
+        "appliedDraftVersion": "Draft version the approval wrote; null unless applied.",
+        "createdAt": "When the proposal was recorded.",
+        "updatedAt": "When the proposal last changed.",
+        "version": "Optimistic-concurrency version a decision must name in If-Match."
+      }
     },
     "WorkflowDefinitionProposal": {
       "fields": [
@@ -25237,10 +25918,14 @@ const transportSchemas = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
+        "grantedScopeNames",
         "status",
+        "health",
+        "removedBy",
         "lastCheckedAt",
         "createdAt",
         "createdBy",
@@ -25249,38 +25934,49 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "id": "uuid",
-        "provider": "enum(github)",
+        "provider": "enum(github|linear|slack)",
         "label": "string",
         "externalAccountId": "string",
         "config": "json",
         "secretId": "uuid|null",
         "grantedScopes": "json",
+        "grantedScopeNames": "json|null",
         "status": "enum(pending|enabled|disabled|degraded|revoked)",
+        "health": "enum(unknown|healthy|degraded|auth_required)",
+        "removedBy": "enum(admin|provider)|null",
         "lastCheckedAt": "timestamp|null",
         "createdAt": "timestamp",
         "createdBy": "uuid",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "installationSettingsUrl": "string|null"
       },
       "nullableFields": [
         "secretId",
-        "lastCheckedAt"
+        "grantedScopeNames",
+        "removedBy",
+        "lastCheckedAt",
+        "installationSettingsUrl"
       ],
       "description": "An organization's binding to one host-verified provider installation, such as a GitHub App installation or Slack workspace: label, validated config, granted provider permissions, and lifecycle status (`pending`/`enabled`/`disabled`/`degraded`/`revoked`), where `degraded` reflects a failed health check rather than an Admin action. Read via GET /v1/integration-connections/{id}; Admins create and update it.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the integration connection record.",
-        "provider": "Integration provider this connection binds; only github is supported.",
+        "provider": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build.",
         "label": "Human-readable label for the connection; the provider account login when Bakery creates it.",
         "externalAccountId": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string.",
         "config": "Validated provider configuration for the connection; an empty object until an Admin configures it.",
         "secretId": "UUID of the organization secret the connection uses, or null when it uses only host-owned installation credentials.",
         "grantedScopes": "Provider-side permission scopes the connection's credential was consented with, recorded when the connection was established. Informational: what Bakery may do through the connection is governed by explicit Bakery grants, which can be narrower than this provider consent.",
-        "status": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's health is degraded or auth_required, otherwise `enabled`.",
+        "grantedScopeNames": "Exact provider scope names granted at the last connect or reconnect, such as channels:read and channels:history, so a client can tell scopes that grantedScopes folds into one level; null for connections that record none, such as GitHub App installations.",
+        "health": "Health of the connection: unknown until a check completes, healthy, degraded when the last check found a problem or a requested provider scope was not granted at the last connect or reconnect, or auth_required when the provider refused the credential.",
+        "removedBy": "Who removed a revoked connection: provider when the provider removed Bakery (Slack uninstalled the app or revoked its bot token, or GitHub removed its installation), admin when a Bakery Admin removed it; null while the connection is not revoked.",
+        "status": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's recorded health is degraded or auth_required, otherwise `enabled`; a requested scope that was not granted shows only in health, because the connection still works.",
         "lastCheckedAt": "UTC timestamp when the record was last checked.",
         "createdAt": "UTC timestamp when the record was created.",
         "createdBy": "Principal id of the member who connected it (completed the provider setup), so a client can show who connected the integration and when; resolve the name through the organization member list.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "installationSettingsUrl": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
       }
     },
     "IntegrationGrant": {
@@ -25703,9 +26399,9 @@ const transportSchemas = {
         "updatedAt": "timestamp",
         "version": "integer",
         "applicationId": "uuid",
-        "provider": "literal(github)",
-        "verifiedProviderAccountId": "decimalString",
-        "verifiedLogin": "githubLogin",
+        "provider": "enum(github|anthropic|openai|openrouter)",
+        "verifiedProviderAccountId": "decimalString|null",
+        "verifiedLogin": "githubLogin|null",
         "activeVersionRevision": "positiveInteger",
         "generation": "positiveInteger",
         "policyRevision": "positiveInteger",
@@ -25714,7 +26410,9 @@ const transportSchemas = {
       },
       "nullableFields": [
         "activeVersionId",
-        "revokedAt"
+        "revokedAt",
+        "verifiedProviderAccountId",
+        "verifiedLogin"
       ],
       "description": "A secret's identity and access policy without its value: name, the active-version pointer, the allowed-principals/allowed-actions lists (both default-deny), and revokedAt; returned by create, rotate and policy-update so a caller can confirm the change without ever seeing ciphertext.",
       "fieldDescriptions": {
@@ -25728,9 +26426,9 @@ const transportSchemas = {
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
         "applicationId": "Owning live application UUID; legacy unscoped rows are not returned.",
-        "provider": "Fixed verified credential provider.",
-        "verifiedProviderAccountId": "Positive GitHub account ID selected from bounded authenticated verification.",
-        "verifiedLogin": "Validated GitHub login selected from verification, never caller supplied.",
+        "provider": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key.",
+        "verifiedProviderAccountId": "GitHub account id the credential authenticated as; null for a model API key, whose provider names no account.",
+        "verifiedLogin": "GitHub login the credential authenticated as; null for a model API key.",
         "activeVersionRevision": "Immutable revision number of the active encrypted version, distinct from metadata.version.",
         "generation": "Credential lifecycle generation; first creation is one.",
         "policyRevision": "Default-deny policy revision; first creation is one.",
@@ -25751,7 +26449,10 @@ const transportSchemas = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25764,11 +26465,17 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "currentRevision": "MemoryRevision|null"
+        "currentRevision": "MemoryRevision|null",
+        "approvedBy": "uuid|null",
+        "approvedByName": "string|null",
+        "approvedAt": "timestamp|null"
       },
       "nullableFields": [
         "currentRevisionId",
-        "currentRevision"
+        "currentRevision",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
       "fieldDescriptions": {
@@ -25782,7 +26489,10 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
+        "currentRevision": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision.",
+        "approvedBy": "The person who approved a suggested entry and made it active, or null for an entry a person created directly.",
+        "approvedByName": "The approver's display name, or null when there is no approver or no name.",
+        "approvedAt": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
       }
     },
     "MemoryRevision": {
@@ -25804,7 +26514,11 @@ const transportSchemas = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -25823,7 +26537,11 @@ const transportSchemas = {
         "reason": "string|null",
         "sourceName": "string|null",
         "sourceRevision": "integer|null",
-        "createdByName": "string|null"
+        "createdByName": "string|null",
+        "suggestedByRunStepId": "uuid|null",
+        "suggestedByStepKey": "string|null",
+        "suggestedByRunId": "uuid|null",
+        "suggestedByTaskId": "uuid|null"
       },
       "nullableFields": [
         "supersedesId",
@@ -25832,7 +26550,11 @@ const transportSchemas = {
         "sourceArtifactVersionId",
         "sourceName",
         "sourceRevision",
-        "createdByName"
+        "createdByName",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access.",
       "fieldDescriptions": {
@@ -25852,7 +26574,11 @@ const transportSchemas = {
         "reason": "Caller-supplied justification for a manually submitted revision, shown in revision history; null for revisions produced by workflow promotion. Never used for retrieval ranking.",
         "sourceName": "Name of the artifact whose version this revision cites, so a reader sees which document it came from without a second read. Null unless sourceState is available or deleted: a reader who cannot read artifact versions, or a version that cannot be found, is never given a name.",
         "sourceRevision": "Revision number of the cited artifact version, shown as the document's version. Null exactly when sourceName is null.",
-        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record."
+        "createdByName": "Display name of the principal in createdBy, so the history can say who made each wording without a second read. Null when the principal has no name on record.",
+        "suggestedByRunStepId": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted.",
+        "suggestedByStepKey": "The workflow step key of the step that suggested this wording, or null when a person wrote it.",
+        "suggestedByRunId": "The run the suggesting step belongs to, or null when a person wrote this wording.",
+        "suggestedByTaskId": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
       },
       "optionalFields": [
         "reason"
@@ -25880,6 +26606,8 @@ const transportSchemas = {
         "lastHeartbeatAt",
         "credentialGeneration",
         "archivedAt",
+        "checks",
+        "retirement",
         "cleanup",
         "createdAt",
         "updatedAt",
@@ -25905,6 +26633,8 @@ const transportSchemas = {
         "lastHeartbeatAt": "timestamp|null",
         "credentialGeneration": "integer",
         "archivedAt": "timestamp|null",
+        "checks": "WorkerCheckResult[]",
+        "retirement": "WorkerRetirement|null",
         "cleanup": "WorkerHostCleanup",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
@@ -25913,7 +26643,8 @@ const transportSchemas = {
       "nullableFields": [
         "lastHeartbeatAt",
         "readinessReason",
-        "archivedAt"
+        "archivedAt",
+        "retirement"
       ],
       "description": "A registered worker machine's identity, derived operating state and declared capacity: OS/architecture, advertised capabilities and toolchain versions, concurrent execution slots, lifecycle status, and the server-derived desired mode, connectivity and readiness dimensions. desiredMode is Admin intent (accepting, paused, draining, revoked); connectivity derives only from authenticated heartbeat receipt times (stale after 30 seconds, offline after 60); readiness derives from current-generation checks, protocol compatibility, credential state and scheduling policy — never from a client-writable flag. Old inventory/check generations, unsafe secret isolation or offline capability cannot advertise usable capacity: readinessReason explains a needs_attention state. credentialGeneration increments on rotation or revocation, invalidating any bearer credential from an earlier generation; the credential itself is never returned in a response. Revocation stops authority immediately but deleting or archiving the cloud record never claims the host was erased: cleanup stays unconfirmed until the host itself reports the Bakery-owned files it removed. archivedAt marks a revoked host hidden from the default machine list.",
       "fieldDescriptions": {
@@ -25936,6 +26667,8 @@ const transportSchemas = {
         "lastHeartbeatAt": "UTC timestamp when the worker last reported health.",
         "credentialGeneration": "Credential generation loaded by the worker host.",
         "archivedAt": "UTC timestamp when an Admin archived this revoked host; null while it is listed by default. Archived hosts keep every historical reference and stay readable by ID.",
+        "checks": "Every readiness check the machine last reported, passed or not, with its result and when it was observed.",
+        "retirement": "Who retired the machine and when; null unless the machine is retired.",
         "cleanup": "What Bakery knows about removal of its own files and service from the host after revocation; never claims confirmed without host evidence.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
@@ -25947,7 +26680,9 @@ const transportSchemas = {
         "readiness",
         "readinessReason",
         "failedCheckIds",
-        "unsettledAttemptCount"
+        "unsettledAttemptCount",
+        "checks",
+        "retirement"
       ]
     },
     "Preview": {
@@ -26025,7 +26760,8 @@ const transportSchemas = {
         "continuedMode",
         "continuedFreshReason",
         "continuedByName",
-        "continuedAt"
+        "continuedAt",
+        "continuedWaiting"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26041,12 +26777,13 @@ const transportSchemas = {
         "manifest": "json",
         "createdAt": "timestamp",
         "decisionMode": "enum(fresh_session|exact_harness_resume)|null",
-        "freshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked)|null",
+        "freshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked|fresh_requested)|null",
         "machineName": "string|null",
         "continuedMode": "enum(fresh_session|exact_harness_resume)|null",
-        "continuedFreshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked)|null",
+        "continuedFreshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked|fresh_requested)|null",
         "continuedByName": "string|null",
-        "continuedAt": "timestamp|null"
+        "continuedAt": "timestamp|null",
+        "continuedWaiting": "boolean|null"
       },
       "description": "A stored handoff manifest: where one source attempt stopped, with the server's own safe-boundary computation and the digest a continuation pins. It is a record to be re-verified, never the authority for run state.",
       "fieldDescriptions": {
@@ -26068,7 +26805,8 @@ const transportSchemas = {
         "continuedMode": "How the continuation started once the step was handed over; null until then.",
         "continuedFreshReason": "Why the continuation started fresh; null for an exact resume, before a hand-over, and for hand-overs recorded before the reason was kept.",
         "continuedByName": "Current display name of the person who handed the step over, as the server recorded it. The same for every reader; null until a hand-over, or when that person no longer has a name.",
-        "continuedAt": "UTC timestamp when the step was handed over; null until then."
+        "continuedAt": "UTC timestamp when the step was handed over; null until then.",
+        "continuedWaiting": "True while the continuation is parked waiting for an uncertain outside action to settle, so the new session has not started; false once it is queued or running; null before a hand-over."
       },
       "optionalFields": [
         "decisionMode",
@@ -26077,7 +26815,8 @@ const transportSchemas = {
         "continuedMode",
         "continuedFreshReason",
         "continuedByName",
-        "continuedAt"
+        "continuedAt",
+        "continuedWaiting"
       ]
     },
     "HandoffContinuation": {
@@ -26106,7 +26845,7 @@ const transportSchemas = {
         "newFence": "decimalString",
         "mode": "enum(fresh_session|exact_harness_resume)",
         "admittedAt": "timestamp",
-        "freshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked)|null"
+        "freshReason": "enum(exact_resume_not_requested|boundary_unsafe|effects_unresolved|session_changed|no_native_evidence|native_evidence_mismatch|history_revoked|fresh_requested)|null"
       },
       "description": "The record that a source attempt was retired and its job admitted again for a continuation. The source is fenced, so it can no longer publish; the job is queued again on the same pin with the same input; the manifest is marked used.",
       "fieldDescriptions": {
@@ -26143,7 +26882,9 @@ const transportSchemas = {
         "createdAt",
         "updatedAt",
         "version",
-        "blockedReason"
+        "blockedReason",
+        "requestedBy",
+        "requestedByName"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -26160,11 +26901,14 @@ const transportSchemas = {
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
         "version": "integer",
-        "blockedReason": "enum(already_merged|not_open|head_moved|base_moved|checks_not_passed|not_permitted|evidence_changed|github_refused|not_merged|unavailable)|null"
+        "blockedReason": "enum(already_merged|not_open|head_moved|base_moved|checks_not_passed|not_permitted|evidence_changed|github_refused|not_merged|unavailable)|null",
+        "requestedBy": "uuid",
+        "requestedByName": "string|null"
       },
       "nullableFields": [
         "externalEffectId",
-        "blockedReason"
+        "blockedReason",
+        "requestedByName"
       ],
       "description": "One serialized merge-queue attempt for a pull request; the server allows at most one active entry per repository/target branch and requires its linked review cycle and check runs to still match this entry's exact head, base and policy digest before merging proceeds.",
       "fieldDescriptions": {
@@ -26182,7 +26926,9 @@ const transportSchemas = {
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
         "version": "Optimistic-concurrency version used when updating the record.",
-        "blockedReason": "Why Bakery stopped this merge: already_merged, not_open, head_moved, base_moved, checks_not_passed, not_permitted, evidence_changed, github_refused, not_merged or unavailable. Null unless status is blocked, and null for an entry blocked before the reason was recorded."
+        "blockedReason": "Why Bakery stopped this merge: already_merged, not_open, head_moved, base_moved, checks_not_passed, not_permitted, evidence_changed, github_refused, not_merged or unavailable. Null unless status is blocked, and null for an entry blocked before the reason was recorded.",
+        "requestedBy": "Principal id of the person or agent whose request queued this merge, so a client can tell its own merge from one someone else started.",
+        "requestedByName": "Display name of whoever queued this merge, or null when that principal has no display name; shown as \"{name} already started this merge\"."
       }
     },
     "Deployment": {
@@ -26742,7 +27488,7 @@ const transportSchemas = {
         "modelBillingRequired"
       ],
       "fieldTypes": {
-        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "actionId": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "version": "integer",
         "input": "string",
         "output": "string",
@@ -26787,7 +27533,7 @@ const transportSchemas = {
       ],
       "fieldTypes": {
         "stepId": "string",
-        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
+        "action": "enum(rpi.research|rpi.design|rpi.plan|harness.implement|harness.repair|quality.check|review.independent|tool.call|coordination.split|delivery.candidate_evidence|delivery.prepare|delivery.openPullRequest|delivery.merge|delivery.deploy|delivery.health|agent.freeform|workflow.noop|workflow.stop|human.approval|people.tag|artifact.publish|memory.promote|evaluation.sample|evaluation.check|evaluation.score|task.brief|secret.identity.read)",
         "source": "enum(step|workflow|profile|none)",
         "agentVersionId": "uuid|null",
         "revision": "integer|null",
@@ -27158,7 +27904,8 @@ const transportSchemas = {
         "blockedCapabilities",
         "failedChecks",
         "credentialGeneration",
-        "inventoryRevision"
+        "inventoryRevision",
+        "meteredModelReady"
       ],
       "fieldTypes": {
         "workerHostId": "uuid",
@@ -27168,7 +27915,8 @@ const transportSchemas = {
         "blockedCapabilities": "string[]",
         "failedChecks": "DispatchBlocker[]",
         "credentialGeneration": "integer",
-        "inventoryRevision": "integer"
+        "inventoryRevision": "integer",
+        "meteredModelReady": "boolean"
       },
       "nullableFields": [
         "reason"
@@ -27182,7 +27930,8 @@ const transportSchemas = {
         "blockedCapabilities": "Sorted capabilities blocked by fresh failed or unknown capability checks.",
         "failedChecks": "Sorted fresh failed or unknown checks with bounded safe reasons; stale or superseded checks are excluded.",
         "credentialGeneration": "Current credential generation used to judge check freshness.",
-        "inventoryRevision": "Current inventory revision used to judge check freshness."
+        "inventoryRevision": "Current inventory revision used to judge check freshness.",
+        "meteredModelReady": "Whether the machine still takes model work paid by API key although its model check fails: the only blocked capability is model and the machine has an enabled api_secret binding to a live key that allows model.inference. The claim gate then admits only api-route jobs that such a key covers."
       }
     },
     "WorkerEnrollmentSummary": {
@@ -27548,12 +28297,41 @@ const transportSchemas = {
         "availableVersion",
         "channel",
         "observedAt",
-        "maintenanceSupport"
+        "maintenanceSupport",
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
       ],
       "nullableFields": [
         "actualDigest",
         "availableVersion",
-        "channel"
+        "channel",
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
+      ],
+      "optionalFields": [
+        "agentKey",
+        "signIn",
+        "support",
+        "supportedRange",
+        "detectionTrigger",
+        "source",
+        "featureSteering",
+        "featureToolGateway",
+        "featureUsage"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -27567,7 +28345,16 @@ const transportSchemas = {
         "availableVersion": "string",
         "channel": "string",
         "observedAt": "timestamp",
-        "maintenanceSupport": "json"
+        "maintenanceSupport": "json",
+        "agentKey": "string",
+        "signIn": "enum(signed_in|signed_out|unknown)",
+        "support": "enum(supported|unsupported)",
+        "supportedRange": "string",
+        "detectionTrigger": "enum(start|schedule|refresh)",
+        "source": "enum(builtin|acp_known|acp_registry)",
+        "featureSteering": "boolean",
+        "featureToolGateway": "boolean",
+        "featureUsage": "boolean"
       },
       "description": "One installed/known component on a machine, projected from the worker's latest inventory report: discovered installs, versions, install owner and structured adapter support. Externally managed installations are read-only until an Admin explicitly adopts them; paths stay host-local.",
       "fieldDescriptions": {
@@ -27582,13 +28369,25 @@ const transportSchemas = {
         "availableVersion": "Compatible available version from the last release check, when known.",
         "channel": "Update channel of the component, when managed.",
         "observedAt": "UTC timestamp when the component state was observed.",
-        "maintenanceSupport": "Structured adapter support flags, including remote-login support."
+        "maintenanceSupport": "Structured adapter support flags, including remote-login support.",
+        "agentKey": "Coding agent this component is when the worker's agent detection reported it: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent; null for the worker binary, toolchains and any component detection did not report.",
+        "signIn": "The agent's own sign-in status as the worker last read it: signed_in, signed_out, or unknown when the agent has no status command or its answer was neither. Only this state is stored, never account names, tokens or command output; null when agentKey is null.",
+        "support": "Whether actualVersion meets Bakery's minimum supported version for this agent, judged by the server from the shared per-agent table; a version the worker could not read is unsupported. Null when agentKey is null.",
+        "supportedRange": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null or Bakery knows no range for that agent.",
+        "detectionTrigger": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null.",
+        "source": "Which list the agent came from: builtin, acp_known (the ACP list shipped with the worker) or acp_registry; null when agentKey is null.",
+        "featureSteering": "Whether the agent can be steered while a job runs, as its detection reported; null when unknown or agentKey is null.",
+        "featureToolGateway": "Whether the agent can use the Bakery tool gateway, as its detection reported; null when unknown or agentKey is null.",
+        "featureUsage": "Whether the agent reports token usage, as its detection reported; null when unknown or agentKey is null."
       }
     },
     "ModelProviderAccount": {
       "fields": [
         "id",
         "provider",
+        "ownerPrincipalId",
+        "kind",
+        "plan",
         "billingRoute",
         "displayIdentity",
         "verifiedAt",
@@ -27599,6 +28398,7 @@ const transportSchemas = {
         "quotaObservedAt"
       ],
       "nullableFields": [
+        "plan",
         "verifiedAt",
         "lastCheckedAt",
         "quotaSource",
@@ -27608,6 +28408,9 @@ const transportSchemas = {
       "fieldTypes": {
         "id": "uuid",
         "provider": "string",
+        "ownerPrincipalId": "uuid",
+        "kind": "enum(subscription|api_key)",
+        "plan": "string",
         "billingRoute": "enum(subscription|api_metered|local)",
         "displayIdentity": "string",
         "verifiedAt": "timestamp",
@@ -27617,10 +28420,13 @@ const transportSchemas = {
         "quotaRemaining": "decimalString",
         "quotaObservedAt": "timestamp"
       },
-      "description": "One organization-owned provider account with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
+      "description": "One provider account, billed to its organization and owned by exactly one person, with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication.",
       "fieldDescriptions": {
         "id": "Stable UUID identifying the provider account record.",
         "provider": "Provider key the account belongs to.",
+        "ownerPrincipalId": "Stable UUID of the one person who owns the account. Only that person may start its sign-in, and no other person's job may use it, Admins included.",
+        "kind": "How the account signs in: subscription for a sign-in kept on a machine, which the server never receives; api_key for a key held once in Bakery's secrets store.",
+        "plan": "Safe display label of the provider plan reported at the last completed sign-in, such as Max or Pro, at most 64 characters on one line; null when none was reported. Never a credential.",
         "billingRoute": "Billing route the account follows: subscription, api_metered or local.",
         "displayIdentity": "Safe display identity such as a masked email or account label.",
         "verifiedAt": "UTC timestamp when the billing identity was verified by a completed authentication; null while unverified.",
@@ -28805,7 +29611,6 @@ const transportSchemas = {
         "existingResourceId": "uuid"
       },
       "bounds": {
-        "additionalMembersMaxBytes": 8000,
         "issuesMaxItems": 50,
         "detailMaxLength": 2000,
         "titleMaxLength": 200
@@ -28832,7 +29637,7 @@ const transportSchemas = {
         "A STATE_CONFLICT whose cause is a named state rule sets reason to that stable lowercase snake_case slug (for example approval_required, approval_unavailable, task_not_startable) so a client can tell the rules apart without parsing prose. The slug is bounded to 64 characters; any other value is dropped.",
         "Params cannot override type, title, status, detail, instance, code or correlation IDs. Whitelist/redact known extensions; never serialize Error, cause, stack, SQL, raw provider payloads, secrets or submitted invalid values."
       ],
-      "description": "RFC 9457 problem-details body returned for every Bakery REST/MCP/WS failure: `type` is the primary identifier, `code` its stable registry alias, and `status` matches the actual response status, with `requestId`/`traceId` for correlation. `issues`, `retryAfterSeconds`, `reason`, and the sync-specific reset fields are present only when that failure kind applies.",
+      "description": "RFC 9457 problem-details body returned for every Bakery REST/MCP/WS failure: `type` is the primary identifier, `code` its stable registry alias, and `status` matches the actual response status, with `requestId`/`traceId` for correlation. `issues`, `retryAfterSeconds`, `reason`, and the sync-specific reset fields are present only when that failure kind applies. Members beyond these take at most 8000 bytes together.",
       "fieldDescriptions": {
         "type": "RFC 9457 URI identifying the problem type.",
         "title": "Human-readable title presented for the problem response.",
@@ -28851,7 +29656,7 @@ const transportSchemas = {
         "retainedFrom": "Earliest retained event sequence that can be used to establish a fresh sync position.",
         "retryWithoutAfter": "Whether the client should retry the sync request without its after cursor.",
         "reason": "Stable lowercase snake_case slug naming the state rule a 409 STATE_CONFLICT refused on, such as approval_required or approval_unavailable; for a refused draft edit, why: text_changed or draft_moved_on on a 412, or for a refused draft comment anchor comment_quote_mismatch, comment_anchor_stale or comment_anchor_splits_character on a 412, or for a refused ticket operation source_policy_changed or requirements_changed on a 412; agent_edit_requires_suggestion, suggestion_decision_requires_person, rollover_requires_person, definition_proposal_decision_requires_person or workflow_listing_requires_person on a 403. Absent when the problem has no named rule.",
-        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem."
+        "existingResourceId": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem."
       }
     },
     "ProviderUsageSummary": {
@@ -28991,7 +29796,10 @@ const transportSchemas = {
         "failure",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "agentWaitReason",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -29004,13 +29812,18 @@ const transportSchemas = {
         "failure": "Problem|null",
         "createdAt": "timestamp",
         "updatedAt": "timestamp",
-        "version": "integer"
+        "version": "integer",
+        "agentWaitReason": "enum(agent_not_enabled)",
+        "agentWaitAgentKey": "string|null",
+        "agentWaitMachines": "AgentWaitMachine[]"
       },
       "nullableFields": [
         "agentSessionId",
         "contextThroughSequence",
         "finishedAt",
-        "failure"
+        "failure",
+        "agentWaitReason",
+        "agentWaitAgentKey"
       ],
       "description": "Stored redacted Fault is projected through the shared StandardError/toProblem mapper as failure:Problem|null. No raw exception or credentials.",
       "fieldDescriptions": {
@@ -29024,8 +29837,16 @@ const transportSchemas = {
         "failure": "Redacted failure detail associated with the turn.",
         "createdAt": "UTC timestamp when the record was created.",
         "updatedAt": "UTC timestamp when the record was last updated.",
-        "version": "Optimistic-concurrency version used when updating the record."
-      }
+        "version": "Optimistic-concurrency version used when updating the record.",
+        "agentWaitReason": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+        "agentWaitAgentKey": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise.",
+        "agentWaitMachines": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null."
+      },
+      "optionalFields": [
+        "agentWaitReason",
+        "agentWaitAgentKey",
+        "agentWaitMachines"
+      ]
     },
     "Page<ConversationTurn>": {
       "pageOf": "ConversationTurn",
@@ -29205,10 +30026,9 @@ const transportSchemas = {
         "comments": "CommentSnapshot[]"
       },
       "bounds": {
-        "maxBytes": 32768,
-        "maxRoots": 100
+        "maxBytes": 32768
       },
-      "description": "Complete selected root threads as of send, byte bounded; reject oversized selection and ask for fewer threads. Every reference and current grant is validated before snapshot and again at admission/effects.",
+      "description": "Complete selected root threads as of send, at most 100 roots, byte bounded; reject oversized selection and ask for fewer threads. Every reference and current grant is validated before snapshot and again at admission/effects.",
       "fieldDescriptions": {
         "comments": "Contract-defined comments associated with the comment context record."
       }
@@ -29723,7 +30543,7 @@ const transportSchemas = {
         "id": "uuid",
         "organizationId": "uuid",
         "initiatingPrincipalId": "uuid",
-        "provider": "enum(github)",
+        "provider": "enum(github|linear|slack)",
         "reconnectConnectionId": "uuid|null",
         "returnPath": "string|null",
         "expiresAt": "timestamp",
@@ -29747,7 +30567,7 @@ const transportSchemas = {
         "id": "Stable UUID identifying this integration auth attempt record.",
         "organizationId": "UUID of the organization that owns this record.",
         "initiatingPrincipalId": "UUID of the principal associated with this integration auth attempt record.",
-        "provider": "Integration provider this attempt authorizes against; only github is supported.",
+        "provider": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build.",
         "reconnectConnectionId": "UUID identifying the related reconnect connection resource. May be null when unavailable.",
         "returnPath": "Bakery path the browser returns to after the flow, or null when the caller gave none.",
         "expiresAt": "Timestamp recording when the expire event occurred for this integration auth attempt record.",
@@ -29971,6 +30791,55 @@ const transportSchemas = {
     },
     "Page<ExternalIdentityLink>": {
       "pageOf": "ExternalIdentityLink"
+    },
+    "IdentityLinkedPerson": {
+      "fields": [
+        "linkId",
+        "principalId",
+        "displayName",
+        "linkedAt",
+        "version"
+      ],
+      "fieldTypes": {
+        "linkId": "uuid",
+        "principalId": "uuid",
+        "displayName": "string",
+        "linkedAt": "timestamp",
+        "version": "integer"
+      },
+      "nullableFields": [],
+      "description": "One current organization member whose own Slack account is linked to them through this connection's workspace, as an organization administrator sees it.",
+      "fieldDescriptions": {
+        "linkId": "UUID of the link; the path parameter an administrator removes it by.",
+        "principalId": "UUID of the member who linked their Slack account.",
+        "displayName": "The member's name as Bakery shows it.",
+        "linkedAt": "UTC time the member proved the Slack account and the link began.",
+        "version": "Optimistic-concurrency version of the link, sent as If-Match to remove it."
+      }
+    },
+    "IdentityLinkedPeople": {
+      "fields": [
+        "linkedCount",
+        "memberCount",
+        "items",
+        "nextCursor"
+      ],
+      "fieldTypes": {
+        "linkedCount": "integer",
+        "memberCount": "integer",
+        "items": "IdentityLinkedPerson[]",
+        "nextCursor": "string|null"
+      },
+      "nullableFields": [
+        "nextCursor"
+      ],
+      "description": "The organization's current members who linked their Slack account through one connection's workspace, oldest link first, with the count line an administrator reads above them.",
+      "fieldDescriptions": {
+        "linkedCount": "Current members with a current link through this connection's workspace, across every page.",
+        "memberCount": "Current human members of the organization, linked or not.",
+        "items": "One page of linked members, oldest link first; a member whose membership ended is not listed.",
+        "nextCursor": "Opaque continuation token for the next page, or null when this page is the end."
+      }
     },
     "TicketSource": {
       "projection": "ticket_sources",
@@ -31276,8 +32145,9 @@ const transportSchemas = {
       },
       "bounds": {
         "resourceKindsMaxItems": 50,
-        "providerPermissionsMaxItems": 100,
-        "schemaMaxBytes": 131072
+        "requiredProviderPermissionsMaxItems": 100,
+        "inputSchemaMaxBytes": 131072,
+        "outputSchemaMaxBytes": 131072
       },
       "description": "Effective intersection of the pinned provider manifest, installation permission, selected resource and current organization grant.",
       "fieldDescriptions": {
@@ -32043,14 +32913,14 @@ const transportSchemas = {
         "contentType": "string",
         "lineCount": "integer",
         "truncated": "boolean",
-        "content": "string"
+        "content": "auditExportContent"
       },
       "description": "A bounded JSON Lines export of the organization's audit events, oldest first, one redacted AuditEvent object per line.",
       "fieldDescriptions": {
         "filename": "Suggested download file name for the export.",
         "contentType": "Media type of content, always application/x-ndjson.",
         "lineCount": "Number of audit events, one per line, in content.",
-        "truncated": "True when more events matched the window than the row limit allowed; narrow the window and export again.",
+        "truncated": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest.",
         "content": "The JSON Lines document: one AuditEvent JSON object per line."
       }
     },
@@ -32713,6 +33583,7 @@ const transportSchemas = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",
@@ -32747,7 +33618,8 @@ const transportSchemas = {
         "webhookSecretRevision": "integer|null",
         "registeredByPrincipalId": "uuid|null",
         "registeredAt": "timestamp|null",
-        "version": "integer"
+        "version": "integer",
+        "public": "boolean|null"
       },
       "nullableFields": [
         "appId",
@@ -32764,7 +33636,8 @@ const transportSchemas = {
         "registeredAt",
         "clientSecretRevision",
         "privateKeyRevision",
-        "webhookSecretRevision"
+        "webhookSecretRevision",
+        "public"
       ],
       "optionalFields": [
         "clientSecretRevision",
@@ -32793,7 +33666,8 @@ const transportSchemas = {
         "webhookSecretRevision": "Revision number of the active webhook secret version, or null when none is stored; earlier revisions are kept for audit and never returned.",
         "registeredByPrincipalId": "Installation administrator who stored the registration through the manifest callback or by pasting existing credentials, or null when unregistered.",
         "registeredAt": "UTC timestamp when the registration was stored, or null when unregistered.",
-        "version": "Registration record version; 0 when unregistered."
+        "version": "Registration record version; 0 when unregistered.",
+        "public": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
       }
     },
     "SkillStorageSettings": {
@@ -35997,18 +36871,21 @@ const transportSchemas = {
         "configured",
         "clientId",
         "clientSecretSavedAt",
+        "signingSecretSavedAt",
         "callbackUrl",
         "version"
       ],
       "nullableFields": [
         "clientId",
-        "clientSecretSavedAt"
+        "clientSecretSavedAt",
+        "signingSecretSavedAt"
       ],
       "fieldTypes": {
         "provider": "string",
         "configured": "boolean",
         "clientId": "string",
         "clientSecretSavedAt": "timestamp",
+        "signingSecretSavedAt": "timestamp",
         "callbackUrl": "uri",
         "version": "integer"
       },
@@ -36018,6 +36895,7 @@ const transportSchemas = {
         "configured": "True once a client ID and secret have been saved for this provider.",
         "clientId": "The registered client ID, or null while nothing is registered.",
         "clientSecretSavedAt": "UTC timestamp at which the current client secret was saved, or null while nothing is registered. A secret is never shown, so this is how an administrator tells it was replaced.",
+        "signingSecretSavedAt": "UTC timestamp at which the current signing secret was saved, or null while none is saved. The signing secret is never shown; this is how an administrator tells one is saved and when it was replaced.",
         "callbackUrl": "The URL to enter in the provider's OAuth application as its callback, derived from this installation's public address.",
         "version": "Registration version: 0 while nothing is registered, then the optimistic-concurrency value to send as If-Match when replacing the credentials."
       }
@@ -36408,7 +37286,7 @@ const transportSchemas = {
         "installedRevision": "The exact source revision the installed version was imported from.",
         "latestRevision": "The exact revision the source's requested revision points to now, or null when the source could not be reached.",
         "lastCheckedAt": "UTC time of the last check that reached the source, which this check moves forward when it succeeds; null when the source was never reached.",
-        "problem": "When status is unreachable, why in one code (SOURCE_TIMEOUT, SOURCE_UNAVAILABLE, SOURCE_ORIGIN_REJECTED, SOURCE_INVALID, SOURCE_LIMIT_EXCEEDED or SOURCE_REVISION_MISMATCH); null otherwise.",
+        "problem": "When status is unreachable, why in one code (SOURCE_TIMEOUT, SOURCE_UNAVAILABLE, SOURCE_ORIGIN_REJECTED, SOURCE_INVALID, SOURCE_LIMIT_EXCEEDED, SOURCE_REVISION_MISMATCH or SOURCE_REVISION_NOT_FOUND); null otherwise.",
         "changes": "One entry per file that differs, by path: path, change (added, removed or changed), installedSha256 and latestSha256 (or null on the side without the file), installedSizeBytes and latestSizeBytes (or null), diff (hunks of lines with three lines of context, a line kept starting with a space, removed with - and added with +; null when none is shown) and diffOmitted (binary, too_large or mode_only when diff is null for that reason, otherwise null). At most 200.",
         "changesTruncated": "True when more than 200 files differ and the list stops at the first 200 by path."
       }
@@ -36537,7 +37415,7 @@ const transportSchemas = {
       "description": "The result of checking a skill's draft as a publish would: whether it can be published, and each problem as a sentence tied to its file and, where known, its line.",
       "fieldDescriptions": {
         "ok": "True when the draft can be published as it is.",
-        "problems": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code and message in plain words; at most 50.",
+        "problems": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code, message in plain words, and missingPath: for referenced_file_missing the skill-relative path the instructions name, which adding a file at that path fixes; null when a file with that name in other letter case already exists (the link must change instead), and for every other code. At most 50.",
         "draftVersion": "The draft version that was checked; a later change makes the result stale."
       }
     },
@@ -36563,6 +37441,28 @@ const transportSchemas = {
       "fieldDescriptions": {
         "principalId": "Stable principal UUID.",
         "displayName": "The person's saved display name."
+      }
+    },
+    "RunRequestNextAsk": {
+      "fields": [
+        "dueAt",
+        "askedAt",
+        "who"
+      ],
+      "fieldTypes": {
+        "dueAt": "timestamp",
+        "askedAt": "timestamp|null",
+        "who": "string|null"
+      },
+      "nullableFields": [
+        "askedAt",
+        "who"
+      ],
+      "description": "The one next ask a waiting step makes when nobody answers in time.",
+      "fieldDescriptions": {
+        "dueAt": "UTC time the next ask is made if nobody has answered by then: the first ask plus the step's waiting hours.",
+        "askedAt": "UTC time the next ask was made, or null while it is still to come.",
+        "who": "The person, group or role asked next, by its current name, or null when it can no longer be found."
       }
     },
     "RunRequestAudience": {
@@ -36608,7 +37508,9 @@ const transportSchemas = {
         "version",
         "questionId",
         "audience",
-        "artifactVersionId"
+        "artifactVersionId",
+        "nextAsk",
+        "passedOn"
       ],
       "fieldTypes": {
         "id": "uuid",
@@ -36629,7 +37531,9 @@ const transportSchemas = {
         "version": "integer",
         "questionId": "uuid|null",
         "audience": "RunRequestAudience|null",
-        "artifactVersionId": "uuid|null"
+        "artifactVersionId": "uuid|null",
+        "nextAsk": "RunRequestNextAsk|null",
+        "passedOn": "boolean"
       },
       "nullableFields": [
         "stepKey",
@@ -36639,7 +37543,8 @@ const transportSchemas = {
         "fallbackForName",
         "questionId",
         "audience",
-        "artifactVersionId"
+        "artifactVersionId",
+        "nextAsk"
       ],
       "description": "A request: one person asked for one thing on one run, with how it stands.",
       "fieldDescriptions": {
@@ -36661,7 +37566,9 @@ const transportSchemas = {
         "version": "Optimistic-concurrency version used as If-Match.",
         "questionId": "The approval or question the request asks about, or null when it asks for none.",
         "audience": "The role or group this request was asked of, or null when one person was asked.",
-        "artifactVersionId": "The artifact version the request asks someone to review, or null when it asks for none."
+        "artifactVersionId": "The artifact version the request asks someone to review, or null when it asks for none.",
+        "nextAsk": "Who the step asks next if nobody answers this first request, and when; null when the step names nobody to ask next or this request was itself the next ask.",
+        "passedOn": "True when this request is the step's next ask, made because nobody answered the first one in time."
       },
       "optionalFields": [
         "questionId",
@@ -36825,6 +37732,7 @@ const transportSchemas = {
         "artifactId",
         "pinned",
         "contentRemoved",
+        "version",
         "updatedAt"
       ],
       "fieldTypes": {
@@ -36841,6 +37749,7 @@ const transportSchemas = {
         "artifactId": "uuid|null",
         "pinned": "boolean",
         "contentRemoved": "boolean",
+        "version": "integer",
         "updatedAt": "timestamp"
       },
       "nullableFields": [
@@ -36850,6 +37759,9 @@ const transportSchemas = {
         "mediaType",
         "sizeBytes",
         "artifactId"
+      ],
+      "optionalFields": [
+        "version"
       ],
       "description": "One folder or file as the files browser lists it: what it is called, what its folder allows, its artifact kind and current size, and the artifact it shows when it is a work item's document.",
       "fieldDescriptions": {
@@ -36866,6 +37778,7 @@ const transportSchemas = {
         "artifactId": "The artifact a work item's document shows; the page opens the artifact page for it instead of the plain file view. Null for working-area files and folders.",
         "pinned": "True when an administrator pinned the file's artifact, which suspends retention collection of its versions. Always false for folders and for working-area files, which have no artifact to pin.",
         "contentRemoved": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders.",
+        "version": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
         "updatedAt": "When the entry or its current version last changed."
       }
     },
@@ -38422,6 +39335,8 @@ const transportSchemas = {
         "leaseExpiresAt",
         "liveAttempts",
         "openTransactions",
+        "livePluginRuns",
+        "liveMachineOperations",
         "retryAfterSeconds"
       ],
       "fieldTypes": {
@@ -38430,7 +39345,9 @@ const transportSchemas = {
         "leaseExpiresAt": "timestamp",
         "liveAttempts": "integer",
         "openTransactions": "integer",
-        "retryAfterSeconds": "integer"
+        "retryAfterSeconds": "integer",
+        "livePluginRuns": "integer",
+        "liveMachineOperations": "integer"
       },
       "description": "Where the installation stands for the backup run that holds it: draining while work already in flight finishes, quiesced once nothing is left and the snapshot may be taken. The counts are everything the check can see and nothing more.",
       "fieldDescriptions": {
@@ -38439,7 +39356,9 @@ const transportSchemas = {
         "leaseExpiresAt": "When the hold ends on its own unless the run reports again before then.",
         "liveAttempts": "Worker job attempts that are leased, running or canceling with an unexpired lease.",
         "openTransactions": "Other database transactions of the server role that began before the hold and are still open.",
-        "retryAfterSeconds": "Whole seconds to wait before asking again; 0 when quiesced."
+        "retryAfterSeconds": "Whole seconds to wait before asking again; 0 when quiesced.",
+        "livePluginRuns": "Plugin authoring runs still running that reported within the last 15 minutes; a run silent longer is treated as interrupted and not waited for.",
+        "liveMachineOperations": "Machine maintenance operations a machine has already started (applying or reconciling) that are not final, not past their expiry, and on a machine that reported in the last 60 seconds. A request still queued, waiting or needing attention is not counted, and neither is one on a machine that stopped reporting."
       }
     },
     "BackupCutoff": {
@@ -39150,7 +40069,8 @@ const transportSchemas = {
         "capabilities",
         "supported",
         "supportedSystems",
-        "expiresAt"
+        "expiresAt",
+        "repairsWorkerHostId"
       ],
       "fieldTypes": {
         "organizationName": "string",
@@ -39159,8 +40079,15 @@ const transportSchemas = {
         "capabilities": "json",
         "supported": "boolean",
         "supportedSystems": "json",
-        "expiresAt": "timestamp"
+        "expiresAt": "timestamp",
+        "repairsWorkerHostId": "uuid|null"
       },
+      "nullableFields": [
+        "repairsWorkerHostId"
+      ],
+      "optionalFields": [
+        "repairsWorkerHostId"
+      ],
       "description": "What a link code would do, shown in the terminal before its one question: the organization, machine name, slots and capabilities it binds, and whether this machine's system is supported. Never contains the code, its hash or any credential.",
       "fieldDescriptions": {
         "organizationName": "Display name of the organization the machine would join.",
@@ -39169,7 +40096,8 @@ const transportSchemas = {
         "capabilities": "Capabilities the machine may run.",
         "supported": "Whether the reported system and processor are supported (and match any system the Admin set); false means nothing should be installed and the code stays unused.",
         "supportedSystems": "The supported systems as a list of {os, architecture} pairs, such as linux arm64.",
-        "expiresAt": "UTC timestamp after which the code no longer works."
+        "expiresAt": "UTC timestamp after which the code no longer works.",
+        "repairsWorkerHostId": "The machine this code repairs (Set up again), or null for a code that adds a new machine. The terminal on a linked computer re-links only when this is the machine it is registered as."
       }
     },
     "WorkerLinkRequestCreated": {
@@ -39895,6 +40823,215 @@ const transportSchemas = {
         "documentsUnchecked": "Documents nothing truthful can be said about, counted but not named."
       },
       "description": "What a step was given: the sourced-memory facts and pinned documents in use when it started, redacted to the reader."
+    },
+    "MySlackLink": {
+      "fields": [
+        "connection",
+        "workspaceName",
+        "state",
+        "linkedAt",
+        "removedAt"
+      ],
+      "fieldTypes": {
+        "connection": "enum(none|setup_unfinished|working|not_working)",
+        "workspaceName": "string",
+        "state": "enum(not_linked|linked|removed_by_admin)",
+        "linkedAt": "timestamp",
+        "removedAt": "timestamp"
+      },
+      "optionalFields": [
+        "workspaceName",
+        "linkedAt",
+        "removedAt"
+      ],
+      "description": "The signed-in member's own Slack link in the organization being viewed, with the state of the organization's Slack connection. It carries no Slack user id, token or email.",
+      "fieldDescriptions": {
+        "connection": "The organization's Slack connection: none when no Slack app credentials are saved and no connection exists; setup_unfinished when credentials are saved or a connection is pending but none has been enabled; working when a connection is enabled and its health is healthy or unknown; not_working when the connection is turned off, removed, or needs reconnecting.",
+        "workspaceName": "Name of the connected Slack workspace; present only when a connection exists and Slack gave it a name.",
+        "state": "not_linked when the member has no link; linked when the member's Slack account is linked in the connected workspace; removed_by_admin when an administrator removed the member's last link.",
+        "linkedAt": "UTC timestamp at which the member proved their Slack account; present only when state is linked.",
+        "removedAt": "UTC timestamp at which an administrator removed the link; present only when state is removed_by_admin."
+      }
+    },
+    "MySlackLinkAttemptCreated": {
+      "fields": [
+        "authorizationUrl",
+        "expiresAt"
+      ],
+      "fieldTypes": {
+        "authorizationUrl": "uri",
+        "expiresAt": "timestamp"
+      },
+      "description": "Returned once to the member's browser to start Sign in with Slack. The address carries an opaque single-use state and nonce only, never a token or the member's identity.",
+      "fieldDescriptions": {
+        "authorizationUrl": "Slack's OpenID Connect sign-in address, built from the organization's Slack app client id, Bakery's fixed identity callback and the connected workspace, carrying the single-use state and nonce; shown only in this response.",
+        "expiresAt": "UTC timestamp fifteen minutes after the attempt was created, after which the state is refused."
+      }
+    },
+    "WorkerCheckResult": {
+      "fields": [
+        "checkId",
+        "componentKey",
+        "result",
+        "reason",
+        "observedAt"
+      ],
+      "fieldTypes": {
+        "checkId": "string",
+        "componentKey": "string|null",
+        "result": "enum(pass|fail|unknown|not_applicable)",
+        "reason": "string<=8192bytes|null",
+        "observedAt": "timestamp"
+      },
+      "nullableFields": [
+        "componentKey",
+        "reason"
+      ],
+      "description": "One readiness check the machine last reported, as the machine page's Checks table shows it. A result that no longer applies to the machine's current sign-in, inventory or time window reads unknown (Could not be checked).",
+      "fieldDescriptions": {
+        "checkId": "Stable readiness check identifier, including capability:<capability> checks.",
+        "componentKey": "The software component the check is about, or null for a machine-wide check.",
+        "result": "pass, fail, unknown (could not be checked, or the result is out of date) or not_applicable (does not apply to this machine).",
+        "reason": "Bounded safe explanation recorded with the check, or null when it gave none.",
+        "observedAt": "UTC time the machine observed this result (the Checked column)."
+      }
+    },
+    "WorkerRetirement": {
+      "fields": [
+        "principalId",
+        "name",
+        "at"
+      ],
+      "fieldTypes": {
+        "principalId": "uuid|null",
+        "name": "string|null",
+        "at": "timestamp"
+      },
+      "nullableFields": [
+        "principalId",
+        "name"
+      ],
+      "description": "Who retired a machine and when, from the audit record of the retirement.",
+      "fieldDescriptions": {
+        "principalId": "The person who retired the machine, or null when the record names nobody.",
+        "name": "Their display name, or null when it is not known.",
+        "at": "UTC time the machine was retired."
+      }
+    },
+    "WorkerAgentFeatures": {
+      "fields": [
+        "steering",
+        "toolGateway",
+        "usage"
+      ],
+      "fieldTypes": {
+        "steering": "boolean",
+        "toolGateway": "boolean",
+        "usage": "boolean"
+      },
+      "nullableFields": [
+        "steering",
+        "toolGateway",
+        "usage"
+      ],
+      "description": "Which Bakery features this agent supports on a machine; null means Bakery does not know yet and the page reads Unknown.",
+      "fieldDescriptions": {
+        "steering": "Whether a person can steer the agent while it runs; null when not known.",
+        "toolGateway": "Whether the agent can use Bakery tools through the tool gateway; null when not known.",
+        "usage": "Whether the agent reports token usage; null when not known, never read as zero."
+      }
+    },
+    "WorkerAgent": {
+      "fields": [
+        "agentKey",
+        "displayName",
+        "source",
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "status",
+        "features",
+        "enabled",
+        "position",
+        "isDefault",
+        "autoUpdate",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt",
+        "settingsVersion"
+      ],
+      "nullableFields": [
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt"
+      ],
+      "fieldTypes": {
+        "agentKey": "string",
+        "displayName": "string",
+        "source": "enum(builtin|acp_known|acp_registry)",
+        "version": "string",
+        "latestVersion": "string",
+        "support": "enum(supported|unsupported)",
+        "supportedRange": "string",
+        "signIn": "enum(signed_in|signed_out|unknown)",
+        "status": "enum(ready|sign_in|update_available|unsupported_version|not_detected)",
+        "features": "WorkerAgentFeatures",
+        "enabled": "boolean",
+        "position": "integer",
+        "isDefault": "boolean",
+        "autoUpdate": "boolean",
+        "autoUpdateSetBy": "uuid",
+        "autoUpdateSetAt": "timestamp",
+        "lastDetectedAt": "timestamp",
+        "settingsVersion": "integer"
+      },
+      "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content.",
+      "fieldDescriptions": {
+        "agentKey": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent.",
+        "displayName": "Plain name of the agent as people know it, such as Claude Code.",
+        "source": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent.",
+        "version": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected.",
+        "latestVersion": "Newest version the release check offers for this agent; null when unknown.",
+        "support": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected.",
+        "supportedRange": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected.",
+        "signIn": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected.",
+        "status": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it).",
+        "features": "Which Bakery features this agent supports.",
+        "enabled": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here.",
+        "position": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off.",
+        "isDefault": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one.",
+        "autoUpdate": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on.",
+        "autoUpdateSetBy": "The person who last changed autoUpdate; null when nobody has.",
+        "autoUpdateSetAt": "UTC time autoUpdate was last changed; null when it never was.",
+        "lastDetectedAt": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected.",
+        "settingsVersion": "Version of this agent's settings, sent back as If-Match when changing them."
+      }
+    },
+    "Page<WorkerAgent>": {
+      "pageOf": "WorkerAgent",
+      "description": "Cursor page of one machine's coding agents in the machine's order, with detection results and settings; readable by Developers and carrying no paths or credential content."
+    },
+    "AgentWaitMachine": {
+      "fields": [
+        "workerHostId",
+        "name"
+      ],
+      "fieldTypes": {
+        "workerHostId": "uuid",
+        "name": "string"
+      },
+      "description": "A machine where the waiting agent is turned off, so a person can turn it on there.",
+      "fieldDescriptions": {
+        "workerHostId": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on.",
+        "name": "The machine's display name."
+      }
     }
   },
   "pageEnvelope": {
@@ -40207,6 +41344,30 @@ const transportSchemas = {
         "conversationId": "uuid",
         "messageSequence": "decimalString",
         "intent": "enum(discussion|agent_request|agent_output)"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "conversation.slack_copy_delivered": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer",
+        "conversationId": "uuid",
+        "sourceId": "uuid",
+        "kind": "enum(reply|question|progress|progress_close)"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "conversation.slack_copy_failed": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer",
+        "conversationId": "uuid",
+        "sourceId": "uuid",
+        "kind": "enum(reply|question|progress|progress_close)"
       },
       "inngestTrigger": null,
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
@@ -40580,6 +41741,22 @@ const transportSchemas = {
       "inngestTrigger": null,
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
+    "slack.outbound_queued": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "outboundId": "uuid"
+      },
+      "inngestTrigger": "bakery/slack.outbound_queued.v1",
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "slack.interaction_received": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "receiptId": "uuid"
+      },
+      "inngestTrigger": "bakery/slack.interaction_received.v1",
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
     "skill.version_created": {
       "schemaVersion": 1,
       "payloadFields": {
@@ -40787,6 +41964,24 @@ const transportSchemas = {
       "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
     },
     "workflows.updated": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "workflowEditProposal.proposed": {
+      "schemaVersion": 1,
+      "payloadFields": {
+        "resourceId": "uuid",
+        "resourceVersion": "integer"
+      },
+      "inngestTrigger": null,
+      "description": "Authorized invalidation notification; fetch authoritative current resource through its REST operation. Trigger consumers always re-read durable state."
+    },
+    "workflowEditProposal.decided": {
       "schemaVersion": 1,
       "payloadFields": {
         "resourceId": "uuid",

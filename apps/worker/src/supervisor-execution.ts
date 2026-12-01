@@ -856,20 +856,20 @@ export async function executeAssignment(
           signal,
         );
       } else {
-        // Computed before anything spawns: a credential file that cannot be
-        // redacted fails the attempt closed through the catch below.
+        if (capturesNativeOutput) {
+          await state.spool.reserveTerminal(
+            assignment.attemptId,
+            terminalReservationBytes({
+              attemptId: assignment.attemptId,
+              leaseToken: assignment.leaseToken,
+              fence: String(assignment.fence),
+            }),
+          );
+        }
         const credentialSecrets =
           await executor.credentialRedactionSecrets?.(active.assignment) ?? [];
         outputCapture = capturesNativeOutput
           ? await (async () => {
-            await state.spool.reserveTerminal(
-              assignment.attemptId,
-              terminalReservationBytes({
-                attemptId: assignment.attemptId,
-                leaseToken: assignment.leaseToken,
-                fence: String(assignment.fence),
-              }),
-            );
             return await openNativeOutputCapture({
               assignment,
               client: state.client,
@@ -1227,6 +1227,7 @@ export async function executeAssignment(
       error instanceof Error ? error.message : "ASSIGNMENT_EXECUTION_FAILED",
     );
   } finally {
+    executor.attemptEnded?.(assignment.attemptId);
     clearAbandonmentTimer(state, active);
     active.executionSettled = true;
     const serverTerminalObserved = state.serverTerminalObservations.has(

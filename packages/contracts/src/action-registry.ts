@@ -336,6 +336,13 @@ export function validateEncodedSuccessResponse(
   return value;
 }
 
+function invalidOutputMessage(name: string, error: z.ZodError): string {
+  const issues = error.issues.slice(0, 5).map((issue) =>
+    `${issue.path.slice(0, 8).join(".") || "(root)"} ${issue.code}`
+  ).join(", ");
+  return `action ${name} returned an invalid output: ${issues}`;
+}
+
 export function encodeValidatedSuccess(
   action: ActionDefinition,
   result: unknown,
@@ -343,7 +350,7 @@ export function encodeValidatedSuccess(
   const validated = action.output.safeParse(result);
   if (!validated.success) {
     throw new ActionRegistryError(
-      `action ${action.name} returned an invalid output`,
+      invalidOutputMessage(action.name, validated.error),
     );
   }
   if (action.output === contractSchemas.NoContent) {
@@ -642,6 +649,18 @@ export class ActionRegistry {
     }
     return action;
   }
+  #runsThroughCommandRunner(action: ActionDefinition): boolean {
+    return action.policy.type === ActionKind.Command &&
+      this.#commandRunner !== undefined &&
+      (this.#commandRunnerScope === "all" || action.naturalIdempotency ||
+        action.explicitIdempotency !== undefined);
+  }
+
+  requiresIdempotencyKey(action: ActionDefinition): boolean {
+    return action.naturalIdempotency !== true &&
+      this.#runsThroughCommandRunner(action);
+  }
+
   list(): readonly ActionDefinition[] {
     return [...this.#actions.values()];
   }
@@ -719,10 +738,7 @@ export class ActionRegistry {
       if (authorizedContext.signal.aborted) {
         throw new DOMException("Action aborted", "AbortError");
       }
-      const commandRunner = action.policy.type === ActionKind.Command &&
-          this.#commandRunner &&
-          (this.#commandRunnerScope === "all" || action.naturalIdempotency ||
-            action.explicitIdempotency !== undefined)
+      const commandRunner = this.#runsThroughCommandRunner(action)
         ? this.#commandRunner
         : undefined;
       const metadata =
@@ -773,7 +789,7 @@ export class ActionRegistry {
       const validated = output.safeParse(result);
       if (!validated.success) {
         throw new ActionRegistryError(
-          `action ${name} returned an invalid output`,
+          invalidOutputMessage(name, validated.error),
         );
       }
       return validated.data;
@@ -797,7 +813,7 @@ function describeMismatchValue(value: unknown): string {
 }
 
 export function assertRegisteredActions(
-  registry: Pick<ActionRegistry, "list">,
+  registry: Pick<ActionRegistry, "list" | "requiresIdempotencyKey">,
 ): void {
   for (const action of registry.list()) {
     const matches = catalogActions.filter((catalog) =>
@@ -809,6 +825,14 @@ export function assertRegisteredActions(
       );
     }
     const catalog = matches[0];
+    if (
+      registry.requiresIdempotencyKey(action) &&
+      !catalog.idempotency.includes("Idempotency-Key")
+    ) {
+      throw new ActionRegistryError(
+        `action ${action.name} needs an Idempotency-Key the catalog does not tell clients to send`,
+      );
+    }
     const fields: [string, unknown, unknown][] = [
       ["method", action.method.toUpperCase(), catalog.method.toUpperCase()],
       [

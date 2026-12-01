@@ -20,6 +20,7 @@ import {
 import {
   machineTransaction,
   type MachineTransactionClient,
+  parseCursorQuery,
 } from "./machines.ts";
 
 /**
@@ -52,7 +53,7 @@ export const TERMINAL_PHASES: ReadonlySet<string> = new Set([
  * reopens its claims, but it still holds the one-mutating slot so no
  * conflicting update can be created; an Admin clears it by canceling it.
  */
-const CANCELABLE_PHASES: ReadonlySet<string> = new Set([
+export const CANCELABLE_PHASES: ReadonlySet<string> = new Set([
   "queued",
   "waiting_for_idle",
   "assigned",
@@ -478,27 +479,9 @@ export async function listWorkerMaintenance(
         filters: JSON.stringify({ workerHostId }),
         schemaVersion: 1,
       };
-      const parsed = contractSchemas.CursorQuery.safeParse({
-        ...(context.req.query("cursor") === undefined
-          ? {}
-          : { cursor: context.req.query("cursor") }),
-        ...(context.req.query("limit") === undefined
-          ? {}
-          : { limit: Number(context.req.query("limit")) }),
-      });
-      if (!parsed.success) {
-        throw new StandardError({
-          code: "MALFORMED_REQUEST",
-          cause: parsed.error,
-        });
-      }
-      const limit = parsed.data.limit ?? 25;
+      const { cursor, limit } = parseCursorQuery(context);
       await assertHostVisible(transaction, organization, workerHostId);
-      const position = await decodeCursor(
-        options.secret,
-        parsed.data.cursor,
-        binding,
-      );
+      const position = await decodeCursor(options.secret, cursor, binding);
       const rows = await transaction.query<
         OperationRow & { created_at_key: string }
       >(

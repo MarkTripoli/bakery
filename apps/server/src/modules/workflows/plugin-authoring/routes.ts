@@ -20,6 +20,7 @@ import {
   parseIdempotencyKey,
   problemResponse,
   StandardError,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { PluginInstallCapability } from "@bakery/contracts/plugin-sdk";
@@ -140,8 +141,10 @@ export function createPluginAuthoringRoutes(
       const base: ActionContext = {
         request: context.req.raw,
         params: {},
-        requestId: context.req.header("x-request-id") ?? crypto.randomUUID(),
-        traceId: context.req.header("x-trace-id") ?? crypto.randomUUID(),
+        requestId: suppliedCorrelationId(context.req.header("x-request-id")) ??
+          crypto.randomUUID(),
+        traceId: suppliedCorrelationId(context.req.header("x-trace-id")) ??
+          crypto.randomUUID(),
         signal: context.req.raw.signal,
         ...createActionContext(context),
       };

@@ -24,23 +24,25 @@ const T0 = Date.parse("2026-01-01T00:00:00Z");
 const open = { state: "pending", expiresAt: "2026-01-01T00:10:00Z" };
 const used = { state: "consumed", expiresAt: "2026-01-01T00:10:00Z" };
 
-Deno.test("a coding agent is the only thing the person must choose", () => {
-  assertEquals(addProblems(initialAddAnswers), ["agentRequired"]);
+Deno.test("the settings ask for nothing the person must choose, and name no agent", () => {
+  assertEquals(addProblems(initialAddAnswers), []);
+  assertEquals(addProblems({ ...initialAddAnswers, slots: "0" }), [
+    "slotsInvalid",
+  ]);
   assertEquals(
-    addProblems({ ...initialAddAnswers, agent: "claude", slots: "0" }),
-    ["slotsInvalid"],
+    commandInput({ name: "", slots: "1" })?.capabilities,
+    ["git", "shell", "web", "model"],
   );
-  assertEquals(commandInput(initialAddAnswers), null);
 });
 
 Deno.test("an empty name is left out, so the machine names itself", () => {
-  const input = commandInput({ name: "  ", slots: "2", agent: "codex" });
+  const input = commandInput({ name: "  ", slots: "2" });
   assertEquals(input, {
-    capabilities: ["git", "shell", "web", "model", "codex"],
+    capabilities: ["git", "shell", "web", "model"],
     slots: 2,
   });
   assertEquals(
-    commandInput({ name: " build-box ", slots: "1", agent: "pi" })?.name,
+    commandInput({ name: " build-box ", slots: "1" })?.name,
     "build-box",
   );
 });

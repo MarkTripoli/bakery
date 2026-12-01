@@ -46,6 +46,7 @@ printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"session_id
 
 async function runTeardownScenario(
   injectBeforeCloseRoute: boolean,
+  modelKeyReadable = true,
 ): Promise<void> {
   const fixture = await openWorkerFixture();
   const directory = await Deno.makeTempDir({
@@ -71,6 +72,20 @@ async function runTeardownScenario(
           repositoryId,
           planArtifact: crypto.randomUUID(),
         },
+        agentConfig: modelKeyReadable
+          ? {
+            harness: "claude_code",
+            billing: {
+              provider: "anthropic",
+              billingAccountId: "budget-test-account",
+              model: "claude-sonnet-5-5",
+              billingRoute: "subscription",
+              maxTokens: 1_000,
+              maxUsdReservation: 0.1,
+              pricingMetadataSnapshot: "budget-test-price-v1",
+            },
+          }
+          : undefined,
       },
     );
     const fake = await fakeClaude(scratch.dir, job.sessionId);
@@ -195,6 +210,15 @@ async function runTeardownScenario(
     await supervisor.run();
 
     const state = await readExecutionState(fixture.pgDatabase, job.jobId);
+    if (!modelKeyReadable) {
+      assertEquals(supervisor.fatalReason, null);
+      assertEquals(state.attempts.length, 1);
+      assertEquals(
+        (state.attempts[0]!.result as { status?: string } | null)?.status,
+        "failed",
+      );
+      return;
+    }
     assertEquals(closeFailures, 1);
     assertEquals(closeRouteResponses, injectBeforeCloseRoute ? 0 : 1);
     assertEquals(successfulResultPosts, 1);
@@ -311,4 +335,9 @@ Deno.test("output close 422 does not kill real Claude worker teardown", () =>
 Deno.test(
   "terminal result force-closes output after close 422 before mutation",
   () => runTeardownScenario(true),
+);
+
+Deno.test(
+  "a model key the worker cannot read fails the attempt and keeps the worker up",
+  () => runTeardownScenario(false, false),
 );

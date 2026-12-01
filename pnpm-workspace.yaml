@@ -2,9 +2,25 @@ packages:
   - apps/*
   - packages/*
 
-onlyBuiltDependencies: []
-
+allowBuilds:
+  esbuild: false
+  protobufjs: false
+minimumReleaseAgeStrict: true
 overrides:
-  "@better-auth/oauth-provider": 1.7.3
+  "@better-auth/oauth-provider": 1.7.29
+  "@joshwooding/vite-plugin-react-docgen-typescript>glob": 14.0.6
+  "@sentry/bundler-plugins>glob": 14.0.6
+  "fast-xml-parser@5.11.2": 5.12.1
+  "markdown-it>argparse": "-"
+  "rimraf>glob": 14.0.6
+  "seroval@1.6.7": 1.8.2
+  "seroval-plugins@1.6.7": 1.8.0
+  "systeminformation@5.33.13": 5.33.28
+  "zod@4.5.4": 4.6.7
 patchedDependencies:
   loro-codemirror@0.3.3: patches/loro-codemirror@0.3.3.patch
+permissions:
+  '@sentry/cli':
+    build: false
+  '@tanstack/react-router':
+    skills: false

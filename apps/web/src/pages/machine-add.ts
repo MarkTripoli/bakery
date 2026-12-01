@@ -1,30 +1,30 @@
-import { type CodingAgent, machineBadge } from "./machine-state.ts";
-import { installState, parsedSlots } from "./machine-wizard.ts";
+import { machineBadge } from "./machine-state.ts";
+import {
+  ENROLLMENT_CAPABILITIES,
+  installState,
+  parsedSlots,
+} from "./machine-wizard.ts";
 
 export const STILL_WAITING_AFTER_MS = 120_000;
-export const COMMAND_CAPABILITIES = ["git", "shell", "web", "model"] as const;
 
 export type AddAnswers = Readonly<{
   name: string;
   slots: string;
-  agent: CodingAgent | null;
 }>;
 
 export const initialAddAnswers: AddAnswers = {
   name: "",
   slots: "1",
-  agent: null,
 };
 
 export const ADD_NAME_MAX = 200;
 
-export type AddProblem = "nameTooLong" | "slotsInvalid" | "agentRequired";
+export type AddProblem = "nameTooLong" | "slotsInvalid";
 
 export function addProblems(answers: AddAnswers): AddProblem[] {
   const problems: AddProblem[] = [];
   if (answers.name.trim().length > ADD_NAME_MAX) problems.push("nameTooLong");
   if (parsedSlots(answers.slots) === null) problems.push("slotsInvalid");
-  if (answers.agent === null) problems.push("agentRequired");
   return problems;
 }
 
@@ -40,7 +40,7 @@ export function commandInput(answers: AddAnswers): CommandInput | null {
   const name = answers.name.trim();
   return {
     ...(name.length > 0 ? { name } : {}),
-    capabilities: [...COMMAND_CAPABILITIES, answers.agent as CodingAgent],
+    capabilities: [...ENROLLMENT_CAPABILITIES],
     slots,
   };
 }

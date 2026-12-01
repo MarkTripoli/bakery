@@ -44,6 +44,7 @@ const STEP_STATUS: Record<
   failed: "failed",
   skipped: "skipped",
   canceled: "canceled",
+  needs_human: "blocked",
 };
 
 const KNOWN_STEPS = {
@@ -54,6 +55,35 @@ const KNOWN_STEPS = {
 export function stepTitle(t: Translator, stepKey: string): string {
   const known = KNOWN_STEPS[stepKey as keyof typeof KNOWN_STEPS];
   return known ? t(known) : capitalized(stepName(stepKey));
+}
+
+export function repeatedStepKeys(
+  steps: readonly Pick<RunStep, "stepKey">[],
+): ReadonlySet<string> {
+  const keys = steps.map((step) => step.stepKey);
+  return new Set(keys.filter((key, index) => keys.indexOf(key) !== index));
+}
+
+export function passName(
+  t: Translator,
+  name: string,
+  step: Pick<RunStep, "stepKey" | "iteration">,
+  repeated: ReadonlySet<string>,
+): string {
+  return repeated.has(step.stepKey)
+    ? t("tasks.run.step.pass", { step: name, pass: step.iteration + 1 })
+    : name;
+}
+
+export function stepLabels(
+  t: Translator,
+  steps: readonly Pick<RunStep, "id" | "stepKey" | "iteration">[],
+): ReadonlyMap<string, string> {
+  const repeated = repeatedStepKeys(steps);
+  return new Map(steps.map((step) => [
+    step.id,
+    passName(t, stepTitle(t, step.stepKey), step, repeated),
+  ]));
 }
 
 /** True when the server recorded the missing-harness fault on this step. */
@@ -104,12 +134,13 @@ export function stepTimelineEvents(
   /** How a time reads for the person; without it the record's own text shows. */
   formatTime: (iso: string) => string = (iso) => iso,
 ): TimelineRow[] {
+  const labels = stepLabels(t, steps);
   return steps.map((step) => {
     const budgetKey = budgetFaultReason(step);
     const waitingText = waiting.get(step.id);
     return {
       id: step.id,
-      title: stepTitle(t, step.stepKey),
+      title: labels.get(step.id)!,
       description: waitingText ?? t(`tasks.run.step.${step.status}`),
       reason: step.status !== "failed"
         ? undefined

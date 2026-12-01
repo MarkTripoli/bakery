@@ -16,24 +16,12 @@ import {
   runAction,
   runActionsTrigger,
 } from "./helpers/run-actions.ts";
-import { NOT_PROBED } from "./helpers/artifact-page-fixture.ts";
+import { NOT_PROBED, problem } from "./helpers/artifact-page-fixture.ts";
 
 registerPageHealth(test);
 
-/**
- * Work list filter bar: on desktop the search is a field in the toolbar row
- * ("Search tasks"); on a phone it sits behind the "Search" popover, which also
- * holds the status select. Repository scope is behind "All applications".
- * Open the owning popover before touching a field; values persist while it is
- * closed.
- */
-async function openFilter(page: Page, name: "Search" | "All applications") {
-  // On a phone the Search trigger is named "Search"; once a term is applied it
-  // is named "Search filter" and holds "Search: <term>".
-  const trigger = page.getByRole(
-    "button",
-    name === "Search" ? { name: /^Search( filter)?$/ } : { name, exact: true },
-  );
+async function openSearch(page: Page) {
+  const trigger = page.getByRole("button", { name: /^Search(: .*)?$/ });
   if (await trigger.getAttribute("aria-expanded") !== "true") {
     await trigger.click();
   }
@@ -44,13 +32,55 @@ async function searchField(page: Page) {
   if ((page.viewportSize()?.width ?? 1280) > 743) {
     return page.getByRole("searchbox", { name: "Search tasks" });
   }
-  await openFilter(page, "Search");
+  await openSearch(page);
   return page.getByLabel("Search titles and descriptions");
 }
 
-async function repositoryField(page: Page) {
-  await openFilter(page, "All applications");
-  return page.getByLabel("Repository UUID (optional)");
+const repositoryButton = (page: Page) =>
+  page.getByRole("button", { name: /^Repository: / });
+
+async function mockRepositories(
+  page: Page,
+  names: string[],
+  pageSize = names.length,
+) {
+  await page.route("**/v1/repositories?*", (route) => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    const offset = cursor === null ? 0 : Number(cursor);
+    return route.fulfill({
+      json: {
+        items: names.slice(offset, offset + pageSize).map((name, index) => {
+          const position = offset + index;
+          return {
+            id: position === 0
+              ? task.repositoryId
+              : `00000000-0000-4000-8000-${String(position).padStart(12, "0")}`,
+            applicationId: task.applicationId,
+            slug: name,
+            integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+            providerRepoId: String(position + 1),
+            owner: "example",
+            name,
+            defaultBranch: "main",
+            activeProfileId: null,
+            archivedAt: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+            version: 1,
+          };
+        }),
+        nextCursor: offset + pageSize < names.length
+          ? String(offset + pageSize)
+          : null,
+      },
+    });
+  });
+}
+
+async function chooseRepository(page: Page, name: string) {
+  await repositoryButton(page).click();
+  await page.getByRole("dialog", { name: "Repository", exact: true })
+    .getByRole("button", { name, exact: true }).click();
 }
 
 /** Close an open filter popover the way a person would before using the queue. */
@@ -68,7 +98,7 @@ async function statusField(page: Page) {
     name: "Task status",
     exact: true,
   });
-  if (!(await status.isVisible())) await openFilter(page, "Search");
+  if (!(await status.isVisible())) await openSearch(page);
   return status;
 }
 
@@ -254,6 +284,7 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   await expect(page.getByRole("link", { name: task.title })).toBeVisible();
   await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -266,9 +297,12 @@ test("task filters reset cursors, preserve focus, and navigate real routes", asy
   );
   expect(requests.at(-1)?.searchParams.has("cursor")).toBe(false);
   await (await statusField(page)).selectOption("draft");
-  await (await repositoryField(page)).fill(task.repositoryId);
+  await chooseRepository(page, "example/web");
   await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
     .toBe(task.repositoryId);
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/web",
+  );
   expect(requests.at(-1)?.searchParams.get("status")).toBe("draft");
   await expect(page.getByRole("banner").getByRole("link", { name: "New task" }))
     .toHaveAttribute(
@@ -431,25 +465,38 @@ test("queue inspector answers the selected task's open question and the page has
     .toBeVisible();
 });
 
-test("queue inspector Details shows the short task id and copies the whole one", async ({ page, context }) => {
+test("the panel opens on the first row shown, not the first task returned", async ({ page }) => {
   test.skip(
     page.viewportSize()!.width <= 900,
     "inspector rail is desktop only",
   );
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await stillQueue(page, [...stillTasks].reverse());
+  const first = page.locator('[data-ui-component="taskQueue"] a').first();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(
+    page.locator('[data-ui-component="inspectorPanel"]').getByRole("heading", {
+      level: 2,
+    }),
+  ).toHaveText((await first.locator(".ui-task-queue__title").textContent())!);
+});
+
+test("the Work list says each thing once and has no empty tabs", async ({ page }) => {
   await stillQueue(page, stillTasks);
-  const inspector = page.getByRole("complementary");
-  await inspector.getByRole("tab", { name: "Details" }).click();
-  const row = inspector.getByTestId("task-id-row");
-  await expect(row).toContainText("Task ID");
-  // Eight characters on screen, the whole id on the clipboard.
-  await expect(row).toContainText(stillTasks[0].id.slice(0, 8));
-  await expect(row).not.toContainText(stillTasks[0].id.slice(0, 9));
-  await row.getByRole("button", { name: "Copy" }).click();
-  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    stillTasks[0].id,
-  );
+  await expect(page.getByRole("link", { name: stillTasks[0].title }))
+    .toBeVisible();
+  const queue = page.locator('[data-ui-component="taskQueue"]');
+  await expect(queue).not.toContainText(stillTasks[0].id.slice(0, 8));
+  await expect(queue.locator(".ui-status-dot").filter({ visible: true }))
+    .toHaveCount(0);
+  await expect(queue.getByRole("columnheader", { name: "Stage" }))
+    .toHaveCount(0);
+  if (page.viewportSize()!.width <= 900) return;
+  const inspector = page.locator('[data-ui-component="inspectorPanel"]');
+  await expect(inspector.getByRole("link", { name: "Open task" }))
+    .toBeVisible();
+  await expect(inspector.getByRole("tab")).toHaveCount(0);
+  await expect(inspector).not.toContainText("No recorded activity yet.");
+  await expect(inspector).not.toContainText("No artifacts to show.");
 });
 
 test("on a phone an applied search shows the icon and the term on one row, with Clear beside it", async ({ page }) => {
@@ -465,19 +512,16 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     "**/v1/artifacts?*",
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   const searchButton = (name: string | RegExp) =>
     page.getByRole("button", { name, exact: typeof name === "string" });
   const clear = page.getByRole("button", { name: "Clear search", exact: true });
   await expect(searchButton("Search")).toBeVisible();
   await expect(clear).toHaveCount(0);
-  const applications = page.getByRole("button", {
-    name: "All applications",
-    exact: true,
-  });
-  // With no term the applications filter keeps its label, even at 320.
+  const repository = repositoryButton(page);
   await page.setViewportSize({ width: 320, height: 800 });
-  expect((await applications.boundingBox())!.width).toBeGreaterThan(100);
+  expect((await repository.boundingBox())!.width).toBeGreaterThan(100);
   const terms = [
     "repository",
     "a very long search term \u{1F9C1} indeed, and then some more words",
@@ -488,10 +532,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
     for (const term of terms) {
       await (await searchField(page)).fill(term);
       await dismissFilters(page);
-      // The button's name is "Search filter" and it holds "Search: <term>"; what
-      // is drawn is the search icon and the term, which shrinks (ellipsis) only
-      // when it is itself too long.
-      const trigger = searchButton("Search filter");
+      const trigger = searchButton(`Search: ${term}`);
       await expect(trigger).toBeVisible();
       // The button says which term it holds, to a screen reader as well as to the eye.
       await expect(trigger).toContainText(`Search: ${term}`);
@@ -502,13 +543,14 @@ test("on a phone an applied search shows the icon and the term on one row, with 
           await drawn.evaluate((node) => node.scrollWidth <= node.clientWidth),
         ).toBe(true);
       }
-      // At 360 px and below the applications filter is its icon alone while a
-      // term is applied (name and tooltip kept); wider it keeps its label.
-      await expect(applications).toBeVisible();
-      const icon = (await applications.boundingBox())!;
+      await expect(repository).toBeVisible();
+      const icon = (await repository.boundingBox())!;
       if (width <= 360) {
         expect(icon.width).toBeLessThan(60);
-        await expect(applications).toHaveAttribute("title", "All applications");
+        await expect(repository).toHaveAttribute(
+          "title",
+          "Repository: All repositories",
+        );
       } else {
         expect(icon.width).toBeGreaterThan(100);
       }
@@ -530,8 +572,7 @@ test("on a phone an applied search shows the icon and the term on one row, with 
   await clear.click();
   await expect(searchButton("Search")).toBeFocused();
   await expect(clear).toHaveCount(0);
-  // The applications filter has its label back (the width is still 320).
-  expect((await applications.boundingBox())!.width).toBeGreaterThan(100);
+  expect((await repository.boundingBox())!.width).toBeGreaterThan(100);
   // What a person sees: the whole list is back and the field is empty again.
   await expect(page.getByRole("link", { name: stillTasks[0].title }))
     .toBeVisible();
@@ -540,8 +581,6 @@ test("on a phone an applied search shows the icon and the term on one row, with 
 
 // Evidence stills of the Work list (BAKERY_STILLS_DIR): the list with tasks,
 // a search with a term, and the empty list; skipped in a normal run.
-// The reference under a title is the first eight characters of the id, and the
-// age is read from `createdAt`, so the fixtures carry readable ids and recent times.
 const stillTasks = [
   ["Add repository onboarding", "waiting_input", "a104b3c1", 2],
   ["Confirm error tracking provider", "waiting_input", "e041d7f2", 15],
@@ -597,17 +636,33 @@ test("still: the Work list with a search term", async ({ page }) => {
   await still(page, "work-list-search");
 });
 
-test("still: the Details tab with the task id and Copy", async ({ page }) => {
-  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+test("the phone's Search panel stays 16px inside both screen edges", async ({ page }) => {
   test.skip(
-    page.viewportSize()!.width <= 900,
-    "inspector rail is desktop only",
+    (page.viewportSize()?.width ?? 1280) > 743,
+    "on a wider screen the field itself is in the toolbar",
   );
-  await stillQueue(page, stillTasks);
-  const inspector = page.getByRole("complementary");
-  await inspector.getByRole("tab", { name: "Details" }).click();
-  await expect(inspector.getByTestId("task-id-row")).toBeVisible();
-  await still(page, "work-list-details");
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: stillTasks, nextCursor: null } }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openSearch(page);
+    const panel = page.getByRole("dialog", { name: "Search" });
+    await expect(panel).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 16);
+    if (width === 390) await still(page, "work-search-panel");
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  }
 });
 
 test("still: the phone with a search term applied", async ({ page }) => {
@@ -1196,6 +1251,11 @@ test("review: actual route targets and reload", async ({ page }, testInfo) => {
   }
 });
 
+const runStep = (page: Page, name: string) =>
+  page.getByRole("list", { name: "Run steps" }).getByText(name, {
+    exact: true,
+  });
+
 test("intercepted run view renders server current run and survives reload", async ({ page }) => {
   await page.route(
     "**/v1/tasks?*",
@@ -1231,11 +1291,11 @@ test("intercepted run view renders server current run and survives reload", asyn
   // The run id is not on the page until Details is opened, and then it is short.
   await page.getByText("Run details", { exact: true }).first().click();
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
-  await expect(page.getByText("publish", { exact: true })).toBeVisible();
+  await expect(runStep(page, "Publish")).toBeVisible();
   await page.reload();
   await page.getByText("Run details", { exact: true }).first().click();
   await expect(page.getByTestId("run-id-row")).toContainText(runId.slice(0, 8));
-  await expect(page.getByText("publish", { exact: true })).toBeVisible();
+  await expect(runStep(page, "Publish")).toBeVisible();
 });
 
 test("intercepted duplicate sync event invalidates without duplicate step rows", async ({ page }) => {
@@ -1270,10 +1330,10 @@ test("intercepted duplicate sync event invalidates without duplicate step rows",
   });
   await page.goto("/tasks");
   await page.getByRole("link", { name: task.title }).click();
-  await expect(page.getByText("publish", { exact: true })).toHaveCount(1);
+  await expect(runStep(page, "Publish")).toHaveCount(1);
   await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
   await expect.poll(() => syncCalls).toBeGreaterThan(1);
-  await expect(page.getByText("publish", { exact: true })).toHaveCount(1);
+  await expect(runStep(page, "Publish")).toHaveCount(1);
 });
 
 test("background run and step transitions announce politely without moving focus", async ({ page }) => {
@@ -1333,7 +1393,7 @@ test("background run and step transitions announce politely without moving focus
   );
   await expect(summary).toHaveAttribute("aria-atomic", "true");
   await expect(summary).toHaveText("Current run: Running");
-  await expect(page.getByText("publish", { exact: true })).toBeVisible();
+  await expect(runStep(page, "Publish")).toBeVisible();
   await summary.evaluate((element) =>
     element.setAttribute("data-persistent-probe", "original")
   );
@@ -1402,6 +1462,79 @@ test("intercepted wrong-run response suppresses child reads and controls", async
   expect(controlReads).toBe(0);
 });
 
+test("repository filter can select a repository beyond the first page", async ({ page }) => {
+  const requests: URL[] = [];
+  await page.route("**/v1/tasks?*", (route) => {
+    requests.push(new URL(route.request().url()));
+    return route.fulfill({ json: { items: [task], nextCursor: null } });
+  });
+  await mockRepositories(
+    page,
+    Array.from({ length: 101 }, (_, index) => `repo-${index}`),
+    100,
+  );
+  await page.goto("/tasks");
+  await chooseRepository(page, "example/repo-100");
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/repo-100",
+  );
+  await expect.poll(() => requests.at(-1)?.searchParams.get("repositoryId"))
+    .toBe("00000000-0000-4000-8000-000000000100");
+});
+
+test("the repository filter is hidden with fewer than two repositories", async ({ page }) => {
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: [task], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web"]);
+  const read = page.waitForResponse((response) =>
+    response.url().includes("/v1/repositories?")
+  );
+  await page.goto("/tasks");
+  await read;
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(repositoryButton(page)).toHaveCount(0);
+});
+
+test("a long repository name stays on one line inside the filter bar", async ({ page }) => {
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: [task], nextCursor: null } }),
+  );
+  const long = "onboarding-web-application-for-every-imported-repository";
+  await mockRepositories(page, [long, "api"]);
+  await page.goto("/tasks");
+  await chooseRepository(page, `example/${long}`);
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const button = repositoryButton(page);
+    await expect(button).toHaveAttribute(
+      "title",
+      `Repository: example/${long}`,
+    );
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeLessThan(60);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const search = (await page.getByRole("button", {
+      name: "Search",
+      exact: true,
+    }).boundingBox())!;
+    expect(search.x - (box.x + box.width)).toBeLessThanOrEqual(16);
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.scrollWidth <= globalThis.innerWidth
+      ),
+    ).toBe(true);
+    await (await searchField(page)).fill("repository");
+    await dismissFilters(page);
+    const term = page.getByRole("button", { name: /^Search(: .*)?$/ });
+    await expect(term).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Clear search", exact: true })
+      .click();
+  }
+});
+
 test("empty continuation returns with unchanged filters", async ({ page }) => {
   const requests: URL[] = [];
   await page.route("**/v1/tasks?*", (route) => {
@@ -1413,10 +1546,12 @@ test("empty continuation returns with unchanged filters", async ({ page }) => {
         : { items: [task], nextCursor: "next" },
     });
   });
+  await mockRepositories(page, ["web", "api"]);
   await page.goto("/tasks");
   await (await searchField(page)).fill("needle");
   await (await statusField(page)).selectOption("draft");
-  await (await repositoryField(page)).fill(task.repositoryId);
+  await dismissFilters(page);
+  await chooseRepository(page, "example/web");
   const next = page.getByRole("button", { name: "Next", exact: true });
   await expect(next).toBeEnabled();
   await next.focus();
@@ -1438,8 +1573,9 @@ test("empty continuation returns with unchanged filters", async ({ page }) => {
     "needle",
   );
   await expect(await statusField(page)).toHaveValue("draft");
-  await expect(await repositoryField(page)).toHaveValue(
-    task.repositoryId,
+  await dismissFilters(page);
+  await expect(repositoryButton(page)).toHaveAccessibleName(
+    "Repository: example/web",
   );
   const continuation = requests.find((url) => url.searchParams.has("cursor"))!;
   expect(continuation.searchParams.get("search")).toBe("needle");
@@ -1678,6 +1814,10 @@ test("a waiting run offers cancel only and cancels from the run view", async ({ 
   // Only what the server allows is listed: no faded Pause, Resume or Interrupt.
   await openRunActions(page);
   await expect(runAction(page, "Cancel run")).toBeEnabled();
+  await expect(runAction(page, "Cancel run")).toHaveAttribute(
+    "data-tone",
+    "danger",
+  );
   for (const name of ["Pause run", "Resume run", "Interrupt the agent"]) {
     await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
       0,
@@ -2964,3 +3104,139 @@ for (
     );
   });
 }
+
+async function mockWorkPages(page: Page) {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    const second = url.searchParams.has("cursor");
+    return route.fulfill({
+      json: {
+        items: [{ ...task, title: second ? "Second page" : task.title }],
+        nextCursor: second ? null : "opaque-next",
+      },
+    });
+  });
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+}
+
+test("Work keeps its filters and page in the address through a reload and Back from a task", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks");
+  await (await searchField(page)).fill("needle");
+  await (await statusField(page)).selectOption("draft");
+  await dismissFilters(page);
+  await chooseRepository(page, "example/web");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+  await expect(page).toHaveURL(/q=needle/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(page).toHaveURL(new RegExp(`repository=${task.repositoryId}`));
+  await expect(page).toHaveURL(/pages=/);
+  const keptAsLeft = async () => {
+    await expect(page.getByRole("link", { name: "Second page" })).toBeVisible();
+    await expect(await searchField(page)).toHaveValue("needle");
+    await expect(await statusField(page)).toHaveValue("draft");
+    await dismissFilters(page);
+    await expect(repositoryButton(page)).toHaveAccessibleName(
+      "Repository: example/web",
+    );
+  };
+  await page.reload();
+  await keptAsLeft();
+  await page.getByRole("link", { name: "Second page" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`));
+  await page.goBack();
+  await keptAsLeft();
+});
+
+test("Clear filters on Work clears them from the address too", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({
+      json: {
+        items: url.searchParams.has("search") ? [] : [task],
+        nextCursor: null,
+      },
+    });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks?q=zzz&status=draft");
+  await page.getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/q=|status=/);
+  await expect(await searchField(page)).toHaveValue("");
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("a saved Work page the server refuses starts again from the first page, filters kept", async ({ page }) => {
+  await page.route("**/v1/tasks?*", (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.get("cursor") === "gone"
+      ? route.fulfill(problem(400, "INVALID_CURSOR"))
+      : route.fulfill({ json: { items: [task], nextCursor: "opaque-next" } });
+  });
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto(
+    `/tasks?status=draft&pages=${encodeURIComponent('["gone"]')}`,
+  );
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/pages=/);
+  await expect(page).toHaveURL(/status=draft/);
+  await expect(await statusField(page)).toHaveValue("draft");
+  await expect(page.locator('[data-ui-component="taskInbox"]')).toHaveAttribute(
+    "data-state",
+    "ready",
+  );
+});
+
+test("a Work status the page does not know leaves the address", async ({ page }) => {
+  await mockWorkPages(page);
+  await page.goto("/tasks?status=bogus");
+  await expect(page.getByRole("link", { name: task.title })).toBeVisible();
+  await expect(page).not.toHaveURL(/status=/);
+  await expect(await statusField(page)).toHaveValue("");
+});
+
+test("Work returns to the same scroll position after Back from a task", async ({ page }) => {
+  const rows = Array.from({ length: 25 }, (_, position) => ({
+    ...task,
+    id: `00000000-0000-4000-8000-${String(position + 100).padStart(12, "0")}`,
+    title: `Row ${position}`,
+  }));
+  await page.route(
+    "**/v1/tasks?*",
+    (route) => route.fulfill({ json: { items: rows, nextCursor: null } }),
+  );
+  await page.route(
+    /\/v1\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+    (route) => route.fulfill({ json: task }),
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  await mockRepositories(page, ["web", "api"]);
+  await page.goto("/tasks");
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeVisible();
+  await page.evaluate(() => globalThis.scrollTo(0, 400));
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY)).toBe(400);
+  await page.getByRole("link", { name: /^Row 14\b/ }).click();
+  await expect(page).toHaveURL(
+    /\/tasks\/00000000-0000-4000-8000-0000000001\d\d$/,
+  );
+  await page.goBack();
+  await expect(page.getByRole("link", { name: "Row 0" })).toBeAttached();
+  await expect.poll(() => page.evaluate(() => globalThis.scrollY))
+    .toBeGreaterThan(
+      300,
+    );
+});

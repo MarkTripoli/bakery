@@ -52,7 +52,7 @@ Requested platform roadmap: a thin desktop package (Tauri 2 is the research cand
 
 Build for personal use first. If Bakery becomes a paid product, **Lemon Squeezy is the preferred payment provider** because Mark already has it set up for his company. Pricing, plans, checkout and subscription lifecycle policies remain deferred; the current build has no payment dependency.
 
-Bakery is open source (Apache-2.0) with a single edition: every feature, including SSO, SCIM, custom roles and audit export and retention, is always available. There are no licence keys, seat limits or paid-feature gates.
+Bakery is open source, dual-licensed (AGPL-3.0-only or commercial, with the SDKs and CLI under Apache-2.0), with a single edition: every feature, including SSO, SCIM, custom roles and audit export and retention, is always available. There are no licence keys, seat limits or paid-feature gates.
 
 Integrations connect authorized external accounts to organization-scoped repositories/projects. GitHub is the first ticket provider; labels admit work through readiness, planning and delivery checks, with progress synchronized to the original issue. Linear and Jira follow the same execution contract through provider-specific adapters. Bakery tasks track execution without replacing the external tracker. [Integrations](09-integrations.md) and [Tickets](10-tickets.md) have separate dedicated areas for connection management and ticket operations.
 

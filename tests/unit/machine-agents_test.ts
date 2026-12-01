@@ -10,11 +10,11 @@ import {
   attemptEnded,
   type AttemptFacts,
   type BindingFacts,
+  type ComponentFacts,
   dialogView,
   minutesLeft,
   pageBadge,
   parseChallenge,
-  paymentKind,
   safeCommand,
 } from "../../apps/web/src/pages/machine-agents.ts";
 
@@ -31,6 +31,20 @@ const binding = (over: Partial<BindingFacts> = {}): BindingFacts => ({
   lastCheckedAt: null,
   safeProblem: null,
   ...over,
+});
+
+const PAYMENT_METHODS: Readonly<
+  Record<string, ComponentFacts["paymentMethods"]>
+> = {
+  "harness.claude": ["subscription", "api_metered"],
+  "harness.codex": ["subscription", "api_metered"],
+  "harness.pi": ["api_metered", "local"],
+  "other.claude": ["subscription"],
+};
+
+const component = (componentKey: string): ComponentFacts => ({
+  componentKey,
+  paymentMethods: PAYMENT_METHODS[componentKey] ?? [],
 });
 
 Deno.test("an agent is named by the words of its component key or provider, and pi only as a whole word", () => {
@@ -108,16 +122,6 @@ Deno.test("a row is signed out when the server recorded a problem, ready once ch
   assertEquals(agentState(binding({ lastCheckedAt: "" })), "notChecked");
 });
 
-Deno.test("what a binding pays with is the subscription unless it says otherwise", () => {
-  assertEquals(paymentKind(binding()), "subscription");
-  assertEquals(paymentKind(binding({ billingRoute: "api_metered" })), "apiKey");
-  assertEquals(paymentKind(binding({ billingRoute: "local" })), "localModel");
-  assertEquals(
-    paymentKind(binding({ billingRoute: "something-new" })),
-    "subscription",
-  );
-});
-
 Deno.test("one row per agent the machine reported, in its order, then any agent only a binding or component names", () => {
   assertEquals(agentRows([], [], []), []);
   const rows = agentRows(["codex", "claude"], [], []);
@@ -129,15 +133,26 @@ Deno.test("one row per agent the machine reported, in its order, then any agent 
     ],
   );
   // A reported component gives a not-signed-in agent what a sign-in is attached to.
-  const withComponent = agentRows(["claude"], [], [{
-    componentKey: "harness.claude",
-  }, { componentKey: "worker-supervisor" }]);
+  const withComponent = agentRows(["claude"], [], [
+    component("harness.claude"),
+    component("worker-supervisor"),
+  ]);
   assertEquals(withComponent[0]!.componentKey, "harness.claude");
+  assertEquals(withComponent[0]!.billingRoute, "subscription");
   assertEquals(withComponent[0]!.state, "notSignedIn");
+  const pi = agentRows(["pi"], [], [component("harness.pi")]);
+  assertEquals(pi[0]!.billingRoute, "api_metered");
+  const noRoute = agentRows(["pi"], [], [
+    { componentKey: "harness.pi", paymentMethods: [] },
+  ]);
+  assertEquals([noRoute[0]!.componentKey, noRoute[0]!.billingRoute], [
+    null,
+    undefined,
+  ]);
   // A binding sets the state and its own component key.
   const signed = agentRows(["claude"], [
     binding({ lastCheckedAt: "2026-11-14T00:00:00Z" }),
-  ], [{ componentKey: "other.claude" }]);
+  ], [component("other.claude")]);
   assertEquals(signed.map((row) => [row.agent, row.state, row.componentKey]), [[
     "claude",
     "ready",
@@ -146,8 +161,8 @@ Deno.test("one row per agent the machine reported, in its order, then any agent 
   // One only a reported component names gets a row too.
   assertEquals(
     agentRows([], [], [
-      { componentKey: "harness.codex" },
-      { componentKey: "worker-supervisor" },
+      component("harness.codex"),
+      component("worker-supervisor"),
     ]).map((row) => [row.agent, row.state, row.componentKey]),
     [["codex", "notSignedIn", "harness.codex"]],
   );
@@ -814,4 +829,51 @@ Deno.test("failed checks that are only an agent's sign-in give that agent's bann
     )?.agent,
     "pi",
   );
+});
+
+Deno.test("a reported signed-out agent reads signed out only after it was signed in once", () => {
+  const found: ComponentFacts = {
+    ...component("harness.claude"),
+    agentKey: "claude_code",
+    signIn: "signed_out",
+    observedAt: "2026-11-14T10:00:00.000Z",
+  };
+  const stateWith = (...bindings: BindingFacts[]) =>
+    agentRows(["claude"], bindings, [found])[0]!.state;
+  assertEquals(stateWith(), "notSignedIn");
+  assertEquals(stateWith(binding()), "notSignedIn");
+  assertEquals(
+    stateWith(binding({ lastCheckedAt: "2026-11-14T09:00:00.000Z" })),
+    "signedOut",
+  );
+  assertEquals(stateWith(binding({ safeProblem: "AUTH" })), "signedOut");
+});
+
+const onMachine = (key: "claude_code" | "codex" | "pi"): ComponentFacts => ({
+  ...component(`harness.${key}`),
+  agentKey: key,
+});
+
+Deno.test("a machine that reported no coding agent has no rows, whatever it used to advertise", () => {
+  assertEquals(
+    agentRows(["claude", "codex"], [binding()], [], new Set(), true),
+    [],
+  );
+  assertEquals(
+    agentRows(["claude", "codex"], [], []).map((row) => row.agent),
+    ["claude", "codex"],
+  );
+});
+
+Deno.test("rows keep the machine's agent order whatever order the reports arrive in", () => {
+  const reports = [
+    onMachine("pi"),
+    onMachine("codex"),
+    onMachine("claude_code"),
+  ];
+  const agentsOf = (components: ComponentFacts[], advertised: "codex"[]) =>
+    agentRows(advertised, [], components).map((row) => row.agent);
+  assertEquals(agentsOf(reports, []), ["claude", "codex", "pi"]);
+  assertEquals(agentsOf(reports.toReversed(), []), ["claude", "codex", "pi"]);
+  assertEquals(agentsOf(reports, ["codex"]), ["codex", "claude", "pi"]);
 });

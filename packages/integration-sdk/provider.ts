@@ -100,10 +100,15 @@ export type {
 } from "./src/storage-port.ts";
 export type {
   ApiTokenProbe,
+  ConnectedResource,
+  ConnectedResourceGrant,
+  ConnectedResourceInput,
+  ConnectRefusal,
   ConnectStrategy,
   CredentialStrategy,
   IntakeIntent,
   OAuth2Profile,
+  SignedEventSource,
   WebhookIngress,
 } from "./src/strategies.ts";
 export type {

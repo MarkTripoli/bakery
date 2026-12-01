@@ -25,7 +25,7 @@ download() {
   curl --fail --location --silent --show-error "$1" -o "$temporary/$2"
   printf '%s  %s\n' "$3" "$temporary/$2" | sha256sum --check --status
 }
-download https://github.com/denoland/deno/releases/download/v2.9.1/deno-aarch64-unknown-linux-gnu.zip deno.zip 0a60d079fa79635a59803074dbbfe86ccc35746dc2c4f8d73f2e50338b3283a9
+download https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip deno.zip d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
 unzip -q "$temporary/deno.zip" -d "$temporary/deno"
 install -m 0755 "$temporary/deno/deno" /usr/bin/deno
 download https://nodejs.org/download/release/v22.22.0/node-v22.22.0-linux-arm64.tar.xz node.tar.xz 1bf1eb9ee63ffc4e5d324c0b9b62cf4a289f44332dfef9607cea1a0d9596ba6f

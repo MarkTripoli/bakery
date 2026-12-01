@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import type { Inngest } from "inngest";
 import { openInstallationFixture } from "../helpers/installation-settings.ts";
+import { postSlackEvent } from "../helpers/slack-events.ts";
 import {
   commitSlackReceipt,
   findSlackInstallation,
@@ -144,54 +145,6 @@ async function registerWithSecret(
       signingSecretId: sealed.secretId,
     });
   });
-}
-
-async function slackSignature(
-  timestamp: string,
-  body: string,
-  secret: string,
-): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const digest = new Uint8Array(
-    await crypto.subtle.sign(
-      "HMAC",
-      key,
-      new TextEncoder().encode(`v0:${timestamp}:${body}`),
-    ),
-  );
-  return `v0=${
-    [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("")
-  }`;
-}
-
-async function postSlackEvent(
-  f: Fixture,
-  signingSecret: string,
-  payload: unknown,
-): Promise<Response> {
-  const body = JSON.stringify(payload);
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  return await f.app.fetch(
-    new Request(`${f.config.publicBaseUrl}/v1/webhooks/slack/events`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-slack-request-timestamp": timestamp,
-        "x-slack-signature": await slackSignature(
-          timestamp,
-          body,
-          signingSecret,
-        ),
-      },
-      body,
-    }),
-  );
 }
 
 type SlackDurableCounts = {
@@ -426,6 +379,14 @@ Deno.test("running Slack ingress uses canonical conversation admission", async (
                 agent.agent_version_id
            from inserted cross join agent`,
         [f.organizationId, conversationId, f.adminId],
+      );
+      await f.pgDatabase.query(
+        `insert into bakery.conversation_feed_sequences (
+           organization_id, conversation_id, last_sequence
+         ) values ($1, $2, 50)
+         on conflict (organization_id, conversation_id)
+           do update set last_sequence = 50`,
+        [f.organizationId, conversationId],
       );
       const queueFullPayload = replyPayload(
         eventId(),
@@ -1016,6 +977,22 @@ Deno.test("the production retention function sweeps expired Slack receipts", asy
       "update bakery.slack_event_receipts set expires_at = now() - interval '1 minute' where event_id = $1",
       [old],
     );
+    await f.pgDatabase.query(
+      `insert into bakery.slack_interaction_receipts (
+         id, organization_id, installation_id, app_id, team_id, user_id,
+         action_ts, channel_id, message_ts, request_id, decision,
+         payload_digest, status, expires_at)
+       values ($1, $2, $3, $4, $5, 'U0PRESSER', '1.1', 'D0PRESS', '1.1',
+         'request', 'approve', $6, 'completed', now() - interval '1 minute')`,
+      [
+        crypto.randomUUID(),
+        f.organizationId,
+        installationId,
+        value.appId,
+        value.teamId,
+        digest("9"),
+      ],
+    );
     let handler:
       | ((context: { step: unknown }) => Promise<unknown>)
       | undefined;
@@ -1041,6 +1018,7 @@ Deno.test("the production retention function sweeps expired Slack receipts", asy
     assertEquals(outcome, {
       inbound: { deleted: 0, batches: 0 },
       slack: { deleted: 1, batches: 1 },
+      slackInteractions: 1,
     });
     assertEquals(steps, ["sweep-expired-intake-receipts"]);
     const remaining = await f.pgDatabase.query<{ event_id: string }>(

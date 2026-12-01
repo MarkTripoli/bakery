@@ -10,16 +10,22 @@
 Track the work, run Claude Code, Codex and Pi on machines you own,<br> check
 every result against your rules, and review it all in one place.
 
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-f4a340?style=flat-square)](LICENSE)
+[![License: AGPL-3.0 or commercial](https://img.shields.io/badge/license-AGPL--3.0_or_commercial-f4a340?style=flat-square)](#license)
 [![Status: pre-1.0](https://img.shields.io/badge/status-pre--1.0-c4552d?style=flat-square)](#status)
 [![Deno 2.9](https://img.shields.io/badge/deno-2.9-000000?style=flat-square&logo=deno)](https://deno.com)
 [![Node 22](https://img.shields.io/badge/node-22-5fa04e?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/postgres-4169e1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-5b3a29?style=flat-square)](CONTRIBUTING.md)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/marktripoli-bakery-13z16k?variant=verified)](https://m8ven.ai/mcp/marktripoli-bakery-13z16k?s=readme)
 
 [Quickstart](#quickstart) · [Features](#features) ·
 [Architecture](#architecture) · [Contributing](CONTRIBUTING.md) ·
 [Design docs](docs/technical-design/README.md)
+
+Dual-licensed: use it under AGPL-3.0-only, or buy a commercial license, your
+call. See the [License](#license) section for the full breakdown. Choosing?
+Start with the [license decision tree](docs/licensing/decision-tree.md) (then
+the [Licensing FAQ](docs/licensing/faq.md)).
 
 <br>
 
@@ -122,7 +128,7 @@ flowchart TB
 | `infra/`                 | Compose stack for local development, deployment images |
 | `docs/technical-design/` | System design records and interface references         |
 | `learnings/`             | Engineering corrections, indexed by `index.xml`        |
-| `assets/`, `brand/`      | Brand assets ([usage rules](assets/brand/README.md))   |
+| `assets/`                | Brand assets ([usage rules](assets/brand/README.md))   |
 
 ## Quickstart
 
@@ -176,8 +182,25 @@ Report security issues privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 
-Bakery is released under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE)
-for attributions.
+Bakery is dual-licensed. You pick one:
+
+| Option     | Good fit when                                                         | Terms                                                                        |
+| ---------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| AGPL-3.0   | You can share the source of your changes with the people who use them | [LICENSE](LICENSE) (AGPL-3.0-only), free                                     |
+| Commercial | You cannot accept the AGPL's conditions                               | Write to [mark@trikesolutions.com](mailto:mark@trikesolutions.com)           |
+
+Both give you the same software; there is no feature-gated edition.
+
+These packages are Apache-2.0, so what you build on them stays yours to license:
+`packages/cli`, `packages/workflow-sdk`, `packages/integration-sdk`,
+`packages/contracts` and `packages/i18n`.
+
+- [License decision tree](docs/licensing/decision-tree.md)
+- [Licensing FAQ](docs/licensing/faq.md)
+- [Contributor License Agreement](CLA.md)
+
+Copyright 2026 Trike Solutions LLC. Versions published before this change remain
+available under the Apache License 2.0. See [NOTICE](NOTICE) for attributions.
 
 <div align="center">
 <br>

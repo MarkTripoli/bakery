@@ -10,12 +10,14 @@ import {
   problemCode,
   registeredWorker,
   registerWorker,
+  seedEligibleJob,
   workerCredential,
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
 import {
   claimAssignment,
+  heartbeatRequest,
   withWorkerFixture,
 } from "../helpers/worker-execution/scenarios.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
@@ -601,4 +603,849 @@ Deno.test("expired global failures and offline machines stop advertising capacit
     const assignment = await claimAssignment(fixture, worker);
     assertEquals(assignment.attemptId.length > 0, true);
     assert(assignment.fence !== undefined);
+  }));
+
+Deno.test("a Claude machine enrolled before the tool gateway reports and claims with it", () =>
+  withWorkerFixture(async (fixture) => {
+    const claude = await registeredWorker(fixture, {
+      name: "issue70-claude-pre-gateway",
+      capabilities: ["git", "shell", "claude"],
+    });
+    const report = await reportInventory(
+      fixture,
+      claude.credential,
+      claude.registration.registrationGeneration,
+      1,
+      [
+        { checkId: "capability:git", status: "pass" },
+        { checkId: "capability:tool-gateway", status: "pass" },
+      ],
+    );
+    assertEquals(report.status, 200, await report.clone().text());
+    const claimed = await claimRaw(fixture, claude, [
+      "git",
+      "claude",
+      "tool-gateway",
+    ]);
+    assert(
+      claimed.status === 200 || claimed.status === 204,
+      `a pre-gateway Claude machine claims with tool-gateway: ${claimed.status}`,
+    );
+    await claimed.body?.cancel();
+
+    const codex = await registeredWorker(fixture, {
+      name: "issue70-codex-no-gateway",
+      capabilities: ["git", "shell", "codex"],
+    });
+    const refused = await claimRaw(fixture, codex, [
+      "git",
+      "codex",
+      "tool-gateway",
+    ]);
+    assertEquals(refused.status, 403);
+  }));
+
+Deno.test("a machine that installs Claude Code after linking reports its checks", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-codex-then-claude",
+      capabilities: ["git", "shell", "codex"],
+    });
+    const report = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      1,
+      [
+        { checkId: "capability:git", status: "pass" },
+        { checkId: "capability:harness:claude_code", status: "pass" },
+        { checkId: "capability:tool-gateway", status: "pass" },
+      ],
+    );
+    assertEquals(report.status, 200, await report.clone().text());
+    const { inventoryRevision } = await report.json() as {
+      inventoryRevision: number;
+    };
+    const outside = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      inventoryRevision,
+      [
+        { checkId: "capability:harness:claude_code", status: "pass" },
+        { checkId: "capability:ios", status: "pass" },
+      ],
+    );
+    assertEquals(outside.status, 422, await outside.clone().text());
+    const gatewayWithoutClaude = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      inventoryRevision,
+      [{ checkId: "capability:tool-gateway", status: "pass" }],
+    );
+    assertEquals(
+      gatewayWithoutClaude.status,
+      422,
+      await gatewayWithoutClaude.clone().text(),
+    );
+  }));
+
+Deno.test("a lost claim replayed after Claude Code appears still gets its assignment", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-claim-replay",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        capabilities: [...workerFixtureCapabilities, "paper"],
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const body = {
+      claimKey,
+      workerHostId: worker.registration.workerHostId,
+      capabilities: [
+        ...workerFixtureCapabilities,
+        "harness:claude_code",
+        "tool-gateway",
+      ],
+      supportedActions: ["quality.check"],
+    };
+    const first = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      body,
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(first.status, 200, await first.clone().text());
+    await first.body?.cancel();
+    const replayed = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      body,
+      { idempotencyKey: claimKey },
+    );
+    assertEquals(replayed.status, 200, await replayed.clone().text());
+    await replayed.body?.cancel();
+  }));
+
+Deno.test("a heartbeat naming a pending claim made after Claude Code appeared keeps its attempt", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-heartbeat-pending-claim",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        capabilities: [...workerFixtureCapabilities, "paper"],
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimKey = crypto.randomUUID();
+    const assignment = await claimAssignment(fixture, worker, {
+      claimKey,
+      capabilities: [
+        ...workerFixtureCapabilities,
+        "harness:claude_code",
+        "tool-gateway",
+      ],
+      supportedActions: ["quality.check"],
+    });
+    const beat = await heartbeatRequest(fixture, worker, {
+      pendingClaimKey: claimKey,
+      includeWorkerSession: false,
+      workerSessionId: crypto.randomUUID(),
+      workerSessionGeneration: worker.registration.workerSessionGeneration,
+    });
+    assertEquals(beat.status, 200, await beat.clone().text());
+    await beat.body?.cancel();
+    const recorded = await fixture.pgDatabase.query<
+      { claim_capabilities: string[] }
+    >(
+      "select claim_capabilities from bakery.job_attempts where id = $1",
+      [assignment.attemptId],
+    );
+    assert(recorded.rows[0]?.claim_capabilities.includes("tool-gateway"));
+  }));
+
+Deno.test("a machine read lists every check with its result and when, and who retired it", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, { name: "issue70-checks" });
+    const hostId = worker.registration.workerHostId;
+    const report = await reportInventory(
+      fixture,
+      worker.credential,
+      worker.registration.registrationGeneration,
+      1,
+      [
+        { checkId: "capability:git", status: "pass" },
+        { checkId: "capability:shell", status: "fail" },
+        { checkId: "protocol_compatible", status: "not_applicable" },
+        { checkId: "spool_access", status: "unknown" },
+      ],
+    );
+    assertEquals(report.status, 200, await report.clone().text());
+    const read = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      return contractSchemas.WorkerHost.parse(await response.json());
+    };
+    const before = await read();
+    assertEquals(
+      before.checks?.map((check) => [check.checkId, check.result]),
+      [
+        ["capability:git", "pass"],
+        ["capability:shell", "fail"],
+        ["protocol_compatible", "not_applicable"],
+        ["spool_access", "unknown"],
+      ],
+    );
+    assert(before.checks?.every((check) => check.observedAt === OBSERVED));
+    assertEquals(before.retirement, null);
+
+    await fixture.pgDatabase.query(
+      `update bakery.worker_checks set expires_at = now() - interval '1 second'
+        where worker_host_id = $1 and check_id = 'capability:git'`,
+      [hostId],
+    );
+    const stale = await read();
+    assertEquals(
+      stale.checks?.find((check) => check.checkId === "capability:git")
+        ?.result,
+      "unknown",
+      "a result past its window could not be checked",
+    );
+
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/revocations`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200);
+    const retired = await read();
+    const person = await fixture.pgDatabase.query<{ display_name: string }>(
+      "select display_name from bakery.principals where id = $1",
+      [fixture.principalId],
+    );
+    assertEquals(retired.retirement?.principalId, fixture.principalId);
+    assertEquals(retired.retirement?.name, person.rows[0]!.display_name);
+    assert(retired.retirement?.at);
+  }));
+
+Deno.test("an administrator reads a signed-in account through the real route", () =>
+  withWorkerFixture(async (fixture) => {
+    const id = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.model_provider_accounts (
+         id, organization_id, provider, billing_identity, identity_hash,
+         billing_route, display_identity, verified_at, auth_state,
+         owner_principal_id, kind, plan
+       ) values ($1, $2, 'anthropic', 'account-70', $3, 'subscription',
+         'a***@example.com', now(), 'signed_in', $4, 'subscription', 'Max')`,
+      [id, fixture.organizationId, `h-${id}`, fixture.principalId],
+    );
+    const response = await adminRequest(
+      fixture,
+      "/v1/model-provider-accounts",
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    const body = await response.text();
+    const page = JSON.parse(body) as {
+      items: {
+        id: string;
+        displayIdentity: string;
+        ownerPrincipalId: string;
+        kind: string;
+        plan: string | null;
+      }[];
+    };
+    contractSchemas["Page<ModelProviderAccount>"].parse(page);
+    assertEquals(
+      page.items.map((account) => ({
+        id: account.id,
+        displayIdentity: account.displayIdentity,
+        ownerPrincipalId: account.ownerPrincipalId,
+        kind: account.kind,
+        plan: account.plan,
+      })),
+      [{
+        id,
+        displayIdentity: "a***@example.com",
+        ownerPrincipalId: fixture.principalId,
+        kind: "subscription",
+        plan: "Max",
+      }],
+    );
+    assert(!body.includes("account-70"));
+    assert(!body.includes(`h-${id}`));
+  }));
+
+Deno.test("an expired repair code no longer blocks Set up again", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue70-expired-repair",
+    });
+    const hostId = worker.registration.workerHostId;
+    const revoked = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/revocations`,
+      {},
+      { method: "POST", idempotencyKey: crypto.randomUUID() },
+    );
+    assertEquals(revoked.status, 200);
+    const repair = () =>
+      adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/enrollments`,
+        {},
+        { method: "POST", idempotencyKey: crypto.randomUUID() },
+      );
+    const first = await repair();
+    assertEquals(first.status, 201, await first.clone().text());
+    const firstId = (await first.json() as { enrollmentId: string })
+      .enrollmentId;
+    const blocked = await repair();
+    assertEquals(
+      blocked.status,
+      409,
+      "a live repair code still holds the slot",
+    );
+    await blocked.body?.cancel();
+    await fixture.pgDatabase.query(
+      `update bakery.worker_enrollments set expires_at = now() - interval '1 second'
+        where id = $1`,
+      [firstId],
+    );
+    const second = await repair();
+    assertEquals(second.status, 201, await second.clone().text());
+    const secondId = (await second.json() as { enrollmentId: string })
+      .enrollmentId;
+    assert(secondId !== firstId);
+    const canceledEvents = await fixture.pgDatabase.query<{ count: number }>(
+      `select count(*)::int as count from bakery.domain_events
+        where aggregate_id = $1 and payload ->> 'state' = 'canceled'`,
+      [firstId],
+    );
+    assertEquals(canceledEvents.rows[0]!.count, 1);
+    const audits = await fixture.pgDatabase.query<{ count: number }>(
+      `select count(*)::int as count from bakery.audit_events
+        where resource_id = $1 and operation = 'workerEnrollments.cancel'`,
+      [firstId],
+    );
+    assertEquals(audits.rows[0]!.count, 1);
+  }));
+
+Deno.test("a machine does not claim a job whose agent is turned off there", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-turned-off",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    const inventory = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/inventory",
+      {
+        reportId: crypto.randomUUID(),
+        hostGeneration: worker.registration.registrationGeneration,
+        expectedInventoryRevision: 1,
+        components: [{
+          componentKey: "harness.codex",
+          kind: "harness",
+          actualVersion: "0.50.0",
+          installOwner: "external",
+          adapterVersion: "agent-detection-1",
+          observedAt: OBSERVED,
+          capabilities: [],
+          maintenanceSupport: { remoteLogin: "none", verbs: [] },
+          agentKey: "codex",
+          signIn: "signed_in",
+          detectionTrigger: "start",
+        }],
+        checks: [],
+      },
+      {
+        headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+        idempotencyKey: crypto.randomUUID(),
+      },
+    );
+    assertEquals(inventory.status, 200, await inventory.clone().text());
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+        agentConfig: { harness: "codex", skillBindings: {} },
+      },
+    );
+    const setEnabled = async (enabled: boolean) => {
+      const versions = await fixture.pgDatabase.query<{ version: number }>(
+        `select version from bakery.worker_agent_settings
+         where worker_host_id = $1 and agent_key = 'codex'`,
+        [hostId],
+      );
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents/codex`,
+        { enabled },
+        {
+          method: "PATCH",
+          idempotencyKey: crypto.randomUUID(),
+          headers: { "If-Match": `"${versions.rows[0]?.version}"` },
+        },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+    };
+    const jobStatus = async () =>
+      (await fixture.pgDatabase.query<{ status: string }>(
+        "select status from bakery.jobs where id = $1",
+        [job.jobId],
+      )).rows[0]?.status;
+
+    const agentWait = async () => {
+      const response = await adminRequest(
+        fixture,
+        `/v1/runs/${job.runId}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      const run = contractSchemas.Run.parse(await response.json()) as {
+        agentWaitReason?: string | null;
+        agentWaitAgentKey?: string | null;
+        agentWaitMachines?: { workerHostId: string; name: string }[];
+      };
+      return {
+        reason: run.agentWaitReason,
+        agentKey: run.agentWaitAgentKey,
+        machines: run.agentWaitMachines,
+      };
+    };
+    const hostName = (await fixture.pgDatabase.query<{ name: string }>(
+      "select name from bakery.worker_hosts where id = $1",
+      [worker.registration.workerHostId],
+    )).rows[0]?.name;
+    const notWaiting = { reason: null, agentKey: null, machines: [] };
+
+    assertEquals(await agentWait(), notWaiting);
+    await setEnabled(false);
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204);
+    assertEquals(await jobStatus(), "queued");
+    const off = await agentWait();
+    assertEquals(off.reason, "agent_not_enabled");
+    assertEquals(off.agentKey, "codex");
+    assertEquals(off.machines, [{
+      workerHostId: worker.registration.workerHostId,
+      name: hostName,
+    }]);
+
+    await setEnabled(true);
+    assertEquals(await agentWait(), notWaiting);
+    const claimed = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    assertEquals(
+      (await claimed.json() as { jobId: string }).jobId,
+      job.jobId,
+    );
+  }));
+
+function codexComponent() {
+  return {
+    componentKey: "harness.codex",
+    kind: "harness",
+    actualVersion: "0.50.0",
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt: OBSERVED,
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    agentKey: "codex",
+    signIn: "signed_in",
+    detectionTrigger: "start",
+  };
+}
+
+async function reportComponents(
+  fixture: Parameters<typeof registeredWorker>[0],
+  worker: Awaited<ReturnType<typeof registeredWorker>>,
+  components: unknown[],
+) {
+  const response = await workerRequest(
+    fixture,
+    worker.credential,
+    "/v1/worker/inventory",
+    {
+      reportId: crypto.randomUUID(),
+      hostGeneration: worker.registration.registrationGeneration,
+      expectedInventoryRevision: 1,
+      components,
+      checks: [],
+    },
+    {
+      headers: { "X-Bakery-Worker-Protocol-Version": "2" },
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+}
+
+async function turnAgentOff(
+  fixture: Parameters<typeof registeredWorker>[0],
+  hostId: string,
+  agentKey: string,
+) {
+  const versions = await fixture.pgDatabase.query<{ version: number }>(
+    `select version from bakery.worker_agent_settings
+     where worker_host_id = $1 and agent_key = $2`,
+    [hostId, agentKey],
+  );
+  const response = await adminRequest(
+    fixture,
+    `/v1/workers/${hostId}/agents/${agentKey}`,
+    { enabled: false },
+    {
+      method: "PATCH",
+      idempotencyKey: crypto.randomUUID(),
+      headers: { "If-Match": `"${versions.rows[0]?.version}"` },
+    },
+  );
+  assertEquals(response.status, 200, await response.clone().text());
+}
+
+Deno.test("a run waits on a turned-off agent only where the agent is installed", () =>
+  withWorkerFixture(async (fixture) => {
+    const installed = await registeredWorker(fixture, {
+      name: "issue1136-codex-installed-off",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const uninstalled = await registeredWorker(fixture, {
+      name: "issue1136-codex-uninstalled-on",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    await reportComponents(fixture, installed, [codexComponent()]);
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'codex', true, 1)`,
+      [fixture.organizationId, uninstalled.registration.workerHostId],
+    );
+    await turnAgentOff(fixture, installed.registration.workerHostId, "codex");
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+        agentConfig: { harness: "codex", skillBindings: {} },
+      },
+    );
+    const response = await adminRequest(
+      fixture,
+      `/v1/runs/${job.runId}`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    const run = await response.json() as {
+      agentWaitReason: string | null;
+      agentWaitMachines: { workerHostId: string }[];
+    };
+    assertEquals(run.agentWaitReason, "agent_not_enabled");
+    assertEquals(
+      run.agentWaitMachines.map((machine) => machine.workerHostId),
+      [installed.registration.workerHostId],
+    );
+  }));
+
+Deno.test("a machine with every agent turned off claims no work at all", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-every-agent-off",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [codexComponent()]);
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    await turnAgentOff(fixture, hostId, "codex");
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204, await refused.clone().text());
+    await fixture.pgDatabase.query(
+      `update bakery.worker_agent_settings set enabled = true
+        where worker_host_id = $1`,
+      [hostId],
+    );
+    const claimed = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    assertEquals(
+      (await claimed.json() as { jobId: string }).jobId,
+      job.jobId,
+    );
+  }));
+
+Deno.test("an agent turned on but not installed does not keep an all-off machine claiming", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-off-plus-undetected",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [codexComponent()]);
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'claude_code', true, 2)`,
+      [fixture.organizationId, hostId],
+    );
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    await turnAgentOff(fixture, hostId, "codex");
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204, await refused.clone().text());
+  }));
+
+Deno.test("a machine whose agent rows are all undetected claims as before", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-only-undetected",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await fixture.pgDatabase.query(
+      `insert into bakery.worker_agent_settings
+         (organization_id, worker_host_id, agent_key, enabled, position)
+       values ($1, $2, 'codex', false, 1)`,
+      [fixture.organizationId, hostId],
+    );
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    const claimed = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(claimed.status, 200, await claimed.clone().text());
+    assertEquals(
+      (await claimed.json() as { jobId: string }).jobId,
+      job.jobId,
+    );
+  }));
+
+Deno.test("a machine's components page past the first page", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-components-paging",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [codexComponent(), {
+      ...codexComponent(),
+      componentKey: "harness.claude",
+      agentKey: "claude_code",
+      actualVersion: "2.1.331",
+    }]);
+    const all = await fixture.pgDatabase.query<{ id: string }>(
+      `select id from bakery.worker_components where worker_host_id = $1`,
+      [hostId],
+    );
+    assert(all.rows.length >= 2, "the fixture reports at least two components");
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query: string = cursor === null
+        ? "?limit=1"
+        : `?limit=1&cursor=${encodeURIComponent(cursor)}`;
+      const response = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/components${query}`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(response.status, 200, await response.clone().text());
+      const page = await response.json() as {
+        items: { id: string }[];
+        nextCursor: string | null;
+      };
+      seen.push(...page.items.map((item) => item.id));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    assertEquals(seen.sort(), all.rows.map((row) => row.id).sort());
+  }));
+
+function geminiComponent() {
+  return {
+    componentKey: "harness.acp:gemini",
+    kind: "harness",
+    actualVersion: "0.59.0",
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt: OBSERVED,
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: [] },
+    agentKey: "acp:gemini",
+    signIn: "unknown",
+    detectionTrigger: "start",
+    source: "acp_known",
+    featureSteering: null,
+    featureToolGateway: null,
+    featureUsage: null,
+  };
+}
+
+Deno.test("an ACP agent on a machine lists with its known name and can be turned off", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-list",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [
+      codexComponent(),
+      geminiComponent(),
+    ]);
+    const list = await adminRequest(
+      fixture,
+      `/v1/workers/${hostId}/agents`,
+      undefined,
+      { method: "GET" },
+    );
+    assertEquals(list.status, 200, await list.clone().text());
+    const items = (await list.json() as {
+      items: {
+        agentKey: string;
+        displayName: string;
+        source: string;
+        isDefault: boolean;
+      }[];
+    }).items;
+    assertEquals(
+      items.map((item) => [item.agentKey, item.displayName, item.source]),
+      [["codex", "Codex", "builtin"], [
+        "acp:gemini",
+        "Gemini CLI",
+        "acp_known",
+      ]],
+    );
+    await turnAgentOff(fixture, hostId, "acp:gemini");
+    await turnAgentOff(fixture, hostId, "codex");
+    const defaults = await fixture.pgDatabase.query<{ agent_key: string }>(
+      `select agent_key from bakery.worker_agent_settings
+        where worker_host_id = $1 and is_default`,
+      [hostId],
+    );
+    assertEquals(defaults.rows, []);
+  }));
+
+Deno.test("an ACP agent left on does not keep a machine with its built-in agents off claiming", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-all-off",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [
+      codexComponent(),
+      geminiComponent(),
+    ]);
+    await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+      },
+    );
+    await turnAgentOff(fixture, hostId, "codex");
+    const refused = await claimRaw(fixture, worker, [
+      ...workerFixtureCapabilities,
+    ]);
+    assertEquals(refused.status, 204, await refused.clone().text());
   }));

@@ -1,14 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_ORGANIZATION_ID,
+  MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
-
-// #70 part C2b: the Coding agents section, the one banner for an agent that is
-// not signed in, and the sign-in dialog, against a stubbed API. Every sentence
-// that depends on server data is shown only when the server gives it.
 
 const MACHINE_ID = "00000000-0000-4000-8000-0000000000a1";
 const BINDING_ID = "00000000-0000-4000-8000-0000000000b1";
@@ -26,6 +24,7 @@ type Binding = {
   lastCheckedAt: string | null;
   safeProblem: string | null;
   enabled: boolean;
+  modelProviderAccountId?: string;
 };
 
 type Script = {
@@ -33,16 +32,22 @@ type Script = {
   createState: "pending" | "terminal";
   challenge: unknown;
   instructions: string | null;
-  /** What each read of the attempt returns, in order; the last one repeats. */
   reads: string[];
   expiresAt: string | null;
+  failedResult?: Record<string, unknown>;
+  canceledResult?: Record<string, unknown>;
 };
 
 type World = {
   capabilities: string[];
   bindings: Binding[];
   components: string[];
+  reports: Record<string, Record<string, unknown>>;
+  maintenance: string[];
+  maintenanceCreates: unknown[];
   role: "admin" | "developer";
+  canManageOwn: boolean;
+  accounts: Account[];
   script: Script;
   createdBindings: unknown[];
   createdAttempts: string[];
@@ -56,6 +61,19 @@ type World = {
   status: "online" | "revoked";
   /** Checks the server reports as failed: the machine then needs attention. */
   failedChecks: { checkId: string; reason: string | null }[];
+  checks?: {
+    checkId: string;
+    componentKey: null;
+    result: "pass";
+    reason: null;
+    observedAt: string;
+  }[];
+};
+
+const AGENT_KEYS: Record<string, string> = {
+  "harness.claude": "claude_code",
+  "harness.codex": "codex",
+  "harness.pi": "pi",
 };
 
 const inMinutes = (minutes: number) =>
@@ -81,7 +99,12 @@ function world(over: Partial<World> = {}): World {
     capabilities: ["git", "shell", "web", "model", "claude"],
     bindings: [],
     components: ["harness.claude"],
+    reports: {},
+    maintenance: ["succeeded"],
+    maintenanceCreates: [],
     role: "admin",
+    canManageOwn: false,
+    accounts: [],
     script: script(),
     createdBindings: [],
     createdAttempts: [],
@@ -95,6 +118,30 @@ function world(over: Partial<World> = {}): World {
     ...over,
   };
 }
+
+type Account = {
+  id: string;
+  ownerPrincipalId: string;
+  plan: string | null;
+  displayIdentity: string;
+  lastCheckedAt: string | null;
+};
+
+const accountWire = (a: Account) => ({
+  id: a.id,
+  provider: "anthropic",
+  ownerPrincipalId: a.ownerPrincipalId,
+  kind: "subscription",
+  plan: a.plan,
+  billingRoute: "subscription",
+  displayIdentity: a.displayIdentity,
+  verifiedAt: a.lastCheckedAt,
+  authState: "signed_in",
+  lastCheckedAt: a.lastCheckedAt,
+  quotaSource: null,
+  quotaRemaining: null,
+  quotaObservedAt: null,
+});
 
 const binding = (over: Partial<Binding> = {}): Binding => ({
   id: BINDING_ID,
@@ -117,7 +164,7 @@ const wire = (b: Binding) => ({
   enabled: b.enabled,
   authMode: "host_native",
   credentialLocation: "harness_host",
-  modelProviderAccountId: null,
+  modelProviderAccountId: b.modelProviderAccountId ?? null,
   authGeneration: 1,
   lastCheckedAt: b.lastCheckedAt,
   safeProblem: b.safeProblem,
@@ -131,6 +178,7 @@ function workerBody(w: World) {
     os: "linux",
     architecture: "x86_64",
     capabilities: w.capabilities,
+    ...(w.checks ? { checks: w.checks } : {}),
     toolchainVersions: {},
     slots: 2,
     status: w.status,
@@ -158,9 +206,13 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
       route.fulfill(json({
         organizationId: MOCK_ORGANIZATION_ID,
         role: w.role,
-        capabilities: [],
+        capabilities: w.canManageOwn ? ["providerAccount:manageOwn"] : [],
       })),
   );
+  await page.route("**/v1/model-provider-accounts**", (route) =>
+    route.fulfill(
+      json({ items: w.accounts.map(accountWire), nextCursor: null }),
+    ));
   await page.route(`**/v1/workers/${MACHINE_ID}/**`, (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -175,6 +227,7 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         failedChecks: w.failedChecks,
         credentialGeneration: 1,
         inventoryRevision: 1,
+        meteredModelReady: false,
       }));
     }
     if (path.endsWith("/components")) {
@@ -182,7 +235,9 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         items: w.components.map((key, index) => ({
           id: `00000000-0000-4000-8000-0000000000c${index}`,
           componentKey: key,
-          paymentMethods: ["subscription"],
+          paymentMethods: key === "harness.pi"
+            ? ["api_metered", "local"]
+            : ["subscription", "api_metered"],
           kind: "harness",
           actualVersion: "1.0.0",
           actualDigest: null,
@@ -192,9 +247,41 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
           channel: null,
           observedAt: "2026-01-01T00:00:00.000Z",
           maintenanceSupport: null,
+          agentKey: AGENT_KEYS[key] ?? null,
+          signIn: "signed_out",
+          support: "supported",
+          supportedRange: ">=1.0.0",
+          ...w.reports[key],
         })),
         nextCursor: null,
       }));
+    }
+    if (path.includes("/maintenance")) {
+      if (method === "POST") {
+        w.maintenanceCreates.push(route.request().postDataJSON());
+      }
+      const phase = w.maintenance.length > 1
+        ? w.maintenance.shift()!
+        : w.maintenance[0]!;
+      return route.fulfill(json({
+        id: "00000000-0000-4000-8000-00000000e001",
+        workerHostId: MACHINE_ID,
+        verb: "refresh_inventory",
+        componentKey: null,
+        targetVersion: null,
+        targetDigest: null,
+        requestedBy: "00000000-0000-4000-8000-0000000000a2",
+        expectedInventoryRevision: 1,
+        expectedCredentialGeneration: 1,
+        capturedDesiredMode: "accepting",
+        phase,
+        deadlineAt: inMinutes(5),
+        expiresAt: inMinutes(5),
+        result: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        version: 1,
+      }, method === "POST" ? 201 : 200));
     }
     if (path.endsWith("/provider-bindings") && method === "POST") {
       const body = route.request().postDataJSON() as Record<string, string>;
@@ -202,13 +289,14 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
       const made = binding({
         componentKey: body.componentKey,
         provider: body.provider,
+        billingRoute: body.billingRoute as "subscription" | "api_metered",
       });
       w.bindings.push(made);
       return route.fulfill(json(wire(made), 201));
     }
     if (path.endsWith("/provider-bindings")) {
       w.listReads += 1;
-      if (w.role !== "admin") {
+      if (w.role !== "admin" && !w.canManageOwn) {
         return route.fulfill({
           status: 403,
           contentType: "application/problem+json",
@@ -301,7 +389,11 @@ function attempt(w: World, state: string, id: string) {
     state,
     expiresAt: w.script.expiresAt ?? inMinutes(10),
     challenge: null,
-    result: null,
+    result: state === "failed"
+      ? w.script.failedResult ?? null
+      : state === "canceled"
+      ? w.script.canceledResult ?? null
+      : null,
   };
 }
 
@@ -309,6 +401,18 @@ const row = (page: Page, agent: string) =>
   page.getByTestId(`coding-agent-${agent}`);
 const banner = (page: Page) => page.getByTestId("agent-banner");
 const dialog = (page: Page) => page.getByTestId("agent-sign-in");
+const continueSignIn = (page: Page) =>
+  dialog(page).getByRole("button", { name: "Continue" }).click();
+const startSignIn = async (page: Page, agent = "claude") => {
+  const line = page.getByTestId(`account-${agent}`);
+  if (!(await line.isVisible())) {
+    await banner(page).getByRole("button", {
+      name: "Go to Accounts",
+      exact: true,
+    }).click();
+  }
+  await line.getByRole("button", { name: /^Sign in/ }).click();
+};
 const header = (page: Page) => page.locator(".bakery-page-header");
 
 /** One agent in each badge state: Claude Code ready, Codex signed out, Pi not checked. */
@@ -337,12 +441,16 @@ test.describe("the Coding agents rows", () => {
     const w = world();
     await open(page, w);
     await expect(row(page, "claude")).toContainText("Claude Code");
-    // The row says the state once, as its badge; the banner carries the Sign in.
-    await expect(row(page, "claude")).toContainText("Not signed in");
-    await expect(row(page, "claude")).not.toContainText("Not signed in yet.");
-    // One banner is the state, so the header has no badge.
+    await expect(
+      row(page, "claude").getByText("Not signed in", { exact: true }),
+    )
+      .toBeVisible();
+    await expect(row(page, "claude")).toContainText(
+      "Claude Code work waits here until it is signed in.",
+    );
+    await expect(row(page, "claude")).toContainText("1.0.0");
     await expect(header(page).locator('[data-ui-component="badge"]'))
-      .toHaveCount(0);
+      .toHaveCount(1);
     await expect(
       row(page, "claude").getByRole("button", { name: "Sign in", exact: true }),
     ).toHaveCount(0);
@@ -355,10 +463,10 @@ test.describe("the Coding agents rows", () => {
       "Sign in with a Claude Code subscription on this machine so it can take Claude Code work.",
     );
     await expect(
-      banner(page).getByRole("button", { name: "Sign in", exact: true }),
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
     ).toBeVisible();
     await expect(page.getByText("Paying with an API key is not available yet."))
-      .toBeVisible();
+      .toHaveCount(0);
     await shot(page, "machine-agents-banner-not-signed-in");
     // Nothing of the server's vocabulary reaches the screen.
     const text = (await page.getByTestId("machine-agents").innerText())
@@ -383,27 +491,22 @@ test.describe("the Coding agents rows", () => {
     ).toHaveCount(0);
   });
 
-  test("an agent the machine has not reported cannot be signed in yet, and says so", async ({ page }) => {
+  test("an agent the machine has not reported is checking, with nothing to press", async ({ page }) => {
     await open(page, world({ components: [] }));
-    // The banner says why it has no button, and when it will; the row keeps only its badge.
     await expect(banner(page)).toContainText(
       "Bakery has not heard from Claude Code on this machine yet. You can sign in here when it has.",
     );
-    await expect(row(page, "claude")).not.toContainText(
-      "Bakery has not heard from",
+    await expect(row(page, "claude").getByText("Checking", { exact: true }))
+      .toBeVisible();
+    await expect(row(page, "claude")).toContainText(
+      "Bakery is checking its version and sign-in.",
     );
-    await expect(row(page, "claude")).toContainText("Not signed in");
-    // No faded button: there is nothing to press.
-    await expect(
-      row(page, "claude").getByRole("button", { name: "Sign in", exact: true }),
-    ).toHaveCount(0);
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
     await expect(banner(page).getByRole("button")).toHaveCount(0);
     await shot(page, "machine-agents-not-heard");
   });
 
-  test("a second agent Bakery has not heard from has no Sign in, while the banner's agent keeps its one", async ({ page }) => {
-    // Codex is on the machine's list but has reported nothing, so it cannot be
-    // signed in yet; Claude Code is reported and is the banner's agent.
+  test("only the agents the machine found have rows", async ({ page }) => {
     await open(
       page,
       world({
@@ -411,51 +514,71 @@ test.describe("the Coding agents rows", () => {
         components: ["harness.claude"],
       }),
     );
-    await expect(banner(page)).toContainText(
-      "Claude Code is not signed in yet.",
-    );
-    await expect(
-      banner(page).getByRole("button", { name: "Sign in", exact: true }),
-    ).toBeVisible();
-    // The banner's own row repeats nothing; the other row says why, and has no button, faded or not.
-    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
-    await expect(row(page, "codex")).toContainText("Not signed in");
-    await expect(row(page, "codex")).toContainText(
-      "Bakery has not heard from Codex on this machine yet.",
-    );
-    await expect(row(page, "codex").getByRole("button")).toHaveCount(0);
-    // The only Sign in on the page is the banner's.
-    await expect(page.getByRole("button", { name: "Sign in", exact: true }))
-      .toHaveCount(1);
+    await expect(row(page, "claude")).toBeVisible();
+    await expect(row(page, "codex")).toHaveCount(0);
   });
 
-  test("ready, not checked and signed out each have their badge and the buttons beside it", async ({ page }) => {
-    const w = threeStates();
-    await open(page, w);
-    await expect(row(page, "claude")).toContainText(
-      "Uses the subscription signed in on this machine.",
+  test("a row that cannot take work says why", async ({ page }) => {
+    await open(
+      page,
+      world({
+        capabilities: ["git", "claude", "codex", "pi"],
+        components: ["harness.claude", "harness.codex", "harness.pi"],
+        reports: {
+          "harness.claude": {
+            signIn: "signed_in",
+            support: "unsupported",
+            supportedRange: ">=2.0.0",
+          },
+          "harness.codex": { signIn: "signed_in", actualVersion: "unknown" },
+          "harness.pi": { signIn: "signed_in", availableVersion: "1.1.0" },
+        },
+      }),
     );
+    await expect(row(page, "claude")).toContainText("Unsupported version");
+    await expect(row(page, "claude")).toContainText(
+      "Bakery supports 2.0.0 and later. Claude Code work does not start here.",
+    );
+    await expect(row(page, "codex")).toContainText("Unknown");
+    await expect(row(page, "codex")).toContainText(
+      "Bakery could not read its version, so its work does not start here.",
+    );
+    await expect(row(page, "pi")).toContainText("Update available");
+    await expect(row(page, "pi")).toContainText("1.1.0 is out");
+    await expect(
+      page.getByTestId("machine-agents").getByRole("table")
+        .getByRole("button"),
+    ).toHaveCount(0);
+    await shot(page, "machine-agents-cannot-work");
+  });
+
+  test("a machine with no coding agent says what to install", async ({ page }) => {
+    await open(page, world({ capabilities: ["git"], components: [] }));
+    const section = page.getByTestId("machine-agents");
+    await expect(section).toContainText("No coding agents found");
+    await expect(section).toContainText(
+      "Install Claude Code, Codex or Pi on fixture-host. Bakery looks for them every 15 minutes.",
+    );
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toBeVisible();
+  });
+
+  test("ready and signed out each have their badge, and an unreadable sign-in is said", async ({ page }) => {
+    const w = threeStates();
+    w.reports = { "harness.pi": { signIn: "unknown" } };
+    await open(page, w);
     await expect(row(page, "claude").getByText("Ready", { exact: true }))
       .toBeVisible();
-    await expect(row(page, "claude").getByRole("button", { name: "Check" }))
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "codex").getByText("Not signed in", { exact: true }))
       .toBeVisible();
-    await expect(row(page, "claude").getByRole("button", { name: /Sign in/ }))
-      .toHaveCount(0);
-    await expect(row(page, "codex").getByText("Signed out", { exact: true }))
+    await expect(row(page, "codex").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "pi").getByText("Ready", { exact: true }))
       .toBeVisible();
-    // The banner has the Sign in again; the row keeps only Check.
-    await expect(
-      row(page, "codex").getByRole("button", { name: "Sign in again" }),
-    ).toHaveCount(0);
-    await expect(row(page, "codex").getByRole("button", { name: "Check" }))
-      .toBeVisible();
-    await expect(row(page, "pi").getByText("Not checked", { exact: true }))
-      .toBeVisible();
-    await expect(row(page, "pi").getByRole("button", { name: "Check" }))
-      .toBeVisible();
-    await expect(row(page, "pi").getByRole("button", { name: /Sign in/ }))
-      .toHaveCount(0);
-    // One banner, for the agent that is signed out.
+    await expect(row(page, "pi")).toContainText(
+      "Bakery can't check whether it is signed in",
+    );
+    await expect(row(page, "pi").getByRole("button")).toHaveCount(0);
     await expect(banner(page)).toHaveCount(1);
     await expect(banner(page)).toContainText(
       "Codex is signed out on this machine.",
@@ -463,20 +586,12 @@ test.describe("the Coding agents rows", () => {
     await expect(banner(page)).toContainText(
       "Work that needs Codex is waiting. Other work continues.",
     );
-    await expect(banner(page).getByRole("button", { name: "Sign in again" }))
+    await expect(
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
+    )
       .toBeVisible();
-    // The line never restates the badge, and never says a sign-in is used that is not.
-    await expect(row(page, "codex")).not.toContainText(
-      "The sign-in on this machine no longer works.",
-    );
-    await expect(row(page, "codex")).not.toContainText("Uses the subscription");
-    await expect(row(page, "pi")).not.toContainText(
-      "Bakery has not checked the sign-in on this machine yet.",
-    );
-    await expect(row(page, "pi")).not.toContainText("Uses the subscription");
-    // The banner is the state: no header badge while it is drawn.
     await expect(header(page).getByText("Needs attention", { exact: true }))
-      .toHaveCount(0);
+      .toHaveCount(1);
     await expect(header(page).getByText("Ready", { exact: true })).toHaveCount(
       0,
     );
@@ -490,10 +605,13 @@ test.describe("the Coding agents rows", () => {
   test("an administrator-only note replaces the buttons for anyone else, and nothing is asked of the server", async ({ page }) => {
     const w = world({ role: "developer" });
     await open(page, w);
-    await expect(row(page, "claude")).toContainText(
+    await expect(page.getByTestId("machine-agents")).toContainText(
       "Only administrators can sign coding agents in.",
     );
     await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(
+      0,
+    );
     await expect(banner(page)).toHaveCount(0);
     expect(w.listReads).toBe(0);
   });
@@ -506,23 +624,6 @@ test.describe("the Coding agents rows", () => {
     await expect(row(page, "claude")).toHaveCount(0);
     await page.waitForTimeout(500);
     expect(w.listReads).toBe(0);
-  });
-
-  test("another way to pay that already exists is described in plain words", async ({ page }) => {
-    await open(
-      page,
-      world({
-        bindings: [
-          binding({
-            billingRoute: "api_metered",
-            lastCheckedAt: "2026-11-14T00:00:00.000Z",
-          }),
-        ],
-      }),
-    );
-    await expect(row(page, "claude")).toContainText(
-      "Uses an API key stored in Bakery.",
-    );
   });
 
   test("the machine's software is one entry by agent name and version, in no internal words", async ({ page }) => {
@@ -555,7 +656,9 @@ test.describe("the Coding agents rows", () => {
     await expect(banner(page)).toContainText(
       "Claude Code is signed out on this machine.",
     );
-    await expect(banner(page).getByRole("button", { name: "Sign in again" }))
+    await expect(
+      banner(page).getByRole("button", { name: "Go to Accounts", exact: true }),
+    )
       .toBeVisible();
     // No other coding agent here is Ready, so it does not say other work continues.
     await expect(banner(page)).toContainText(
@@ -567,9 +670,8 @@ test.describe("the Coding agents rows", () => {
     const checks = page.getByTestId("machine-checks");
     await expect(checks).toContainText("Model access");
     await expect(checks).toContainText("claude: not signed in");
-    // The banner is the state: no header badge beside it.
     await expect(header(page).getByText("Needs attention", { exact: true }))
-      .toHaveCount(0);
+      .toHaveCount(1);
     await shot(page, "machine-agents-banner-model-check");
   });
 
@@ -580,6 +682,9 @@ test.describe("the Coding agents rows", () => {
       world({
         capabilities: ["git", "claude", "codex"],
         components: ["harness.claude", "harness.codex"],
+        reports: {
+          "harness.claude": { signIn: "signed_in", support: "unsupported" },
+        },
         bindings: [
           binding(),
           binding({
@@ -682,52 +787,125 @@ test.describe("the Coding agents rows", () => {
     await shot(page, "machine-page-ready-signed-in");
   });
 
-  test("for anyone but an administrator the header is the machine's own reading", async ({ page }) => {
-    await open(page, world({ role: "developer" }));
+  test("for anyone but an administrator a signed-in agent leaves the header Ready", async ({ page }) => {
+    await open(
+      page,
+      world({
+        role: "developer",
+        reports: { "harness.claude": { signIn: "signed_in" } },
+      }),
+    );
     await expect(header(page).getByText("Ready", { exact: true }))
       .toBeVisible();
   });
 
+  test("the header agrees with a signed-out row for anyone but an administrator", async ({ page }) => {
+    await open(page, world({ role: "developer" }));
+    await expect(row(page, "claude")).toContainText("Not signed in");
+    await expect(header(page).getByText("Needs attention")).toBeVisible();
+    await expect(header(page).getByText("Ready", { exact: true })).toHaveCount(
+      0,
+    );
+  });
+
+  test("a machine whose agents were all uninstalled says it found none", async ({ page }) => {
+    await open(
+      page,
+      world({
+        capabilities: ["git", "shell", "web", "model", "claude", "codex"],
+        components: [],
+        bindings: [],
+        failedChecks: [{
+          checkId: "capability:model",
+          reason: "No coding agent is installed on this machine.",
+        }],
+        checks: [{
+          checkId: "capability:model",
+          componentKey: null,
+          result: "fail",
+          reason: "No coding agent is installed on this machine.",
+          observedAt: "2026-01-01T00:00:00.000Z",
+        }],
+      }),
+    );
+    await expect(page.getByTestId("machine-problem-banner")).toHaveCount(0);
+    const section = page.getByTestId("machine-agents");
+    await expect(section).toContainText("No coding agents found");
+    await expect(section).not.toContainText("Checking its version");
+    await expect(row(page, "claude")).toHaveCount(0);
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+    await shot(page, "machine-agents-none-found");
+    await page.getByRole("tab", { name: "Checks and software" }).click();
+    const checks = page.getByTestId("machine-checks");
+    await expect(checks).toContainText(
+      "Install Claude Code, Codex or Pi on this machine.",
+    );
+    await expect(checks).not.toContainText("Sign in again");
+  });
+
   test(
-    "on a phone the badge and buttons sit under the text and every label is on one line",
+    "on a phone a row's Sign in sits under the text, across the row, on one line",
     async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== "mobile", "phone only");
-      await open(page, threeStates());
-      for (const agent of ["claude", "codex", "pi"]) {
+      await open(
+        page,
+        world({
+          capabilities: ["git", "claude", "codex", "pi"],
+          components: ["harness.claude", "harness.codex", "harness.pi"],
+          bindings: [],
+        }),
+      );
+      for (const agent of ["codex", "pi"]) {
         const item = row(page, agent);
-        const title = await item.locator(".ui-description-item__title")
-          .boundingBox();
-        const text = await item.locator(".ui-description-item__description")
-          .boundingBox();
-        const action = await item.locator(".ui-description-item__action")
-          .boundingBox();
-        expect(title && text && action, agent).toBeTruthy();
-        // Under the text, from the same left edge.
-        expect(action!.y, agent).toBeGreaterThanOrEqual(
-          text!.y + text!.height - 1,
+        const whole = (await item.boundingBox())!;
+        const text =
+          (await item.getByText("work waits here until it is signed in")
+            .boundingBox())!;
+        const button = (await item.getByRole("button", { name: "Sign in" })
+          .boundingBox())!;
+        expect(button.y, agent).toBeGreaterThanOrEqual(
+          text.y + text.height + 4,
         );
-        expect(Math.abs(action!.x - title!.x), agent).toBeLessThan(2);
-        // Each button keeps its label on one line: as tall as the shortest one.
-        const heights: number[] = [];
-        for (const button of await item.getByRole("button").all()) {
-          heights.push((await button.boundingBox())!.height);
-        }
-        expect(heights.length, agent).toBeGreaterThan(0);
-        expect(Math.max(...heights) - Math.min(...heights), agent)
-          .toBeLessThan(1);
-        expect(Math.max(...heights), agent).toBeLessThan(56);
+        expect(Math.abs(button.x - text.x), agent).toBeLessThan(2);
+        expect(button.width, agent).toBeGreaterThan(whole.width - 4);
+        expect(button.height, agent).toBeLessThan(56);
       }
-      // Beside the text on a wide screen is covered by the stills; here only the phone.
+      await shot(page, "machine-agents-phone-sign-in");
     },
   );
 });
 
 test.describe("the sign-in dialog", () => {
+  test("the first step says who can read the sign-in and why; nothing starts until Continue", async ({ page }) => {
+    const w = world({ script: script({ reads: ["challenge_issued"] }) });
+    await open(page, w);
+    await startSignIn(page);
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await expect(dialog(page)).toContainText(
+      "Anyone with full (root) access to this machine can read what you sign in with.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Anthropic requires a Claude sign-in on each machine. Bakery never copies your sign-in to another machine.",
+    );
+    await expect(dialog(page)).toContainText(
+      "Only your work uses this account.",
+    );
+    expect(w.createdBindings).toEqual([]);
+    await dialog(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(w.createdBindings).toEqual([]);
+    await startSignIn(page);
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
   test("a code and an address: the steps, the code to copy, the wait and the expiry; then Signed in and Done", async ({ page }) => {
     const w = world({ script: script({ reads: ["completed"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page)).toContainText(
       "Sign in to Claude Code on fixture-host",
@@ -746,17 +924,16 @@ test.describe("the sign-in dialog", () => {
     });
     await dialog(page).getByRole("button", { name: "Done" }).first().click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(row(page, "claude").getByText("Ready", { exact: true }))
-      .toBeVisible();
-    await expect(row(page, "claude").getByRole("button", { name: "Check" }))
-      .toBeFocused();
+    await expect(
+      page.locator('[data-testid="account-claude"]:focus-within'),
+    ).toHaveCount(1);
   });
 
   test("the code and the address are shown as steps, with a Copy and the expiry", async ({ page }) => {
     const w = world({ script: script({ reads: ["challenge_issued"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     const link = dialog(page).getByRole("link", {
       name: "claude.ai/device",
@@ -791,8 +968,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     const openPage = dialog(page).getByRole("link", {
       name: "Open the sign-in page",
     });
@@ -823,8 +1000,8 @@ test.describe("the sign-in dialog", () => {
         }),
       });
       await open(page, w);
-      await banner(page).getByRole("button", { name: "Sign in", exact: true })
-        .click();
+      await startSignIn(page);
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText("Sign-in did not work. Try again."),
       ).toBeVisible();
@@ -847,8 +1024,8 @@ test.describe("the sign-in dialog", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -868,8 +1045,8 @@ test.describe("the sign-in dialog", () => {
       }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await expect(dialog(page).getByRole("link")).toHaveCount(0);
@@ -889,8 +1066,8 @@ test.describe("the sign-in dialog", () => {
           }),
         }),
       );
-      await banner(page).getByRole("button", { name: "Sign in", exact: true })
-        .click();
+      await startSignIn(page);
+      await continueSignIn(page);
       await expect(
         dialog(page).getByText(
           "Finish signing in from a terminal on the machine.",
@@ -916,8 +1093,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -941,8 +1118,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in on the machine itself. Run this in a terminal there:",
@@ -970,8 +1147,8 @@ test.describe("the sign-in dialog", () => {
         }),
       }),
     );
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(
       dialog(page).getByText(
         "Finish signing in from a terminal on the machine.",
@@ -989,8 +1166,8 @@ test.describe("the sign-in dialog", () => {
   test("a sign-in that failed offers Try again, which starts a new attempt", async ({ page }) => {
     const w = world({ script: script({ reads: ["failed"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     await shot(page, "machine-agents-dialog-failed", [], { windowOnly: true });
@@ -1007,8 +1184,8 @@ test.describe("the sign-in dialog", () => {
       script: script({ reads: ["challenge_issued"] }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Sign-in did not work. Try again."))
       .toBeVisible();
     expect(w.createdBindings.length).toBe(1);
@@ -1017,6 +1194,26 @@ test.describe("the sign-in dialog", () => {
     await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
     expect(w.createdBindings.length).toBe(1);
     expect(w.createdAttempts.length).toBe(1);
+  });
+
+  test("offline, a failed sign-in says why it cannot be tried again", async ({ page, context }) => {
+    await open(
+      page,
+      world({
+        failAttempts: 1,
+        script: script({ reads: ["challenge_issued"] }),
+      }),
+    );
+    await startSignIn(page);
+    await continueSignIn(page);
+    const again = dialog(page).getByRole("button", { name: "Try again" });
+    await expect(again).toBeEnabled();
+    await context.setOffline(true);
+    await expect(dialog(page)).toContainText("You are offline.");
+    await expect(again).toBeDisabled();
+    await shot(page, "machine-agents-dialog-offline", [], {
+      windowOnly: true,
+    });
   });
 
   test("closing the dialog while it still says Starting cancels the sign-in as soon as it exists", async ({ page }) => {
@@ -1028,8 +1225,8 @@ test.describe("the sign-in dialog", () => {
       script: script({ reads: ["challenge_issued"] }),
     });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
@@ -1043,29 +1240,31 @@ test.describe("the sign-in dialog", () => {
   test("an expired sign-in offers Start again", async ({ page }) => {
     const w = world({ script: script({ reads: ["expired"] }) });
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("The sign-in expired.")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Start again" }))
       .toBeVisible();
     await shot(page, "machine-agents-dialog-expired", [], { windowOnly: true });
   });
 
-  test("Cancel sign-in calls cancel and closes; Escape does the same; focus returns to the row", async ({ page }) => {
+  test("Cancel sign-in calls cancel and closes; Escape does the same; focus returns to Sign in", async ({ page }) => {
     const w = world();
     await open(page, w);
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => w.cancels.length).toBe(1);
-    // The setup was made (the person asked to sign in), so the row now has Check; focus is on it.
-    await expect(row(page, "claude").getByRole("button", { name: "Check" }))
-      .toBeFocused();
-    // Escape is the same thing: Check needs the person, so it becomes the dialog again.
-    await row(page, "claude").getByRole("button", { name: "Check" }).click();
+    const signIn = page.getByTestId("account-claude").getByRole("button", {
+      name: "Sign in",
+      exact: true,
+    });
+    await expect(signIn).toBeFocused();
+    await signIn.click();
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Waiting for you to finish…"))
       .toBeVisible();
     await expect(dialog(page).getByText("Closing this cancels the sign-in."))
@@ -1073,18 +1272,53 @@ test.describe("the sign-in dialog", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toHaveCount(0);
     await expect.poll(() => w.cancels.length).toBe(2);
+    await expect(signIn).toBeFocused();
   });
 
   test("a sign-in that cannot start says so and can be tried again", async ({ page }) => {
     const w = world({ components: [] });
     await open(page, w);
-    // No component reported: there is no Sign in to press, so nothing starts.
     await expect(
       row(page, "claude").getByRole("button", { name: "Sign in", exact: true }),
     ).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Sign in", exact: true }))
       .toHaveCount(0);
     expect(w.createdAttempts).toEqual([]);
+  });
+});
+
+test.describe("how a new sign-in is paid for", () => {
+  test("Pi is signed in under a way of paying it accepts", async ({ page }) => {
+    const w = world({
+      capabilities: ["git", "pi"],
+      components: ["harness.pi"],
+      bindings: [],
+    });
+    await open(page, w);
+    const sentence = "Pi is paid per use by its model provider.";
+    await expect(banner(page)).toContainText(
+      "Sign in so this machine can take Pi work.",
+    );
+    await expect(banner(page)).not.toContainText("subscription");
+    await expect(page.getByText("Paying with an API key is not available yet."))
+      .toHaveCount(0);
+    expect(w.createdBindings).toHaveLength(0);
+    await shot(page, "machine-agents-pi-per-use");
+    await startSignIn(page, "pi");
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText(sentence);
+    await shot(page, "machine-agents-pi-per-use-dialog", [], {
+      windowOnly: true,
+    });
+    await expect.poll(() => w.createdBindings).toMatchObject([
+      { componentKey: "harness.pi", billingRoute: "api_metered" },
+    ]);
+  });
+
+  test("Claude Code says nothing about paying per use", async ({ page }) => {
+    await open(page, world());
+    await expect(row(page, "claude")).toBeVisible();
+    await expect(page.getByText("paid per use")).toHaveCount(0);
   });
 });
 
@@ -1099,8 +1333,8 @@ test.describe("the dialog while it starts", () => {
       if (route.request().method() === "POST") await held;
       await route.fallback();
     });
-    await banner(page).getByRole("button", { name: "Sign in", exact: true })
-      .click();
+    await startSignIn(page);
+    await continueSignIn(page);
     await expect(dialog(page).getByText("Starting sign-in…")).toBeVisible();
     await expect(dialog(page).getByRole("button", { name: "Cancel sign-in" }))
       .toBeVisible();
@@ -1112,48 +1346,140 @@ test.describe("the dialog while it starts", () => {
   });
 });
 
-test.describe("Check", () => {
-  const ready = () => [binding({ lastCheckedAt: "2026-11-14T00:00:00.000Z" })];
-
-  test("a check that finds the agent signed in changes nothing and opens no dialog", async ({ page }) => {
-    const w = world({
-      bindings: ready(),
-      script: script({ reads: ["completed"] }),
-    });
+test.describe("Check now", () => {
+  test("asks the machine to look again and says so while it does", async ({ page }) => {
+    const w = world({ maintenance: ["queued", "applying", "succeeded"] });
     await open(page, w);
-    await row(page, "claude").getByRole("button", { name: "Check" }).click();
-    await expect.poll(() => w.createdAttempts.length).toBe(1);
-    await expect(dialog(page)).toHaveCount(0);
-    await expect(row(page, "claude").getByText("Ready", { exact: true }))
+    const section = page.getByTestId("machine-agents");
+    await expect(row(page, "claude")).toContainText("1.0.0");
+    await section.getByRole("button", { name: "Check now" }).click();
+    await expect(section.getByRole("button", { name: "Checking…" }))
       .toBeVisible();
-    await expect(row(page, "claude").getByRole("button", { name: "Check" }))
-      .toBeEnabled();
+    await expect.poll(() => w.maintenance).toEqual(["succeeded"]);
+    await page.waitForTimeout(3_000);
+    await expect(section.getByRole("button", { name: "Checking…" }))
+      .toBeVisible();
+    await expect(row(page, "claude")).toContainText("1.0.0");
+    w.reports = {
+      "harness.claude": {
+        actualVersion: "1.2.0",
+        observedAt: "2026-01-01T00:05:00.000Z",
+      },
+    };
+    await expect(row(page, "claude")).toContainText("1.2.0", {
+      timeout: 15_000,
+    });
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toBeVisible();
+    await expect(section).not.toContainText("Bakery could not check this.");
+    expect(w.maintenanceCreates).toEqual([{ verb: "refresh_inventory" }]);
   });
 
-  test("a check that needs the person becomes the sign-in dialog", async ({ page }) => {
-    const w = world({
-      bindings: ready(),
-      script: script({ reads: ["challenge_issued"] }),
-    });
-    await open(page, w);
-    await row(page, "claude").getByRole("button", { name: "Check" }).click();
-    await expect(dialog(page)).toBeVisible();
-    await expect(dialog(page)).toContainText(
-      "Sign in to Claude Code on fixture-host",
-    );
-  });
-
-  test("a check that could not run says so under the row", async ({ page }) => {
-    const w = world({
-      bindings: ready(),
-      script: script({ reads: ["failed"] }),
-    });
-    await open(page, w);
-    await row(page, "claude").getByRole("button", { name: "Check" }).click();
-    await expect(row(page, "claude")).toContainText(
+  test("a check that could not run says so", async ({ page }) => {
+    await open(page, world({ maintenance: ["failed"] }));
+    const section = page.getByTestId("machine-agents");
+    await section.getByRole("button", { name: "Check now" }).click();
+    await expect(section).toContainText(
       "Bakery could not check this. Try again in a moment.",
     );
-    await expect(dialog(page)).toHaveCount(0);
+  });
+
+  test("offline says once when Bakery last checked and asks for no retry", async ({ page, context }) => {
+    await open(page, world({ maintenance: ["failed"] }));
+    const section = page.getByTestId("machine-agents");
+    await section.getByRole("button", { name: "Check now" }).click();
+    await expect(section).toContainText("Bakery could not check this.");
+    await expect(section).toContainText("Checked ");
+    await context.setOffline(true);
+    await expect(section).toContainText("As of ");
+    await expect(section).not.toContainText("Checked ");
+    await expect(section).not.toContainText("Bakery could not check this.");
+    await expect(section.getByRole("button", { name: "Check now" }))
+      .toHaveCount(0);
+    await shot(page, "machine-agents-offline");
+  });
+});
+
+test.describe("an account that belongs to another person", () => {
+  async function refuseAsNotYours(page: Page) {
+    await page.route("**/auth-attempts", async (route) => {
+      if (route.request().method() !== "POST") return await route.fallback();
+      await route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/forbidden",
+          title: "Forbidden",
+          status: 403,
+          code: "AUTH_FORBIDDEN",
+          reason: "account_not_yours",
+          retryable: false,
+          detail: "You do not have access.",
+          requestId: "00000000-0000-4000-8000-00000000f003",
+          traceId: "00000000000000000000000000000003",
+        }),
+      });
+    });
+  }
+
+  test("signing in names the refusal in plain words", async ({ page }) => {
+    const w = world({});
+    await open(page, w);
+    await refuseAsNotYours(page);
+    await startSignIn(page);
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+  });
+
+  test("a sign-in the machine finished with another person's account names it", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["failed"],
+        failedResult: { reason: "account_not_yours" },
+      }),
+    });
+    await open(page, w);
+    await startSignIn(page);
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText(
+      "This account belongs to another person. Sign in with an account of your own.",
+    );
+    await expect(dialog(page)).not.toContainText(
+      "Sign-in did not work. Try again.",
+    );
+    await expect(dialog(page).getByRole("button", { name: "Try again" }))
+      .toBeVisible();
+    await still(page, "signin-refused");
+  });
+});
+
+test.describe("a sign-in another person superseded", () => {
+  test("the dialog says why mine stopped and offers to start again", async ({ page }) => {
+    const w = world({
+      script: script({
+        reads: ["challenge_issued"],
+      }),
+    });
+    await open(page, w);
+    await startSignIn(page);
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    w.script = script({
+      reads: ["canceled"],
+      canceledResult: { reason: "superseded_by_account_owner" },
+    });
+    await expect(dialog(page)).toContainText(
+      "Another person started a sign-in for this account, so yours was stopped. Start again if you still need it.",
+      { timeout: 15_000 },
+    );
+    await expect(dialog(page).getByRole("button", { name: "Start again" }))
+      .toBeVisible();
+    await still(page, "signin-superseded");
   });
 });
 
@@ -1167,6 +1493,8 @@ test.describe("arriving from the wizard", () => {
     );
     // The address has done its job: its search is gone, so a reload cannot start another sign-in.
     await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    await continueSignIn(page);
     await dialog(page).getByRole("button", { name: "Cancel sign-in" }).click();
     await expect(dialog(page)).toHaveCount(0);
     // Closing it does not open it again, nor does a reload.
@@ -1188,5 +1516,202 @@ test.describe("arriving from the wizard", () => {
     await page.waitForTimeout(300);
     await expect(dialog(page)).toHaveCount(0);
     expect(w.createdAttempts).toEqual([]);
+  });
+});
+
+const accountsPath = `/machines/${MACHINE_ID}/accounts`;
+const accountRow = (page: Page, agent: string) =>
+  page.getByTestId(`account-${agent}`);
+const mine = (over: Partial<Account> = {}): Account => ({
+  id: "00000000-0000-4000-8000-0000000000d1",
+  ownerPrincipalId: MOCK_PRINCIPAL_ID,
+  plan: "Claude Max",
+  displayIdentity: "sam@example.com",
+  lastCheckedAt: "2026-11-30T09:00:00.000Z",
+  ...over,
+});
+const signedInWorld = (over: Partial<World> = {}) =>
+  world({
+    bindings: [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:00:00.000Z",
+      }),
+    ],
+    accounts: [mine()],
+    reports: { "harness.claude": { signIn: "signed_in" } },
+    ...over,
+  });
+
+test.describe("the Accounts tab", () => {
+  test("a retired machine has no Accounts tab, and its address opens Overview", async ({ page }) => {
+    const w = signedInWorld({ status: "revoked" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-detail-page")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/machines/${MACHINE_ID}$`));
+    await expect(page.getByRole("tab", { name: "Overview" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Accounts/ })).toHaveCount(0);
+    await expect(page.getByTestId("machine-accounts")).toHaveCount(0);
+  });
+
+  test("my signed-in account shows its name, plan, status and when it was checked", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Everyone signs in with their own accounts. Your work here uses only yours.",
+    );
+    const line = accountRow(page, "claude");
+    await expect(line).toContainText("Claude Code");
+    await expect(line).toContainText("sam@example.com");
+    await expect(line).toContainText("Claude Max");
+    await expect(line.getByText("Signed in", { exact: true })).toBeVisible();
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-mine-signed-in");
+  });
+
+  test("a signed-out account is said once, by its row, which offers the one Sign in again and opens on the who-can-read step", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /signed out/ })).toHaveCount(0);
+    await expect(banner(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sign in/ })).toHaveCount(1);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Signed out", { exact: true })).toBeVisible();
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    await expect(dialog(page)).toContainText("Who can read this sign-in");
+    expect(w.createdAttempts).toEqual([]);
+    await still(page, "machine-accounts-before-sign-in", dialog(page));
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+  });
+
+  test("after Done on a row that no longer needs a Sign in button, focus rests on that row", async ({ page }) => {
+    const w = signedInWorld({
+      bindings: [
+        binding({
+          modelProviderAccountId: mine().id,
+          lastCheckedAt: "2026-11-30T09:00:00.000Z",
+          safeProblem: "signed_out",
+        }),
+      ],
+      script: script({ reads: ["completed"] }),
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in again" }).click();
+    w.bindings = [
+      binding({
+        modelProviderAccountId: mine().id,
+        lastCheckedAt: "2026-11-30T09:30:00.000Z",
+      }),
+    ];
+    await continueSignIn(page);
+    await expect(dialog(page)).toContainText("Signed in.");
+    await dialog(page).getByRole("button", { name: "Done" }).first().click();
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(line.getByRole("button")).toHaveCount(0);
+    await expect(line).toBeFocused();
+  });
+
+  test("an agent with none of my accounts says my work waits, with one Sign in", async ({ page }) => {
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    const waits = "Your Claude Code work waits here until you sign in.";
+    if (page.viewportSize()!.width > 743) {
+      await expect(line).toContainText(waits);
+    } else {
+      await expect(line).not.toContainText(waits);
+    }
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    await expect(page.getByRole("tab", { name: "Accounts" })).toBeVisible();
+    await still(page, "machine-accounts-not-signed-in");
+  });
+
+  test("on another tab the banner points to Accounts, and an account never checked says so", async ({ page }) => {
+    const w = world();
+    await open(page, w);
+    await expect(banner(page)).toBeVisible();
+    await still(page, "machine-accounts-banner-elsewhere");
+    await banner(page).getByRole("button", {
+      name: "Go to Accounts",
+      exact: true,
+    })
+      .click();
+    await expect(page).toHaveURL(
+      new RegExp(`/machines/${MACHINE_ID}/accounts$`),
+    );
+    await expect(banner(page)).toHaveCount(0);
+    if (page.viewportSize()!.width > 743) {
+      await expect(accountRow(page, "claude")).toContainText("Not checked yet");
+    }
+    await still(page, "machine-accounts-one-signal");
+  });
+
+  test("another person's account on the agent is not mine, so I am not signed in", async ({ page }) => {
+    const w = signedInWorld({
+      accounts: [
+        mine({ ownerPrincipalId: "00000000-0000-4000-8000-0000000000e9" }),
+      ],
+    });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line.getByText("Not signed in", { exact: true }))
+      .toBeVisible();
+    await expect(line).not.toContainText("sam@example.com");
+  });
+
+  test("a Developer who may manage their own accounts can sign in here", async ({ page }) => {
+    const w = world({ role: "developer", canManageOwn: true });
+    await open(page, w, accountsPath);
+    const line = accountRow(page, "claude");
+    await line.getByRole("button", { name: "Sign in", exact: true }).click();
+    await continueSignIn(page);
+    await expect(dialog(page).getByText("2. Enter this code:")).toBeVisible();
+    expect(w.createdBindings).toHaveLength(1);
+  });
+
+  test("anyone who cannot sign in sees a line saying so and no buttons", async ({ page }) => {
+    const w = world({ role: "developer" });
+    await open(page, w, accountsPath);
+    await expect(page.getByTestId("machine-accounts")).toContainText(
+      "Viewers can't sign in on machines. An administrator can give you the Developer role.",
+    );
+    await expect(page.getByTestId("machine-accounts").getByRole("button"))
+      .toHaveCount(0);
+    expect(w.listReads).toBe(0);
+    await still(page, "machine-accounts-viewer");
+  });
+
+  test("the tab has no accessibility violations on a desktop", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await expect(accountRow(page, "claude")).toBeVisible();
+    const axe = await new AxeBuilder({ page }).analyze();
+    expect(axe.violations).toEqual([]);
+  });
+
+  test("on a phone the rows stack and Sign in sits under the text", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page, world(), accountsPath);
+    const line = accountRow(page, "claude");
+    await expect(line).toBeVisible();
+    await expect(line.getByRole("button", { name: "Sign in", exact: true }))
+      .toBeVisible();
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth > globalThis.innerWidth
+    );
+    expect(overflow).toBe(false);
+    await still(page, "machine-accounts-phone");
   });
 });

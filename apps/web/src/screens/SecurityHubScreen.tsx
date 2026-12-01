@@ -1,4 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import * as UI from "@bakery/ui";
 import {
   CONNECTED_CLIENTS_PATH,
@@ -27,6 +28,7 @@ export type SecurityHubScreenProps = {
   readonly onRetry: () => void;
   readonly onReload: () => void;
   readonly onRefresh: () => void;
+  readonly linkedAccounts?: ReactNode;
 };
 
 /**
@@ -43,6 +45,7 @@ export function SecurityHubScreen(
     confirmed,
     displayName,
     email,
+    linkedAccounts,
     onRefresh,
     onReload,
     onRetry,
@@ -53,17 +56,15 @@ export function SecurityHubScreen(
   const { translate } = useI18n();
   const navigate = useNavigate();
   const SecurityRow = (
-    { description, icon, label, title, to }: {
+    { description, icon, title, to }: {
       readonly description: string;
       readonly icon: "lock" | "key" | "computer" | "plug" | "shield";
-      readonly label: string;
       readonly title: string;
       readonly to: string;
     },
   ) => (
     <UI.DescriptionItem
       action={<UI.IconGlyph name="arrow" size="large" />}
-      aria-label={label}
       description={description}
       icon={<UI.IconGlyph name={icon} size="large" />}
       onSelect={() => void navigate({ to })}
@@ -100,7 +101,6 @@ export function SecurityHubScreen(
           <SecurityRow
             description={translate("settings.security.passwordDescription")}
             icon="lock"
-            label={translate("settings.security.changePasswordAria")}
             title={translate("settings.security.passwordTitle")}
             to={PASSWORD_SETTINGS_PATH}
           />
@@ -111,7 +111,6 @@ export function SecurityHubScreen(
                 count: passkeyCount,
               })}
             icon="key"
-            label={translate("settings.security.managePasskeysAria")}
             title={translate("settings.security.passkeysTitle")}
             to={PASSKEYS_SETTINGS_PATH}
           />
@@ -123,7 +122,6 @@ export function SecurityHubScreen(
                   { count: backupCodesRemaining },
                 )}
                 icon="shield"
-                label={translate("settings.security.manageTwoFactorAria")}
                 title={translate("auth.settings.security.twoFactorTitle")}
                 to={TWO_FACTOR_SETTINGS_PATH}
               />
@@ -160,18 +158,17 @@ export function SecurityHubScreen(
               "auth.settings.security.activeSessionsDescription",
             )}
             icon="computer"
-            label={translate("settings.security.manageSessionsAria")}
             title={translate("auth.sessions.title")}
             to={SESSIONS_SETTINGS_PATH}
           />
           <SecurityRow
             description={translate("settings.security.clientsDescription")}
             icon="plug"
-            label={translate("settings.security.manageClientsAria")}
             title={translate("auth.settings.clients.title")}
             to={CONNECTED_CLIENTS_PATH}
           />
         </div>
+        {linkedAccounts}
       </SecurityAsyncBoundary>
     </UI.SettingsContent>
   );

@@ -9,6 +9,14 @@ import type {
   ResourceDiscovery,
 } from "@bakery/integration-sdk/provider";
 import { slackProviderManifest } from "../manifest.ts";
+import {
+  SLACK_DM_OPEN,
+  SLACK_MESSAGE_EPHEMERAL,
+  SLACK_MESSAGE_POST,
+  SLACK_MESSAGE_UPDATE,
+  SLACK_WORKSPACE_KIND,
+  slackGate,
+} from "./gate.ts";
 
 const API_ORIGIN = "https://slack.com/api";
 
@@ -18,6 +26,11 @@ const BOT_SCOPES = [
   "channels:read",
   "chat:write",
   "commands",
+  "groups:history",
+  "im:history",
+  "im:read",
+  "im:write",
+  "mpim:history",
 ] as const;
 
 export const slackTokenResponseSchema = z.strictObject({
@@ -86,7 +99,7 @@ export const slackTokenResponseSchema = z.strictObject({
     "Slack's structured metadata for non-fatal response warnings.",
   ),
   is_enterprise_install: z.literal(false).optional().describe(
-    "Slack omits it unless the grant is organization-wide; an organization-wide grant is not a workspace installation Bakery supports, so it fails this response rather than reaching storage.",
+    "Slack omits it unless the grant is organization-wide; an organization-wide grant is refused as enterprise_install before this response is read.",
   ),
 }).describe(
   "Slack's oauth.v2.access response for a bot installation: the bot identity, the workspace and whether the grant is organization-wide.",
@@ -124,7 +137,16 @@ const oauth2: OAuth2Profile = {
   authorizeUrl: new URL("https://slack.com/oauth/v2/authorize"),
   tokenUrl: new URL("https://slack.com/api/oauth.v2.access"),
   scopes: BOT_SCOPES,
+  scopeDelimiter: ",",
+  apiBaseUrl: new URL(API_ORIGIN),
+  webBaseUrl: new URL("https://slack.com"),
   tokenResponse: slackTokenResponseSchema,
+  refusedGrantRevokeUrl: new URL("https://slack.com/api/auth.revoke"),
+  oneAccountPerOrganization: true,
+  refusal(tokenResponse: unknown) {
+    const raw = tokenResponse as { is_enterprise_install?: unknown } | null;
+    return raw?.is_enterprise_install === true ? "enterprise_install" : null;
+  },
   async identify(ctx: DriverContext) {
     const response = await ctx.provider.send({
       method: "POST",
@@ -147,6 +169,36 @@ const oauth2: OAuth2Profile = {
       accountLabel: parsed.team ?? parsed.team_id,
     };
   },
+  connectedResource({ tokenResponse, externalAccountId, accountLabel }) {
+    const token = slackTokenResponseSchema.parse(tokenResponse);
+    if (token.team.id !== externalAccountId) {
+      throw new Error("Slack named a different workspace than the bot token.");
+    }
+    return {
+      kind: SLACK_WORKSPACE_KIND,
+      externalId: externalAccountId,
+      displayName: accountLabel,
+      binding: { teamId: externalAccountId, botUserId: token.bot_user_id },
+      signedEventSource: {
+        appId: token.app_id,
+        workspaceId: externalAccountId,
+        ...(token.enterprise ? { enterpriseId: token.enterprise.id } : {}),
+        botUserId: token.bot_user_id,
+      },
+      servicePrincipalName: "Slack delivery",
+      servicePurpose: "slack.delivery",
+      serviceGrants: [
+        SLACK_DM_OPEN,
+        SLACK_MESSAGE_POST,
+        SLACK_MESSAGE_UPDATE,
+        SLACK_MESSAGE_EPHEMERAL,
+      ]
+        .map((action) => ({
+          capability: action.id,
+          actionVersion: action.version,
+        })),
+    };
+  },
 };
 
 const lifecycle: InstallationLifecycle = {
@@ -156,6 +208,31 @@ const lifecycle: InstallationLifecycle = {
 const discovery: ResourceDiscovery = {
   list: () => Promise.resolve({ resources: [], nextCursor: null }),
 };
+
+const SLACK_SIGN_IN_AGAIN = new Set([
+  "invalid_auth",
+  "token_revoked",
+  "account_inactive",
+  "token_expired",
+  "not_authed",
+]);
+
+function retryAfter(
+  headers: Readonly<Record<string, string>>,
+): number | undefined {
+  const value = Number(headers["retry-after"]);
+  return Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
+function readAuthTest(body: Uint8Array) {
+  try {
+    return authTestResponse.safeParse(
+      JSON.parse(new TextDecoder().decode(body)),
+    );
+  } catch {
+    return null;
+  }
+}
 
 const health: HealthProbe = {
   async check(ctx) {
@@ -175,17 +252,28 @@ const health: HealthProbe = {
       };
     }
     if (response.status === 429) {
-      return { healthy: false, reason: "rate_limited", retryable: true };
-    }
-    const parsed = authTestResponse.safeParse(
-      JSON.parse(new TextDecoder().decode(response.body)),
-    );
-    if (!parsed.success || !parsed.data.ok) {
-      const error = parsed.success ? parsed.data.error : undefined;
-      const revoked = error === "invalid_auth" || error === "token_revoked";
+      const seconds = retryAfter(response.headers ?? {});
       return {
         healthy: false,
-        reason: revoked ? "auth_required" : "dependency_refused",
+        reason: "rate_limited",
+        retryable: true,
+        ...(seconds === undefined ? {} : { retryAfterSeconds: seconds }),
+      };
+    }
+    const parsed = readAuthTest(response.body);
+    if (parsed === null || !parsed.success) {
+      return { healthy: false, reason: "dependency_refused", retryable: true };
+    }
+    if (!parsed.data.ok) {
+      const error = parsed.data.error ?? "";
+      const revoked = SLACK_SIGN_IN_AGAIN.has(error);
+      return {
+        healthy: false,
+        reason: error === "token_revoked"
+          ? "provider_removed"
+          : revoked
+          ? "auth_required"
+          : "dependency_refused",
         retryable: !revoked,
       };
     }
@@ -203,6 +291,7 @@ export const slackServerProvider = defineServerProvider(
     discovery,
     health,
     hostProfile: "slack-bot",
+    gate: slackGate,
   },
 );
 

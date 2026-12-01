@@ -1,11 +1,10 @@
-FROM denoland/deno:2.9.1@sha256:c40ad61ed0b40cca8fda05a2bbf44f8e02485bebec8ee4820bdb4b6fff42599d
+FROM denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
 
 ARG NODE_VERSION=22.22.0
-ARG PNPM_VERSION=10.33.0
-ARG PNPM_SHA512=10568bb4a6afb58c9eb3630da90cc9516417abebd3fabbe6739f0ae795728da1491e9db5a544c76ad8eb7570f5c4bb3d6c637b2cb41bfdcdb47fa823c8649319
 ARG TARGETARCH
 
 USER root
+COPY install-pnpm.sh /tmp/install-pnpm.sh
 RUN apt-get update \
   && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends --yes \
     ca-certificates=20250419 \
@@ -22,13 +21,8 @@ RUN apt-get update \
     --output /tmp/node.tar.xz \
   && echo "${node_sha}  /tmp/node.tar.xz" | sha256sum --check --status - \
   && tar --extract --file /tmp/node.tar.xz --strip-components=1 --directory /usr/local \
-  && curl --fail --silent --show-error --location --retry 3 \
-    "https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_VERSION}.tgz" \
-    --output /tmp/pnpm.tgz \
-  && echo "${PNPM_SHA512}  /tmp/pnpm.tgz" | sha512sum --check --status - \
-  && npm install --global --ignore-scripts --no-audit --no-fund /tmp/pnpm.tgz \
-  && rm -f /tmp/node.tar.xz \
-  && rm -f /tmp/pnpm.tgz \
+  && sh /tmp/install-pnpm.sh /usr/local \
+  && rm -f /tmp/node.tar.xz /tmp/install-pnpm.sh \
   && rm -rf /var/lib/apt/lists/*
 
 USER deno

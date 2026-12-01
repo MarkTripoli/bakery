@@ -1,3 +1,6 @@
+import { APPROVAL_ACTION, approvalOfNode } from "./approval-step.ts";
+import { NOTIFY_ACTION, notifyOfNode } from "./notify-step.ts";
+import { TASK_ACTION, taskOfNode } from "./task-step.ts";
 import { ACTION_TITLES, PICKER_STEPS } from "./workflow-state.ts";
 
 /**
@@ -48,6 +51,7 @@ export type TreeGroup = {
   readonly loop?: TreeLoop;
   /** The nodes inside it, drawn under the label. */
   readonly children: readonly TreeNode[];
+  readonly lanes?: readonly (readonly TreeNode[])[];
   /** How the definition states it, so the page can say it is code-only. */
   readonly editedInCode: true;
 };
@@ -59,6 +63,7 @@ export type GroupLabel =
   | "repeat"
   | "fix"
   | "each"
+  | "call"
   | "wait";
 
 export type TreeNode = TreeStep | TreeGroup;
@@ -101,14 +106,26 @@ function withKind(node: Record<string, unknown>): Record<string, unknown> {
     return {
       ...node,
       kind: "repeat",
+      min: repeat.min,
       max: repeat.max,
+      allow: repeat.allow,
       seed: repeat.seed,
       steps: repeat.steps,
     };
   }
   if (node.parallel !== undefined) {
-    return { ...node, kind: "parallel", lanes: record(node.parallel).lanes };
+    const parallel = record(node.parallel);
+    return {
+      ...node,
+      kind: "parallel",
+      lanes: parallel.branches ?? parallel.lanes,
+    };
   }
+  if (node.forEach !== undefined) {
+    const each = record(node.forEach);
+    return { ...node, kind: "forEach", max: each.max, steps: each.steps };
+  }
+  if (node.call !== undefined) return { ...node, kind: "call" };
   if (node.wait !== undefined) return { ...node, kind: "wait" };
   if (Array.isArray(node.steps)) return { ...node, kind: "sequence" };
   return node;
@@ -158,6 +175,9 @@ const DEFAULT_RETRY = { maxAttempts: 1, backoffMs: 0, on: [] as unknown[] };
 function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
   if (!KNOWN_ACTIONS.has(uses)) return false;
   if (!ADDABLE_ACTIONS.has(uses)) return true;
+  if (uses === APPROVAL_ACTION && approvalOfNode(node) === null) return true;
+  if (uses === NOTIFY_ACTION && notifyOfNode(node) === null) return true;
+  if (uses === TASK_ACTION && taskOfNode(node) === null) return true;
   if (node.if !== undefined) return true;
   if (node.retry !== undefined) {
     const retry = record(node.retry);
@@ -182,6 +202,39 @@ function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
 /** The actions a repeat must run to be named "Fix until it passes" (#62). */
 const FIX_ACTION = "harness.repair";
 const REVIEW_ACTION = "review.independent";
+
+export type BlockKind =
+  | "approval"
+  | "if"
+  | "fix"
+  | "repeat"
+  | "together"
+  | "each"
+  | "call"
+  | "wait"
+  | "sequence";
+
+export function planGateOf(
+  raw: unknown,
+): Record<string, unknown> | undefined {
+  const node = withKind(record(raw));
+  return text(node.kind) === "branch" ? planGateApproval(node) : undefined;
+}
+
+export function blockKindOf(raw: unknown): BlockKind | null {
+  const node = withKind(record(raw));
+  const kind = text(node.kind);
+  if (kind === "branch") {
+    return planGateApproval(node) === undefined ? "if" : "approval";
+  }
+  if (kind === "repeat") {
+    return fixLimitOf(node) === undefined ? "repeat" : "fix";
+  }
+  if (kind === "parallel") return "together";
+  if (kind === "forEach") return "each";
+  if (kind === "call" || kind === "wait" || kind === "sequence") return kind;
+  return null;
+}
 
 /**
  * The most tries of a repeat that fixes and then reviews, or undefined for any
@@ -359,7 +412,7 @@ function drawNode(
   }
   if (kind === "parallel") {
     const lanes = Array.isArray(node.lanes) ? node.lanes : [];
-    const children = lanes.flatMap((lane, index) => {
+    const drawn = lanes.map((lane, index) => {
       const held = record(lane).steps;
       return drawNodes(
         Array.isArray(held) ? held : [],
@@ -371,7 +424,8 @@ function drawNode(
       kind: "group",
       id: anonymousId(counter, "group"),
       label: "together",
-      children,
+      children: drawn.flat(),
+      ...(drawn.length > 1 ? { lanes: drawn } : {}),
       editedInCode: true,
     }];
   }
@@ -416,11 +470,11 @@ function drawNode(
       editedInCode: true,
     }];
   }
-  if (kind === "wait") {
+  if (kind === "call" || kind === "wait") {
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
-      label: "wait",
+      label: kind,
       children: [],
       editedInCode: true,
     }];

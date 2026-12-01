@@ -7,6 +7,7 @@ import {
   type Seed,
   uuid,
 } from "./helpers/issues-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
@@ -760,6 +761,7 @@ for (
       )).toBeVisible();
       await page.getByRole("button", { name: "Back to issues" }).click();
       await expect(page).toHaveURL(/\/issues$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("from the list, closing the confirmation returns focus to that row's Start work", async ({ page }) => {
@@ -795,6 +797,37 @@ for (
         name: "Open #203 Archive old invoices",
       }).click();
       await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
+    });
+
+    test("the issue shows at once while the card waits for the source", async ({ page }) => {
+      await issuesFixture(page, { open: SEEDS });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto(`/issues/${uuid(READY.number)}`);
+      await expect(
+        page.getByRole("heading", {
+          name: `#${READY.number} ${READY.title}`,
+          level: 1,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(BODY.split("\n\n")[0])).toBeVisible();
+      await expect(page.getByTestId("issue-card-loading")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toHaveCount(0);
+      await still(page, "issue-card-loading");
+      release();
+      await expect(page.getByTestId("issue-card-loading")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toBeVisible();
     });
   });
 }

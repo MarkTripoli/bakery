@@ -52,8 +52,20 @@
     "path": "/library/agents/$agentId"
   },
   {
+    "id": "library-skill-add",
+    "path": "/library/skills/add"
+  },
+  {
     "id": "library-skill",
     "path": "/library/skills/$skillId"
+  },
+  {
+    "id": "library-skill-edit",
+    "path": "/library/skills/$skillId/edit"
+  },
+  {
+    "id": "library-skill-update",
+    "path": "/library/skills/$skillId/update"
   },
   {
     "id": "library-evaluation",
@@ -96,6 +108,10 @@
     "path": "/machines/new"
   },
   {
+    "id": "machine-link",
+    "path": "/machines/link"
+  },
+  {
     "id": "machine-new-by-hand",
     "path": "/machines/new/by-hand"
   },
@@ -106,6 +122,14 @@
   {
     "id": "machine-checks",
     "path": "/machines/$machineId/checks"
+  },
+  {
+    "id": "machine-accounts",
+    "path": "/machines/$machineId/accounts"
+  },
+  {
+    "id": "machine-work",
+    "path": "/machines/$machineId/work"
   },
   {
     "id": "machine-models",

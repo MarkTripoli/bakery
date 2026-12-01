@@ -1,13 +1,24 @@
 import { join } from "node:path";
 import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
+import {
+  AgentDetector,
+  agentProbeTargets,
+  programOnPath,
+} from "./agent-detection.ts";
+import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
-import { type AttemptProof, WorkerApiClient } from "./client.ts";
+import {
+  type AttemptProof,
+  attemptProofOf,
+  WorkerApiClient,
+} from "./client.ts";
 import {
   disabledMonitoring,
   initializeDenoMonitoring,
   type RuntimeMonitoring,
 } from "@bakery/config/sentry-deno";
 import {
+  AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
   readWorkerConfig,
   type WorkerConfig,
@@ -26,6 +37,11 @@ import {
 import { createCodexHarnessExecutor } from "./codex-harness.ts";
 import { withSessionCredentialFile } from "./session-credential-file.ts";
 import { createReviewerExecutor } from "./reviewer.ts";
+import {
+  createHarnessDispatchExecutor,
+  initializeOnce,
+  jobHarnessOf,
+} from "./harness-dispatch.ts";
 import {
   createNativeExecutor,
   NativeExecutorError,
@@ -58,6 +74,11 @@ import {
   WorkerShutdownQuiescenceError,
   WorkerSupervisor,
 } from "./supervisor.ts";
+import {
+  forgetModelKeyWhenAttemptEnds,
+  readOncePerAttempt,
+  rememberPerAttempt,
+} from "./model-key.ts";
 
 export type WorkerMainOptions = {
   monitoring?: RuntimeMonitoring;
@@ -80,7 +101,10 @@ function optionalEnvironmentValue(name: string): string | undefined {
   }
 }
 
-export async function main(options: WorkerMainOptions = {}): Promise<void> {
+export async function main(
+  options: WorkerMainOptions = {},
+): Promise<{ restartForAgentChange: boolean }> {
+  let restartForAgentChange = false;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -272,36 +296,40 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         publishFor: publishArtifactFor,
       })
       : nativeExecutor;
-    const codingHarness: CodingHarnessConfig | undefined =
-      config.codingHarness ??
-        (config.codexHarness
-          ? { name: "codex", ...config.codexHarness }
-          : undefined);
-    if (
-      codingHarness !== undefined &&
-      codingHarness.name !== "codex" &&
-      codingHarness.name !== "claude" &&
-      codingHarness.name !== "pi"
-    ) {
+    const codingHarnesses: readonly CodingHarnessConfig[] =
+      config.codingHarnesses ??
+        (config.codingHarness
+          ? [config.codingHarness]
+          : config.codexHarness
+          ? [{ name: "codex", ...config.codexHarness }]
+          : []);
+    const unsupportedHarness = codingHarnesses.find((harness) =>
+      jobHarnessOf(harness.name) === undefined
+    );
+    if (unsupportedHarness !== undefined) {
       throw new Error(
-        `BAKERY_CODING_HARNESS_UNSUPPORTED:${codingHarness.name}`,
+        `BAKERY_CODING_HARNESS_UNSUPPORTED:${unsupportedHarness.name}`,
       );
     }
+    const codingHarness: CodingHarnessConfig | undefined = codingHarnesses[0];
+    const harnessNamed = (name: string) =>
+      codingHarnesses.find((harness) => harness.name === name);
+    const claudeHarness = harnessNamed("claude");
+    const piHarness = harnessNamed("pi");
+    const codexHarness = harnessNamed("codex");
     // Real coding harnesses are opt-in; every other action stays on the
     // deterministic/native executor.
     const home = optionalEnvironmentValue("HOME");
     const piAgentSourceDir =
       optionalEnvironmentValue("PI_CODING_AGENT_DIR")?.trim() ||
       (home ? join(home, ".pi", "agent") : undefined);
-    if (codingHarness?.name === "claude" && !home) {
+    if (claudeHarness && !home) {
       throw new Error("HOME_REQUIRED_FOR_CLAUDE_HARNESS");
     }
-    if (codingHarness?.name === "pi" && !piAgentSourceDir) {
+    if (piHarness && !piAgentSourceDir) {
       throw new Error("HOME_REQUIRED_FOR_PI_HARNESS");
     }
-    if (
-      codingHarness?.name === "codex" && !config.codexAuthSourceDir && !home
-    ) {
+    if (codexHarness && !config.codexAuthSourceDir && !home) {
       throw new Error("HOME_REQUIRED_FOR_CODEX_HARNESS");
     }
     // `evaluation.check` and `evaluation.score` run in-process on the pinned
@@ -309,19 +337,47 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     // test executor keeps exactly the actions it declares. The score judge
     // makes its one model call through the configured Claude Code CLI; any
     // other harness leaves it without a transport, so scores are unscored.
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const attemptPlacements = rememberPerAttempt((attemptId, proof) =>
+      client.attemptAccountPlacement(attemptId, proof)
+    );
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+      attemptPlacement: (assignment) => {
+        const proof = attemptProofOf(assignment);
+        if (proof === null) {
+          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
+        }
+        return attemptPlacements.read(assignment.attemptId, proof);
+      },
+    });
+    const modelKeys = readOncePerAttempt((attemptId, proof) =>
+      client.attemptModelKey(attemptId, proof)
+    );
+    const readModelKey = modelKeys.read;
     const executor = options.executor === undefined
       ? createEvaluationExecutor(baseExecutor, {
         readAttemptContext: async (attemptId, proof) => {
           const served = await client.attemptContext(attemptId, proof);
           return served.value;
         },
-        judge: codingHarness?.name === "claude"
+        judge: claudeHarness
           ? {
             transport: createClaudeJudgeTransport({
+              readModelKey,
               authSourceDir: config.claudeAuthSourceDir ??
                 join(home!, ".claude"),
-              claudeExecutable: codingHarness.executable,
-              model: codingHarness.model,
+              accountHomeFor: (assignment) =>
+                accountFolders.accountHomeFor("claude_code", assignment),
+              claudeExecutable: claudeHarness.executable,
+              model: claudeHarness.model,
               stateDir: config.stateDir,
             }),
           }
@@ -340,7 +396,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     // smoke override of `quality.check` cannot shadow it.
     const checkedExecutor = codingHarness === undefined
       ? executor
-      : createCheckExecutor(executor, {
+      : initializeOnce(createCheckExecutor(executor, {
         repository: codingHarness.repository,
         stateDir: config.stateDir,
         publishFor: publishArtifactFor,
@@ -355,7 +411,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
           const served = await client.attemptContext(attemptId, proof);
           return served.value;
         },
-      });
+      }));
     // A coding harness writes a step's pinned inputs into its attempt root
     // before it starts, from the same route the check executor reads.
     const readAttemptContext = async (
@@ -365,22 +421,26 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       const served = await client.attemptContext(attemptId, proof);
       return served.value;
     };
-    const harnessExecutor = codingHarness?.name === "claude"
+    const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        claudeExecutable: codingHarness.executable,
-        model: codingHarness.model,
-        effort: codingHarness.effort,
+        repositoryFor: () => claudeHarness.repository,
+        repository: claudeHarness.repository,
+        timeLimitMs: claudeHarness.timeLimitMs,
+        claudeExecutable: claudeHarness.executable,
+        model: claudeHarness.model,
+        effort: claudeHarness.effort,
         coordinatorTimeLimitMs: config.claudeCoordinatorTimeLimitMs,
         coordinatorEffort: config.claudeCoordinatorEffort,
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         redactionSecrets: config.outputRedactionSecrets,
         authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("claude_code", assignment),
+        accountHomes: () => accountFolders.readinessHomes("claude_code"),
         readAttemptContext,
+        readModelKey,
         // The design tool is a capability binding (#436): a Paper connection
         // bound to the step, its seat or its agent reaches the session through
         // the tool gateway, so the worker's own capability list no longer
@@ -396,71 +456,111 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
                 registration.workerSessionGeneration,
               ),
             };
-        }, { stdioAllowlist: config.mcpStdioAllowlist ?? [] }),
+        }, {
+          stdioAllowlist: config.mcpStdioAllowlist ?? [],
+          sessionServerUrl: config.serverUrl,
+        }),
         inner: checkedExecutor,
       })
-      : codingHarness?.name === "pi"
+      : undefined;
+    const piExecutor = piHarness
       ? createPiHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        piExecutable: codingHarness.executable,
-        model: codingHarness.model,
-        effort: codingHarness.effort,
+        repositoryFor: () => piHarness.repository,
+        repository: piHarness.repository,
+        timeLimitMs: piHarness.timeLimitMs,
+        piExecutable: piHarness.executable,
+        model: piHarness.model,
+        effort: piHarness.effort,
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         piAgentSourceDir: piAgentSourceDir!,
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("pi", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         capabilities: config.adapterCapabilities,
         readAttemptContext,
+        readModelKey,
         designToolAvailable: designToolAvailableFrom(config.capabilities),
         inner: checkedExecutor,
       })
-      : codingHarness?.name === "codex"
+      : undefined;
+    const codexExecutor = codexHarness
       ? createCodexHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        codexExecutable: codingHarness.executable,
+        repositoryFor: () => codexHarness.repository,
+        repository: codexHarness.repository,
+        timeLimitMs: codexHarness.timeLimitMs,
+        codexExecutable: codexHarness.executable,
         stateDir: config.stateDir,
         gatewayUrl: config.serverUrl,
         authSourceDir: config.codexAuthSourceDir ?? join(home!, ".codex"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("codex", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         readAttemptContext,
+        readModelKey,
         designToolAvailable: designToolAvailableFrom(config.capabilities),
         inner: checkedExecutor,
       })
-      : checkedExecutor;
+      : undefined;
     // `review.independent` runs the Claude CLI read-only in a detached worktree
     // of the harness repository, so it is advertised only with the Claude
     // harness. It sits ahead of the adapter chain; a host still claims the job
     // only when `model` and `reviewer` are both in its enrolled capabilities.
-    const workerExecutor = codingHarness?.name === "claude"
+    const reviewedClaudeExecutor = claudeHarness && claudeExecutor
       ? createReviewerExecutor({
-        inner: harnessExecutor,
-        repository: codingHarness.repository,
+        inner: claudeExecutor,
+        repository: claudeHarness.repository,
         stateDir: config.stateDir,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
-          claudeExecutable: codingHarness.executable,
-          model: codingHarness.model,
-          effort: codingHarness.effort,
-          timeLimitMs: codingHarness.timeLimitMs,
+          accountHomeFor: (assignment) =>
+            accountFolders.accountHomeFor("claude_code", assignment),
+          accountHomes: () => accountFolders.readinessHomes("claude_code"),
+          claudeExecutable: claudeHarness.executable,
+          model: claudeHarness.model,
+          effort: claudeHarness.effort,
+          timeLimitMs: claudeHarness.timeLimitMs,
         },
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
+        readModelKey,
       })
-      : harnessExecutor;
+      : undefined;
+    const harnessExecutors = new Map<string, WorkerExecutor>();
+    for (
+      const [harness, harnessExecutor] of [
+        [claudeHarness, reviewedClaudeExecutor],
+        [piHarness, piExecutor],
+        [codexHarness, codexExecutor],
+      ] as const
+    ) {
+      if (harness && harnessExecutor) {
+        harnessExecutors.set(jobHarnessOf(harness.name)!, harnessExecutor);
+      }
+    }
+    const defaultHarness = codingHarness === undefined
+      ? undefined
+      : harnessExecutors.get(jobHarnessOf(codingHarness.name)!);
+    const workerExecutor = defaultHarness === undefined
+      ? checkedExecutor
+      : createHarnessDispatchExecutor(harnessExecutors, defaultHarness);
     // One wrapper around every adapter (#404): the session's operation
     // credential is written to an owner-only file for exactly as long as the
     // attempt runs, and the child environment is given its path, never the
     // value. Doing it here rather than per adapter is what keeps "does this
     // harness clean up" from being a per-harness question.
-    const sessionAwareExecutor = withSessionCredentialFile(workerExecutor, {
-      stateDir: config.stateDir,
-    });
+    const sessionAwareExecutor = withSessionCredentialFile(
+      forgetModelKeyWhenAttemptEnds(
+        workerExecutor,
+        modelKeys,
+        attemptPlacements,
+      ),
+      {
+        stateDir: config.stateDir,
+      },
+    );
     await sessionAwareExecutor.initialize?.();
     const skillMaterializer = new SkillMaterializer(
       new SkillCache(config.stateDir),
@@ -473,16 +573,28 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         event: "maintenance_no_managed_components",
       }));
     }
+    const agentDetection = new AgentDetector({
+      targets: probeTargets,
+      placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
+      acpLocations: {
+        home: home ?? config.stateDir,
+        findProgram: programOnPath,
+      },
+    });
+    void agentDetection.detect("start");
     const maintenance = new MaintenanceExecutor({
       journal: await MaintenanceJournalStore.open(config.stateDir),
       adapters: maintenanceAdapters,
+      refreshInventory: () => supervisor.refreshInventory(),
       report: async (operationId, body, idempotencyKey) => {
         await client.reportMaintenance(operationId, body, idempotencyKey);
       },
     });
-    const supervisor = new WorkerSupervisor({
+    const supervisor: WorkerSupervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
       maintenance,
+      agentDetection,
+      accountFolders,
       config,
       client,
       registrationStore,
@@ -508,7 +620,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     };
     Deno.addSignalListener("SIGTERM", drainForSigterm);
     Deno.addSignalListener("SIGINT", drainForSigint);
-    const localDiscovery = codingHarness?.name === "claude"
+    const localDiscovery = claudeHarness
       ? startLocalMcpDiscovery(client, config.mcpStdioAllowlist ?? [])
       : undefined;
     try {
@@ -516,6 +628,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
       }
+      restartForAgentChange = supervisor.restartRequested;
       if (config.shutdownReceiptLaunchId && shutdownSignal === "SIGTERM") {
         shutdownReceiptIdentity = supervisor.shutdownIdentity ?? undefined;
         if (!shutdownReceiptIdentity) {
@@ -524,6 +637,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       }
     } finally {
       localDiscovery?.stop();
+      await agentDetection.stop();
       Deno.removeSignalListener("SIGTERM", drainForSigterm);
       Deno.removeSignalListener("SIGINT", drainForSigint);
     }
@@ -546,6 +660,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       identity: shutdownReceiptIdentity,
     });
   }
+  return { restartForAgentChange };
 }
 
 function startLocalMcpDiscovery(
@@ -584,6 +699,7 @@ function startLocalMcpDiscovery(
 if (import.meta.main) {
   let monitoring = disabledMonitoring;
   let failed = false;
+  let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
     monitoring = await initializeDenoMonitoring(
@@ -591,7 +707,7 @@ if (import.meta.main) {
       "worker",
       config.serverUrl,
     );
-    await main({ config, monitoring });
+    ({ restartForAgentChange } = await main({ config, monitoring }));
   } catch (error) {
     failed = true;
     monitoring.capture(error);
@@ -607,4 +723,8 @@ if (import.meta.main) {
     await monitoring.close();
   }
   if (failed) Deno.exit(1);
+  if (restartForAgentChange) {
+    console.log("worker restarting: installed coding agents changed");
+    Deno.exit(AGENTS_CHANGED_EXIT_CODE);
+  }
 }

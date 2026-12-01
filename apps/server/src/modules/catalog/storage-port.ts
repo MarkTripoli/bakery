@@ -52,12 +52,7 @@ export class SkillFileStoreError extends Error {
 }
 
 export function assertSkillObjectKey(key: string): void {
-  if (
-    !/^organizations\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/skill-versions\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/sha256\/[0-9a-f]{64}$/
-      .test(key)
-  ) {
-    throw new SkillFileStoreError("SKILL_FILE_KEY_INVALID");
-  }
+  assertObjectKey("skill-version", key);
 }
 
 /**
@@ -109,23 +104,36 @@ export function blobKeyDigest(key: string): string {
   return BLOB_KEY.exec(key)![2];
 }
 
-/**
- * The key shapes an object store can be asked to hold.
- *
- * Both shapes put the organisation in the path, which is what makes tenancy
- * structural; they differ only in the segment that says what kind of object it
- * is. A store is constructed with one shape and asserts it on every call, so a
- * digest cannot be written as a skill version or the other way round.
- */
 export type ObjectKeyShape = "skill-version" | "blob";
 
-const SKILL_VERSION_KEY =
-  /^organizations\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/skill-versions\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/sha256\/[0-9a-f]{64}$/;
+const OBJECT_KEY_PATTERNS: Readonly<Record<ObjectKeyShape, RegExp>> = {
+  "skill-version":
+    /^organizations\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/skill-versions\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/sha256\/([0-9a-f]{64})$/,
+  blob: BLOB_KEY,
+};
 
-/** Asserts `key` belongs to `shape`, refusing every other shape. */
+const STORED_OBJECT_KEY_SHAPES: readonly ObjectKeyShape[] = [
+  "skill-version",
+  "blob",
+];
+
+export type StoredObjectKey = Readonly<{
+  shape: ObjectKeyShape;
+  organizationId: string;
+  sha256: string;
+}>;
+
+export function parseStoredObjectKey(key: string): StoredObjectKey {
+  for (const shape of STORED_OBJECT_KEY_SHAPES) {
+    const match = OBJECT_KEY_PATTERNS[shape].exec(key);
+    if (match) return { shape, organizationId: match[1], sha256: match[2] };
+  }
+  throw new SkillFileStoreError("SKILL_FILE_KEY_INVALID");
+}
+
 export function assertObjectKey(shape: ObjectKeyShape, key: string): void {
   if (shape === "blob") return assertBlobObjectKey(key);
-  if (!SKILL_VERSION_KEY.test(key)) {
+  if (!OBJECT_KEY_PATTERNS[shape].test(key)) {
     throw new SkillFileStoreError("SKILL_FILE_KEY_INVALID");
   }
 }

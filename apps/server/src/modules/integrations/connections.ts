@@ -12,7 +12,14 @@ import {
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import { organizationActor } from "./auth-attempts.ts";
-import { identityForProviderId, providerManifestForId } from "./registry.ts";
+import {
+  identityForProviderId,
+  type InstallationAccount,
+  installationSettingsUrlFor,
+  providerManifestForId,
+} from "./registry.ts";
+import { oauth2ProviderFor } from "./oauth2-connect.ts";
+import { PROVIDER_REMOVAL_CODES } from "./connection-problems.ts";
 
 type Connection = z.output<typeof contractSchemas.IntegrationConnection>;
 type Resource = z.output<typeof contractSchemas.IntegrationResource>;
@@ -25,9 +32,22 @@ const TIMESTAMP = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
 // internal. The creating principal is shown (#68: "who connected").
 const connectionColumns = `connection.id, connection.provider,
   connection.label, connection.external_account_id as "externalAccountId",
+  (
+    select json_build_object(
+      'accountType', installation.account_type,
+      'accountLogin', installation.account_login,
+      'authorizationId', installation.external_authorization_id
+    )
+      from bakery.integration_installations as installation
+     where installation.id = connection.installation_id
+  ) as "installationAccount",
   connection.config, connection.secret_id as "secretId",
   connection.granted_permissions as "grantedScopes",
+  connection.granted_scope_names as "grantedScopeNames",
   connection.status, connection.health,
+  case when connection.status <> 'revoked' then null
+       when connection.last_problem_code in (${PROVIDER_REMOVAL_CODES}) then 'provider'
+       else 'admin' end as "removedBy",
   to_char(connection.last_checked_at at time zone 'UTC', ${TIMESTAMP})
     as "lastCheckedAt",
   to_char(connection.created_at at time zone 'UTC', ${TIMESTAMP})
@@ -64,18 +84,35 @@ const connectionProjection = `select ${connectionColumns}
   where connection.organization_id = $1 and connection.id = $2
     and connection.archived_at is null`;
 
-type ConnectionRow = Omit<Connection, "status"> & {
+type ConnectionRow = Omit<Connection, "status" | "installationSettingsUrl"> & {
   status: string;
-  health: string;
+  installationAccount: InstallationAccount | null;
 };
 
 function toConnection(
-  { health, ...connection }: ConnectionRow,
+  { installationAccount, ...connection }: ConnectionRow,
 ): Connection {
   return contractSchemas.IntegrationConnection.parse({
     ...connection,
-    status: connectionStatus(connection.status, health),
+    installationSettingsUrl: installationAccount === null
+      ? null
+      : installationSettingsUrlFor(connection.provider, installationAccount),
+    status: connectionStatus(connection.status, connection.health),
+    health: scopesMissing(connection) &&
+        (connection.health === "unknown" || connection.health === "healthy")
+      ? "degraded"
+      : connection.health,
   });
+}
+
+function scopesMissing(
+  connection: Omit<ConnectionRow, "installationAccount">,
+): boolean {
+  const granted = connection.grantedScopeNames;
+  if (!Array.isArray(granted)) return false;
+  const requested = oauth2ProviderFor(connection.provider)?.profile.scopes ??
+    [];
+  return requested.some((scope) => !granted.includes(scope));
 }
 
 /**

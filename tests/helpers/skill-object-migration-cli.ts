@@ -1,4 +1,8 @@
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals, assertRejects } from "@std/assert";
+import { createHash } from "node:crypto";
+import { DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catalog/blob-store.ts";
+import { blobObjectKey } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { SkillFileStore } from "../../apps/server/src/modules/catalog/storage.ts";
 import { DatabaseSkillObjectStore } from "../../apps/server/src/modules/catalog/storage-backend.ts";
 import { readSkillStorageSettings } from "../../apps/server/src/modules/catalog/skill-storage-settings.ts";
@@ -68,6 +72,14 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
       source,
       (key, bytes) => Deno.writeFile(`${sourceRoot}/${key}`, bytes),
     );
+    const blobBytes = new TextEncoder().encode("a blob the CLI copies\n");
+    const blobDigest = createHash("sha256").update(blobBytes).digest("hex");
+    await new ScopedOrganizationBlobStore(source).putIfAbsent(
+      context.organizationId,
+      blobDigest,
+      blobBytes,
+    );
+    const blobKey = blobObjectKey(context.organizationId, blobDigest);
     const saved = await call(
       context.fixture,
       "PUT",
@@ -123,6 +135,10 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
     await ok("inventory", `${root}/before.json`);
     await ok("copy", "r2", `${root}/copied.json`);
     await ok("verify", "r2", `${root}/copied.json`);
+    const copied = JSON.parse(
+      await Deno.readTextFile(`${root}/copied.json`),
+    ) as { objectKey: string }[];
+    assert(copied.some((object) => object.objectKey === blobKey));
     const owner = openPgDatabase(databaseUrl, 2);
     try {
       assertEquals(
@@ -188,8 +204,72 @@ export async function proveSkillObjectMigrationCli(): Promise<void> {
       } finally {
         facade.close();
       }
-      // The credentials never left the encrypted row.
       assertEquals(fixtureAccountId, active?.accountId);
+      await s3.client.send(
+        new DeleteObjectCommand({ Bucket: s3.bucket, Key: blobKey }),
+      );
+      assertEquals((await run("copy", "r2", `${root}/refused.json`)).code, 1);
+      assertEquals(
+        (await run("copy", "r2", `${root}/same.json`, "--from", "r2")).code,
+        1,
+      );
+      assertEquals(
+        (await run("switch", "filesystem", `${root}/s.json`, "--from", "r2"))
+          .code,
+        1,
+      );
+      const lateBytes = new TextEncoder().encode(
+        "a blob written to R2 after the switch\n",
+      );
+      const lateDigest = createHash("sha256").update(lateBytes).digest("hex");
+      const lateStore = new DatabaseSkillObjectStore(owner, {
+        filesystemRoot: sourceRoot,
+        secretsKey,
+        allowLoopbackEndpoint: true,
+      });
+      try {
+        await new ScopedOrganizationBlobStore(lateStore).putIfAbsent(
+          context.organizationId,
+          lateDigest,
+          lateBytes,
+        );
+      } finally {
+        lateStore.close();
+      }
+      await owner.query(
+        "insert into bakery.blobs (organization_id, sha256, size_bytes, media_type, created_by_id) values ($1, $2, $3, 'application/octet-stream', $4)",
+        [
+          context.organizationId,
+          lateDigest,
+          lateBytes.length,
+          context.principalId,
+        ],
+      );
+      const lateKey = blobObjectKey(context.organizationId, lateDigest);
+      await assertRejects(() => Deno.stat(`${sourceRoot}/${lateKey}`));
+      const beforeFill = await readSkillStorageSettings(owner);
+      await ok("copy", "r2", `${root}/filled.json`, "--from", "filesystem");
+      await ok("verify", "r2", `${root}/filled.json`);
+      await s3.client.send(
+        new HeadObjectCommand({ Bucket: s3.bucket, Key: blobKey }),
+      );
+      const before = JSON.parse(
+        await Deno.readTextFile(`${root}/before.json`),
+      ) as { objectKey: string }[];
+      const filled = JSON.parse(
+        await Deno.readTextFile(`${root}/filled.json`),
+      ) as { objectKey: string }[];
+      assertEquals(
+        filled.map((object) => object.objectKey),
+        [...before.map((object) => object.objectKey), lateKey].sort((a, b) =>
+          a.localeCompare(b)
+        ),
+      );
+      assertEquals(await readSkillStorageSettings(owner), beforeFill);
+      await owner.query(
+        "delete from bakery.blobs where organization_id = $1 and sha256 = $2",
+        [context.organizationId, lateDigest],
+      );
     } finally {
       await closePgDatabase(owner);
     }

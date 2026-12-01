@@ -1,10 +1,16 @@
 import { contractSchemas } from "../../../packages/contracts/src/contracts.ts";
 import {
+  type ProviderPlacementList,
+  ProviderPlacementListSchema,
+} from "./account-folders.ts";
+import { fitFaultText } from "./fault-text.ts";
+import {
   type RepositoryInspectionSourceChunk,
   RepositoryInspectionSourceChunkSchema,
 } from "../../../packages/contracts/src/repository-inspection.ts";
 import { z } from "zod";
 import { GatewayToolSchema } from "./tool-gateway.ts";
+import { type ModelKey, ModelKeySchema } from "./model-key.ts";
 import { McpStdioLaunchSpecSchema } from "@bakery/contracts/mcp-capabilities";
 import {
   WORKER_SKILL_READ_HEADERS,
@@ -1833,6 +1839,65 @@ export class WorkerApiClient {
     return { ...response, value: { inputs: read.inputs, facts: read.facts } };
   }
 
+  async providerPlacements(
+    signal?: AbortSignal,
+  ): Promise<ProviderPlacementList> {
+    const response = await this.request<unknown>(
+      "GET",
+      "/v1/worker/provider-placements",
+      { authenticated: true, signal, successStatuses: [200] },
+    );
+    return parseResponse(
+      ProviderPlacementListSchema,
+      response.value,
+      "WORKER_RESPONSE_PROVIDER_PLACEMENTS_INVALID",
+    );
+  }
+
+  async attemptAccountPlacement(
+    attemptId: string,
+    proof: AttemptProof,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    const response = await this.request<unknown>(
+      "GET",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/account-placement`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      contractSchemas.WorkerAttemptAccountPlacement,
+      response.value,
+      "WORKER_RESPONSE_ACCOUNT_PLACEMENT_INVALID",
+    ).placementId;
+  }
+
+  async attemptModelKey(
+    attemptId: string,
+    proof: AttemptProof,
+    signal?: AbortSignal,
+  ): Promise<ModelKey> {
+    const response = await this.request<unknown>(
+      "GET",
+      `/v1/worker/attempts/${encodeURIComponent(attemptId)}/model-key`,
+      {
+        authenticated: true,
+        headers: attemptProofHeaders(proof),
+        signal,
+        successStatuses: [200],
+      },
+    );
+    return parseResponse(
+      ModelKeySchema,
+      response.value,
+      "WORKER_RESPONSE_MODEL_KEY_INVALID",
+    );
+  }
+
   async renewLease(
     attemptId: string,
     body: LeaseRenewalRequest,
@@ -2026,7 +2091,10 @@ export class WorkerApiClient {
     idempotencyKey: string,
     signal?: AbortSignal,
   ): Promise<WorkerResponse<WorkerAck>> {
-    const wireBody = { ...body };
+    const wireBody = {
+      ...body,
+      ...("fault" in body ? { fault: fitFaultText(body.fault) } : {}),
+    } as WorkerResultRequest;
     validateLegacyCompatibleRequest(contractSchemas.WorkerResult, wireBody);
     const response = await this.request<unknown>(
       "POST",

@@ -60,6 +60,7 @@ import type {
   FileFactPage,
   FileSearchInput,
   FileSearchPage,
+  GroupsResponse,
   HandoffManifestResponse,
   InstallationCapabilities,
   InstallationRestore,
@@ -73,6 +74,7 @@ import type {
   IntegrationConnection,
   IntegrationResource,
   LibraryPage,
+  MachineModelListResponse,
   MemoryEntryResponse,
   MemoryRevisionResponse,
   MentionCandidatePage,
@@ -84,6 +86,8 @@ import type {
   MetricSourcePage,
   MetricSourcesQuery,
   MetricsQuery,
+  ModelProviderAccountListResponse,
+  MySlackLink,
   NotificationCountResponse,
   NotificationCursorQuery,
   NotificationListResponse,
@@ -122,18 +126,24 @@ import type {
   RunControlCapabilities,
   RunListResponse,
   RunPreviewResponse,
+  RunRequestsResponse,
   RunResponse,
   RunStepListResponse,
   SavedDataPage,
   ScimConnection,
+  SkillDraftFileResponse,
+  SkillDraftResponse,
+  SkillFileBytes,
   SkillListResponse,
   SkillResponse,
   SkillScope,
   SkillSource,
+  SkillSourceCheck,
   SkillStorageSettings,
   SkillUsageListResponse,
   SkillUseGrantListResponse,
   SkillVersionListResponse,
+  StepGivenResponse,
   StorageFileAtVersion,
   StorageFileUsePage,
   StorageFileVersionPage,
@@ -159,6 +169,8 @@ import type {
   UsageSummary,
   UserPreferences,
   UserProfile,
+  WorkerAttemptListResponse,
+  WorkerAttemptState,
   WorkerComponentListResponse,
   WorkerEnrollmentListResponse,
   WorkerListResponse,
@@ -311,6 +323,30 @@ export function organizationMembersQueryOptions(
           limit: 100,
           signal,
         }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function allOrganizationMembersQueryOptions(
+  client: Pick<BakeryApiClient, "access">,
+  scope: ApiScope,
+) {
+  return queryOptions<MembershipPage, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "organizationMemberships.list", {
+      pages: "all",
+    }),
+    queryFn: ({ signal }) =>
+      allPages<MembershipPage>(async (cursor) =>
+        unwrap(
+          await client.access.members.list({
+            organizationId: requireOrganization(scope),
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        )
       ),
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
@@ -734,6 +770,33 @@ export function dispatchBlockersQueryOptions(
   });
 }
 
+export function machineModelsQueryOptions(
+  client: Pick<BakeryApiClient, "machines">,
+  scope: ApiScope,
+  machineId: string,
+) {
+  return queryOptions<MachineModelListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "machines.models", { machineId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const page = async (cursor?: string) =>
+        unwrap(
+          await client.machines.models({
+            organizationId: scope.organizationId as string,
+            id: machineId,
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+      return collectMachinePages(await page(), page);
+    },
+    enabled: Boolean(scope.organizationId && machineId),
+  });
+}
+
 /** Every model the organization has, read a page at a time. A machine's own are picked from them by the page. */
 export function providerRoutesListQueryOptions(
   client: Pick<BakeryApiClient, "providerRoutes">,
@@ -790,6 +853,45 @@ export function providerRouteHealthQueryOptions(
   });
 }
 
+export function workerAttemptsQueryOptions(
+  client: Pick<BakeryApiClient, "workerAttempts">,
+  scope: ApiScope,
+  workerId: string,
+  state: WorkerAttemptState,
+  limit = 25,
+) {
+  return infiniteQueryOptions<
+    WorkerAttemptListResponse,
+    ApiFailure,
+    { pages: WorkerAttemptListResponse[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "workerAttempts.list", {
+      workerId,
+      state,
+      limit,
+    }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.workerAttempts.list({
+          organizationId: requireOrganization(scope),
+          id: workerId,
+          state,
+          cursor: pageParam ?? undefined,
+          limit,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId && workerId),
+    retry: retryNetworkOnce,
+    staleTime: 5_000,
+    refetchInterval: 15_000,
+  });
+}
+
 export function workerComponentsListQueryOptions(
   client: Pick<BakeryApiClient, "workerComponents">,
   scope: ApiScope,
@@ -823,6 +925,23 @@ export function workerComponentsListQueryOptions(
     enabled: Boolean(scope.organizationId && workerId),
     retry: retryNetworkOnce,
     refetchInterval: 15_000,
+  });
+}
+
+export function modelProviderAccountsQueryOptions(
+  client: Pick<BakeryApiClient, "modelProviderAccounts">,
+  scope: ApiScope,
+) {
+  return queryOptions<ModelProviderAccountListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "modelProviderAccounts.list", {}),
+    queryFn: ({ signal }) => {
+      const organizationId = requireOrganization(scope);
+      return readAllPages((cursor) =>
+        client.modelProviderAccounts.list({ organizationId, cursor, signal })
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
   });
 }
 
@@ -1164,6 +1283,98 @@ export function notificationGetQueryOptions(
         }),
       );
     },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function groupsQueryOptions(
+  client: Pick<BakeryApiClient, "listGroups">,
+  scope: ApiScope,
+) {
+  return queryOptions<GroupsResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "groups.list", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listGroups({
+          organizationId: requireOrganization(scope),
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function runRequestsQueryOptions(
+  client: Pick<BakeryApiClient, "listRunRequests">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunRequestsResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runRequests.list", { id: runId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listRunRequests({
+          organizationId: requireOrganization(scope),
+          runId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function myRunRequestsQueryOptions(
+  client: Pick<BakeryApiClient, "listMyRunRequests">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunRequestsResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runRequests.mine", { id: runId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listMyRunRequests({
+          organizationId: requireOrganization(scope),
+          runId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+const TASK_RUN_PAGES = 10;
+
+export function taskRunIdsQueryOptions(
+  client: Pick<BakeryApiClient, "listRuns">,
+  scope: ApiScope,
+  taskId: string,
+) {
+  return queryOptions<readonly string[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runRequests.runs", { taskId }),
+    queryFn: async ({ signal }) => {
+      const ids: string[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < TASK_RUN_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listRuns({
+            organizationId: requireOrganization(scope),
+            taskId,
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        ids.push(...read.items.map((run) => run.id));
+        if (read.nextCursor === null) break;
+        cursor = read.nextCursor;
+      }
+      return ids;
+    },
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }
@@ -1222,6 +1433,36 @@ export function runQueryOptions(
         throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
       }
       return run;
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function stepGivenQueryOptions(
+  client: Pick<BakeryApiClient, "readStepGiven">,
+  scope: ApiScope,
+  input: Readonly<{ runId: string; stepId: string; stepKey: string }>,
+) {
+  return queryOptions<StepGivenResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runSteps.given", input),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      const given = unwrap(
+        await client.readStepGiven({
+          organizationId: scope.organizationId,
+          runId: input.runId,
+          stepKey: input.stepKey,
+          runStepId: input.stepId,
+          signal,
+        }),
+      );
+      if (signal.aborted) {
+        throw { kind: "invalid-response", status: 200 } satisfies ApiFailure;
+      }
+      return given;
     },
     enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
@@ -2935,6 +3176,25 @@ export function effectiveAccessQueryOptions(
   });
 }
 
+export function mySlackLinkQueryOptions(
+  client: Pick<BakeryApiClient, "mySlackLink">,
+  scope: ApiScope,
+) {
+  return queryOptions<MySlackLink, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "mySlackLink.get", {}),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.mySlackLink.get(scope.organizationId, signal),
+      );
+    },
+    enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
 export function workflowPresetsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowPresets">,
   scope: ApiScope,
@@ -3266,6 +3526,77 @@ export function skillQueryOptions(
   });
 }
 
+export function skillDraftQueryOptions(
+  client: Pick<BakeryApiClient, "getSkillDraft">,
+  scope: ApiScope,
+  id: string,
+) {
+  return queryOptions<SkillDraftResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skillDrafts.get", { id }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getSkillDraft({
+          organizationId: requireOrganization(scope),
+          id,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && id !== "",
+    retry: retryNetworkOnce,
+    staleTime: Infinity,
+  });
+}
+
+export function skillDraftFileQueryOptions(
+  client: Pick<BakeryApiClient, "getSkillDraftFile">,
+  scope: ApiScope,
+  id: string,
+  fileId: string,
+) {
+  return queryOptions<SkillDraftFileResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skillDraftFiles.get", { id, fileId }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getSkillDraftFile({
+          organizationId: requireOrganization(scope),
+          id,
+          fileId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && id !== "" && fileId !== "",
+    retry: retryNetworkOnce,
+    staleTime: Infinity,
+  });
+}
+
+export function skillSourceCheckQueryOptions(
+  client: Pick<BakeryApiClient, "checkSkillSource">,
+  scope: ApiScope,
+  id: string,
+  versionId: string,
+) {
+  return queryOptions<SkillSourceCheck, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skills.sourceUpdate", {
+      id,
+      versionId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.checkSkillSource({
+          organizationId: requireOrganization(scope),
+          id,
+          idempotencyKey: crypto.randomUUID(),
+          signal,
+        }),
+      ),
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 /** The versions of one skill, a page at a time. */
 export function skillVersionsQueryOptions(
   client: Pick<BakeryApiClient, "listSkillVersions">,
@@ -3297,6 +3628,29 @@ export function skillVersionsQueryOptions(
         }),
       ),
     enabled: Boolean(scope.organizationId) && skillId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
+export function skillFileQueryOptions(
+  client: Pick<BakeryApiClient, "readSkillFile">,
+  scope: ApiScope,
+  versionId: string,
+  path: string,
+) {
+  return queryOptions<SkillFileBytes, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skillFiles.get", { versionId, path }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.readSkillFile({
+          organizationId: requireOrganization(scope),
+          versionId,
+          path,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId),
+    staleTime: Number.POSITIVE_INFINITY,
     retry: retryNetworkOnce,
   });
 }
@@ -3364,6 +3718,40 @@ export function skillUseGrantsQueryOptions(
         }),
       ),
     enabled: Boolean(scope.organizationId) && skillId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
+export function importableSkillSourcesQueryOptions(
+  client: Pick<BakeryApiClient, "listSkillSources">,
+  scope: ApiScope,
+) {
+  return queryOptions<SkillSource[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "skillSources.importable", {}),
+    queryFn: async ({ signal }) => {
+      const items: SkillSource[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listSkillSources({
+            organizationId: requireOrganization(scope),
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(
+          ...read.items.filter((source) =>
+            (source.sourceType === "git" || source.sourceType === "url") &&
+            source.enabled && source.license !== null
+          ),
+        );
+        if (!read.nextCursor) break;
+        cursor = read.nextCursor;
+      }
+      return items;
+    },
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }
@@ -3641,7 +4029,7 @@ export function runAttemptsQueryOptions(
   });
 }
 
-function requireOrganization(scope: ApiScope): string {
+export function requireOrganization(scope: ApiScope): string {
   if (!scope.organizationId) {
     throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
   }
@@ -4631,16 +5019,12 @@ export function fileLibraryEntriesQueryOptions(
   });
 }
 
-/**
- * Who can have made a file: the organization's people, workers and service
- * accounts, every page of them, so the Made by filter can choose anyone.
- */
-export function filePeopleQueryOptions(
+export function organizationPeopleQueryOptions(
   client: Pick<BakeryApiClient, "principals">,
   scope: ApiScope,
 ) {
   return queryOptions<PrincipalPage, ApiFailure>({
-    queryKey: protectedQueryKey(scope, "files.people", {}),
+    queryKey: protectedQueryKey(scope, "principals.all", {}),
     queryFn: ({ signal }) => {
       const organizationId = requireOrganization(scope);
       return readAllPages((cursor) =>

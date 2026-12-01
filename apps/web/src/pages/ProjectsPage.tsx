@@ -121,7 +121,7 @@ export function ProjectsPage() {
     void navigate({
       to: "/projects/repositories/$repositoryId",
       params: { repositoryId: repository.id },
-      search: { check: undefined },
+      search: { check: undefined, settings: undefined },
     });
 
   const addRepository = async (draft: AddRepositoryDraft) => {
@@ -555,6 +555,7 @@ export function ProjectsPage() {
             applications={applicationItems}
             candidates={candidates}
             failure={failure}
+            githubMissing={connection.isSuccess && !githubConnected}
             loadFailed={connection.isError}
             loading={connection.isPending}
             pending={mutations.createRepository.isPending ||

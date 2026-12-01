@@ -846,6 +846,8 @@ Deno.test("authored field enums are enforced regardless of primitive type", () =
 Deno.test("compatibility digest changes for nested wire contract changes", () => {
   const mutated = structuredClone(transport) as unknown as typeof transport;
   mutated.inputs.ApplicationCreate.fields[1].type = "integer";
+  delete (mutated.inputs.ApplicationCreate.fields[1] as { bounds?: unknown })
+    .bounds;
   assert(
     generateContracts().compatibilityDigest !==
       generateContracts(mutated).compatibilityDigest,
@@ -882,11 +884,54 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "f12807319179f32b96bb509a4b61cfa2beb76eb1",
+    "580bbc5c90cbd4d6cb78f926e66516dcd6d9bb71",
   ];
+  const reboundBase = "83d0810e783386c22059c91b38bb3c66cd57d020";
+  const reboundDigest =
+    "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe";
+  const newestDisplacedBase = "16d390d9f4e29e7553b15d33df68072737dea838";
+  const newestDisplacedDigest =
+    "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6";
+  const latestDisplacedBase = "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7";
+  const displacedBase = "5832b8f5b942ce69ed09cb5de298cb415acdcd74";
+  const earlierDisplacedBase = "0b3623799c20689eaa9efd75b4a01b0dc016d545";
+  const earliestDisplacedBase = "7f7fc04050137af9a8aab2218ae62817e370f86b";
+  const displacedDigest =
+    "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906";
+  const olderRebindBase = "c0bf7912017fdfd9028d41d802b7d07eed703d27";
+  const olderRebindDigest =
+    "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:923ae300943dcf274794156ecb4f89223c16bbaf682f0b7703ec72b480450558";
+    "sha256:ba1ed0309df8874d5616d274669ace9d6b601473266f5091f1c1c1c004b2a74b";
   const rejectedPriorDigests = [
+    olderRebindDigest,
+    "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+    "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
+    "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+    "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
+    "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
+    "sha256:ff37898da6b565f7b9d7c76450e0ac3d01ba17491225142d850d032247de1d40",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+    "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf",
+    "sha256:4f68ecf91b8b89950636437ce16000b33214b2331811e4c64122e551119c3390",
+    "sha256:494e60e9587aa9c34654b1934db426431ce76def297af370a4ab564ff3fcb56c",
+    "sha256:430f74a08ee14e5b73d8dfd8f59f1f6225b351f58d13fa86ddd92fccb2df91c6",
+    "sha256:68e2e4f1029d8d60d39772d0e7d5d178c3962a4829be87e2297c5dd5c87c1c4b",
+    "sha256:1ec459bf5ae9d35a0ed8c4b1ee4b7eab3e4ced338a43c23e26263b19131c87a1",
+    "sha256:9a4b621950edc9002b59ed5995941988e7de3552225b20f921c43e4d2d072761",
+    "sha256:070b45b9314e52dcbf408223a33a00c3cc5799d2469a4d660948cbe150266825",
+    "sha256:9b65c56c63f5da75bdbc39b9f6df85df27e2269894d48b2d8a4e4893027c7c80",
+    "sha256:37ddd6ede1b7e1bdddfe1cdd46be0f0a1cc0e81f1a28fbd589b6403aab6a8dd4",
+    "sha256:3d408ef1eae1f833ed1bd09b5256aa291120d54d029665a15cd2a8beae7e8db6",
+    "sha256:224dd91d0460f916fbe50dc011dbe58e4350711786c0cec3adac5d49ecc7faf2",
+    "sha256:a667b25c30640cc23b2e5478b7a8f3022065d774392eacaad3b2f683939aff50",
+    "sha256:73834fa4bcbc8621befaf608164a4e3b65e638e330df12d01475e21f437ca44d",
+    "sha256:69dc7039ce4346b5f82d2c89a7b45be58d3a300179d75760d33cfabcb07708f2",
+    "sha256:4263d62fe87eff3bef2a814da4aa73e6153d1653c6003b969d47e9f4b64c8492",
+    "sha256:923ae300943dcf274794156ecb4f89223c16bbaf682f0b7703ec72b480450558",
     "sha256:a3e493119604f361c23da81f325627e5828c3db4aeda7a041762f8261063242d",
     "sha256:e892eef376c870b79b8210829a682fe4e86b972d76769e2235fc5611823953f9",
     "sha256:da4e6483b255d84e1026de9d528ed29eec7f66cbf2c91a13ee098fae305b27d4",
@@ -1298,14 +1343,49 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   };
   const mutated = structuredClone(transport) as unknown as typeof transport;
   mutated.inputs.ApplicationCreate.fields[1].type = "integer";
+  delete (mutated.inputs.ApplicationCreate.fields[1] as { bounds?: unknown })
+    .bounds;
   const alteredDigest = generateContracts(mutated).compatibilityDigest;
 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
+  const [
+    rebound,
+    newestDisplaced,
+    latestDisplaced,
+    displaced,
+    earlierDisplaced,
+    earliestDisplaced,
+    olderRebind,
+    ...priorApprovals
+  ] = migration.priorApprovals;
   assertEquals(
-    migration.priorApprovals.map((approval) =>
-      approval.targetCompatibilityDigest
-    ),
+    [
+      rebound,
+      newestDisplaced,
+      latestDisplaced,
+      displaced,
+      earlierDisplaced,
+      earliestDisplaced,
+      olderRebind,
+    ].map((
+      approval,
+    ) => [
+      approval.fromBaseRefs,
+      approval.targetCompatibilityDigest,
+    ]),
+    [
+      [[reboundBase], reboundDigest],
+      [[newestDisplacedBase], newestDisplacedDigest],
+      [[latestDisplacedBase], newestDisplacedDigest],
+      [[displacedBase], displacedDigest],
+      [[earlierDisplacedBase], displacedDigest],
+      [[earliestDisplacedBase], displacedDigest],
+      [[olderRebindBase], olderRebindDigest],
+    ],
+  );
+  assertEquals(
+    priorApprovals.map((approval) => approval.targetCompatibilityDigest),
     rejectedPriorDigests,
   );
   for (const approvedBase of approvedBases) {
@@ -1325,7 +1405,19 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
     }),
     false,
   );
-  for (const compatibilityDigest of new Set(rejectedPriorDigests)) {
+  assertEquals(
+    isApprovedCompatibilityMigration(migration, {
+      baseRef: latestDisplacedBase,
+      resolvedBaseRef: latestDisplacedBase,
+      compatibilityDigest: approvedDigest,
+    }),
+    false,
+  );
+  for (
+    const compatibilityDigest of new Set(
+      rejectedPriorDigests.filter((digest) => digest !== approvedDigest),
+    )
+  ) {
     assertEquals(
       isApprovedCompatibilityMigration(migration, {
         ...options,

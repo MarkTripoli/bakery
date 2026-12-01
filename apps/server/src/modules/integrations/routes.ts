@@ -11,14 +11,21 @@ import {
   createApiRouter,
   getTraceId,
   problemResponse,
+  suppliedCorrelationId,
 } from "@bakery/contracts/http";
 import type { SecretsKeyConfig } from "@bakery/config";
 import type { PgDatabase } from "../../platform/database.ts";
 import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import { createIntegrationsActionRegistry } from "./actions.ts";
 import { mountIntakeRoute } from "./intake-routes.ts";
-import { mountSlackIntakeRoute } from "./slack-intake-routes.ts";
+import { SLACK_IDENTITY_CALLBACK_PATH } from "./slack-identity-flow.ts";
+import {
+  mountSlackCommandRoute,
+  mountSlackIntakeRoute,
+  mountSlackInteractionRoute,
+} from "./slack-intake-routes.ts";
 import type { InstallationTokenBroker } from "./token-broker.ts";
+import type { OAuth2Fetch } from "./oauth2-connect.ts";
 import type {
   ActiveIntegrationRegistry,
   ProviderRequestPort,
@@ -42,7 +49,8 @@ async function redirectAction(
   input: (query: Record<string, string>) => unknown,
 ): Promise<Response> {
   const request = context.req.raw;
-  const requestId = context.req.header("x-request-id") ?? crypto.randomUUID();
+  const requestId = suppliedCorrelationId(context.req.header("x-request-id")) ??
+    crypto.randomUUID();
   const traceId = getTraceId(request);
   const seed = createActionContext(context);
   try {
@@ -51,7 +59,7 @@ async function redirectAction(
         action,
         {
           request,
-          params: {},
+          params: context.req.param(),
           requestId,
           traceId,
           signal: request.signal,
@@ -82,7 +90,7 @@ async function redirectAction(
  * Renames GitHub's snake_case query parameters to the contract's fields and
  * drops every other parameter; values are validated by the action schema.
  */
-function githubQuery(
+function providerQuery(
   query: Record<string, string>,
   names: Readonly<Record<string, string>>,
 ): Record<string, string> {
@@ -108,6 +116,8 @@ const OAUTH_QUERY = Object.freeze({
   error_description: "errorDescription",
 });
 
+const PROVIDER_CALLBACK_PATH = "/v1/integration-auth/:provider/callback";
+
 export function createIntegrationsRoutes(options: {
   database: PgDatabase;
   browserSession: MiddlewareHandler<{ Variables: AuthVariables }>;
@@ -125,6 +135,7 @@ export function createIntegrationsRoutes(options: {
   integrationRegistry: ActiveIntegrationRegistry;
   /** The provider request port the invoke door sends through. */
   providerRequests?: ProviderRequestPort;
+  oauth2Fetch?: OAuth2Fetch;
   /**
    * The ingress port that verifies and classifies a signed webhook delivery.
    *
@@ -143,6 +154,9 @@ export function createIntegrationsRoutes(options: {
     ...(options.providerRequests === undefined
       ? {}
       : { providerRequests: options.providerRequests }),
+    ...(options.oauth2Fetch === undefined
+      ? {}
+      : { oauth2Fetch: options.oauth2Fetch }),
   });
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("/v1/integration-app-registrations/github", options.browserSession);
@@ -152,6 +166,10 @@ export function createIntegrationsRoutes(options: {
   app.use("/v1/integration-auth-attempts/*", options.browserSession);
   app.use(GitHubAppPath.Setup, options.browserSession);
   app.use(GitHubAppPath.OAuthCallback, options.browserSession);
+  app.use(PROVIDER_CALLBACK_PATH, options.browserSession);
+  app.use(SLACK_IDENTITY_CALLBACK_PATH, options.browserSession);
+  app.use("/v1/me/slack-link", options.browserSession);
+  app.use("/v1/me/slack-link/*", options.browserSession);
   app.use("/v1/integration-installations", options.browserSession);
   app.use("/v1/integration-installations/*", options.browserSession);
   app.use("/v1/integration-connections", options.browserSession);
@@ -178,7 +196,7 @@ export function createIntegrationsRoutes(options: {
         options.publicBaseUrl,
         IntegrationsImplementedAction.IntegrationSetup,
         (query) => {
-          const input = githubQuery(query, SETUP_QUERY);
+          const input = providerQuery(query, SETUP_QUERY);
           if (!SETUP_ACTIONS.has(input.setupAction)) delete input.setupAction;
           return coerceQueryInput(
             contractSchemas.IntegrationSetupCallback,
@@ -198,7 +216,37 @@ export function createIntegrationsRoutes(options: {
         (query) =>
           coerceQueryInput(
             contractSchemas.OAuthCallback,
-            githubQuery(query, OAUTH_QUERY),
+            providerQuery(query, OAUTH_QUERY),
+          ),
+      ),
+  );
+  app.get(
+    SLACK_IDENTITY_CALLBACK_PATH,
+    (context) =>
+      redirectAction(
+        context,
+        registry,
+        options.publicBaseUrl,
+        IntegrationsImplementedAction.IntegrationSlackIdentityCallback,
+        (query) =>
+          coerceQueryInput(
+            contractSchemas.OAuthCallback,
+            providerQuery(query, OAUTH_QUERY),
+          ),
+      ),
+  );
+  app.get(
+    PROVIDER_CALLBACK_PATH,
+    (context) =>
+      redirectAction(
+        context,
+        registry,
+        options.publicBaseUrl,
+        IntegrationsImplementedAction.IntegrationProviderAuthorizationCallback,
+        (query) =>
+          coerceQueryInput(
+            contractSchemas.OAuthCallback,
+            providerQuery(query, OAUTH_QUERY),
           ),
       ),
   );
@@ -215,6 +263,17 @@ export function createIntegrationsRoutes(options: {
     database: options.database,
     secretsKey: options.secretsKey,
   });
+  mountSlackCommandRoute(app, {
+    database: options.database,
+    secretsKey: options.secretsKey,
+    publicBaseUrl: options.publicBaseUrl,
+  });
+  if (options.providerRequests !== undefined) {
+    mountSlackInteractionRoute(app, {
+      database: options.database,
+      secretsKey: options.secretsKey,
+    });
+  }
   app.route(
     "/",
     createApiRouter({

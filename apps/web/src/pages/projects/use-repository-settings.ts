@@ -23,6 +23,7 @@ export type SettingsFailure =
   | "failed"
   | "branchesLocked"
   | "rejected"
+  | "madeForOtherBranch"
   | "savedNotUsed"
   | "useFailed";
 
@@ -38,6 +39,8 @@ export function failureOf(error: unknown): SettingsFailure {
     case 422:
       return issueCodesOf(error).includes("repository_branches_locked")
         ? "branchesLocked"
+        : issueCodesOf(error).includes("profile_stale")
+        ? "madeForOtherBranch"
         : "rejected";
     // The server did not accept the values.
     case 400:
@@ -164,7 +167,13 @@ export function useRepositorySettings(repository: RepositoryResponse) {
         await putInUse(profile, repository.version);
       } catch (error) {
         const kind = failureOf(error);
-        setFailure({ kind: kind === "failed" ? "useFailed" : kind });
+        if (kind === "madeForOtherBranch") refresh();
+        setFailure({
+          kind: kind === "failed" ? "useFailed" : kind,
+          ...(kind === "madeForOtherBranch"
+            ? { version: profile.revision }
+            : {}),
+        });
         throw error;
       }
       refresh();

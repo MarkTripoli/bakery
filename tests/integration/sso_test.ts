@@ -350,6 +350,23 @@ Deno.test("audit: every SSO mutation writes exactly one row, refusals none, and 
   });
 });
 
+Deno.test("an issuer that refuses the connection is answered with its discovery code, not a generic server fault", async () => {
+  const unreachable = `http://127.0.0.1:${reservePort()}`;
+  const f = await openSsoFixture([unreachable]);
+  try {
+    const refused = await registerOidc(f, {
+      issuer: unreachable,
+      clientId: "client",
+      clientSecret: "secret",
+    });
+    assertEquals(refused.status, 400);
+    assert((await problemCode(refused))?.startsWith("discovery_"));
+    assertEquals(await providerCount(f), 0);
+  } finally {
+    await f.finish();
+  }
+});
+
 Deno.test("provider migration 0012 matches the plugin's own schema", async () => {
   const f = await openSsoFixture();
   try {

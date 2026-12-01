@@ -287,10 +287,10 @@ test.describe("account security journey", () => {
     await expect(page.locator("main h1")).toHaveText("Account and security");
     for (
       const name of [
-        "Change password",
-        "Manage passkeys",
-        "Manage active sessions",
-        "Manage connected clients",
+        /^Password\b/,
+        /^Passkeys\b/,
+        /^Active sessions\b/,
+        /^Connected clients\b/,
       ]
     ) {
       await expect(page.getByRole("button", { name })).toBeVisible();
@@ -300,8 +300,7 @@ test.describe("account security journey", () => {
     // The hub row reaches the client list. Connected clients live under
     // Integrations (the issue 233 split); the old /settings/clients address
     // redirects there.
-    await page.getByRole("button", { name: "Manage connected clients" })
-      .click();
+    await page.getByRole("button", { name: /^Connected clients\b/ }).click();
     await expect(page).toHaveURL(
       /\/settings\/organization\/integrations\/clients$/,
     );
@@ -345,15 +344,13 @@ test.describe("account security journey", () => {
     await expect(page.locator("main h1")).toHaveText("Confirm it’s you");
     await page.getByLabel("Password", { exact: true }).fill("wrong-password-0");
     await page.getByRole("button", { name: "Confirm identity" }).click();
-    await expect(
-      page.getByRole("alert").filter({
-        hasText: "We couldn’t complete that request.",
-      }),
-    ).toBeVisible();
+    await expect(page.getByText("We couldn’t verify that password."))
+      .toBeVisible();
     await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
       "aria-invalid",
       "true",
     );
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
     await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
     await page.getByRole("button", { name: "Confirm identity" }).click();
     await expect(page).toHaveURL(/\/settings\/security\/passkeys$/);

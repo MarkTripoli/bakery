@@ -3,20 +3,24 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { MessageKey } from "@bakery/i18n";
+import { PASSWORD_POLICY } from "@bakery/contracts/auth-provider-client";
 import { type AuthProblemCode, authProblemCode } from "../api/client.ts";
 import {
   AuthProviderError,
   type AuthProviderFailureCode,
 } from "@bakery/contracts/auth-provider-client";
 import { useBakeryApi } from "../api/context.tsx";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { formatWait } from "../app/retry-wait.ts";
 import { invitationPreviewQueryOptions } from "../api/query.ts";
 import {
   focusFirstInvalidField,
+  looksLikeEmail,
   useSingleFlightSubmit,
 } from "../app/auth-form.ts";
 import {
   isDesktopSignInReturn,
+  peekReturnTo,
   postSignInDestination,
   rememberReturnTo,
   safeSessionStorage,
@@ -81,6 +85,8 @@ function failureMessage(
         };
     case "LOCKED":
       return { key: "auth.signIn.locked", tone: "error", waitSeconds: null };
+    case "PASSWORD_TOO_LONG":
+      return null;
     case "CROSS_ORIGIN_BLOCKED":
       return {
         key: "auth.signIn.crossOrigin",
@@ -171,7 +177,9 @@ export function SignInPage(
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [emailInvalid, setEmailInvalid] = useState(false);
+  const [emailProblem, setEmailProblem] = useState<
+    "empty" | "malformed" | null
+  >(null);
   const [passwordInvalid, setPasswordInvalid] = useState(false);
   const [failureCode, setFailureCode] = useState<
     AuthProviderFailureCode | null
@@ -187,7 +195,7 @@ export function SignInPage(
   const continuationAbort = useRef<AbortController | null>(null);
   const mutationAbort = useRef<AbortController | null>(null);
   const resetContinuationState = () => {
-    setEmailInvalid(false);
+    setEmailProblem(null);
     setPasswordInvalid(false);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -374,7 +382,7 @@ export function SignInPage(
     if (failureCode === null) return;
     // The message is announced under the form; focus goes back to the fields.
     document.getElementById(
-      invitedEmail === null
+      invitedEmail === null && failureCode !== "PASSWORD_TOO_LONG"
         ? SIGN_IN_EMAIL_FIELD_ID
         : SIGN_IN_PASSWORD_FIELD_ID,
     )?.focus();
@@ -386,9 +394,11 @@ export function SignInPage(
       return;
     }
     const trimmedEmail = (invitedEmail ?? email).trim();
-    const emailBad = trimmedEmail.length === 0;
+    const emailEmpty = trimmedEmail.length === 0;
+    const emailShapeBad = !emailEmpty && !looksLikeEmail(trimmedEmail);
+    const emailBad = emailEmpty || emailShapeBad;
     const passwordBad = password.length === 0;
-    setEmailInvalid(emailBad);
+    setEmailProblem(emailEmpty ? "empty" : emailShapeBad ? "malformed" : null);
     setPasswordInvalid(passwordBad);
     setFailureCode(null);
     setRetryAfterSeconds(null);
@@ -422,13 +432,23 @@ export function SignInPage(
       } catch (error) {
         if (signal.aborted) return;
         const code = error instanceof AuthProviderError ? error.code : null;
+        if (code === "INVALID_EMAIL") {
+          setEmailProblem("malformed");
+          focusFirstInvalidField([{
+            id: SIGN_IN_EMAIL_FIELD_ID,
+            invalid: true,
+          }]);
+          return;
+        }
         if (
           code === "INVALID_CREDENTIALS" ||
           code === "RATE_LIMITED" ||
           code === "LOCKED" ||
-          code === "CROSS_ORIGIN_BLOCKED"
+          code === "CROSS_ORIGIN_BLOCKED" ||
+          code === "PASSWORD_TOO_LONG"
         ) {
           if (code === "INVALID_CREDENTIALS") setPassword("");
+          if (code === "PASSWORD_TOO_LONG") setPasswordInvalid(true);
           setFailureCode(code ?? "UNAVAILABLE");
           setRetryAfterSeconds(
             error instanceof AuthProviderError ? error.retryAfterSeconds : null,
@@ -500,7 +520,8 @@ export function SignInPage(
     return (
       <InvitationScreen
         onAccept={() => {}}
-        onBackToSignIn={() => void navigate({ to: SIGN_IN_PATH, search: {} })}
+        onBackToSignIn={() =>
+          void navigate(leaveDeadEnd({ to: SIGN_IN_PATH, search: {} }))}
         onCreateAccount={() => {}}
         onDecline={() => {}}
         onOpenOrganization={() => {}}
@@ -523,7 +544,10 @@ export function SignInPage(
         ),
       })}
       email={invitedEmail ?? email}
-      emailInvalid={emailInvalid}
+      emailError={emailProblem === "empty"
+        ? "auth.signIn.emailRequired"
+        : "auth.signIn.emailMalformed"}
+      emailInvalid={emailProblem !== null}
       failure={failureText?.key ?? null}
       failureParams={failureText?.waitSeconds == null
         ? undefined
@@ -531,6 +555,7 @@ export function SignInPage(
       failureTone={failureText?.tone ?? "error"}
       focusRecoveryHeading
       onForgotPassword={onForgotPassword}
+      returnKept={peekReturnTo() !== null}
       notice={reason === "factor" ? "auth.factorRequired.description" : null}
       onBackToSignIn={() => {
         abortContinuation();
@@ -539,8 +564,15 @@ export function SignInPage(
         setPostAuthenticationFailure(false);
         setPassword("");
       }}
-      onEmailChange={setEmail}
-      onPasswordChange={setPassword}
+      onEmailChange={(value) => {
+        setEmail(value);
+        setEmailProblem(null);
+      }}
+      onPasswordChange={(value) => {
+        setPassword(value);
+        setPasswordInvalid(false);
+        if (failureCode === "PASSWORD_TOO_LONG") setFailureCode(null);
+      }}
       onRegister={onRegister}
       onRetry={() => void run()}
       onSignInAgain={() => {
@@ -555,6 +587,10 @@ export function SignInPage(
         setDismissedExpired(true);
       }}
       password={password}
+      passwordError={failureCode === "PASSWORD_TOO_LONG"
+        ? "auth.signIn.passwordTooLong"
+        : "auth.signIn.passwordRequired"}
+      passwordErrorParams={{ limit: String(PASSWORD_POLICY.maxLength) }}
       passwordInvalid={passwordInvalid}
       pending={submitting}
       registerHref={registerHref}

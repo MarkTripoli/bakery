@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { type LinkProps, useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type {
   RepositoryProfileResponse,
@@ -12,12 +13,36 @@ import {
   CHECK_REASON_KEYS,
   type CheckOutcome,
   type CheckResult,
+  GROUPED_CHECK,
   isBlocking,
   missingTools,
+  resultOrder,
 } from "./check-state.ts";
 import { isCheckMade } from "./repository-state.ts";
 import type { CheckInfo } from "./use-check-view.ts";
-import { useStartCheck } from "./use-readiness-check.ts";
+import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
+
+const SHOWN_FILES = 3;
+
+const START_FAILURE_ACTIONS: Partial<
+  Record<
+    StartFailureKind,
+    Readonly<{ to: NonNullable<LinkProps["to"]>; label: string }>
+  >
+> = {
+  noMachineLinked: {
+    to: "/machines/new",
+    label: "projects.repository.check.startFailure.action.addMachine",
+  },
+  noMachineReady: {
+    to: "/machines",
+    label: "projects.repository.check.startFailure.action.openMachines",
+  },
+  sourceUnreadable: {
+    to: "/settings/organization/integrations",
+    label: "projects.repository.check.startFailure.action.openIntegrations",
+  },
+};
 
 /**
  * The readiness check, step 3 of a repository's setup (design-ux, #65): run
@@ -45,6 +70,18 @@ export function ReadinessStep(
   const offline = useConnectivity() === "offline";
   const archived = repository.archivedAt !== null;
   const starter = useStartCheck(repository, onStarted);
+  const navigate = useNavigate();
+  const startFailureAction = (kind: StartFailureKind) => {
+    const target = START_FAILURE_ACTIONS[kind];
+    return target === undefined ? undefined : (
+      <UI.Button
+        variant="secondary"
+        onClick={() => void navigate({ to: target.to })}
+      >
+        {translate(target.label as never)}
+      </UI.Button>
+    );
+  };
   const { view } = info;
   // A version created after the check began was saved by it (the server saves
   // the next version when a check runs, and puts it in use if the check passes).
@@ -121,9 +158,81 @@ export function ReadinessStep(
         translate("projects.repository.check.reason.optionalSuffix" as never)
       }`;
   };
+  const fileList = (paths: readonly string[], count: number) =>
+    count <= SHOWN_FILES
+      ? paths.join(", ")
+      : translate("projects.repository.check.group.filesMore" as never, {
+        shown: paths.slice(0, SHOWN_FILES).join(", "),
+        count: count - SHOWN_FILES,
+      });
+  const groupedRow = (
+    result: CheckResult,
+    outcome: CheckOutcome,
+  ):
+    | Readonly<
+      { name: string; text: string; paths: readonly string[]; count: number }
+    >
+    | null => {
+    const { paths, count } = outcome.files.get(result.id) ??
+      { paths: [], count: 0 };
+    if (result.id === GROUPED_CHECK.overflow) {
+      return {
+        name: translate(
+          "projects.repository.check.group.overflow.name" as never,
+        ),
+        text: translate(
+          "projects.repository.check.group.overflow.text" as never,
+        ),
+        paths: [],
+        count: 0,
+      };
+    }
+    if (paths.length === 0) return null;
+    const key = result.id === GROUPED_CHECK.unreadable
+      ? "unreadable"
+      : result.id === GROUPED_CHECK.scripts
+      ? "scripts"
+      : null;
+    if (key === null) return null;
+    return {
+      name: translate(
+        `projects.repository.check.group.${key}.name` as never,
+        { count },
+      ),
+      text: translate(
+        `projects.repository.check.group.${key}.text` as never,
+        { files: fileList(paths, count) },
+      ),
+      paths,
+      count,
+    };
+  };
+  const badges = (result: CheckResult) =>
+    result.id === GROUPED_CHECK.scripts && !result.required
+      ? (
+        <UI.Badge tone="neutral">
+          {translate("projects.repository.check.group.notRunYet" as never)}
+        </UI.Badge>
+      )
+      : (
+        <>
+          <UI.Badge tone="neutral">
+            {translate(
+              (result.required
+                ? "projects.repository.check.required"
+                : "projects.repository.check.optional") as never,
+            )}
+          </UI.Badge>
+          <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
+            {translate(
+              `projects.repository.check.outcome.${result.status}` as never,
+            )}
+          </UI.Badge>
+        </>
+      );
   const failedList = (outcome: CheckOutcome): ReactNode => {
     const rows = outcome.checks.filter((result) => result.status !== "passed")
-      .sort((a, b) => Number(isBlocking(b)) - Number(isBlocking(a)));
+      .sort((a, b) => resultOrder(a) - resultOrder(b));
     if (rows.length === 0) return undefined;
     return (
       <UI.Stack
@@ -134,28 +243,56 @@ export function ReadinessStep(
         )}
         data-testid="check-results"
       >
-        {rows.map((result) => (
-          <div key={result.id} role="listitem" data-check-id={result.id}>
-            <UI.Stack gap="compact">
-              <UI.Inline gap="compact">
-                <UI.Text variant="strong">{nameOf(result)}</UI.Text>
-                <UI.Badge tone="neutral">
-                  {translate(
-                    (result.required
-                      ? "projects.repository.check.required"
-                      : "projects.repository.check.optional") as never,
-                  )}
-                </UI.Badge>
-                <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
-                  {translate(
-                    `projects.repository.check.outcome.${result.status}` as never,
-                  )}
-                </UI.Badge>
-              </UI.Inline>
-              <UI.Text variant="muted">{reasonOf(result, outcome)}</UI.Text>
-            </UI.Stack>
-          </div>
-        ))}
+        {rows.map((result) => {
+          const grouped = groupedRow(result, outcome);
+          return (
+            <div key={result.id} role="listitem" data-check-id={result.id}>
+              <UI.Stack gap="compact">
+                <UI.Inline gap="compact">
+                  <UI.Text variant="strong">
+                    {grouped?.name ?? nameOf(result)}
+                  </UI.Text>
+                  {badges(result)}
+                </UI.Inline>
+                <UI.Text variant="muted">
+                  {grouped?.text ?? reasonOf(result, outcome)}
+                </UI.Text>
+                {grouped !== null && grouped.count > SHOWN_FILES
+                  ? (
+                    <UI.Disclosure
+                      summary={translate(
+                        "projects.repository.check.group.showAll" as never,
+                      )}
+                    >
+                      <UI.Stack gap="compact" role="list">
+                        {grouped.paths.map((path) => (
+                          <div key={path} role="listitem">
+                            <UI.Text variant="muted">{path}</UI.Text>
+                          </div>
+                        ))}
+                        {grouped.count > grouped.paths.length
+                          ? (
+                            <div role="listitem">
+                              <UI.Text variant="muted">
+                                {translate(
+                                  "projects.repository.check.group.listCut" as never,
+                                  {
+                                    shown: grouped.paths.length,
+                                    count: grouped.count,
+                                  },
+                                )}
+                              </UI.Text>
+                            </div>
+                          )
+                          : null}
+                      </UI.Stack>
+                    </UI.Disclosure>
+                  )
+                  : null}
+              </UI.Stack>
+            </div>
+          );
+        })}
       </UI.Stack>
     );
   };
@@ -168,12 +305,19 @@ export function ReadinessStep(
   let detail: ReactNode;
   let next: ReactNode; // the primary action, placed by `phone`
   let quiet: ReactNode; // a text action at the end of the line
-  const notice = starter.failure === null
+  const runningCheckSettled = starter.failure?.kind === "inspectionInFlight" &&
+    !inFlight && view.kind !== "loading" && view.kind !== "none";
+  const notice = starter.failure === null || runningCheckSettled
     ? null
     : (
-      <UI.InlineNotice role="alert" tone="error">
+      <UI.InlineNotice
+        role="alert"
+        tone="error"
+        action={startFailureAction(starter.failure.kind)}
+      >
         {translate(
-          `projects.repository.check.startFailure.${starter.failure}` as never,
+          `projects.repository.check.startFailure.${starter.failure.kind}` as never,
+          { requestId: starter.failure.requestId ?? "" },
         )}
       </UI.InlineNotice>
     );

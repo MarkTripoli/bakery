@@ -10,6 +10,7 @@ import { asyncKindForError } from "../../app/async-state.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { clip, NAME_LIMIT } from "./copy-workflow.ts";
+import { problemSentence, withoutUnboundAgent } from "./editor-validation.ts";
 import {
   type ImportProblem,
   type ImportRead,
@@ -114,7 +115,10 @@ export function ImportDialog(
           setCheck({
             state: "valid",
             read,
-            warnings: problemsOf(report.warnings ?? [], read.definition),
+            warnings: problemsOf(
+              withoutUnboundAgent(report.warnings ?? []),
+              read.definition,
+            ),
           });
         }
       } catch (error) {
@@ -169,8 +173,6 @@ export function ImportDialog(
           field: problem.where.field,
         })
       : problem.where.path;
-  // A problem says what to fix when the checker's code and the definition
-  // let it; otherwise the place and the checker's own sentence.
   const way = (problem: ImportProblem) =>
     (problem.inside ?? []).map((part) =>
       part.kind === "name" ? part.name : translate(
@@ -250,10 +252,6 @@ export function ImportDialog(
     }
     return null;
   };
-  // What a finding with a path and no better sentence says: where it is, then
-  // that the value cannot be used (or the field is missing). The checker's own
-  // sentence is shown only when the finding has no path at all, and for
-  // warnings, whose sentence is the advice itself.
   const generic = (problem: ImportProblem): string | null => {
     if (problem.where.kind === "whole") return null;
     // Every finding located in a step has the step's shape, so the same kind of
@@ -293,34 +291,34 @@ export function ImportDialog(
       { path: where(problem) },
     );
   };
+  const errorLine = (problem: ImportProblem) =>
+    sentence(problem) ?? generic(problem) ?? problem.message;
+  const warningLine = (problem: ImportProblem) =>
+    problem.where.kind === "step"
+      ? translate("library.import.warningStep" as never, {
+        number: problem.where.number,
+        sentence: problemSentence(problem.code),
+      })
+      : problemSentence(problem.code);
   const lines = (
     problems: readonly ImportProblem[],
     label: string,
-    kind: "error" | "warning",
+    line: (problem: ImportProblem) => string,
   ) => (
     <UI.Stack gap="compact" role="list" aria-label={label}>
-      {problems.map((problem, index) => {
-        const known = kind === "error"
-          ? sentence(problem) ?? generic(problem)
-          : sentence(problem);
-        return (
-          <div key={index} role="listitem">
-            {known !== null
-              ? <UI.Text variant="caption">{known}</UI.Text>
-              : problem.where.kind === "whole"
-              ? <UI.Text variant="caption">{problem.message}</UI.Text>
-              : (
-                <UI.Text variant="caption">
-                  {where(problem)}
-                  {": "}
-                  {problem.message}
-                </UI.Text>
-              )}
-          </div>
-        );
-      })}
+      {problems.map((problem, index) => (
+        <div key={index} role="listitem">
+          <UI.Text variant="caption">{line(problem)}</UI.Text>
+        </div>
+      ))}
     </UI.Stack>
   );
+  const readyLine = (steps: number | null, warned: boolean) => {
+    const key = warned ? "library.import.checkFirst" : "library.import.valid";
+    return steps === null
+      ? translate(key as never)
+      : translate(`${key}Steps` as never, { count: steps });
+  };
 
   const valid = check.state === "valid";
   const emptyName = name.trim() === "";
@@ -419,26 +417,24 @@ export function ImportDialog(
                     {lines(
                       check.problems,
                       translate("library.import.problems" as never),
-                      "error",
+                      errorLine,
                     )}
                   </UI.Stack>
                 </UI.InlineNotice>
               )
               : check.state === "valid"
               ? (
-                <UI.InlineNotice tone="success">
+                <UI.InlineNotice
+                  tone={check.warnings.length === 0 ? "success" : "warning"}
+                >
                   <UI.Stack gap="compact">
                     <UI.Text>
-                      {check.read.steps === null
-                        ? translate("library.import.valid" as never)
-                        : translate("library.import.validSteps" as never, {
-                          count: check.read.steps,
-                        })}
+                      {readyLine(check.read.steps, check.warnings.length > 0)}
                     </UI.Text>
                     {check.warnings.length === 0 ? null : lines(
                       check.warnings,
                       translate("library.import.warnings" as never),
-                      "warning",
+                      warningLine,
                     )}
                   </UI.Stack>
                 </UI.InlineNotice>

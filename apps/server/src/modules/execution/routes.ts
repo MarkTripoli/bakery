@@ -1,4 +1,7 @@
 import { pluginBrokerRelayRoute } from "./plugin-broker-relay.ts";
+import { listMachineModels } from "./machine-models-read.ts";
+import type { RequestEmailSend } from "../work/request-email.ts";
+import type { RequestSlackDependencies } from "../work/request-slack.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { pluginJobFilesRoute } from "./plugin-job-files.ts";
 import { type Context, Hono } from "hono";
@@ -35,14 +38,18 @@ import {
   listWorkerMaintenance,
 } from "./maintenance.ts";
 import { reportMaintenance } from "./maintenance-delivery.ts";
+import { listWorkerAgents, updateWorkerAgent } from "./worker-agents.ts";
 import {
   cancelProviderAuthAttempt,
+  checkProviderBinding,
+  chooseProviderBindingAccount,
   createProviderAuthAttempt,
   createProviderBinding,
   getProviderAuthAttempt,
   listModelProviderAccounts,
   listProviderBindings,
   reportProviderAuth,
+  signOutProviderBinding,
   updateProviderBinding,
 } from "./provider-bindings.ts";
 import {
@@ -71,6 +78,7 @@ import {
 } from "./local-mcp-discovery.ts";
 import { inputReadRoute } from "./input-read.ts";
 import { heartbeat } from "./heartbeat.ts";
+import { listWorkerProviderPlacements } from "./provider-placements.ts";
 import { enrollWorker, registerWorker } from "./registration.ts";
 import {
   approveLinkRequest,
@@ -100,6 +108,9 @@ import { listMachineAttempts } from "./machine-attempt-read.ts";
 import { createSessionRoutes } from "./session-routes.ts";
 import { createOutputReadApp } from "./output-read.ts";
 import { secretIdentityToolRoute } from "./secret-identity.ts";
+import { workerModelKeyRoute } from "./model-key.ts";
+import { workerAttemptAccountPlacementRoute } from "./attempt-account-placement.ts";
+import { rejectMalformedWorkerIds } from "./worker-route-ids.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import type { SkillSourceAdapter } from "../catalog/source-adapters.ts";
 import type { SkillImportProcessHooks } from "../catalog/import-workflow.ts";
@@ -130,6 +141,9 @@ export type ExecutionRoutesOptions = ExecutionRouteOptions & {
   engineSteps?: EngineStepRunner;
   storageLocalRoot?: string;
   storageBlobStore?: OrganizationBlobStore;
+  allowPlainLoopbackEmail?: boolean;
+  emailSend?: RequestEmailSend;
+  requestSlackGate?: Omit<RequestSlackDependencies, "publicBaseUrl">;
   /** Validated artifact preview origin; absent fails previews closed. */
   artifactPreviewOrigin?: string;
   /** Artifact registry shared with the MCP catalog tools. */
@@ -246,6 +260,18 @@ export function createExecutionRoutes(
       engineSteps: options.engineSteps,
       storageLocalRoot: options.storageLocalRoot,
       storageBlobStore: options.storageBlobStore,
+      requestEmail: {
+        publicBaseUrl: options.publicBaseUrl,
+        secretsKey: options.secretsKey,
+        allowPlainLoopback: options.allowPlainLoopbackEmail,
+        send: options.emailSend,
+      },
+      ...(options.requestSlackGate === undefined ? {} : {
+        requestSlack: {
+          ...options.requestSlackGate,
+          publicBaseUrl: options.publicBaseUrl,
+        },
+      }),
     });
     app.all("/api/inngest", inngest);
     app.all("/api/inngest/*", inngest);
@@ -253,9 +279,14 @@ export function createExecutionRoutes(
 
   app.use("/v1/worker-enrollments", options.browserSession);
   app.use("/v1/worker-enrollments/*", options.browserSession);
+  app.use(
+    "/v1/worker-enrollments/*",
+    rejectMalformedWorkerIds(options.publicBaseUrl),
+  );
   app.use("/v1/workers", options.browserSession);
   app.use("/v1/worker-link-requests/*", options.browserSession);
   app.use("/v1/workers/*", options.browserSession);
+  app.use("/v1/workers/*", rejectMalformedWorkerIds(options.publicBaseUrl));
   app.use("/v1/model-provider-accounts", options.browserSession);
   app.post(
     "/v1/worker-enrollments",
@@ -328,6 +359,10 @@ export function createExecutionRoutes(
     routeHandler(options, (context) => listMachineAttempts(context, options)),
   );
   app.get(
+    "/v1/workers/:id/models",
+    routeHandler(options, (context) => listMachineModels(context, options)),
+  );
+  app.get(
     "/v1/workers/:id/dispatch-blockers",
     routeHandler(options, (context) => dispatchBlockers(context, options)),
   );
@@ -381,6 +416,14 @@ export function createExecutionRoutes(
     routeHandler(options, (context) => listWorkerComponents(context, options)),
   );
   app.get(
+    "/v1/workers/:id/agents",
+    routeHandler(options, (context) => listWorkerAgents(context, options)),
+  );
+  app.patch(
+    "/v1/workers/:id/agents/:agentKey",
+    routeHandler(options, (context) => updateWorkerAgent(context, options)),
+  );
+  app.get(
     "/v1/model-provider-accounts",
     routeHandler(
       options,
@@ -398,6 +441,24 @@ export function createExecutionRoutes(
   app.patch(
     "/v1/workers/:id/provider-bindings/:bindingId",
     routeHandler(options, (context) => updateProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/checks",
+    routeHandler(options, (context) => checkProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/sign-outs",
+    routeHandler(
+      options,
+      (context) => signOutProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/account-choices",
+    routeHandler(
+      options,
+      (context) => chooseProviderBindingAccount(context, options),
+    ),
   );
   app.post(
     "/v1/workers/:id/provider-bindings/:bindingId/auth-attempts",
@@ -438,6 +499,13 @@ export function createExecutionRoutes(
     "/v1/worker/registration",
     workerRouteHandler(options, (context) => registerWorker(context, options)),
   );
+  app.get(
+    "/v1/worker/provider-placements",
+    workerRouteHandler(
+      options,
+      (context) => listWorkerProviderPlacements(context, options),
+    ),
+  );
   app.post(
     "/v1/worker/heartbeat",
     workerRouteHandler(options, (context) => heartbeat(context, options)),
@@ -456,6 +524,20 @@ export function createExecutionRoutes(
   app.get(
     "/v1/worker/attempts/:id/context",
     workerRouteHandler(options, (context) => inputReadRoute(context, options)),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/account-placement",
+    workerRouteHandler(
+      options,
+      (context) => workerAttemptAccountPlacementRoute(context, options),
+    ),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/model-key",
+    workerRouteHandler(
+      options,
+      (context) => workerModelKeyRoute(context, options),
+    ),
   );
   app.post(
     "/v1/worker/attempts/:id/output-bindings/close",

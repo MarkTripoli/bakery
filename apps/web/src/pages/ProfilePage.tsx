@@ -1,8 +1,6 @@
 import { useRef, useState } from "react";
 import { useUnsavedChanges } from "../app/unsaved-changes.tsx";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { SECURITY_SETTINGS_PATH } from "../app/auth-paths.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import type { UserProfile, UserProfileUpdate } from "../api/client.ts";
 import { userProfileQueryOptions } from "../api/query.ts";
@@ -67,7 +65,6 @@ export function ProfilePage() {
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
   const { translate } = useI18n();
-  const navigate = useNavigate();
   const profile = useQuery(userProfileQueryOptions(api, scope));
   const connectivity = useConnectivity({
     refetch: profile.refetch,
@@ -119,7 +116,7 @@ export function ProfilePage() {
   };
 
   const submit = async () => {
-    if (current === undefined || base === null) return;
+    if (current === undefined || base === null || changed.length === 0) return;
     const found = validate();
     setErrors(found);
     const first = FIELDS.find((field) => found[field] !== undefined);
@@ -193,7 +190,6 @@ export function ProfilePage() {
   return (
     <ProfileScreen
       async={async}
-      dirty={changed.length > 0}
       displayName={current?.name ?? ""}
       draft={draft}
       email={current?.email ?? ""}
@@ -206,11 +202,11 @@ export function ProfilePage() {
         setErrors((existing) => ({ ...existing, [field]: undefined }));
         setEdits((existing) => ({ ...existing, [field]: value }));
       }}
-      onChangeEmail={() => void navigate({ to: SECURITY_SETTINGS_PATH })}
       onRefresh={reload}
       onReload={reload}
       onRetry={reload}
       onSave={() => void runSubmit()}
+      dirty={changed.length > 0}
       pending={pending}
       saveFailed={saveState === "failed"}
       saved={saved}

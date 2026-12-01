@@ -222,6 +222,7 @@ const feed = [
 
 type Options = {
   stepStatuses?: [string, string];
+  twoPasses?: boolean;
   sessionsByStep?: Record<string, ReturnType<typeof session>[]>;
   feedStatus?: number;
   streamStatus?: number | "pending";
@@ -254,7 +255,9 @@ async function prepare(page: Page, options: Options = {}) {
       json: {
         items: [
           step(runningStepId, "implement", runningStatus),
-          step(doneStepId, "publish", doneStatus),
+          options.twoPasses
+            ? { ...step(doneStepId, "implement", doneStatus), iteration: 0 }
+            : step(doneStepId, "publish", doneStatus),
         ],
         nextCursor: null,
       },
@@ -399,6 +402,16 @@ test(
   },
 );
 
+test("another pass selected: the line names the running pass", async ({ page }) => {
+  await prepare(page, { twoPasses: true });
+  await page.goto(`/tasks/${taskId}`);
+  await expect(thread(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("combobox", { name: "Step" }).selectOption(doneStepId);
+  await expect(now(page)).toContainText(
+    "Implement, pass 2: Running run_tests…",
+  );
+});
+
 test(
   "another step selected: the line names the running step and selecting it switches",
   async ({ page }, testInfo) => {
@@ -412,7 +425,7 @@ test(
     await expect(page.getByText("This step has no agent session."))
       .toBeVisible();
     const line = now(page);
-    await expect(line).toContainText("implement: Running run_tests…");
+    await expect(line).toContainText("Implement: Running run_tests…");
     await still(page, "run-section-other-step-now", undefined, {
       scrollTo: thread(page).or(
         page.getByText("This step has no agent session."),

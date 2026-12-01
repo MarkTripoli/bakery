@@ -38,6 +38,12 @@ import {
   RepositoryFullNameSchema,
 } from "./github-app.ts";
 import { managesAttempts } from "./auth-attempts.ts";
+import { GitHubReadFailure } from "./github-transport.ts";
+import type { InstallationTokenBroker, TokenTarget } from "./token-broker.ts";
+import type {
+  ConnectedRepositoryDependencies,
+  ConnectedRepositoryRow,
+} from "../projects/connected-source.ts";
 import {
   fanOutConnections,
   InstallationStatus,
@@ -60,6 +66,7 @@ export const CONNECTION_SETUP_PATH = "/settings/organization/integrations";
 export const ConnectionOutcome = Object.freeze(
   {
     Pending: "pending",
+    Connected: "connected",
     AwaitingAuthorization: "awaiting_authorization",
     AwaitingInstallation: "awaiting_installation",
     InstallationRequested: "installation_requested",
@@ -77,6 +84,10 @@ export const ConnectionOutcome = Object.freeze(
     AlreadyConnected: "already_connected",
     Refreshed: "refreshed",
     ReconnectUnavailable: "reconnect_unavailable",
+    ReconnectOtherAccount: "reconnect_other_account",
+    HeldElsewhere: "held_elsewhere",
+    EnterpriseInstall: "enterprise_install",
+    WrongApp: "wrong_app",
     StorageFailed: "storage_failed",
   } as const,
 );
@@ -92,14 +103,19 @@ export function connectionRedirect(
   outcome: ConnectionOutcome,
   returnPath: string | null = null,
   connectionId?: string,
+  provider: string = GITHUB_PROVIDER,
+  repositoriesAdded?: number,
 ): AuthRedirect {
   const url = new URL(
     returnPath ?? CONNECTION_SETUP_PATH,
     "https://bakery.invalid",
   );
-  url.searchParams.set("githubConnection", outcome);
+  url.searchParams.set(`${provider}Connection`, outcome);
   if (connectionId !== undefined) {
     url.searchParams.set("connectionId", connectionId);
+  }
+  if (repositoriesAdded !== undefined) {
+    url.searchParams.set("repositoriesAdded", String(repositoriesAdded));
   }
   return { status: "303", location: `${url.pathname}${url.search}${url.hash}` };
 }
@@ -158,12 +174,15 @@ const attemptColumns = `id, organization_id as "organizationId",
     as "hintDiscovered",
   version`;
 
-/** Live, unexpired attempt presented by its own principal and session. */
 const boundAttempt = `state_hash = $1 and provider = '${GITHUB_PROVIDER}'
   and initiating_principal_id = $2 and session_id = $3
   and expires_at > now()`;
 
-async function attemptChanged(
+const boundProviderAttempt = `state_hash = $1 and provider = $4
+  and initiating_principal_id = $2 and session_id = $3
+  and expires_at > now()`;
+
+export async function attemptChanged(
   transaction: PgTransactionClient,
   context: ActionContext,
   attempt: { id: string; organizationId: string; version: number },
@@ -178,7 +197,7 @@ async function attemptChanged(
   });
 }
 
-async function audit(
+export async function audit(
   transaction: PgTransactionClient,
   context: ActionContext,
   operation: string,
@@ -356,17 +375,19 @@ export async function claimCallback(
   transaction: PgTransactionClient,
   context: ActionContext,
   binding: CallbackBinding,
+  provider: string = GITHUB_PROVIDER,
 ): Promise<CallbackClaim | null> {
   const result = await transaction.query<CallbackClaim>(
     `update bakery.integration_auth_attempts
         set status = 'exchanging', consumed_at = now(),
             version = version + 1, updated_at = now()
-      where ${boundAttempt} and status = 'pending' and consumed_at is null
+      where ${boundProviderAttempt} and status = 'pending'
+        and consumed_at is null
       returning ${attemptColumns}, state_hash as "stateHash",
         pkce_verifier_ciphertext as "verifierCiphertext",
         pkce_verifier_nonce as "verifierNonce",
         pkce_key_id as "verifierKeyId"`,
-    [binding.stateHash, binding.principalId, binding.sessionId],
+    [binding.stateHash, binding.principalId, binding.sessionId, provider],
   );
   const claim = result.rows[0];
   if (claim === undefined) return null;
@@ -508,7 +529,7 @@ export type BindingPreparation = {
  * read at statement time but not locked: the application role holds no
  * UPDATE privilege on them, which row locks require.
  */
-async function isCurrentAdmin(
+export async function isCurrentAdmin(
   transaction: PgTransactionClient,
   principal: string,
   organization: string,
@@ -766,38 +787,7 @@ export async function bindConnection(
   if (created === undefined) {
     return await fail(ConnectionOutcome.AlreadyConnected);
   }
-  if (repositories.length > 0) {
-    // New discovery is available and unselected; selection is an Admin step.
-    await transaction.query(
-      `insert into bakery.integration_resources (
-         id, organization_id, connection_id, installation_id, kind,
-         external_id, display_name, safe_url, capability_snapshot,
-         last_discovery_generation
-       )
-       select resource.id, $1, $2, $3, 'repository', resource.external_id,
-         resource.display_name, resource.safe_url,
-         jsonb_build_object('private', resource.private,
-           'archived', resource.archived,
-           'defaultBranch', resource.default_branch),
-         1
-         from unnest($4::uuid[], $5::text[], $6::text[], $7::text[],
-           $8::boolean[], $9::boolean[], $10::text[])
-           as resource(id, external_id, display_name, safe_url, private,
-             archived, default_branch)`,
-      [
-        attempt.organizationId,
-        created.id,
-        installationId,
-        repositories.map(() => crypto.randomUUID()),
-        repositories.map((repository) => String(repository.id)),
-        repositories.map((repository) => repository.fullName),
-        repositories.map((repository) => gitHubRepositoryUrl(repository)),
-        repositories.map((repository) => repository.private),
-        repositories.map((repository) => repository.archived),
-        repositories.map((repository) => repository.defaultBranch ?? null),
-      ],
-    );
-  }
+  await addDiscoveredRepositories(created.id, installationId);
   await completeAttempt(created.id, {
     step: "bound",
     status: "pending",
@@ -812,6 +802,48 @@ export async function bindConnection(
     attempt.returnPath,
     created.id,
   );
+
+  async function addDiscoveredRepositories(
+    connectionId: string,
+    installationRowId: string,
+  ): Promise<number> {
+    if (repositories.length === 0) return 0;
+    const added = await transaction.query<{ id: string }>(
+      `insert into bakery.integration_resources (
+         id, organization_id, connection_id, installation_id, kind,
+         external_id, display_name, safe_url, capability_snapshot,
+         last_discovery_generation
+       )
+       select resource.id, $1, $2, $3, 'repository', resource.external_id,
+         resource.display_name, resource.safe_url,
+         jsonb_build_object('private', resource.private,
+           'archived', resource.archived,
+           'defaultBranch', resource.default_branch),
+         coalesce((select max(existing.last_discovery_generation)
+           from bakery.integration_resources as existing
+          where existing.connection_id = $2), 1)
+         from unnest($4::uuid[], $5::text[], $6::text[], $7::text[],
+           $8::boolean[], $9::boolean[], $10::text[])
+           as resource(id, external_id, display_name, safe_url, private,
+             archived, default_branch)
+       on conflict on constraint integration_resources_identity_unique
+       do nothing
+       returning id`,
+      [
+        attempt.organizationId,
+        connectionId,
+        installationRowId,
+        repositories.map(() => crypto.randomUUID()),
+        repositories.map((repository) => String(repository.id)),
+        repositories.map((repository) => repository.fullName),
+        repositories.map((repository) => gitHubRepositoryUrl(repository)),
+        repositories.map((repository) => repository.private),
+        repositories.map((repository) => repository.archived),
+        repositories.map((repository) => repository.defaultBranch ?? null),
+      ],
+    );
+    return added.rows.length;
+  }
 
   /**
    * Completes the attempt with its result connection, clears the callback
@@ -850,10 +882,6 @@ export async function bindConnection(
    * a new installation id, so the target moves to it (its resources follow
    * by ON UPDATE CASCADE); the composite installation-identity key and the
    * ungranted account column make a move to another account impossible.
-   * Resources are not rediscovered here: after a reinstall they keep the
-   * availability the last complete discovery recorded, and the connection
-   * check and token broker children (#486-#488) recheck what the new
-   * installation still grants before any resource is used.
    */
   async function refreshConnection(
     connectionId: string,
@@ -909,8 +937,13 @@ export async function bindConnection(
     await transaction.query("release savepoint reconnect_move");
     const updated = refreshed.rows[0];
     if (updated === undefined) throw new StandardError({ code: "INTERNAL" });
+    const repositoriesAdded = await addDiscoveredRepositories(
+      connectionId,
+      installationRowId,
+    );
     await completeAttempt(connectionId, {
       step: "refreshed",
+      repositoriesAdded,
       status: updated.status,
       installationId: externalId,
       accountId,
@@ -922,6 +955,8 @@ export async function bindConnection(
       ConnectionOutcome.Refreshed,
       attempt.returnPath,
       connectionId,
+      GITHUB_PROVIDER,
+      repositoriesAdded,
     );
   }
 }
@@ -1455,4 +1490,67 @@ export function createGitHubCallbackRunner(
   };
 
   return { setup, callback };
+}
+
+function sourceUnreadable(): never {
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: { reason: "source_unreadable" },
+  });
+}
+
+const CONNECTED_REPOSITORY_READ = {
+  metadata: "read",
+  contents: "read",
+} as const;
+
+export function githubConnectedRepositories(
+  broker: InstallationTokenBroker,
+): ConnectedRepositoryDependencies {
+  return {
+    readToken: (transaction, row, signal) =>
+      mintReadToken(transaction, broker, row, signal),
+    gitOrigin: "https://github.com",
+  };
+}
+
+async function mintReadToken(
+  transaction: PgTransactionClient,
+  broker: InstallationTokenBroker,
+  row: ConnectedRepositoryRow,
+  signal: AbortSignal,
+): Promise<string> {
+  const credentials = await readAppCredentials(transaction);
+  if (
+    credentials === null || credentials.registrationId !== row.registrationId
+  ) sourceUnreadable();
+  const target: TokenTarget = {
+    connectionId: row.connectionId,
+    generation: broker.generation(row.connectionId),
+    status: row.connectionStatus,
+    installationStatus: row.installationStatus,
+    appId: credentials.appId,
+    privateKey: credentials.privateKey,
+    installationId: Number(row.installationExternalId),
+    repositoryIds: [Number(row.providerRepoId)],
+    permissions: { ...CONNECTED_REPOSITORY_READ },
+  };
+  let minted: Awaited<ReturnType<InstallationTokenBroker["token"]>>;
+  try {
+    minted = await broker.token(target, signal);
+  } catch (error) {
+    if (error instanceof GitHubReadFailure) {
+      if (error.kind === "rate_limited" || error.kind === "timeout") {
+        throw new StandardError({ code: "DEPENDENCY_UNAVAILABLE" });
+      }
+      sourceUnreadable();
+    }
+    if (
+      error instanceof StandardError &&
+      error.code === "STATE_CONFLICT"
+    ) sourceUnreadable();
+    throw error;
+  }
+  if (minted.kind !== "minted") sourceUnreadable();
+  return minted.token;
 }

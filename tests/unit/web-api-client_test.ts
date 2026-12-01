@@ -942,3 +942,33 @@ Deno.test("a file read with no range asks for the whole file", async () => {
   assertEquals(result.ok, true);
   assertEquals(captured?.headers.get("Range"), null);
 });
+
+Deno.test("changing a repository name sends the version as a strong If-Match", async () => {
+  const sink: { request?: Request } = {};
+  const binding = {
+    id: "00000000-0000-4000-8000-0000000000a1",
+    organizationId: SETTINGS_ORGANIZATION_ID,
+    applicationId: "00000000-0000-4000-8000-0000000000a2",
+    repositoryId: "00000000-0000-4000-8000-0000000000a3",
+    repositorySlug: "api-service",
+    role: "api",
+    alias: null,
+    provenance: null,
+    archivedAt: null,
+    version: 4,
+  };
+  const client = createBakeryApiClient({
+    baseUrl: "https://bakery.example",
+    fetchImpl: capturing(binding, sink),
+  });
+  const result = await client.updateRepositoryRole({
+    organizationId: SETTINGS_ORGANIZATION_ID,
+    applicationId: binding.applicationId,
+    roleId: binding.id,
+    input: { expectedVersion: 3, archivedAt: "2026-01-01T00:00:00.000Z" },
+    idempotencyKey: "name-key",
+  });
+  assertEquals(result.ok, true);
+  assertEquals(sink.request?.method, "PATCH");
+  assertEquals(sink.request?.headers.get("If-Match"), '"v3"');
+});

@@ -1,13 +1,363 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "f12807319179f32b96bb509a4b61cfa2beb76eb1"
+    "580bbc5c90cbd4d6cb78f926e66516dcd6d9bb71"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:923ae300943dcf274794156ecb4f89223c16bbaf682f0b7703ec72b480450558",
-  "reason": "#70 slice 6 machine work read by dev-server on 2026-11-25 under the owner's standing breaking-change authorization (2026-10-09), main f12807319179f32b96bb509a4b61cfa2beb76eb1: WorkerHost gains a required activeAttemptCount, the live-lease slot occupancy the scheduler admits against, and workerAttempts.list returns one machine's attempts by state. No client has been released that builds a WorkerHost, and the web test mocks in this PR carry the field.",
+  "targetCompatibilityDigest": "sha256:ba1ed0309df8874d5616d274669ace9d6b601473266f5091f1c1c1c004b2a74b",
+  "reason": "Rebound onto main 580bbc5c: #12 gives the Slack identity-links list its own page of linked people, so its response schema changes. The earlier approval for 83d0810e is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "83d0810e783386c22059c91b38bb3c66cd57d020"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:aa4b3b3e4600afaddbbb7dbf72b0fe69cf3d6518034ef66b34112e742fe121fe",
+      "reason": "Rebound onto main 83d0810e: #72 adds the nullable suggestedByRunStepId, suggestedByStepKey, suggestedByRunId and suggestedByTaskId fields to MemoryRevision and approvedBy, approvedByName and approvedAt to MemoryEntry, so a fact a run step suggested names the step and the person who approved it. The earlier approval for 16d390d9 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "16d390d9f4e29e7553b15d33df68072737dea838"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+      "reason": "Rebound onto main 16d390d9: the contract delta is unchanged from 5727e380, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5727e380f8f7aa93f831a78f9a4b0b7aa7118bf7"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:26f0b9a92e97b062983315b619ae8fb1de86a967008338dca0557f8e7a2634b6",
+      "reason": "Rebound onto main 5727e380: #1167 lets the GitHub App setup record who owns the App and who can install it, returns that with the registration and each connection's installation settings link, and reads a fresh repository list. The earlier approval for 5832b8f5 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5832b8f5b942ce69ed09cb5de298cb415acdcd74"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 5832b8f5: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 0b362379, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0b3623799c20689eaa9efd75b4a01b0dc016d545"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 0b362379: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit. The contract delta is unchanged from 7f7fc040, whose approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7f7fc04050137af9a8aab2218ae62817e370f86b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1814fb2ef9b285557323867303ec12a05e7b8b16a6254bee9dfad49279197906",
+      "reason": "Rebound onto main 7f7fc040: #1175 raises AuditExport.content from the generic 65,536-character bound to the shared 8 MiB audit export limit the server already cuts at, so a normal export no longer fails its own output check. The earlier approval for c0bf7912 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c0bf7912017fdfd9028d41d802b7d07eed703d27"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main c0bf7912: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 7937063c is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. Each grouped check also carries its true file count. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread, and the optional observation checkFiles that name the package files each unsupported check covers. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "7937063ce1fdb02e9b94bb6a2dfcbb92475fd154"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:c66257339bb460acab9001cc7c2e020bb9388bed94b4c79ca1934c6a74517c47",
+      "reason": "Rebound onto main 7937063c: #1166 adds the required source.skipped field to the repository inspection source identity, so the check names the links, submodules and files past a limit that it left unread. The earlier approval for 6bd9003a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "6bd9003a0ce9fa7ce591ee353da1de5032ac155f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:b692072297a2e69ad6943738f741ce8e28655ba0a69bd4ade53f50b531059d7c",
+      "reason": "Rebound onto main 6bd9003a: the #1164 provider account routes drop WorkerProviderBindingUpdate.modelProviderAccountId, because a placement owner now chooses its account on workerProviderBindings.chooseAccount. The earlier approval for 42d251b5 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:018de227d608ff952e05a93b2ffff2745744cfeb23645fc0d6a64ef75caad4ad",
+      "reason": "Rebound onto main 42d251b5: WorkerAgent now accepts acp:<slug> agent keys and the acp_known and acp_registry sources, so machines with an ACP agent list and update. The earlier approval is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "42d251b5e79a8dc847b07d7eda548331ac352225"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0e8b862571c861c16f136674b468212b4fc210e92877f62be9a6298a65b97d5d",
+      "reason": "Rebound onto main 42d251b5 after #1160 merged: the #1163 agent source and display name fields change the generated contract on top of the new main. The earlier approval for 09b4dd3a is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "09b4dd3a3bb22a09bd85c23f0dc1bbbfbea8e2c4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:ff37898da6b565f7b9d7c76450e0ac3d01ba17491225142d850d032247de1d40",
+      "reason": "Rebound onto main 09b4dd3a: the agent key becomes open, a built-in name or acp:<slug>, so AgentVersionCreate config.harness changes from an enum to a pattern-checked union that refuses acp: keys until ACP agents can run jobs (#1136 slice c)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "5c875f58729135016aabea8dfffbd9123f371dd4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 5c875f58: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "23c35c6d1fdb82094623ded541b459929951bc76"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 23c35c6d: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f203f3d2c503d20de9fee300b0c86462474ae3bb"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main f203f3d2: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "14e8c02f18dae66ed6df61c2caaf8cb6b5b2a28f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:add58b14b290c8f2176b02b021dce8f21715d46d73cef62a98b6d730d51d7a37",
+      "reason": "Rebound onto main 14e8c02f: ModelProviderAccount gains the required ownerPrincipalId and kind and a nullable plan, the one person who owns each provider account (#1137 slice 1)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "ee715e968e03772d4402e566effe7ca7901d9db5"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:0bbabd551b69f0ddfd6b703a1f0c13533230373f621b89a98d4080f2b563abaf",
+      "reason": "Rebound onto main ee715e96: BackupMaintenance gains livePluginRuns and liveMachineOperations, the plugin authoring runs and machine maintenance operations a backup drain now waits for (#64)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "2e099b3937fcc8ca44a243945e227484c04edb6b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4f68ecf91b8b89950636437ce16000b33214b2331811e4c64122e551119c3390",
+      "reason": "Rebound onto main 2e099b39: DispatchBlockers gains meteredModelReady, whether a machine with no model login still takes model work paid by an API key (#70 B3)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "d3d57917f149ed2db7dae80fd30bc48f25e61eb0"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:494e60e9587aa9c34654b1934db426431ce76def297af370a4ab564ff3fcb56c",
+      "reason": "Rebound onto main d3d57917: a secret may allow model.inference, the action a coding agent's model API key is released under (#70), and the worker reads its key from GET /v1/worker/attempts/{id}/model-key."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "b4bf02407bdadc8b109b1ec3cab4f91233af2b86"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:430f74a08ee14e5b73d8dfd8f59f1f6225b351f58d13fa86ddd92fccb2df91c6",
+      "reason": "Rebound onto main b4bf0240: a secret can hold a coding agent model API key (anthropic, openai, openrouter); SecretMetadata.provider widens and the GitHub identity fields become nullable (#70)."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "73abaa09134da2dd7bc75b6faff32e31a15cf2ba"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:68e2e4f1029d8d60d39772d0e7d5d178c3962a4829be87e2297c5dd5c87c1c4b",
+      "reason": "#70 machine models read by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main 73abaa09: adds machines.models and MachineModel."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "dfac7ed348849333360522d9cdba9afc0fd3bb5c"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1ec459bf5ae9d35a0ed8c4b1ee4b7eab3e4ced338a43c23e26263b19131c87a1",
+      "reason": "#67 delivery.openPullRequest by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main dfac7ed3: adds the delivery.openPullRequest workflow action and OpenPullRequestInput."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "eb0f10f8c8fd97a4e4663efe1b68c3b791e53c96"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:9a4b621950edc9002b59ed5995941988e7de3552225b20f921c43e4d2d072761",
+      "reason": "#67 pullRequests.open by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main eb0f10f8: adds pullRequests.open and PullRequestOpen."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "0c0036071044f26f5e08f1f4e2d44c8ff05120d4"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:070b45b9314e52dcbf408223a33a00c3cc5799d2469a4d660948cbe150266825",
+      "reason": "#12 Slack removal by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main 0c003607: IntegrationConnection gains removedBy."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "733031570eec6033bf1a00ef70efe0f8b6bdd5b5"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:9b65c56c63f5da75bdbc39b9f6df85df27e2269894d48b2d8a4e4893027c7c80",
+      "reason": "#57 merge requester by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main 73303157: MergeEntry gains requestedBy and requestedByName."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "68987065d92dd1cd08e71d5183bd535941e0993f"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:37ddd6ede1b7e1bdddfe1cdd46be0f0a1cc0e81f1a28fbd589b6403aab6a8dd4",
+      "reason": "#12 connection health descriptions by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main 68987065: IntegrationConnection gains health and grantedScopeNames; status and health descriptions say a missing scope shows only in health."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "46862400c88274fbfbce3ba06695a1cae0919e3d"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:3d408ef1eae1f833ed1bd09b5256aa291120d54d029665a15cd2a8beae7e8db6",
+      "reason": "#12 connection health and exact granted scope names by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main 46862400: IntegrationConnection gains health and grantedScopeNames."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "d548b750fdd43b8f34e2a472515b22d0bfbebd72"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:224dd91d0460f916fbe50dc011dbe58e4350711786c0cec3adac5d49ecc7faf2",
+      "reason": "#409 S4 tasks without an application by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main d548b750fdd43b8f34e2a472515b22d0bfbebd72: Task.applicationId becomes nullable and TaskCreate.applicationId optional, so a provider-neutral ticket source with no application creates tasks; a task with no application names no repository. The web reads the field as nullable in this PR."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f9c1ef1f9240a85230080f1eddeb53537d515762"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:a667b25c30640cc23b2e5478b7a8f3022065d774392eacaad3b2f683939aff50",
+      "reason": "#458 Slack signing secret by dev-server on 2026-11-27 under the owner's standing breaking-change authorization (2026-10-09), main f9c1ef1f9240a85230080f1eddeb53537d515762: IntegrationClientCredentials gains a required, nullable signingSecretSavedAt (when the provider app's signing secret was saved, never the secret) and IntegrationClientCredentialsPut gains an optional write-only signingSecret, so Slack's signing secret is configured in the UI with the app registration. The web client and its test mocks in this PR carry the field."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "d041b89b69a41894e7a059daf3834debc662e09a"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:73834fa4bcbc8621befaf608164a4e3b65e638e330df12d01475e21f437ca44d",
+      "reason": "#458 Slack signing secret by dev-server on 2026-11-26 under the owner's standing breaking-change authorization (2026-10-09), main d041b89b69a41894e7a059daf3834debc662e09a: IntegrationClientCredentials gains a required, nullable signingSecretSavedAt (when the provider app's signing secret was saved, never the secret) and IntegrationClientCredentialsPut gains an optional write-only signingSecret, so Slack's signing secret is configured in the UI with the app registration. The web client and its test mocks in this PR carry the field."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "a6a33fa18fb838e462f67f831e0892b0fbaca861"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:69dc7039ce4346b5f82d2c89a7b45be58d3a300179d75760d33cfabcb07708f2",
+      "reason": "#458 run-page lines by dev-server on 2026-11-26 under the owner's standing breaking-change authorization (2026-10-09), main a6a33fa18fb838e462f67f831e0892b0fbaca861: RunRequest gains nextAsk (RunRequestNextAsk: dueAt, askedAt, who) and passedOn, read-only fields that say whom a waiting step asks next and when, and mark the request that next ask made."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "3b78d91be1112f11894eec624cc990b0bf94d344"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:4263d62fe87eff3bef2a814da4aa73e6153d1653c6003b969d47e9f4b64c8492",
+      "reason": "#458 contract bounds by dev-server on 2026-11-26 under the owner's standing breaking-change authorization (2026-10-09), main 3b78d91be1112f11894eec624cc990b0bf94d344: the generator now honours bounds spelled minimum/maximum, so BlobUploadStart.sizeBytes is at least 0 (an upload over 5 GiB still reaches its handler and answers 413 BODY_TOO_LARGE) and WorkerMaintenanceCreate.expectedInventoryRevision and WorkerMaintenanceReport.sequence are at least 1. Values outside them were never valid. Response schemas also gain the bounds their definitions declared (SkillFileManifestEntry path and size, ValidationIssue lengths, Problem title and detail, PinnedContextInput and StepContextInput size, CommentContext bytes, IntegrationCapability permissions and schema bytes); every producer already stays inside them, and the worker trims fault text to the Problem limits before it sends a result. Decimal amounts keep their range in the handler (budgetLimitUsd stays a 422 budget_limit_invalid) and name it in their description."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f12807319179f32b96bb509a4b61cfa2beb76eb1"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:923ae300943dcf274794156ecb4f89223c16bbaf682f0b7703ec72b480450558",
+      "reason": "#70 slice 6 machine work read by dev-server on 2026-11-25 under the owner's standing breaking-change authorization (2026-10-09), main f12807319179f32b96bb509a4b61cfa2beb76eb1: WorkerHost gains a required activeAttemptCount, the live-lease slot occupancy the scheduler admits against, and workerAttempts.list returns one machine's attempts by state. No client has been released that builds a WorkerHost, and the web test mocks in this PR carry the field."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

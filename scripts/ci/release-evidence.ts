@@ -541,11 +541,6 @@ const streamCommandLines = async (
   let totalBytes = 0;
   let pending = "";
   const fail = (message: string): never => {
-    try {
-      child.kill();
-    } catch {
-      // The process already exited.
-    }
     throw new Error(message);
   };
   try {
@@ -574,19 +569,27 @@ const streamCommandLines = async (
       fail("release evidence: archive metadata line exceeds byte limit");
     }
     if (pending) onLine(pending);
-    const status = await child.status;
+    const status = await waitForArchiveStatus(child.status);
     if (!status.success) {
       throw new Error("release evidence: archive operation failed");
     }
   } catch (error) {
-    try {
-      child.kill();
-    } catch {
-      // The process already exited.
-    }
-    await child.status;
+    await stopListingProcess(child);
     throw error;
   }
+};
+
+const stopListingProcess = async (child: Deno.ChildProcess): Promise<void> => {
+  const exited = (() => {
+    try {
+      child.kill("SIGKILL");
+      return false;
+    } catch {
+      return true;
+    }
+  })();
+  await child.stdout.cancel().catch(() => undefined);
+  if (!exited) await waitForArchiveStatus(child.status).catch(() => undefined);
 };
 
 const streamArchiveListing = async (

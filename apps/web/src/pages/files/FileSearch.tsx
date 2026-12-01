@@ -7,8 +7,8 @@ import { useBakeryApi } from "../../api/context.tsx";
 import {
   fileFactsQueryOptions,
   fileKindsQueryOptions,
-  filePeopleQueryOptions,
   fileSearchQueryOptions,
+  organizationPeopleQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useShellViewport } from "../../app/responsive.ts";
@@ -25,6 +25,11 @@ export const MEDIA_GROUPS = [
   "other",
 ] as const;
 export type MediaGroup = typeof MEDIA_GROUPS[number];
+
+const SEARCH_TEXT_LIMIT = 200;
+
+const isOverSearchLimit = (text: string) =>
+  text.trim().length > SEARCH_TEXT_LIMIT;
 
 /** What a search asks for, as the address carries it. */
 export type SearchState = {
@@ -68,7 +73,7 @@ export function FileSearchControls(
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const kinds = useQuery(fileKindsQueryOptions(api, scope));
-  const people = useQuery(filePeopleQueryOptions(api, scope));
+  const people = useQuery(organizationPeopleQueryOptions(api, scope));
   // Facts belong to a kind, so they are only read once a kind is chosen.
   const facts = useQuery({
     ...fileFactsQueryOptions(api, scope, state.kind ?? ""),
@@ -136,7 +141,14 @@ export function FileSearchControls(
     });
   }
   const [text, setText] = useState(state.q);
-  useEffect(() => setText(state.q), [state.q]);
+  const overLimit = isOverSearchLimit(text);
+  useEffect(
+    () =>
+      setText((current) =>
+        state.q === "" && isOverSearchLimit(current) ? current : state.q
+      ),
+    [state.q],
+  );
   // One writer for the address. Typed text is committed after a short pause;
   // any other change (a filter, Clear filters) commits the text itself and
   // cancels that pause. A timer left running would fire with the filters it saw
@@ -150,17 +162,18 @@ export function FileSearchControls(
     globalThis.clearTimeout(pending.current);
     pending.current = undefined;
   };
+  const searchable = overLimit ? "" : text;
   useEffect(() => {
-    if (text === state.q) return;
+    if (searchable === state.q) return;
     pending.current = globalThis.setTimeout(() => {
       pending.current = undefined;
-      onChange({ ...state, q: text });
+      onChange({ ...state, q: searchable });
     }, 250);
     return cancelPending;
-  }, [text, state, onChange]);
+  }, [searchable, state, onChange]);
   const change = (patch: Partial<SearchState>) => {
     cancelPending();
-    onChange({ ...state, q: text, ...patch });
+    onChange({ ...state, q: searchable, ...patch });
   };
   const phone = useShellViewport() === "phone";
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -282,6 +295,10 @@ export function FileSearchControls(
       <UI.SearchField
         aria-label={translate("files.search.label")}
         placeholder={translate("files.search.placeholder")}
+        state={overLimit ? "error" : undefined}
+        message={overLimit
+          ? translate("files.search.tooLong", { count: text.trim().length })
+          : undefined}
         value={text}
         onChange={(event) => setText(event.currentTarget.value)}
         onKeyDown={(event) => {
@@ -412,7 +429,9 @@ export function FileSearchResults(
   const phone = useShellViewport() === "phone";
   const search = useInfiniteQuery({
     ...fileSearchQueryOptions(api, scope, {
-      ...(state.q.trim() !== "" ? { query: state.q.trim() } : {}),
+      ...(state.q.trim() !== "" && !isOverSearchLimit(state.q)
+        ? { query: state.q.trim() }
+        : {}),
       ...(state.type !== undefined ? { mediaGroup: state.type } : {}),
       ...(state.kind !== undefined ? { kind: state.kind } : {}),
       ...(state.by !== undefined ? { producerId: state.by } : {}),

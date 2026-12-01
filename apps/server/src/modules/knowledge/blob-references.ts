@@ -1,4 +1,5 @@
 import type { PgTransactionClient } from "@bakery/persistence";
+import { pluginBundleStillWanted } from "../catalog/retention/bundle-references.ts";
 
 /**
  * Every table whose rows keep one blob's bytes alive.
@@ -109,6 +110,14 @@ export const blobReferenceKinds: readonly BlobReferenceKind[] = [
     names: "digest",
     column: "sha256",
     liveCondition: "state = 'pending' and expires_at > now()",
+  },
+  {
+    kind: "plugin-version-bundle",
+    table: "plugin_versions",
+    constraint: null,
+    names: "digest",
+    column: "bundle_digest",
+    liveCondition: pluginBundleStillWanted("held"),
   },
 ];
 

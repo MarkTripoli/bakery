@@ -12,9 +12,13 @@ import { ensureRegistration, RegistrationStore } from "./registration.ts";
 import { EventSpool } from "./spool.ts";
 import {
   createSupervisorState,
+  type SupervisorAccountFolders,
+  type SupervisorAgentDetection,
   type SupervisorMaintenance,
   type SupervisorState,
 } from "./supervisor-state.ts";
+import { awaitAgentInstallationChange } from "./supervisor-installation.ts";
+import { refreshDetectedAgents } from "./supervisor-readiness.ts";
 import { withControlPlane as serializeControlPlane } from "./supervisor-control-plane.ts";
 import {
   type ActiveAssignment,
@@ -72,6 +76,7 @@ export class WorkerSupervisor {
   private readonly state: SupervisorState;
   private readonly monitoring: RuntimeMonitoring;
   private executionError: Error | undefined;
+  private installationChanged = false;
 
   constructor(options: {
     config: WorkerConfig;
@@ -82,6 +87,8 @@ export class WorkerSupervisor {
     preparedSecretInvoker?: PreparedSecretInvoker;
     skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
     maintenance?: SupervisorMaintenance;
+    agentDetection?: SupervisorAgentDetection;
+    accountFolders?: SupervisorAccountFolders;
     sleep?: Sleep;
     monotonicNow?: () => number;
     monitoring?: RuntimeMonitoring;
@@ -99,6 +106,33 @@ export class WorkerSupervisor {
 
   get fatalReason(): string | null {
     return this.state.fatalFailure ? this.state.lastFailure : null;
+  }
+
+  get restartRequested(): boolean {
+    return this.installationChanged;
+  }
+
+  async refreshInventory(): Promise<void> {
+    await this.withControlPlane((signal) =>
+      refreshDetectedAgents(this.state, signal)
+    );
+  }
+
+  private async restartWhenAgentsChange(): Promise<void> {
+    const state = this.state;
+    this.installationChanged = await awaitAgentInstallationChange(
+      state,
+      () =>
+        this.withControlPlane(() => {
+          const idle = !state.draining && !state.stopping &&
+            state.active.size === 0 && state.spool.peek() === null &&
+            state.maintenance?.busy?.() !== true &&
+            state.maintenance?.claimsClosed() !== true;
+          if (idle) state.draining = true;
+          return Promise.resolve(idle);
+        }),
+    );
+    if (this.installationChanged) await this.drain();
   }
 
   get fatalError(): Error | undefined {
@@ -450,6 +484,7 @@ export class WorkerSupervisor {
         heartbeatPromise,
         this.claimLoop(),
         this.flushLoop(),
+        this.restartWhenAgentsChange(),
         state.stopPromise,
       ]);
     } finally {

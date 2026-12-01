@@ -10,6 +10,7 @@ import {
   storageFolderEntriesQueryOptions,
   storageRootsQueryOptions,
 } from "../api/query.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -44,7 +45,9 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
-  const phone = useShellViewport() === "phone";
+  const viewport = useShellViewport();
+  const phone = viewport === "phone";
+  const ownPage = viewport !== "desktop";
   const { translate, locale, timeZone } = useI18n();
   const ready = scope.organizationId !== null;
   const atTop = path === "";
@@ -157,10 +160,12 @@ function StorageFilesPage({ path }: { readonly path: string }) {
 
   const open = (target: string) =>
     void navigate({ to: "/files/$", params: { _splat: target.slice(1) } });
-  const goTop = () => void navigate({ to: "/files" });
+  const goTop = () => void navigate(leaveDeadEnd({ to: "/files" }));
 
   const nameOf = (item: StorageFolderItem) => {
-    if (item.policy === "personal") return translate("files.root.yoursName");
+    if (item.policy === "personal" && item.parentId === null) {
+      return translate("files.root.yoursName");
+    }
     const designed = item.parentId === null ? rootNameKey(item) : null;
     return designed !== null
       ? translate(designed)
@@ -251,11 +256,11 @@ function StorageFilesPage({ path }: { readonly path: string }) {
     (atTop || (entries.isSuccess && !entries.hasNextPage));
   const fileFinding = wanted && !fileMissing && !searching && !loading &&
     !entries.isError;
-  const filePage = selected !== null && phone && !searching;
+  const filePage = selected !== null && ownPage && !searching;
   const detailsPanel = selected === null ? null : (
     <FileDetails
       file={selected}
-      phone={phone}
+      phone={ownPage}
       backLabel={translate("files.back", {
         name: (chain.data?.at(-1) ? nameOf(chain.data.at(-1)!) : "") ||
           translate("files.breadcrumb.root"),
@@ -281,7 +286,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
   return (
     <>
       <ShellActiveNavigation id="files" />
-      {detailsPanel !== null && !phone
+      {detailsPanel !== null && !ownPage
         ? (
           <ShellSlot name="inspector">
             <UI.InspectorPanel
@@ -410,8 +415,20 @@ function StorageFilesPage({ path }: { readonly path: string }) {
             </UI.AlertBanner>
           )
           : loading
-          ? <UI.Text role="status">{translate("files.loading")}</UI.Text>
-          : detailsPanel !== null && phone
+          ? (
+            <UI.Stack
+              aria-busy="true"
+              aria-label={translate("files.loading")}
+              data-testid="files-loading"
+              gap="compact"
+              role="status"
+            >
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+              <UI.Skeleton shape="row" />
+            </UI.Stack>
+          )
+          : detailsPanel !== null && ownPage
           ? detailsPanel
           : search.view === "open" && selected !== null
           ? (
@@ -443,7 +460,7 @@ function StorageFilesPage({ path }: { readonly path: string }) {
                         role="listitem"
                         data-entry-id={row.id}
                       >
-                        <UI.StackedRow title={name(row)}>
+                        <UI.StackedRow title={name(row)} titleLines="clamp">
                           <UI.Text variant="caption">
                             {atTop
                               ? (() => {

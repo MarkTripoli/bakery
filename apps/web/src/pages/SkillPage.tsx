@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
@@ -9,6 +9,7 @@ import type {
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  skillDraftQueryOptions,
   skillQueryOptions,
   skillSourceQueryOptions,
   skillUsedByQueryOptions,
@@ -20,6 +21,7 @@ import {
   failureStatus,
   isForbiddenFailure,
 } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useShellViewport } from "../app/responsive.ts";
@@ -27,13 +29,19 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import { SkillToast, useSkillActions } from "./library/SkillActions.tsx";
+import { SkillFileView } from "./library/SkillFileView.tsx";
 import { SkillGrantRow } from "./library/SkillGrantRow.tsx";
+import { SkillSourceCheckControl } from "./library/SkillSourceCheckControl.tsx";
+import { SkillUseVersion } from "./library/SkillUseVersion.tsx";
+import { useCanChangeSkill } from "./library/useCanChangeSkill.ts";
+import { useOrganizationInSentence } from "./library/useOrganizationName.ts";
 import {
   copiedWords,
   fileSize,
   fingerprint,
   licenseShownInFiles,
   manifestFiles,
+  middleTruncated,
   pinnedRevisions,
   scopeWords,
   skillOrigin,
@@ -62,6 +70,21 @@ function CardError(
     >
       {message}
     </UI.InlineNotice>
+  );
+}
+
+function Explained(
+  { text, label, help }: {
+    readonly text: string;
+    readonly label: string;
+    readonly help: string;
+  },
+) {
+  return (
+    <UI.Inline data-line="help" gap="compact">
+      <UI.Text variant="muted">{text}</UI.Text>
+      <UI.HelpTip label={label}>{help}</UI.HelpTip>
+    </UI.Inline>
   );
 }
 
@@ -125,6 +148,7 @@ function FilesCard(
     ),
     enabled: origin.kind === "source",
   });
+  const [opened, setOpened] = useState<string | null>(null);
   if (skill.activeVersionId === null) {
     return (
       <Card id="skill-files" title={title}>
@@ -172,15 +196,31 @@ function FilesCard(
           number: active.revision,
         })}
       </UI.Text>
+      <UI.Text variant="muted">
+        {translate(
+          skill.scope === "personal"
+            ? "library.skill.files.versionsKeptPrivate"
+            : "library.skill.files.versionsKept",
+        )}
+      </UI.Text>
       <UI.DescriptionList>
         <UI.DescriptionItem
           title={translate("library.skill.files.instructions")}
           description={files.entry === null
             ? active.entryPath
             : (
-              <UI.Stack gap="none">
-                <UI.DataText>{files.entry.path}</UI.DataText>
-                <UI.Text variant="caption">{line(files.entry)}</UI.Text>
+              <UI.Stack gap="compact">
+                <UI.Stack gap="none">
+                  <UI.DataText title={files.entry.path}>
+                    {middleTruncated(files.entry.path)}
+                  </UI.DataText>
+                  <UI.Text variant="caption">{line(files.entry)}</UI.Text>
+                </UI.Stack>
+                <SkillFileView
+                  versionId={active.id}
+                  file={files.entry}
+                  instructions
+                />
               </UI.Stack>
             )}
         />
@@ -195,9 +235,29 @@ function FilesCard(
               >
                 {files.others.map((file) => (
                   <div key={file.path} role="listitem">
-                    <UI.Stack gap="none">
-                      <UI.DataText>{file.path}</UI.DataText>
-                      <UI.Text variant="caption">{line(file)}</UI.Text>
+                    <UI.Stack gap="compact">
+                      <UI.Stack gap="none">
+                        <UI.Inline gap="compact">
+                          <UI.Button
+                            variant="text"
+                            title={file.path}
+                            aria-label={middleTruncated(file.path) === file.path
+                              ? undefined
+                              : file.path}
+                            aria-expanded={opened === file.path}
+                            onClick={() =>
+                              setOpened(
+                                opened === file.path ? null : file.path,
+                              )}
+                          >
+                            {middleTruncated(file.path)}
+                          </UI.Button>
+                        </UI.Inline>
+                        <UI.Text variant="caption">{line(file)}</UI.Text>
+                      </UI.Stack>
+                      {opened === file.path
+                        ? <SkillFileView versionId={active.id} file={file} />
+                        : null}
                     </UI.Stack>
                   </div>
                 ))}
@@ -227,6 +287,30 @@ function FilesCard(
   );
 }
 
+function DraftRow({ skill }: { readonly skill: SkillResponse }) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const { translate } = useI18n();
+  const canChange = useCanChangeSkill(skill) === true;
+  const draft = useQuery({
+    ...skillDraftQueryOptions(api, scope, skill.id),
+    enabled: canChange && scope.organizationId !== null,
+    retry: false,
+  });
+  if (!canChange || draft.data === undefined) return null;
+  return (
+    <UI.Stack gap="tight" data-testid="skill-draft-row">
+      <UI.Text variant="strong">
+        {draft.data.baseRevision === null
+          ? translate("library.skills.editor.draftNew")
+          : translate("library.skills.editor.draftBased", {
+            number: draft.data.baseRevision,
+          })}
+      </UI.Text>
+    </UI.Stack>
+  );
+}
+
 function VersionsCard(
   { skill, state }: {
     readonly skill: SkillResponse;
@@ -234,6 +318,7 @@ function VersionsCard(
   },
 ) {
   const { translate, locale, timeZone } = useI18n();
+  const canChange = useCanChangeSkill(skill) === true;
   const { versions, items } = state;
   const when = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
@@ -242,7 +327,16 @@ function VersionsCard(
   const words = (entry: Words) => translate(entry.key, entry.values);
   const ordered = [...items].sort((a, b) => b.revision - a.revision);
   return (
-    <Card id="skill-versions" title={translate("library.skill.versions.title")}>
+    <Card
+      id="skill-versions"
+      title={translate("library.skill.versions.title")}
+    >
+      <Explained
+        text={translate("library.skill.versions.fingerprintLine")}
+        label={translate("library.skill.versions.fingerprintHelpLabel")}
+        help={translate("library.skill.versions.fingerprintHelp")}
+      />
+      <DraftRow skill={skill} />
       {versions.isError
         ? (
           <CardError
@@ -265,34 +359,45 @@ function VersionsCard(
             role="list"
           >
             {ordered.map((version) => (
-              <div data-version={version.id} key={version.id} role="listitem">
-                <UI.Stack gap="none">
-                  <UI.Inline gap="compact">
-                    <UI.Text>
-                      {version.label === null
-                        ? translate("library.skills.version", {
-                          number: version.revision,
-                        })
-                        : translate("library.skill.versions.labelled", {
-                          number: version.revision,
-                          label: version.label,
-                        })}
+              <div
+                data-version={version.id}
+                key={version.id}
+                role="listitem"
+                tabIndex={-1}
+              >
+                <UI.Stack gap="compact">
+                  <UI.Stack gap="none">
+                    <UI.Inline gap="compact">
+                      <UI.Text>
+                        {version.label === null
+                          ? translate("library.skills.version", {
+                            number: version.revision,
+                          })
+                          : translate("library.skill.versions.labelled", {
+                            number: version.revision,
+                            label: version.label,
+                          })}
+                      </UI.Text>
+                      {version.id === skill.activeVersionId
+                        ? (
+                          <UI.Badge tone="success">
+                            {translate("library.skill.versions.inUse")}
+                          </UI.Badge>
+                        )
+                        : null}
+                    </UI.Inline>
+                    <UI.Text variant="caption">
+                      {translate("library.skill.versions.meta", {
+                        status: words(versionStatusWords(version.status)),
+                        date: when(version.publishedAt ?? version.createdAt),
+                        fingerprint: fingerprint(version.digest),
+                      })}
                     </UI.Text>
-                    {version.id === skill.activeVersionId
-                      ? (
-                        <UI.Badge tone="success">
-                          {translate("library.skill.versions.inUse")}
-                        </UI.Badge>
-                      )
-                      : null}
-                  </UI.Inline>
-                  <UI.Text variant="caption">
-                    {translate("library.skill.versions.meta", {
-                      status: words(versionStatusWords(version.status)),
-                      date: when(version.publishedAt ?? version.createdAt),
-                      fingerprint: fingerprint(version.digest),
-                    })}
-                  </UI.Text>
+                  </UI.Stack>
+                  {canChange && version.status === "published" &&
+                      version.id !== skill.activeVersionId
+                    ? <SkillUseVersion skill={skill} version={version} />
+                    : null}
                 </UI.Stack>
               </div>
             ))}
@@ -406,9 +511,10 @@ function UsedByCard(
 
 /** A private skill only. Only its owner may read the grants; anyone else is not shown the card. */
 function AccessCard(
-  { skill, versions }: {
+  { skill, versions, shareCopy }: {
     readonly skill: SkillResponse;
     readonly versions: readonly SkillVersionResponse[];
+    readonly shareCopy: (() => void) | null;
   },
 ) {
   const api = useBakeryApi();
@@ -438,15 +544,19 @@ function AccessCard(
         ? <UI.Skeleton shape="row" />
         : items.length === 0
         ? (
-          <UI.Text variant="muted">
-            {translate("library.skill.access.empty")}
-          </UI.Text>
+          <Explained
+            text={translate("library.skill.access.empty")}
+            label={translate("library.skill.access.helpLabel")}
+            help={translate("library.skill.access.help")}
+          />
         )
         : (
           <UI.Stack gap="compact">
-            <UI.Text variant="muted">
-              {translate("library.skill.access.shared")}
-            </UI.Text>
+            <Explained
+              text={translate("library.skill.access.shared")}
+              label={translate("library.skill.access.helpLabel")}
+              help={translate("library.skill.access.help")}
+            />
             <UI.Stack
               aria-label={translate("library.skill.access.title")}
               gap="compact"
@@ -464,6 +574,13 @@ function AccessCard(
             </UI.Stack>
           </UI.Stack>
         )}
+      {shareCopy === null ? null : (
+        <UI.Inline>
+          <UI.Button variant="quiet" onClick={shareCopy}>
+            {translate("library.skill.access.share")}
+          </UI.Button>
+        </UI.Inline>
+      )}
       {grants.hasNextPage && !grants.isError
         ? (
           <UI.Button
@@ -531,7 +648,13 @@ function CopiedLine(
   );
 }
 
-function SourceDetails({ sourceId }: { readonly sourceId: string }) {
+function SourceDetails(
+  { sourceId, skill }: {
+    readonly sourceId: string;
+    readonly skill: SkillResponse;
+  },
+) {
+  const canChange = useCanChangeSkill(skill) === true;
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
@@ -547,7 +670,25 @@ function SourceDetails({ sourceId }: { readonly sourceId: string }) {
   if (source.isPending) return <UI.Skeleton shape="row" />;
   const data = source.data;
   const kind = sourceKindWords(data.sourceType);
-  return (
+  if (data.locator.startsWith("bakery://")) {
+    return (
+      <UI.Stack gap="compact">
+        <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
+        {data.license === null ? null : (
+          <UI.DescriptionList>
+            <UI.DescriptionItem
+              title={translate("library.skill.origin.license")}
+              description={data.license}
+            />
+          </UI.DescriptionList>
+        )}
+      </UI.Stack>
+    );
+  }
+  const versionId = skill.activeVersionId;
+  const checkable = canChange && versionId !== null &&
+    data.sourceType !== "local_bundle";
+  const details = (
     <UI.DescriptionList>
       <UI.DescriptionItem
         title={translate("library.skill.origin.kind")}
@@ -586,6 +727,18 @@ function SourceDetails({ sourceId }: { readonly sourceId: string }) {
       />
     </UI.DescriptionList>
   );
+  return checkable
+    ? (
+      <UI.Stack gap="standard">
+        {details}
+        <SkillSourceCheckControl
+          address={data.locator}
+          skill={{ ...skill, activeVersionId: versionId }}
+          archive={data.sourceType === "url"}
+        />
+      </UI.Stack>
+    )
+    : details;
 }
 
 function OriginCard({ skill }: { readonly skill: SkillResponse }) {
@@ -597,12 +750,27 @@ function OriginCard({ skill }: { readonly skill: SkillResponse }) {
         ? <UI.Text>{translate("library.skill.origin.written")}</UI.Text>
         : origin.kind === "copied"
         ? <CopiedLine skillId={origin.skillId} versionId={origin.versionId} />
-        : <SourceDetails sourceId={origin.sourceId} />}
+        : <SourceDetails skill={skill} sourceId={origin.sourceId} />}
     </Card>
   );
 }
 
-function SkillBody({ skill }: { readonly skill: SkillResponse }) {
+function SkillView({ skill }: { readonly skill: SkillResponse }) {
+  const { actions, below, shareCopy } = useSkillActions(skill);
+  return (
+    <>
+      <SkillHeader skill={skill} actions={actions} below={below} />
+      <SkillBody skill={skill} shareCopy={shareCopy} />
+    </>
+  );
+}
+
+function SkillBody(
+  { skill, shareCopy }: {
+    readonly skill: SkillResponse;
+    readonly shareCopy: (() => void) | null;
+  },
+) {
   const state = useVersions(skill);
   return (
     <UI.FormWithSummary
@@ -611,7 +779,13 @@ function SkillBody({ skill }: { readonly skill: SkillResponse }) {
           <VersionsCard skill={skill} state={state} />
           <UsedByCard skill={skill} versions={state.items} />
           {skill.scope === "personal"
-            ? <AccessCard skill={skill} versions={state.items} />
+            ? (
+              <AccessCard
+                skill={skill}
+                versions={state.items}
+                shareCopy={shareCopy}
+              />
+            )
             : null}
           <OriginCard skill={skill} />
         </UI.Stack>
@@ -622,10 +796,17 @@ function SkillBody({ skill }: { readonly skill: SkillResponse }) {
   );
 }
 
-function SkillHeader({ skill }: { readonly skill: SkillResponse }) {
+function SkillHeader(
+  { skill, actions, below }: {
+    readonly skill: SkillResponse;
+    readonly actions: ReactNode;
+    readonly below: ReactNode;
+  },
+) {
   const { translate } = useI18n();
+  const organizationName = useOrganizationInSentence();
+  const canChange = useCanChangeSkill(skill);
   const words = (entry: Words) => translate(entry.key, entry.values);
-  const { actions, below } = useSkillActions(skill);
   const phone = useShellViewport() === "phone";
   return (
     <>
@@ -642,12 +823,28 @@ function SkillHeader({ skill }: { readonly skill: SkillResponse }) {
               : <UI.Text variant="muted">{skill.description}</UI.Text>}
             <UI.Inline gap="compact">
               <UI.Badge>{words(scopeWords(skill.scope))}</UI.Badge>
+              <UI.HelpTip
+                label={translate("library.skill.scope.helpLabel", {
+                  scope: words(scopeWords(skill.scope)),
+                })}
+              >
+                {translate(`library.skill.scope.help.${skill.scope}`, {
+                  organization: organizationName,
+                })}
+              </UI.HelpTip>
               {skill.enabled ? null : (
                 <UI.Badge tone="warning">
                   {translate("library.skills.badge.turnedOff")}
                 </UI.Badge>
               )}
             </UI.Inline>
+            {skill.scope === "organization" && canChange === false
+              ? (
+                <UI.Text variant="muted">
+                  {translate("library.skill.organizationReadOnly")}
+                </UI.Text>
+              )
+              : null}
           </UI.Stack>
         }
       />
@@ -694,7 +891,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
     />
   );
   const back = () =>
-    void navigate({ to: "/library", search: { tab: "skills" } });
+    void navigate(leaveDeadEnd({ to: "/library", search: { tab: "skills" } }));
 
   if (read.isPending) {
     return (
@@ -765,8 +962,7 @@ export function SkillPage({ skillId }: { readonly skillId: string }) {
       {breadcrumbs}
       <UI.SettingsContent data-testid="skill-page" variant="wide">
         <SkillToast />
-        <SkillHeader skill={skill} />
-        <SkillBody key={skill.id} skill={skill} />
+        <SkillView key={skill.id} skill={skill} />
       </UI.SettingsContent>
     </>
   );

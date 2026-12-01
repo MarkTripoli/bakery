@@ -241,6 +241,7 @@ export type MaintenanceExecutorOptions = {
   sleep?: (ms: number) => Promise<void>;
   reportAttempts?: number;
   log?: (event: string, details: Record<string, unknown>) => void;
+  refreshInventory?: () => Promise<void>;
 };
 
 /**
@@ -255,12 +256,14 @@ export class MaintenanceExecutor {
   private readonly now: () => Date;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly reportAttempts: number;
+  private readonly refreshInventory: () => Promise<void>;
   private readonly log: (
     event: string,
     details: Record<string, unknown>,
   ) => void;
   private recovered = false;
   private tail: Promise<void> = Promise.resolve();
+  private queued = 0;
 
   constructor(options: MaintenanceExecutorOptions) {
     this.journal = options.journal;
@@ -272,6 +275,8 @@ export class MaintenanceExecutor {
     this.sleep = options.sleep ??
       ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.reportAttempts = options.reportAttempts ?? DEFAULT_REPORT_ATTEMPTS;
+    this.refreshInventory = options.refreshInventory ??
+      (() => Promise.resolve());
     this.log = options.log ?? ((event, details) =>
       console.warn(JSON.stringify({
         component: "worker-maintenance",
@@ -323,6 +328,7 @@ export class MaintenanceExecutor {
   accept(
     assignments: readonly WorkerMaintenanceAssignment[],
   ): Promise<void> {
+    this.queued += 1;
     const run = this.tail.then(async () => {
       if (!this.recovered) {
         await this.recover();
@@ -358,8 +364,14 @@ export class MaintenanceExecutor {
         }
       }
     });
-    this.tail = run.catch(() => undefined);
+    this.tail = run.catch(() => undefined).finally(() => {
+      this.queued -= 1;
+    });
     return run;
+  }
+
+  busy(): boolean {
+    return this.queued > 0;
   }
 
   /**
@@ -514,6 +526,11 @@ export class MaintenanceExecutor {
 
   private async execute(entry: MaintenanceJournalEntry): Promise<void> {
     if (entry.verb === "refresh_inventory") {
+      await this.refreshInventory().catch(() =>
+        this.log("maintenance_refresh_detection_failed", {
+          operationId: entry.operationId,
+        })
+      );
       const components = [];
       for (const adapter of this.adapters.values()) {
         const installed = await adapter.installed();

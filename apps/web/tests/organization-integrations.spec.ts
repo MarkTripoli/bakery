@@ -5,6 +5,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { still } from "./helpers/stills.ts";
 
 /**
  * Mocked proof of the organization Integrations pages: the list that every
@@ -90,8 +91,13 @@ function connectionBody(connection: Connection) {
     provider: "github",
     label: "acme-org",
     externalAccountId: "7000001",
+    installationSettingsUrl:
+      "https://github.com/organizations/acme-org/settings/installations/7000001",
     config: {},
     secretId: null,
+    health: connection.lastCheckedAt === null ? "unknown" : "healthy",
+    grantedScopeNames: null,
+    removedBy: null,
     grantedScopes: {
       metadata: "read",
       contents: "write",
@@ -447,7 +453,7 @@ test("each connection reads as one badge, one line and one button", async ({ pag
   await expect(page.getByTestId("available-list")).toContainText("GitHub");
   await expect(
     page.getByTestId("available-list").getByRole("button", {
-      name: "Connect",
+      name: "Connect another GitHub account",
       exact: true,
     }),
   ).toBeVisible();
@@ -875,16 +881,20 @@ const OUTCOME_MESSAGES: Readonly<Record<string, string>> = {
   storage_failed: "could not save the connection",
 };
 
-test("every GitHub connection outcome shows its message", async ({ page }) => {
-  test.setTimeout(laneBudgetMs(90_000));
-  const world = newWorld();
-  await fixture(page, world);
-  for (const [outcome, message] of Object.entries(OUTCOME_MESSAGES)) {
+for (const [outcome, message] of Object.entries(OUTCOME_MESSAGES)) {
+  test(`the GitHub connection outcome ${outcome} shows its message`, async ({ page }) => {
+    const world = newWorld();
+    await fixture(page, world);
     await page.goto(`${PAGE_PATH}?githubConnection=${outcome}`);
     await expect(outcomeBanner(page)).toHaveAttribute("data-outcome", outcome);
     await expect(outcomeBanner(page)).toContainText(message);
-  }
-  // An unknown value is no outcome at all.
+    expect(world.github).toEqual([]);
+  });
+}
+
+test("an unknown GitHub connection outcome shows nothing", async ({ page }) => {
+  const world = newWorld();
+  await fixture(page, world);
   await page.goto(`${PAGE_PATH}?githubConnection=surprise`);
   await expect(page.getByText("Nothing is connected yet")).toBeVisible();
   await expect(outcomeBanner(page)).toHaveCount(0);
@@ -911,6 +921,23 @@ test("without a registered GitHub App, Connect GitHub says who registers it and 
   await expect(notice.getByRole("link", { name: "Open installation settings" }))
     .toHaveAttribute("href", "/settings/installation/integrations");
   expect(world.github).toEqual([]);
+});
+
+test("the not-set-up warning sits under the header, on screen, and takes focus when Connect is pressed", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const world = newWorld({ createAnswer: "unregistered" });
+  await fixture(page, world);
+  await page.goto(PAGE_PATH);
+  await connectButton(page).click();
+  const notice = page.getByTestId("unregistered-notice");
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("unregistered-focus")).toBeFocused();
+  const [noticeBox, firstRow] = await Promise.all([
+    notice.boundingBox(),
+    page.locator("[data-testid^=provider-row-]").first().boundingBox(),
+  ]);
+  expect(noticeBox!.y).toBeLessThan(firstRow!.y);
 });
 
 test("a Developer sees connections but no way to change them", async ({ page }) => {
@@ -1182,3 +1209,115 @@ for (const scenario of STILL_SCENARIOS) {
     }
   }
 }
+
+test("a workspace another organization holds gets its own plain message", async ({ page }) => {
+  await fixture(page, newWorld());
+  await page.goto(`${PAGE_PATH}?githubConnection=held_elsewhere`);
+  await expect(outcomeBanner(page)).toContainText(
+    "Another organization in Bakery already holds this connection, so nothing was connected. It can be connected here once that organization removes it.",
+  );
+  await still(page, "connection-outcome-held-elsewhere");
+});
+
+test("with no GitHub account connected the GitHub row says Connect", async ({ page }) => {
+  await fixture(page, newWorld());
+  await page.goto(PAGE_PATH);
+  await expect(
+    page.getByTestId("available-list").getByRole("button", {
+      name: "Connect",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
+test("once a GitHub account is connected the GitHub row offers to connect another", async ({ page }) => {
+  await fixture(page, newWorld({ connections: [connection(1, "enabled")] }));
+  await page.goto(PAGE_PATH);
+  const available = page.getByTestId("available-list");
+  await expect(
+    available.getByRole("button", { name: "Connect another GitHub account" }),
+  ).toBeVisible();
+  await expect(
+    available.getByRole("button", { name: "Connect", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("Add repositories on GitHub leaves through the reconnect start for this connection and says GitHub opens in this tab", async ({ page }) => {
+  const world = newWorld({
+    connections: [connection(1, "enabled")],
+    resources: [repository(1, true)],
+  });
+  await fixture(page, world);
+  await page.goto(pageFor(ID(1)));
+  const repositories = page.getByTestId("repositories");
+  await expect(
+    repositories.getByText(
+      "GitHub opens in this tab. Choose the repositories there and save, and you come back here.",
+    ),
+  ).toBeVisible();
+  await repositories.getByRole("button", { name: "Add repositories on GitHub" })
+    .click();
+  await expect.poll(() => world.github).toEqual([INSTALL_URL]);
+  expect(
+    world.seen.filter((call) => call.path === "/v1/integration-auth-attempts")
+      .map((call) => call.body),
+  ).toEqual([{
+    provider: "github",
+    reconnectConnectionId: ID(1),
+    returnPath: pageFor(ID(1)),
+  }]);
+});
+
+test("a Developer is not offered Add repositories on GitHub", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      role: "developer",
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true)],
+    }),
+  );
+  await page.goto(pageFor(ID(1)));
+  await expect(page.getByTestId("repositories")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Add repositories on GitHub" }),
+  ).toHaveCount(0);
+});
+
+test("back from GitHub with repositories added, the page says how many and to tick them", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true), repository(2), repository(3)],
+    }),
+  );
+  await page.goto(
+    `${pageFor(ID(1))}?githubConnection=refreshed&repositoriesAdded=2`,
+  );
+  await expect(outcomeBanner(page)).toHaveText(
+    /Added 2 repositories from GitHub\. Tick the ones Bakery may work in\./,
+  );
+  await page.goto(
+    `${pageFor(ID(1))}?githubConnection=refreshed&repositoriesAdded=1`,
+  );
+  await expect(outcomeBanner(page)).toHaveText(
+    /Added 1 repository from GitHub\./,
+  );
+});
+
+test("back from GitHub with nothing new, the page says no new administered repositories came back", async ({ page }) => {
+  await fixture(
+    page,
+    newWorld({
+      connections: [connection(1, "enabled")],
+      resources: [repository(1, true)],
+    }),
+  );
+  await page.goto(
+    `${pageFor(ID(1))}?githubConnection=refreshed&repositoriesAdded=0`,
+  );
+  await expect(outcomeBanner(page)).toHaveText(
+    /No new repositories that you administer came back from GitHub\./,
+  );
+});

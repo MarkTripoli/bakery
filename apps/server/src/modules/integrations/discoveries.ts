@@ -16,6 +16,17 @@ import { openAppSecret, readAppCredentials } from "./callbacks.ts";
 import { DISCOVERY_PACE_MS, queueDiscovery } from "./discovery-queue.ts";
 import { createGitHubAppJwt, GitHubReadFailure } from "./github-app.ts";
 import { GITHUB_PROVIDER } from "./postgres.ts";
+import { storedBearerToken } from "./checks.ts";
+import {
+  bearerRequestPort,
+  type OAuth2Fetch,
+  oauth2ProviderFor,
+} from "./oauth2-connect.ts";
+import {
+  applySlackChannels,
+  scanSlackChannels,
+  SLACK_PROVIDER,
+} from "./slack-channels.ts";
 import {
   type ReconcileDependencies,
   reconcileInstallation,
@@ -75,6 +86,17 @@ function connectionPath(context: ActionContext): string {
   return parsed.data.id;
 }
 
+const DISCOVERED_PROVIDERS = [GITHUB_PROVIDER, SLACK_PROVIDER];
+
+function discoverable(provider: string, status: string): boolean {
+  return status === "enabled" ||
+    (provider === SLACK_PROVIDER && status === "pending");
+}
+
+export type DiscoveryDependencies = ReconcileDependencies & {
+  oauth2Fetch?: OAuth2Fetch;
+};
+
 /**
  * integrationDiscoveries.create: queues one bounded rescan of the caller's
  * connection. The connection and then its installation are locked, so two
@@ -91,12 +113,15 @@ export async function createDiscovery(
   const { transaction } = value;
   const connectionId = connectionPath(value);
   const readConnection = async (lock: boolean) =>
-    (await transaction.query<{ status: string; installationId: string }>(
-      `select status, installation_id as "installationId"
+    (await transaction.query<
+      { status: string; installationId: string; provider: string }
+    >(
+      `select status, installation_id as "installationId", provider
          from bakery.integration_connections
         where organization_id = $1 and id = $2 and archived_at is null
+          and provider = any($3::text[])
         ${lock ? "for update" : ""}`,
-      [actor.organizationId, connectionId],
+      [actor.organizationId, connectionId, DISCOVERED_PROVIDERS],
     )).rows[0];
   const unlocked = await readConnection(false);
   if (unlocked === undefined) {
@@ -119,7 +144,7 @@ export async function createDiscovery(
       params: { reason: "connection_changed" },
     });
   }
-  if (connection.status !== "enabled") {
+  if (!discoverable(connection.provider, connection.status)) {
     throw connectionNotEnabled(connection.status);
   }
   if (installation?.status !== "enabled") throw installationNotEnabled();
@@ -143,7 +168,7 @@ export async function createDiscovery(
     operation: Action.IntegrationDiscoveriesCreate,
     resourceType: "integration_discovery",
     resourceId: discoveryId,
-    details: { provider: GITHUB_PROVIDER, connectionId },
+    details: { provider: connection.provider, connectionId },
   });
   return contractSchemas.IntegrationDiscoveryReceipt.parse({
     discoveryId,
@@ -322,7 +347,7 @@ async function scan(
  * reconcile moved the broker generation captured at claim.
  */
 export async function executeDiscovery(
-  dependencies: ReconcileDependencies,
+  dependencies: DiscoveryDependencies,
   discoveryId: string,
   signal: AbortSignal,
 ): Promise<DiscoveryResult> {
@@ -342,6 +367,14 @@ export async function executeDiscovery(
     );
     return { kind: "finished", status, outcome, unavailable: 0, restored: 0 };
   };
+  const provider = (await dependencies.database.query<{ provider: string }>(
+    `select provider from bakery.integration_connections
+      where organization_id = $1 and id = $2`,
+    [claimed.organizationId, claimed.connectionId],
+  )).rows[0]?.provider;
+  if (provider === SLACK_PROVIDER) {
+    return await discoverSlackChannels(dependencies, claimed, done, signal);
+  }
   try {
     await reconcileInstallation(dependencies, claimed.installationId, signal);
   } catch (error) {
@@ -409,6 +442,118 @@ export async function executeDiscovery(
     status: DiscoveryStatus.Completed,
     outcome: null,
     ...written,
+  };
+}
+
+async function discoverSlackChannels(
+  dependencies: DiscoveryDependencies,
+  claimed: ClaimedDiscovery,
+  done: (
+    status: "partial" | "failed",
+    outcome: DiscoveryOutcome,
+  ) => Promise<DiscoveryResult>,
+  signal: AbortSignal,
+): Promise<DiscoveryResult> {
+  const profile = oauth2ProviderFor(SLACK_PROVIDER)?.profile;
+  if (profile === undefined) {
+    return await done(
+      DiscoveryStatus.Failed,
+      DiscoveryOutcome.DependencyUnavailable,
+    );
+  }
+  const target = (await dependencies.database.query<
+    {
+      connectionStatus: string;
+      installationStatus: string;
+      credentialSecretId: string | null;
+    }
+  >(
+    `select connection.status as "connectionStatus",
+       installation.status as "installationStatus",
+       installation.credential_secret_id as "credentialSecretId"
+       from bakery.integration_connections as connection
+       join bakery.integration_installations as installation
+         on installation.id = connection.installation_id
+      where connection.organization_id = $1 and connection.id = $2
+        and connection.archived_at is null`,
+    [claimed.organizationId, claimed.connectionId],
+  )).rows[0];
+  if (
+    target === undefined ||
+    !discoverable(SLACK_PROVIDER, target.connectionStatus)
+  ) {
+    return await done(
+      DiscoveryStatus.Failed,
+      DiscoveryOutcome.ConnectionUnavailable,
+    );
+  }
+  if (target.installationStatus !== "enabled") {
+    return await done(
+      DiscoveryStatus.Failed,
+      DiscoveryOutcome.InstallationUnavailable,
+    );
+  }
+  let token: string;
+  try {
+    token = await withPgTransaction(
+      dependencies.database,
+      (transaction) =>
+        storedBearerToken(transaction, dependencies, {
+          provider: SLACK_PROVIDER,
+          credentialSecretId: target.credentialSecretId,
+        }),
+    );
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return await done(
+      DiscoveryStatus.Partial,
+      DiscoveryOutcome.DependencyUnavailable,
+    );
+  }
+  const fetcher: OAuth2Fetch = dependencies.oauth2Fetch ??
+    ((input, init) => fetch(input, init));
+  const scanned = await scanSlackChannels(
+    bearerRequestPort(fetcher, profile.apiBaseUrl, token, signal),
+  );
+  if ("incomplete" in scanned) {
+    return await done(
+      DiscoveryStatus.Partial,
+      scanned.incomplete === "token_refused"
+        ? DiscoveryOutcome.TokenRefused
+        : scanned.incomplete === "scan_truncated"
+        ? DiscoveryOutcome.ScanTruncated
+        : DiscoveryOutcome.ScanIncomplete,
+    );
+  }
+  const written = await withPgTransaction(
+    dependencies.database,
+    async (transaction) => {
+      const applied = await applySlackChannels(
+        transaction,
+        claimed,
+        scanned.channels,
+      );
+      if (applied !== null) {
+        await finish(transaction, claimed.id, DiscoveryStatus.Completed, null, {
+          listed: applied.listed,
+          unavailable: applied.unavailable,
+        });
+      }
+      return applied;
+    },
+  );
+  if (written === null) {
+    return await done(
+      DiscoveryStatus.Partial,
+      DiscoveryOutcome.ConnectionChanged,
+    );
+  }
+  return {
+    kind: "finished",
+    status: DiscoveryStatus.Completed,
+    outcome: null,
+    unavailable: written.unavailable,
+    restored: written.restored,
   };
 }
 

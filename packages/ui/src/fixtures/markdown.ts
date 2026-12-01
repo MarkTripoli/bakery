@@ -1,0 +1,32 @@
+export const markdownLabels = {
+  htmlAsText: "HTML is shown as text. It never runs.",
+  image: (name: string) => name ? `Image: ${name}` : "Image",
+  code: "Code",
+  name: "Name",
+  description: "Description",
+};
+
+export const markdownGuide = [
+  "---",
+  "name: review-a-change",
+  "description: Read the diff, then run the checks. Use when asked to review a pull request.",
+  "---",
+  "",
+  "## Review a change",
+  "1. Read the diff",
+  "   - every new file",
+  "   - the tests",
+  "2. Run the checks",
+  "",
+  "   ```bash",
+  "   pnpm test --filter web -- --project=desktop --project=mobile --workers=2 --reporter=line",
+  "   ```",
+  "",
+  "> Say what is wrong and show the evidence.",
+  "",
+  "<script>globalThis.markdownExecuted = true</script>",
+  "",
+  "![Build status](https://example.com/badge.svg) and [a script](javascript:alert(1))",
+  "",
+  "[![](https://example.com/ci.svg)](https://example.com/ci) [![Local](https://example.com/local.svg)](/local)",
+].join("\n");

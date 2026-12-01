@@ -951,7 +951,7 @@ export const clientManifest = {
       "action": "runSteps.given",
       "access": "Developer",
       "permission": "runStep:read",
-      "input": "IdPath",
+      "input": "StepGivenQuery",
       "output": "StepGiven",
       "event": "",
       "mcp": "bakery_runSteps_given",
@@ -2005,6 +2005,104 @@ export const clientManifest = {
       "output": "WorkflowDefinitionProposal",
       "event": "workflowDefinitionProposal.decided",
       "mcp": "bakery_workflowDefinitionProposalDecisions_create",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/workflows/{id}/edit-proposals",
+      "action": "workflowEditProposals.create",
+      "access": "Admin",
+      "permission": "workflowVersion:manage",
+      "input": "WorkflowEditProposalCreate",
+      "output": "WorkflowEditProposal",
+      "event": "workflowEditProposal.proposed",
+      "mcp": "bakery_workflowEditProposals_create",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/workflows/{id}/edit-proposals",
+      "action": "workflowEditProposals.list",
+      "access": "Developer",
+      "permission": "workflowVersion:read",
+      "input": "CursorQuery",
+      "output": "Page<WorkflowEditProposal>",
+      "event": "",
+      "mcp": "bakery_workflowEditProposals_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/workflow-edit-proposals/{id}",
+      "action": "workflowEditProposals.get",
+      "access": "Developer",
+      "permission": "workflowVersion:read",
+      "input": "IdPath",
+      "output": "WorkflowEditProposal",
+      "event": "",
+      "mcp": "bakery_workflowEditProposals_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
+      "method": "POST",
+      "path": "/v1/workflow-edit-proposals/{id}/decisions",
+      "action": "workflowEditProposalDecisions.create",
+      "access": "Admin",
+      "permission": "workflowVersion:manage",
+      "input": "WorkflowEditProposalDecision",
+      "output": "WorkflowEditProposal",
+      "event": "workflowEditProposal.decided",
+      "mcp": "bakery_workflowEditProposalDecisions_create",
       "idempotency": "Idempotency-Key + If-Match required",
       "errors": [
         "AUTH_REQUIRED",
@@ -3136,7 +3234,7 @@ export const clientManifest = {
       "output": "SkillDraft",
       "event": "",
       "mcp": "",
-      "idempotency": "natural; the same draft comes back",
+      "idempotency": "Idempotency-Key; opening again with a new key returns the same draft",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -5831,6 +5929,29 @@ export const clientManifest = {
     },
     {
       "group": "Workers",
+      "method": "GET",
+      "path": "/v1/workers/{id}/models",
+      "action": "machines.models",
+      "access": "Developer",
+      "permission": "worker:read",
+      "input": "CursorQuery",
+      "output": "Page<MachineModel>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Workers",
       "method": "POST",
       "path": "/v1/worker-enrollments",
       "action": "workers.enroll",
@@ -6071,6 +6192,55 @@ export const clientManifest = {
         "AUTH_FORBIDDEN",
         "SCOPE_REQUIRED",
         "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Workers",
+      "method": "GET",
+      "path": "/v1/workers/{id}/agents",
+      "action": "workerAgents.list",
+      "access": "Developer",
+      "permission": "worker:read",
+      "input": "CursorQuery",
+      "output": "Page<WorkerAgent>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Read; opaque cursor pagination",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Workers",
+      "method": "PATCH",
+      "path": "/v1/workers/{id}/agents/{agentKey}",
+      "action": "workerAgents.update",
+      "access": "Admin",
+      "permission": "worker:manage",
+      "input": "WorkerAgentUpdate",
+      "output": "WorkerAgent",
+      "event": "",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
@@ -6321,8 +6491,8 @@ export const clientManifest = {
       "method": "GET",
       "path": "/v1/model-provider-accounts",
       "action": "modelProviderAccounts.list",
-      "access": "Admin",
-      "permission": "worker:manage",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
       "input": "CursorQuery",
       "output": "Page<ModelProviderAccount>",
       "event": "",
@@ -6330,9 +6500,11 @@ export const clientManifest = {
       "idempotency": "Read; opaque cursor pagination",
       "errors": [
         "AUTH_REQUIRED",
-        "AUTH_FORBIDDEN"
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
       ],
-      "organizationContext": "none",
+      "organizationContext": "required_authenticated_context",
       "implemented": true
     },
     {
@@ -6340,8 +6512,8 @@ export const clientManifest = {
       "method": "GET",
       "path": "/v1/workers/{id}/provider-bindings",
       "action": "workerProviderBindings.list",
-      "access": "Admin",
-      "permission": "worker:manage",
+      "access": "Developer",
+      "permission": "worker:read",
       "input": "CursorQuery",
       "output": "Page<WorkerProviderBinding>",
       "event": "",
@@ -6628,8 +6800,8 @@ export const clientManifest = {
       "method": "POST",
       "path": "/v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts",
       "action": "workerProviderAuth.create",
-      "access": "Admin",
-      "permission": "worker:manage",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
       "input": "WorkerProviderAuthAttemptCreate",
       "output": "WorkerProviderAuthAttemptCreated",
       "event": "worker.provider_binding_changed",
@@ -6653,8 +6825,8 @@ export const clientManifest = {
       "method": "GET",
       "path": "/v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts/{authAttemptId}",
       "action": "workerProviderAuth.get",
-      "access": "Admin",
-      "permission": "worker:manage",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
       "input": "IdPath",
       "output": "WorkerProviderAuthAttempt",
       "event": "",
@@ -6675,8 +6847,8 @@ export const clientManifest = {
       "method": "PATCH",
       "path": "/v1/workers/{id}/provider-bindings/{bindingId}/auth-attempts/{authAttemptId}",
       "action": "workerProviderAuth.cancel",
-      "access": "Admin",
-      "permission": "worker:manage",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
       "input": "Empty",
       "output": "WorkerProviderAuthAttempt",
       "event": "worker.provider_binding_changed",
@@ -6693,6 +6865,106 @@ export const clientManifest = {
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/checks",
+      "action": "workerProviderBindings.check",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/sign-outs",
+      "action": "workerProviderBindings.signOut",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "Empty",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Providers",
+      "method": "POST",
+      "path": "/v1/workers/{id}/provider-bindings/{bindingId}/account-choices",
+      "action": "workerProviderBindings.chooseAccount",
+      "access": "Developer",
+      "permission": "providerAccount:manageOwn",
+      "input": "WorkerProviderBindingAccountChoice",
+      "output": "WorkerProviderBinding",
+      "event": "worker.provider_binding_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required; PATCH also If-Match",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_REQUIRED",
+        "IDEMPOTENCY_IN_FLIGHT",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/provider-placements",
+      "action": "worker.providerPlacements",
+      "access": "Worker",
+      "permission": null,
+      "input": "Empty",
+      "output": "WorkerProviderPlacementList",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN"
+      ],
+      "organizationContext": "none",
       "implemented": true
     },
     {
@@ -6763,6 +7035,7 @@ export const clientManifest = {
         "UNPROCESSABLE",
         "STATE_CONFLICT",
         "PRECONDITION_FAILED",
+        "PRECONDITION_REQUIRED",
         "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST"
       ],
@@ -6909,6 +7182,30 @@ export const clientManifest = {
         "MALFORMED_REQUEST"
       ],
       "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Worker protocol",
+      "method": "GET",
+      "path": "/v1/worker/attempts/{id}/account-placement",
+      "action": "worker.attemptAccountPlacement",
+      "access": "Worker+lease",
+      "permission": null,
+      "input": "IdPath",
+      "output": "WorkerAttemptAccountPlacement",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "LEASE_EXPIRED",
+        "LEASE_FENCED"
+      ],
+      "organizationContext": "none",
       "implemented": true
     },
     {
@@ -7592,6 +7889,34 @@ export const clientManifest = {
       "event": "",
       "mcp": "bakery_pullRequests_register",
       "idempotency": "Idempotency-Key required; exact payload retries replay the committed response",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "DEPENDENCY_UNAVAILABLE",
+        "DEPENDENCY_TIMEOUT",
+        "PROVIDER_QUOTA_EXCEEDED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Delivery",
+      "method": "POST",
+      "path": "/v1/tasks/{id}/pull-requests/open",
+      "action": "pullRequests.open",
+      "access": "Developer",
+      "permission": "pullRequest:register",
+      "input": "PullRequestOpen",
+      "output": "PullRequest",
+      "event": "",
+      "mcp": "bakery_pullRequests_open",
+      "idempotency": "Idempotency-Key required; exact payload retries replay the committed response, and a retry after an unknown answer finds the pull request already open on that branch",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -9206,6 +9531,33 @@ export const clientManifest = {
     {
       "group": "Integration setup",
       "method": "GET",
+      "path": "/v1/integration-auth/:provider/callback",
+      "action": "integrationAuth.providerCallback",
+      "access": "Bound browser auth attempt",
+      "permission": null,
+      "input": "OAuthCallback",
+      "output": "AuthRedirect",
+      "event": "integration.auth_attempt_changed",
+      "mcp": "",
+      "idempotency": "single-use state hash + provider code; no Idempotency-Key",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "SESSION_REQUIRED",
+        "MALFORMED_REQUEST",
+        "RESOURCE_NOT_FOUND",
+        "STATE_CONFLICT",
+        "DEPENDENCY_UNAVAILABLE",
+        "INTERNAL"
+      ],
+      "organizationContext": "derived_bound_auth_attempt",
+      "implemented": true
+    },
+    {
+      "group": "Integration setup",
+      "method": "GET",
       "path": "/v1/integration-auth/github/setup",
       "action": "integrationAuth.setup",
       "access": "Bound browser auth attempt",
@@ -9227,6 +9579,107 @@ export const clientManifest = {
         "INTERNAL"
       ],
       "organizationContext": "derived_bound_auth_attempt",
+      "implemented": true
+    },
+    {
+      "group": "Integration setup",
+      "method": "GET",
+      "path": "/v1/integration-auth/slack/identity-callback",
+      "action": "integrationAuth.slackIdentityCallback",
+      "access": "Bound Bakery-authenticated identity-link attempt",
+      "permission": null,
+      "input": "OAuthCallback",
+      "output": "AuthRedirect",
+      "event": "integration.identity_link_changed",
+      "mcp": "",
+      "idempotency": "single-use state/nonce + verified OIDC response; no Idempotency-Key",
+      "errors": [
+        "AUTH_INVALID",
+        "MALFORMED_REQUEST",
+        "STATE_CONFLICT",
+        "DEPENDENCY_UNAVAILABLE"
+      ],
+      "organizationContext": "derived_bound_auth_attempt",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "GET",
+      "path": "/v1/me/slack-link",
+      "action": "mySlackLink.get",
+      "access": "Any member linking self",
+      "permission": "ownIdentityLink:read",
+      "input": "Empty",
+      "output": "MySlackLink",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "POST",
+      "path": "/v1/me/slack-link/attempts",
+      "action": "mySlackLinkAttempts.create",
+      "access": "Any member linking self",
+      "permission": "ownIdentityLink:write",
+      "input": "Empty",
+      "output": "MySlackLinkAttemptCreated",
+      "event": "",
+      "mcp": "",
+      "idempotency": "none; each call supersedes the member's earlier pending attempt for the workspace",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED",
+        "STATE_CONFLICT",
+        "DEPENDENCY_UNAVAILABLE"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "DELETE",
+      "path": "/v1/me/slack-link",
+      "action": "mySlackLink.delete",
+      "access": "Any member linking self",
+      "permission": "ownIdentityLink:write",
+      "input": "Empty",
+      "output": "MySlackLink",
+      "event": "integration.identity_link_changed",
+      "mcp": "",
+      "idempotency": "natural; repeating it returns the same read with state not_linked",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_INVALID",
+        "AUTH_EXPIRED",
+        "AUTH_FACTOR_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SESSION_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
       "implemented": true
     },
     {
@@ -10609,7 +11062,7 @@ export const clientManifest = {
       "output": "BlobUploadSession",
       "event": "",
       "mcp": "bakery_blobUploads_start",
-      "idempotency": "None: each call opens a new session, and a retry that completes twice stores nothing (recordBlob is insert-on-conflict)",
+      "idempotency": "Idempotency-Key; a new key opens a new session, and a retry that completes twice stores nothing (recordBlob is insert-on-conflict)",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -10632,7 +11085,7 @@ export const clientManifest = {
       "output": "BlobUploadSession",
       "event": "",
       "mcp": "bakery_blobUploads_part",
-      "idempotency": "Natural: a part is keyed by its ordinal, so a retry replaces the same row rather than appending",
+      "idempotency": "Idempotency-Key; a part is keyed by its ordinal, so a retry with a new key replaces the same row rather than appending",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -10657,7 +11110,7 @@ export const clientManifest = {
       "output": "Blob",
       "event": "",
       "mcp": "bakery_blobUploads_complete",
-      "idempotency": "Natural: completing an already-completed session answers with the blob it produced, so a client that never saw the first response can retry safely; recordBlob is insert-on-conflict-do-nothing, so the bytes are stored once",
+      "idempotency": "Idempotency-Key; completing an already-completed session answers with the blob it produced, and recordBlob is insert-on-conflict-do-nothing, so the bytes are stored once",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -11736,6 +12189,55 @@ export const clientManifest = {
         "AUTH_FORBIDDEN",
         "RESOURCE_NOT_FOUND",
         "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "GET",
+      "path": "/v1/integration-connections/{id}/identity-links",
+      "action": "externalIdentityLinks.list",
+      "access": "Admin",
+      "permission": "externalIdentityLink:read",
+      "input": "CursorQuery",
+      "output": "IdentityLinkedPeople",
+      "event": "",
+      "mcp": "bakery_externalIdentityLinks_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integration identity",
+      "method": "DELETE",
+      "path": "/v1/integration-connections/{id}/identity-links/{linkId}",
+      "action": "externalIdentityLinks.delete",
+      "access": "Admin",
+      "permission": "integrationConnection:manage",
+      "input": "Empty",
+      "output": "NoContent",
+      "event": "integration.identity_link_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
         "MALFORMED_REQUEST",
         "SCOPE_REQUIRED"
       ],
@@ -13726,7 +14228,7 @@ export const clientManifest = {
       "output": "MergeAttempt",
       "event": "merge.dispatched",
       "mcp": "bakery_pullRequests_merge",
-      "idempotency": "natural",
+      "idempotency": "Idempotency-Key; the same key answers with the first merge attempt",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -13751,7 +14253,7 @@ export const clientManifest = {
       "output": "MergeReconciliation",
       "event": "merge.reconciled",
       "mcp": "bakery_mergeAttempts_reconcile",
-      "idempotency": "natural",
+      "idempotency": "Idempotency-Key; a new key reconciles again",
       "errors": [
         "AUTH_REQUIRED",
         "AUTH_FORBIDDEN",
@@ -14231,7 +14733,7 @@ export const clientManifest = {
           "x-utf8-max-bytes": 4096
         },
         "budgetLimitUsd": {
-          "description": "Shared ceiling in USD across every child run of the plan, with up to six decimal places; reservations that would exceed it are rejected, and retries never multiply it. Omit for no plan-scoped ceiling.",
+          "description": "Shared ceiling in USD across every child run of the plan, with up to six decimal places; reservations that would exceed it are rejected, and retries never multiply it. Omit for no plan-scoped ceiling. CoordinationPlanCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         }
@@ -14490,7 +14992,7 @@ export const clientManifest = {
           "description": "Identifier of the `parallel` node in the workflow version. A node that is missing or is not a parallel node is refused with `workflow_node_not_parallel`. CoordinationPlanCreateFromWorkflow.nodeId must contain at least 1 characters. CoordinationPlanCreateFromWorkflow.nodeId must contain at most 64 characters."
         },
         "budgetLimitUsd": {
-          "description": "Shared ceiling in USD across every child run of the plan, with up to six decimal places; omit for no plan-scoped ceiling.",
+          "description": "Shared ceiling in USD across every child run of the plan, with up to six decimal places; omit for no plan-scoped ceiling. CoordinationPlanCreateFromWorkflow.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         }
@@ -14673,14 +15175,24 @@ export const clientManifest = {
           "type": "object",
           "properties": {
             "harness": {
-              "type": "string",
-              "enum": [
-                "pi",
-                "claude_code",
-                "codex",
-                "mastra"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "pi",
+                    "claude_code",
+                    "codex",
+                    "mastra"
+                  ],
+                  "description": "A built-in agent: pi, claude_code or codex, or mastra for library packages."
+                },
+                {
+                  "type": "string",
+                  "pattern": "^acp:[a-z0-9-]{1,64}$",
+                  "description": "An Agent Client Protocol agent, written acp:<slug> with a slug of 1 to 64 lowercase letters, digits or dashes."
+                }
               ],
-              "description": "Execution harness selected for this agent version."
+              "description": "Execution harness selected for this agent version: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs."
             },
             "billing": {
               "description": "Optional model billing policy for this agent version.",
@@ -17055,7 +17567,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start.",
+          "description": "Per-run budget in USD for each run this automation version starts, as on a run; defaults to 0, which a workflow with a model step refuses at start. AutomationVersionCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -17784,7 +18296,8 @@ export const clientManifest = {
         "name": {
           "description": "New display name for the workflow, agent, or skill shown in its catalog listing; independent of its immutable slug. DefinitionUpdate.name must contain at most 200 characters.",
           "type": "string",
-          "maxLength": 200
+          "maxLength": 200,
+          "pattern": "\\S"
         },
         "description": {
           "description": "DefinitionUpdate.description may be null in this transport value.",
@@ -20085,7 +20598,7 @@ export const clientManifest = {
           "description": "Body text of the memory's first revision: the learned fact, decision, or recurring pattern being recorded. MemoryCreate.content must contain at most 20000 characters."
         },
         "provenance": {
-          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy; a memory with weak or conflicting provenance is created as proposed, not accepted. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
+          "description": "Promotion evidence for the first revision: the source artifact version, repository scope, author or run, conflict-scan result and expiry/review policy. Validated against the promotion schema and persisted as the revision's sourceArtifactVersionId, confidence, expiresAt and createdBy. Weak or conflicting provenance is refused for a person and a step alike. MemoryCreate.provenance must contain at most 8000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -20132,7 +20645,7 @@ export const clientManifest = {
         "provenance"
       ],
       "additionalProperties": false,
-      "description": "Creates a new repository-scoped memory entry together with its first revision; the entry starts with no earlier revision to supersede.",
+      "description": "Creates a new repository-scoped memory entry together with its first revision. A person's create is active at once; a create from a run step's session is a suggestion: it is stored as proposed, names the step, and is not given to agents until a person sets it active.",
       "$defs": {
         "__schema0": {
           "description": "JSON value node.",
@@ -20523,6 +21036,7 @@ export const clientManifest = {
         "name": {
           "type": "string",
           "maxLength": 200,
+          "pattern": "\\S",
           "description": "Display name shown for this workflow, agent, or automation wherever it is listed for selection. NamedDefinitionCreate.name must contain at most 200 characters."
         },
         "description": {
@@ -20676,6 +21190,10 @@ export const clientManifest = {
             "workflowListings.create",
             "workflowDefinitionProposals.get",
             "workflowDefinitionProposalDecisions.create",
+            "workflowEditProposals.create",
+            "workflowEditProposals.list",
+            "workflowEditProposals.get",
+            "workflowEditProposalDecisions.create",
             "definitionPublishGrants.create",
             "definitionPublishGrants.delete",
             "agentPowerGrants.create",
@@ -20826,6 +21344,7 @@ export const clientManifest = {
             "machines.dispatchBlockers",
             "workers.get",
             "workerAttempts.list",
+            "machines.models",
             "workers.enroll",
             "workerEnrollments.get",
             "workerEnrollments.cancel",
@@ -20837,6 +21356,8 @@ export const clientManifest = {
             "worker.pollLinkRequest",
             "worker.reportInventory",
             "workerComponents.list",
+            "workerAgents.list",
+            "workerAgents.update",
             "workerMaintenance.create",
             "workerMaintenance.list",
             "workerMaintenance.get",
@@ -20863,6 +21384,10 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -20878,6 +21403,8 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
+            "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
             "worker.plugin.files",
@@ -20919,6 +21446,7 @@ export const clientManifest = {
             "memoryRevisions.create",
             "memoryRevisions.list",
             "pullRequests.register",
+            "pullRequests.open",
             "pullRequests.list",
             "reviews.list",
             "reviewFindings.list",
@@ -20997,8 +21525,12 @@ export const clientManifest = {
             "integrationAuthAttempts.create",
             "integrationAuthAttempts.get",
             "integrationAuth.authorizationCallback",
+            "integrationAuth.providerCallback",
             "integrationAuth.setup",
             "integrationAuth.slackIdentityCallback",
+            "mySlackLink.get",
+            "mySlackLinkAttempts.create",
+            "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
             "integrationAppRegistrations.get",
@@ -22425,7 +22957,7 @@ export const clientManifest = {
           ]
         },
         "budgetLimitUsd": {
-          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved.",
+          "description": "Maximum execution budget for this run, in US dollars; inclusive cap 200.000000 with up to six decimal places. New spend stops once the cap is reached and admission is refused with `BUDGET_CAP_EXCEEDED` if it cannot be reserved. RunCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         },
@@ -22759,9 +23291,12 @@ export const clientManifest = {
         "provider": {
           "type": "string",
           "enum": [
-            "github"
+            "github",
+            "anthropic",
+            "openai",
+            "openrouter"
           ],
-          "description": "Fixed credential verifier; no caller-selected endpoint."
+          "description": "Fixed credential verifier; no caller-selected endpoint. github is checked against the GitHub user read; anthropic, openai and openrouter (a coding agent's model API key) are checked once against that provider's fixed models read."
         },
         "name": {
           "type": "string",
@@ -22797,7 +23332,10 @@ export const clientManifest = {
           "type": "array",
           "items": {
             "type": "string",
-            "const": "identity.read",
+            "enum": [
+              "identity.read",
+              "model.inference"
+            ],
             "description": "Default deny: an empty list grants no action. Each array item follows this format."
           }
         },
@@ -23352,10 +23890,10 @@ export const clientManifest = {
       "type": "object",
       "properties": {
         "applicationId": {
+          "description": "Identifier of the Bakery application this task belongs to. Left out for work from a ticket source that names no application; a task with no application names no repository.",
           "type": "string",
           "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Identifier of the Bakery application this task belongs to."
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         },
         "repositoryId": {
           "description": "TaskCreate.repositoryId may be null in this transport value.",
@@ -23464,7 +24002,6 @@ export const clientManifest = {
         }
       },
       "required": [
-        "applicationId",
         "taskType",
         "title"
       ],
@@ -23877,6 +24414,14 @@ export const clientManifest = {
           "minimum": 1,
           "maximum": 9007199254740991,
           "description": "The run version the person saw when they chose to hand the step off. If the run changed since, the submission is refused as a failed precondition and nothing is committed. HandoffContinue.runVersion must be at least 1."
+        },
+        "mode": {
+          "description": "How the person asks the new session to start. fresh always starts a new conversation from the summary and records the reason fresh_requested. exact, or leaving it out, lets the server decide as before: it picks up exactly only when it can prove that is safe, otherwise it starts fresh and says why.",
+          "type": "string",
+          "enum": [
+            "exact",
+            "fresh"
+          ]
         }
       },
       "required": [
@@ -24076,6 +24621,78 @@ export const clientManifest = {
                   }
                 ],
                 "x-utf8-max-bytes": 8000
+              },
+              "agentKey": {
+                "description": "Coding agent this harness component is, set only by agent detection and only on that agent's own component key: claude_code, codex or pi on harness.claude, harness.codex or harness.pi, or acp:<slug> (1 to 64 lowercase letters, digits or dashes) for an Agent Client Protocol agent on harness.acp:<slug>. Omitted for every other component. The server derives whether its actualVersion is supported from this key. WorkerInventoryComponent.agentKey must contain at most 68 characters. WorkerInventoryComponent.agentKey must match the pattern ^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$.",
+                "type": "string",
+                "maxLength": 68,
+                "pattern": "^(?:claude_code|codex|pi|acp:[a-z0-9-]{1,64})$"
+              },
+              "source": {
+                "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key.",
+                "type": "string",
+                "enum": [
+                  "builtin",
+                  "acp_known",
+                  "acp_registry"
+                ]
+              },
+              "featureSteering": {
+                "description": "WorkerInventoryComponent.featureSteering may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent can be steered while a job runs; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "featureToolGateway": {
+                "description": "WorkerInventoryComponent.featureToolGateway may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent can use the Bakery tool gateway; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "featureUsage": {
+                "description": "WorkerInventoryComponent.featureUsage may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "boolean",
+                    "description": "Whether the agent reports token usage; null or omitted when unknown. Only with agentKey."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "signIn": {
+                "description": "Whether the agent's own sign-in status command said it is signed in (exit 0), signed out (exit 1), or neither (unknown, also for an agent with no such command). Only this state word is sent: never the command's output, an account name, a token or any credential content. Required with agentKey, omitted otherwise.",
+                "type": "string",
+                "enum": [
+                  "signed_in",
+                  "signed_out",
+                  "unknown"
+                ]
+              },
+              "detectionTrigger": {
+                "description": "What started the detection run that produced this entry: the worker starting, the fifteen-minute schedule, or a refresh_inventory maintenance request. Required with agentKey, omitted otherwise.",
+                "type": "string",
+                "enum": [
+                  "start",
+                  "schedule",
+                  "refresh"
+                ]
               }
             },
             "required": [
@@ -24476,9 +25093,9 @@ export const clientManifest = {
           "pattern": "^[a-f0-9]{64}$"
         },
         "expectedInventoryRevision": {
-          "description": "Inventory revision the Admin reviewed. When sent and the host has reported newer inventory since, the request is refused with STATE_CONFLICT reason inventory_changed.",
+          "description": "Inventory revision the Admin reviewed. When sent and the host has reported newer inventory since, the request is refused with STATE_CONFLICT reason inventory_changed. WorkerMaintenanceCreate.expectedInventoryRevision must be at least 1.",
           "type": "integer",
-          "minimum": -9007199254740991,
+          "minimum": 1,
           "maximum": 9007199254740991
         }
       },
@@ -24499,9 +25116,9 @@ export const clientManifest = {
         },
         "sequence": {
           "type": "integer",
-          "minimum": -9007199254740991,
+          "minimum": 1,
           "maximum": 9007199254740991,
-          "description": "Per-operation report number starting at 1 with no gaps. An already used number replays the stored answer when the body is identical and is IDEMPOTENCY_PAYLOAD_MISMATCH when it differs; skipping ahead is STATE_CONFLICT."
+          "description": "Per-operation report number starting at 1 with no gaps. An already used number replays the stored answer when the body is identical and is IDEMPOTENCY_PAYLOAD_MISMATCH when it differs; skipping ahead is STATE_CONFLICT. WorkerMaintenanceReport.sequence must be at least 1."
         },
         "phase": {
           "type": "string",
@@ -24559,16 +25176,27 @@ export const clientManifest = {
             "api_metered",
             "local"
           ]
-        },
-        "modelProviderAccountId": {
-          "description": "Verified organization-owned provider account selected for this binding; a null value unlinks the account.",
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
         }
       },
       "additionalProperties": false,
-      "description": "Admin update to one provider binding's placement: enabled state, billing route or linked verified account; never credential material."
+      "description": "Admin update to one provider binding's machine settings: enabled state or billing route; never credential material. Choosing the binding's account is POST .../account-choices, which its owner makes."
+    },
+    "WorkerProviderBindingAccountChoice": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "modelProviderAccountId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Provider account the caller owns, for the binding's provider, that this placement uses from now on. Another person's account is refused with AUTH_FORBIDDEN reason account_not_yours, Admins included."
+        }
+      },
+      "required": [
+        "modelProviderAccountId"
+      ],
+      "additionalProperties": false,
+      "description": "Body for POST /v1/workers/{id}/provider-bindings/{bindingId}/account-choices: the account owner points one placement at one of their own accounts. It changes only the placement's account, never the machine, its enabled state or billing route, and carries no credential material."
     },
     "WorkerProviderAuthAttemptCreate": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24597,7 +25225,7 @@ export const clientManifest = {
           "description": "Protocol phase the worker reports for the attempt."
         },
         "result": {
-          "description": "Strictly redacted protocol result: completion carries the verified billing identity and optional quota observation; credentials are never accepted or stored. WorkerProviderAuthAttemptReport.result must contain at most 32000 UTF-8 bytes.",
+          "description": "Strictly redacted protocol result: completion carries the verified billing identity, an optional quota observation and an optional plan display label; credentials are never accepted or stored. WorkerProviderAuthAttemptReport.result must contain at most 32000 UTF-8 bytes.",
           "anyOf": [
             {
               "type": "string",
@@ -25863,6 +26491,202 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Save as workflow: copies one published version of an unlisted definition into a new listed definition with its own draft, through the same copy writer as Make a copy, whose origin is copy naming the source definition, version and digest. The unlisted source and its runs are unchanged. If-Match is the source definition's version (stale: PRECONDITION_FAILED). Only a person may save; an agent is refused with AUTH_FORBIDDEN, a listed source is STATE_CONFLICT workflow_already_listed, and a source version already copied is STATE_CONFLICT workflow_copy_exists with existingResourceId naming that copy. An Idempotency-Key replay returns the original 201."
     },
+    "WorkflowEditProposalCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "baseDraftVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Draft version the proposal was written against: exactly the version the conversation opened. A draft that has moved on refuses the proposal with PRECONDITION_FAILED. WorkflowEditProposalCreate.baseDraftVersion must be at least 1."
+        },
+        "definition": {
+          "description": "Complete proposed workflow definition document, the same shape a draft saves. It is validated and compared with the current draft, never written to it by this call. WorkflowEditProposalCreate.definition must contain at most 100000 UTF-8 bytes.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "x-utf8-max-bytes": 100000
+        },
+        "conversationId": {
+          "description": "Conversation the proposal came from, when it came from one; it records where the change was asked for and grants nothing.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "baseDraftVersion",
+        "definition"
+      ],
+      "additionalProperties": false,
+      "description": "Proposes a change to a workflow's draft. The proposal is validated against the current draft and stored with a typed change summary and diagnostics; nothing is written to the draft and nothing runs, publishes or activates. Needs the same permission as editing the draft; a catalog workflow is refused with STATE_CONFLICT workflow_locked.",
+      "$defs": {
+        "__schema0": {
+          "description": "JSON value node.",
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "description": "JSON value node.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ]
+              },
+              "description": "JSON object value."
+            }
+          ]
+        }
+      }
+    },
+    "WorkflowEditProposalDecision": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject"
+          ],
+          "description": "approve writes the proposed definition into the draft through the editor's draft update, under the proposal's base draft version; reject records the decision and writes nothing."
+        }
+      },
+      "required": [
+        "decision"
+      ],
+      "additionalProperties": false,
+      "description": "A person decides one proposed workflow edit under its If-Match version. An agent is refused with AUTH_FORBIDDEN; a decided proposal is STATE_CONFLICT; a draft changed since the proposal is PRECONDITION_FAILED and the proposal stays proposed. Approving never publishes or activates."
+    },
     "WorkflowDefinitionProposalDecision": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -26429,12 +27253,13 @@ export const clientManifest = {
         "provider": {
           "type": "string",
           "enum": [
-            "github"
+            "github",
+            "slack"
           ],
-          "description": "Integration provider to authorize against; only github is supported. The server builds the authorization URL from the provider app registered for this Bakery installation, never from request data."
+          "description": "Integration provider to authorize against: github through its registered App, or slack through the OAuth2 client credentials saved for this Bakery installation. The server builds the authorization URL from that registration, never from request data."
         },
         "reconnectConnectionId": {
-          "description": "When reconnecting an existing connection of the caller's organization, identifies it; completion for the same verified GitHub account refreshes that connection, and a different account creates a new pending connection and leaves this one unchanged. An unknown, archived or other organization's connection is refused as not found and no attempt is created.",
+          "description": "When reconnecting an existing connection of the caller's organization, identifies it; completion for the same verified account (the GitHub account, or the Slack workspace) refreshes that connection, and a different account creates a new connection (pending for GitHub until repositories are chosen, enabled for Slack) and leaves this one unchanged. An unknown, archived or other organization's connection is refused as not found and no attempt is created.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -29363,6 +30188,7 @@ export const clientManifest = {
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
+            "delivery.openPullRequest",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -31396,6 +32222,54 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Registers one task-owned pull request from its Bakery repository identity and provider number; the server derives organization, installation, URL, commits, lifecycle and source evidence from live trusted state."
     },
+    "PullRequestOpen": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "repositoryId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Bakery repository to open the pull request in; it must be bound to the task and its enabled selected integration resource."
+        },
+        "headBranch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250,
+          "description": "Branch that holds the changes, already pushed to the repository; any name git accepts. A pull request already open from it into the base is registered instead of a second one. PullRequestOpen.headBranch must contain at least 1 characters. PullRequestOpen.headBranch must contain at most 250 characters."
+        },
+        "baseBranch": {
+          "description": "Branch the changes should merge into; omitted, the repository's default branch. PullRequestOpen.baseBranch must contain at least 1 characters. PullRequestOpen.baseBranch must contain at most 250 characters.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "description": "Pull request title GitHub shows; at most 256 characters, and not only spaces. PullRequestOpen.title must contain at least 1 characters. PullRequestOpen.title must contain at most 256 characters."
+        },
+        "body": {
+          "description": "Pull request description in Markdown; omitted, empty. PullRequestOpen.body must contain at most 65536 characters.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "runId": {
+          "description": "Workflow run of this task and repository that is opening the pull request; omit only when no workflow run opens it.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "required": [
+        "repositoryId",
+        "headBranch",
+        "title"
+      ],
+      "additionalProperties": false,
+      "description": "Opens one task-owned pull request on the provider from a pushed branch and registers it, as pullRequests.register would; the server derives organization, installation, URL and commits from live trusted state."
+    },
     "PullRequestMerge": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -31456,9 +32330,9 @@ export const clientManifest = {
         },
         "sizeBytes": {
           "type": "integer",
-          "minimum": -9007199254740991,
+          "minimum": 0,
           "maximum": 9007199254740991,
-          "description": "Total size of the file in bytes, declared up front and bounded by the 5 GiB per-blob limit. Declaring it lets the server refuse an incomplete assembly instead of accepting a truncated file."
+          "description": "Total size of the file in bytes, declared up front and bounded by the 5 GiB per-blob limit. Declaring it lets the server refuse an incomplete assembly instead of accepting a truncated file. BlobUploadStart.sizeBytes must be at least 0."
         },
         "mediaType": {
           "type": "string",
@@ -33344,7 +34218,7 @@ export const clientManifest = {
         "maxSpendUsd": {
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it."
+          "description": "Stop starting new issues once this much has been spent across the batch's issues. Checked before each new issue starts, so one running issue can go over it. BatchCreate.maxSpendUsd is checked by its handler to be between 0 and 4000."
         },
         "continueMode": {
           "type": "string",
@@ -33517,6 +34391,12 @@ export const clientManifest = {
           "minLength": 1,
           "maxLength": 65536,
           "description": "The OAuth application's client secret. Write-only: it is sealed under the installation key and never returned; saving always replaces the stored secret with this one."
+        },
+        "signingSecret": {
+          "description": "The secret the provider's app signs the requests it sends Bakery with (Slack's signing secret), accepted only for a provider whose manifest declares a signing_secret field. Write-only: it is sealed under the installation key as the next revision of one installation secret and never returned. Leaving it out keeps the signing secret already saved.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536
         }
       },
       "required": [
@@ -33524,7 +34404,7 @@ export const clientManifest = {
         "clientSecret"
       ],
       "additionalProperties": false,
-      "description": "Registers or replaces the OAuth client credentials an installation uses to connect organizations to one integration provider. Both fields are required every time: a replacement states the whole pair, so the stored client ID and secret can never disagree."
+      "description": "Registers or replaces the OAuth client credentials an installation uses to connect organizations to one integration provider. The client ID and secret are required every time: a replacement states the whole pair, so the stored client ID and secret can never disagree. A signing secret is optional and replaced only when sent."
     },
     "McpToolClassificationPut": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -34464,7 +35344,7 @@ export const clientManifest = {
           "maximum": 5
         },
         "budgetLimitUsd": {
-          "description": "Most this batch may spend, in USD.",
+          "description": "Most this batch may spend, in USD. EvaluationBatchCreate.budgetLimitUsd is checked by its handler to be between 0 and 200.",
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$"
         }
@@ -35646,10 +36526,16 @@ export const clientManifest = {
         "includeArchived": {
           "description": "true also lists archived (revoked and retired) machines; omitted or false lists only machines that are not archived.",
           "type": "boolean"
+        },
+        "query": {
+          "description": "Text to find in a machine's name, matched case-insensitively as a substring; wildcard characters match literally. Omitted or blank lists every machine. A cursor is good only with the same query. WorkerListQuery.query must contain at most 200 UTF-8 bytes.",
+          "type": "string",
+          "maxLength": 65536,
+          "x-utf8-max-bytes": 200
         }
       },
       "additionalProperties": false,
-      "description": "Page window for the machine list, with an explicit opt-in to include archived machines that are hidden by default."
+      "description": "Page window for the machine list, with an optional name search and an explicit opt-in to include archived machines that are hidden by default."
     },
     "WorkerLinkCodeInspect": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -35969,7 +36855,7 @@ export const clientManifest = {
         "budgetUsd": {
           "type": "string",
           "pattern": "^-?(?:0|[1-9][0-9]{0,7})(?:\\.[0-9]{1,6})?$",
-          "description": "Most the run may spend on generation, in USD with up to six decimal places. An attempt that is expected to go over it is not started and the run ends budget_exhausted."
+          "description": "Most the run may spend on generation, in USD with up to six decimal places. An attempt that is expected to go over it is not started and the run ends budget_exhausted. PluginAuthoringRunCreate.budgetUsd is checked by its handler to be between 0 and 200."
         },
         "maxAttempts": {
           "type": "integer",
@@ -36541,6 +37427,46 @@ export const clientManifest = {
         }
       }
     },
+    "StepGivenQuery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runStepId": {
+          "description": "Identifier of one pass of the step, from the run's step list. When given, the answer is what that pass was given; when left out, it is the latest pass. A pass of another step or run is not found.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Chooses which pass of a workflow step to describe; a step that repeats has one pass per iteration, each with its own start time, remembered facts and session."
+    },
+    "WorkerAgentUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Turn this agent on or off on this machine. Turning off the default moves the default to the enabled agent highest in the order, or leaves none when no agent is on; turning off the last enabled agent is allowed and leaves the machine with no agent to run jobs.",
+          "type": "boolean"
+        },
+        "position": {
+          "description": "Where this agent goes in the machine's order, counted from 1. The other agents shift to keep the order 1, 2, 3 with no gaps; a number past the end puts the agent last. WorkerAgentUpdate.position must be at least 1. WorkerAgentUpdate.position must be at most 100.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "isDefault": {
+          "description": "True makes this agent the machine's one default, used when a run names no agent; a disabled agent cannot be the default (UNPROCESSABLE). False on the current enabled default is UNPROCESSABLE: choose another default instead.",
+          "type": "boolean"
+        },
+        "autoUpdate": {
+          "description": "Whether Bakery may update this agent on this machine by itself when a newer supported version appears; off by default. Changing it records who changed it and when, and is audited.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Admin change to one coding agent's settings on one machine: on or off, its place in the order, whether it is the default and whether it updates itself. Any field may be left out; nothing else about the agent is writable here."
+    },
     "PluginState": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -36938,6 +37864,91 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "One person's private appearance, language and time zone within one organization, plus the effective language and the languages the server offers, guarded by casVersion for conditional updates. Returned only to its owning member, never as part of a public catalog or list projection, and never containing credentials; changing these preferences configures presentation only and grants no additional access."
+    },
+    "WorkerProviderPlacementList": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placements": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The placement's UUID; the worker names the account folder accounts/<agentKey>/<id> after it."
+              },
+              "agentKey": {
+                "type": "string",
+                "enum": [
+                  "claude_code",
+                  "codex",
+                  "pi"
+                ],
+                "description": "The coding agent this placement signs in to."
+              },
+              "authGeneration": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Rises each time the placement is signed in or signed out, so the worker acts on a sign-out once."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "False while an Admin has turned the placement off; the worker keeps its folder."
+              },
+              "signedOut": {
+                "type": "boolean",
+                "description": "True when the placement was signed out; the worker runs the agent's logout in the folder and deletes the folder."
+              }
+            },
+            "required": [
+              "id",
+              "agentKey",
+              "authGeneration",
+              "enabled",
+              "signedOut"
+            ],
+            "additionalProperties": false,
+            "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. Each array item follows this format."
+          },
+          "description": "The machine's placements in id order; a folder whose placement is missing here is signed out and deleted. WorkerProviderPlacementList.placements must contain at most 500 items."
+        }
+      },
+      "required": [
+        "placements"
+      ],
+      "additionalProperties": false,
+      "description": "Every coding-agent placement on the calling machine, read by that machine's worker with its own credential. Another machine's placements are never included."
+    },
+    "WorkerAttemptAccountPlacement": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "placementId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The enabled, signed-in placement of the job's starter for the job's coding agent on this machine; the worker runs the agent in that placement's folder. Null when the starter has none here, and then the job does not run on a machine that keeps account folders for that agent."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkerAttemptAccountPlacement.placementId may be null in this transport value."
+        }
+      },
+      "required": [
+        "placementId"
+      ],
+      "additionalProperties": false,
+      "description": "The account placement on the calling machine that one leased attempt runs with, read by the worker holding the lease. It is a placement of the person who started the job, and never carries a credential."
     },
     "CoordinationPlan": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -39240,6 +40251,160 @@ export const clientManifest = {
       "additionalProperties": false,
       "description": "Cursor page of WorkerAttemptRead."
     },
+    "Page<MachineModel>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable identity of the model route on this machine."
+              },
+              "provider": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model provider the route calls, such as anthropic or openai."
+              },
+              "model": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Model name the route sends work to."
+              },
+              "harness": {
+                "type": "string",
+                "enum": [
+                  "pi",
+                  "claude_code",
+                  "codex",
+                  "mastra"
+                ],
+                "description": "Coding agent on the machine that runs the model."
+              },
+              "billingRoute": {
+                "type": "string",
+                "enum": [
+                  "subscription",
+                  "api_metered",
+                  "local"
+                ],
+                "description": "How the model's use is paid for: the coding agent's subscription, metered API use, or a local model."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "disabled",
+                  "revoked"
+                ],
+                "description": "Whether the model takes work: active, turned off (disabled), or removed for good (revoked)."
+              },
+              "health": {
+                "type": "string",
+                "enum": [
+                  "healthy",
+                  "degraded",
+                  "open",
+                  "unverified"
+                ],
+                "description": "Last known health: healthy, degraded, open (paused while it is probed) or unverified."
+              },
+              "inferenceVerifiedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the machine last proved the model answers; null before it has."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MachineModel.inferenceVerifiedAt may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the model was added; stable keyset position."
+              }
+            },
+            "required": [
+              "id",
+              "provider",
+              "model",
+              "harness",
+              "billingRoute",
+              "status",
+              "health",
+              "inferenceVerifiedAt",
+              "createdAt"
+            ],
+            "additionalProperties": false,
+            "description": "One model a machine may send work to, read through the machine itself, with no account, endpoint, credential or incident detail."
+          },
+          "description": "MachineModel items in this cursor page. Page<MachineModel>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<MachineModel>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<MachineModel>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<MachineModel>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<MachineModel>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of MachineModel."
+    },
     "NoContent": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "null",
@@ -40459,10 +41624,19 @@ export const clientManifest = {
                 "description": "Stable UUID identifying the task record."
               },
               "applicationId": {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Stable UUID linking this record to the related application entity."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Stable UUID linking this record to the related application entity."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "Task.applicationId may be null in this transport value."
               },
               "repositoryId": {
                 "anyOf": [
@@ -40939,6 +42113,20 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "Stable UUID linking this record to the related task entity."
               },
+              "taskTitle": {
+                "description": "Artifact.taskTitle may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Title of the artifact's task, present only for a reader who can see the task; absent for a reader with a grant to the document alone."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "artifactType": {
                 "type": "string",
                 "enum": [
@@ -41117,6 +42305,20 @@ export const clientManifest = {
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "Stable UUID linking this record to the related author entity."
+              },
+              "authorName": {
+                "description": "ArtifactComment.authorName may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of the comment's author, shown to every reader who can see the comment, including a reader with a grant to the document alone; null when the author has no display name."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               },
               "body": {
                 "anyOf": [
@@ -41841,6 +43043,20 @@ export const clientManifest = {
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
                 "description": "Stable UUID linking this record to the related author entity."
               },
+              "authorName": {
+                "description": "ArtifactVersionMetadata.authorName may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of the version's publisher, shown to every reader who can see the version, including a reader with a grant to the document alone; null when the publisher has no display name."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
               "mediaType": {
                 "type": "string",
                 "maxLength": 65536,
@@ -42421,7 +43637,8 @@ export const clientManifest = {
                   "canceled",
                   "completed",
                   "failed",
-                  "blocked"
+                  "blocked",
+                  "needs_human"
                 ],
                 "description": "Current lifecycle status of the record."
               },
@@ -42761,6 +43978,22 @@ export const clientManifest = {
                 "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
                 "type": "boolean"
               },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "Run.agentWaitReason may be null in the safe projection."
+              },
               "releaseStep": {
                 "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
                 "type": "string",
@@ -42769,6 +44002,92 @@ export const clientManifest = {
                   "no",
                   "unknown"
                 ]
+              },
+              "limitStop": {
+                "description": "Run.limitStop may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "repeatKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 65536,
+                        "description": "Step key of the repeat block that stopped. RunLimitStop.repeatKey must contain at least 1 characters."
+                      },
+                      "iterations": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Rounds the repeat ran before it stopped. RunLimitStop.iterations must be at least 0."
+                      },
+                      "allowed": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Rounds allowed before a person must decide, after earlier decisions. RunLimitStop.allowed must be at least 0."
+                      },
+                      "max": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The repeat's most rounds; no decision goes past it. RunLimitStop.max must be at least 1."
+                      }
+                    },
+                    "required": [
+                      "repeatKey",
+                      "iterations",
+                      "allowed",
+                      "max"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitAgentKey": {
+                "description": "Run.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -42892,7 +44211,8 @@ export const clientManifest = {
                   "completed",
                   "failed",
                   "skipped",
-                  "canceled"
+                  "canceled",
+                  "needs_human"
                 ],
                 "description": "Current lifecycle status of the record."
               },
@@ -44114,7 +45434,8 @@ export const clientManifest = {
                       "comments"
                     ],
                     "additionalProperties": false,
-                    "description": "Structured review-comment context associated with the message."
+                    "description": "Structured review-comment context associated with the message.",
+                    "x-utf8-max-bytes": 32768
                   },
                   {
                     "type": "null",
@@ -48952,9 +50273,11 @@ export const clientManifest = {
               "provider": {
                 "type": "string",
                 "enum": [
-                  "github"
+                  "github",
+                  "linear",
+                  "slack"
                 ],
-                "description": "Integration provider this connection binds; only github is supported."
+                "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
               },
               "label": {
                 "type": "string",
@@ -48965,6 +50288,20 @@ export const clientManifest = {
                 "type": "string",
                 "maxLength": 65536,
                 "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
+              },
+              "installationSettingsUrl": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
               },
               "config": {
                 "anyOf": [
@@ -49059,6 +50396,54 @@ export const clientManifest = {
                 ],
                 "description": "Provider-side permission scopes the connection's credential was consented with, recorded when the connection was established. Informational: what Bakery may do through the connection is governed by explicit Bakery grants, which can be narrower than this provider consent."
               },
+              "grantedScopeNames": {
+                "anyOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "JSON string value."
+                      },
+                      {
+                        "type": "number",
+                        "description": "JSON number value."
+                      },
+                      {
+                        "type": "boolean",
+                        "description": "JSON boolean value."
+                      },
+                      {
+                        "type": "null",
+                        "description": "JSON null value."
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/__schema2"
+                        },
+                        "description": "JSON array value."
+                      },
+                      {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "description": "JSON object key."
+                        },
+                        "additionalProperties": {
+                          "$ref": "#/$defs/__schema2"
+                        },
+                        "description": "JSON object value."
+                      }
+                    ],
+                    "description": "Exact provider scope names granted at the last connect or reconnect, such as channels:read and channels:history, so a client can tell scopes that grantedScopes folds into one level; null for connections that record none, such as GitHub App installations."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.grantedScopeNames may be null in this transport value."
+              },
               "status": {
                 "type": "string",
                 "enum": [
@@ -49068,7 +50453,34 @@ export const clientManifest = {
                   "degraded",
                   "revoked"
                 ],
-                "description": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's health is degraded or auth_required, otherwise `enabled`."
+                "description": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's recorded health is degraded or auth_required, otherwise `enabled`; a requested scope that was not granted shows only in health, because the connection still works."
+              },
+              "health": {
+                "type": "string",
+                "enum": [
+                  "unknown",
+                  "healthy",
+                  "degraded",
+                  "auth_required"
+                ],
+                "description": "Health of the connection: unknown until a check completes, healthy, degraded when the last check found a problem or a requested provider scope was not granted at the last connect or reconnect, or auth_required when the provider refused the credential."
+              },
+              "removedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "admin",
+                      "provider"
+                    ],
+                    "description": "Who removed a revoked connection: provider when the provider removed Bakery (Slack uninstalled the app or revoked its bot token, or GitHub removed its installation), admin when a Bakery Admin removed it; null while the connection is not revoked."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationConnection.removedBy may be null in this transport value."
               },
               "lastCheckedAt": {
                 "anyOf": [
@@ -49115,10 +50527,14 @@ export const clientManifest = {
               "provider",
               "label",
               "externalAccountId",
+              "installationSettingsUrl",
               "config",
               "secretId",
               "grantedScopes",
+              "grantedScopeNames",
               "status",
+              "health",
+              "removedBy",
               "lastCheckedAt",
               "createdAt",
               "createdBy",
@@ -49393,6 +50809,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -51334,6 +52861,10 @@ export const clientManifest = {
                   "workflowListings.create",
                   "workflowDefinitionProposals.get",
                   "workflowDefinitionProposalDecisions.create",
+                  "workflowEditProposals.create",
+                  "workflowEditProposals.list",
+                  "workflowEditProposals.get",
+                  "workflowEditProposalDecisions.create",
                   "definitionPublishGrants.create",
                   "definitionPublishGrants.delete",
                   "agentPowerGrants.create",
@@ -51484,6 +53015,7 @@ export const clientManifest = {
                   "machines.dispatchBlockers",
                   "workers.get",
                   "workerAttempts.list",
+                  "machines.models",
                   "workers.enroll",
                   "workerEnrollments.get",
                   "workerEnrollments.cancel",
@@ -51495,6 +53027,8 @@ export const clientManifest = {
                   "worker.pollLinkRequest",
                   "worker.reportInventory",
                   "workerComponents.list",
+                  "workerAgents.list",
+                  "workerAgents.update",
                   "workerMaintenance.create",
                   "workerMaintenance.list",
                   "workerMaintenance.get",
@@ -51521,6 +53055,10 @@ export const clientManifest = {
                   "workerProviderAuth.create",
                   "workerProviderAuth.get",
                   "workerProviderAuth.cancel",
+                  "workerProviderBindings.check",
+                  "workerProviderBindings.signOut",
+                  "workerProviderBindings.chooseAccount",
+                  "worker.providerPlacements",
                   "worker.reportProviderAuth",
                   "worker.reportMaintenance",
                   "workers.update",
@@ -51536,6 +53074,8 @@ export const clientManifest = {
                   "worker.claim",
                   "worker.repositorySource",
                   "worker.tools.secrets",
+                  "worker.attemptAccountPlacement",
+                  "worker.modelKey",
                   "worker.context",
                   "worker.plugin.broker",
                   "worker.plugin.files",
@@ -51577,6 +53117,7 @@ export const clientManifest = {
                   "memoryRevisions.create",
                   "memoryRevisions.list",
                   "pullRequests.register",
+                  "pullRequests.open",
                   "pullRequests.list",
                   "reviews.list",
                   "reviewFindings.list",
@@ -51655,8 +53196,12 @@ export const clientManifest = {
                   "integrationAuthAttempts.create",
                   "integrationAuthAttempts.get",
                   "integrationAuth.authorizationCallback",
+                  "integrationAuth.providerCallback",
                   "integrationAuth.setup",
                   "integrationAuth.slackIdentityCallback",
+                  "mySlackLink.get",
+                  "mySlackLinkAttempts.create",
+                  "mySlackLink.delete",
                   "integrationInstallations.list",
                   "integrationInstallations.get",
                   "integrationAppRegistrations.get",
@@ -52192,7 +53737,10 @@ export const clientManifest = {
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "const": "identity.read",
+                  "enum": [
+                    "identity.read",
+                    "model.inference"
+                  ],
                   "description": "Actions permitted to use the secret. Each array item follows this format."
                 },
                 "description": "Actions permitted to use the secret."
@@ -52238,20 +53786,43 @@ export const clientManifest = {
               },
               "provider": {
                 "type": "string",
-                "const": "github",
-                "description": "Fixed verified credential provider."
+                "enum": [
+                  "github",
+                  "anthropic",
+                  "openai",
+                  "openrouter"
+                ],
+                "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
               },
               "verifiedProviderAccountId": {
-                "type": "string",
-                "pattern": "^(?:0|[1-9][0-9]*)$",
-                "description": "Positive GitHub account ID selected from bounded authenticated verification."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9][0-9]*)$",
+                    "description": "GitHub account id the credential authenticated as; null for a model API key, whose provider names no account."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SecretMetadata.verifiedProviderAccountId may be null in this transport value."
               },
               "verifiedLogin": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 39,
-                "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
-                "description": "Validated GitHub login selected from verification, never caller supplied."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 39,
+                    "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
+                    "description": "GitHub login the credential authenticated as; null for a model API key."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "SecretMetadata.verifiedLogin may be null in this transport value."
               },
               "activeVersionRevision": {
                 "type": "integer",
@@ -52619,6 +54190,65 @@ export const clientManifest = {
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991,
                         "description": "Optimistic-concurrency version used when updating the record."
+                      },
+                      "suggestedByRunStepId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                      },
+                      "suggestedByStepKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                      },
+                      "suggestedByRunId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                      },
+                      "suggestedByTaskId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                       }
                     },
                     "required": [
@@ -52637,7 +54267,11 @@ export const clientManifest = {
                       "createdByName",
                       "createdAt",
                       "updatedAt",
-                      "version"
+                      "version",
+                      "suggestedByRunStepId",
+                      "suggestedByStepKey",
+                      "suggestedByRunId",
+                      "suggestedByTaskId"
                     ],
                     "additionalProperties": false,
                     "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -52685,6 +54319,50 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "approvedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedBy may be null in this transport value."
+              },
+              "approvedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The approver's display name, or null when there is no approver or no name."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedByName may be null in this transport value."
+              },
+              "approvedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryEntry.approvedAt may be null in this transport value."
               }
             },
             "required": [
@@ -52698,7 +54376,10 @@ export const clientManifest = {
               "status",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "approvedBy",
+              "approvedByName",
+              "approvedAt"
             ],
             "additionalProperties": false,
             "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place."
@@ -53043,6 +54724,65 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "suggestedByRunStepId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+              },
+              "suggestedByStepKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+              },
+              "suggestedByRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+              },
+              "suggestedByTaskId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
               }
             },
             "required": [
@@ -53061,7 +54801,11 @@ export const clientManifest = {
               "createdByName",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "suggestedByRunStepId",
+              "suggestedByStepKey",
+              "suggestedByRunId",
+              "suggestedByTaskId"
             ],
             "additionalProperties": false,
             "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -53382,6 +55126,130 @@ export const clientManifest = {
                   }
                 ],
                 "description": "WorkerHost.archivedAt may be null in this transport value."
+              },
+              "checks": {
+                "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "checkId": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Stable readiness check identifier, including capability:<capability> checks."
+                    },
+                    "componentKey": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "The software component the check is about, or null for a machine-wide check."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkerCheckResult.componentKey may be null in this transport value."
+                    },
+                    "result": {
+                      "type": "string",
+                      "enum": [
+                        "pass",
+                        "fail",
+                        "unknown",
+                        "not_applicable"
+                      ],
+                      "description": "pass, fail, unknown (could not be checked, or the result is out of date) or not_applicable (does not apply to this machine)."
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 65536,
+                          "description": "Bounded safe explanation recorded with the check, or null when it gave none. WorkerCheckResult.reason must contain at most 8192 UTF-8 bytes.",
+                          "x-utf8-max-bytes": 8192
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the value is unavailable."
+                        }
+                      ],
+                      "description": "WorkerCheckResult.reason may be null in this transport value."
+                    },
+                    "observedAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "UTC time the machine observed this result (the Checked column)."
+                    }
+                  },
+                  "required": [
+                    "checkId",
+                    "componentKey",
+                    "result",
+                    "reason",
+                    "observedAt"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed. Each array item follows this format."
+                }
+              },
+              "retirement": {
+                "description": "WorkerHost.retirement may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "principalId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                            "description": "The person who retired the machine, or null when the record names nobody."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerRetirement.principalId may be null in this transport value."
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Their display name, or null when it is not known."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerRetirement.name may be null in this transport value."
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC time the machine was retired."
+                      }
+                    },
+                    "required": [
+                      "principalId",
+                      "name",
+                      "at"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Who retired the machine and when; null unless the machine is retired."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
               },
               "cleanup": {
                 "type": "object",
@@ -54401,6 +56269,144 @@ export const clientManifest = {
                   }
                 ],
                 "description": "Structured adapter support flags, including remote-login support."
+              },
+              "agentKey": {
+                "anyOf": [
+                  {
+                    "description": "Coding agent this component is when the worker's agent detection reported it: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent; null for the worker binary, toolchains and any component detection did not report.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.agentKey may be null in the safe projection."
+              },
+              "signIn": {
+                "anyOf": [
+                  {
+                    "description": "The agent's own sign-in status as the worker last read it: signed_in, signed_out, or unknown when the agent has no status command or its answer was neither. Only this state is stored, never account names, tokens or command output; null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "signed_in",
+                      "signed_out",
+                      "unknown"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.signIn may be null in the safe projection."
+              },
+              "support": {
+                "anyOf": [
+                  {
+                    "description": "Whether actualVersion meets Bakery's minimum supported version for this agent, judged by the server from the shared per-agent table; a version the worker could not read is unsupported. Null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "supported",
+                      "unsupported"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.support may be null in the safe projection."
+              },
+              "supportedRange": {
+                "anyOf": [
+                  {
+                    "description": "The supported version range the support verdict was judged against, such as >=2.1.41; null when agentKey is null or Bakery knows no range for that agent.",
+                    "type": "string",
+                    "maxLength": 65536
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.supportedRange may be null in the safe projection."
+              },
+              "detectionTrigger": {
+                "anyOf": [
+                  {
+                    "description": "What started the detection run that produced this row: start (the worker started), schedule (the fifteen-minute run) or refresh (a refresh_inventory maintenance request); null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "schedule",
+                      "refresh"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.detectionTrigger may be null in the safe projection."
+              },
+              "source": {
+                "anyOf": [
+                  {
+                    "description": "Which list the agent came from: builtin, acp_known (the ACP list shipped with the worker) or acp_registry; null when agentKey is null.",
+                    "type": "string",
+                    "enum": [
+                      "builtin",
+                      "acp_known",
+                      "acp_registry"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.source may be null in the safe projection."
+              },
+              "featureSteering": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent can be steered while a job runs, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureSteering may be null in the safe projection."
+              },
+              "featureToolGateway": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent can use the Bakery tool gateway, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureToolGateway may be null in the safe projection."
+              },
+              "featureUsage": {
+                "anyOf": [
+                  {
+                    "description": "Whether the agent reports token usage, as its detection reported; null when unknown or agentKey is null.",
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerComponent.featureUsage may be null in the safe projection."
               }
             },
             "required": [
@@ -55324,6 +57330,34 @@ export const clientManifest = {
                 "maxLength": 65536,
                 "description": "Provider key the account belongs to."
               },
+              "ownerPrincipalId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID of the one person who owns the account. Only that person may start its sign-in, and no other person's job may use it, Admins included."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "subscription",
+                  "api_key"
+                ],
+                "description": "How the account signs in: subscription for a sign-in kept on a machine, which the server never receives; api_key for a key held once in Bakery's secrets store."
+              },
+              "plan": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Safe display label of the provider plan reported at the last completed sign-in, such as Max or Pro, at most 64 characters on one line; null when none was reported. Never a credential."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "ModelProviderAccount.plan may be null in the safe projection."
+              },
               "billingRoute": {
                 "type": "string",
                 "enum": [
@@ -55425,6 +57459,9 @@ export const clientManifest = {
             "required": [
               "id",
               "provider",
+              "ownerPrincipalId",
+              "kind",
+              "plan",
               "billingRoute",
               "displayIdentity",
               "verifiedAt",
@@ -55435,7 +57472,7 @@ export const clientManifest = {
               "quotaObservedAt"
             ],
             "additionalProperties": false,
-            "description": "One organization-owned provider account with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication."
+            "description": "One provider account, billed to its organization and owned by exactly one person, with its verified billing identity and account-level quota observation. Many machines sharing an account share this row and its single observation — remaining usage is never multiplied. Unverifiable quota stays null with its source and observation time; a display email alone never proves the same billing account. The raw billing identity value is never returned; different organizations never discover each other's accounts through deduplication."
           },
           "description": "ModelProviderAccount items in this cursor page. Page<ModelProviderAccount>.items must contain at most 100 items."
         },
@@ -57639,6 +59676,26 @@ export const clientManifest = {
                   }
                 ],
                 "description": "MergeEntry.blockedReason may be null in this transport value."
+              },
+              "requestedBy": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Principal id of the person or agent whose request queued this merge, so a client can tell its own merge from one someone else started."
+              },
+              "requestedByName": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Display name of whoever queued this merge, or null when that principal has no display name; shown as \"{name} already started this merge\"."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "MergeEntry.requestedByName may be null in this transport value."
               }
             },
             "required": [
@@ -57656,7 +59713,9 @@ export const clientManifest = {
               "createdAt",
               "updatedAt",
               "version",
-              "blockedReason"
+              "blockedReason",
+              "requestedBy",
+              "requestedByName"
             ],
             "additionalProperties": false,
             "description": "One serialized merge-queue attempt for a pull request; the server allows at most one active entry per repository/target branch and requires its linked review cycle and check runs to still match this entry's exact head, base and policy digest before merging proceeds."
@@ -59256,6 +61315,20 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "Stable UUID linking this record to the related task entity."
         },
+        "taskTitle": {
+          "description": "Artifact.taskTitle may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Title of the artifact's task, present only for a reader who can see the task; absent for a reader with a grant to the document alone."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
         "artifactType": {
           "type": "string",
           "enum": [
@@ -59374,6 +61447,20 @@ export const clientManifest = {
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "Stable UUID linking this record to the related author entity."
+        },
+        "authorName": {
+          "description": "ArtifactComment.authorName may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Display name of the comment's author, shown to every reader who can see the comment, including a reader with a grant to the document alone; null when the author has no display name."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         },
         "body": {
           "anyOf": [
@@ -60094,6 +62181,20 @@ export const clientManifest = {
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
           "description": "Stable UUID linking this record to the related author entity."
         },
+        "authorName": {
+          "description": "ArtifactVersionMetadata.authorName may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Display name of the version's publisher, shown to every reader who can see the version, including a reader with a grant to the document alone; null when the publisher has no display name."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
         "mediaType": {
           "type": "string",
           "maxLength": 65536,
@@ -60454,7 +62555,8 @@ export const clientManifest = {
             "completed",
             "failed",
             "skipped",
-            "canceled"
+            "canceled",
+            "needs_human"
           ],
           "description": "Current lifecycle status of the record."
         },
@@ -62095,6 +64197,55 @@ export const clientManifest = {
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "Lowercase SHA-256 canonical digest."
                 },
+                "skipped": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000000,
+                      "description": "How many tree entries the check did not read."
+                    },
+                    "entries": {
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512,
+                            "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "symlink",
+                              "submodule",
+                              "too_large",
+                              "over_limit"
+                            ],
+                            "description": "Why the check did not read this entry."
+                          }
+                        },
+                        "required": [
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One named entry the check did not read."
+                      },
+                      "description": "The first skipped entries the check needed or could name, in tree order."
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "entries"
+                  ],
+                  "additionalProperties": false,
+                  "description": "What the check left unread: links, submodules and files past a limit."
+                },
                 "envelopeDigest": {
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
@@ -62124,6 +64275,7 @@ export const clientManifest = {
                 "mappingDigest",
                 "baseSha",
                 "manifestDigest",
+                "skipped",
                 "envelopeDigest",
                 "envelopeBytes",
                 "decodedBytes",
@@ -62194,6 +64346,55 @@ export const clientManifest = {
                       "pattern": "^[0-9a-f]{64}$",
                       "description": "Lowercase SHA-256 canonical digest."
                     },
+                    "skipped": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000,
+                          "description": "How many tree entries the check did not read."
+                        },
+                        "entries": {
+                          "maxItems": 8,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 512,
+                                "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "symlink",
+                                  "submodule",
+                                  "too_large",
+                                  "over_limit"
+                                ],
+                                "description": "Why the check did not read this entry."
+                              }
+                            },
+                            "required": [
+                              "path",
+                              "reason"
+                            ],
+                            "additionalProperties": false,
+                            "description": "One named entry the check did not read."
+                          },
+                          "description": "The first skipped entries the check needed or could name, in tree order."
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "entries"
+                      ],
+                      "additionalProperties": false,
+                      "description": "What the check left unread: links, submodules and files past a limit."
+                    },
                     "envelopeDigest": {
                       "type": "string",
                       "pattern": "^[0-9a-f]{64}$",
@@ -62223,6 +64424,7 @@ export const clientManifest = {
                     "mappingDigest",
                     "baseSha",
                     "manifestDigest",
+                    "skipped",
                     "envelopeDigest",
                     "envelopeBytes",
                     "decodedBytes",
@@ -62491,6 +64693,46 @@ export const clientManifest = {
               },
               "description": "Exactly one result per policy check; verified independently on publication."
             },
+            "checkFiles": {
+              "description": "Absent on observations made before unsupported checks named their files.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9._-]+$",
+                    "description": "Unique server-owned check identity."
+                  },
+                  "paths": {
+                    "maxItems": 64,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "description": "Canonical bounded relative regular-file path, excluding Git metadata."
+                    },
+                    "description": "Exact manifest-derived file arguments admitted by the finite template; for an unsupported check, the package files it names."
+                  },
+                  "count": {
+                    "description": "Absent on observations made before the total was recorded.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "paths"
+                ],
+                "additionalProperties": false,
+                "description": "The package files one unsupported check names, from its policy."
+              }
+            },
             "readiness": {
               "type": "string",
               "enum": [
@@ -62551,10 +64793,19 @@ export const clientManifest = {
           "description": "Stable UUID identifying the task record."
         },
         "applicationId": {
-          "type": "string",
-          "format": "uuid",
-          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-          "description": "Stable UUID linking this record to the related application entity."
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID linking this record to the related application entity."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "Task.applicationId may be null in this transport value."
         },
         "repositoryId": {
           "anyOf": [
@@ -63270,7 +65521,8 @@ export const clientManifest = {
             "canceled",
             "completed",
             "failed",
-            "blocked"
+            "blocked",
+            "needs_human"
           ],
           "description": "Current lifecycle status of the record."
         },
@@ -63610,6 +65862,22 @@ export const clientManifest = {
           "description": "True while a step of the run is waiting on a model whose provider route has an open incident (the same steps routeContinuations.list offers a choice for); false otherwise and always false for a finished run. Served by runs.get and runs.list; omitted by other run responses.",
           "type": "boolean"
         },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why a queued step of the run cannot start on any machine because of its coding agent: agent_not_enabled when every machine that has the step's agent has it turned off. Null when no step waits on its agent. Served by runs.get and runs.list; omitted by other run responses.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "Run.agentWaitReason may be null in the safe projection."
+        },
         "releaseStep": {
           "description": "Whether the run's frozen workflow plan runs a release step after its merge step: yes when a delivery.deploy step follows delivery.merge, no when none follows or the plan has no merge step, and unknown when the plan cannot be read. Served by runs.get; omitted by other run responses.",
           "type": "string",
@@ -63618,6 +65886,92 @@ export const clientManifest = {
             "no",
             "unknown"
           ]
+        },
+        "limitStop": {
+          "description": "Run.limitStop may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "repeatKey": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 65536,
+                  "description": "Step key of the repeat block that stopped. RunLimitStop.repeatKey must contain at least 1 characters."
+                },
+                "iterations": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Rounds the repeat ran before it stopped. RunLimitStop.iterations must be at least 0."
+                },
+                "allowed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Rounds allowed before a person must decide, after earlier decisions. RunLimitStop.allowed must be at least 0."
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The repeat's most rounds; no decision goes past it. RunLimitStop.max must be at least 1."
+                }
+              },
+              "required": [
+                "repeatKey",
+                "iterations",
+                "allowed",
+                "max"
+              ],
+              "additionalProperties": false,
+              "description": "Where the run stopped to ask a person about more tries, or null. Served by runs.get; omitted by other run responses."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitAgentKey": {
+          "description": "Run.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -64583,7 +66937,8 @@ export const clientManifest = {
                 "comments"
               ],
               "additionalProperties": false,
-              "description": "Structured review-comment context associated with the message."
+              "description": "Structured review-comment context associated with the message.",
+              "x-utf8-max-bytes": 32768
             },
             {
               "type": "null",
@@ -65899,6 +68254,1004 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "Cursor page of WorkflowDefinitionProposal.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "Page<WorkflowEditProposal>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID identifying the edit proposal."
+              },
+              "workflowId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Workflow whose draft the proposal changes."
+              },
+              "draftId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Draft the proposal was made against."
+              },
+              "baseDraftVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Draft version the proposal was made against; approving refuses with PRECONDITION_FAILED when the draft has moved on."
+              },
+              "conversationId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Conversation the proposal came from, or null."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowEditProposal.conversationId may be null in this transport value."
+              },
+              "turnId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Coordinator turn that made the proposal, or null."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowEditProposal.turnId may be null in this transport value."
+              },
+              "definition": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "Complete proposed workflow definition, stored as canonical JSON."
+              },
+              "digest": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "SHA-256 of the canonical proposed definition."
+              },
+              "changeSummary": {
+                "type": "object",
+                "properties": {
+                  "stepsAdded": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Steps the proposal adds. Each array item follows this format."
+                    },
+                    "description": "Steps the proposal adds."
+                  },
+                  "stepsRemoved": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Steps the proposal removes. Each array item follows this format."
+                    },
+                    "description": "Steps the proposal removes."
+                  },
+                  "stepsChanged": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Steps present in both whose content changes. Each array item follows this format."
+                    },
+                    "description": "Steps present in both whose content changes."
+                  },
+                  "requirementChanges": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Changed steps whose requires list changes. Each array item follows this format."
+                    },
+                    "description": "Changed steps whose requires list changes."
+                  },
+                  "bindingChanges": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Changed steps whose action or agent binding changes. Each array item follows this format."
+                    },
+                    "description": "Changed steps whose action or agent binding changes."
+                  },
+                  "workflowAgentsChanged": {
+                    "type": "boolean",
+                    "description": "Whether the definition's workflow-level agents map changes."
+                  },
+                  "otherChanges": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Other top-level definition fields that change, sorted. Each array item follows this format."
+                    },
+                    "description": "Other top-level definition fields that change, sorted."
+                  },
+                  "diagnostics": {
+                    "type": "object",
+                    "properties": {
+                      "valid": {
+                        "type": "boolean",
+                        "description": "Whether the proposed definition validated without errors."
+                      },
+                      "errors": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "JSON Pointer into the proposed definition, or an empty string for the whole document."
+                            },
+                            "code": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Stable validation code."
+                            },
+                            "message": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Human-readable validation message."
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "code",
+                            "message"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Blocking validation findings, at most 100. Each array item follows this format."
+                        },
+                        "description": "Blocking validation findings, at most 100."
+                      },
+                      "warnings": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "JSON Pointer into the proposed definition, or an empty string for the whole document."
+                            },
+                            "code": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Stable validation code."
+                            },
+                            "message": {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Human-readable validation message."
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "code",
+                            "message"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Non-blocking validation findings, at most 100. Each array item follows this format."
+                        },
+                        "description": "Non-blocking validation findings, at most 100."
+                      }
+                    },
+                    "required": [
+                      "valid",
+                      "errors",
+                      "warnings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Validation result of the proposed definition."
+                  }
+                },
+                "required": [
+                  "stepsAdded",
+                  "stepsRemoved",
+                  "stepsChanged",
+                  "requirementChanges",
+                  "bindingChanges",
+                  "workflowAgentsChanged",
+                  "otherChanges",
+                  "diagnostics"
+                ],
+                "additionalProperties": false,
+                "description": "Typed difference from the base draft and the validator's diagnostics."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "proposed",
+                  "applied",
+                  "rejected"
+                ],
+                "description": "proposed until decided; then applied or rejected."
+              },
+              "proposedBy": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Principal that made the proposal: a person or an agent."
+              },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Person who approved or rejected the proposal; null while proposed."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowEditProposal.decidedBy may be null in this transport value."
+              },
+              "decidedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "When the proposal was decided; null while proposed."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowEditProposal.decidedAt may be null in this transport value."
+              },
+              "appliedDraftVersion": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Draft version the approval wrote; null unless applied."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkflowEditProposal.appliedDraftVersion may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the proposal was recorded."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "When the proposal last changed."
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Optimistic-concurrency version a decision must name in If-Match."
+              }
+            },
+            "required": [
+              "id",
+              "workflowId",
+              "draftId",
+              "baseDraftVersion",
+              "conversationId",
+              "turnId",
+              "definition",
+              "digest",
+              "changeSummary",
+              "status",
+              "proposedBy",
+              "decidedBy",
+              "decidedAt",
+              "appliedDraftVersion",
+              "createdAt",
+              "updatedAt",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "A proposed change to a workflow's draft, waiting for a person allowed to edit the draft to approve or reject it. Approving writes it through the editor's draft update; nothing runs, publishes or activates."
+          },
+          "description": "WorkflowEditProposal items in this cursor page. Page<WorkflowEditProposal>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<WorkflowEditProposal>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<WorkflowEditProposal>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<WorkflowEditProposal>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<WorkflowEditProposal>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of WorkflowEditProposal.",
+      "$defs": {
+        "__schema0": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        }
+      }
+    },
+    "WorkflowEditProposal": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying the edit proposal."
+        },
+        "workflowId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Workflow whose draft the proposal changes."
+        },
+        "draftId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Draft the proposal was made against."
+        },
+        "baseDraftVersion": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Draft version the proposal was made against; approving refuses with PRECONDITION_FAILED when the draft has moved on."
+        },
+        "conversationId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Conversation the proposal came from, or null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowEditProposal.conversationId may be null in this transport value."
+        },
+        "turnId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Coordinator turn that made the proposal, or null."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowEditProposal.turnId may be null in this transport value."
+        },
+        "definition": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/__schema0"
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "Complete proposed workflow definition, stored as canonical JSON."
+        },
+        "digest": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "SHA-256 of the canonical proposed definition."
+        },
+        "changeSummary": {
+          "type": "object",
+          "properties": {
+            "stepsAdded": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Steps the proposal adds. Each array item follows this format."
+              },
+              "description": "Steps the proposal adds."
+            },
+            "stepsRemoved": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Steps the proposal removes. Each array item follows this format."
+              },
+              "description": "Steps the proposal removes."
+            },
+            "stepsChanged": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Steps present in both whose content changes. Each array item follows this format."
+              },
+              "description": "Steps present in both whose content changes."
+            },
+            "requirementChanges": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Changed steps whose requires list changes. Each array item follows this format."
+              },
+              "description": "Changed steps whose requires list changes."
+            },
+            "bindingChanges": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Changed steps whose action or agent binding changes. Each array item follows this format."
+              },
+              "description": "Changed steps whose action or agent binding changes."
+            },
+            "workflowAgentsChanged": {
+              "type": "boolean",
+              "description": "Whether the definition's workflow-level agents map changes."
+            },
+            "otherChanges": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Other top-level definition fields that change, sorted. Each array item follows this format."
+              },
+              "description": "Other top-level definition fields that change, sorted."
+            },
+            "diagnostics": {
+              "type": "object",
+              "properties": {
+                "valid": {
+                  "type": "boolean",
+                  "description": "Whether the proposed definition validated without errors."
+                },
+                "errors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "JSON Pointer into the proposed definition, or an empty string for the whole document."
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Stable validation code."
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Human-readable validation message."
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Blocking validation findings, at most 100. Each array item follows this format."
+                  },
+                  "description": "Blocking validation findings, at most 100."
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "JSON Pointer into the proposed definition, or an empty string for the whole document."
+                      },
+                      "code": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Stable validation code."
+                      },
+                      "message": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Human-readable validation message."
+                      }
+                    },
+                    "required": [
+                      "path",
+                      "code",
+                      "message"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Non-blocking validation findings, at most 100. Each array item follows this format."
+                  },
+                  "description": "Non-blocking validation findings, at most 100."
+                }
+              },
+              "required": [
+                "valid",
+                "errors",
+                "warnings"
+              ],
+              "additionalProperties": false,
+              "description": "Validation result of the proposed definition."
+            }
+          },
+          "required": [
+            "stepsAdded",
+            "stepsRemoved",
+            "stepsChanged",
+            "requirementChanges",
+            "bindingChanges",
+            "workflowAgentsChanged",
+            "otherChanges",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "Typed difference from the base draft and the validator's diagnostics."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "proposed",
+            "applied",
+            "rejected"
+          ],
+          "description": "proposed until decided; then applied or rejected."
+        },
+        "proposedBy": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Principal that made the proposal: a person or an agent."
+        },
+        "decidedBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Person who approved or rejected the proposal; null while proposed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowEditProposal.decidedBy may be null in this transport value."
+        },
+        "decidedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "When the proposal was decided; null while proposed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowEditProposal.decidedAt may be null in this transport value."
+        },
+        "appliedDraftVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "description": "Draft version the approval wrote; null unless applied."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "WorkflowEditProposal.appliedDraftVersion may be null in this transport value."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When the proposal was recorded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "When the proposal last changed."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Optimistic-concurrency version a decision must name in If-Match."
+        }
+      },
+      "required": [
+        "id",
+        "workflowId",
+        "draftId",
+        "baseDraftVersion",
+        "conversationId",
+        "turnId",
+        "definition",
+        "digest",
+        "changeSummary",
+        "status",
+        "proposedBy",
+        "decidedBy",
+        "decidedAt",
+        "appliedDraftVersion",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "A proposed change to a workflow's draft, waiting for a person allowed to edit the draft to approve or reject it. Approving writes it through the editor's draft update; nothing runs, publishes or activates.",
       "$defs": {
         "__schema0": {
           "anyOf": [
@@ -72176,9 +75529,11 @@ export const clientManifest = {
         "provider": {
           "type": "string",
           "enum": [
-            "github"
+            "github",
+            "linear",
+            "slack"
           ],
-          "description": "Integration provider this connection binds; only github is supported."
+          "description": "Integration provider this connection binds: github, linear or slack, each a provider registered in this Bakery build."
         },
         "label": {
           "type": "string",
@@ -72189,6 +75544,20 @@ export const clientManifest = {
           "type": "string",
           "maxLength": 65536,
           "description": "Immutable provider account id the connection is bound to, such as the numeric GitHub account id of the installation owner, as a string."
+        },
+        "installationSettingsUrl": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "GitHub page where the installation's repository access is changed, built from the installation's account; null for providers other than GitHub."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.installationSettingsUrl may be null in this transport value."
         },
         "config": {
           "anyOf": [
@@ -72283,6 +75652,54 @@ export const clientManifest = {
           ],
           "description": "Provider-side permission scopes the connection's credential was consented with, recorded when the connection was established. Informational: what Bakery may do through the connection is governed by explicit Bakery grants, which can be narrower than this provider consent."
         },
+        "grantedScopeNames": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "JSON string value."
+                },
+                {
+                  "type": "number",
+                  "description": "JSON number value."
+                },
+                {
+                  "type": "boolean",
+                  "description": "JSON boolean value."
+                },
+                {
+                  "type": "null",
+                  "description": "JSON null value."
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/__schema2"
+                  },
+                  "description": "JSON array value."
+                },
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "description": "JSON object key."
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/$defs/__schema2"
+                  },
+                  "description": "JSON object value."
+                }
+              ],
+              "description": "Exact provider scope names granted at the last connect or reconnect, such as channels:read and channels:history, so a client can tell scopes that grantedScopes folds into one level; null for connections that record none, such as GitHub App installations."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.grantedScopeNames may be null in this transport value."
+        },
         "status": {
           "type": "string",
           "enum": [
@@ -72292,7 +75709,34 @@ export const clientManifest = {
             "degraded",
             "revoked"
           ],
-          "description": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's health is degraded or auth_required, otherwise `enabled`."
+          "description": "Client-facing connection state folded from the stored status and health columns: `pending` after verified setup until an Admin enables it, `revoked` when the provider revoked authorization, `disabled` when an Admin disabled it, `degraded` when an enabled connection's recorded health is degraded or auth_required, otherwise `enabled`; a requested scope that was not granted shows only in health, because the connection still works."
+        },
+        "health": {
+          "type": "string",
+          "enum": [
+            "unknown",
+            "healthy",
+            "degraded",
+            "auth_required"
+          ],
+          "description": "Health of the connection: unknown until a check completes, healthy, degraded when the last check found a problem or a requested provider scope was not granted at the last connect or reconnect, or auth_required when the provider refused the credential."
+        },
+        "removedBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "admin",
+                "provider"
+              ],
+              "description": "Who removed a revoked connection: provider when the provider removed Bakery (Slack uninstalled the app or revoked its bot token, or GitHub removed its installation), admin when a Bakery Admin removed it; null while the connection is not revoked."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationConnection.removedBy may be null in this transport value."
         },
         "lastCheckedAt": {
           "anyOf": [
@@ -72339,10 +75783,14 @@ export const clientManifest = {
         "provider",
         "label",
         "externalAccountId",
+        "installationSettingsUrl",
         "config",
         "secretId",
         "grantedScopes",
+        "grantedScopeNames",
         "status",
+        "health",
+        "removedBy",
         "lastCheckedAt",
         "createdAt",
         "createdBy",
@@ -72563,6 +76011,117 @@ export const clientManifest = {
                     },
                     "additionalProperties": {
                       "$ref": "#/$defs/__schema1"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON object value."
+            }
+          ],
+          "description": "JSON value node."
+        },
+        "__schema2": {
+          "anyOf": [
+            {
+              "type": "string",
+              "description": "JSON string value."
+            },
+            {
+              "type": "number",
+              "description": "JSON number value."
+            },
+            {
+              "type": "boolean",
+              "description": "JSON boolean value."
+            },
+            {
+              "type": "null",
+              "description": "JSON null value."
+            },
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON object value."
+                  }
+                ],
+                "description": "JSON value node."
+              },
+              "description": "JSON array value."
+            },
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "description": "JSON object key."
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "description": "JSON string value."
+                  },
+                  {
+                    "type": "number",
+                    "description": "JSON number value."
+                  },
+                  {
+                    "type": "boolean",
+                    "description": "JSON boolean value."
+                  },
+                  {
+                    "type": "null",
+                    "description": "JSON null value."
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/__schema2"
+                    },
+                    "description": "JSON array value."
+                  },
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "description": "JSON object key."
+                    },
+                    "additionalProperties": {
+                      "$ref": "#/$defs/__schema2"
                     },
                     "description": "JSON object value."
                   }
@@ -74475,6 +78034,10 @@ export const clientManifest = {
             "workflowListings.create",
             "workflowDefinitionProposals.get",
             "workflowDefinitionProposalDecisions.create",
+            "workflowEditProposals.create",
+            "workflowEditProposals.list",
+            "workflowEditProposals.get",
+            "workflowEditProposalDecisions.create",
             "definitionPublishGrants.create",
             "definitionPublishGrants.delete",
             "agentPowerGrants.create",
@@ -74625,6 +78188,7 @@ export const clientManifest = {
             "machines.dispatchBlockers",
             "workers.get",
             "workerAttempts.list",
+            "machines.models",
             "workers.enroll",
             "workerEnrollments.get",
             "workerEnrollments.cancel",
@@ -74636,6 +78200,8 @@ export const clientManifest = {
             "worker.pollLinkRequest",
             "worker.reportInventory",
             "workerComponents.list",
+            "workerAgents.list",
+            "workerAgents.update",
             "workerMaintenance.create",
             "workerMaintenance.list",
             "workerMaintenance.get",
@@ -74662,6 +78228,10 @@ export const clientManifest = {
             "workerProviderAuth.create",
             "workerProviderAuth.get",
             "workerProviderAuth.cancel",
+            "workerProviderBindings.check",
+            "workerProviderBindings.signOut",
+            "workerProviderBindings.chooseAccount",
+            "worker.providerPlacements",
             "worker.reportProviderAuth",
             "worker.reportMaintenance",
             "workers.update",
@@ -74677,6 +78247,8 @@ export const clientManifest = {
             "worker.claim",
             "worker.repositorySource",
             "worker.tools.secrets",
+            "worker.attemptAccountPlacement",
+            "worker.modelKey",
             "worker.context",
             "worker.plugin.broker",
             "worker.plugin.files",
@@ -74718,6 +78290,7 @@ export const clientManifest = {
             "memoryRevisions.create",
             "memoryRevisions.list",
             "pullRequests.register",
+            "pullRequests.open",
             "pullRequests.list",
             "reviews.list",
             "reviewFindings.list",
@@ -74796,8 +78369,12 @@ export const clientManifest = {
             "integrationAuthAttempts.create",
             "integrationAuthAttempts.get",
             "integrationAuth.authorizationCallback",
+            "integrationAuth.providerCallback",
             "integrationAuth.setup",
             "integrationAuth.slackIdentityCallback",
+            "mySlackLink.get",
+            "mySlackLinkAttempts.create",
+            "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
             "integrationAppRegistrations.get",
@@ -75213,7 +78790,10 @@ export const clientManifest = {
           "type": "array",
           "items": {
             "type": "string",
-            "const": "identity.read",
+            "enum": [
+              "identity.read",
+              "model.inference"
+            ],
             "description": "Actions permitted to use the secret. Each array item follows this format."
           },
           "description": "Actions permitted to use the secret."
@@ -75259,20 +78839,43 @@ export const clientManifest = {
         },
         "provider": {
           "type": "string",
-          "const": "github",
-          "description": "Fixed verified credential provider."
+          "enum": [
+            "github",
+            "anthropic",
+            "openai",
+            "openrouter"
+          ],
+          "description": "Credential verifier the secret was checked by: github, or anthropic, openai or openrouter for a coding agent's model API key."
         },
         "verifiedProviderAccountId": {
-          "type": "string",
-          "pattern": "^(?:0|[1-9][0-9]*)$",
-          "description": "Positive GitHub account ID selected from bounded authenticated verification."
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "GitHub account id the credential authenticated as; null for a model API key, whose provider names no account."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SecretMetadata.verifiedProviderAccountId may be null in this transport value."
         },
         "verifiedLogin": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 39,
-          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
-          "description": "Validated GitHub login selected from verification, never caller supplied."
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 39,
+              "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$",
+              "description": "GitHub login the credential authenticated as; null for a model API key."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "SecretMetadata.verifiedLogin may be null in this transport value."
         },
         "activeVersionRevision": {
           "type": "integer",
@@ -75580,6 +79183,65 @@ export const clientManifest = {
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991,
                   "description": "Optimistic-concurrency version used when updating the record."
+                },
+                "suggestedByRunStepId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+                },
+                "suggestedByStepKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+                },
+                "suggestedByRunId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+                },
+                "suggestedByTaskId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
                 }
               },
               "required": [
@@ -75598,7 +79260,11 @@ export const clientManifest = {
                 "createdByName",
                 "createdAt",
                 "updatedAt",
-                "version"
+                "version",
+                "suggestedByRunStepId",
+                "suggestedByStepKey",
+                "suggestedByRunId",
+                "suggestedByTaskId"
               ],
               "additionalProperties": false,
               "description": "The revision currentRevisionId points at, as this reader sees it (its sourceState, sourceName and sourceRevision are judged against the reader's live access at read time), so wording, source, confidence and expiry come with the entry. Null while the entry has no current revision."
@@ -75646,6 +79312,50 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "approvedBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The person who approved a suggested entry and made it active, or null for an entry a person created directly."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedBy may be null in this transport value."
+        },
+        "approvedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The approver's display name, or null when there is no approver or no name."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedByName may be null in this transport value."
+        },
+        "approvedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time a person approved the suggested entry, or null when it was never a suggestion."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryEntry.approvedAt may be null in this transport value."
         }
       },
       "required": [
@@ -75659,7 +79369,10 @@ export const clientManifest = {
         "status",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "approvedBy",
+        "approvedByName",
+        "approvedAt"
       ],
       "additionalProperties": false,
       "description": "Stable repository-scoped learning topic; its currentRevisionId points at the latest accepted memory_revisions row and advances only through the normal compare-and-swap update path, never by editing content in place.",
@@ -75944,6 +79657,65 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "suggestedByRunStepId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run step whose agent suggested this wording, or null when a person wrote it. Null too once that step is deleted."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunStepId may be null in this transport value."
+        },
+        "suggestedByStepKey": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The workflow step key of the step that suggested this wording, or null when a person wrote it."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByStepKey may be null in this transport value."
+        },
+        "suggestedByRunId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The run the suggesting step belongs to, or null when a person wrote this wording."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByRunId may be null in this transport value."
+        },
+        "suggestedByTaskId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The task the suggesting run belongs to, or null when a person wrote this wording. The reader opens it with its own task access."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MemoryRevision.suggestedByTaskId may be null in this transport value."
         }
       },
       "required": [
@@ -75962,7 +79734,11 @@ export const clientManifest = {
         "createdByName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "suggestedByRunStepId",
+        "suggestedByStepKey",
+        "suggestedByRunId",
+        "suggestedByTaskId"
       ],
       "additionalProperties": false,
       "description": "One versioned, confidence-scored statement belonging to a memory entry, created by memoryRevisions.create; confidence reflects model judgment rather than verified fact, and a revision can supersede an earlier one or carry its own expiry after which it stops being offered as active context. sourceArtifactVersionId is null if and only if sourceState is no_access."
@@ -76223,6 +79999,130 @@ export const clientManifest = {
             }
           ],
           "description": "WorkerHost.archivedAt may be null in this transport value."
+        },
+        "checks": {
+          "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "checkId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Stable readiness check identifier, including capability:<capability> checks."
+              },
+              "componentKey": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The software component the check is about, or null for a machine-wide check."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkerCheckResult.componentKey may be null in this transport value."
+              },
+              "result": {
+                "type": "string",
+                "enum": [
+                  "pass",
+                  "fail",
+                  "unknown",
+                  "not_applicable"
+                ],
+                "description": "pass, fail, unknown (could not be checked, or the result is out of date) or not_applicable (does not apply to this machine)."
+              },
+              "reason": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Bounded safe explanation recorded with the check, or null when it gave none. WorkerCheckResult.reason must contain at most 8192 UTF-8 bytes.",
+                    "x-utf8-max-bytes": 8192
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "WorkerCheckResult.reason may be null in this transport value."
+              },
+              "observedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the machine observed this result (the Checked column)."
+              }
+            },
+            "required": [
+              "checkId",
+              "componentKey",
+              "result",
+              "reason",
+              "observedAt"
+            ],
+            "additionalProperties": false,
+            "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed. Each array item follows this format."
+          }
+        },
+        "retirement": {
+          "description": "WorkerHost.retirement may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "principalId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The person who retired the machine, or null when the record names nobody."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerRetirement.principalId may be null in this transport value."
+                },
+                "name": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Their display name, or null when it is not known."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "WorkerRetirement.name may be null in this transport value."
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "UTC time the machine was retired."
+                }
+              },
+              "required": [
+                "principalId",
+                "name",
+                "at"
+              ],
+              "additionalProperties": false,
+              "description": "Who retired the machine and when; null unless the machine is retired."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         },
         "cleanup": {
           "type": "object",
@@ -76935,7 +80835,8 @@ export const clientManifest = {
                 "session_changed",
                 "no_native_evidence",
                 "native_evidence_mismatch",
-                "history_revoked"
+                "history_revoked",
+                "fresh_requested"
               ],
               "description": "Why a continuation would start fresh instead of resuming exactly; set only when decisionMode is fresh_session, otherwise null."
             },
@@ -76988,7 +80889,8 @@ export const clientManifest = {
                 "session_changed",
                 "no_native_evidence",
                 "native_evidence_mismatch",
-                "history_revoked"
+                "history_revoked",
+                "fresh_requested"
               ],
               "description": "Why the continuation started fresh; null for an exact resume, before a hand-over, and for hand-overs recorded before the reason was kept."
             },
@@ -77020,6 +80922,19 @@ export const clientManifest = {
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "description": "UTC timestamp when the step was handed over; null until then."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "continuedWaiting": {
+          "description": "HandoffManifestRecord.continuedWaiting may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "True while the continuation is parked waiting for an uncertain outside action to settle, so the new session has not started; false once it is queued or running; null before a hand-over."
             },
             {
               "type": "null",
@@ -77234,7 +81149,8 @@ export const clientManifest = {
                 "session_changed",
                 "no_native_evidence",
                 "native_evidence_mismatch",
-                "history_revoked"
+                "history_revoked",
+                "fresh_requested"
               ],
               "description": "Why the continuation starts fresh instead of resuming exactly; set only when mode is fresh_session, otherwise null. Continuations admitted before this was recorded read null."
             },
@@ -77383,6 +81299,26 @@ export const clientManifest = {
             }
           ],
           "description": "MergeEntry.blockedReason may be null in this transport value."
+        },
+        "requestedBy": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Principal id of the person or agent whose request queued this merge, so a client can tell its own merge from one someone else started."
+        },
+        "requestedByName": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Display name of whoever queued this merge, or null when that principal has no display name; shown as \"{name} already started this merge\"."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "MergeEntry.requestedByName may be null in this transport value."
         }
       },
       "required": [
@@ -77400,7 +81336,9 @@ export const clientManifest = {
         "createdAt",
         "updatedAt",
         "version",
-        "blockedReason"
+        "blockedReason",
+        "requestedBy",
+        "requestedByName"
       ],
       "additionalProperties": false,
       "description": "One serialized merge-queue attempt for a pull request; the server allows at most one active entry per repository/target branch and requires its linked review cycle and check runs to still match this entry's exact head, base and policy digest before merging proceeds."
@@ -79076,6 +83014,7 @@ export const clientManifest = {
             "coordination.split",
             "delivery.candidate_evidence",
             "delivery.prepare",
+            "delivery.openPullRequest",
             "delivery.merge",
             "delivery.deploy",
             "delivery.health",
@@ -79241,6 +83180,7 @@ export const clientManifest = {
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
+                  "delivery.openPullRequest",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -79452,18 +83392,18 @@ export const clientManifest = {
             "properties": {
               "path": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
               },
               "code": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Stable Bakery code identifying the response outcome."
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
               },
               "message": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Human-readable validation message."
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
               }
             },
             "required": [
@@ -79484,18 +83424,18 @@ export const clientManifest = {
             "properties": {
               "path": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
               },
               "code": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Stable Bakery code identifying the response outcome."
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
               },
               "message": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Human-readable validation message."
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
               }
             },
             "required": [
@@ -79602,6 +83542,7 @@ export const clientManifest = {
                   "coordination.split",
                   "delivery.candidate_evidence",
                   "delivery.prepare",
+                  "delivery.openPullRequest",
                   "delivery.merge",
                   "delivery.deploy",
                   "delivery.health",
@@ -79742,18 +83683,18 @@ export const clientManifest = {
             "properties": {
               "path": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
               },
               "code": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Stable Bakery code identifying the response outcome."
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
               },
               "message": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Human-readable validation message."
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
               }
             },
             "required": [
@@ -80124,8 +84065,8 @@ export const clientManifest = {
                 },
                 "title": {
                   "type": "string",
-                  "maxLength": 65536,
-                  "description": "Human-readable title presented for the problem response."
+                  "maxLength": 200,
+                  "description": "Human-readable title presented for the problem response. Problem.title must contain at most 200 characters."
                 },
                 "status": {
                   "type": "integer",
@@ -80135,8 +84076,8 @@ export const clientManifest = {
                 },
                 "detail": {
                   "type": "string",
-                  "maxLength": 65536,
-                  "description": "Human-readable detail explaining the response outcome."
+                  "maxLength": 2000,
+                  "description": "Human-readable detail explaining the response outcome. Problem.detail must contain at most 2000 characters."
                 },
                 "code": {
                   "type": "string",
@@ -80172,18 +84113,18 @@ export const clientManifest = {
                     "properties": {
                       "path": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                        "maxLength": 500,
+                        "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
                       },
                       "code": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Stable Bakery code identifying the response outcome."
+                        "maxLength": 100,
+                        "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
                       },
                       "message": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Human-readable validation message."
+                        "maxLength": 500,
+                        "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
                       }
                     },
                     "required": [
@@ -80265,7 +84206,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -80477,6 +84418,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "MCP-normalized base64 representation of artifact response bytes up to 1 MiB; REST responses use BinaryArtifactBytes for the raw body."
     },
@@ -80484,6 +84426,7 @@ export const clientManifest = {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "string",
       "format": "base64",
+      "contentEncoding": "base64",
       "pattern": "^$|^(?:[0-9a-zA-Z+/]{4})*(?:(?:[0-9a-zA-Z+/]{2}==)|(?:[0-9a-zA-Z+/]{3}=))?$",
       "description": "An authenticated raw-byte HTTP response, not a JSON envelope, for one file from a published, immutable skill version, verified against that version's manifest digest for this exact path; access is rechecked on every read, including conditional requests. Returned by GET /v1/skill-versions/{id}/files/{path} to a Developer or a worker holding the pinned version and a current lease."
     },
@@ -80679,6 +84622,10 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Current inventory revision used to judge check freshness."
+        },
+        "meteredModelReady": {
+          "type": "boolean",
+          "description": "Whether the machine still takes model work paid by API key although its model check fails: the only blocked capability is model and the machine has an enabled api_secret binding to a live key that allows model.inference. The claim gate then admits only api-route jobs that such a key covers."
         }
       },
       "required": [
@@ -80689,7 +84636,8 @@ export const clientManifest = {
         "blockedCapabilities",
         "failedChecks",
         "credentialGeneration",
-        "inventoryRevision"
+        "inventoryRevision",
+        "meteredModelReady"
       ],
       "additionalProperties": false,
       "description": "Safe per-machine dispatch gate projection. Freshness is evaluated against the host credential generation, inventory revision and check expiry by the same dispatchGate rule the worker claim gate uses, which also folds in host status, desired mode and heartbeat connectivity; stale results are omitted."
@@ -81246,6 +85194,130 @@ export const clientManifest = {
                     }
                   ],
                   "description": "WorkerHost.archivedAt may be null in this transport value."
+                },
+                "checks": {
+                  "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "checkId": {
+                        "type": "string",
+                        "maxLength": 65536,
+                        "description": "Stable readiness check identifier, including capability:<capability> checks."
+                      },
+                      "componentKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The software component the check is about, or null for a machine-wide check."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerCheckResult.componentKey may be null in this transport value."
+                      },
+                      "result": {
+                        "type": "string",
+                        "enum": [
+                          "pass",
+                          "fail",
+                          "unknown",
+                          "not_applicable"
+                        ],
+                        "description": "pass, fail, unknown (could not be checked, or the result is out of date) or not_applicable (does not apply to this machine)."
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "Bounded safe explanation recorded with the check, or null when it gave none. WorkerCheckResult.reason must contain at most 8192 UTF-8 bytes.",
+                            "x-utf8-max-bytes": 8192
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "WorkerCheckResult.reason may be null in this transport value."
+                      },
+                      "observedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC time the machine observed this result (the Checked column)."
+                      }
+                    },
+                    "required": [
+                      "checkId",
+                      "componentKey",
+                      "result",
+                      "reason",
+                      "observedAt"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Every readiness check the machine last reported, passed or not, with its result and when it was observed. Each array item follows this format."
+                  }
+                },
+                "retirement": {
+                  "description": "WorkerHost.retirement may be null in this transport value.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "principalId": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                              "description": "The person who retired the machine, or null when the record names nobody."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerRetirement.principalId may be null in this transport value."
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 65536,
+                              "description": "Their display name, or null when it is not known."
+                            },
+                            {
+                              "type": "null",
+                              "description": "Null indicates that the value is unavailable."
+                            }
+                          ],
+                          "description": "WorkerRetirement.name may be null in this transport value."
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                          "description": "UTC time the machine was retired."
+                        }
+                      },
+                      "required": [
+                        "principalId",
+                        "name",
+                        "at"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Who retired the machine and when; null unless the machine is retired."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ]
                 },
                 "cleanup": {
                   "type": "object",
@@ -83344,8 +87416,8 @@ export const clientManifest = {
         },
         "title": {
           "type": "string",
-          "maxLength": 65536,
-          "description": "Human-readable title presented for the problem response."
+          "maxLength": 200,
+          "description": "Human-readable title presented for the problem response. Problem.title must contain at most 200 characters."
         },
         "status": {
           "type": "integer",
@@ -83355,8 +87427,8 @@ export const clientManifest = {
         },
         "detail": {
           "type": "string",
-          "maxLength": 65536,
-          "description": "Human-readable detail explaining the response outcome."
+          "maxLength": 2000,
+          "description": "Human-readable detail explaining the response outcome. Problem.detail must contain at most 2000 characters."
         },
         "code": {
           "type": "string",
@@ -83392,18 +87464,18 @@ export const clientManifest = {
             "properties": {
               "path": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                "maxLength": 500,
+                "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
               },
               "code": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Stable Bakery code identifying the response outcome."
+                "maxLength": 100,
+                "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
               },
               "message": {
                 "type": "string",
-                "maxLength": 65536,
-                "description": "Human-readable validation message."
+                "maxLength": 500,
+                "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
               }
             },
             "required": [
@@ -83485,7 +87557,7 @@ export const clientManifest = {
           "maxLength": 65536
         },
         "existingResourceId": {
-          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+          "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
           "type": "string",
           "format": "uuid",
           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -83501,7 +87573,7 @@ export const clientManifest = {
         "retryable"
       ],
       "additionalProperties": false,
-      "description": "RFC 9457 problem-details body returned for every Bakery REST/MCP/WS failure: `type` is the primary identifier, `code` its stable registry alias, and `status` matches the actual response status, with `requestId`/`traceId` for correlation. `issues`, `retryAfterSeconds`, `reason`, and the sync-specific reset fields are present only when that failure kind applies.",
+      "description": "RFC 9457 problem-details body returned for every Bakery REST/MCP/WS failure: `type` is the primary identifier, `code` its stable registry alias, and `status` matches the actual response status, with `requestId`/`traceId` for correlation. `issues`, `retryAfterSeconds`, `reason`, and the sync-specific reset fields are present only when that failure kind applies. Members beyond these take at most 8000 bytes together.",
       "$defs": {
         "__schema0": {
           "anyOf": [
@@ -83706,8 +87778,8 @@ export const clientManifest = {
                 },
                 "title": {
                   "type": "string",
-                  "maxLength": 65536,
-                  "description": "Human-readable title presented for the problem response."
+                  "maxLength": 200,
+                  "description": "Human-readable title presented for the problem response. Problem.title must contain at most 200 characters."
                 },
                 "status": {
                   "type": "integer",
@@ -83717,8 +87789,8 @@ export const clientManifest = {
                 },
                 "detail": {
                   "type": "string",
-                  "maxLength": 65536,
-                  "description": "Human-readable detail explaining the response outcome."
+                  "maxLength": 2000,
+                  "description": "Human-readable detail explaining the response outcome. Problem.detail must contain at most 2000 characters."
                 },
                 "code": {
                   "type": "string",
@@ -83754,18 +87826,18 @@ export const clientManifest = {
                     "properties": {
                       "path": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                        "maxLength": 500,
+                        "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
                       },
                       "code": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Stable Bakery code identifying the response outcome."
+                        "maxLength": 100,
+                        "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
                       },
                       "message": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Human-readable validation message."
+                        "maxLength": 500,
+                        "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
                       }
                     },
                     "required": [
@@ -83847,7 +87919,7 @@ export const clientManifest = {
                   "maxLength": 65536
                 },
                 "existingResourceId": {
-                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                  "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                   "type": "string",
                   "format": "uuid",
                   "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -83889,6 +87961,62 @@ export const clientManifest = {
           "minimum": -9007199254740991,
           "maximum": 9007199254740991,
           "description": "Optimistic-concurrency version used when updating the record."
+        },
+        "agentWaitReason": {
+          "anyOf": [
+            {
+              "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+              "type": "string",
+              "enum": [
+                "agent_not_enabled"
+              ]
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+        },
+        "agentWaitAgentKey": {
+          "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "agentWaitMachines": {
+          "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "workerHostId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The machine's display name."
+              }
+            },
+            "required": [
+              "workerHostId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+          }
         }
       },
       "required": [
@@ -84116,8 +88244,8 @@ export const clientManifest = {
                       },
                       "title": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Human-readable title presented for the problem response."
+                        "maxLength": 200,
+                        "description": "Human-readable title presented for the problem response. Problem.title must contain at most 200 characters."
                       },
                       "status": {
                         "type": "integer",
@@ -84127,8 +88255,8 @@ export const clientManifest = {
                       },
                       "detail": {
                         "type": "string",
-                        "maxLength": 65536,
-                        "description": "Human-readable detail explaining the response outcome."
+                        "maxLength": 2000,
+                        "description": "Human-readable detail explaining the response outcome. Problem.detail must contain at most 2000 characters."
                       },
                       "code": {
                         "type": "string",
@@ -84164,18 +88292,18 @@ export const clientManifest = {
                           "properties": {
                             "path": {
                               "type": "string",
-                              "maxLength": 65536,
-                              "description": "JSON Pointer into the submitted definition, or an empty string for the whole document."
+                              "maxLength": 500,
+                              "description": "JSON Pointer into the submitted definition, or an empty string for the whole document. ValidationIssue.path must contain at most 500 characters."
                             },
                             "code": {
                               "type": "string",
-                              "maxLength": 65536,
-                              "description": "Stable Bakery code identifying the response outcome."
+                              "maxLength": 100,
+                              "description": "Stable Bakery code identifying the response outcome. ValidationIssue.code must contain at most 100 characters."
                             },
                             "message": {
                               "type": "string",
-                              "maxLength": 65536,
-                              "description": "Human-readable validation message."
+                              "maxLength": 500,
+                              "description": "Human-readable validation message. ValidationIssue.message must contain at most 500 characters."
                             }
                           },
                           "required": [
@@ -84257,7 +88385,7 @@ export const clientManifest = {
                         "maxLength": 65536
                       },
                       "existingResourceId": {
-                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version. Absent for every other problem.",
+                        "description": "Identifier of the existing resource a 409 STATE_CONFLICT points the caller to instead of creating another: for reason workflow_copy_exists, the listed definition already copied from that source version; for reason inspection_in_flight, the repository readiness check already running. Absent for every other problem.",
                         "type": "string",
                         "format": "uuid",
                         "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -84299,6 +88427,62 @@ export const clientManifest = {
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
                 "description": "Optimistic-concurrency version used when updating the record."
+              },
+              "agentWaitReason": {
+                "anyOf": [
+                  {
+                    "description": "Why the turn's queued job cannot start: agent_not_enabled when its agent is turned off on every machine that reports it; null otherwise.",
+                    "type": "string",
+                    "enum": [
+                      "agent_not_enabled"
+                    ]
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "ConversationTurn.agentWaitReason may be null in the safe projection."
+              },
+              "agentWaitAgentKey": {
+                "description": "ConversationTurn.agentWaitAgentKey may be null in this transport value.",
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The agent the queued job waits for (its harness key, such as claude_code) when agentWaitReason is set; null otherwise."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ]
+              },
+              "agentWaitMachines": {
+                "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null.",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "workerHostId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "description": "The machine (worker host) id, for the PATCH /v1/workers/{id}/agents/{agentKey} call that turns the agent on."
+                    },
+                    "name": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The machine's display name."
+                    }
+                  },
+                  "required": [
+                    "workerHostId",
+                    "name"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Machines that report the waiting agent but have it turned off, not counting revoked machines; at most 20, ordered by name. Empty when agentWaitReason is null. Each array item follows this format."
+                }
               }
             },
             "required": [
@@ -85173,6 +89357,7 @@ export const clientManifest = {
               "auditRetention:manage",
               "worker:read",
               "worker:manage",
+              "providerAccount:manageOwn",
               "providerRoute:read",
               "providerRoute:manage",
               "providerIncident:read",
@@ -85229,6 +89414,8 @@ export const clientManifest = {
               "organizationInvitation:manage",
               "integrationAuthAttempt:manage",
               "integrationAuthAttempt:read",
+              "ownIdentityLink:read",
+              "ownIdentityLink:write",
               "integrationInstallation:read",
               "backup:read",
               "backup:manage",
@@ -86711,9 +90898,11 @@ export const clientManifest = {
         "provider": {
           "type": "string",
           "enum": [
-            "github"
+            "github",
+            "linear",
+            "slack"
           ],
-          "description": "Integration provider this attempt authorizes against; only github is supported."
+          "description": "Integration provider this attempt authorizes against: github, linear or slack, each a provider registered in this Bakery build."
         },
         "reconnectConnectionId": {
           "anyOf": [
@@ -87603,6 +91792,93 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "IdentityLinkedPeople": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "linkedCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Current members with a current link through this connection's workspace, across every page."
+        },
+        "memberCount": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Current human members of the organization, linked or not."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "linkId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the link; the path parameter an administrator removes it by."
+              },
+              "principalId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the member who linked their Slack account."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The member's name as Bakery shows it."
+              },
+              "linkedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "UTC time the member proved the Slack account and the link began."
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Optimistic-concurrency version of the link, sent as If-Match to remove it."
+              }
+            },
+            "required": [
+              "linkId",
+              "principalId",
+              "displayName",
+              "linkedAt",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "One page of linked members, oldest link first; a member whose membership ended is not listed. Each array item follows this format."
+          },
+          "description": "One page of linked members, oldest link first; a member whose membership ended is not listed."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque continuation token for the next page, or null when this page is the end."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IdentityLinkedPeople.nextCursor may be null in this transport value."
+        }
+      },
+      "required": [
+        "linkedCount",
+        "memberCount",
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "The organization's current members who linked their Slack account through one connection's workspace, oldest link first, with the count line an administrator reads above them."
     },
     "TicketSource": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -97346,11 +101622,11 @@ export const clientManifest = {
         },
         "truncated": {
           "type": "boolean",
-          "description": "True when more events matched the window than the row limit allowed; narrow the window and export again."
+          "description": "True when the export was cut at its row limit (10,000 events) or its byte limit (8 MiB of JSON Lines); content holds the oldest events, so narrow the window and export again for the rest."
         },
         "content": {
           "type": "string",
-          "maxLength": 65536,
+          "maxLength": 8388608,
           "description": "The JSON Lines document: one AuditEvent JSON object per line."
         }
       },
@@ -100380,6 +104656,19 @@ export const clientManifest = {
           ],
           "description": "IntegrationAppRegistration.ownerType may be null in this transport value."
         },
+        "public": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "description": "Whether any GitHub account may install the App: true when public, false when only the owning account can, or null when unknown, such as an App added with existing credentials or when unregistered."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationAppRegistration.public may be null in this transport value."
+        },
         "htmlUrl": {
           "anyOf": [
             {
@@ -100594,6 +104883,7 @@ export const clientManifest = {
         "ownerLogin",
         "ownerId",
         "ownerType",
+        "public",
         "htmlUrl",
         "permissions",
         "events",
@@ -113525,6 +117815,21 @@ export const clientManifest = {
           ],
           "description": "IntegrationClientCredentials.clientSecretSavedAt may be null in the safe projection."
         },
+        "signingSecretSavedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC timestamp at which the current signing secret was saved, or null while none is saved. The signing secret is never shown; this is how an administrator tells one is saved and when it was replaced."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "IntegrationClientCredentials.signingSecretSavedAt may be null in the safe projection."
+        },
         "callbackUrl": {
           "type": "string",
           "format": "uri",
@@ -113542,6 +117847,7 @@ export const clientManifest = {
         "configured",
         "clientId",
         "clientSecretSavedAt",
+        "signingSecretSavedAt",
         "callbackUrl",
         "version"
       ],
@@ -114931,7 +119237,7 @@ export const clientManifest = {
             {
               "type": "string",
               "maxLength": 65536,
-              "description": "When status is unreachable, why in one code (SOURCE_TIMEOUT, SOURCE_UNAVAILABLE, SOURCE_ORIGIN_REJECTED, SOURCE_INVALID, SOURCE_LIMIT_EXCEEDED or SOURCE_REVISION_MISMATCH); null otherwise."
+              "description": "When status is unreachable, why in one code (SOURCE_TIMEOUT, SOURCE_UNAVAILABLE, SOURCE_ORIGIN_REJECTED, SOURCE_INVALID, SOURCE_LIMIT_EXCEEDED, SOURCE_REVISION_MISMATCH or SOURCE_REVISION_NOT_FOUND); null otherwise."
             },
             {
               "type": "null",
@@ -115477,9 +119783,9 @@ export const clientManifest = {
                 "description": "JSON object value."
               }
             ],
-            "description": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code and message in plain words; at most 50. Each array item follows this format."
+            "description": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code, message in plain words, and missingPath: for referenced_file_missing the skill-relative path the instructions name, which adding a file at that path fixes; null when a file with that name in other letter case already exists (the link must change instead), and for every other code. At most 50. Each array item follows this format."
           },
-          "description": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code and message in plain words; at most 50."
+          "description": "Each problem with file (the file's path, or null when it is about the skill as a whole), line (or null), code, message in plain words, and missingPath: for referenced_file_missing the skill-relative path the instructions name, which adding a file at that path fixes; null when a file with that name in other letter case already exists (the link must change instead), and for every other code. At most 50."
         },
         "draftVersion": {
           "type": "integer",
@@ -116146,6 +120452,66 @@ export const clientManifest = {
               "description": "Null indicates that the value is unavailable."
             }
           ]
+        },
+        "nextAsk": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                  "description": "UTC time the next ask is made if nobody has answered by then: the first ask plus the step's waiting hours."
+                },
+                "askedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                      "description": "UTC time the next ask was made, or null while it is still to come."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "RunRequestNextAsk.askedAt may be null in this transport value."
+                },
+                "who": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The person, group or role asked next, by its current name, or null when it can no longer be found."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "RunRequestNextAsk.who may be null in this transport value."
+                }
+              },
+              "required": [
+                "dueAt",
+                "askedAt",
+                "who"
+              ],
+              "additionalProperties": false,
+              "description": "Who the step asks next if nobody answers this first request, and when; null when the step names nobody to ask next or this request was itself the next ask."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "RunRequest.nextAsk may be null in this transport value."
+        },
+        "passedOn": {
+          "type": "boolean",
+          "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
         }
       },
       "required": [
@@ -116164,7 +120530,9 @@ export const clientManifest = {
         "fallbackForName",
         "createdAt",
         "updatedAt",
-        "version"
+        "version",
+        "nextAsk",
+        "passedOn"
       ],
       "additionalProperties": false,
       "description": "A request: one person asked for one thing on one run, with how it stands."
@@ -116443,6 +120811,66 @@ export const clientManifest = {
                     "description": "Null indicates that the value is unavailable."
                   }
                 ]
+              },
+              "nextAsk": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "dueAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                        "description": "UTC time the next ask is made if nobody has answered by then: the first ask plus the step's waiting hours."
+                      },
+                      "askedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                            "description": "UTC time the next ask was made, or null while it is still to come."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "RunRequestNextAsk.askedAt may be null in this transport value."
+                      },
+                      "who": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The person, group or role asked next, by its current name, or null when it can no longer be found."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "RunRequestNextAsk.who may be null in this transport value."
+                      }
+                    },
+                    "required": [
+                      "dueAt",
+                      "askedAt",
+                      "who"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Who the step asks next if nobody answers this first request, and when; null when the step names nobody to ask next or this request was itself the next ask."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "RunRequest.nextAsk may be null in this transport value."
+              },
+              "passedOn": {
+                "type": "boolean",
+                "description": "True when this request is the step's next ask, made because nobody answered the first one in time."
               }
             },
             "required": [
@@ -116461,7 +120889,9 @@ export const clientManifest = {
               "fallbackForName",
               "createdAt",
               "updatedAt",
-              "version"
+              "version",
+              "nextAsk",
+              "passedOn"
             ],
             "additionalProperties": false,
             "description": "Requests in newest-first order; bounded to the most recent fifty. Each array item follows this format."
@@ -116876,6 +121306,12 @@ export const clientManifest = {
               "contentRemoved": {
                 "type": "boolean",
                 "description": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders."
+              },
+              "version": {
+                "description": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
               },
               "updatedAt": {
                 "type": "string",
@@ -117418,6 +121854,12 @@ export const clientManifest = {
             "contentRemoved": {
               "type": "boolean",
               "description": "True when the file's current contents were removed by retention or an Admin purge; the entry stays as a record of the file. Always false for folders."
+            },
+            "version": {
+              "description": "The entry's optimistic concurrency version; send it as If-Match (bakery_files_write's version) to replace, move, delete or restore it.",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
             },
             "updatedAt": {
               "type": "string",
@@ -122606,6 +127048,18 @@ export const clientManifest = {
           "maximum": 9007199254740991,
           "description": "Other database transactions of the server role that began before the hold and are still open."
         },
+        "livePluginRuns": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Plugin authoring runs still running that reported within the last 15 minutes; a run silent longer is treated as interrupted and not waited for."
+        },
+        "liveMachineOperations": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Machine maintenance operations a machine has already started (applying or reconciling) that are not final, not past their expiry, and on a machine that reported in the last 60 seconds. A request still queued, waiting or needing attention is not counted, and neither is one on a machine that stopped reporting."
+        },
         "retryAfterSeconds": {
           "type": "integer",
           "minimum": -9007199254740991,
@@ -122619,6 +127073,8 @@ export const clientManifest = {
         "leaseExpiresAt",
         "liveAttempts",
         "openTransactions",
+        "livePluginRuns",
+        "liveMachineOperations",
         "retryAfterSeconds"
       ],
       "additionalProperties": false,
@@ -125498,6 +129954,21 @@ export const clientManifest = {
           "format": "date-time",
           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
           "description": "UTC timestamp after which the code no longer works."
+        },
+        "repairsWorkerHostId": {
+          "description": "WorkerLinkCodeInspection.repairsWorkerHostId may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The machine this code repairs (Set up again), or null for a code that adds a new machine. The terminal on a linked computer re-links only when this is the machine it is registered as."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
         }
       },
       "required": [
@@ -128856,6 +133327,647 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "What a step was given: the sourced-memory facts and pinned documents in use when it started, redacted to the reader."
+    },
+    "MySlackLink": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "connection": {
+          "type": "string",
+          "enum": [
+            "none",
+            "setup_unfinished",
+            "working",
+            "not_working"
+          ],
+          "description": "The organization's Slack connection: none when no Slack app credentials are saved and no connection exists; setup_unfinished when credentials are saved or a connection is pending but none has been enabled; working when a connection is enabled and its health is healthy or unknown; not_working when the connection is turned off, removed, or needs reconnecting."
+        },
+        "workspaceName": {
+          "description": "Name of the connected Slack workspace; present only when a connection exists and Slack gave it a name.",
+          "type": "string",
+          "maxLength": 65536
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "not_linked",
+            "linked",
+            "removed_by_admin"
+          ],
+          "description": "not_linked when the member has no link; linked when the member's Slack account is linked in the connected workspace; removed_by_admin when an administrator removed the member's last link."
+        },
+        "linkedAt": {
+          "description": "UTC timestamp at which the member proved their Slack account; present only when state is linked.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "removedAt": {
+          "description": "UTC timestamp at which an administrator removed the link; present only when state is removed_by_admin.",
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        }
+      },
+      "required": [
+        "connection",
+        "state"
+      ],
+      "additionalProperties": false,
+      "description": "The signed-in member's own Slack link in the organization being viewed, with the state of the organization's Slack connection. It carries no Slack user id, token or email."
+    },
+    "MySlackLinkAttemptCreated": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "authorizationUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "Slack's OpenID Connect sign-in address, built from the organization's Slack app client id, Bakery's fixed identity callback and the connected workspace, carrying the single-use state and nonce; shown only in this response."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "UTC timestamp fifteen minutes after the attempt was created, after which the state is refused."
+        }
+      },
+      "required": [
+        "authorizationUrl",
+        "expiresAt"
+      ],
+      "additionalProperties": false,
+      "description": "Returned once to the member's browser to start Sign in with Slack. The address carries an opaque single-use state and nonce only, never a token or the member's identity."
+    },
+    "WorkerAgent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentKey": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Plain name of the agent as people know it, such as Claude Code."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "builtin",
+            "acp_known",
+            "acp_registry"
+          ],
+          "description": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent."
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.version may be null in the safe projection."
+        },
+        "latestVersion": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Newest version the release check offers for this agent; null when unknown."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.latestVersion may be null in the safe projection."
+        },
+        "support": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "supported",
+                "unsupported"
+              ],
+              "description": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.support may be null in the safe projection."
+        },
+        "supportedRange": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.supportedRange may be null in the safe projection."
+        },
+        "signIn": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "signed_in",
+                "signed_out",
+                "unknown"
+              ],
+              "description": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.signIn may be null in the safe projection."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ready",
+            "sign_in",
+            "update_available",
+            "unsupported_version",
+            "not_detected"
+          ],
+          "description": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it)."
+        },
+        "features": {
+          "type": "object",
+          "properties": {
+            "steering": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether a person can steer the agent while it runs; null when not known."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.steering may be null in the safe projection."
+            },
+            "toolGateway": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether the agent can use Bakery tools through the tool gateway; null when not known."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.toolGateway may be null in the safe projection."
+            },
+            "usage": {
+              "anyOf": [
+                {
+                  "type": "boolean",
+                  "description": "Whether the agent reports token usage; null when not known, never read as zero."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "WorkerAgentFeatures.usage may be null in the safe projection."
+            }
+          },
+          "required": [
+            "steering",
+            "toolGateway",
+            "usage"
+          ],
+          "additionalProperties": false,
+          "description": "Which Bakery features this agent supports."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here."
+        },
+        "position": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off."
+        },
+        "isDefault": {
+          "type": "boolean",
+          "description": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one."
+        },
+        "autoUpdate": {
+          "type": "boolean",
+          "description": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on."
+        },
+        "autoUpdateSetBy": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "The person who last changed autoUpdate; null when nobody has."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.autoUpdateSetBy may be null in the safe projection."
+        },
+        "autoUpdateSetAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time autoUpdate was last changed; null when it never was."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.autoUpdateSetAt may be null in the safe projection."
+        },
+        "lastDetectedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "WorkerAgent.lastDetectedAt may be null in the safe projection."
+        },
+        "settingsVersion": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Version of this agent's settings, sent back as If-Match when changing them."
+        }
+      },
+      "required": [
+        "agentKey",
+        "displayName",
+        "source",
+        "version",
+        "latestVersion",
+        "support",
+        "supportedRange",
+        "signIn",
+        "status",
+        "features",
+        "enabled",
+        "position",
+        "isDefault",
+        "autoUpdate",
+        "autoUpdateSetBy",
+        "autoUpdateSetAt",
+        "lastDetectedAt",
+        "settingsVersion"
+      ],
+      "additionalProperties": false,
+      "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content."
+    },
+    "Page<WorkerAgent>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentKey": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Coding agent this row is about: claude_code, codex, pi, or acp:<slug> for an Agent Client Protocol agent."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Plain name of the agent as people know it, such as Claude Code."
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "builtin",
+                  "acp_known",
+                  "acp_registry"
+                ],
+                "description": "Where Bakery knows the agent from: builtin for Claude Code, Codex and Pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for any other ACP agent."
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Version the agent's own version command reported; null when it could not be read or the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.version may be null in the safe projection."
+              },
+              "latestVersion": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Newest version the release check offers for this agent; null when unknown."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.latestVersion may be null in the safe projection."
+              },
+              "support": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "supported",
+                      "unsupported"
+                    ],
+                    "description": "Whether the detected version is in Bakery's supported range; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.support may be null in the safe projection."
+              },
+              "supportedRange": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The supported range the support verdict was judged against, such as >=2.1.41; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.supportedRange may be null in the safe projection."
+              },
+              "signIn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "signed_in",
+                      "signed_out",
+                      "unknown"
+                    ],
+                    "description": "The agent's sign-in state as the worker last read it; only the state word, never account or token content. Null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.signIn may be null in the safe projection."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "sign_in",
+                  "update_available",
+                  "unsupported_version",
+                  "not_detected"
+                ],
+                "description": "One status for the row: ready, sign_in (no signed-in account), update_available (a newer version is offered), unsupported_version (outside the range or unreadable) or not_detected (the machine's last report did not include it)."
+              },
+              "features": {
+                "type": "object",
+                "properties": {
+                  "steering": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether a person can steer the agent while it runs; null when not known."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.steering may be null in the safe projection."
+                  },
+                  "toolGateway": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether the agent can use Bakery tools through the tool gateway; null when not known."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.toolGateway may be null in the safe projection."
+                  },
+                  "usage": {
+                    "anyOf": [
+                      {
+                        "type": "boolean",
+                        "description": "Whether the agent reports token usage; null when not known, never read as zero."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Null indicates that the projected value is unavailable."
+                      }
+                    ],
+                    "description": "WorkerAgentFeatures.usage may be null in the safe projection."
+                  }
+                },
+                "required": [
+                  "steering",
+                  "toolGateway",
+                  "usage"
+                ],
+                "additionalProperties": false,
+                "description": "Which Bakery features this agent supports."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether this machine may run this agent's jobs; a disabled agent's jobs are never claimed here."
+              },
+              "position": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Place in the machine's order, from 1 with no gaps; decides what is listed first and which agent becomes default when the default is turned off."
+              },
+              "isDefault": {
+                "type": "boolean",
+                "description": "Whether this is the machine's default agent, used when a run names none; at most one per machine and always an enabled one."
+              },
+              "autoUpdate": {
+                "type": "boolean",
+                "description": "Whether Bakery may update this agent by itself on this machine; off unless an Admin turned it on."
+              },
+              "autoUpdateSetBy": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The person who last changed autoUpdate; null when nobody has."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.autoUpdateSetBy may be null in the safe projection."
+              },
+              "autoUpdateSetAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time autoUpdate was last changed; null when it never was."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.autoUpdateSetAt may be null in the safe projection."
+              },
+              "lastDetectedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "UTC time of the detection that produced the version and sign-in shown; null when the agent is no longer detected."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkerAgent.lastDetectedAt may be null in the safe projection."
+              },
+              "settingsVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Version of this agent's settings, sent back as If-Match when changing them."
+              }
+            },
+            "required": [
+              "agentKey",
+              "displayName",
+              "source",
+              "version",
+              "latestVersion",
+              "support",
+              "supportedRange",
+              "signIn",
+              "status",
+              "features",
+              "enabled",
+              "position",
+              "isDefault",
+              "autoUpdate",
+              "autoUpdateSetBy",
+              "autoUpdateSetAt",
+              "lastDetectedAt",
+              "settingsVersion"
+            ],
+            "additionalProperties": false,
+            "description": "One coding agent on one machine: what the worker last detected about it and the Admin's settings for it (on or off, order, default, auto-update). Carries no paths, account names or credential content."
+          },
+          "description": "WorkerAgent items in this cursor page. Page<WorkerAgent>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<WorkerAgent>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<WorkerAgent>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<WorkerAgent>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<WorkerAgent>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of WorkerAgent."
     }
   }
 } as const;

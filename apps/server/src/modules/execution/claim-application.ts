@@ -1,3 +1,4 @@
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { z } from "zod";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { sha256Hex } from "../../platform/canonical-json.ts";
@@ -9,7 +10,7 @@ import {
   attemptCredentialPrincipal,
   revokeAttemptCredentials,
 } from "./session-credential-store.ts";
-import { StandardError } from "@bakery/contracts/http";
+import { StandardError, suppliedCorrelationId } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import { canonicalExecutionInputDigest } from "@bakery/persistence/repository-admission";
@@ -47,6 +48,7 @@ import {
   sessionGeneration,
   unprotect,
 } from "./shared.ts";
+import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
 
 export type ClaimInput = z.output<typeof contractSchemas.WorkerClaim>;
 
@@ -81,8 +83,9 @@ export type ClaimApplicationOptions = {
 };
 
 function requestMetadata(headers: Headers): RequestMetadata {
-  const requestId = headers.get("x-request-id")?.trim() || crypto.randomUUID();
-  const traceId = headers.get("x-trace-id")?.trim() || requestId;
+  const requestId = suppliedCorrelationId(headers.get("x-request-id")) ??
+    crypto.randomUUID();
+  const traceId = suppliedCorrelationId(headers.get("x-trace-id")) ?? requestId;
   return { requestId, traceId };
 }
 
@@ -307,9 +310,12 @@ export async function executeClaim(
         throw new Error("WORKER_CLAIM_REPLAY_INVALID");
       }
 
-      const hostCapabilities = asStringArray(identity.host.capabilities).map((
-        entry,
-      ) => entry.toLowerCase());
+      const hostCapabilities = hostAllowedCapabilities(
+        asStringArray(identity.host.capabilities).map((entry) =>
+          entry.toLowerCase()
+        ),
+        requestedCapabilities,
+      );
       if (!isSubset(requestedCapabilities, hostCapabilities)) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
@@ -343,20 +349,26 @@ export async function executeClaim(
       // checks all come from dispatchGate. Old or expired check generations
       // are ignored by the shared freshness rule.
       const gate = await persistence.readinessGate();
+      const keyCoversModel = gate.blockedCapabilities.includes("model") &&
+        meteredModelWorkOnly(gate, await persistence.holdsModelKey());
       if (
         gate.allBlocked ||
         requestedCapabilities.some((capability) =>
-          gate.blockedCapabilities.includes(capability)
+          gate.blockedCapabilities.includes(capability) &&
+          !(capability === "model" && keyCoversModel)
         )
       ) {
         return await saveNoAssignmentReplay();
       }
       const job = await persistence.findClaimableJob({
         organizationId: identity.host.organizationId,
-        requestedCapabilities,
+        requestedCapabilities: keyCoversModel
+          ? [...new Set([...requestedCapabilities, "model"])]
+          : requestedCapabilities,
         supportedActions,
         metadata,
         principalId: identity.host.principalId,
+        meteredModelOnly: keyCoversModel,
       });
       if (!job) {
         return await saveNoAssignmentReplay();
@@ -381,6 +393,7 @@ export async function executeClaim(
           attemptNo,
           fence,
           leaseToken,
+          claimCapabilities: requestedCapabilities,
           metadata,
         },
       );

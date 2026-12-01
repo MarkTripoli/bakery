@@ -318,6 +318,10 @@ a.bakery-application-rail__link:hover {
   inset-block-end: 100%;
   inset-block-start: auto;
 }
+.bakery-user-menu[data-placement="below"] .ui-popover__content {
+  inset-block-end: auto;
+  inset-block-start: calc(100% + var(--space-2));
+}
 
 /* Top bar: 64px, 24px inline padding, 12px gap (5J-0); phone title row is
    44px controls around a 20/28 title with 12px below (E8-0). */
@@ -1730,6 +1734,23 @@ a.bakery-application-rail__link:hover {
   .ui-form-with-summary[data-actions="absent"] {
     grid-template-areas: "form aside";
     grid-template-rows: auto;
+  }
+  .ui-form-with-summary[data-aside="start"] {
+    grid-template-areas:
+      "aside form"
+      "aside actions";
+    grid-template-columns: var(--layout-form-summary) minmax(
+      0,
+      var(--layout-message)
+    );
+  }
+  .ui-form-with-summary[data-aside="start"][data-actions="absent"] {
+    grid-template-areas: "aside form";
+  }
+  .ui-form-with-summary[data-aside="start"][data-fill="true"] {
+    grid-template-columns:
+      calc(var(--layout-section-rail) + var(--space-6))
+      minmax(0, 1fr);
   }
 }
 @media (max-width: 1279px) {

@@ -15,11 +15,23 @@ import {
   type DrillFailureCode,
   drillProblems,
 } from "../../../apps/server/src/modules/backups/drill-rules.ts";
+import { storedDraftProblem } from "../../../apps/server/src/modules/knowledge/drafts.ts";
+import { blobObjectKey } from "../../../apps/server/src/modules/catalog/storage-port.ts";
 import {
   type Problem,
   readKeyFingerprint,
   verifyBackupDirectory,
 } from "./manifest.ts";
+import {
+  type OpenRemoteClient,
+  openRemoteTarget,
+  openSkillStorageClient,
+  readRemoteObject,
+  REMOTE_SETTINGS_SQL,
+  type RemoteObject,
+  remoteReadProblem,
+  remoteReadSelection,
+} from "./remote-objects.ts";
 
 /**
  * A restore drill (issue #64 slice D, also #49): restore a backup set into an
@@ -62,6 +74,8 @@ export type DrillOptions = {
   readonly releaseRoot: string;
   /** Where the drill makes its scratch directory. */
   readonly scratchRoot?: string;
+  readonly allowLoopbackEndpoint?: boolean;
+  readonly openRemoteClient?: OpenRemoteClient;
   readonly exec?: Exec;
   readonly now?: () => Date;
   readonly sleep?: (milliseconds: number) => Promise<void>;
@@ -87,12 +101,6 @@ type Failure = {
   readonly detail: string;
 };
 
-/**
- * The environment a drill's child processes get: only what `bash`, `docker`,
- * `age` and `tar` need to find themselves and the Docker daemon. The drill is
- * run with `--allow-env` for exactly these names, so it cannot pass anything
- * else on, and nothing of the runner's credential reaches a child.
- */
 export const CHILD_ENV_NAMES = [
   "PATH",
   "HOME",
@@ -419,6 +427,7 @@ async function restoreFiles(context: Context): Promise<Failure | null> {
 }
 
 type SkillReference = {
+  readonly skillVersionId?: string;
   readonly objectKey: string;
   readonly sizeBytes: number;
   readonly sha256: string;
@@ -432,6 +441,7 @@ async function sha256OfFile(path: string): Promise<string> {
 
 async function checkReferences(
   context: Context,
+  container: string,
   expected: { skillFiles: number; blobs: number },
 ): Promise<Failure | null> {
   const { directory, identityFile } = context.options;
@@ -475,29 +485,359 @@ async function checkReferences(
       "The references list does not match the counts the manifest recorded.",
     );
   }
-  // Skill files kept on this host are in the set: each must be there with the
-  // recorded size and hash. Objects in a remote store are recorded by key and
-  // hash only; their bytes are not in the set, so they are counted, not read.
   if (references.storageBackend === "filesystem") {
-    const skills = join(context.scratch, "files", "skills");
-    for (const entry of references.skillFiles as SkillReference[]) {
-      if (!safeMemberName(entry.objectKey)) {
-        return fail("A skill file reference names a path outside the set.");
+    const stored = join(context.scratch, "files", "skills");
+    const kinds = [
+      ["skill file", references.skillFiles],
+      ["stored file", references.blobs],
+    ] as const;
+    for (const [kind, entries] of kinds) {
+      for (const entry of entries as SkillReference[]) {
+        if (!safeMemberName(entry.objectKey)) {
+          return fail(`A ${kind} reference names a path outside the set.`);
+        }
+        if (!await matchesReference(join(stored, entry.objectKey), entry)) {
+          return fail(
+            `A ${kind} the database refers to is missing or does not match its recorded hash.`,
+          );
+        }
       }
-      const path = join(skills, entry.objectKey);
-      try {
-        const info = await lstat(path);
-        if (!info.isFile()) throw new Error();
-        if (info.size !== entry.sizeBytes) throw new Error();
-        if (await sha256OfFile(path) !== entry.sha256) throw new Error();
-      } catch {
-        return fail(
-          "A skill file the database refers to is missing or does not match its recorded hash.",
-        );
-      }
+    }
+    const bundles = await checkPluginBundles(context, container, stored);
+    if (bundles !== null) return fail(bundles);
+  } else {
+    const remote = await checkRemoteObjects(context, container, {
+      skillFiles: references.skillFiles as SkillReference[],
+      blobs: references.blobs as SkillReference[],
+    });
+    if (remote !== null) return fail(remote);
+  }
+  const drafts = await checkDrafts(context, container);
+  return drafts === null ? null : fail(drafts);
+}
+
+export type PluginBundleRow = {
+  readonly package: string;
+  readonly version: string;
+  readonly organizationId: string;
+  readonly objectKey: string;
+  readonly digest: string;
+};
+
+function parseJson<T>(text: string): T | null {
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+function expectedBlobKey(
+  organizationId: string,
+  digest: string,
+): string | null {
+  try {
+    return blobObjectKey(organizationId, digest);
+  } catch {
+    return null;
+  }
+}
+
+const BUNDLE_FIX =
+  "Publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.";
+
+const COPY_FROM_FILESYSTEM_FIX =
+  "If this installation switched to R2 before its stored files moved, stop writers and, with DATABASE_URL set to the database owner, BAKERY_SKILL_FILE_ROOT set to the old file root and BAKERY_SECRETS_KEY_FILE and BAKERY_SECRETS_KEY_ID set as for the server, run deno run -A scripts/storage/skill-objects.ts copy r2 copied.json --from filesystem, then deno run -A scripts/storage/skill-objects.ts verify r2 copied.json. Files written to R2 since the switch stay where they are.";
+
+const OBJECT_FIX =
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise put the object back from the bucket's versioning or an older copy (it is named by its SHA-256). Then take a new backup and drill it.`;
+
+const REMOTE_BUNDLE_FIX =
+  `${COPY_FROM_FILESYSTEM_FIX} Otherwise publish that version again or restore its bundle from an older backup set, then take a new backup and drill it.`;
+
+async function readPluginBundles(
+  context: Context,
+  container: string,
+): Promise<PluginBundleRow[] | string> {
+  const listed = await psql(
+    context,
+    container,
+    "bakery",
+    `select coalesce(json_agg(json_build_object(
+       'package', p.name, 'version', v.version_name,
+       'organizationId', v.organization_id, 'objectKey', v.bundle_object_ref,
+       'digest', v.bundle_digest) order by v.id), '[]')
+       from bakery.plugin_versions v
+       join bakery.plugin_packages p
+         on p.organization_id = v.organization_id and p.id = v.plugin_package_id
+      where v.bundle_purged_at is null`,
+  );
+  const rows = listed.code === 0
+    ? parseJson<PluginBundleRow[]>(listed.stdout.trim())
+    : null;
+  if (!Array.isArray(rows)) {
+    return "The restored database's plugin versions could not be read. Check that the backup restored the plugin tables, then run the drill again.";
+  }
+  for (const row of rows) {
+    if (expectedBlobKey(row.organizationId, row.digest) !== row.objectKey) {
+      return `${
+        bundleName(row)
+      } points at a bundle path that does not match its digest ${row.digest}. ${BUNDLE_FIX}`;
+    }
+  }
+  return rows;
+}
+
+const BUNDLE_NAME_PART_LIMIT = 60;
+
+function boundedPart(value: string): string {
+  return value.length <= BUNDLE_NAME_PART_LIMIT
+    ? value
+    : `${value.slice(0, BUNDLE_NAME_PART_LIMIT - 1)}…`;
+}
+
+function bundleName(row: PluginBundleRow): string {
+  return `Plugin ${boundedPart(row.package)} version ${
+    boundedPart(row.version)
+  }`;
+}
+
+export function pluginBundleRemoteObject(row: PluginBundleRow): RemoteObject {
+  return {
+    shape: "blob",
+    objectKey: row.objectKey,
+    sha256: row.digest,
+    sizeBytes: null,
+    named: `The bundle of ${bundleName(row)}`,
+    fix: REMOTE_BUNDLE_FIX,
+  };
+}
+
+async function checkRemoteObjects(
+  context: Context,
+  container: string,
+  references: {
+    readonly skillFiles: readonly SkillReference[];
+    readonly blobs: readonly SkillReference[];
+  },
+): Promise<string | null> {
+  const bundles = await readPluginBundles(context, container);
+  if (typeof bundles === "string") return bundles;
+  const settings = await psql(
+    context,
+    container,
+    "bakery",
+    REMOTE_SETTINGS_SQL,
+  );
+  const target = await openRemoteTarget(
+    settings.code === 0 ? settings.stdout.trim() : "",
+    context.options.keyFile,
+    context.options.allowLoopbackEndpoint ?? false,
+  );
+  if (typeof target === "string") return target;
+  const objects: RemoteObject[] = [
+    ...references.skillFiles.map((entry) => ({
+      shape: "skill-version" as const,
+      objectKey: entry.objectKey,
+      sha256: entry.sha256,
+      sizeBytes: entry.sizeBytes,
+      named: `Skill file ${entry.sha256}${
+        entry.skillVersionId === undefined
+          ? ""
+          : ` of skill version ${entry.skillVersionId}`
+      }`,
+      fix: OBJECT_FIX,
+    })),
+    ...references.blobs.map((entry) => ({
+      shape: "blob" as const,
+      objectKey: entry.objectKey,
+      sha256: entry.sha256,
+      sizeBytes: entry.sizeBytes,
+      named: `Stored file ${entry.sha256}`,
+      fix: OBJECT_FIX,
+    })),
+    ...bundles.map(pluginBundleRemoteObject),
+  ];
+  const client = (context.options.openRemoteClient ?? openSkillStorageClient)(
+    target,
+  );
+  try {
+    for (const object of remoteReadSelection(objects)) {
+      const problem = remoteReadProblem(
+        object,
+        await readRemoteObject(client, target.connection.bucket, object),
+      );
+      if (problem !== null) return problem;
+    }
+    return null;
+  } finally {
+    client.destroy();
+  }
+}
+
+async function checkPluginBundles(
+  context: Context,
+  container: string,
+  stored: string,
+): Promise<string | null> {
+  const rows = await readPluginBundles(context, container);
+  if (typeof rows === "string") return rows;
+  for (const row of rows) {
+    const named = bundleName(row);
+    const fix = BUNDLE_FIX;
+    const path = join(stored, row.objectKey);
+    let present = false;
+    try {
+      present = (await lstat(path)).isFile();
+    } catch {
+      present = false;
+    }
+    if (!present) {
+      return `${named} has no bundle bytes in the restored files. ${fix}`;
+    }
+    if (await sha256OfFile(path) !== row.digest) {
+      return `${named} has bundle bytes that do not hash to its recorded digest ${row.digest}. ${fix}`;
     }
   }
   return null;
+}
+
+type DraftRow = {
+  readonly id: string;
+  readonly epoch: number;
+  readonly sequence: number;
+  readonly checkpointId: string;
+  readonly checkpointEpoch: number | null;
+  readonly checkpointSequence: number | null;
+};
+
+type StoredDraftRow = {
+  readonly state: string;
+  readonly text: string;
+  readonly textDigest: string;
+  readonly updates: readonly {
+    readonly sequence: number;
+    readonly bytes: string;
+    readonly digest: string;
+  }[];
+};
+
+function fromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (character) => character.charCodeAt(0));
+}
+
+const DRAFT_FIX =
+  "Take a new backup and drill it; if it fails the same way, the draft is damaged in the live database too and needs repair before these backups can be relied on.";
+
+const DRAFT_PROBLEMS = {
+  state: "has a current checkpoint whose snapshot does not load",
+  text:
+    "has a snapshot that loads to text other than its stored text or text digest",
+  update:
+    "has a retained edit that does not match its digest or does not fit its snapshot",
+} as const;
+
+async function checkDrafts(
+  context: Context,
+  container: string,
+): Promise<string | null> {
+  const listed = await psql(
+    context,
+    container,
+    "bakery",
+    `select coalesce(json_agg(json_build_object(
+       'id', d.id, 'epoch', d.epoch, 'sequence', d.server_sequence,
+       'checkpointId', d.current_checkpoint_id, 'checkpointEpoch', c.epoch,
+       'checkpointSequence', c.server_sequence) order by d.id), '[]')
+       from bakery.artifact_drafts d
+       left join bakery.artifact_draft_checkpoints c
+         on c.organization_id = d.organization_id
+        and c.id = d.current_checkpoint_id
+      where d.current_checkpoint_id is not null`,
+  );
+  const drafts = listed.code === 0
+    ? parseJson<DraftRow[]>(listed.stdout.trim())
+    : null;
+  if (!Array.isArray(drafts)) {
+    return "The restored database's collaborative drafts could not be read. Check that the backup restored the draft tables, then run the drill again.";
+  }
+  for (const draft of drafts) {
+    const named = `Collaborative draft ${draft.id}`;
+    if (
+      draft.checkpointSequence === null || draft.checkpointEpoch !== draft.epoch
+    ) {
+      return `${named} names a current checkpoint the restored database does not hold. ${DRAFT_FIX}`;
+    }
+    if (draft.checkpointSequence > draft.sequence) {
+      return `${named} has a current checkpoint ahead of the draft itself. ${DRAFT_FIX}`;
+    }
+    const read = await psqlWithVariable(
+      context,
+      container,
+      "bakery",
+      `select json_build_object(
+         'state', translate(encode(c.state, 'base64'), E'\\n', ''),
+         'text', c.text_content, 'textDigest', c.text_digest,
+         'updates', coalesce((select json_agg(json_build_object(
+             'sequence', u.server_sequence,
+             'bytes', translate(encode(u.update_bytes, 'base64'), E'\\n', ''),
+             'digest', u.update_digest) order by u.server_sequence)
+           from bakery.artifact_draft_updates u
+          where u.organization_id = d.organization_id and u.draft_id = d.id
+            and u.epoch = d.epoch), '[]'))
+         from bakery.artifact_drafts d
+         join bakery.artifact_draft_checkpoints c
+           on c.organization_id = d.organization_id
+          and c.id = d.current_checkpoint_id
+        where d.id = :'draft'::uuid;`,
+      "draft",
+      draft.id,
+    );
+    const stored = read.code === 0
+      ? parseJson<StoredDraftRow>(read.stdout.trim())
+      : null;
+    if (stored === null || typeof stored.state !== "string") {
+      return `${named} could not be read from the restored database. ${DRAFT_FIX}`;
+    }
+    if (
+      stored.updates.some((update) =>
+        update.sequence > (draft.checkpointSequence ?? 0)
+      )
+    ) {
+      return `${named} has retained edits newer than its current checkpoint, so compaction would lose them. ${DRAFT_FIX}`;
+    }
+    let problem: keyof typeof DRAFT_PROBLEMS | null;
+    try {
+      problem = await storedDraftProblem({
+        state: fromBase64(stored.state),
+        text: stored.text,
+        textDigest: stored.textDigest,
+        updates: stored.updates.map((update) => ({
+          bytes: fromBase64(update.bytes),
+          digest: update.digest,
+        })),
+      });
+    } catch {
+      problem = "state";
+    }
+    if (problem !== null) {
+      return `${named} ${DRAFT_PROBLEMS[problem]}. ${DRAFT_FIX}`;
+    }
+  }
+  return null;
+}
+
+async function matchesReference(
+  path: string,
+  entry: SkillReference,
+): Promise<boolean> {
+  try {
+    const info = await lstat(path);
+    return info.isFile() && info.size === entry.sizeBytes &&
+      await sha256OfFile(path) === entry.sha256;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -709,14 +1049,14 @@ export async function runDrill(options: DrillOptions): Promise<DrillOutcome> {
             check: "key",
             code: "key_mismatch",
             detail:
-              "No secrets key file was given, so the key could not be checked; pass the installation's key file.",
+              "No secrets key file was given, so the key could not be checked. Pass the installation's secrets key file, the one whose fingerprint the backup's manifest records, and run the drill again.",
           }
           : problemsOf("key").length > 0
           ? {
             check: "key",
             code: "key_mismatch",
             detail:
-              "The secrets key file is not the one this backup was taken with.",
+              "The secrets key file is not the one this backup was taken with. Find the key file whose fingerprint matches the key id in the backup's manifest, pass that file, and run the drill again; without it the saved secrets cannot be read.",
           }
           : null,
       )
@@ -751,7 +1091,11 @@ export async function runDrill(options: DrillOptions): Promise<DrillOutcome> {
     const manifest = JSON.parse(
       await readFile(join(options.directory, "manifest.json"), "utf8"),
     ) as { references: { skillFiles: number; blobs: number } };
-    if (stop(await checkReferences(context, manifest.references))) {
+    if (
+      stop(
+        await checkReferences(context, restored.container, manifest.references),
+      )
+    ) {
       return await finish();
     }
     pass("references");

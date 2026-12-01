@@ -1,5 +1,7 @@
 import { WorkerRequestError } from "./client.ts";
 import type { SupervisorState } from "./supervisor-state.ts";
+import { stat } from "node:fs/promises";
+import { GIT_EXECUTABLE } from "./git-executable.ts";
 import { machineChecks } from "./machine-checks.ts";
 import type {
   WorkerInventoryCheck,
@@ -61,6 +63,13 @@ function statusesOf(
   checks: readonly WorkerInventoryCheck[],
 ): Map<string, string> {
   return new Map(checks.map((check) => [check.checkId, check.status]));
+}
+
+function componentStatus(component: WorkerInventoryComponent): string {
+  const release = `${component.actualDigest ?? ""}@${component.actualVersion}`;
+  return component.agentKey === undefined
+    ? release
+    : `${release}|${component.signIn}|${component.detectionTrigger}|${component.observedAt}`;
 }
 
 function sameStatuses(
@@ -126,6 +135,62 @@ function logReadiness(event: string, details: Record<string, unknown>): void {
   }));
 }
 
+export async function installedGitCheck(
+  path: string = GIT_EXECUTABLE,
+): Promise<WorkerInventoryCheck> {
+  const found = await stat(path).then(
+    () => ({ status: "pass" as const }),
+    (error: NodeJS.ErrnoException) =>
+      error.code === "ENOENT"
+        ? {
+          status: "fail" as const,
+          reason: "Git is not installed on this machine.",
+        }
+        : {
+          status: "unknown" as const,
+          reason: "Bakery could not read whether Git is installed.",
+        },
+  );
+  return {
+    checkId: `${CAPABILITY_CHECK_PREFIX}git`,
+    checkVersion: "git-presence-1",
+    ...found,
+    observedAt: new Date().toISOString(),
+  };
+}
+
+async function withAgentlessChecks(
+  state: SupervisorState,
+  checks: readonly WorkerInventoryCheck[],
+): Promise<readonly WorkerInventoryCheck[]> {
+  const { agentInstallation, codingHarnesses } = state.config;
+  if (!agentInstallation || codingHarnesses?.length) return checks;
+  const reported = new Set(checks.map((check) => check.checkId));
+  const agentless: WorkerInventoryCheck[] = [{
+    checkId: `${CAPABILITY_CHECK_PREFIX}model`,
+    checkVersion: "agent-presence-1",
+    status: "fail",
+    reason: "No coding agent is installed on this machine.",
+    observedAt: new Date().toISOString(),
+  }, await installedGitCheck()];
+  return [
+    ...checks,
+    ...agentless.filter((check) => !reported.has(check.checkId)),
+  ];
+}
+
+export async function refreshDetectedAgents(
+  state: SupervisorState,
+  signal: AbortSignal,
+): Promise<void> {
+  await state.agentDetection?.detect("refresh");
+  await refreshReadiness(
+    state,
+    { inventoryRevision: 0, replayed: true },
+    signal,
+  );
+}
+
 /**
  * Called after an accepted heartbeat. Records the heartbeat's revision (never
  * from a replayed response, which may carry an older one), collects local
@@ -140,7 +205,10 @@ export async function refreshReadiness(
   signal: AbortSignal,
 ): Promise<void> {
   const readinessChecks = state.executor?.readinessChecks;
-  if (!readinessChecks || !state.executor) return;
+  if (!state.executor || !readinessChecks && !state.agentDetection) return;
+  await syncAccountFolders(state, signal);
+  void state.agentDetection?.detectWhenDue();
+  await state.agentDetection?.firstDetection();
   const readiness = state.readiness;
   if (!heartbeat.replayed) {
     readiness.inventoryRevision = heartbeat.inventoryRevision;
@@ -152,14 +220,18 @@ export async function refreshReadiness(
   let checks: WorkerInventoryCheck[];
   let components: WorkerInventoryComponent[];
   try {
-    // Managed components travel with every report so an Admin can target
-    // them for maintenance.
-    components = await state.maintenance?.inventoryComponents?.(
-      new Date().toISOString(),
-    ) ?? [];
+    components = [
+      ...await state.maintenance?.inventoryComponents?.(
+        new Date().toISOString(),
+      ) ?? [],
+      ...state.agentDetection?.inventoryComponents() ?? [],
+    ];
     capabilityChecks = configuredCapabilityChecks(
       state,
-      await readinessChecks.call(state.executor),
+      await withAgentlessChecks(
+        state,
+        await readinessChecks?.call(state.executor) ?? [],
+      ),
     );
     // The five machine checks the server requires travel with every report.
     checks = [
@@ -188,7 +260,7 @@ export async function refreshReadiness(
   for (const component of components) {
     statuses.set(
       `component:${component.componentKey}`,
-      `${component.actualDigest ?? ""}@${component.actualVersion}`,
+      componentStatus(component),
     );
   }
   const now = state.monotonicNow();
@@ -218,5 +290,23 @@ export async function refreshReadiness(
       ? error.code
       : "READINESS_REPORT_FAILED";
     logReadiness("readiness_report_failed", { code });
+  }
+}
+
+async function syncAccountFolders(
+  state: SupervisorState,
+  signal: AbortSignal,
+): Promise<void> {
+  if (state.accountFolders === null) return;
+  try {
+    if (await state.accountFolders.sync(signal)) {
+      await state.agentDetection?.detect("refresh");
+    }
+  } catch (error) {
+    console.warn(JSON.stringify({
+      component: "worker-supervisor",
+      event: "account_folders_sync_failed",
+      reason: error instanceof Error ? error.message : String(error),
+    }));
   }
 }

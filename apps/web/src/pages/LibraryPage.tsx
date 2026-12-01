@@ -39,11 +39,14 @@ import {
   libraryTab,
   presetSteps,
 } from "./library/library-state.ts";
+import { displayAgentName } from "./library/agent-state.ts";
 import { presetSource } from "./library/copy-workflow.ts";
 import { EvaluationsTab } from "./library/EvaluationsTab.tsx";
 import { SkillsTab } from "./library/SkillsTab.tsx";
 import { type LibraryRow, LibraryRows } from "./library/LibraryRows.tsx";
+import { mayAddSkills } from "./library/skills-state.ts";
 import { ImportDialog } from "./library/ImportDialog.tsx";
+import { SkillNewDialog } from "./library/SkillNewDialog.tsx";
 import { MakeCopyDialog } from "./library/MakeCopyDialog.tsx";
 import {
   memoryBadgeTone,
@@ -112,7 +115,14 @@ export function LibraryPage() {
   const memoryStale = tab === "memory" && (offlineNow || live === "lost");
   const [copying, setCopying] = useState<WorkflowPresetResponse | null>(null);
   const [importing, setImporting] = useState(false);
+  const [newSkill, setNewSkill] = useState(false);
   const importOpener = useRef<HTMLElement | null>(null);
+  const openNewSkill = () => {
+    importOpener.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    setNewSkill(true);
+  };
   const active = tab === "workflows"
     ? [workflows, presets]
     : tab === "memory"
@@ -122,7 +132,8 @@ export function LibraryPage() {
   const forbidden = failure !== undefined && isForbiddenFailure(failure);
   const offline = failure !== undefined && !forbidden &&
     asyncKindForError(failure) === "offline";
-  const loading = !forbidden && failure === undefined &&
+  const regionsLoadAlone = tab === "workflows";
+  const loading = !regionsLoadAlone && !forbidden && failure === undefined &&
     active.some((query) => query.isPending);
 
   const listedFact = tab === "memory" && search.fact !== undefined
@@ -258,6 +269,7 @@ export function LibraryPage() {
       variant={phone ? "list" : "table"}
     >
       <LibraryRows
+        arrowKeys={tab === "memory"}
         label={label}
         onCopy={(row) =>
           setCopying(
@@ -285,6 +297,62 @@ export function LibraryPage() {
       />
     </UI.ListSection>
   );
+  const regionLoading = (id: string, title: string) => (
+    <UI.ListSection
+      data-testid={id}
+      flush
+      title={title}
+      variant={phone ? "list" : "table"}
+    >
+      <UI.Stack
+        aria-busy="true"
+        aria-label={translate("library.loading" as never)}
+        data-testid={`${id}-loading`}
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    </UI.ListSection>
+  );
+  const regionFailed = (
+    id: string,
+    title: string,
+    query: { readonly error: unknown; readonly refetch: () => unknown },
+  ) => {
+    const offlineRegion = asyncKindForError(query.error) === "offline";
+    return (
+      <UI.ListSection
+        data-testid={id}
+        flush
+        title={title}
+        variant={phone ? "list" : "table"}
+      >
+        <UI.ErrorState
+          action={
+            <UI.Button
+              variant="secondary"
+              onClick={() => void query.refetch()}
+            >
+              {translate("library.retry" as never)}
+            </UI.Button>
+          }
+          description={translate(
+            (offlineRegion
+              ? "library.offlineDescription"
+              : "library.error.description") as never,
+          )}
+          title={translate(
+            (offlineRegion
+              ? "library.offlineTitle"
+              : "library.error.title") as never,
+          )}
+        />
+      </UI.ListSection>
+    );
+  };
   const empty = (title: string, description: string) => (
     <UI.EmptyState
       title={title}
@@ -296,9 +364,14 @@ export function LibraryPage() {
   const workflowRows = byName(workflows.data?.items ?? []).map((row) =>
     badgeRow(row, true)
   );
-  const agentRows = byName(agents.data?.items ?? []).map((row) =>
-    badgeRow(row, true)
-  );
+  const unnamedAgent = translate("library.agent.unnamed" as never);
+  const agentRows = byName(agents.data?.items ?? []).map((row) => ({
+    ...badgeRow(
+      { ...row, name: displayAgentName(row.name, unnamedAgent) },
+      true,
+    ),
+    muted: row.name.trim() === "",
+  }));
   const memoryEntries = orderMemories(memories.data?.items ?? []);
   const memoryRows = memoryEntries.map(memoryRow);
   const truncated = tab === "workflows"
@@ -310,7 +383,7 @@ export function LibraryPage() {
   const content = tab === "evaluations"
     ? <EvaluationsTab />
     : tab === "skills"
-    ? <SkillsTab />
+    ? <SkillsTab onNewSkill={openNewSkill} offline={offlineNow} />
     : forbidden
     ? (
       <UI.EmptyState
@@ -330,7 +403,7 @@ export function LibraryPage() {
         <UI.Skeleton shape="row" />
       </UI.Stack>
     )
-    : failure !== undefined
+    : failure !== undefined && !regionsLoadAlone
     ? (
       <UI.ErrorState
         title={translate(
@@ -403,14 +476,36 @@ export function LibraryPage() {
           : tab === "workflows"
           ? (
             <>
-              {section(
-                "library-built-in",
-                translate("library.builtIn.title" as never),
-                translate("library.builtIn.description" as never),
-                (presets.data?.items ?? []).map(presetRow),
-                translate("library.builtIn.listLabel" as never),
-              )}
-              {workflowRows.length > 0
+              {presets.isPending
+                ? regionLoading(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                )
+                : presets.isError
+                ? regionFailed(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  presets,
+                )
+                : section(
+                  "library-built-in",
+                  translate("library.builtIn.title" as never),
+                  translate("library.builtIn.description" as never),
+                  (presets.data?.items ?? []).map(presetRow),
+                  translate("library.builtIn.listLabel" as never),
+                )}
+              {workflows.isPending
+                ? regionLoading(
+                  "library-organization",
+                  translate("library.organization.title" as never),
+                )
+                : workflows.isError
+                ? regionFailed(
+                  "library-organization",
+                  translate("library.organization.title" as never),
+                  workflows,
+                )
+                : workflowRows.length > 0
                 ? section(
                   "library-organization",
                   translate("library.organization.title" as never),
@@ -457,23 +552,47 @@ export function LibraryPage() {
       </UI.Stack>
     );
 
-  // Import is the Workflows tab's, for an administrator.
-  const importButton = canManage && tab === "workflows"
+  const newSkillButton = tab === "skills"
     ? (
-      <UI.Button
-        variant="secondary"
-        disabled={offlineNow}
-        onClick={() => {
-          importOpener.current = document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-          setImporting(true);
-        }}
-      >
-        {translate("library.workflow.import" as never)}
-      </UI.Button>
+      <UI.Inline gap="compact">
+        {mayAddSkills(access.data?.role)
+          ? (
+            <UI.Button
+              variant="secondary"
+              disabled={offlineNow}
+              onClick={() => void navigate({ to: "/library/skills/add" })}
+            >
+              {translate("library.skills.add.button")}
+            </UI.Button>
+          )
+          : null}
+        <UI.Button
+          variant="primary"
+          disabled={offlineNow}
+          onClick={openNewSkill}
+        >
+          {translate("library.skills.new")}
+        </UI.Button>
+      </UI.Inline>
     )
     : null;
+  const importButton = newSkillButton ??
+    (canManage && tab === "workflows"
+      ? (
+        <UI.Button
+          variant="secondary"
+          disabled={offlineNow}
+          onClick={() => {
+            importOpener.current = document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+            setImporting(true);
+          }}
+        >
+          {translate("library.workflow.import" as never)}
+        </UI.Button>
+      )
+      : null);
 
   return (
     <>
@@ -581,6 +700,16 @@ export function LibraryPage() {
           onRetry={() => void fetchedFact.refetch()}
         />
       )}
+      {newSkill
+        ? (
+          <SkillNewDialog
+            onClose={() => {
+              setNewSkill(false);
+              focusAfterPaint(() => importOpener.current);
+            }}
+          />
+        )
+        : null}
       {importing
         ? (
           <ImportDialog

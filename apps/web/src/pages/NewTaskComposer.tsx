@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
+import { RouterLink } from "../app/router-link.tsx";
+import { problemReason } from "../app/async-state.ts";
+import { focusAfterPaint } from "../app/focus.ts";
+import {
+  formatTaskCount,
+  TASK_DESCRIPTION_COUNTER_FROM,
+  TASK_DESCRIPTION_LIMIT,
+} from "../app/task-limits.ts";
 import * as UI from "@bakery/ui";
 import type { RunCreate, TaskCreate } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
@@ -37,6 +45,8 @@ import {
 } from "./run-admission-refusal.ts";
 
 type Values = UI.TaskComposerValues;
+
+const TASK_TITLE_LIMIT = 500;
 
 const EMPTY: Values = {
   repositoryId: "",
@@ -129,6 +139,24 @@ export function NewTaskComposer(
   const [planFirst, setPlanFirst] = useState(
     () => initial?.submission?.run === null,
   );
+  const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
+  const branchNotice = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (branchChangedFor !== null) {
+      focusAfterPaint(() => branchNotice.current);
+    }
+  }, [branchChangedFor]);
+  const composer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (layout !== "rail") return;
+    focusAfterPaint(() =>
+      composer.current?.querySelector<HTMLElement>('input[name="title"]')
+    );
+  }, [layout]);
+  const [titleCount, setTitleCount] = useState<number | null>(null);
+  const [titleRefusals, setTitleRefusals] = useState(0);
+  const [descriptionCount, setDescriptionCount] = useState<number | null>(null);
+  const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [approval, setApproval] = useState(
     () => initial?.submission?.run?.gates !== "none",
   );
@@ -163,6 +191,9 @@ export function NewTaskComposer(
   const [budgetTyped, setBudgetTyped] = useState(false);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
+    if (field === "title") setTitleCount(null);
+    if (field === "description") setDescriptionCount(null);
+    if (field === "repositoryId") setBranchChangedFor(null);
     setValues((current) => {
       if (field !== "presetId") return { ...current, [field]: value };
       const picked = presets.data?.items.find((item) => item.id === value);
@@ -209,6 +240,7 @@ export function NewTaskComposer(
     },
   ) => {
     if (organizationId === null) return;
+    setBranchChangedFor(null);
     setPhase("submitting");
     const created = await api.createTask({
       organizationId,
@@ -221,6 +253,10 @@ export function NewTaskComposer(
       if (failure === "unknown") return setPhase("unknown");
       if (intentKey !== null) clearIntent(store, intentKey);
       record.current = null;
+      if (problemReason(created.error) === "default_branch_changed") {
+        setBranchChangedFor(current.submission.task.repositoryId ?? null);
+        return setPhase("idle");
+      }
       return setPhase(
         failure === "forbidden"
           ? "forbidden"
@@ -271,6 +307,15 @@ export function NewTaskComposer(
       repository === undefined
     ) {
       return setPhase("error");
+    }
+    const titleLength = values.title.trim().length;
+    if (titleLength > TASK_TITLE_LIMIT) {
+      setTitleRefusals((count) => count + 1);
+      return setTitleCount(titleLength);
+    }
+    if (values.description.length > TASK_DESCRIPTION_LIMIT) {
+      setDescriptionRefusals((count) => count + 1);
+      return setDescriptionCount(values.description.length);
     }
     const profileId = repository.activeProfileId;
     if (
@@ -342,45 +387,89 @@ export function NewTaskComposer(
       />
     );
   }
+  const branchChanged = branchChangedFor === null
+    ? undefined
+    : repositories.data?.items.find((item) => item.id === branchChangedFor);
   return (
-    <UI.TaskComposerForm
-      approval={declaresGates
-        ? {
-          label: t("tasks.composer.approval"),
-          hint: t("tasks.composer.approvalHint"),
-          checked: approval,
-          onChange: setApproval,
-        }
-        : undefined}
-      headingLevel={layout === "sheet" ? 1 : 2}
-      labels={labels}
-      onChange={change}
-      onDiscard={discard}
-      onRetry={retry}
-      onSubmit={submit}
-      planFirst={{
-        label: t("tasks.composer.planFirst"),
-        hint: t("tasks.composer.planFirstHint"),
-        submit: t("tasks.composer.submitPlan"),
-        checked: planFirst,
-        onChange: setPlanFirst,
-      }}
-      presets={(presets.data?.items ?? []).map((item) => {
-        const copy = presetCopy(t, item.id);
-        return {
+    <UI.Stack gap="standard" ref={composer}>
+      {branchChanged !== undefined && (
+        <div
+          data-testid="default-branch-changed"
+          ref={branchNotice}
+          role="alert"
+          tabIndex={-1}
+        >
+          <UI.InlineNotice tone="error">
+            {t("tasks.composer.refusal.defaultBranchChanged", {
+              repository: `${branchChanged.owner}/${branchChanged.name}`,
+            })}{" "}
+            <RouterLink
+              params={{ repositoryId: branchChanged.id }}
+              search={{ check: undefined, settings: true }}
+              to="/projects/repositories/$repositoryId"
+            >
+              {t("tasks.composer.refusal.openSettings")}
+            </RouterLink>
+          </UI.InlineNotice>
+        </div>
+      )}
+      <UI.TaskComposerForm
+        approval={declaresGates
+          ? {
+            label: t("tasks.composer.approval"),
+            hint: t("tasks.composer.approvalHint"),
+            checked: approval,
+            onChange: setApproval,
+          }
+          : undefined}
+        headingLevel={layout === "sheet" ? 1 : 2}
+        labels={labels}
+        onChange={change}
+        onDiscard={discard}
+        onRetry={retry}
+        onSubmit={submit}
+        planFirst={{
+          label: t("tasks.composer.planFirst"),
+          hint: t("tasks.composer.planFirstHint"),
+          submit: t("tasks.composer.submitPlan"),
+          checked: planFirst,
+          onChange: setPlanFirst,
+        }}
+        presets={(presets.data?.items ?? []).map((item) => {
+          const copy = presetCopy(t, item.id);
+          return {
+            id: item.id,
+            title: copy.title,
+            description: copy.description,
+          };
+        })}
+        repositories={(repositories.data?.items ?? []).map((item) => ({
           id: item.id,
-          title: copy.title,
-          description: copy.description,
-        };
-      })}
-      repositories={(repositories.data?.items ?? []).map((item) => ({
-        id: item.id,
-        label: `${item.owner}/${item.name}`,
-      }))}
-      setupReasons={setupReasons}
-      submitState={phase}
-      values={values}
-      view={view}
-    />
+          label: `${item.owner}/${item.name}`,
+        }))}
+        setupReasons={setupReasons}
+        submitState={phase}
+        descriptionError={descriptionCount === null
+          ? undefined
+          : t("tasks.composer.descriptionTooLong", {
+            count: formatTaskCount(locale, descriptionCount),
+            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+          })}
+        descriptionHint={values.description.length >=
+            TASK_DESCRIPTION_COUNTER_FROM
+          ? t("tasks.composer.descriptionCount", {
+            count: formatTaskCount(locale, values.description.length),
+            limit: formatTaskCount(locale, TASK_DESCRIPTION_LIMIT),
+          })
+          : undefined}
+        descriptionRefusals={descriptionRefusals}
+        titleError={titleCount === null
+          ? undefined
+          : t("tasks.composer.titleTooLong", { count: titleCount })}
+        titleRefusals={titleRefusals}
+        values={values}
+        view={view}
+      />
+    </UI.Stack>
   );
 }

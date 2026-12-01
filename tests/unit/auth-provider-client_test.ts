@@ -158,13 +158,14 @@ const mappingRows: ReadonlyArray<
     code: "INVALID_EMAIL_OR_PASSWORD",
     expected: "INVALID_CREDENTIALS",
   },
+  { status: 400, code: "INVALID_EMAIL", expected: "INVALID_EMAIL" },
   {
     status: 422,
     code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
     expected: "ACCOUNT_EXISTS",
   },
   { status: 400, code: "PASSWORD_TOO_SHORT", expected: "WEAK_PASSWORD" },
-  { status: 400, code: "PASSWORD_TOO_LONG", expected: "WEAK_PASSWORD" },
+  { status: 400, code: "PASSWORD_TOO_LONG", expected: "PASSWORD_TOO_LONG" },
   { status: 401, code: "INVALID_CODE", expected: "TWO_FACTOR_INVALID" },
   { status: 401, code: "INVALID_BACKUP_CODE", expected: "TWO_FACTOR_INVALID" },
   {
@@ -221,6 +222,23 @@ for (const row of mappingRows) {
     );
   });
 }
+
+Deno.test("sign-up keeps a too-long password as WEAK_PASSWORD while sign-in names it", async () => {
+  const { fetch: fetchImpl } = stubFetch(() =>
+    providerError(400, "PASSWORD_TOO_LONG")
+  );
+  const client = createAuthProviderClient({ baseUrl, fetch: fetchImpl });
+  const error = await assertRejects(
+    () =>
+      client.signUpEmail({
+        name: "A",
+        email: "a@example.test",
+        password: "pw",
+      }),
+    AuthProviderError,
+  );
+  assertEquals(error.code, "WEAK_PASSWORD");
+});
 
 Deno.test("RATE_LIMITED carries retryAfterSeconds from X-Retry-After, falling back to Retry-After", async () => {
   const { fetch: xRetryFetch } = stubFetch(() =>

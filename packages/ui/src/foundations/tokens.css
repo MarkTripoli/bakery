@@ -1,4 +1,4 @@
-/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest 28c03083b428943dacd15a8a938e1142c6555a8ed598a3030f01219e988b35c6. */
+/* Generated from Paper 01M1X504XVC45FC0VDK857A37D revision paper:49fea8f7; pages:14-0,15-0,16-0,V-0; accessed:2026-09-17; digest c6d3a59ab014c98a2ff9a50dbf33df2339919d4cbebd88a597f86ca88c74b884. */
 :root {
   --border-default: 1px;
   --border-emphasis: 2px;
@@ -195,7 +195,12 @@
   --color-surface: #FFFFFF;
   --color-surface-raised: #FFFFFF;
   --color-surface-subtle: #EEF0F4;
+  --color-syntax-comment: #5D6675;
+  --color-syntax-danger: #FECACA;
   --color-syntax-foreground: #F9FAFB;
+  --color-syntax-key: #1F5FAD;
+  --color-syntax-literal: #8F5A0B;
+  --color-syntax-string: #17784B;
   --color-syntax-success: #BBF7D0;
   --color-syntax-surface: #111827;
   --color-theme-preview-dark-accent: #102948;

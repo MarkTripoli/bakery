@@ -39,7 +39,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PNPM_VERSION: 10.33.0
+  PNPM_VERSION: 12.23.0
   NODE_VERSION: 22.22.0
   CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
   BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -62,12 +62,12 @@ jobs:
       base_sha: ${{ steps.base.outputs.base_sha }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Resolve the comparison base
         id: base
         shell: bash
@@ -113,15 +113,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}" }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir packages/ui build-storybook
@@ -166,12 +166,12 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Run git diff check
         run: git diff --check "${{ github.event.pull_request.base.sha || github.sha }}...${{ env.CANDIDATE_SHA }}"
       - name: Write git diff check evidence
@@ -205,12 +205,12 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Validate pull request title
         if: github.event_name == 'pull_request'
         env:
@@ -292,13 +292,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm lint
@@ -333,13 +333,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm typecheck
@@ -365,7 +365,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -388,25 +388,19 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
-        run: |
-          # Hosted runners ship the PostgreSQL client, so this normally does
-          # nothing; it installs the client only when it is missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -473,7 +467,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -496,25 +490,19 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
-        run: |
-          # Hosted runners ship the PostgreSQL client, so this normally does
-          # nothing; it installs the client only when it is missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -563,7 +551,7 @@ jobs:
     runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -586,25 +574,19 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Ensure psql client
         shell: bash
-        run: |
-          # Hosted runners ship the PostgreSQL client, so this normally does
-          # nothing; it installs the client only when it is missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Configure PostgreSQL connection
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -662,13 +644,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
@@ -711,13 +693,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm test:provider
@@ -752,13 +734,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Select this shard of the unit lane
@@ -802,7 +784,7 @@ jobs:
       BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1"
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -825,11 +807,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -837,7 +819,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -851,16 +833,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -896,7 +869,7 @@ jobs:
       BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1"
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -919,13 +892,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -939,14 +912,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -986,7 +952,7 @@ jobs:
       BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1"
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1009,13 +975,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -1029,14 +995,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -1077,7 +1036,7 @@ jobs:
     runs-on: [self-hosted, hetzner, linux, x64]
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1100,13 +1059,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -1119,14 +1078,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision browser test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -1169,13 +1121,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm exec playwright install chromium
@@ -1217,13 +1169,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm --dir apps/web build
@@ -1262,15 +1214,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - run: pnpm ui:tokens:check
@@ -1311,15 +1263,15 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       # One 2400-line Node test file dominates this suite (~8 minutes on a gate
@@ -1363,11 +1315,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1375,7 +1327,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick a free Storybook port
         shell: bash
@@ -1436,7 +1388,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1459,11 +1411,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1471,8 +1423,8 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1483,6 +1435,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1510,16 +1465,7 @@ jobs:
       - name: Ensure psql client
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         if: ${{ steps.plan.outputs.work == 'true' }}
         env:
@@ -1596,7 +1542,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1619,11 +1565,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1631,8 +1577,8 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1643,6 +1589,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1670,16 +1619,7 @@ jobs:
       - name: Ensure psql client
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         if: ${{ steps.plan.outputs.work == 'true' }}
         env:
@@ -1756,7 +1696,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1779,11 +1719,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1791,8 +1731,8 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1803,6 +1743,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1830,16 +1773,7 @@ jobs:
       - name: Ensure psql client
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         if: ${{ steps.plan.outputs.work == 'true' }}
         env:
@@ -1916,7 +1850,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -1939,11 +1873,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { fetch-depth: 0, persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -1951,8 +1885,8 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}" }
       - name: Plan this shard's browser work
         id: plan
         # Full selections slice the suite across the shards; core and affected
@@ -1963,6 +1897,9 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
           BAKERY_BROWSER_MAX_MODE: ${{ github.event_name == 'push' && 'core' || 'unlimited' }}
         run: node scripts/ci/run-browser-checks.mjs web --plan
+      - if: ${{ steps.plan.outputs.work == 'true' }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
@@ -1990,16 +1927,7 @@ jobs:
       - name: Ensure psql client
         if: ${{ steps.plan.outputs.work == 'true' }}
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         if: ${{ steps.plan.outputs.work == 'true' }}
         env:
@@ -2073,7 +2001,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -2096,13 +2024,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2110,7 +2038,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2152,11 +2080,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          command -v psql >/dev/null 2>&1 || {
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -2268,7 +2192,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -2291,13 +2215,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2305,7 +2229,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2349,11 +2273,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          command -v psql >/dev/null 2>&1 || {
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -2471,7 +2391,7 @@ jobs:
       BETTER_AUTH_SECRET: bakery-ci-web-shell-better-auth-secret-0123456789
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -2494,13 +2414,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2508,7 +2428,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Pick free web and API ports
         run: |
@@ -2560,11 +2480,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          command -v psql >/dev/null 2>&1 || {
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -2692,13 +2608,13 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         with: { version: "${{ env.PNPM_VERSION }}" }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - run: pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile
       - name: Verify native bubblewrap namespace prerequisite
@@ -2773,7 +2689,7 @@ jobs:
       BAKERY_TEST_DATABASE_ALLOW_REMOTE_RESET: "1"
     services:
       postgres:
-        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: bakery-ci-postgres
@@ -2796,11 +2712,11 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
         # One runner's own pnpm and package store: runners that share a host
         # (and so a home directory) must not share ~/setup-pnpm, which another
         # job rewrites while this one is using it.
@@ -2808,7 +2724,7 @@ jobs:
           version: "${{ env.PNPM_VERSION }}",
           dest: "${{ runner.tool_cache }}/setup-pnpm",
         }
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
       - name: Configure PostgreSQL connection
         env:
@@ -2822,16 +2738,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Ensure psql client
         shell: bash
-        run: |
-          # The self-hosted runner image does not preinstall the PostgreSQL
-          # client that hosted runners ship by default; install it once per
-          # job only when missing.
-          command -v psql >/dev/null 2>&1 || {
-            # Runners that share a host share its apt lock: take one lock for
-            # the whole install so a second job waits instead of failing.
-            sudo flock /var/lock/bakery-ci-apt.lock sh -c \
-              'apt-get update -qq && apt-get install -y --no-install-recommends postgresql-client'
-          }
+        run: bash scripts/ci/ensure-postgres-client.sh
       - name: Provision migration test roles and database
         env:
           PGPASSWORD: bakery-ci-postgres
@@ -2871,12 +2778,12 @@ jobs:
     if: ${{ needs.changes.result == 'success' && needs.changes.outputs.route == 'docs' && needs.git_diff_check.result == 'success' && needs.semantic_metadata.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Validate documentation XML and metadata
         run: deno run --allow-read --allow-run=python3 scripts/ci/validate-docs.ts
       - name: Test documentation routing classifier
@@ -2921,6 +2828,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
     steps:
       - name: Select per-runner handoff directories
         shell: bash
@@ -2932,6 +2840,21 @@ jobs:
             echo "EVIDENCE_DIR=$root/$GITHUB_JOB/evidence"
             echo "ARTIFACT_DIR=$root/$GITHUB_JOB/candidate-artifacts"
           } >> "$GITHUB_ENV"
+      - name: Check out the prior gate verdict script
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/prior-gate-verdict.ts
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        with: { deno-version: v2.9.8 }
+      - name: Carry the checked run's verdict to a metadata run
+        if: ${{ needs.changes.outputs.route == 'metadata' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: deno run --allow-env --allow-net=api.github.com scripts/ci/prior-gate-verdict.ts
       - name: Reject invalid direct lane results
         if: always()
         env:
@@ -3123,7 +3046,7 @@ jobs:
       # checkout is only host-local cleanup; it is not trusted policy execution.
       - name: Check out cleanup script
         if: always()
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.workflow_sha }}
           path: trusted-policy
@@ -3172,9 +3095,9 @@ jobs:
       # ref it is signalling about, and `tests/rails/every-job-that-runs-a-
       # repository-script-checks-out_test.ts` fails if a job that runs a repo
       # script stops doing so.
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - uses: denoland/setup-deno@e95548e56dfa95d4e1a28d6f422fafe75c4c26fb
-        with: { deno-version: v2.9.1 }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with: { deno-version: v2.9.8 }
       - name: Record the nightly outcome as a tracking issue
         # A signal bug must never turn a green nightly red, so this step cannot
         # fail the workflow. It reports its own failure in the log instead.

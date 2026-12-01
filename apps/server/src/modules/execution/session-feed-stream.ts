@@ -5,7 +5,7 @@ import {
 } from "@bakery/contracts/action-registry";
 import type { ContractOutput } from "@bakery/contracts/contracts";
 import { ExecutionImplementedAction } from "@bakery/contracts/implemented-actions";
-import { toProblem } from "@bakery/contracts/http";
+import { suppliedCorrelationId, toProblem } from "@bakery/contracts/http";
 import { createActionContext } from "../auth/middleware.ts";
 
 /** How long the stream waits before asking for items behind the last it sent. */
@@ -58,7 +58,8 @@ export function openSessionFeedStream(
   const baseContext = {
     request,
     params,
-    requestId: request.headers.get("x-request-id") ?? crypto.randomUUID(),
+    requestId: suppliedCorrelationId(request.headers.get("x-request-id")) ??
+      crypto.randomUUID(),
     traceId: crypto.randomUUID(),
     signal,
     ...createActionContext(options.context),
@@ -87,7 +88,8 @@ export function openSessionFeedStream(
     publicBaseUrl: string,
   ): Response {
     const problem = toProblem(error, {
-      requestId: context.req.header("x-request-id") ?? crypto.randomUUID(),
+      requestId: suppliedCorrelationId(context.req.header("x-request-id")) ??
+        crypto.randomUUID(),
       traceId: crypto.randomUUID(),
       publicBaseUrl,
     });

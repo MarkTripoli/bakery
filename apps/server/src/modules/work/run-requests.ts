@@ -36,17 +36,25 @@ import {
 } from "../auth/application/run-grants.ts";
 import {
   AgentPower,
-  assertAgentMayExercise,
-  type ExercisedPower,
+  type AttemptOrigin,
+  attemptOrigin,
   grantRefusal,
+  type MatchingGrant,
   matchingGrants,
 } from "../auth/application/agent-power-grants.ts";
+import { passedOnFromJoin } from "./request-passed-on.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
 /** An agent asked on a run other than the one its session belongs to. */
 export const AGENT_ASK_OWN_RUN_ONLY = "agent_ask_own_run_only";
 /** An agent asked a person, role or group no live ask grant names. */
 export const AGENT_ASK_AUDIENCE_NOT_GRANTED = "agent_ask_audience_not_granted";
+export const AGENT_ASK_NOT_INVOLVED = "agent_ask_not_involved";
+export const AGENT_ASK_POWER_NOT_HELD = "agent_ask_power_not_held";
+export const AGENT_ASK_STEP_LIMIT = "agent_ask_step_limit";
+export const AGENT_ASK_RUN_LIMIT = "agent_ask_run_limit";
+export const AGENT_ASKS_PER_STEP = 3;
+export const AGENT_ASKS_PER_RUN = 10;
 
 export const REQUEST_POWER_NOT_HELD = "request_power_not_held";
 
@@ -157,7 +165,19 @@ type RequestRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  first_asked_at: Date | string | null;
+  next_ask_hours: number | null;
+  next_asked_at: Date | string | null;
+  next_asked_name: string | null;
+  next_role_key: string | null;
+  next_planned_name: string | null;
+  next_already_asked: boolean | null;
+  next_ask_claimed: boolean;
+  next_audience_has_new: boolean | null;
+  passed_on_from: string | null;
 };
+
+const DEFAULT_NEXT_ASK_HOURS = 24;
 
 const REQUEST_SELECT = `
   select request.id, request.run_id, request.step_key, request.target_id,
@@ -169,10 +189,135 @@ const REQUEST_SELECT = `
               then 'expired' else request.status end as status,
          request.expires_at, request.fallback_for_name,
          request.audience_role_key, request.audience_group_id,
-         request.audience_name, request.created_at, request.updated_at, request.version
+         request.audience_name, request.created_at, request.updated_at, request.version,
+         first_ask.first_asked_at,
+         case when step.input ? 'ifNobodyAnswers'
+              then coalesce((step.input #>> '{ifNobodyAnswers,afterHours}')::int,
+                            ${DEFAULT_NEXT_ASK_HOURS})
+         end as next_ask_hours,
+         next_request.created_at as next_asked_at,
+         next_request.name as next_asked_name,
+         step.input #>> '{ifNobodyAnswers,recipientRoleKey}' as next_role_key,
+         coalesce(next_person.display_name, next_group.name, next_role.name,
+                  next_run_person.display_name) as next_planned_name,
+         coalesce(next_person.id, next_run_person.id) = any(first_round.ids)
+           as next_already_asked,
+         next_claim.asked_at is not null as next_ask_claimed,
+         next_audience.has_new as next_audience_has_new,
+         passed_on.name as passed_on_from
     from bakery.person_requests as request
     join bakery.principals as recipient on recipient.id = request.recipient_id
-    left join bakery.principals as asker on asker.id = request.asked_by`;
+    left join bakery.principals as asker on asker.id = request.asked_by
+    left join bakery.run_steps as step
+      on step.organization_id = request.organization_id
+     and step.run_id = request.run_id and step.step_key = request.step_key
+     and step.iteration = request.step_iteration
+     and jsonb_typeof(step.input -> 'ifNobodyAnswers') = 'object'
+    left join lateral (
+      select min(sibling.created_at) as first_asked_at
+        from bakery.person_requests as sibling
+       where step.id is not null
+         and sibling.organization_id = request.organization_id
+         and sibling.run_id = request.run_id
+         and sibling.step_key = request.step_key
+         and sibling.step_iteration = request.step_iteration
+    ) as first_ask on true
+    left join lateral (
+      select array_agg(first.recipient_id) as ids
+        from bakery.person_requests as first
+       where step.id is not null
+         and first.organization_id = request.organization_id
+         and first.run_id = request.run_id
+         and first.step_key = request.step_key
+         and first.step_iteration = request.step_iteration
+         and first.created_at = first_ask.first_asked_at
+    ) as first_round on true
+    left join bakery.person_request_next_asks as next_claim
+      on step.id is not null
+     and next_claim.organization_id = request.organization_id
+     and next_claim.run_id = request.run_id
+     and next_claim.step_key = request.step_key
+     and next_claim.step_iteration = request.step_iteration
+    left join lateral (
+      select later.created_at,
+             coalesce(later.audience_name, later_recipient.display_name) as name
+        from bakery.person_requests as later
+        join bakery.principals as later_recipient
+          on later_recipient.id = later.recipient_id
+       where step.id is not null
+         and later.organization_id = request.organization_id
+         and later.run_id = request.run_id
+         and later.step_key = request.step_key
+         and later.step_iteration = request.step_iteration
+         and later.created_at > first_ask.first_asked_at
+       order by later.created_at, later.id
+       limit 1
+    ) as next_request on true
+    left join lateral (
+      select principal.id, principal.display_name
+        from bakery.principals as principal
+        join bakery.organization_memberships as membership
+          on membership.principal_id = principal.id
+         and membership.organization_id = request.organization_id
+         and membership.status = 'active'
+       where principal.id::text = step.input #>> '{ifNobodyAnswers,recipientId}'
+         and principal.disabled_at is null
+    ) as next_person on true
+    left join bakery.organization_groups as next_group
+      on next_group.organization_id = request.organization_id
+     and next_group.id::text = step.input #>> '{ifNobodyAnswers,recipientGroupId}'
+    left join bakery.organization_roles as next_role
+      on next_role.organization_id = request.organization_id
+     and next_role.key = step.input #>> '{ifNobodyAnswers,recipientRoleKey}'
+    left join bakery.workflow_runs as next_run
+      on step.input #>> '{ifNobodyAnswers,recipientRunRole}' is not null
+     and next_run.organization_id = request.organization_id
+     and next_run.id = request.run_id
+    left join bakery.tasks as next_task
+      on next_task.organization_id = next_run.organization_id
+     and next_task.id = next_run.task_id
+    left join lateral (
+      select principal.id, principal.display_name
+        from bakery.principals as principal
+        join bakery.organization_memberships as membership
+          on membership.principal_id = principal.id
+         and membership.organization_id = request.organization_id
+         and membership.status = 'active'
+       where principal.disabled_at is null
+         and principal.id = case step.input #>> '{ifNobodyAnswers,recipientRunRole}'
+           when 'starter' then next_run.requested_by
+           when 'task_owner' then next_task.created_by
+         end
+    ) as next_run_person on true
+    left join lateral (
+      select exists (
+        select 1
+          from bakery.organization_memberships as membership
+          join bakery.principals as principal
+            on principal.id = membership.principal_id
+         where membership.organization_id = request.organization_id
+           and membership.status = 'active'
+           and principal.principal_type = 'human'
+           and principal.disabled_at is null
+           and membership.principal_id <> all(coalesce(first_round.ids, '{}'))
+           and (
+             exists (
+               select 1 from bakery.organization_group_members as member
+                where member.organization_id = request.organization_id
+                  and member.group_id = next_group.id
+                  and member.principal_id = membership.principal_id
+             )
+             or (membership.custom_role_id is null
+                 and membership.role in ('admin', 'developer')
+                 and membership.role
+                   = step.input #>> '{ifNobodyAnswers,recipientRoleKey}')
+             or membership.custom_role_id = next_role.id
+           )
+      ) as has_new
+       where next_group.id is not null
+          or step.input #>> '{ifNobodyAnswers,recipientRoleKey}' is not null
+    ) as next_audience on true
+    ${passedOnFromJoin("request", "passed_on")}`;
 
 function iso(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString();
@@ -217,13 +362,46 @@ function toRunRequest(row: RequestRow) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     version: row.version,
+    ...nextAskOf(row),
+  };
+}
+
+function plannedNextName(row: RequestRow): string | null {
+  const systemRole = row.next_role_key === null
+    ? undefined
+    : SYSTEM_ROLE_NAMES[row.next_role_key];
+  return systemRole ?? row.next_planned_name;
+}
+
+function nextAskOf(row: RequestRow) {
+  if (row.next_ask_hours === null || row.first_asked_at === null) {
+    return { nextAsk: null, passedOn: false };
+  }
+  const firstAskedAt = new Date(iso(row.first_asked_at)).getTime();
+  if (new Date(iso(row.created_at)).getTime() > firstAskedAt) {
+    return { nextAsk: null, passedOn: row.passed_on_from !== null };
+  }
+  const reachesNobodyNew = row.next_already_asked === true ||
+    row.next_audience_has_new === false ||
+    (row.next_ask_claimed && row.next_asked_at === null);
+  if (reachesNobodyNew) return { nextAsk: null, passedOn: false };
+  return {
+    nextAsk: {
+      dueAt: new Date(firstAskedAt + row.next_ask_hours * 3_600_000)
+        .toISOString(),
+      askedAt: row.next_asked_at === null ? null : iso(row.next_asked_at),
+      who: row.next_asked_at === null
+        ? plannedNextName(row)
+        : row.next_asked_name,
+    },
+    passedOn: false,
   };
 }
 
 type RunFacts = {
   id: string;
   task_id: string;
-  application_id: string;
+  application_id: string | null;
   repository_id: string | null;
   requested_by: string | null;
   task_created_by: string | null;
@@ -685,8 +863,12 @@ async function requestOnRun(
       const meant = meantId === null
         ? unresolvedName
         : (await transaction.query<{ display_name: string }>(
-          "select display_name from bakery.principals where id = $1",
-          [meantId],
+          `select principal.display_name from bakery.principals as principal
+             join bakery.organization_memberships as membership
+               on membership.principal_id = principal.id
+              and membership.organization_id = $2
+            where principal.id = $1`,
+          [meantId, organizationId],
         )).rows[0]?.display_name ?? null;
       const owner = await fallbackOwner(
         transaction,
@@ -710,6 +892,26 @@ async function requestOnRun(
     }
   }
 
+  if (exercised !== null) {
+    if (audience === null) {
+      for (const recipient of recipients) {
+        await guardAgentReach(transaction, exercised, {
+          organizationId,
+          run,
+          recipientId: recipient.principalId,
+          intent: value.intent,
+          targetId,
+        });
+      }
+    }
+    await guardAgentAskLimits(transaction, exercised, {
+      organizationId,
+      runId: run.id,
+      tags: audience === null
+        ? recipients.map((recipient) => recipient.principalId)
+        : [audience.groupId ?? audience.roleKey ?? audience.name],
+    });
+  }
   const actor: Actor = {
     kind: step === null
       ? attributeAction(context, principalId).actorKind
@@ -1121,12 +1323,11 @@ async function audienceMembers(
   };
 }
 
-/**
- * Refuses an agent's ask unless a live ask grant names the role or group it
- * asks, and only on the run its session belongs to (a step asks about its own
- * run). A person passes untouched, and so does a seat agent asking one person,
- * which keeps the rule it always had. Called before anything is written.
- */
+type AgentAsk = Readonly<{
+  origin: AttemptOrigin | null;
+  liveGrants: readonly MatchingGrant[];
+}>;
+
 async function guardAgentAsk(
   transaction: PgTransactionClient,
   context: ActionContext,
@@ -1137,33 +1338,245 @@ async function guardAgentAsk(
     roleKey: string | null;
     groupId: string | null;
   }>,
-): Promise<ExercisedPower | null> {
+): Promise<AgentAsk | null> {
   const attribution = attributeAction(context, scope.principalId);
   if (attribution.actorKind === "person") return null;
   const audienceAsk = scope.roleKey !== null || scope.groupId !== null;
   if (context.agentSession === undefined && !audienceAsk) return null;
-  const exercised = await assertAgentMayExercise(transaction, context, {
+  const origin = context.agentSession === undefined
+    ? null
+    : await attemptOrigin(
+      transaction,
+      scope.organizationId,
+      context.agentSession.attemptId,
+    );
+  const grants = await matchingGrants(transaction, {
     organizationId: scope.organizationId,
-    principalId: scope.principalId,
     power: AgentPower.Ask,
+    workflowId: origin?.workflowId ?? null,
+    accessTokenId: attribution.accessTokenId,
   });
-  if (exercised.origin !== null && exercised.origin.runId !== scope.runId) {
+  if (context.agentSession !== undefined && origin === null) {
+    throw grantRefusal(grants);
+  }
+  if (origin !== null && origin.runId !== scope.runId) {
     forbidden(AGENT_ASK_OWN_RUN_ONLY);
   }
-  if (!audienceAsk) forbidden(AGENT_ASK_AUDIENCE_NOT_GRANTED);
-  const grants = (await matchingGrants(transaction, {
-    organizationId: scope.organizationId,
-    power: AgentPower.Ask,
-    workflowId: exercised.origin?.workflowId ?? null,
-    accessTokenId: attribution.accessTokenId,
-  })).filter((grant) =>
-    scope.roleKey !== null
-      ? grant.roleKey === scope.roleKey
-      : grant.groupId === scope.groupId
+  if (audienceAsk) {
+    const named = grants.filter((grant) =>
+      scope.roleKey !== null
+        ? grant.roleKey === scope.roleKey
+        : grant.groupId === scope.groupId
+    );
+    if (named.length === 0) forbidden(AGENT_ASK_AUDIENCE_NOT_GRANTED);
+    if (!named.some((grant) => !grant.expired)) throw grantRefusal(named);
+  }
+  return {
+    origin,
+    liveGrants: grants.filter((grant) => !grant.expired),
+  };
+}
+
+const INTENT_ACTION: Readonly<
+  Partial<Record<RequestIntent, CatalogActionName>>
+> = {
+  review: "artifactComments.create",
+  approve: "approvals.decide",
+  answer: "questions.answer",
+  take_over: "runSteps.takeOver",
+};
+
+async function involvedInRun(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  run: RunFacts,
+  recipientId: string,
+): Promise<boolean> {
+  if (
+    [run.requested_by, run.task_created_by, run.workflow_owner].includes(
+      recipientId,
+    )
+  ) return true;
+  const named = await transaction.query(
+    `select 1 from bakery.person_requests
+      where organization_id = $1 and run_id = $2 and recipient_id = $3
+     union all
+     select 1 from bakery.questions
+      where organization_id = $1 and run_id = $2
+        and audience->'principalIds' ? $3::text
+     union all
+     select 1 from bakery.decisions_ledger
+      where organization_id = $1 and run_id = $2 and kind = 'steer'
+        and decided_by = $3
+     union all
+     select 1 from bakery.run_step_notes
+      where organization_id = $1 and run_id = $2 and author_id = $3
+     limit 1`,
+    [organizationId, run.id, recipientId],
   );
-  if (grants.length === 0) forbidden(AGENT_ASK_AUDIENCE_NOT_GRANTED);
-  if (!grants.some((grant) => !grant.expired)) throw grantRefusal(grants);
-  return exercised;
+  return named.rows.length > 0;
+}
+
+async function holdsIntentPower(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  recipientId: string,
+  intent: RequestIntent,
+  targetId: string | null,
+): Promise<boolean> {
+  const action = INTENT_ACTION[intent];
+  if (action === undefined) return true;
+  const power = POWER_OF_INTENT[intent];
+  if (power !== undefined && targetId !== null) {
+    const granted = await transaction.query(
+      `select 1 from bakery.run_power_grants
+        where organization_id = $1 and principal_id = $2 and power = $3
+          and coalesce(question_id, artifact_version_id, run_step_id) = $4
+          and revoked_at is null and expires_at > now()
+        limit 1`,
+      [organizationId, recipientId, power, targetId],
+    );
+    if (granted.rows.length > 0) return true;
+  }
+  const permission = permissionForAction(action);
+  const member = await transaction.query<
+    { role: string | null; permissions: string[] | null }
+  >(
+    `select membership.role, custom.permissions
+       from bakery.organization_memberships as membership
+       left join bakery.organization_roles as custom
+         on custom.organization_id = membership.organization_id
+        and custom.id = membership.custom_role_id
+      where membership.organization_id = $1 and membership.principal_id = $2
+        and membership.status = 'active'`,
+    [organizationId, recipientId],
+  );
+  const row = member.rows[0];
+  if (!row) return false;
+  const role = SYSTEM_ROLES.find((name) => name === row.role);
+  const allowed = row.permissions !== null
+    ? row.permissions.includes(permission)
+    : role !== undefined && roleHasPermission(role, permission);
+  if (!allowed) return false;
+  if (intent !== "approve" && intent !== "answer") return true;
+  const question = await transaction.query<
+    { audience: QuestionAudience | null }
+  >(
+    `select audience from bakery.questions
+      where organization_id = $1 and id = $2`,
+    [organizationId, targetId],
+  );
+  return decidesItself(question.rows[0]?.audience ?? null, recipientId);
+}
+
+async function grantReaches(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  grants: readonly MatchingGrant[],
+  recipientId: string,
+): Promise<boolean> {
+  const roleKeys = grants.flatMap((grant) =>
+    grant.roleKey === null ? [] : [grant.roleKey]
+  );
+  const groupIds = grants.flatMap((grant) =>
+    grant.groupId === null ? [] : [grant.groupId]
+  );
+  if (roleKeys.length === 0 && groupIds.length === 0) return false;
+  const found = await transaction.query(
+    `select 1 from bakery.organization_memberships
+      where organization_id = $1 and principal_id = $2
+        and status = 'active' and role = any($3::text[])
+     union all
+     select 1 from bakery.organization_group_members
+      where organization_id = $1 and principal_id = $2
+        and group_id = any($4::uuid[])
+     limit 1`,
+    [organizationId, recipientId, roleKeys, groupIds],
+  );
+  return found.rows.length > 0;
+}
+
+async function guardAgentReach(
+  transaction: PgTransactionClient,
+  agent: AgentAsk,
+  scope: Readonly<{
+    organizationId: string;
+    run: RunFacts;
+    recipientId: string;
+    intent: RequestIntent;
+    targetId: string | null;
+  }>,
+): Promise<void> {
+  const involved = await involvedInRun(
+    transaction,
+    scope.organizationId,
+    scope.run,
+    scope.recipientId,
+  );
+  const holds = await holdsIntentPower(
+    transaction,
+    scope.organizationId,
+    scope.recipientId,
+    scope.intent,
+    scope.targetId,
+  );
+  if (involved && holds) return;
+  if (
+    await grantReaches(
+      transaction,
+      scope.organizationId,
+      agent.liveGrants,
+      scope.recipientId,
+    )
+  ) return;
+  forbidden(involved ? AGENT_ASK_POWER_NOT_HELD : AGENT_ASK_NOT_INVOLVED);
+}
+
+async function guardAgentAskLimits(
+  transaction: PgTransactionClient,
+  agent: AgentAsk,
+  scope: Readonly<{ organizationId: string; runId: string; tags: string[] }>,
+): Promise<void> {
+  const tag =
+    "coalesce(audience_group_id::text, audience_role_key, recipient_id::text)";
+  await transaction.query(
+    "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+    [`agent-ask:${scope.runId}`],
+  );
+  const sessionId = agent.origin?.agentSessionId ?? null;
+  const made = await transaction.query<{ tag: string; from_step: boolean }>(
+    `select distinct ${tag} as tag,
+            coalesce(asked_by_session_id in (
+              select peer.id from bakery.agent_sessions as peer
+                join bakery.agent_sessions as own
+                  on own.organization_id = peer.organization_id
+                 and own.run_step_id = peer.run_step_id
+               where own.organization_id = $1 and own.id = $3
+            ), false) as from_step
+       from bakery.person_requests
+      where organization_id = $1 and run_id = $2 and asked_by_kind = 'agent'`,
+    [scope.organizationId, scope.runId, sessionId],
+  );
+  const onRun = new Set(made.rows.map((row) => row.tag));
+  const onStep = new Set(
+    made.rows.filter((row) => row.from_step).map((row) => row.tag),
+  );
+  const fresh = scope.tags.filter((tag) => !onRun.has(tag));
+  if (onRun.size + fresh.length > AGENT_ASKS_PER_RUN) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: AGENT_ASK_RUN_LIMIT },
+    });
+  }
+  const freshOnStep = scope.tags.filter((tag) => !onStep.has(tag));
+  if (
+    sessionId !== null && onStep.size + freshOnStep.length > AGENT_ASKS_PER_STEP
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: AGENT_ASK_STEP_LIMIT },
+    });
+  }
 }
 
 function forbidden(reason: string): never {
@@ -1284,9 +1697,9 @@ async function askOne(
        organization_id, run_id, task_id, step_key, intent, recipient_id,
        fallback_for_name, asked_by, asked_by_kind, note, needed_by, expires_at,
        target_id, audience_role_key, audience_group_id, audience_name,
-       step_iteration)
+       step_iteration, asked_by_session_id)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
-             now() + make_interval(days => $12), $13, $14, $15, $16, $17)
+             now() + make_interval(days => $12), $13, $14, $15, $16, $17, $18)
      returning id`,
     [
       organizationId,
@@ -1306,6 +1719,7 @@ async function askOne(
       audience?.groupId ?? null,
       audience?.name ?? null,
       ask.stepIteration,
+      actor.sessionId,
     ],
   );
   const requestId = created.rows[0]?.id;

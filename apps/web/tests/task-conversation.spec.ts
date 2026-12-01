@@ -270,6 +270,8 @@ type World = {
   candidatesStatus: number;
   /** The reader may share the conversation (the People added link). */
   canShare: boolean;
+  canWrite: boolean;
+  taskPatchStatus: number;
   /** People a mention opened the conversation to. */
   grants: Record<string, unknown>[];
   /** Taking a grant back answers this status (412 is the version conflict). */
@@ -340,6 +342,8 @@ function world(overrides: Partial<World> = {}): World {
     ],
     candidatesStatus: 200,
     canShare: false,
+    canWrite: false,
+    taskPatchStatus: 200,
     grants: [],
     revokeStatus: 200,
     revokes: [],
@@ -369,7 +373,10 @@ async function mockWorld(page: Page, state: World) {
         json: {
           organizationId,
           role: "developer",
-          capabilities: state.canShare ? ["conversation:share"] : [],
+          capabilities: [
+            ...state.canShare ? ["conversation:share"] : [],
+            ...state.canWrite ? ["task:write"] : [],
+          ],
         },
       }),
   );
@@ -454,6 +461,16 @@ async function mockWorld(page: Page, state: World) {
         ifMatch: request.headers()["if-match"],
         body: request.postDataJSON(),
       });
+      if (state.taskPatchStatus !== 200) {
+        return route.fulfill({
+          status: state.taskPatchStatus,
+          contentType: "application/problem+json",
+          json: problem(
+            state.taskPatchStatus,
+            state.taskPatchStatus === 412 ? "PRECONDITION_FAILED" : "INTERNAL",
+          ),
+        });
+      }
       state.task = {
         ...state.task,
         ...request.postDataJSON(),
@@ -752,6 +769,21 @@ test("renders the transcript with attribution, plan, question and stage strip", 
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("the task page shows the short task id and copies the whole one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await showPlan(page);
+  const row = page.getByTestId("task-id-row");
+  await expect(row).toContainText("Task ID");
+  await expect(row).toContainText(taskId.slice(0, 8));
+  await expect(row).not.toContainText(taskId.slice(0, 9));
+  await row.getByRole("button", { name: "Copy" }).click();
+  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    taskId,
+  );
+});
+
 test("the brief is not a synthetic transcript message", async ({ page }) => {
   await open(page);
   await expect(page.locator('[data-ui-region="task-brief"]')).toContainText(
@@ -760,6 +792,317 @@ test("the brief is not a synthetic transcript message", async ({ page }) => {
   await expect(
     page.getByRole("log").locator("article", { hasText: "Task brief" }),
   ).toHaveCount(0);
+});
+
+const brief = (page: Page) => page.locator('[data-ui-region="task-brief"]');
+const editBrief = (page: Page) =>
+  page.getByRole("button", { name: "Edit title and brief" });
+const saveBrief = (page: Page) =>
+  brief(page).getByRole("button", { name: "Save", exact: true });
+
+test("a writer renames a draft task and rewrites its brief", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const title = brief(page).getByLabel("Title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Add repository onboarding");
+  await expect(brief(page)).toContainText(
+    "What you want done. The agent reads this when a run starts.",
+  );
+  await expect(brief(page).getByText("Task brief")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await still(page, "task-brief-editing");
+  await title.fill("  Repository onboarding  ");
+  await brief(page).getByLabel("Brief").fill("Show every missing check.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Show every missing check.");
+  await expect(
+    conversation(page).getByRole("heading", { level: 1 }),
+  ).toHaveText("Repository onboarding");
+  expect(state.patches).toEqual([{
+    ifMatch: '"v3"',
+    body: {
+      title: "Repository onboarding",
+      description: "Show every missing check.",
+    },
+  }]);
+});
+
+test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const field = brief(page).getByLabel("Brief");
+  await field.fill("b".repeat(17_999));
+  await expect(brief(page).getByText(/characters$/)).toHaveCount(0);
+  await field.fill("b".repeat(18_000));
+  await expect(brief(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await field.fill("b".repeat(20_001));
+  await expect(brief(page).getByText("20,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-brief-counter");
+});
+
+test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const box = await saveBrief(page).boundingBox();
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  expect(
+    await saveBrief(page).evaluate((save) => {
+      const at = save.getBoundingClientRect();
+      return save.contains(
+        document.elementFromPoint(at.x + at.width / 2, at.bottom - 4),
+      );
+    }),
+    JSON.stringify(box),
+  ).toBe(true);
+});
+
+test("on a short window a refused save keeps its reason and Save in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(
+    brief(page).getByText("Someone changed this task", { exact: false }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("an empty title is said under Title and nothing is sent", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("   ");
+  await saveBrief(page).click();
+  await expect(brief(page).getByText("Enter a title.")).toBeVisible();
+  expect(state.patches).toHaveLength(0);
+  await brief(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(brief(page)).toContainText(
+    "Choose a repository and check the worker toolchain.",
+  );
+});
+
+test("a draft with no brief offers to write one", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, description: "" } }),
+  );
+  await expect(brief(page)).toContainText("No brief yet.");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("");
+});
+
+async function startRunElsewhere(page: Page, state: World) {
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (const read of ["checks", "reviews", "delivery-decisions"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  state.task = { ...state.task, status: "active", currentRunId: runId };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+}
+
+test("a run starting while editing keeps the typed brief and can move it to the message box", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  const message = page.getByRole("textbox", { name: "Message this task" });
+  await message.fill("Already here.");
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Retry twice.");
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toContainText(
+    "A run started, so the title and brief can't change now. This run uses the saved brief.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("Retry twice.");
+  await expect(brief(page).getByLabel("Brief")).not.toBeEditable();
+  await expect(brief(page).getByLabel("Title")).not.toBeEditable();
+  await expect(saveBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-run-started");
+  await brief(page).getByRole("button", { name: "Move to message box" })
+    .click();
+  await expect(message).toHaveValue("Already here.\n\nRetry twice.");
+  await expect(message).toBeFocused();
+  await expect(page.getByLabel("Ask agent", { exact: true })).toBeChecked();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+  expect(state.sent).toHaveLength(0);
+});
+
+test("a run starting under an untouched brief offers only Discard", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toBeVisible();
+  await expect(
+    brief(page).getByRole("button", { name: "Move to message box" }),
+  ).toHaveCount(0);
+  await brief(page).getByRole("button", { name: "Discard" }).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("");
+  await brief(page).getByLabel("Brief").focus();
+  await saveBrief(page).click();
+  await expect(brief(page).getByLabel("Title")).toBeFocused();
+  await expect(brief(page).getByText("Enter a title.")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-title-required");
+});
+
+test("editing goes once a run starts, and for a reader", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, status: "active" } }),
+  );
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("a reader is offered no edit", async ({ page }) => {
+  await open(page);
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("someone else's change keeps your text and asks before replacing", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.task = { ...state.task, description: "Their words.", version: 4 };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Someone changed this task while you were editing. Your text is still here. Save to replace their version, or Cancel to see it.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+  state.taskPatchStatus = 200;
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  expect(state.patches.at(-1)?.ifMatch).toBe('"v4"');
+  await expect(brief(page)).toContainText("My words.");
+});
+
+test("a failed save says so and keeps the form", async ({ page }) => {
+  await open(page, world({ canWrite: true, taskPatchStatus: 500 }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Bakery could not save your changes. Try again.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+});
+
+test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title =
+    "Add repository onboarding for every team that imports a repository from GitHub";
+  const repositoryName = "onboarding-web-application";
+  const repositoryOwner = "example-organization-with-a-long-name";
+  const applicationName = "Storefront and checkout services";
+  const dates = {
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: 1,
+  };
+  await page.route(
+    `**/v1/applications/${applicationId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: applicationId,
+          slug: "storefront",
+          name: applicationName,
+          description: "",
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: repositoryId,
+          applicationId,
+          slug: "web",
+          integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+          providerRepoId: "1",
+          owner: repositoryOwner,
+          name: repositoryName,
+          defaultBranch: "main",
+          activeProfileId: profileId,
+        },
+      }),
+  );
+  await open(page, world({ task: { ...baseTask, title } }));
+  const heading = page.locator(".ui-task-detail__main > header h1");
+  await expect(heading).toHaveText(title);
+  expect(
+    await heading.evaluate((element) =>
+      element.scrollWidth <= element.clientWidth + 1 &&
+      element.scrollHeight <= element.clientHeight + 1 &&
+      element.getBoundingClientRect().bottom <=
+        element.closest("header")!.getBoundingClientRect().bottom + 1
+    ),
+  ).toBe(true);
+  const where = page.locator(".ui-task-detail__subtitle");
+  const context = where.locator("span");
+  await expect(context).toHaveAttribute(
+    "title",
+    `${applicationName} · ${repositoryOwner}/${repositoryName}`,
+  );
+  expect(
+    await context.evaluate((element, name) => {
+      const text = element.firstChild as Text;
+      const start = text.data.indexOf(name);
+      if (start < 0) return false;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, start + name.length);
+      const repository = range.getBoundingClientRect();
+      const subtitle = element.getBoundingClientRect();
+      return repository.left >= subtitle.left &&
+        repository.right <= subtitle.right &&
+        element.scrollHeight <= element.clientHeight + 1;
+    }, repositoryName),
+  ).toBe(true);
+  await still(page, "task-header-phone");
 });
 
 test("the draft persists across reload and is never sent until Send", async ({ page }) => {
@@ -904,7 +1247,7 @@ test("Start run right after approving still carries the approval id", async ({ p
           status: "ready",
           reasons: [],
         },
-      }].map(presetRead)),
+      }].map((preset) => presetRead(preset))),
     }));
   const runs: Record<string, unknown>[] = [];
   await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
@@ -1611,7 +1954,36 @@ test.describe("route states", () => {
       },
     );
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByText("Loading the conversation")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toHaveCount(0);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+  });
+
+  test("the plan waits on its own while the conversation shows", async ({ page }) => {
+    const state = world();
+    await mockWorld(page, state);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/plan-revisions*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
+      .toBeVisible();
+    await expect(plan(page)).toHaveCount(0);
+    await still(page, "task-plan-loading");
+    release();
+    await expect(plan(page)).toHaveCount(1);
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
+      .toHaveCount(0);
   });
 
   test("error with retry", async ({ page }) => {
@@ -2251,7 +2623,7 @@ const shellAndConversationScopes = () =>
     `inbox:${principalId}`,
     `task:${taskId}`,
   ].sort();
-async function mockStream(page: Page): Promise<Stream> {
+async function mockStream(page: Page, openAfterMs = 0): Promise<Stream> {
   const connections: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
   const stream: Stream = {
@@ -2270,7 +2642,8 @@ async function mockStream(page: Page): Promise<Stream> {
       highwater: String(sequence),
     }));
   };
-  await page.routeWebSocket(/\/v1\/events/, (socket) => {
+  await page.routeWebSocket(/\/v1\/events/, async (socket) => {
+    await new Promise((done) => setTimeout(done, openAfterMs));
     connections.push(socket);
     socket.send(JSON.stringify({
       type: "hello",
@@ -2370,6 +2743,16 @@ test.describe("participants and live updates", () => {
     await expect(page.getByText("Answered by Dana Teammate")).toBeVisible();
     await expect(page.getByRole("switch", { name: "Planning only" }))
       .toBeChecked();
+  });
+
+  test("scopes learnt while the live socket is still connecting are all subscribed", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const stream = await mockStream(page, 2500);
+    await open(page, world({ participants: [teammate, me] }));
+    await expect.poll(() => scopesByConnection(stream), { timeout: 10_000 })
+      .toEqual([shellAndConversationScopes()]);
+    expect(errors).toEqual([]);
   });
 
   test("a second participant's planning-only change shows live and survives a reconnect", async ({ page }) => {
@@ -2786,9 +3169,41 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
     await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
   }
   await expect(
-    page.getByText("Stop after the plan. No run starts from this task."),
+    page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
 });
+
+test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
+  await open(page, world({ task: { ...baseTask, planningOnly: true } }));
+  await showPlan(page);
+  await expect(
+    page.getByRole("switch", { name: "Planning only" }),
+  ).toHaveAccessibleDescription(
+    "This task stops after the plan. No run starts from it.",
+  );
+});
+
+for (
+  const [planningOnly, hint] of [
+    [false, "Turn on so no new run starts after the current one."],
+    [true, "The current run finishes. No new run starts after it."],
+  ] as const
+) {
+  test(`with a run current and Planning only ${planningOnly ? "on" : "off"} the hint speaks of that run`, async ({ page }) => {
+    await openRun(page, "running", {
+      task: {
+        ...baseTask,
+        status: "active",
+        currentRunId: runId,
+        planningOnly,
+      },
+    });
+    await showPlan(page);
+    await expect(
+      page.getByRole("switch", { name: "Planning only" }),
+    ).toHaveAccessibleDescription(hint);
+  });
+}
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
@@ -2801,7 +3216,7 @@ test("the Planning only switch never points at a description that is not there",
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
-    "Stop after the plan. No run starts from this task.",
+    "Turn on to stop after the plan, so no run starts.",
   );
 });
 
@@ -3021,7 +3436,7 @@ async function openStartRun(
         steps: [{ id: "implement", uses: "harness.implement" }],
         defaultBudgetLimitUsd: "5.00",
         availability: { minimumBudgetLimitUsd: null, ...availability },
-      }].map(presetRead)),
+      }].map((preset) => presetRead(preset))),
     }));
   await firstRender(
     () => page.goto(`/tasks/${taskId}`),
@@ -3203,7 +3618,7 @@ test("an expired approval hides Start a run, and Approve again brings it back", 
           status: "ready",
           reasons: [],
         },
-      }].map(presetRead)),
+      }].map((preset) => presetRead(preset))),
     }));
   await firstRender(
     () => page.goto(`/tasks/${taskId}`),
@@ -3269,7 +3684,7 @@ test("a Start run press that beats the expiry says the approval expired", async 
           status: "ready",
           reasons: [],
         },
-      }].map(presetRead)),
+      }].map((preset) => presetRead(preset))),
     }));
   const runs: unknown[] = [];
   await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
@@ -3445,7 +3860,7 @@ test("typing @ opens the people you can mention: quiet rows, and one badge for a
   await messageBox(page).fill("@");
   const list = page.getByRole("listbox", { name: "People you can mention" });
   await expect(list).toBeVisible();
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toBeVisible();
   await expect(
     list.getByRole("option", { name: "Sam Patel, no access yet" }),
@@ -3473,7 +3888,7 @@ test("typing @ opens the people you can mention: quiet rows, and one badge for a
   await still(page, "mentions-picker");
   await messageBox(page).fill("Hi @sa");
   await expect.poll(() => state.searches).toContain("sa");
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toHaveCount(0);
 });
 
@@ -3557,7 +3972,7 @@ test("editing the inserted name drops its chip; the chip's button takes the @ na
   const state = await open(page);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
   ).toBeVisible();
@@ -3566,7 +3981,7 @@ test("editing the inserted name drops its chip; the chip's button takes the @ na
     page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
   ).toHaveCount(0);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Remove mention of Ana Ruiz" })
     .click();
   await expect(box).toHaveValue("Hi Ana Ruiz ");
@@ -3669,7 +4084,7 @@ test("a refusal that says the person has no access after all brings the offer ba
   await open(page, state);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     page.getByText(
@@ -3702,7 +4117,7 @@ test("the Not sent wording goes when the refused person is swapped for someone e
   await open(page, state);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     page.getByText(
@@ -3791,7 +4206,7 @@ test("the other refusals use their own sentence, and several are counted", async
     });
   await box.press("End");
   await box.pressSequentially("@an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Remove mention of Sam Patel" })
     .click();
   await box.press("End");
@@ -4187,7 +4602,7 @@ test("a send that gave no access to anyone has no Undo, and typing ends the line
   const state = await open(page);
   const box = messageBox(page);
   await box.fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => state.sent.length).toBe(1);
   await expect(page.getByRole("button", { name: "Undo access" }))
@@ -4374,4 +4789,510 @@ test("a change to someone's access is said plainly, and the link is for people w
   await expect(reader.getByRole("button", { name: /added by a mention/ }))
     .toHaveCount(0);
   await reader.close();
+});
+
+const requestFixture = (extra: Record<string, unknown> = {}) => ({
+  id: "00000000-0000-4000-8000-000000000701",
+  runId,
+  stepKey: "build.review",
+  questionId: null,
+  artifactVersionId: null,
+  intent: "fyi",
+  recipient: { principalId, displayName: "Alex Builder" },
+  askedBy: { principalId: otherPrincipalId, displayName: "Dana Teammate" },
+  askedByKind: "person",
+  note: null,
+  neededBy: null,
+  status: "open",
+  expiresAt: "2026-02-08T10:00:00.000Z",
+  ownerFallback: false,
+  fallbackForName: null,
+  audience: null,
+  createdAt: stamp(20),
+  updatedAt: stamp(20),
+  version: 1,
+  nextAsk: null,
+  passedOn: false,
+  ...extra,
+});
+
+const OLDER_RUN = "00000000-0000-4000-8000-000000000077";
+
+async function openRequests(
+  page: Page,
+  requests: Record<string, unknown>[],
+  overrides: Partial<World> = {},
+  setup: {
+    readonly runListStatus?: number;
+    readonly olderRun?: Record<string, unknown>;
+  } = {},
+) {
+  const restarts: unknown[] = [];
+  const reads = { current: 0, older: 0 };
+  const state = world({
+    task: { ...baseTask, status: "active", currentRunId: runId },
+    revisions: [],
+    approvals: [],
+    questions: [],
+    ...overrides,
+  });
+  await mockWorld(page, state);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) =>
+      setup.runListStatus === undefined
+        ? route.fulfill({
+          json: setup.olderRun === undefined
+            ? page_([runFixture("running")])
+            : new URL(route.request().url()).searchParams.has("cursor")
+            ? page_([{ ...runFixture("completed"), id: OLDER_RUN }])
+            : { items: [runFixture("running")], nextCursor: "older" },
+        })
+        : route.fulfill({
+          status: setup.runListStatus,
+          contentType: "application/problem+json",
+          json: problem(setup.runListStatus, "AUTH_FORBIDDEN"),
+        }),
+  );
+  await page.route(
+    `**/v1/runs/${OLDER_RUN}/requests/mine`,
+    (route) => {
+      reads.older += 1;
+      return route.fulfill({
+        json: { requests: setup.olderRun ? [setup.olderRun] : [] },
+      });
+    },
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => {
+      reads.current += 1;
+      return route.fulfill({ json: { requests } });
+    },
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: page_([patchArtifact]) }),
+  );
+  await page.route(
+    `**/v1/artifacts/${patchArtifact.id}/versions*`,
+    (route) =>
+      route.fulfill({
+        json: page_([
+          versionFixture(
+            patchArtifact,
+            patchArtifact.currentVersionId,
+            2,
+            "text/x-diff",
+            40,
+          ),
+        ]),
+      }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps/build.review/takeover`,
+    (route) => {
+      restarts.push(route.request().postDataJSON());
+      return route.fulfill({ json: stepFixture });
+    },
+  );
+  await page.goto(`/tasks/${taskId}`);
+  const asked = page.locator('[data-ui-region="requests-for-you"]');
+  await expect(asked).toBeVisible();
+  return { asked, restarts, reads };
+}
+
+test.describe("what someone was asked, on the task page", () => {
+  test("a review request opens the version it asks about", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({
+        intent: "review",
+        artifactVersionId: patchArtifact.currentVersionId,
+        note: "Please check the retry path.",
+      }),
+    ]);
+    await expect(asked).toContainText("Dana Teammate asked you to review");
+    await expect(asked).toContainText("Please check the retry path.");
+    await expect(asked.getByRole("link", { name: "Open the document" }))
+      .toHaveAttribute(
+        "href",
+        new RegExp(
+          `/tasks/${taskId}/artifacts/${patchArtifact.id}\\?version=${patchArtifact.currentVersionId}`,
+        ),
+      );
+    await still(page, "request-review");
+  });
+
+  test("a request an agent made says it is the agent's action", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({ intent: "fyi", askedByKind: "agent" }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000899",
+        intent: "fyi",
+      }),
+    ]);
+    const items = asked.locator("[data-request-id]");
+    await expect(items.first()).toContainText("Agent's action");
+    await expect(items.nth(1)).not.toContainText("Agent's action");
+    await still(page, "request-agent-action", asked);
+  });
+
+  test("an answer request goes to the question", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({ intent: "answer", questionId: question().id }),
+    ], { questions: [question()] });
+    await asked.getByRole("button", { name: "Go to the question" }).click();
+    await expect(page.locator(`[data-question-id="${question().id}"]`).first())
+      .toBeFocused();
+  });
+
+  test("a take over request starts the step again with the note", async ({ page }) => {
+    const { asked, restarts } = await openRequests(page, [
+      requestFixture({ intent: "take_over" }),
+    ]);
+    await asked.getByRole("textbox", { name: /Note for the step/ })
+      .fill("Use the new key.");
+    await asked.getByRole("button", { name: "Start the step again" }).click();
+    await expect.poll(() => restarts).toEqual([
+      { mode: "restart", note: "Use the new key." },
+    ]);
+  });
+
+  test("someone who cannot list runs still sees what they were asked", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      runListStatus: 403,
+    });
+    await expect(asked).toContainText("Dana Teammate wants you to see this");
+    await expect(page.getByText("What you were asked did not load."))
+      .toHaveCount(0);
+  });
+
+  test("answering closes the request without a reload", async ({ page }) => {
+    const request = requestFixture({
+      intent: "answer",
+      questionId: question().id,
+    });
+    const { asked } = await openRequests(page, [request], {
+      questions: [question()],
+    });
+    await asked.getByRole("button", { name: "Go to the question" }).click();
+    const card = page.locator(
+      `[data-ui-component="questionCard"][data-question-id="${question().id}"]`,
+    );
+    await card.getByRole("radio", { name: "Bakery only" }).check();
+    request.status = "answered";
+    await card.getByRole("button", { name: "Send answer" }).click();
+    await hidePlan(page);
+    await expect(asked).toContainText("You answered this.");
+    await expect(asked.getByRole("button", { name: "Go to the question" }))
+      .toHaveCount(0);
+  });
+
+  test("approving closes the request without a reload", async ({ page }) => {
+    const request = requestFixture({
+      intent: "approve",
+      questionId: approval(1).id,
+    });
+    const { asked } = await openRequests(page, [request], {
+      approvals: [
+        approval(1, {
+          subjectType: "run_step",
+          subjectId: runId,
+          runId,
+          scope: { stage: "step" },
+        }),
+      ],
+    });
+    await asked.getByRole("button", { name: "Review and decide" }).click();
+    const pane = page.locator('[data-ui-region="step-approval"]');
+    await expect(pane).toBeVisible();
+    request.status = "answered";
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(asked).toContainText("You answered this.");
+  });
+
+  test("a request on an older run is still shown", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      olderRun: requestFixture({
+        id: "00000000-0000-4000-8000-000000000709",
+        runId: OLDER_RUN,
+        intent: "review",
+        artifactVersionId: patchArtifact.currentVersionId,
+        note: "From last week.",
+      }),
+    });
+    await expect(asked).toContainText("From last week.");
+  });
+
+  test("information only asks nothing, so it names no deadline", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()]);
+    await expect(asked).toContainText("Nothing to do.");
+    await expect(asked).not.toContainText("Silence is never approval.");
+  });
+
+  test("a run list that fails is said, with a way to try again", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      runListStatus: 500,
+    });
+    await expect(asked).toContainText("Dana Teammate wants you to see this");
+    await expect(page.getByText("What you were asked did not load."))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" }).first())
+      .toBeVisible();
+  });
+
+  test("a chat message re-reads only runs that can have changed", async ({ page }) => {
+    const { asked, reads } = await openRequests(page, [requestFixture()], {}, {
+      olderRun: requestFixture({
+        id: "00000000-0000-4000-8000-000000000709",
+        runId: OLDER_RUN,
+        status: "handled",
+        note: "Done last week.",
+      }),
+    });
+    await expect(asked).toContainText("Done last week.");
+    const before = { ...reads };
+    await page.getByRole("textbox", { name: "Message this task" })
+      .fill("Any news?");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect.poll(() => reads.current).toBeGreaterThan(before.current);
+    expect(reads.older).toBe(before.older);
+  });
+
+  test("an FYI and the closed states say where things stand", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({
+        audience: { roleKey: null, groupId: null, name: "Design reviewers" },
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000702",
+        intent: "approve",
+        status: "expired",
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000703",
+        intent: "review",
+        status: "withdrawn",
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000704",
+        intent: "answer",
+        status: "handled",
+      }),
+    ]);
+    await expect(asked).toContainText(
+      "Dana Teammate wants Design reviewers to see this",
+    );
+    await expect(asked).toContainText("Nothing to do.");
+    await expect(asked).toContainText(
+      "Expired: nobody answered by Feb 8, 2026.",
+    );
+    await expect(asked).toContainText("Dana Teammate withdrew this request.");
+    await expect(asked).toContainText("This has been handled.");
+    await expect(asked.getByRole("button")).toHaveCount(0);
+    await still(page, "request-closed");
+  });
+});
+
+const waitingRequest = (extra: Record<string, unknown> = {}) => ({
+  id: "00000000-0000-4000-8000-000000000801",
+  runId,
+  stepKey: "build.ask",
+  questionId: null,
+  artifactVersionId: null,
+  intent: "review",
+  recipient: { principalId: otherPrincipalId, displayName: "Dana Teammate" },
+  askedBy: null,
+  askedByKind: "workflow",
+  note: null,
+  neededBy: null,
+  status: "open",
+  expiresAt: "2026-02-08T10:00:00.000Z",
+  ownerFallback: false,
+  fallbackForName: null,
+  audience: null,
+  createdAt: stamp(20),
+  updatedAt: stamp(20),
+  version: 1,
+  nextAsk: null,
+  passedOn: false,
+  ...extra,
+});
+
+async function openWaiting(page: Page, requests: unknown[], status = 200) {
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) =>
+      status === 200 ? route.fulfill({ json: { requests } }) : route.fulfill({
+        status,
+        contentType: "application/problem+json",
+        json: problem(status, "INTERNAL_ERROR"),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await openRun(page, "running");
+  return page.locator('[data-ui-region="waiting-for"]');
+}
+
+test.describe("who a run is waiting for", () => {
+  test("the run says who is asked, who is next and when it expires", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({
+        nextAsk: {
+          dueAt: "2026-02-02T12:00:00.000Z",
+          askedAt: null,
+          who: "Administrators",
+        },
+      }),
+    ]);
+    await expect(waiting).toContainText("Waiting for Dana Teammate.");
+    await expect(waiting).toContainText("Administrators will be asked.");
+    await expect(waiting).toContainText("Expires Feb 8, 2026.");
+    await still(page, "run-waiting-next");
+    const help = waiting.getByRole("button", { name: "About expiry" });
+    await help.scrollIntoViewIfNeeded();
+    await page.evaluate(() =>
+      new Promise((settled) =>
+        requestAnimationFrame(() => requestAnimationFrame(settled))
+      )
+    );
+    await help.click();
+    await expect(
+      page.getByText("Bakery never treats silence as approval."),
+    ).toBeVisible();
+  });
+
+  test("a passed on request and a missing name are both said", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({
+        nextAsk: {
+          dueAt: "2026-02-02T12:00:00.000Z",
+          askedAt: "2026-02-02T12:01:00.000Z",
+          who: "Lee Reviewer",
+        },
+      }),
+      waitingRequest({
+        id: "00000000-0000-4000-8000-000000000802",
+        recipient: {
+          principalId: principalId,
+          displayName: "Lee Reviewer",
+        },
+        passedOn: true,
+        createdAt: "2026-02-02T12:01:00.000Z",
+        fallbackForName: "Design reviewers",
+      }),
+    ]);
+    await expect(waiting).toContainText("Dana Teammate did not answer.");
+    await expect(waiting).toContainText("The request went to Lee Reviewer at");
+    await expect(waiting).toContainText(
+      "Design reviewers could not be found, so the workflow owner, Lee Reviewer, was asked instead.",
+    );
+    await still(page, "run-waiting-passed");
+  });
+
+  test("an expired request says the run needs a person", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({ status: "expired" }),
+    ]);
+    await expect(waiting).toContainText(
+      /Expired: nobody answered by Feb 8, 2026\./,
+    );
+    await still(page, "run-waiting-expired");
+  });
+
+  test("a run nobody answered in time ends needing a person", async ({ page }) => {
+    await page.route(
+      `**/v1/runs/${runId}/requests`,
+      (route) =>
+        route.fulfill({
+          json: { requests: [waitingRequest({ status: "expired" })] },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+      (route) => route.fulfill({ json: page_([runFixture("needs_human")]) }),
+    );
+    for (
+      const pattern of [
+        "**/v1/runs/*/delivery-decisions*",
+        "**/v1/runs/*/reviews*",
+        "**/v1/runs/*/checks*",
+        "**/v1/approvals?*",
+        "**/v1/pull-requests?*",
+      ]
+    ) {
+      await page.route(pattern, (route) => route.fulfill({ json: page_([]) }));
+    }
+    await openRun(page, "needs_human", {
+      capabilities: ["pause", "resume", "cancel", "interrupt"].map((
+        action,
+      ) => ({
+        action,
+        canRequest: false,
+        reason: "already_terminal",
+      })),
+    }, [{
+      ...stepFixture,
+      stepKey: "build.ask",
+      iteration: 0,
+      status: "needs_human",
+      output: { outcome: "expired", asked: 1 },
+    }], { finishedAt: "2026-02-08T10:00:00.000Z" });
+    await expect(page.getByText("Needs input", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.locator('[data-ui-region="waiting-for"]')).toContainText(
+      "Expired: nobody answered by Feb 8, 2026. This run needs a person.",
+    );
+    await expect(page.locator('[data-ui-region="steering-unsupported"]'))
+      .toHaveCount(0);
+    await expect(page.getByText("A run is in progress.")).toHaveCount(0);
+    await still(page, "run-needs-human");
+  });
+
+  for (const status of [403, 404]) {
+    test(`a reader refused with ${status} sees nothing and no error`, async ({ page }) => {
+      const refused = page.waitForResponse((response) =>
+        response.url().endsWith(`/v1/runs/${runId}/requests`)
+      );
+      const waiting = await openWaiting(page, [], status);
+      expect((await refused).status()).toBe(status);
+      await expect(page.getByRole("heading", { name: "Current run" }))
+        .toBeVisible();
+      await expect(waiting).toHaveCount(0);
+      await expect(page.getByText("Who this run is waiting for did not load."))
+        .toHaveCount(0);
+    });
+  }
+
+  test("two waiting steps are captioned like the step list", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({ stepKey: "plan.ask" }),
+      waitingRequest({
+        id: "00000000-0000-4000-8000-000000000803",
+        stepKey: "implement",
+      }),
+    ]);
+    await expect(waiting).toContainText("Plan ask");
+    await expect(waiting).toContainText("Implement");
+  });
+
+  test("a failed read is said with its own way to load it again", async ({ page }) => {
+    await openWaiting(page, [], 500);
+    await expect(
+      page.getByText("Who this run is waiting for did not load."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Load it again" }))
+      .toBeVisible();
+  });
 });

@@ -1,9 +1,25 @@
 import {
   gitLauncherArgs,
+  MAX_FETCH_BLOB_OBJECTS,
   SERVER_GIT_LAUNCHER,
 } from "../../platform/server-exec.ts";
 import type { JsonValue } from "@bakery/contracts/contracts";
 import { canonicalJson } from "../../platform/canonical-json.ts";
+import type { request as httpsRequest } from "node:https";
+import { isIP } from "node:net";
+import {
+  createGuardedLookup,
+  type HostResolver,
+  isNeverPublicHostName,
+  isNonPublicIp,
+  nodeResolver,
+  normalizeHost,
+} from "../../platform/telemetry-destinations/address-policy.ts";
+import {
+  createPinnedFetch,
+  isAddressRefusal,
+  isIncompleteBody,
+} from "../../platform/telemetry-destinations/pinned-fetch.ts";
 import {
   parseGzipUstarArchive,
   type SkillArchiveFile,
@@ -19,12 +35,36 @@ import {
   validateLocalSkillVersion,
 } from "./validation.ts";
 import { unicodeDefaultCaseFold } from "./unicode-case-fold.ts";
+import {
+  deriveSkillMdManifest,
+  SkillMdManifestInvalid,
+} from "./skill-md-manifest.ts";
 
 export const SKILL_SOURCE_TIMEOUT_MS = 30_000;
 const MAX_GIT_TEXT_BYTES = 256 * 1024;
 const MAX_GIT_HASH_BYTES = 129;
+const MAX_ARCHIVE_BYTES = 12 * 1024 * 1024;
 const GIT_OBJECT_ID = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
 const DIGEST = /^[0-9a-f]{64}$/;
+export const MAX_GIT_ERROR_BYTES = 16 * 1024;
+const GIT_REF_NOT_FOUND =
+  /not our ref|couldn't find remote ref|no such remote ref/;
+
+export async function readBoundedText(
+  stream: ReadableStream<Uint8Array>,
+  limit: number,
+): Promise<string> {
+  const kept: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of stream) {
+    if (size >= limit) continue;
+    const room = limit - size;
+    const piece = chunk.byteLength > room ? chunk.subarray(0, room) : chunk;
+    kept.push(piece);
+    size += piece.byteLength;
+  }
+  return new TextDecoder().decode(concatenate(kept, size));
+}
 
 export const SKILL_SOURCE_GIT_ENVIRONMENT = Object.freeze({
   PATH: "/usr/bin:/bin",
@@ -82,10 +122,12 @@ export interface SkillSourceAdapter {
 }
 
 export type SkillSourceAdapterErrorCode =
+  | "SOURCE_HOST_NOT_FOUND"
   | "SOURCE_INVALID"
   | "SOURCE_LIMIT_EXCEEDED"
   | "SOURCE_ORIGIN_REJECTED"
   | "SOURCE_REVISION_MISMATCH"
+  | "SOURCE_REVISION_NOT_FOUND"
   | "SOURCE_TIMEOUT"
   | "SOURCE_UNAVAILABLE";
 
@@ -131,7 +173,7 @@ export type GitCommandInvocation = Readonly<{
   env: Readonly<Record<string, string>>;
   stdin: "null";
   stdout: "piped";
-  stderr: "null";
+  stderr: "piped";
   stdoutLimit: number;
   signal: AbortSignal;
 }>;
@@ -146,6 +188,8 @@ type SkillSourceAdapterDependencies = Readonly<{
   makeTempDirectory: () => Promise<string>;
   removeDirectory: (path: string) => Promise<void>;
   allowInsecureLoopback: boolean;
+  resolveHost: HostResolver;
+  publicAddressesOnly: boolean;
   timeoutMs: number;
 }>;
 
@@ -194,6 +238,7 @@ function normalizeLocator(
   if (
     (!secure && !injectedLoopback) || url.username !== "" ||
     url.password !== "" || url.search !== "" || url.hash !== "" ||
+    url.hostname.endsWith(".") ||
     /%(?:00|2f|5c)/i.test(url.pathname)
   ) {
     fail("SOURCE_ORIGIN_REJECTED");
@@ -201,14 +246,71 @@ function normalizeLocator(
   return url.href;
 }
 
-export function normalizeSkillSourceLocator(value: string): string {
-  return normalizeLocator(value, false);
+type AddressRules = Readonly<{
+  resolveHost: HostResolver;
+  publicAddressesOnly: boolean;
+}>;
+
+type ApprovedAddress = Readonly<{ curlResolve: string }>;
+
+export async function approveAddress(
+  rules: AddressRules,
+  locator: string,
+): Promise<ApprovedAddress> {
+  const url = new URL(locator);
+  const host = normalizeHost(url.hostname);
+  if (rules.publicAddressesOnly && isNeverPublicHostName(host)) {
+    fail("SOURCE_ORIGIN_REJECTED");
+  }
+  let addresses: readonly string[];
+  if (isIP(host) !== 0) {
+    addresses = [host];
+  } else {
+    try {
+      addresses = await rules.resolveHost(host);
+    } catch {
+      return fail("SOURCE_HOST_NOT_FOUND");
+    }
+  }
+  const [first] = addresses;
+  if (first === undefined) fail("SOURCE_HOST_NOT_FOUND");
+  if (rules.publicAddressesOnly && addresses.some(isNonPublicIp)) {
+    fail("SOURCE_ORIGIN_REJECTED");
+  }
+  const port = url.port !== ""
+    ? url.port
+    : url.protocol === "http:"
+    ? "80"
+    : "443";
+  const address = isIP(first) === 6 ? `[${first}]` : first;
+  return Object.freeze({ curlResolve: `${url.hostname}:${port}:${address}` });
 }
 
-/** Normalizes the explicit loopback origin injected by a local test fixture. */
-export function normalizeSkillSourceLocatorForTest(value: string): string {
-  return normalizeLocator(value, true);
+export type SkillSourceLocatorNormalizer = (value: string) => Promise<string>;
+
+export function createSkillSourceLocatorNormalizer(
+  resolveHost: HostResolver,
+): SkillSourceLocatorNormalizer {
+  return async (value) => {
+    const locator = normalizeLocator(value, false);
+    await approveAddress({ resolveHost, publicAddressesOnly: true }, locator);
+    return locator;
+  };
 }
+
+export const normalizeSkillSourceLocator = createSkillSourceLocatorNormalizer(
+  nodeResolver,
+);
+
+const TEST_ENVIRONMENT_ADDRESS = "93.184.216.34";
+
+export const normalizeSkillSourceLocatorWithoutLookup =
+  createSkillSourceLocatorNormalizer(() =>
+    Promise.resolve([TEST_ENVIRONMENT_ADDRESS])
+  );
+
+export const normalizeSkillSourceLocatorForTest: SkillSourceLocatorNormalizer =
+  (value) => Promise.resolve(normalizeLocator(value, true));
 
 export function normalizeSkillSourcePath(raw: string | undefined): string {
   return normalizeSourcePath(raw);
@@ -365,7 +467,7 @@ function createBudget(parent: AbortSignal | undefined, timeoutMs: number): {
   };
 }
 
-const productionHttpFetch: HttpSourceFetch = async (url, init) => {
+const loopbackHttpFetch: HttpSourceFetch = async (url, init) => {
   const response = await fetch(url, init);
   return {
     status: response.status,
@@ -375,17 +477,60 @@ const productionHttpFetch: HttpSourceFetch = async (url, init) => {
   };
 };
 
+export function createPinnedHttpSourceFetch(
+  resolveHost: HostResolver,
+  request?: typeof httpsRequest,
+): HttpSourceFetch {
+  const pinnedArchiveFetch = createPinnedFetch({
+    lookup: createGuardedLookup(resolveHost),
+    ...(request === undefined ? {} : { request }),
+    maxBodyBytes: MAX_ARCHIVE_BYTES + 1,
+  });
+  return async (url, init) => {
+    let response: Response;
+    try {
+      response = await pinnedArchiveFetch(url, {
+        method: init.method,
+        headers: init.headers,
+        signal: init.signal,
+      });
+    } catch (error) {
+      if (isAddressRefusal(error)) fail("SOURCE_ORIGIN_REJECTED");
+      if (isIncompleteBody(error)) fail("SOURCE_UNAVAILABLE");
+      throw error;
+    }
+    return {
+      status: response.status,
+      url,
+      headers: response.headers,
+      body: response.body,
+    };
+  };
+}
+
+const GIT_STOP_GRACE_MS = 2_000;
+
+function signal(child: Deno.ChildProcess, name: Deno.Signal): void {
+  try {
+    child.kill(name);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+  }
+}
+
 async function killAndReap(child: Deno.ChildProcess): Promise<void> {
-  try {
-    child.kill("SIGKILL");
-  } catch {
-    // Process may already have exited.
-  }
-  try {
-    await child.status;
-  } catch {
-    // Status can reject after forced termination.
-  }
+  signal(child, "SIGTERM");
+  let grace: ReturnType<typeof setTimeout> | undefined;
+  const stopped = await Promise.race([
+    child.status.then(() => true, () => true),
+    new Promise<false>((resolve) => {
+      grace = setTimeout(() => resolve(false), GIT_STOP_GRACE_MS);
+    }),
+  ]);
+  clearTimeout(grace);
+  if (stopped) return;
+  signal(child, "SIGKILL");
+  await child.status.catch(() => undefined);
 }
 
 const productionGitRunner: GitCommandRunner = {
@@ -409,6 +554,9 @@ const productionGitRunner: GitCommandRunner = {
     }
     const terminate = () => void killAndReap(child);
     invocation.signal.addEventListener("abort", terminate, { once: true });
+    const errors = readBoundedText(child.stderr, MAX_GIT_ERROR_BYTES).catch(
+      () => "",
+    );
     try {
       const reader = child.stdout.getReader();
       const chunks: Uint8Array[] = [];
@@ -429,7 +577,14 @@ const productionGitRunner: GitCommandRunner = {
         reader.releaseLock();
       }
       const status = await abortable(child.status, invocation.signal);
-      if (!status.success) fail("SOURCE_UNAVAILABLE");
+      if (!status.success) {
+        const text = await abortable(errors, invocation.signal);
+        fail(
+          GIT_REF_NOT_FOUND.test(text)
+            ? "SOURCE_REVISION_NOT_FOUND"
+            : "SOURCE_UNAVAILABLE",
+        );
+      }
       return concatenate(chunks, total);
     } catch (error) {
       await killAndReap(child);
@@ -459,7 +614,7 @@ async function runGit(
         : SKILL_SOURCE_GIT_ENVIRONMENT,
       stdin: "null",
       stdout: "piped",
-      stderr: "null",
+      stderr: "piped",
       stdoutLimit,
       signal: budget.signal,
     });
@@ -581,7 +736,14 @@ async function loadGitInventory(
       }));
     }
   }
-  if (!manifestBytes || files.length > MAX_UPLOAD_FILES) fail("SOURCE_INVALID");
+  if (files.length > MAX_UPLOAD_FILES) fail("SOURCE_INVALID");
+  if (!manifestBytes) {
+    return Object.freeze({
+      manifest: Object.freeze({}),
+      manifestBytes: new Uint8Array(),
+      files: Object.freeze(files),
+    });
+  }
   let manifest: unknown;
   try {
     manifest = JSON.parse(
@@ -602,6 +764,115 @@ async function loadGitInventory(
   });
 }
 
+async function isObjectPresent(
+  dependencies: SkillSourceAdapterDependencies,
+  directory: string,
+  objectId: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  try {
+    await runGit(
+      dependencies,
+      directory,
+      ["cat-file", "-t", objectId],
+      16,
+      signal,
+    );
+    return true;
+  } catch (error) {
+    if (
+      error instanceof SkillSourceAdapterError &&
+      error.code === "SOURCE_UNAVAILABLE"
+    ) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function fetchMissingBlobs(
+  dependencies: SkillSourceAdapterDependencies,
+  directory: string,
+  normalizedLocator: string,
+  approved: ApprovedAddress,
+  entries: readonly GitTreeEntry[],
+  signal?: AbortSignal,
+): Promise<void> {
+  const missing: string[] = [];
+  for (const objectId of new Set(entries.map((entry) => entry.objectId))) {
+    if (!await isObjectPresent(dependencies, directory, objectId, signal)) {
+      missing.push(objectId);
+    }
+  }
+  if (missing.length === 0) return;
+  if (missing.length > MAX_FETCH_BLOB_OBJECTS) fail("SOURCE_LIMIT_EXCEEDED");
+  await runGit(
+    dependencies,
+    directory,
+    [
+      "-c",
+      "credential.helper=",
+      "-c",
+      "core.askPass=",
+      "-c",
+      "http.followRedirects=false",
+      "-c",
+      "protocol.version=2",
+      "-c",
+      `http.curloptResolve=${approved.curlResolve}`,
+      "-c",
+      "fetch.negotiationAlgorithm=noop",
+      "fetch",
+      "--no-tags",
+      "--no-write-fetch-head",
+      "--filter=blob:none",
+      "--",
+      normalizedLocator,
+      ...missing,
+    ],
+    64 * 1024,
+    signal,
+  );
+}
+
+function commitOrName(revision: string): string {
+  const lower = revision.toLowerCase();
+  return GIT_OBJECT_ID.test(lower) ? lower : revision;
+}
+
+async function requireAdvertisedRevision(
+  dependencies: SkillSourceAdapterDependencies,
+  directory: string,
+  normalizedLocator: string,
+  approved: ApprovedAddress,
+  revision: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const advertised = await runGit(
+    dependencies,
+    directory,
+    [
+      "-c",
+      "credential.helper=",
+      "-c",
+      "core.askPass=",
+      "-c",
+      "http.followRedirects=false",
+      "-c",
+      "protocol.version=2",
+      "-c",
+      `http.curloptResolve=${approved.curlResolve}`,
+      "ls-remote",
+      "--",
+      normalizedLocator,
+      revision,
+    ],
+    MAX_GIT_TEXT_BYTES,
+    signal,
+  );
+  if (advertised.byteLength === 0) fail("SOURCE_REVISION_NOT_FOUND");
+}
+
 async function fetchGitSource(
   dependencies: SkillSourceAdapterDependencies,
   request: SkillSourceFetchRequest,
@@ -610,12 +881,13 @@ async function fetchGitSource(
     request.locator,
     dependencies.allowInsecureLoopback,
   );
+  const approved = await approveAddress(dependencies, normalizedLocator);
   const requestedRevision = requireGitRevision(request.requestedRevision);
   const expectedRevision = request.expectedSourceRevision;
   if (expectedRevision !== undefined && !GIT_OBJECT_ID.test(expectedRevision)) {
     fail("SOURCE_INVALID");
   }
-  const fetchRevision = expectedRevision ?? requestedRevision;
+  const fetchRevision = expectedRevision ?? commitOrName(requestedRevision);
   const normalizedPath = normalizeSourcePath(request.path);
   const directory = await dependencies.makeTempDirectory();
   try {
@@ -626,6 +898,16 @@ async function fetchGitSource(
       4_096,
       request.signal,
     );
+    if (expectedRevision === undefined && !GIT_OBJECT_ID.test(fetchRevision)) {
+      await requireAdvertisedRevision(
+        dependencies,
+        directory,
+        normalizedLocator,
+        approved,
+        fetchRevision,
+        request.signal,
+      );
+    }
     await runGit(
       dependencies,
       directory,
@@ -638,6 +920,8 @@ async function fetchGitSource(
         "http.followRedirects=false",
         "-c",
         "protocol.version=2",
+        "-c",
+        `http.curloptResolve=${approved.curlResolve}`,
         "fetch",
         "--no-tags",
         "--depth=1",
@@ -680,6 +964,14 @@ async function fetchGitSource(
         request.signal,
       ),
       normalizedPath,
+    );
+    await fetchMissingBlobs(
+      dependencies,
+      directory,
+      normalizedLocator,
+      approved,
+      entries,
+      request.signal,
     );
     const inventory = await loadGitInventory(
       dependencies,
@@ -725,9 +1017,7 @@ async function fetchUrlSource(
     request.locator,
     dependencies.allowInsecureLoopback,
   );
-  // An empty revision asks for whatever the address serves now (an import that
-  // names no version); a sha256: revision pins the archive's bytes; anything
-  // else is a strong ETag the server must still answer with.
+  await approveAddress(dependencies, normalizedLocator);
   const unpinned = request.requestedRevision === "";
   const requestedRevision = unpinned
     ? ""
@@ -755,8 +1045,9 @@ async function fetchUrlSource(
         referrerPolicy: "no-referrer",
         signal: budget.signal,
       });
-    } catch {
+    } catch (error) {
       if (budget.signal.aborted || budget.timedOut()) fail("SOURCE_TIMEOUT");
+      if (error instanceof SkillSourceAdapterError) throw error;
       return fail("SOURCE_UNAVAILABLE");
     }
     if (response.url !== normalizedLocator) fail("SOURCE_ORIGIN_REJECTED");
@@ -775,7 +1066,7 @@ async function fetchUrlSource(
     }
     const compressed = await readBoundedBody(
       response.body,
-      12 * 1024 * 1024,
+      MAX_ARCHIVE_BYTES,
       budget.signal,
     );
     const sourceProofDigest = await sha256(compressed);
@@ -785,7 +1076,10 @@ async function fetchUrlSource(
     }
     let inventory: SkillArchiveInventory;
     try {
-      inventory = await parseGzipUstarArchive(compressed, normalizedPath);
+      inventory = await parseGzipUstarArchive(compressed, normalizedPath, {
+        manifestRequired: false,
+        stripSharedTopFolder: true,
+      });
     } catch (error) {
       if (error instanceof TarArchiveError) fail("SOURCE_INVALID");
       throw error;
@@ -831,11 +1125,13 @@ class DefaultSkillSourceAdapter implements SkillSourceAdapter {
 }
 
 const productionDependencies: SkillSourceAdapterDependencies = Object.freeze({
-  httpFetch: productionHttpFetch,
+  httpFetch: createPinnedHttpSourceFetch(nodeResolver),
   gitRunner: productionGitRunner,
   makeTempDirectory: () => Deno.makeTempDir({ prefix: "bakery-skill-source-" }),
   removeDirectory: (path) => Deno.remove(path, { recursive: true }),
   allowInsecureLoopback: false,
+  resolveHost: nodeResolver,
+  publicAddressesOnly: true,
   timeoutMs: SKILL_SOURCE_TIMEOUT_MS,
 });
 
@@ -851,6 +1147,15 @@ async function ensurePrivateScratchDirectory(path: string): Promise<void> {
   }
 }
 
+export async function prepareSkillSourceScratch(
+  skillFileRoot: string,
+): Promise<string> {
+  const scratchRoot = `${skillFileRoot}/.bakery-source-scratch`;
+  await ensurePrivateScratchDirectory(skillFileRoot);
+  await ensurePrivateScratchDirectory(scratchRoot);
+  return scratchRoot;
+}
+
 /** Creates the production HTTPS-only, credential-free source adapter. */
 export function createSkillSourceAdapter(
   skillFileRoot?: string,
@@ -858,12 +1163,10 @@ export function createSkillSourceAdapter(
   if (skillFileRoot === undefined) {
     return new DefaultSkillSourceAdapter(productionDependencies);
   }
-  const scratchRoot = `${skillFileRoot}/.bakery-source-scratch`;
   return new DefaultSkillSourceAdapter({
     ...productionDependencies,
     makeTempDirectory: async () => {
-      await ensurePrivateScratchDirectory(skillFileRoot);
-      await ensurePrivateScratchDirectory(scratchRoot);
+      const scratchRoot = await prepareSkillSourceScratch(skillFileRoot);
       return await Deno.makeTempDir({
         dir: scratchRoot,
         prefix: "fetch-",
@@ -876,8 +1179,12 @@ export function createSkillSourceAdapter(
 export function createSkillSourceAdapterForTest(
   overrides: Partial<SkillSourceAdapterDependencies>,
 ): SkillSourceAdapter {
+  const resolveHost = overrides.resolveHost ?? nodeResolver;
   return new DefaultSkillSourceAdapter({
     ...productionDependencies,
+    ...(overrides.allowInsecureLoopback
+      ? { publicAddressesOnly: false, httpFetch: loopbackHttpFetch }
+      : { httpFetch: createPinnedHttpSourceFetch(resolveHost) }),
     ...overrides,
   });
 }
@@ -890,6 +1197,35 @@ function encodeBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+async function sourceManifest(
+  proof: SkillSourceProof,
+  registeredLicense: string,
+): Promise<Readonly<Record<string, unknown>>> {
+  if (proof.inventory.manifestBytes.byteLength > 0) {
+    return proof.inventory.manifest;
+  }
+  try {
+    return await deriveSkillMdManifest(
+      proof.inventory.files,
+      registeredLicense,
+    );
+  } catch (error) {
+    if (error instanceof SkillMdManifestInvalid) fail("SOURCE_INVALID");
+    throw error;
+  }
+}
+
+function wellFormedStrings(value: unknown): boolean {
+  if (typeof value === "string") return value.isWellFormed();
+  if (Array.isArray(value)) return value.every(wellFormedStrings);
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).every(([key, entry]) =>
+      key.isWellFormed() && wellFormedStrings(entry)
+    );
+  }
+  return true;
+}
+
 /** Reconciles a proved source inventory through the unchanged catalog validator. */
 export async function validatePinnedSkillSource(
   options: Readonly<{
@@ -900,7 +1236,7 @@ export async function validatePinnedSkillSource(
   }>,
 ): Promise<ValidatedPinnedSkillSource> {
   const { proof } = options;
-  const manifest = proof.inventory.manifest;
+  const manifest = await sourceManifest(proof, options.registeredLicense);
   if (
     typeof manifest.digest !== "string" || !DIGEST.test(manifest.digest) ||
     typeof manifest.entryPath !== "string" || !Array.isArray(manifest.files)
@@ -952,5 +1288,6 @@ export async function validatePinnedSkillSource(
   if (version.manifest.license !== options.registeredLicense) {
     fail("SOURCE_INVALID");
   }
+  if (!wellFormedStrings(version.manifest)) fail("SOURCE_INVALID");
   return Object.freeze({ proof, version });
 }

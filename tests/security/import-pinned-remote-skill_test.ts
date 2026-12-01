@@ -3,6 +3,8 @@ import {
   createSkillSourceAdapter,
   createSkillSourceAdapterForTest,
   type GitCommandInvocation,
+  MAX_GIT_ERROR_BYTES,
+  readBoundedText,
   SkillSourceAdapterError,
   type SkillSourceProof,
   validatePinnedSkillSource,
@@ -20,10 +22,16 @@ import {
   createUstarArchive,
   gzipFixture,
   type RemoteSkillFixture,
+  SKILL_MD_ONLY_PATH,
+  SKILL_MD_ONLY_SCRIPT,
+  SKILL_MD_ONLY_SKILL,
+  SKILL_MD_ONLY_TAG,
   startRemoteSkillSourceFixture,
   stopRemoteSkillSourceFixture,
   type UstarFixtureEntry,
 } from "../fixtures/remote-skill-source.ts";
+import { serveRefusingGit } from "../helpers/git-refusing-server.ts";
+import { SERVER_GIT_LAUNCHER } from "../../apps/server/src/platform/server-exec.ts";
 
 const encoder = new TextEncoder();
 const locator = "http://127.0.0.1:43127/source";
@@ -95,7 +103,9 @@ async function proofFromArchive(
     sourceRevision: etag,
     sourceProofDigest: "f".repeat(64),
     normalizedPath: "",
-    inventory: await parseGzipUstarArchive(compressed),
+    inventory: await parseGzipUstarArchive(compressed, undefined, {
+      manifestRequired: false,
+    }),
   };
 }
 
@@ -106,6 +116,77 @@ async function expectSourceError(
   const error = await assertRejects(work, SkillSourceAdapterError, code);
   assertEquals(error.code, code);
 }
+
+async function processesNaming(text: string): Promise<string> {
+  const found = await new Deno.Command("/usr/bin/pgrep", {
+    args: ["-af", text],
+    stdout: "piped",
+    stderr: "null",
+  }).output();
+  return new TextDecoder().decode(found.stdout).trim();
+}
+
+Deno.test("a git fetch that times out leaves no git process behind, under the server's own run grant", async () => {
+  const held: Promise<void>[] = [];
+  let release: () => void = () => undefined;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const server = Deno.serve(
+    { hostname: "127.0.0.1", port: 0, onListen: () => undefined },
+    async () => {
+      held.push(hold);
+      await hold;
+      return new Response(null, { status: 503 });
+    },
+  );
+  const url =
+    `http://127.0.0.1:${server.addr.port}/hung-${crypto.randomUUID()}.git`;
+  try {
+    const child = await new Deno.Command(Deno.execPath(), {
+      args: [
+        "run",
+        `--allow-run=${SERVER_GIT_LAUNCHER}`,
+        "--allow-net",
+        "--allow-read",
+        "--allow-env",
+        "--allow-sys",
+        "--allow-write",
+        new URL("../helpers/git-timeout-restricted.child.ts", import.meta.url)
+          .pathname,
+        url,
+      ],
+      stdout: "piped",
+      stderr: "piped",
+      signal: AbortSignal.timeout(20_000),
+    }).output();
+    assertEquals(
+      new TextDecoder().decode(child.stdout).trim(),
+      "SOURCE_TIMEOUT",
+      new TextDecoder().decode(child.stderr),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    assertEquals(await processesNaming(url), "");
+  } finally {
+    release();
+    await server.shutdown();
+  }
+});
+
+Deno.test("what is kept of git's error output is capped, however much it writes", async () => {
+  const chunk = new Uint8Array(64 * 1024).fill(0x61);
+  let sent = 0;
+  const flood = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= 64 * 1024 * 1024) return controller.close();
+      sent += chunk.byteLength;
+      controller.enqueue(chunk);
+    },
+  });
+  const kept = await readBoundedText(flood, MAX_GIT_ERROR_BYTES);
+  assertEquals(sent, 64 * 1024 * 1024);
+  assertEquals(kept.length, MAX_GIT_ERROR_BYTES);
+});
 
 Deno.test("real loopback HTTP proves strong ETag, mutation, validation, and bounds", async () => {
   const fixture = await startRemoteSkillSourceFixture();
@@ -251,6 +332,180 @@ Deno.test("real smart HTTP Git pins the first commit across tag mutation", async
       ),
       true,
     );
+  } finally {
+    await stopRemoteSkillSourceFixture(fixture);
+  }
+});
+
+Deno.test("real smart HTTP Git that honours the blob filter still imports every file", async () => {
+  const fixture = await startRemoteSkillSourceFixture({
+    allowBlobFilter: true,
+  });
+  try {
+    const adapter = createSkillSourceAdapterForTest({
+      allowInsecureLoopback: true,
+      timeoutMs: 5_000,
+    });
+    const proof = await adapter.fetchPinnedSource({
+      sourceType: "git",
+      locator: fixture.gitUrl,
+      requestedRevision: "v1",
+    });
+    assertEquals(proof.sourceRevision, fixture.initialCommit);
+    assertEquals(
+      new TextDecoder().decode(proof.inventory.files[0]?.content),
+      "# Remote skill\n",
+    );
+    const validated = await validatePinnedSkillSource({
+      proof,
+      skillId: "22222222-2222-4222-8222-222222222222",
+      revision: 1,
+      registeredLicense: "MIT",
+    });
+    assertEquals(validated.version.files[0].path, "SKILL.md");
+  } finally {
+    await stopRemoteSkillSourceFixture(fixture);
+  }
+});
+
+Deno.test("a SKILL.md folder with no manifest.json imports from a Git server that honours the blob filter", async () => {
+  const fixture = await startRemoteSkillSourceFixture({
+    allowBlobFilter: true,
+  });
+  try {
+    const adapter = createSkillSourceAdapterForTest({
+      allowInsecureLoopback: true,
+      timeoutMs: 5_000,
+    });
+    const proof = await adapter.fetchPinnedSource({
+      sourceType: "git",
+      locator: fixture.gitUrl,
+      requestedRevision: SKILL_MD_ONLY_TAG,
+      path: SKILL_MD_ONLY_PATH,
+    });
+    const validated = await validatePinnedSkillSource({
+      proof,
+      skillId: "22222222-2222-4222-8222-222222222222",
+      revision: 1,
+      registeredLicense: "MIT",
+    });
+    assertEquals(validated.version.entryPath, "SKILL.md");
+    assertEquals(validated.version.manifest.name, "plain-skill");
+    assertEquals(
+      validated.version.manifest.description,
+      "A skill folder in the standard agent-skills layout, with no manifest.json.",
+    );
+    assertEquals(validated.version.manifest.license, "MIT");
+    assertEquals(
+      validated.version.files.map((file) => [
+        file.path,
+        file.mediaType,
+        file.isExecutable,
+        new TextDecoder().decode(file.content),
+      ]),
+      [
+        ["SKILL.md", "text/markdown", false, SKILL_MD_ONLY_SKILL],
+        ["scripts/run.py", "text/x-python", true, SKILL_MD_ONLY_SCRIPT],
+      ],
+    );
+  } finally {
+    await stopRemoteSkillSourceFixture(fixture);
+  }
+});
+
+Deno.test("a folder with neither manifest.json nor a SKILL.md naming the skill is refused", async () => {
+  const noSkill = await gzipFixture(createUstarArchive([
+    { path: "README.md", content: encoder.encode("# Not a skill\n") },
+  ]));
+  const noName = await gzipFixture(createUstarArchive([
+    {
+      path: "SKILL.md",
+      content: encoder.encode("---\ndescription: nameless\n---\n# Skill\n"),
+    },
+  ]));
+  const noFrontMatter = await gzipFixture(createUstarArchive([
+    { path: "SKILL.md", content: encoder.encode("# Skill\n") },
+  ]));
+  for (const archive of [noSkill, noName, noFrontMatter]) {
+    await assertRejects(
+      async () =>
+        await validatePinnedSkillSource({
+          proof: await proofFromArchive(archive),
+          skillId: "22222222-2222-4222-8222-222222222222",
+          revision: 1,
+          registeredLicense: "MIT",
+        }),
+      SkillSourceAdapterError,
+      "SOURCE_INVALID",
+    );
+  }
+});
+
+Deno.test("a branch or tag the Git server does not have fails at once as not found", async () => {
+  const fixture = await startRemoteSkillSourceFixture({
+    allowBlobFilter: true,
+  });
+  try {
+    const adapter = createSkillSourceAdapterForTest({
+      allowInsecureLoopback: true,
+      timeoutMs: 5_000,
+    });
+    await expectSourceError(
+      () =>
+        adapter.fetchPinnedSource({
+          sourceType: "git",
+          locator: fixture.gitUrl,
+          requestedRevision: "no-such-tag",
+        }),
+      "SOURCE_REVISION_NOT_FOUND",
+    );
+    const proof = await adapter.fetchPinnedSource({
+      sourceType: "git",
+      locator: fixture.gitUrl,
+      requestedRevision: "v1",
+    });
+    assertEquals(proof.sourceRevision, fixture.initialCommit);
+    await expectSourceError(
+      () =>
+        adapter.fetchPinnedSource({
+          sourceType: "git",
+          locator: fixture.gitUrl,
+          requestedRevision: "0123456789abcdef0123456789abcdef01234567",
+        }),
+      "SOURCE_UNAVAILABLE",
+    );
+    const refusing = serveRefusingGit();
+    try {
+      await expectSourceError(
+        () =>
+          adapter.fetchPinnedSource({
+            sourceType: "git",
+            locator: refusing.url,
+            requestedRevision: "0123456789abcdef0123456789abcdef01234567",
+          }),
+        "SOURCE_REVISION_NOT_FOUND",
+      );
+    } finally {
+      await refusing.close();
+    }
+    const closed = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+    const deadPort = (closed.addr as Deno.NetAddr).port;
+    closed.close();
+    await expectSourceError(
+      () =>
+        adapter.fetchPinnedSource({
+          sourceType: "git",
+          locator: `http://127.0.0.1:${deadPort}/repository.git`,
+          requestedRevision: "0123456789abcdef0123456789abcdef01234567",
+        }),
+      "SOURCE_UNAVAILABLE",
+    );
+    const byUpperCaseCommit = await adapter.fetchPinnedSource({
+      sourceType: "git",
+      locator: fixture.gitUrl,
+      requestedRevision: fixture.initialCommit.toUpperCase(),
+    });
+    assertEquals(byUpperCaseCommit.sourceRevision, fixture.initialCommit);
   } finally {
     await stopRemoteSkillSourceFixture(fixture);
   }
@@ -509,6 +764,231 @@ Deno.test("gzip USTAR rejects manifest, entry, count, type, collision, and end v
     }),
     "ARCHIVE_END",
   );
+});
+
+async function archiveWithTool(
+  build: (directory: string) => string[] | Promise<string[]>,
+): Promise<Uint8Array> {
+  const directory = await Deno.makeTempDir({ prefix: "bakery-74-tar-" });
+  try {
+    const top = `${directory}/my-skill-0a1b2c3`;
+    await Deno.mkdir(`${top}/references/${"deep".repeat(30)}`, {
+      recursive: true,
+    });
+    await Deno.writeTextFile(`${top}/manifest.json`, "{}");
+    await Deno.writeTextFile(`${top}/SKILL.md`, "# Skill\n");
+    await Deno.writeTextFile(
+      `${top}/references/${"deep".repeat(30)}/notes.md`,
+      "notes\n",
+    );
+    const [command, ...args] = await build(directory);
+    const made = await new Deno.Command(command, {
+      args,
+      cwd: directory,
+      stdout: "null",
+      stderr: "piped",
+    }).output();
+    assertEquals(made.success, true, new TextDecoder().decode(made.stderr));
+    return await Deno.readFile(`${directory}/out.tar.gz`);
+  } finally {
+    await Deno.remove(directory, { recursive: true });
+  }
+}
+
+const LONG_NOTES = `references/${"deep".repeat(30)}/notes.md`;
+
+Deno.test("ordinary tar.gz archives inventory without their shared top folder: GNU default, pax, and git archive", async () => {
+  const gnu = await archiveWithTool(() => [
+    "tar",
+    "--format=gnu",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const pax = await archiveWithTool(() => [
+    "tar",
+    "--format=pax",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const git = await archiveWithTool(async (directory) => {
+    const top = `${directory}/my-skill-0a1b2c3`;
+    for (
+      const args of [
+        ["init", "-q"],
+        ["add", "."],
+        [
+          "-c",
+          "user.name=t",
+          "-c",
+          "user.email=t@example.invalid",
+          "commit",
+          "-qm",
+          "skill",
+        ],
+      ]
+    ) {
+      const step = await new Deno.Command("git", { args, cwd: top }).output();
+      assertEquals(step.success, true);
+    }
+    return [
+      "git",
+      "-C",
+      top,
+      "archive",
+      "--format=tar.gz",
+      "--prefix=owner-my-skill-0a1b2c3/",
+      "-o",
+      `${directory}/out.tar.gz`,
+      "HEAD",
+    ];
+  });
+  for (const archive of [gnu, pax, git]) {
+    const inventory = await parseGzipUstarArchive(archive, undefined, {
+      stripSharedTopFolder: true,
+    });
+    assertEquals(inventory.manifest, {});
+    assertEquals(
+      inventory.files.map((file) => file.path).sort(),
+      ["SKILL.md", LONG_NOTES],
+    );
+  }
+  const selected = await parseGzipUstarArchive(git, "references", {
+    manifestRequired: false,
+    stripSharedTopFolder: true,
+  });
+  assertEquals(selected.files.map((file) => file.path), [
+    `${"deep".repeat(30)}/notes.md`,
+  ]);
+});
+
+Deno.test("ordinary archives QA found refused or emptied now inventory as expected", async () => {
+  const accented = await archiveWithTool(async (directory) => {
+    await Deno.writeTextFile(
+      `${directory}/my-skill-0a1b2c3/résumé-übersicht.md`,
+      "accented\n",
+    );
+    return ["tar", "--format=posix", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  const accentedFiles = (await parseGzipUstarArchive(accented, undefined, {
+    stripSharedTopFolder: true,
+  })).files.map((file) => file.path);
+  assertEquals(accentedFiles.includes("résumé-übersicht.md"), true);
+
+  const named = await archiveWithTool(() => [
+    "tar",
+    "--format=ustar",
+    "-b",
+    "1",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3/SKILL.md",
+    "my-skill-0a1b2c3/manifest.json",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(named, "my-skill-0a1b2c3", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    ["SKILL.md"],
+  );
+
+  const dotted = await archiveWithTool(() => [
+    "tar",
+    "-C",
+    "my-skill-0a1b2c3",
+    "-czf",
+    "out.tar.gz",
+    ".",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(dotted, undefined, {
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path).sort(),
+    ["SKILL.md", LONG_NOTES],
+  );
+
+  const bigIds = await archiveWithTool(() => [
+    "tar",
+    "--format=gnu",
+    "--owner=builder:1869000000",
+    "--group=builder:1869000000",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  assertEquals(
+    (await parseGzipUstarArchive(bigIds, undefined, {
+      stripSharedTopFolder: true,
+    })).files.length,
+    2,
+  );
+
+  const repository = await archiveWithTool(async (directory) => {
+    const other = `${directory}/my-skill-0a1b2c3/other`;
+    await Deno.mkdir(other);
+    for (let index = 0; index < 600; index++) {
+      await Deno.writeTextFile(`${other}/${index}.txt`, "x");
+    }
+    return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  assertEquals(
+    (await parseGzipUstarArchive(repository, "references", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    })).files.map((file) => file.path),
+    [`${"deep".repeat(30)}/notes.md`],
+  );
+});
+
+Deno.test("a chosen folder never imports a same-named folder deeper in an archive with no shared top folder", async () => {
+  for (const nested of ["vendor", "examples"]) {
+    const archive = await archiveWithTool(async (directory) => {
+      const root = `${directory}/repo`;
+      await Deno.mkdir(`${root}/${nested}/skills/foo`, { recursive: true });
+      await Deno.writeTextFile(`${root}/README.md`, "readme\n");
+      await Deno.writeTextFile(
+        `${root}/${nested}/skills/foo/SKILL.md`,
+        "# nested\n",
+      );
+      return ["tar", "-C", root, "-czf", "out.tar.gz", "."];
+    });
+    const inventory = await parseGzipUstarArchive(archive, "skills/foo", {
+      manifestRequired: false,
+      stripSharedTopFolder: true,
+    });
+    assertEquals(inventory.files, [], nested);
+  }
+});
+
+Deno.test("without the strip option a top folder stays in every path, and a link in an ordinary archive is still refused", async () => {
+  const gnu = await archiveWithTool(() => [
+    "tar",
+    "-czf",
+    "out.tar.gz",
+    "my-skill-0a1b2c3",
+  ]);
+  const kept = await parseGzipUstarArchive(gnu, undefined, {
+    manifestRequired: false,
+  });
+  assertEquals(
+    kept.files.every((file) => file.path.startsWith("my-skill-0a1b2c3/")),
+    true,
+  );
+  const linked = await archiveWithTool(async (directory) => {
+    const linkedUp = await new Deno.Command("ln", {
+      args: ["-s", "SKILL.md", `${directory}/my-skill-0a1b2c3/again.md`],
+    }).output();
+    assertEquals(linkedUp.success, true);
+    return ["tar", "-czf", "out.tar.gz", "my-skill-0a1b2c3"];
+  });
+  const error = await assertRejects(
+    () =>
+      parseGzipUstarArchive(linked, undefined, { stripSharedTopFolder: true }),
+    TarArchiveError,
+  );
+  assertEquals(error.code, "ARCHIVE_ENTRY_TYPE");
 });
 
 Deno.test("complete inventory, executable bit, and registered license use shared validation", async () => {

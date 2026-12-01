@@ -59,83 +59,20 @@ export async function applyRestoreFence(
   const requestId = `restore:${restoreId}`;
   const traceId = restoreId;
 
-  // 1. Effects. `uncertain` needs a dispatch generation of at least 1, so a
-  // never-claimed `prepared` row moves to 1 and a submitted one moves on by one.
-  const effects = await transaction.query<{ id: string }>(
-    `update bakery.external_effects
-        set status = 'uncertain',
-            dispatch_generation = dispatch_generation + 1,
-            lease_expires_at = null,
-            next_retry_at = null,
-            reconciliation_evidence = jsonb_build_object(
-              'source', 'restore',
-              'reason', '${RESTORE_EVIDENCE_REASON}',
-              'previousStatus', status,
-              'restoreId', $1::text
-            ),
-            updated_at = clock_timestamp(),
-            version = version + 1
-      where status in ('prepared', 'submitted')
-      returning id`,
-    [restoreId],
-  );
+  const effects = await holdUnsettledEffects(transaction, {
+    statuses: ["prepared", "submitted"],
+    evidence: {
+      source: "restore",
+      reason: RESTORE_EVIDENCE_REASON,
+      restoreId,
+    },
+  });
 
-  // 2. Attempts, then the jobs they belong to.
-  const attempts = await transaction.query<{
-    id: string;
-    organizationId: string;
-    jobId: string;
-    fence: string;
-  }>(
-    `update bakery.job_attempts
-        set status = 'quarantined',
-            ended_at = clock_timestamp(),
-            updated_at = clock_timestamp(),
-            version = version + 1
-      where status in ('leased', 'running', 'canceling')
-      returning id, organization_id as "organizationId", job_id as "jobId",
-                fence::text as fence`,
-  );
-  let jobsAwaiting = 0;
-  for (const attempt of attempts.rows) {
-    const job = await transaction.query<{ version: number }>(
-      `update bakery.jobs
-          set status = 'awaiting_reconciliation',
-              current_fence = current_fence + 1,
-              updated_at = clock_timestamp(),
-              version = version + 1
-        where organization_id = $1 and id = $2
-          and status in ('leased', 'running', 'awaiting_reconciliation')
-          and current_fence = $3
-        returning version`,
-      [attempt.organizationId, attempt.jobId, attempt.fence],
-    );
-    if (job.rows[0] !== undefined) {
-      jobsAwaiting += 1;
-      await appendDomainEvent(transaction, {
-        organizationId: attempt.organizationId,
-        eventType: "job.updated",
-        aggregateId: attempt.jobId,
-        aggregateVersion: job.rows[0].version,
-        payload: {
-          jobId: attempt.jobId,
-          attemptId: attempt.id,
-          version: job.rows[0].version,
-        },
-        traceId,
-      });
-    }
-    await appendAudit(transaction, {
-      organizationId: attempt.organizationId,
-      principalId: null,
-      operation: "workers.attempt_quarantined",
-      resourceType: "job_attempt",
-      resourceId: attempt.id,
-      requestId,
-      traceId,
-      details: { jobId: attempt.jobId, reason: "restore" },
-    });
-  }
+  const attempts = await fenceClaimedAttempts(transaction, {
+    requestId,
+    traceId,
+    reason: "restore",
+  });
 
   // 3. Worker hosts: terminal for the credential generation, as `workers.revoke`
   // is, so every worker is enrolled again.
@@ -183,9 +120,9 @@ export async function applyRestoreFence(
       restoreId,
       input.backupName,
       input.cutoffAt,
-      effects.rows.length,
-      attempts.rows.length,
-      jobsAwaiting,
+      effects.length,
+      attempts.attemptIds.length,
+      attempts.jobsFenced,
       workers.rows.length,
     ],
   );
@@ -200,17 +137,117 @@ export async function applyRestoreFence(
     traceId,
     details: {
       backupName: input.backupName,
-      effectsHeld: effects.rows.length,
-      attemptsQuarantined: attempts.rows.length,
-      jobsAwaitingReconciliation: jobsAwaiting,
+      effectsHeld: effects.length,
+      attemptsQuarantined: attempts.attemptIds.length,
+      jobsAwaitingReconciliation: attempts.jobsFenced,
       workersRevoked: workers.rows.length,
     },
   });
   return {
     restoreId,
-    effectsHeld: effects.rows.length,
-    attemptsQuarantined: attempts.rows.length,
-    jobsAwaitingReconciliation: jobsAwaiting,
+    effectsHeld: effects.length,
+    attemptsQuarantined: attempts.attemptIds.length,
+    jobsAwaitingReconciliation: attempts.jobsFenced,
     workersRevoked: workers.rows.length,
+  };
+}
+
+export type HeldEffectStatus = "prepared" | "submitted";
+
+export async function holdUnsettledEffects(
+  transaction: Pick<PgTransactionClient, "query">,
+  hold: {
+    readonly statuses: readonly HeldEffectStatus[];
+    readonly evidence: Readonly<Record<string, string>>;
+  },
+): Promise<readonly string[]> {
+  const held = await transaction.query<{ id: string }>(
+    `update bakery.external_effects
+        set status = 'uncertain',
+            dispatch_generation = dispatch_generation + 1,
+            lease_expires_at = null,
+            next_retry_at = null,
+            reconciliation_evidence = $2::jsonb
+              || jsonb_build_object('previousStatus', status),
+            updated_at = clock_timestamp(),
+            version = version + 1
+      where status = any($1::text[])
+      returning id`,
+    [hold.statuses, JSON.stringify(hold.evidence)],
+  );
+  return held.rows.map((row) => row.id).sort();
+}
+
+export type FencedAttempts = {
+  readonly attemptIds: readonly string[];
+  readonly jobsFenced: number;
+};
+
+export async function fenceClaimedAttempts(
+  transaction: PgTransactionClient,
+  context: {
+    readonly requestId: string;
+    readonly traceId: string;
+    readonly reason: "restore" | "update";
+  },
+): Promise<FencedAttempts> {
+  const attempts = await transaction.query<{
+    id: string;
+    organizationId: string;
+    jobId: string;
+    fence: string;
+  }>(
+    `update bakery.job_attempts
+        set status = 'quarantined',
+            ended_at = clock_timestamp(),
+            updated_at = clock_timestamp(),
+            version = version + 1
+      where status in ('leased', 'running', 'canceling')
+  returning id, organization_id as "organizationId", job_id as "jobId",
+                fence::text as fence`,
+  );
+  let jobsFenced = 0;
+  for (const attempt of attempts.rows) {
+    const job = await transaction.query<{ version: number }>(
+      `update bakery.jobs
+          set status = 'awaiting_reconciliation',
+              current_fence = current_fence + 1,
+              updated_at = clock_timestamp(),
+              version = version + 1
+        where organization_id = $1 and id = $2
+          and status in ('leased', 'running', 'awaiting_reconciliation')
+          and current_fence = $3
+        returning version`,
+      [attempt.organizationId, attempt.jobId, attempt.fence],
+    );
+    if (job.rows[0] !== undefined) {
+      jobsFenced += 1;
+      await appendDomainEvent(transaction, {
+        organizationId: attempt.organizationId,
+        eventType: "job.updated",
+        aggregateId: attempt.jobId,
+        aggregateVersion: job.rows[0].version,
+        payload: {
+          jobId: attempt.jobId,
+          attemptId: attempt.id,
+          version: job.rows[0].version,
+        },
+        traceId: context.traceId,
+      });
+    }
+    await appendAudit(transaction, {
+      organizationId: attempt.organizationId,
+      principalId: null,
+      operation: "workers.attempt_quarantined",
+      resourceType: "job_attempt",
+      resourceId: attempt.id,
+      requestId: context.requestId,
+      traceId: context.traceId,
+      details: { jobId: attempt.jobId, reason: context.reason },
+    });
+  }
+  return {
+    attemptIds: attempts.rows.map((attempt) => attempt.id),
+    jobsFenced,
   };
 }

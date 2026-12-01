@@ -526,7 +526,9 @@ Deno.test("replaying a save, a copy and a publish leaves one delivery's audit ro
       body: {
         path: "SKILL.md",
         mediaType: "text/markdown",
-        contentBase64: b64("# Replayed\n\nSecond.\n"),
+        contentBase64: b64(
+          "---\nname: replayed\ndescription: A skill the replay test uses.\n---\n# Replayed\n\nSecond.\n",
+        ),
       },
       key: "ac4-save",
       version: draft.version,

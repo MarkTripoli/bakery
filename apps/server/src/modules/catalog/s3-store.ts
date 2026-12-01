@@ -9,7 +9,7 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import {
-  assertSkillObjectKey,
+  parseStoredObjectKey,
   SkillFileStoreError,
   type SkillObject,
   type SkillObjectStore,
@@ -38,10 +38,10 @@ export class S3SkillObjectStore implements SkillObjectStore {
     content: Uint8Array,
     expectedSha256: string,
   ): Promise<void> {
-    assertSkillObjectKey(key);
+    const { sha256 } = parseStoredObjectKey(key);
     const hash = createHash("sha256").update(content);
     const digest = hash.digest("hex");
-    if (digest !== expectedSha256 || key.slice(-64) !== expectedSha256) {
+    if (digest !== expectedSha256 || sha256 !== expectedSha256) {
       throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
     }
     try {
@@ -90,7 +90,7 @@ export class S3SkillObjectStore implements SkillObjectStore {
     expectedSha256: string,
     expectedSize: number,
   ): Promise<Uint8Array> {
-    assertSkillObjectKey(key);
+    parseStoredObjectKey(key);
     try {
       const result = await this.client.send(
         new GetObjectCommand({
@@ -119,7 +119,7 @@ export class S3SkillObjectStore implements SkillObjectStore {
   }
 
   async delete(key: string): Promise<boolean> {
-    assertSkillObjectKey(key);
+    parseStoredObjectKey(key);
     // A missing key is an answer, not a failure: collection may run twice after
     // a crash between the store call and the row update.
     const present = await this.stat(key);
@@ -135,7 +135,7 @@ export class S3SkillObjectStore implements SkillObjectStore {
   }
 
   async stat(key: string): Promise<{ sizeBytes: number } | null> {
-    assertSkillObjectKey(key);
+    parseStoredObjectKey(key);
     try {
       const result = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
@@ -172,10 +172,9 @@ export class S3SkillObjectStore implements SkillObjectStore {
           if (!item.Key || item.Size === undefined) {
             throw new SkillFileStoreError("SKILL_CONTENT_INTEGRITY_FAILED");
           }
-          assertSkillObjectKey(item.Key);
           yield {
             objectKey: item.Key,
-            sha256: item.Key.slice(-64),
+            sha256: parseStoredObjectKey(item.Key).sha256,
             sizeBytes: item.Size,
           };
         }

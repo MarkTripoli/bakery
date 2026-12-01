@@ -88,7 +88,7 @@ test.describe("machines touch targets on a coarse phone", () => {
     await expect(page.getByTestId("machines-finishing-setup")).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: "Get new settings for touch-target-pending",
+        name: "Continue setup of touch-target-pending",
       }),
     ).toBeVisible();
     const toggle = page.getByRole("button", { name: "Open navigation" });
@@ -103,7 +103,7 @@ test.describe("machines touch targets on a coarse phone", () => {
 
   test("every add-a-machine wizard target is at least 44 by 44, on each step", async ({ page }) => {
     await page.goto("/machines/new/by-hand");
-    await expect(page.getByText("Step 1 of 3 · Name and system")).toBeVisible();
+    await expect(page.getByText("Step 1 of 2 · Name and system")).toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);
     await page.getByLabel("Name").fill("touch-target-new");
     // Nothing is chosen for the person: Continue says so, then a system is chosen.
@@ -116,10 +116,6 @@ test.describe("machines touch targets on a coarse phone", () => {
       force: true,
     });
     expect(undersized(await measureTargets(page))).toEqual([]);
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Step 2 of 3 · Coding agent")).toBeVisible();
-    expect(undersized(await measureTargets(page))).toEqual([]);
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("touch-target-enrollment-token-0001"))
       .toBeVisible();

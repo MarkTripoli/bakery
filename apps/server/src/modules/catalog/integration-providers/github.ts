@@ -960,3 +960,22 @@ export const githubIntegration = defineIntegration({
   [`${LABEL_REMOVE_REF.id}@${LABEL_REMOVE_REF.version}`]: removeLabel,
   [`${STATE_UPDATE_REF.id}@${STATE_UPDATE_REF.version}`]: updateIssueState,
 });
+
+export type InstallationAccount = {
+  accountType: string | null;
+  accountLogin: string | null;
+  authorizationId: string | null;
+};
+
+export function installationSettingsUrlFor(
+  provider: string,
+  { accountType, accountLogin, authorizationId }: InstallationAccount,
+): string | null {
+  if (provider !== "github" || authorizationId === null) return null;
+  const owner = accountType === "Organization" && accountLogin !== null
+    ? `organizations/${encodeURIComponent(accountLogin)}/`
+    : "";
+  return `https://github.com/${owner}settings/installations/${
+    encodeURIComponent(authorizationId)
+  }`;
+}

@@ -227,15 +227,21 @@ test("removing a chip keeps the name as words", async ({ page }) => {
   await expect(commentBox(page)).toHaveValue("Please look Samir Okafor ");
 });
 
-test("the comment box points at its picker only while the picker shows", async ({ page }) => {
+test("the comment box is a text box that points at the picker only while it shows", async ({ page }) => {
   await open(page);
   const box = page.getByRole("textbox", { name: "Comment", exact: true });
-  await expect(box).toHaveAttribute("aria-autocomplete", "list");
-  await expect(box).not.toHaveAttribute("aria-controls", /.+/);
+  await expect(box).toHaveAttribute("aria-haspopup", "listbox");
+  await expect(box).not.toHaveAttribute("aria-controls");
   await box.fill("@");
-  await expect(box).toHaveAttribute("aria-controls", /.+/);
+  const list = page.getByRole("listbox", { name: "People you can mention" });
+  await expect(list).toBeVisible();
+  await expect(box).toHaveAttribute(
+    "aria-controls",
+    (await list.getAttribute("id"))!,
+  );
+  await expect(box).toHaveAttribute("aria-activedescendant", /.+/);
   await box.press("Escape");
-  await expect(box).not.toHaveAttribute("aria-controls", /.+/);
+  await expect(box).not.toHaveAttribute("aria-controls");
 });
 
 test("the comment box grows with what is typed", async ({ page }) => {
@@ -264,7 +270,7 @@ test("typing @ in the comment box offers people: a quiet row, and one badge for 
   await commentBox(page).fill("@");
   const list = page.getByRole("listbox", { name: "People you can mention" });
   await expect(list).toBeVisible();
-  await expect(list.getByRole("option", { name: "Ana Ruiz", exact: true }))
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
     .toBeVisible();
   // Anyone can be chosen: the person without access is not muted.
   const samir = list.getByRole("option", {
@@ -284,7 +290,7 @@ test("someone who can already read: the comment carries the mention and nothing 
   const box = commentBox(page);
   await box.fill("Looks right @an");
   await expect.poll(() => searches).toContain("an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await expect(box).toHaveValue("Looks right @Ana Ruiz ");
   await expect(page.getByText("Will be notified")).toBeVisible();
   await expect(page.locator('[data-ui-component="accessOffer"]')).toHaveCount(
@@ -459,7 +465,7 @@ test("a mention of someone who left is refused in red: the draft stays and Post 
     world({ postStatus: 422, postIssues: refusal("mention_not_member") }),
   );
   await commentBox(page).fill("Hi @an");
-  await page.getByRole("option", { name: "Ana Ruiz", exact: true }).click();
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
   await post(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "Not posted." }))
     .toContainText(
