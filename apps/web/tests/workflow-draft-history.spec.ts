@@ -173,6 +173,21 @@ test("a change a proposal wrote reads as Bakery's, accepted by the person, and l
   );
   expect(brokenWords).toEqual([]);
   await still(page, "draft-history-bakery");
+  await page.evaluate(() => {
+    document.addEventListener("click", (event) => {
+      (window as unknown as { clickWasHandled: boolean }).clickWasHandled =
+        event.defaultPrevented;
+    });
+  });
+  await rows.nth(1).getByRole("link").click();
+  await expect(page).toHaveURL(
+    new RegExp(`/shared/conversations/${conversationId}`),
+  );
+  expect(
+    await page.evaluate(() =>
+      (window as unknown as { clickWasHandled: boolean }).clickWasHandled
+    ),
+  ).toBe(true);
 });
 
 test("a proposal whose conversation is gone reads as Bakery's without a link", async ({ page }) => {

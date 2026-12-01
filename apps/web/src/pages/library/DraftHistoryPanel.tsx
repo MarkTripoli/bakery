@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import * as UI from "@bakery/ui";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import type { WorkflowVersionResponse } from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
@@ -38,6 +39,7 @@ export function DraftHistoryPanel(
   const scope = useProtectedScope();
   const { translate, locale, timeZone } = useI18n();
   const phone = useShellViewport() === "phone";
+  const navigate = useNavigate();
   const say = (name: HistoryName, values?: Record<string, string | number>) =>
     translate(`${KEY}.${name}` as const, values);
 
@@ -114,13 +116,21 @@ export function DraftHistoryPanel(
     const name = nameOfPerson(entry);
     if (entry.origin.kind === "person") return name;
     const words = say("byBakery", { name });
-    return entry.origin.conversationId === null
-      ? words
-      : (
-        <UI.Link href={`/shared/conversations/${entry.origin.conversationId}`}>
-          {words}
-        </UI.Link>
-      );
+    const conversationId = entry.origin.conversationId;
+    return conversationId === null ? words : (
+      <UI.Link
+        href={`/shared/conversations/${conversationId}`}
+        onClick={(event) => {
+          event.preventDefault();
+          void navigate({
+            to: "/shared/conversations/$conversationId",
+            params: { conversationId },
+          });
+        }}
+      >
+        {words}
+      </UI.Link>
+    );
   };
 
   const now = new Date();
