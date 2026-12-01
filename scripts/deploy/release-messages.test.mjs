@@ -311,8 +311,12 @@ function harness(
         ? Promise.reject(new Error("SMOKE_RELEASE_NOT_READY"))
         : Promise.resolve(),
     ...(pause === undefined ? {} : {
-      pause: (sha) => {
-        calls.push(`pause ${sha === green ? "green" : "other"}`);
+      pause: (sha, how) => {
+        calls.push(
+          `pause ${sha === green ? "green" : "other"}${
+            how?.rollback ? " rollback" : ""
+          }`,
+        );
         return pause instanceof Error
           ? Promise.reject(pause)
           : Promise.resolve();
@@ -546,17 +550,7 @@ test("a failed health check resumes work on the old version and leaves the earli
   assert.deepEqual(h.calls, ["pause green", "backup", "resume green"]);
 });
 
-test("a rollback and a first install never pause: they must work when Bakery is broken or empty", async () => {
-  const back = harness({
-    ...committed,
-    active: { sha: green, slot: "green" },
-    previous: { sha: blue, slot: "blue" },
-    migrations: { [migration]: hash, [addition]: hash },
-  }, { pause: null });
-  const lines = [];
-  await run(back, (event) => lines.push(stepLine(event)), blue, true);
-  assert.equal(lines[2], "3/6 Pausing work               skipped");
-  assert.ok(!back.calls.some((call) => call.startsWith("pause")));
+test("a first install never pauses: there is nothing running to pause", async () => {
   const first = harness({
     format: 1,
     phase: "committed",
@@ -566,6 +560,52 @@ test("a rollback and a first install never pause: they must work when Bakery is 
   }, { pause: null });
   await run(first, () => {}, blue, false, true);
   assert.ok(!first.calls.some((call) => call.startsWith("pause")));
+});
+
+test("a rollback pauses with the known-good release's code, fencing the broken one, and resumes after the switch", async () => {
+  const back = harness({
+    ...committed,
+    active: { sha: green, slot: "green" },
+    previous: { sha: blue, slot: "blue" },
+    migrations: { [migration]: hash, [addition]: hash },
+  }, { pause: null });
+  const lines = [];
+  const done = await run(
+    back,
+    (event) => "step" in event && lines.push(stepLine(event)),
+    blue,
+    true,
+  );
+  assert.equal(lines[2], "3/6 Pausing work               quiet");
+  assert.deepEqual(back.calls, [
+    "pause other rollback",
+    "backup",
+    "resume other",
+  ]);
+  assert.equal(done.active.sha, blue);
+  assert.equal("paused" in back.state(), false);
+});
+
+test("a rollback whose pause is refused or cannot reach the database still goes back, unpaused", async () => {
+  for (const refusal of ["MAINTENANCE_HELD", "DEPLOY_UPDATE_FAILED:2"]) {
+    const back = harness({
+      ...committed,
+      active: { sha: green, slot: "green" },
+      previous: { sha: blue, slot: "blue" },
+      migrations: { [migration]: hash, [addition]: hash },
+    }, { pause: new Error(refusal) });
+    const lines = [];
+    const done = await run(
+      back,
+      (event) => "step" in event && lines.push(stepLine(event)),
+      blue,
+      true,
+    );
+    assert.equal(lines[2], "3/6 Pausing work               skipped", refusal);
+    assert.deepEqual(back.calls, ["pause other rollback", "backup"], refusal);
+    assert.equal(done.active.sha, blue, refusal);
+    assert.equal("paused" in back.state(), false, refusal);
+  }
 });
 
 test("a host with no pause still updates, reporting the step as skipped", async () => {
