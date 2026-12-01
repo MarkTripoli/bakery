@@ -245,6 +245,8 @@ export function MachineAccounts(
               );
               return line === undefined
                 ? null
+                : phone
+                ? actionCell(line)
                 : <UI.Inline variant="end">{actionCell(line)}</UI.Inline>;
             }}
           />

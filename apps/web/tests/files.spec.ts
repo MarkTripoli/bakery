@@ -1163,6 +1163,12 @@ for (
       const panel = page.getByTestId("file-details");
       await expect(panel).toBeVisible();
       await page.getByRole("tab", { name: "Details" }).click();
+      await expect(
+        panel.locator(".ui-description-item__title").filter({
+          hasText: /^Path$/,
+        }),
+      )
+        .toHaveCount(0);
       // The tabs add no rule of their own under the last row.
       await expect(page.locator(".ui-tabs")).toHaveCSS(
         "border-bottom-width",

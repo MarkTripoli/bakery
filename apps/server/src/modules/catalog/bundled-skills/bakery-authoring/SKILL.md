@@ -16,6 +16,21 @@ work. Write it so a new teammate could follow it with no one to ask.
 - **Done.** How the agent knows it has finished, and what it hands back.
 - **Stop and ask.** The cases where the agent must stop instead of guessing.
 
+## The two front matter fields
+
+Every SKILL.md starts with a block between two `---` lines. Two fields are
+required.
+
+- **name.** One to 64 characters: lowercase letters, numbers and hyphens, with
+  no hyphen at the start, at the end or doubled, such as `release-notes`. Keep
+  `anthropic` and `claude` out of it.
+- **description.** One to 1,024 characters. Say what the skill does and when an
+  agent should use it. Agents read only this to decide whether to open the
+  skill.
+
+Other standard fields are `license`, `compatibility`, `metadata` and
+`allowed-tools`. Unknown fields are warned about, not blocked.
+
 ## How to write it
 
 - Use plain words and short sentences. Name things the way the team does.
@@ -27,7 +42,8 @@ work. Write it so a new teammate could follow it with no one to ask.
 
 ## Before you publish
 
-1. Run the skill's check and fix every problem it names.
+1. Fix every problem the editor lists. Warnings explain portability and do not
+   block publishing.
 2. Read it once as the agent would, from the first line, with nothing else open.
 3. Publish. The version is fixed from then on; to change it, publish the next
    one.
