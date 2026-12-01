@@ -12361,8 +12361,36 @@
         {
           "name": "expectedBaseSha",
           "type": "gitSha",
-          "required": false,
-          "description": "Target-branch commit the caller verified, when it verified one; a base that has moved since refuses the merge because the checks it read belong to the old base."
+          "required": true,
+          "description": "Target-branch commit the caller verified; a base that has moved since refuses the merge because the review and checks it relied on belong to the old base."
+        },
+        {
+          "name": "runId",
+          "type": "uuid",
+          "required": true,
+          "description": "Workflow run whose review cycle and check runs are the evidence this merge relies on."
+        },
+        {
+          "name": "policyDigest",
+          "type": "sha256",
+          "required": true,
+          "description": "Digest of the repository rules policy the review and checks ran under; review or check evidence recorded under another policy is refused as stale before any provider call."
+        },
+        {
+          "name": "reviewCycleId",
+          "type": "uuid",
+          "required": true,
+          "description": "Review cycle this merge relies on; a cycle that judged another head, base or policy is refused as stale, and unaccepted blocking findings refuse the merge."
+        },
+        {
+          "name": "checkRunIds",
+          "type": "uuid[]",
+          "required": true,
+          "bounds": {
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "description": "Check runs supplying the required-checks-passed evidence for this merge; each must belong to the run, share this exact head, base and policy digest, and have passed."
         },
         {
           "name": "mergeMethod",
@@ -12376,7 +12404,7 @@
           "description": "How GitHub should combine the commits: a merge commit, a squashed commit, or a rebase; any other value is refused before the request is sent."
         }
       ],
-      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
+      "description": "Dispatches one merge for a pull request at an exact expected head and base; the server re-reads the pull request live, refuses stale or failing Bakery review and check evidence before any provider call, then re-reads the pull request live, refuses a moved head or base, a closed pull request or a check that has not passed, and records the attempt in the same transaction that sends it."
     },
     "MergeAttemptReconcile": {
       "fields": [

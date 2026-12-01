@@ -2226,7 +2226,11 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly pullRequestId: string;
     readonly expectedHeadSha: string;
-    readonly expectedBaseSha?: string;
+    readonly expectedBaseSha: string;
+    readonly runId: string;
+    readonly policyDigest: string;
+    readonly reviewCycleId: string;
+    readonly checkRunIds: readonly string[];
     readonly mergeMethod: "merge" | "squash" | "rebase";
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<MergeAttemptResponse>>;
@@ -7415,9 +7419,11 @@ export function createBakeryApiClient({
           {
             id: options.pullRequestId,
             expectedHeadSha: options.expectedHeadSha,
-            ...(options.expectedBaseSha === undefined
-              ? {}
-              : { expectedBaseSha: options.expectedBaseSha }),
+            expectedBaseSha: options.expectedBaseSha,
+            runId: options.runId,
+            policyDigest: options.policyDigest,
+            reviewCycleId: options.reviewCycleId,
+            checkRunIds: [...options.checkRunIds],
             mergeMethod: options.mergeMethod,
           },
           { signal: options.signal },
