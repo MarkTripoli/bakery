@@ -170,6 +170,8 @@ const run = (
   baseline: null,
   baselineDefinition: null,
   scorers: SCORERS,
+  repetitions: 1,
+  minPassRate: 0.8,
   pinDigest: "b".repeat(64),
   state: "completed",
   requiredCount: 10,
@@ -462,6 +464,8 @@ export async function evaluationsFixture(
       ? [
         run(IDS.again, 12, {
           scorers: [SCORERS[0]],
+          repetitions: 3,
+          minPassRate: 0.7,
           requiredCount: 15,
           measuredCount: 15,
           counts: { ...ZERO, passed: 15 },
@@ -1145,6 +1149,7 @@ export async function evaluationsFixture(
       const input = request.postDataJSON() as {
         scorerIds: string[];
         repetitions?: number;
+        minPassRate?: number;
         candidate: unknown;
       };
       made += 1;
@@ -1152,6 +1157,8 @@ export async function evaluationsFixture(
         (input.repetitions ?? 1);
       const created = withReport(run(uuid(900 + made), 0, {
         candidate: input.candidate,
+        repetitions: input.repetitions ?? 1,
+        minPassRate: input.minPassRate ?? null,
         state: "queued",
         requiredCount: required,
         measuredCount: 0,

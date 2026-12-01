@@ -158,39 +158,28 @@ export function startProblems(
 type RepeatableRun = {
   readonly candidate: unknown;
   readonly datasetId: string;
-  readonly scorers: readonly {
-    readonly scorerId: string;
-    readonly required: boolean;
-  }[];
-  readonly requiredCount: number;
-  readonly gate: { readonly rule: string };
+  readonly scorers: readonly { readonly scorerId: string }[];
+  readonly repetitions: number;
+  readonly minPassRate: number | null;
   readonly budget: { readonly limitUsd: string | null };
 };
 
-function gateOf(rule: string): Pick<StartForm, "gate" | "rate"> {
-  const share = /at least (\d+)% passed/.exec(rule);
-  return share !== null && !rule.includes("every one passed")
-    ? { gate: "rate", rate: share[1] as string }
-    : { gate: "all", rate: EMPTY_START_FORM.rate };
+function gateOf(minPassRate: number | null): Pick<StartForm, "gate" | "rate"> {
+  return minPassRate === null
+    ? { gate: "all", rate: EMPTY_START_FORM.rate }
+    : { gate: "rate", rate: String(Math.round(minPassRate * 100)) };
 }
 
-function repeatsFor(run: RepeatableRun, caseCount: number): string {
-  const perRepeat = caseCount * run.scorers.filter((s) => s.required).length;
-  if (perRepeat === 0 || run.requiredCount % perRepeat !== 0) {
-    return EMPTY_START_FORM.repeats;
-  }
-  const repeats = run.requiredCount / perRepeat;
-  return repeats >= 1 && repeats <= MAX_REPEATS
-    ? String(repeats)
+function repeatsFor(repetitions: number): string {
+  return Number.isInteger(repetitions) && repetitions >= 1 &&
+      repetitions <= MAX_REPEATS
+    ? String(repetitions)
     : EMPTY_START_FORM.repeats;
 }
 
 export function startFormFrom(
   run: RepeatableRun,
-  datasets: readonly {
-    readonly id: string;
-    readonly cases: readonly unknown[];
-  }[],
+  datasets: readonly { readonly id: string }[],
   usable: readonly { readonly id: string }[],
 ): StartForm {
   const pin = candidatePin(run.candidate);
@@ -206,10 +195,8 @@ export function startFormFrom(
     scorerIds: run.scorers.map((s) => s.scorerId).filter((id) =>
       usableIds.has(id)
     ),
-    ...gateOf(run.gate.rule),
-    repeats: dataset === undefined
-      ? EMPTY_START_FORM.repeats
-      : repeatsFor(run, dataset.cases.length),
+    ...gateOf(run.minPassRate),
+    repeats: repeatsFor(run.repetitions),
     stopAt: limit === null ? "" : String(Number(limit)),
   };
 }
