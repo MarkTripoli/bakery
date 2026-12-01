@@ -408,6 +408,12 @@ export type EvaluationBatchResultPage =
   ClientOutputMap["Page<EvaluationBatchResult>"];
 export type EvaluationBatchResult = EvaluationBatchResultPage["items"][number];
 export type EvaluationComparison = ClientOutputMap["EvaluationComparison"];
+export type EvaluationBatchCreate = ClientInputMap["EvaluationBatchCreate"];
+export type EvaluationDatasetPage = ClientOutputMap["Page<EvaluationDataset>"];
+export type EvaluationDataset = EvaluationDatasetPage["items"][number];
+export type EvaluationDefinitionPage =
+  ClientOutputMap["Page<EvaluationDefinition>"];
+export type EvaluationDefinition = EvaluationDefinitionPage["items"][number];
 export type EvaluationAttemptPage = ClientOutputMap["Page<EvaluationAttempt>"];
 export type EvaluationAttempt = EvaluationAttemptPage["items"][number];
 /** What one measured result can be: the seven states the server keeps. */
@@ -2745,6 +2751,30 @@ export type BakeryApiClient = {
     readonly organizationId: string;
     readonly id: string;
     readonly version: number;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<EvaluationBatch>>;
+  readonly listEvaluationDatasets: (options: {
+    readonly organizationId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<EvaluationDatasetPage>>;
+  readonly listEvaluationDefinitions: (options: {
+    readonly organizationId: string;
+    readonly cursor?: string;
+    readonly limit?: number;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<EvaluationDefinitionPage>>;
+  readonly createEvaluationBatch: (options: {
+    readonly organizationId: string;
+    readonly input: EvaluationBatchCreate;
+    readonly idempotencyKey: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<EvaluationBatch>>;
+  readonly runEvaluationBatch: (options: {
+    readonly organizationId: string;
+    readonly id: string;
     readonly idempotencyKey: string;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<EvaluationBatch>>;
@@ -8710,6 +8740,75 @@ export function createBakeryApiClient({
         const data = await client.actions["evaluationBatches.get"](
           { id: options.id },
           { signal: options.signal },
+        );
+        if (data.id !== options.id) {
+          throw new ApiTransportError("protocol", 200);
+        }
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listEvaluationDatasets(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["evaluationDatasets.list"](
+          {
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async listEvaluationDefinitions(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["evaluationDefinitions.list"](
+          {
+            ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+            ...(options.limit === undefined ? {} : { limit: options.limit }),
+          },
+          { signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async createEvaluationBatch(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["evaluationBatches.create"](
+          options.input,
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
+        );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async runEvaluationBatch(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["evaluationBatches.run"](
+          { id: options.id },
+          { idempotencyKey: options.idempotencyKey, signal: options.signal },
         );
         if (data.id !== options.id) {
           throw new ApiTransportError("protocol", 200);

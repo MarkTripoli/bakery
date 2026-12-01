@@ -13,12 +13,6 @@ import { useShellViewport } from "../../app/responsive.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { gateLine, pinTitle, runBadge } from "./evaluations-state.ts";
 
-/**
- * The Evaluations tab of the Library (design-ux #75, revision 4): one row per
- * run, newest first, with its state and its quality gate in words. Starting a
- * run and comparing two runs are later slices, so the tab has no button for
- * them.
- */
 export function EvaluationsTab() {
   const api = useBakeryApi();
   const scope = useProtectedScope();
