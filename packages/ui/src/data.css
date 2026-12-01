@@ -1511,6 +1511,12 @@
   block-size: var(--space-1-5);
   inline-size: var(--space-1-5);
 }
+[role="tab"] .ui-status-dot {
+  background: transparent;
+  gap: var(--space-0);
+  margin-inline-start: var(--space-1-5);
+  padding: var(--space-0);
+}
 .ui-status-dot--strong {
   font: var(--type-label);
   gap: var(--space-1-5);
@@ -2647,6 +2653,15 @@
 .ui-settings-content[data-page="installation-monitoring-destination"] .bakery-page-header__summary {
   flex-direction: row;
 }
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header--split,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header--split {
+  align-items: flex-start;
+  padding: var(--space-0);
+}
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header__summary,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header__summary {
+  flex-direction: row;
+}
 /* A measurement: its box lines up with the label, and the help sits under the
    label on the label's own left edge. The touch target is the whole label. */
 .ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox {
@@ -2662,15 +2677,29 @@
 .ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox + .ui-text {
   padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
 }
-/* On a phone the save row stacks, full width, Save first. */
 @media (max-width: 743px) {
-  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions] {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--end[data-form-actions] {
     align-items: stretch;
     flex-direction: column-reverse;
   }
-  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions] .ui-button {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline > .ui-button {
     inline-size: 100%;
   }
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-settings-content[data-page="installation-monitoring"] .ui-tabs__list,
+  .ui-settings-content[data-page="installation-alerts"] .ui-tabs__list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.ui-settings-content[data-page="installation-alerts"] .ui-data-table td {
+  vertical-align: middle;
 }
 
 .ui-settings-content[data-page="plugin-authoring"] fieldset[data-group="plain"] {
