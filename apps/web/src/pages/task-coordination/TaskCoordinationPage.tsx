@@ -245,8 +245,7 @@ export function TaskCoordinationPage(
     failure.problem.status === 403;
   const missing = !valid ||
     (task.error?.kind === "problem" && task.error.problem.status === 404);
-  const loading = valid && (task.isPending || plans.isPending) &&
-    failure === null;
+  const loading = valid && plans.isPending && failure === null;
   const stale = plans.isError && plans.data !== undefined;
   const counts = laneCounts(lanes);
   const reference = (id: string) => references?.[id] ?? id.slice(0, 8);
