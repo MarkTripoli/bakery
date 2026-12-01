@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "4a36be5e428a21635f7c821622b4f7eb6763a477"
+    "a0d2618e4daaa6003ff89ac88b07c7240b599df1"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c",
-  "reason": "Rebound onto main 4a36be5e: #75 names the scorers and cases in the run comparison read, so EvaluationMeasure, EvaluationCaseSides and EvaluationUnpaired gain required scorerSlug and caseName fields. The earlier approval for 55cc9fd3 is displaced.",
+  "targetCompatibilityDigest": "sha256:3b4cd85aa46dd5dd623422adb210120c9b68d1342d531bc669c3d5dfeaa49b0a",
+  "reason": "Rebound onto main a0d2618e: #59 marks a rollback whose resume was blocked, so InstallationUpdateEvent gains a required nullable workHeld. The earlier approval is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "4a36be5e428a21635f7c821622b4f7eb6763a477"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c",
+      "reason": "Rebound onto main 4a36be5e: #75 names the scorers and cases in the run comparison read, so EvaluationMeasure, EvaluationCaseSides and EvaluationUnpaired gain required scorerSlug and caseName fields. The earlier approval for 55cc9fd3 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
