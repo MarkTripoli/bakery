@@ -336,6 +336,39 @@ function fieldLineOf(frontMatter: readonly string[], key: string): number {
   return index < 0 ? 1 : index + 2;
 }
 
+export function skillMdTemplateLines(text: string): readonly number[] {
+  const read = readSkillMdFrontMatter(text, SKILL_MD_FILE_NAME);
+  if (read.problems.length > 0) return [];
+  return text.replace(/^﻿/, "").split(/\r?\n/).flatMap((line, index) =>
+    index >= read.bodyStart && TEMPLATE_LINES.has(line.trim())
+      ? [index + 1]
+      : []
+  );
+}
+
+export type SkillMdFrontMatterSpan = Readonly<{
+  endLine: number;
+  fields: readonly string[];
+  readable: boolean;
+}>;
+
+export function skillMdFrontMatterSpan(
+  text: string,
+): SkillMdFrontMatterSpan | null {
+  const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+  if (lines[0]?.trimEnd() !== FENCE) return null;
+  const end = lines.findIndex((line, index) =>
+    index > 0 && line.trimEnd() === FENCE
+  );
+  if (end < 0) return null;
+  const read = readSkillMdFrontMatter(text, SKILL_MD_FILE_NAME);
+  return {
+    endLine: end + 1,
+    fields: read.parsed === null ? [] : Object.keys(read.parsed),
+    readable: read.problems.length === 0,
+  };
+}
+
 function templateProblems(
   lines: readonly string[],
   bodyStart: number,

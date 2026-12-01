@@ -4,7 +4,9 @@ import {
   joinAllowedTools,
   readSkillMdFields,
   SKILL_MD_RULE_CODES,
+  skillMdFrontMatterSpan,
   skillMdTemplate,
+  skillMdTemplateLines,
   validSkillName,
   writeSkillMdField,
 } from "../../packages/contracts/src/skill-md-rules.ts";
@@ -233,4 +235,29 @@ Deno.test("every code the check can report is in the rule code set", () => {
   );
   assert(codes.length > 10);
   for (const code of codes) assert(SKILL_MD_RULE_CODES.has(code), code);
+});
+
+Deno.test("the front matter span names its last line and its fields", () => {
+  assertEquals(skillMdFrontMatterSpan(withFields("name: a\ndescription: b")), {
+    endLine: 4,
+    fields: ["name", "description"],
+    readable: true,
+  });
+  assertEquals(skillMdFrontMatterSpan("# no front matter\n"), null);
+  assertEquals(skillMdFrontMatterSpan("---\nname: a\n"), null);
+  assertEquals(
+    skillMdFrontMatterSpan("---\nname: a\ndescription: x: y\n---\n"),
+    { endLine: 4, fields: [], readable: false },
+  );
+});
+
+Deno.test("only body lines that still read as the template are listed", () => {
+  const template = skillMdTemplate("House style");
+  const lines = skillMdTemplateLines(template);
+  assert(lines.length > 0);
+  const rows = template.split("\n");
+  assert(lines.every((line) => rows[line - 1].trim() !== ""));
+  const edited = template.replace(rows[lines[0] - 1], "My own words.");
+  assertEquals(skillMdTemplateLines(edited).includes(lines[0]), false);
+  assertEquals(skillMdTemplateLines("no front matter\n"), []);
 });

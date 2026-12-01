@@ -8341,5 +8341,15 @@
   "library.compare.picker.empty": "⟪There are no other runs to compare with yet.⟫",
   "library.compare.picker.error": "⟪The other runs could not be loaded.⟫",
   "library.compare.picker.cancel": "⟪Cancel⟫",
-  "library.compare.picker.showMore": "⟪Show more runs⟫"
+  "library.compare.picker.showMore": "⟪Show more runs⟫",
+  "library.skills.editor.frontMatter.summary": "⟪Front matter · lines 1–{end} · {fields}⟫",
+  "library.skills.editor.frontMatter.summaryBare": "⟪Front matter · lines 1–{end}⟫",
+  "library.skills.editor.frontMatter.show": "⟪Show⟫",
+  "library.skills.editor.frontMatter.hide": "⟪Hide⟫",
+  "library.skills.editor.addFile.notAdded.count": "⟪{count} files were not added.⟫",
+  "library.skills.editor.addFile.notAdded.taken": "⟪Already in this skill: {names}. Rename the file on your computer, or remove the one here first.⟫",
+  "library.skills.editor.addFile.notAdded.invalid": "⟪These names use a character a skill file can't have, such as a backslash: {names}. Rename the files, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.full": "⟪The skill has {limit} files, its limit, so these were not added: {names}. Remove files you don't need, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.tooLong": "⟪These names are longer than {limit} characters: {names}. Shorten them, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.more": "⟪{names} and {n} more⟫"
 }

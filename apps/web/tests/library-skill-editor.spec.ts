@@ -663,6 +663,65 @@ for (
         .toHaveCount(0);
     });
 
+    test("the front matter folds to one line, keeps line numbers, and opens when it needs a look", async ({ page }) => {
+      await skillEditorFixture(page, {
+        files: [{
+          path: "SKILL.md",
+          text: "---\nname: house\ndescription: Use when asked\n---\n# House\n",
+          mediaType: "text/markdown",
+        }],
+      });
+      await page.goto(EDITOR);
+      const bar = page.locator(".ui-code-fold");
+      await expect(bar).toContainText(
+        "Front matter · lines 1–4 · name, description",
+      );
+      await expect(page.locator(".cm-content")).not.toContainText(
+        "description: Use when asked",
+      );
+      await expect(page.locator(".cm-lineNumbers")).toContainText("5");
+      await bar.getByRole("button", { name: "Show" }).click();
+      await expect(page.locator(".cm-content")).toContainText(
+        "description: Use when asked",
+      );
+      await bar.getByRole("button", { name: "Hide" }).click();
+      await expect(page.locator(".cm-content")).not.toContainText(
+        "description: Use when asked",
+      );
+    });
+
+    test("an upload that skips files says why, one line a reason, and adds the rest", async ({ page }) => {
+      const { calls } = await skillEditorFixture(page);
+      await page.goto(EDITOR);
+      await page.getByRole("button", { name: "Add file" }).click();
+      const chooser = page.waitForEvent("filechooser");
+      await page.getByRole("button", { name: "Upload files" }).click();
+      const text = (name: string) => ({
+        name,
+        mimeType: "text/markdown",
+        buffer: Buffer.from("x"),
+      });
+      await (await chooser).setFiles([
+        text("skill.md"),
+        text("scripts\\check.md"),
+        text("notes.md"),
+      ]);
+      const notice = page.getByText("2 files were not added.");
+      await expect(notice).toBeVisible();
+      const lines = notice.locator("xpath=ancestor::*[self::div][1]");
+      await expect(lines).toContainText(
+        "Already in this skill: skill.md. Rename the file on your computer, or remove the one here first.",
+      );
+      await expect(lines).toContainText(
+        "These names use a character a skill file can't have, such as a backslash: scripts\\check.md. Rename the files, then add them.",
+      );
+      await expect.poll(() =>
+        calls.filter((call) => call.path.endsWith("/draft/files")).map((call) =>
+          (call.body as { path: string }).path
+        )
+      ).toEqual(["notes.md"]);
+    });
+
     test("a file stored as text that is not text offers Replace, not the editor", async ({ page }) => {
       const { calls } = await skillEditorFixture(page, {
         files: [
