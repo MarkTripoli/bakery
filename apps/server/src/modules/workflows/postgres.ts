@@ -75,6 +75,10 @@ import {
   decideWorkflowEditProposal,
   getWorkflowEditProposal,
 } from "./edit-proposals.ts";
+import {
+  createWorkflowDraftRevisionsListHandler,
+  undoWorkflowDraft,
+} from "./draft-history.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -660,7 +664,12 @@ export async function updateWorkflowDefinition(
   );
   const target = locked.rows[0];
   if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  requireOrganizationMayEdit(target.origin_kind);
+  await requireOrganizationMayEdit(
+    transaction,
+    organizationId,
+    workflowId,
+    target.origin_kind,
+  );
   // Switching a workflow on or off is an off-by-default power for an agent
   // (O52), granted with publishing; renaming and describing are authoring.
   const attribution = value.enabled === undefined
@@ -910,13 +919,29 @@ const DRAFT_RETURNING =
  * person can also type. An organization that wants its own version copies the
  * definition; the copy's origin is not `catalog`.
  */
-function requireOrganizationMayEdit(originKind: string): void {
-  if (originKind === "catalog") {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "workflow_locked" },
-    });
-  }
+async function requireOrganizationMayEdit(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workflowId: string,
+  originKind: string,
+): Promise<void> {
+  if (originKind !== "catalog") return;
+  const copy = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_definitions
+      where organization_id = $1 and origin_kind = $2
+        and origin_source_workflow_id = $3
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, COPY_ORIGIN_KIND, workflowId],
+  );
+  const existingResourceId = copy.rows[0]?.id;
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: "workflow_locked",
+      ...(existingResourceId ? { existingResourceId } : {}),
+    },
+  });
 }
 
 export async function lockAuthoringDefinition(
@@ -932,7 +957,12 @@ export async function lockAuthoringDefinition(
   );
   const target = locked.rows[0];
   if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  requireOrganizationMayEdit(target.origin_kind);
+  await requireOrganizationMayEdit(
+    transaction,
+    organizationId,
+    workflowId,
+    target.origin_kind,
+  );
 }
 
 export async function createWorkflowVersion(
@@ -1091,6 +1121,7 @@ export async function updateWorkflowDraft(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   const digest = await sha256Hex(canonical);
+  await recordReplacedDraftRevision(transaction, facts, target);
   const updated = await boundedMutation(() =>
     transaction.query<WorkflowVersionRow>(
       `update bakery.workflow_drafts
@@ -1129,6 +1160,35 @@ export async function updateWorkflowDraft(
     accessTokenId: facts.accessTokenId,
   });
   return row;
+}
+
+async function recordReplacedDraftRevision(
+  transaction: PgTransactionClient,
+  facts: WorkflowWriteFacts,
+  target: Readonly<
+    { workflowId: string; versionId: string; expectedVersion: number }
+  >,
+): Promise<void> {
+  await boundedMutation(() =>
+    transaction.query(
+      `insert into bakery.workflow_draft_revisions (
+         organization_id, workflow_id, draft_id, draft_version, source_yaml,
+         definition, digest, starts, written_by, replaced_by
+       )
+       select organization_id, workflow_id, id, version, source_yaml,
+              definition, digest, starts, updated_by, $5
+         from bakery.workflow_drafts
+        where organization_id = $1 and workflow_id = $2 and id = $3
+          and version = $4`,
+      [
+        facts.organizationId,
+        target.workflowId,
+        target.versionId,
+        target.expectedVersion,
+        facts.principalId,
+      ],
+    )
+  );
 }
 
 /** The columns of one published workflow version, as the single insert binds them. */
@@ -1740,6 +1800,8 @@ export function createWorkflowsHandlers(
     createListing: createWorkflowListing,
     getProposal: getWorkflowDefinitionProposal,
     decideProposal: decideWorkflowDefinitionProposal,
+    listDraftRevisions: createWorkflowDraftRevisionsListHandler(secret),
+    undoDraft: undoWorkflowDraft,
     createEditProposal: createWorkflowEditProposal,
     listEditProposals: createWorkflowEditProposalsListHandler(secret),
     getEditProposal: getWorkflowEditProposal,

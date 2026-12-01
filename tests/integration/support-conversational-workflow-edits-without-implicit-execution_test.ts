@@ -507,3 +507,228 @@ Deno.test("an agent may propose an edit but can neither approve nor reject it", 
     assertEquals(stored.definition, PUBLISHABLE);
     await nothingRan(fixture, seed.organizationId, workflowId);
   }));
+
+type DraftRevision = {
+  id: string;
+  workflowId: string;
+  draftId: string;
+  draftVersion: number;
+  definition: unknown;
+  digest: string;
+  writtenBy: string;
+  replacedBy: string;
+  replacedAt: string;
+};
+
+type RevisionPage = { items: DraftRevision[]; nextCursor: string | null };
+
+function saveDraft(
+  fixture: Fixture,
+  who: Who,
+  workflowId: string,
+  draft: { id: string; version: number },
+  definition: unknown,
+) {
+  return send(
+    fixture,
+    who,
+    "PATCH",
+    `/v1/workflows/${workflowId}/versions/${draft.id}`,
+    { body: { definition }, ifMatch: draft.version },
+  );
+}
+
+function undo(
+  fixture: Fixture,
+  who: Who,
+  workflowId: string,
+  draft: { id: string; version: number },
+) {
+  return send(
+    fixture,
+    who,
+    "POST",
+    `/v1/workflows/${workflowId}/versions/${draft.id}/undo`,
+    { ifMatch: draft.version },
+  );
+}
+
+const THIRD = Object.freeze({
+  kind: "fixed",
+  steps: [{ id: "third", uses: "workflow.noop" }],
+});
+
+Deno.test("the draft keeps every replaced revision, newest first, in keyset pages", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-history", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "edit-history-flow",
+    );
+    const second = await json<{ id: string; version: number }>(
+      await saveDraft(fixture, person, workflowId, draft, PROPOSED),
+      200,
+    );
+    await json(
+      await saveDraft(fixture, person, workflowId, second, THIRD),
+      200,
+    );
+
+    const page = await json<RevisionPage>(
+      await send(
+        fixture,
+        person,
+        "GET",
+        `/v1/workflows/${workflowId}/draft-revisions?limit=1`,
+      ),
+      200,
+    );
+    assertEquals(page.items.map((item) => item.draftVersion), [2]);
+    assertEquals(page.items[0].definition, PROPOSED);
+    assertEquals(page.items[0].draftId, draft.id);
+    assertEquals(page.items[0].writtenBy, seed.principalId);
+    assertEquals(page.items[0].replacedBy, seed.principalId);
+    assert(page.nextCursor);
+    const next = await json<RevisionPage>(
+      await send(
+        fixture,
+        person,
+        "GET",
+        `/v1/workflows/${workflowId}/draft-revisions?limit=1&cursor=${
+          encodeURIComponent(page.nextCursor)
+        }`,
+      ),
+      200,
+    );
+    assertEquals(next.items.map((item) => item.draftVersion), [1]);
+    assertEquals(next.items[0].definition, PUBLISHABLE);
+    assertEquals(next.nextCursor, null);
+  }));
+
+Deno.test("undo restores the revision an approved proposal replaced, through the draft compare-and-set, with attribution", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-undo", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "edit-undo-flow",
+    );
+    const nothing = await response(undo(fixture, person, workflowId, draft));
+    assertEquals(nothing.status, 409, nothing.text);
+    assertEquals(JSON.parse(nothing.text).reason, "draft_nothing_to_undo");
+
+    const proposal = await json<EditProposal>(
+      await propose(fixture, person, workflowId, {
+        baseDraftVersion: draft.version,
+        definition: PROPOSED,
+      }),
+      201,
+    );
+    await json(await decide(fixture, person, proposal, "approve"), 200);
+    assertEquals((await draftRow(fixture, workflowId)).definition, PROPOSED);
+
+    assertEquals(
+      await refusal(await undo(fixture, person, workflowId, draft)),
+      { status: 412, code: "PRECONDITION_FAILED" },
+    );
+    assertEquals((await draftRow(fixture, workflowId)).definition, PROPOSED);
+
+    const restored = await json<{ id: string; version: number }>(
+      await undo(fixture, person, workflowId, {
+        id: draft.id,
+        version: draft.version + 1,
+      }),
+      200,
+    );
+    assertEquals(restored.id, draft.id);
+    assertEquals(restored.version, draft.version + 2);
+    assertEquals((await draftRow(fixture, workflowId)).definition, PUBLISHABLE);
+
+    const audit = await fixture.pgDatabase.query<
+      { principal_id: string; details: Record<string, unknown> }
+    >(
+      `select principal_id, details from bakery.audit_events
+        where organization_id = $1 and resource_id = $2
+          and operation = 'workflowDraftUndos.create'`,
+      [seed.organizationId, draft.id],
+    );
+    assertEquals(audit.rows.length, 1);
+    assertEquals(audit.rows[0].principal_id, seed.principalId);
+    assertEquals(audit.rows[0].details.restoredDraftVersion, draft.version);
+    assertEquals(audit.rows[0].details.replacedDraftVersion, draft.version + 1);
+    await nothingRan(fixture, seed.organizationId, workflowId);
+  }));
+
+Deno.test("a locked source refuses a proposal's approval and names the organization's copy", () =>
+  withFixture(async (fixture) => {
+    const seed = await seedOrganization(fixture, "edit-copy", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "edit-copy-flow",
+    );
+    const proposal = await json<EditProposal>(
+      await propose(fixture, person, workflowId, {
+        baseDraftVersion: draft.version,
+        definition: PROPOSED,
+      }),
+      201,
+    );
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_definitions set origin_kind = 'catalog'
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, workflowId],
+    );
+    const withoutCopy = await response(
+      decide(fixture, person, proposal, "approve"),
+    );
+    assertEquals(withoutCopy.status, 409, withoutCopy.text);
+    assertEquals(JSON.parse(withoutCopy.text).reason, "workflow_locked");
+    assertEquals(JSON.parse(withoutCopy.text).existingResourceId, undefined);
+
+    const copy = await json<{ id: string; origin: { kind: string } }>(
+      await send(fixture, person, "POST", `/v1/workflows/${workflowId}/copy`, {
+        body: {
+          slug: "edit-copy-mine",
+          name: "Mine",
+          description: "",
+          sourceVersionId: draft.id,
+        },
+      }),
+      201,
+    );
+    assertEquals(copy.origin.kind, "copy");
+    const refused = await response(
+      decide(fixture, person, proposal, "approve"),
+    );
+    assertEquals(refused.status, 409, refused.text);
+    assertEquals(JSON.parse(refused.text).reason, "workflow_locked");
+    assertEquals(JSON.parse(refused.text).existingResourceId, copy.id);
+    const proposed = await response(
+      propose(fixture, person, workflowId, {
+        baseDraftVersion: draft.version,
+        definition: PROPOSED,
+      }),
+    );
+    assertEquals(JSON.parse(proposed.text).existingResourceId, copy.id);
+    assertEquals((await draftRow(fixture, workflowId)).definition, PUBLISHABLE);
+    assertEquals(
+      (await draftRow(fixture, workflowId)).version,
+      draft.version,
+    );
+  }));
+
+async function response(pending: Promise<Response>) {
+  const settled = await pending;
+  return { status: settled.status, text: await settled.text() };
+}
