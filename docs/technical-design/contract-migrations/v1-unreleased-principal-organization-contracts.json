@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "65c08ed04087550a53462452dcf6ab7328483ed7"
+    "184cddfcdb136f762656bdef251df385e900d7ef"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:1e6ba90bff7dae62a96b3aa462206273acd069da969b37985c363c19c91b7be6",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 65c08ed0. The earlier approval for a2812df1 is displaced.",
+  "targetCompatibilityDigest": "sha256:c1b1048599bf84273c73b5db8e90740d6de0702d004ace625671525bb8102adf",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 184cddfc. The earlier approval for 65c08ed0 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "65c08ed04087550a53462452dcf6ab7328483ed7"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1e6ba90bff7dae62a96b3aa462206273acd069da969b37985c363c19c91b7be6",
+      "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 65c08ed0. The earlier approval for a2812df1 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
