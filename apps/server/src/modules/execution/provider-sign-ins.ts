@@ -226,8 +226,13 @@ function seesEveryone(actor: OrganizationActor): boolean {
       action: "workerProviderBindings.listAll",
     });
     return true;
-  } catch {
-    return false;
+  } catch (denied) {
+    if (
+      denied instanceof StandardError && denied.code === "AUTH_FORBIDDEN"
+    ) {
+      return false;
+    }
+    throw denied;
   }
 }
 
@@ -315,6 +320,7 @@ export async function listMachineSignIns(
     "worker:read",
     "workerProviderBindings.listSignIns",
     async (transaction, organization, principal, actor) => {
+      const everyone = seesEveryone(actor);
       const hosts = await transaction.query(
         `select 1 from bakery.worker_hosts
           where organization_id = $1 and id::text = $2`,
@@ -333,7 +339,7 @@ export async function listMachineSignIns(
           ordering: SIGN_IN_ORDERING,
           filters: JSON.stringify({
             workerHostId,
-            everyone: seesEveryone(actor),
+            everyone,
           }),
           schemaVersion: 1,
         },
@@ -341,7 +347,7 @@ export async function listMachineSignIns(
           organizationId: organization,
           callerId: principal.principalId,
           workerHostId,
-          ownerId: seesEveryone(actor) ? null : principal.principalId,
+          ownerId: everyone ? null : principal.principalId,
           status: null,
           search: null,
           limit,
