@@ -248,6 +248,10 @@ for (
       }
       await expect(preview.getByRole("heading", { name: "Purpose" }))
         .toBeVisible();
+      const summary = page.getByTestId("skill-editor-preview-front-matter");
+      await expect(summary).toContainText("name");
+      await expect(summary).toContainText("description");
+      await expect(preview).not.toContainText("---");
       await still(page, "skill-editor-write-preview");
       if (viewport.phone) {
         await page.getByText("Write", { exact: true }).click();
