@@ -51,18 +51,13 @@ export const Contract: StoryObj = {
         language="shell"
         readOnly
       />
+      <CodeEditor
+        aria-label="Workflow file with problems"
+        data-testid="code-problems"
+        initialText={workflowSource}
+        language="yaml"
+        problems={workflowProblems}
+      />
     </Stack>
-  ),
-};
-
-export const Problems: StoryObj = {
-  render: () => (
-    <CodeEditor
-      aria-label="Workflow file with problems"
-      data-testid="code-problems"
-      initialText={workflowSource}
-      language="yaml"
-      problems={workflowProblems}
-    />
   ),
 };

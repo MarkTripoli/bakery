@@ -36,7 +36,10 @@ test("colours each language and numbers its lines", async ({ page }) => {
 
 test("Tab indents by two spaces until Escape lets it leave", async ({ page }) => {
   await open(page);
-  const field = page.getByRole("textbox", { name: "Workflow file" });
+  const field = page.getByRole("textbox", {
+    name: "Workflow file",
+    exact: true,
+  });
   await field.click();
   await page.keyboard.press("ControlOrMeta+Home");
   await page.keyboard.press("Tab");
@@ -65,7 +68,7 @@ test("a read-only file takes no typing and Tab moves past it", async ({ page }) 
 
 test("F8 and Shift+F8 walk the problems and read each one out", async ({ page }) => {
   await page.goto(
-    "/iframe.html?id=bakery-organisms-codeeditor--problems&viewMode=story",
+    "/iframe.html?id=bakery-organisms-codeeditor--contract&viewMode=story",
   );
   const field = page.getByRole("textbox", {
     name: "Workflow file with problems",
@@ -73,8 +76,9 @@ test("F8 and Shift+F8 walk the problems and read each one out", async ({ page })
   await expect(page.locator(".ui-code-editor__problem").first()).toBeVisible();
   await field.click();
   await page.keyboard.press("ControlOrMeta+Home");
-  const current = page.locator(".cm-lineNumbers .cm-activeLineGutter");
-  const announced = page.locator(".cm-announced");
+  const editor = page.getByTestId("code-problems");
+  const current = editor.locator(".cm-lineNumbers .cm-activeLineGutter");
+  const announced = editor.locator(".cm-announced");
   await page.keyboard.press("F8");
   await expect(current).toHaveText("3");
   await expect(announced).toHaveText(
