@@ -193,6 +193,7 @@ import type {
   WorkflowDefinitionProposalListResponse,
   WorkflowDefinitionResponse,
   WorkflowDraftRevisionListResponse,
+  WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
   WorkflowValidationInput,
   WorkflowVersionResponse,
@@ -4058,6 +4059,61 @@ export function workflowVersionsQueryOptions(
       return { items, truncated: true };
     },
     enabled: Boolean(scope.organizationId),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowEditProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowEditProposals">,
+  scope: ApiScope,
+  workflowId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposals", {
+      workflowId,
+    }),
+    queryFn: async ({ signal }) => {
+      const items: WorkflowEditProposalResponse[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listWorkflowEditProposals({
+            organizationId: requireOrganization(scope),
+            workflowId,
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(...read.items);
+        if (read.nextCursor === null) break;
+        cursor = read.nextCursor;
+      }
+      return items;
+    },
+    enabled: Boolean(scope.organizationId) && workflowId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowEditProposalQueryOptions(
+  client: Pick<BakeryApiClient, "getWorkflowEditProposal">,
+  scope: ApiScope,
+  proposalId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposal", {
+      proposalId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getWorkflowEditProposal({
+          organizationId: requireOrganization(scope),
+          proposalId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && proposalId !== "",
     retry: retryNetworkOnce,
   });
 }

@@ -482,6 +482,9 @@ function fakeApi(
     setSkillActiveVersion: rejecting,
     deleteSkillUseGrant: rejecting,
     validateWorkflow: rejecting,
+    listWorkflowEditProposals: rejecting,
+    getWorkflowEditProposal: rejecting,
+    decideWorkflowEditProposal: rejecting,
   };
 }
 

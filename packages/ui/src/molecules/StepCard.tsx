@@ -40,6 +40,7 @@ export type StepCardProps =
      * of the path line between cards (#67 UX ruling 6932934119 fix 13).
      */
     detail?: ReactNode;
+    faded?: boolean;
   };
 
 /** A step drawn as a card, selectable, for the workflow diagram. */
@@ -50,6 +51,7 @@ export function StepCard(
     detail,
     icon,
     needsSetup = false,
+    faded = false,
     needsSetupLabel,
     selected = false,
     summary,
@@ -68,6 +70,7 @@ export function StepCard(
         selected ? "ui-step-card--selected" : "",
         needsSetup ? "ui-step-card--needs-setup" : "",
       ].filter(Boolean).join(" ")}
+      data-faded={faded ? "true" : undefined}
       data-needs-setup={needsSetup ? "true" : undefined}
       data-selected={selected ? "true" : undefined}
       data-state={needsSetup
