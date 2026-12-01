@@ -215,6 +215,24 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  agent-releases:
+    image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
+    working_dir: /workspace
+    command:
+      - sh
+      - -c
+      - while true; do deno run --allow-env --allow-net apps/server/src/tasks.ts agent-releases; sleep 21600; done
+    environment:
+      DATABASE_URL: postgres://bakery:${BAKERY_LOCAL_BAKERY_PASSWORD:-bakery-local-bakery}@postgres:5432/bakery
+    volumes:
+      - ..:/workspace:ro
+    networks:
+      - infra
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   storage-purges:
     image: denoland/deno:2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
     working_dir: /workspace
