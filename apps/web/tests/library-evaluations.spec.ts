@@ -133,6 +133,16 @@ for (
         .toBeVisible();
     });
 
+    test("what the run measured is a link to its workflow or agent", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto(run(IDS.met));
+      await expect(
+        page.getByTestId("evaluation-used").getByRole("link", {
+          name: "Reviewed coding, version 4",
+        }),
+      ).toHaveAttribute("href", "/library/workflows/" + IDS.workflow);
+    });
+
     test("what the run used is listed, with the baseline only when there is one", async ({ page }) => {
       await evaluationsFixture(page);
       await page.goto(run(IDS.met));

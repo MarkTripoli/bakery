@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import {
   attemptCostKind,
+  candidateLink,
   candidatePin,
   costDetail,
   countLines,
@@ -466,4 +467,18 @@ Deno.test("a measured result of a scorer read by a model keeps its own words", (
       .key,
     "library.evaluations.result.notScored",
   );
+});
+
+Deno.test("what a run measured links to its workflow or agent, and nothing else does", () => {
+  assertEquals(
+    candidateLink({ kind: "workflowVersion", id: "w1", version: 5 }),
+    { to: "/library/workflows/$workflowId", params: { workflowId: "w1" } },
+  );
+  assertEquals(
+    candidateLink({ kind: "agentVersion", id: "a1", version: 2 }),
+    { to: "/library/agents/$agentId", params: { agentId: "a1" } },
+  );
+  assertEquals(candidateLink({ kind: "workflowVersion", version: 5 }), null);
+  assertEquals(candidateLink({ kind: "skillVersion", id: "s1" }), null);
+  assertEquals(candidateLink(null), null);
 });
