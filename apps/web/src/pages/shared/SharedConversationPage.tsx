@@ -26,6 +26,11 @@ import { SharedUnavailable } from "./SharedUnavailable.tsx";
 const POLL_MS = 15_000;
 const MESSAGE_MAX = 20_000;
 
+const inView = (element: HTMLElement | null) => {
+  (element?.closest("form") ?? element)?.scrollIntoView({ block: "nearest" });
+  return element;
+};
+
 export function SharedConversationPage(
   { conversationId, message, landing: current, stripLanding }: {
     conversationId: string;
@@ -115,11 +120,11 @@ export function SharedConversationPage(
       sendId.current = null;
       setBody("");
       setPhase("idle");
-      void messages.refetch();
+      await messages.refetch();
     } else {
       setPhase("failed");
     }
-    focusAfterPaint(() => field.current);
+    focusAfterPaint(() => inView(field.current));
   };
 
   if (messages.isError && messages.data === undefined) {

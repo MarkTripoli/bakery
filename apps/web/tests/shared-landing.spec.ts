@@ -408,6 +408,68 @@ for (
       await expect(box).toBeInViewport();
     });
 
+    test("Send in a long conversation keeps the reply box and Send in view once the new message appears", async ({ page }) => {
+      await conversationWorld(page);
+      const message = (n: number) => ({
+        id: `00000000-0000-4000-8000-00000001${String(n).padStart(4, "0")}`,
+        conversationId: CONVERSATION_ID,
+        authorId: ANA_ID,
+        agentSessionId: null,
+        messageType: "user",
+        body: `Earlier message number ${n} in a long conversation.`,
+        clientMessageId: `client-long-${n}`,
+        replyToId: null,
+        createdAt: SHARED_AT,
+        updatedAt: SHARED_AT,
+        version: 1,
+        sequence: String(n),
+        intent: "discussion",
+        commentContext: null,
+      });
+      const history = Array.from(
+        { length: 30 },
+        (_, index) => message(index + 1),
+      );
+      let sentMessage: ReturnType<typeof message> | null = null;
+      await page.route(
+        `**/v1/conversations/${CONVERSATION_ID}/messages*`,
+        (route) => {
+          if (route.request().method() === "POST") {
+            sentMessage = { ...message(31), body: "Thanks" };
+            return route.fulfill({ status: 201, json: sentMessage });
+          }
+          return route.fulfill({
+            json: {
+              items: sentMessage === null ? history : [...history, sentMessage],
+              nextCursor: null,
+            },
+          });
+        },
+      );
+      await stubNotification(
+        page,
+        {
+          status: "available",
+          targetKind: "conversation_message",
+          path: `${CONVERSATION_PATH}?message=${MESSAGE_ID}`,
+          anchor: `message:${MESSAGE_ID}`,
+        },
+        { taskId: TASK_ID, targetId: MESSAGE_ID, title: MENTIONED },
+      );
+      await page.goto(CONVERSATION_PATH);
+      const box = page.getByRole("textbox", { name: /Reply/ });
+      await box.scrollIntoViewIfNeeded();
+      await box.fill("Thanks");
+      await page.getByRole("button", { name: "Send" }).click();
+      await expect(page.getByText("Thanks", { exact: true })).toBeVisible();
+      await expect(box).toHaveValue("");
+      await expect(box).toBeFocused();
+      await expect(box).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("button", { name: "Send" })).toBeInViewport({
+        ratio: 1,
+      });
+    });
+
     test("Mark read that could not be saved says so", async ({ page }) => {
       await mockAuthenticatedSession(page);
       await page.route("**/v1/artifacts/**", (route) =>
