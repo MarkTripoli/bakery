@@ -1,3 +1,4 @@
+import { scoreInBackground } from "../helpers/evaluation-corpus.ts";
 /**
  * #44 slice 1 against Postgres and the real routes. Admission writes every
  * required result as missing; a duplicate delivery adds no attempt (AC1);
@@ -23,6 +24,7 @@ import {
   type WorkerAssignment,
 } from "../helpers/worker-execution/scenarios.ts";
 import { recordAttempt } from "../../apps/server/src/modules/evaluations/store.ts";
+import { scoreEvaluationBatch } from "../../apps/server/src/modules/evaluations/scoring-workflow.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 import {
   closePgDatabase,
@@ -916,8 +918,18 @@ Deno.test("running a batch admits one offline run, reuses it, and refuses an ext
     assertEquals(kernelRun.rows, [{
       environment: "offline",
       kind: "evaluation",
-      status: "completed",
+      status: "running",
     }]);
+    await scoreEvaluationBatch(fixture.pgDatabase, {
+      organizationId: fixture.organizationId,
+      batchId: String(batch.id),
+    });
+    const finished = await fixture.pgDatabase.query<{ status: string }>(
+      `select status from bakery.workflow_runs
+        where organization_id = $1 and id = $2`,
+      [fixture.organizationId, first.runId],
+    );
+    assertEquals(finished.rows, [{ status: "completed" }]);
     const again = await ok(await run());
     assertEquals(again.runId, first.runId);
     const runs = await fixture.pgDatabase.query<{ n: number }>(
@@ -980,6 +992,7 @@ Deno.test("canceling a running batch ends its offline run canceled, and run read
         "run_kind_unsupported",
       );
     }
+    await scoreInBackground(fixture, batch.id);
     await fixture.pgDatabase.query(
       `update bakery.evaluation_results set state = 'missing', reason = null
         where batch_id = $1 and id = (

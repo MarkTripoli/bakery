@@ -61,6 +61,7 @@ export type ArtifactViewerProps = {
   readonly state?: "ready" | "loading" | "error";
   /** `full` lets an image or player take the room it is given instead of a panel's. */
   readonly size?: "panel" | "full";
+  readonly frame?: "card" | "bare";
   readonly footer?: ReactNode;
   readonly "data-testid"?: string;
 };
@@ -171,6 +172,7 @@ export function ArtifactViewer(
     content,
     footer,
     size = "panel",
+    frame = "card",
     state = "ready",
     "data-testid": testId,
   }: ArtifactViewerProps,
@@ -188,6 +190,7 @@ export function ArtifactViewer(
       "data-ui-component": "artifactViewer",
       "data-variant": content.kind,
       "data-size": size,
+      "data-frame": frame,
       "data-state": state,
     },
     /* Opened full size, the page names the file above the card: the heading

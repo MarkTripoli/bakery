@@ -12,7 +12,10 @@ import {
   type EvaluationCheckSpec,
 } from "@bakery/contracts/evaluation-scoring";
 import { StandardError } from "@bakery/contracts/http";
-import type { PgTransactionClient } from "@bakery/persistence";
+import {
+  appendDomainEvent,
+  type PgTransactionClient,
+} from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import type { RunEnvironment } from "../work/run-environment.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
@@ -1273,37 +1276,114 @@ type RunRow = {
   config: unknown;
 };
 
-/**
- * Settles the missing results of a batch that a local run can settle (issue
- * #41). It scores each case's recorded output, the artifact version the case
- * names, with the scorer's deterministic check, in this process: the same
- * pins and the same bytes give the same verdict. The artifact version is kept
- * on the result as the input evidence. A model scorer and the baseline side
- * are skipped with a reason and stay not attempted. At most
- * LOCAL_RUN_MAX_RESULTS results are settled per call; call again to continue.
- * A result that is no longer missing is left alone, so a repeat or a
- * concurrent call settles each result once.
- */
-export async function runLocalCorpus(
-  context: ActionContext,
-  blobStore?: OrganizationBlobStore,
-) {
+export async function runBatch(context: ActionContext) {
   const { transaction: tx, organizationId, principalId } =
     requireWorkTransaction(context);
   const batchId = context.params.id;
   if (!batchId) notFound();
   const batch = await tx.query<
-    { canceled_at: Date | null; run_id: string | null }
+    { canceled_at: Date | null; run_id: string | null; version: number }
   >(
-    `select canceled_at, run_id from bakery.evaluation_batches
+    `select canceled_at, run_id, version from bakery.evaluation_batches
       where organization_id = $1 and id = $2 for update`,
     [organizationId, batchId],
   );
   const locked = batch.rows[0];
   if (!locked) notFound();
   if (locked.canceled_at !== null) conflict("batch_canceled");
-  const runId = locked.run_id ??
-    await admitOfflineBatchRun(tx, organizationId, principalId, batchId);
+  if (locked.run_id === null) {
+    const runId = await admitOfflineBatchRun(
+      tx,
+      organizationId,
+      principalId,
+      batchId,
+    );
+    await appendDomainEvent(tx, {
+      organizationId,
+      eventType: "evaluation.batch.run_requested",
+      aggregateId: batchId,
+      aggregateVersion: Number(locked.version) + 1,
+      payload: { batchId },
+      traceId: context.traceId,
+      outboxDeliveryKey: "evaluation-batch-run:" + runId,
+    });
+  } else {
+    await requestScoringAgain(
+      tx,
+      context,
+      organizationId,
+      batchId,
+      locked.run_id,
+    );
+  }
+  return await batchView(tx, organizationId, batchId);
+}
+
+async function requestScoringAgain(
+  tx: PgTransactionClient,
+  context: ActionContext,
+  organizationId: string,
+  batchId: string,
+  runId: string,
+) {
+  const pending = await tx.query<{ next_version: number }>(
+    `select coalesce(max(e.aggregate_version), 0) + 1 as next_version
+       from bakery.evaluation_batches b
+       join bakery.workflow_runs r
+         on r.organization_id = b.organization_id and r.id = b.run_id
+       left join bakery.domain_events e
+         on e.organization_id = b.organization_id and e.aggregate_id = b.id
+        and e.event_type = 'evaluation.batch.run_requested'
+      where b.organization_id = $1 and b.id = $2 and r.id = $3
+        and r.status = 'running'
+        and b.state not in ('completed', 'completed_with_errors')
+      group by b.id`,
+    [organizationId, batchId, runId],
+  );
+  const nextVersion = pending.rows[0]?.next_version;
+  if (nextVersion === undefined) return;
+  await appendDomainEvent(tx, {
+    organizationId,
+    eventType: "evaluation.batch.run_requested",
+    aggregateId: batchId,
+    aggregateVersion: Number(nextVersion),
+    payload: { batchId },
+    traceId: context.traceId,
+    outboxDeliveryKey: "evaluation-batch-run:" + runId + ":" +
+      crypto.randomUUID(),
+  });
+}
+
+export type BatchScoringChunk = Readonly<{
+  done: boolean;
+  settled: number;
+}>;
+
+export async function scoreBatchChunk(
+  tx: PgTransactionClient,
+  organizationId: string,
+  batchId: string,
+  blobStore?: OrganizationBlobStore,
+): Promise<BatchScoringChunk> {
+  const batch = await tx.query<
+    { canceled_at: Date | null; run_id: string | null; run_status: string }
+  >(
+    `select b.canceled_at, b.run_id, r.status as run_status
+       from bakery.evaluation_batches b
+       join bakery.workflow_runs r
+         on r.organization_id = b.organization_id and r.id = b.run_id
+      where b.organization_id = $1 and b.id = $2
+      for update of b`,
+    [organizationId, batchId],
+  );
+  const locked = batch.rows[0];
+  if (
+    !locked || locked.run_id === null || locked.canceled_at !== null ||
+    locked.run_status !== "running"
+  ) {
+    return { done: true, settled: 0 };
+  }
+  const runId = locked.run_id;
   const pending = await tx.query<RunRow>(
     `select r.id, r.role, r.case_id, c.input_artifact_version_id,
             d.evaluator_type, d.config
@@ -1316,7 +1396,6 @@ export async function runLocalCorpus(
       order by r.ordinal, r.id limit $3`,
     [organizationId, batchId, LOCAL_RUN_MAX_RESULTS],
   );
-  // The recorded outputs, read once each and only up to the size a check reads.
   const wanted = [
     ...new Set(
       pending.rows
@@ -1329,9 +1408,6 @@ export async function runLocalCorpus(
   ];
   const outputs = new Map<string, RecordedOutput>();
   if (wanted.length > 0) {
-    // A version holds its bytes inline or names a blob in the object store;
-    // retention can also have removed both. Each shape is read its own way, and
-    // each way that cannot give bytes says why.
     const found = await tx.query<RecordedVersionRow>(
       `select id, size_bytes::text, sha256, blob_id, purged_at,
               case when blob_id is null and size_bytes <= $3
@@ -1400,10 +1476,15 @@ export async function runLocalCorpus(
   }
   await settleBatchState(tx, organizationId, batchId);
   const view = await batchView(tx, organizationId, batchId);
-  if (view.state === "completed" || view.state === "completed_with_errors") {
+  const settledBatch = view.state === "completed" ||
+    view.state === "completed_with_errors";
+  if (settledBatch) {
     await finishBatchRun(tx, organizationId, runId, "completed");
   }
-  return view;
+  return {
+    done: settledBatch || pending.rows.length < LOCAL_RUN_MAX_RESULTS,
+    settled: pending.rows.length,
+  };
 }
 
 const BATCH_RUN_ENVIRONMENT: RunEnvironment = "offline";

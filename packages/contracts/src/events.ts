@@ -31,6 +31,15 @@ export const INNGEST_EVENT_DEFINITIONS = {
       ),
     }).strict().describe("Version 1 conversation turn invalidation payload."),
   },
+  "evaluation.batch.run_requested": {
+    schemaVersion: 1,
+    name: "bakery/evaluation.batch.run_requested.v1",
+    payload: z.object({
+      batchId: payloadUuid(
+        "UUID of the evaluation batch whose offline run scores its pending results.",
+      ),
+    }).strict().describe("Version 1 evaluation batch run request payload."),
+  },
   "deployment.queued": {
     schemaVersion: 1,
     name: "bakery/deployment.queued.v1",
