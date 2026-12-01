@@ -180,6 +180,7 @@ import type {
   UsageSummary,
   UserPreferences,
   UserProfile,
+  ValidationReportResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
   WorkerComponentListResponse,
@@ -189,9 +190,11 @@ import type {
   WorkerProviderAuthAttemptResponse,
   WorkerProviderBindingListResponse,
   WorkerResponse,
+  WorkflowDefinitionProposalListResponse,
   WorkflowDefinitionResponse,
   WorkflowDraftRevisionListResponse,
   WorkflowPresetListResponse,
+  WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
 } from "./client.ts";
@@ -4299,6 +4302,53 @@ export function conversationTurnsQueryOptions(
           signal,
         }),
       ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowDefinitionProposals">,
+  scope: ApiScope,
+  conversationId: string,
+) {
+  return queryOptions<WorkflowDefinitionProposalListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.list", {
+      conversationId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listWorkflowDefinitionProposals({
+          organizationId: requireOrganization(scope),
+          conversationId,
+          limit: 25,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionCheckQueryOptions(
+  client: Pick<BakeryApiClient, "validateWorkflow">,
+  scope: ApiScope,
+  proposalId: string,
+  digest: string,
+  definition: WorkflowValidationInput["definition"],
+) {
+  return queryOptions<ValidationReportResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.check", {
+      proposalId,
+      digest,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.validateWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
     retry: retryNetworkOnce,
   });
 }
