@@ -8103,6 +8103,28 @@ export const clientManifest = {
     {
       "group": "Delivery",
       "method": "GET",
+      "path": "/v1/runs/{id}/delivery",
+      "action": "runDelivery.get",
+      "access": "Developer",
+      "permission": "check:read",
+      "input": "IdPath",
+      "output": "RunDelivery",
+      "event": "",
+      "mcp": "bakery_runDelivery_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "RESOURCE_NOT_FOUND",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Delivery",
+      "method": "GET",
       "path": "/v1/runs/{id}/delivery-decisions",
       "action": "runDeliveryDecisions.list",
       "access": "Developer",
@@ -21456,6 +21478,7 @@ export const clientManifest = {
             "runReviews.accept",
             "runRepairAllowances.create",
             "runRepairTries.list",
+            "runDelivery.get",
             "runDeliveryDecisions.list",
             "mergeEntries.list",
             "mergeEntries.create",
@@ -53253,6 +53276,7 @@ export const clientManifest = {
                   "runReviews.accept",
                   "runRepairAllowances.create",
                   "runRepairTries.list",
+                  "runDelivery.get",
                   "runDeliveryDecisions.list",
                   "mergeEntries.list",
                   "mergeEntries.create",
@@ -63680,6 +63704,585 @@ export const clientManifest = {
       ],
       "additionalProperties": false,
       "description": "The answer to an allowance of more tries: which stop it answered, how many tries it added and the decision that records it."
+    },
+    "RunDelivery": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID of the workflow run this trace describes."
+        },
+        "issue": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of Bakery's record of the external issue."
+                },
+                "key": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The provider's short name for the issue, such as owner/repo#7."
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Safe link that opens the issue at its provider."
+                },
+                "state": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The issue's state as the provider last reported it, such as open or closed."
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "url",
+                "state"
+              ],
+              "additionalProperties": false,
+              "description": "The issue the run's task was admitted from, or null when the task is not linked to one."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.issue may be null in the safe projection."
+        },
+        "run": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the workflow run."
+            },
+            "taskId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "Stable UUID of the task the run works on."
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The run's current status, such as running, completed or failed."
+            }
+          },
+          "required": [
+            "id",
+            "taskId",
+            "status"
+          ],
+          "additionalProperties": false,
+          "description": "The run itself: its id, its task and its current status."
+        },
+        "candidate": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "headSha": {
+                  "type": "string",
+                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                  "description": "Commit the run's latest step reported; the commit a merge would deliver."
+                },
+                "baseSha": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                      "description": "Base commit the policy pinned when the candidate was judged, or null before any decision."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the projected value is unavailable."
+                    }
+                  ],
+                  "description": "RunDeliveryCandidate.baseSha may be null in the safe projection."
+                },
+                "policyDigest": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Digest of the policy the candidate was judged under, or null before any decision."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the projected value is unavailable."
+                    }
+                  ],
+                  "description": "RunDeliveryCandidate.policyDigest may be null in the safe projection."
+                }
+              },
+              "required": [
+                "headSha",
+                "baseSha",
+                "policyDigest"
+              ],
+              "additionalProperties": false,
+              "description": "The commit the run would deliver now and the base and policy its checks were judged under, or null while no step has reported a commit."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.candidate may be null in the safe projection."
+        },
+        "checks": {
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "checkId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Stable id of the check: the policy's command id or the rule key of a metadata check."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "command",
+                  "commits",
+                  "title",
+                  "description",
+                  "merge_message"
+                ],
+                "description": "What kind of check it is: a command, or a check of the commits, title, description or merge message."
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "require",
+                  "warn"
+                ],
+                "description": "require when the check blocks delivery, warn when its findings are only kept."
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "stale",
+                  "pending",
+                  "unknown"
+                ],
+                "description": "passed for a fresh pass, failed for a recorded failure, stale for a pass of something that has changed since, pending while no result is recorded, unknown when the result could not be read or the check could not run."
+              },
+              "blocking": {
+                "type": "boolean",
+                "description": "True when this check keeps the candidate from merging."
+              },
+              "checkRunId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Stable UUID of the recorded check run the status came from, or null when there is none."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "RunDeliveryCheck.checkRunId may be null in the safe projection."
+              }
+            },
+            "required": [
+              "checkId",
+              "kind",
+              "mode",
+              "status",
+              "blocking",
+              "checkRunId"
+            ],
+            "additionalProperties": false,
+            "description": "Each required or warning check of the policy, judged against the current candidate right now. Guidance-only checks are left out. At most 64 entries. Each array item follows this format."
+          },
+          "description": "Each required or warning check of the policy, judged against the current candidate right now. Guidance-only checks are left out. At most 64 entries. RunDelivery.checks must contain at most 64 items."
+        },
+        "review": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "cycleId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the review cycle; its findings are read with GET /v1/reviews/{id}/findings."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "changes_requested"
+                  ],
+                  "description": "approved when the reviewer found nothing blocking, changes_requested otherwise."
+                },
+                "findingCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How many findings the review reported in all. RunDeliveryReview.findingCount must be at least 0."
+                },
+                "blockingFindings": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How many of those findings block delivery. RunDeliveryReview.blockingFindings must be at least 0."
+                },
+                "accepted": {
+                  "type": "boolean",
+                  "description": "True when an owner accepted this review with a reason, overruling the reviewer."
+                }
+              },
+              "required": [
+                "cycleId",
+                "status",
+                "findingCount",
+                "blockingFindings",
+                "accepted"
+              ],
+              "additionalProperties": false,
+              "description": "The newest review of the current candidate, or null when that commit has not been reviewed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.review may be null in the safe projection."
+        },
+        "repairs": {
+          "type": "object",
+          "properties": {
+            "tries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Repair tries the run has used; the first review before any repair is not a try. RunDeliveryRepairs.tries must be at least 0."
+            },
+            "remaining": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991,
+              "description": "Repair tries still allowed under the policy frozen at admission plus every allowance a person gave since. RunDeliveryRepairs.remaining must be at least 0."
+            },
+            "exhausted": {
+              "type": "boolean",
+              "description": "True when the loop stopped because the run ran out of repair tries; a person may then allow more."
+            }
+          },
+          "required": [
+            "tries",
+            "remaining",
+            "exhausted"
+          ],
+          "additionalProperties": false,
+          "description": "How many repair tries the run has used and how many it may still use."
+        },
+        "mergeBlocked": {
+          "type": "boolean",
+          "description": "True when the candidate may not merge now; the same answer the merge gate gives right before a merge."
+        },
+        "missingEvidence": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Why the candidate may not merge, in the gate's own reason codes such as no_decision, checks_blocked, review_missing, candidate_moved or approval_pending. Empty when nothing is missing. At most 16 entries. Each array item follows this format."
+          },
+          "description": "Why the candidate may not merge, in the gate's own reason codes such as no_decision, checks_blocked, review_missing, candidate_moved or approval_pending. Empty when nothing is missing. At most 16 entries. RunDelivery.missingEvidence must contain at most 16 items."
+        },
+        "pullRequest": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of Bakery's record of the pull request."
+                },
+                "url": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Link that opens the pull request at its provider."
+                },
+                "providerNumber": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The pull request's number at its provider. RunDeliveryPullRequest.providerNumber must be at least 1."
+                }
+              },
+              "required": [
+                "id",
+                "url",
+                "providerNumber"
+              ],
+              "additionalProperties": false,
+              "description": "The run's newest tracked pull request, or null when the run has none."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.pullRequest may be null in the safe projection."
+        },
+        "merge": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "merged",
+                "refused",
+                "unknown",
+                "none"
+              ],
+              "description": "merged or refused once the provider answered, unknown while an answer is lost and not yet reconciled, none when Bakery never tried to merge."
+            },
+            "mergedSha": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                  "description": "Commit the merge produced, or null unless the state is merged."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "RunDeliveryMerge.mergedSha may be null in the safe projection."
+            },
+            "attemptId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the merge attempt the state came from, or null when there is none."
+                },
+                {
+                  "type": "null",
+                  "description": "Null indicates that the projected value is unavailable."
+                }
+              ],
+              "description": "RunDeliveryMerge.attemptId may be null in the safe projection."
+            }
+          },
+          "required": [
+            "state",
+            "mergedSha",
+            "attemptId"
+          ],
+          "additionalProperties": false,
+          "description": "What the newest merge attempt of that pull request says, read only from Bakery's own attempts."
+        },
+        "deployment": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the deployment."
+                },
+                "environment": {
+                  "type": "string",
+                  "enum": [
+                    "preview",
+                    "staging",
+                    "production"
+                  ],
+                  "description": "Environment the release went to: preview, staging or production."
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                  "description": "Commit the deployed release was built from."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "queued",
+                    "deploying",
+                    "verifying",
+                    "healthy",
+                    "degraded",
+                    "failed",
+                    "unknown",
+                    "rolling_back",
+                    "rolled_back"
+                  ],
+                  "description": "Where the deployment is in its lifecycle, including unknown while a lost answer is not yet read back."
+                },
+                "health": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "healthy",
+                    "degraded",
+                    "failed",
+                    "unknown",
+                    "rolled_back"
+                  ],
+                  "description": "What the release's health says: pending until verified, healthy, degraded or failed after, unknown while the answer is lost, rolled_back once the release before it was restored."
+                },
+                "rollback": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "True when the release served or failed and so may be rolled back."
+                    },
+                    "failed": {
+                      "type": "boolean",
+                      "description": "True when a rollback of this release ended in failure; the release before it may not run."
+                    },
+                    "previousRevision": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-fA-F0-9]{40}(?:[a-fA-F0-9]{24})?$",
+                          "description": "Commit of the release a rollback would restore, or null when there was none before it."
+                        },
+                        {
+                          "type": "null",
+                          "description": "Null indicates that the projected value is unavailable."
+                        }
+                      ],
+                      "description": "RunDeliveryRollback.previousRevision may be null in the safe projection."
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "failed",
+                    "previousRevision"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Whether the release can be rolled back and whether a rollback of it failed."
+                }
+              },
+              "required": [
+                "id",
+                "environment",
+                "revision",
+                "status",
+                "health",
+                "rollback"
+              ],
+              "additionalProperties": false,
+              "description": "The run's newest deployment, or null when the run was never deployed."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.deployment may be null in the safe projection."
+        },
+        "pendingApproval": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Stable UUID of the approval to decide."
+                },
+                "stage": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "The workflow stage the approval holds, such as review."
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Approval version a decision must name as expectedVersion. RunDeliveryApproval.version must be at least 1."
+                }
+              },
+              "required": [
+                "id",
+                "stage",
+                "version"
+              ],
+              "additionalProperties": false,
+              "description": "The approval a person still has to decide before the candidate may merge, or null when nothing waits on a person."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the projected value is unavailable."
+            }
+          ],
+          "description": "RunDelivery.pendingApproval may be null in the safe projection."
+        },
+        "allowedActions": {
+          "maxItems": 11,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "merge",
+              "reconcile_merge",
+              "decide_approval",
+              "allow_more_tries",
+              "accept_review",
+              "deploy",
+              "rollback",
+              "pause",
+              "resume",
+              "cancel",
+              "interrupt"
+            ],
+            "description": "Actions the caller may take on this run now, derived on the server from the gate, the run's control capabilities and the caller's own permissions. A missing action is not available; the page offers nothing else. At most 11 entries. Each array item follows this format."
+          },
+          "description": "Actions the caller may take on this run now, derived on the server from the gate, the run's control capabilities and the caller's own permissions. A missing action is not available; the page offers nothing else. At most 11 entries. RunDelivery.allowedActions must contain at most 11 items."
+        }
+      },
+      "required": [
+        "runId",
+        "issue",
+        "run",
+        "candidate",
+        "checks",
+        "review",
+        "repairs",
+        "mergeBlocked",
+        "missingEvidence",
+        "pullRequest",
+        "merge",
+        "deployment",
+        "pendingApproval",
+        "allowedActions"
+      ],
+      "additionalProperties": false,
+      "description": "The whole delivery trace of one workflow run in one read, returned by GET /v1/runs/{id}/delivery: the linked issue, the run, its current candidate, the required checks judged now, the latest review, the repair tries, the pull request, the merge, the deployment, any approval waiting on a person, and the actions the caller may take next. Everything is derived on the server from stored facts with the same gate a merge uses, so a page needs no state machine of its own. A merge or deployment whose answer was lost reads unknown until it is reconciled; the pull request's own status is never used in its place."
     },
     "Application": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -78518,6 +79121,7 @@ export const clientManifest = {
             "runReviews.accept",
             "runRepairAllowances.create",
             "runRepairTries.list",
+            "runDelivery.get",
             "runDeliveryDecisions.list",
             "mergeEntries.list",
             "mergeEntries.create",
