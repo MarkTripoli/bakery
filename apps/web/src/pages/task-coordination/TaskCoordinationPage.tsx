@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -160,6 +161,7 @@ export function TaskCoordinationPage(
   refreshRef.current = () => void refresh();
 
   const phone = useShellViewport() === "phone";
+  const navigate = useNavigate();
   const handoff = (
     input: { fromLane: string; outputKey: string },
   ): HandoffState => {
@@ -491,14 +493,17 @@ export function TaskCoordinationPage(
           <UI.TopBar
             variant="compact"
             leading={
-              <RouterLink
-                to="/tasks/$taskId"
-                params={{ taskId }}
+              <UI.Link
+                href={"/tasks/" + taskId}
                 variant="back"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void navigate({ to: "/tasks/$taskId", params: { taskId } });
+                }}
               >
                 <UI.IconGlyph name="chevron-left" size="small" />
                 {t("tasks.coordination.back")}
-              </RouterLink>
+              </UI.Link>
             }
             actions={
               <>
