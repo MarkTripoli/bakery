@@ -89,9 +89,7 @@ export function accountLines(
       row,
       account,
       status,
-      checkedAt: account === null
-        ? null
-        : row.binding?.lastCheckedAt ?? account.lastCheckedAt,
+      checkedAt: account === null ? null : row.binding?.lastCheckedAt ?? null,
       canSignIn: (status === "notSignedIn" || status === "signedOut") &&
         (row.binding !== null || row.componentKey !== null),
       isDefault: account !== null,

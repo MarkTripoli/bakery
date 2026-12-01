@@ -234,6 +234,7 @@ Deno.test("a placement the server just switched reads not signed in and offers S
   );
   assertEquals(lines[0].account?.id, "a2");
   assertEquals(lines[0].status, "notSignedIn");
+  assertEquals(lines[0].checkedAt, null);
   assertEquals(lines[0].canSignIn, true);
 });
 

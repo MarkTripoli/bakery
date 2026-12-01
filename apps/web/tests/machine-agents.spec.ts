@@ -2275,6 +2275,7 @@ test.describe("the Accounts tab, Use by default", () => {
     await expect(accountRow(page, "claude")).toContainText("sam@work.example");
     await expect(accountRow(page, "claude")).toContainText("Your default");
     await expect(accountRow(page, "claude")).toContainText("Not signed in");
+    await expect(accountRow(page, "claude")).not.toContainText("Nov 30");
     await expect(
       accountRow(page, "claude").getByRole("button", {
         name: "Sign in",
