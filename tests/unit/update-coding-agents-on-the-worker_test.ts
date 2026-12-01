@@ -260,3 +260,26 @@ Deno.test("a real updater that fails on stderr after stdout chatter reports the 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+Deno.test("a target that is not a plain version is refused before any updater runs", async () => {
+  for (const wanted of ["--help", "latest"]) {
+    const agent: FakeAgent = {
+      version: "2.1.41",
+      afterUpdate: "2.1.50",
+      updateExit: 0,
+      calls: [],
+    };
+    await withExecutor(
+      [target("claude_code")],
+      agent,
+      async (executor, sent) => {
+        await executor.accept([update("harness.claude", wanted)]);
+        assertEquals(phases(sent).at(-1), "failed:invalid_target_version");
+        assertEquals(
+          agent.calls.filter((args) => args[0] !== "--version"),
+          [],
+        );
+      },
+    );
+  }
+});

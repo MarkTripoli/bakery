@@ -316,6 +316,19 @@ Deno.test("an agent the person installed can be updated but not removed", () =>
       signIn: "signed_in",
       detectionTrigger: "start",
     }]);
+    for (const targetVersion of ["--help", "latest"]) {
+      const refused = await createMaintenance(fixture, hostId, {
+        verb: "update_component",
+        componentKey: "harness.codex",
+        targetVersion,
+      });
+      assertEquals(refused.status, 422);
+      const refusal = await refused.json() as {
+        issues?: { path?: string[]; code: string }[];
+      };
+      assertEquals(refusal.issues?.[0]?.path, ["targetVersion"]);
+      assertEquals(refusal.issues?.[0]?.code, "invalid_version");
+    }
     const update = await createMaintenance(fixture, hostId, {
       verb: "update_component",
       componentKey: "harness.codex",

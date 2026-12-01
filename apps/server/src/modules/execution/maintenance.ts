@@ -1,6 +1,7 @@
 import { type Context } from "hono";
 import { StandardError } from "@bakery/contracts/http";
 import { contractSchemas } from "@bakery/contracts/contracts";
+import { readableAgentVersion } from "@bakery/contracts/coding-agents";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { openMutatingMaintenance } from "@bakery/persistence/machine-readiness";
 import { jsonResponse, parseContract } from "./http.ts";
@@ -340,6 +341,12 @@ export async function createWorkerMaintenance(
         // has not reported yet; every other verb acts on known inventory.
         if (!component && input.verb !== "install_component") {
           throw unprocessable("componentKey", "unknown_component");
+        }
+        if (
+          component?.agent_key && input.targetVersion !== undefined &&
+          readableAgentVersion(input.targetVersion) !== input.targetVersion
+        ) {
+          throw unprocessable("targetVersion", "invalid_version");
         }
         if (
           component && component.install_owner !== "bakery" &&

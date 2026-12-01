@@ -5,6 +5,7 @@ import {
   agentVersionIsNewer,
   agentVersionSupport,
   type CodingAgentKey,
+  readableAgentVersion,
 } from "@bakery/contracts/coding-agents";
 import {
   type AgentProbeTarget,
@@ -88,6 +89,9 @@ export function createAgentUpdateAdapter(
     stage: async (wanted) => {
       if (wanted.version === null) {
         throw new MaintenanceStepError("target_missing");
+      }
+      if (readableAgentVersion(wanted.version) !== wanted.version) {
+        throw new MaintenanceStepError("invalid_target_version");
       }
       const result = await run(
         target,
