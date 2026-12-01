@@ -8,7 +8,7 @@ import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
  * browser sends and keeps; the real-API spec proves them against a server.
  * It has no per-project skip: it runs in the desktop and the mobile projects.
  */
-const PAGE_PATH = "/settings/installation/integrations";
+const PAGE_PATH = "/settings/installation/integrations?tab=storage";
 const ACCOUNT_ID = "a".repeat(32);
 const BUCKET = "bakery-skills";
 const ACCESS_KEY_ID = "AKIA-browser-canary-0123456789";

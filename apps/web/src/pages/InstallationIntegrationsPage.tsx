@@ -19,6 +19,7 @@ import {
   type AppOwner,
   type CreateStatus,
   InstallationIntegrationsScreen,
+  type IntegrationsTab,
   type IntegrationsView,
   type ManifestHandoff,
   parseAppName,
@@ -130,7 +131,10 @@ function withoutSecrets(values: ExistingAppValues): ExistingAppValues {
 }
 
 export function InstallationIntegrationsPage(
-  { outcome }: { readonly outcome: RegistrationOutcome | null },
+  { outcome, tab }: {
+    readonly outcome: RegistrationOutcome | null;
+    readonly tab: IntegrationsTab;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -217,8 +221,17 @@ export function InstallationIntegrationsPage(
   const dismissOutcome = () => {
     void navigate({
       to: "/settings/installation/integrations",
-      search: {},
+      search: tab === "app" ? {} : { tab },
       replace: true,
+    });
+  };
+  const selectTab = (next: IntegrationsTab) => {
+    void navigate({
+      to: "/settings/installation/integrations",
+      search: {
+        ...(outcome ? { githubAppRegistration: outcome } : {}),
+        ...(next === "app" ? {} : { tab: next }),
+      },
     });
   };
   const startAgain = () => {
@@ -333,6 +346,8 @@ export function InstallationIntegrationsPage(
             />
           ))}
           storage={<InstallationSkillStorage />}
+          tab={tab}
+          onTab={selectTab}
           view={view}
           existingApp={{
             values: existingValues,
