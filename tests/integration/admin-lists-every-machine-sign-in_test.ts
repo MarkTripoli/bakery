@@ -130,7 +130,7 @@ Deno.test("an Admin pages every sign-in by person then machine, searches and fil
     })
   ));
 
-Deno.test("a machine's sign-in read lists every person's sign-in there with the same safe fields", () =>
+Deno.test("a machine's sign-in read lists every person's sign-in there for an Admin and only the caller's own for a Developer", () =>
   withWorkerFixture((fixture) =>
     withMember(fixture, "Cal Machinedev", "developer", async (developer) => {
       const here = await linkedMachine(fixture, "here box");
@@ -139,23 +139,23 @@ Deno.test("a machine's sign-in read lists every person's sign-in there with the 
       const mine = await signIn(fixture, here, IDENTITIES[2]!, developer);
       await signIn(fixture, elsewhere, IDENTITIES[3]!, developer);
 
-      const page = await readPage(
-        fixture,
-        `/v1/workers/${here.hostId}/sign-ins`,
-        developer,
-      );
-      assertNoIdentity(page, IDENTITIES);
+      const path = `/v1/workers/${here.hostId}/sign-ins`;
+      const everyone = await readPage(fixture, path);
+      assertNoIdentity(everyone, IDENTITIES);
       assertEquals(
-        page.items.map((item) => item.id).sort(),
+        everyone.items.map((item) => item.id).sort(),
         [admins.bindingId, mine.bindingId].sort(),
       );
-      const own = page.items.find((item) => item.id === mine.bindingId);
-      assertEquals(own?.mine, true);
-      assertEquals(own?.modelProviderAccountId, mine.accountId);
-      const other = page.items.find((item) => item.id === admins.bindingId);
+      const other = everyone.items.find((item) => item.id === mine.bindingId);
       assertEquals(other?.mine, false);
       assertEquals(other?.modelProviderAccountId, null);
       assertEquals(other?.machineName, "here box");
+
+      const page = await readPage(fixture, path, developer);
+      assertNoIdentity(page, IDENTITIES);
+      assertEquals(page.items.map((item) => item.id), [mine.bindingId]);
+      assertEquals(page.items[0]?.mine, true);
+      assertEquals(page.items[0]?.modelProviderAccountId, mine.accountId);
 
       const missing = await readAs(
         fixture,
