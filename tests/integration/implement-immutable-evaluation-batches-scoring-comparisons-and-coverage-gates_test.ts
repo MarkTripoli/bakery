@@ -484,6 +484,20 @@ Deno.test("cancel takes If-Match and keeps completed results; compare refuses in
     assertEquals(measure.left, { passRate: 1, cases: 1 });
     assertEquals(measure.right, { passRate: 0.5, cases: 2 });
     assertEquals(measure.change, -0.5);
+    assertEquals(measure.scorerSlug, "schema");
+    const named = [
+      ...(same.cases as Json[]),
+      ...(same.onlyLeft as Json[]),
+      ...(same.onlyRight as Json[]),
+    ].map((row) => [row.caseId, row.caseName, row.scorerSlug]);
+    assert(named.length > 0);
+    for (const [caseId, caseName, scorerSlug] of named) {
+      assertEquals(
+        caseName,
+        w.cases.find((c: Json) => c.id === caseId)?.name,
+      );
+      assertEquals(scorerSlug, "schema");
+    }
 
     // Incompatible: another scorer revision.
     const v2 = await w.scorer("schema", 2);

@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "55cc9fd32463d3126f757bbbda06b0ea20e8c55b"
+    "4a36be5e428a21635f7c821622b4f7eb6763a477"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:d20c4c8068369048aaaf44aed87e9993224126b1e346cb775e29e6e78ee0265e",
-  "reason": "Rebound onto main 55cc9fd3: #57 makes a deployment name the merge attempt whose confirmed SHA it runs, so DeploymentCreate now requires mergeAttemptId and Deployment gains a nullable mergeAttemptId. The earlier approval for 9fce53bc is displaced.",
+  "targetCompatibilityDigest": "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c",
+  "reason": "Rebound onto main 4a36be5e: #75 names the scorers and cases in the run comparison read, so EvaluationMeasure, EvaluationCaseSides and EvaluationUnpaired gain required scorerSlug and caseName fields. The earlier approval for 55cc9fd3 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "55cc9fd32463d3126f757bbbda06b0ea20e8c55b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:d20c4c8068369048aaaf44aed87e9993224126b1e346cb775e29e6e78ee0265e",
+      "reason": "Rebound onto main 55cc9fd3: #57 makes a deployment name the merge attempt whose confirmed SHA it runs, so DeploymentCreate now requires mergeAttemptId and Deployment gains a nullable mergeAttemptId. The earlier approval for 9fce53bc is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -36,6 +36,7 @@ import {
   LOCAL_RUN_MAX_INPUT_BYTES,
   LOCAL_RUN_MAX_RESULTS,
   localRunStep,
+  nameComparison,
   optionalScorerProblem,
   pinSpec,
   type ReportFact,
@@ -1465,13 +1466,16 @@ async function facts(
   organizationId: string,
   batchId: string,
 ) {
-  const found = await tx.query<ResultRow>(
-    `select * from bakery.evaluation_results
-      where organization_id = $1 and batch_id = $2 and role = 'candidate'
-      order by ordinal, id limit $3`,
+  const found = await tx.query<ListedResultRow>(
+    `select r.*, c.name as case_name from bakery.evaluation_results as r
+       join bakery.evaluation_cases as c
+         on c.organization_id = r.organization_id and c.id = r.case_id
+      where r.organization_id = $1 and r.batch_id = $2 and r.role = 'candidate'
+      order by r.ordinal, r.id limit $3`,
     [organizationId, batchId, MAX_BATCH_RESULTS],
   );
-  return found.rows.map((r): ResultFact => ({
+  return found.rows.map((r): ResultFact & { caseName: string } => ({
+    caseName: r.case_name,
     role: r.role,
     caseId: r.case_id,
     caseRevision: Number(r.case_revision),
@@ -1522,18 +1526,17 @@ export async function compare(
       onlyRight: [],
     };
   }
-  const out = compareBatches(
-    await facts(tx, organizationId, left.id),
-    await facts(tx, organizationId, right.id),
-  );
-  return {
-    compatible: true,
-    reason: null,
-    measures: out.measures,
-    cases: out.cases,
-    onlyLeft: out.unpaired.onlyLeft,
-    onlyRight: out.unpaired.onlyRight,
-  };
+  const leftFacts = await facts(tx, organizationId, left.id);
+  const rightFacts = await facts(tx, organizationId, right.id);
+  const named = nameComparison(compareBatches(leftFacts, rightFacts), {
+    cases: new Map(
+      [...leftFacts, ...rightFacts].map((f) => [f.caseId, f.caseName]),
+    ),
+    scorers: new Map(
+      [...left.scorers, ...right.scorers].map((s) => [s.scorerId, s.slug]),
+    ),
+  });
+  return { compatible: true, reason: null, ...named };
 }
 
 export { State as EvaluationResultState };

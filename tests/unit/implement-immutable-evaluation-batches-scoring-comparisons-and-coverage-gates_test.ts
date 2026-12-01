@@ -5,13 +5,14 @@
  * AC4: every required case and scorer needs a measured result to pass.
  */
 
-import { assertEquals } from "@std/assert";
+import { assertEquals, assertThrows } from "@std/assert";
 import {
   BatchState,
   compareBatches,
   compatibility,
   coverage,
   judgeGate,
+  nameComparison,
   type ResultFact,
   type ResultState,
   settledState,
@@ -182,4 +183,49 @@ Deno.test("AC3: a compatible comparison never fabricates a change, and lists unp
     left: "error",
     right: "passed",
   }]);
+});
+
+Deno.test("#75: a comparison carries each case's name and each scorer's slug, so one read can show them", () => {
+  const out = compareBatches(
+    [r("a", "passed"), r("c", "failed")],
+    [r("a", "failed"), r("d", "passed")],
+  );
+  const named = nameComparison(out, {
+    cases: new Map([["a", "Alpha"], ["c", "Gamma"], ["d", "Delta"]]),
+    scorers: new Map([["s", "schema"]]),
+  });
+  assertEquals(named.measures.map((m) => [m.scorerId, m.scorerSlug]), [[
+    "s",
+    "schema",
+  ]]);
+  assertEquals(named.cases, [{
+    caseId: "a",
+    caseName: "Alpha",
+    scorerId: "s",
+    scorerSlug: "schema",
+    left: "passed",
+    right: "failed",
+  }]);
+  assertEquals(named.onlyLeft, [{
+    caseId: "c",
+    caseName: "Gamma",
+    scorerId: "s",
+    scorerSlug: "schema",
+  }]);
+  assertEquals(named.onlyRight, [{
+    caseId: "d",
+    caseName: "Delta",
+    scorerId: "s",
+    scorerSlug: "schema",
+  }]);
+});
+
+Deno.test("#75: a comparison row with no known name is refused rather than shown blank", () => {
+  const out = compareBatches([r("a", "passed")], [r("a", "passed")]);
+  assertThrows(() =>
+    nameComparison(out, { cases: new Map(), scorers: new Map([["s", "x"]]) })
+  );
+  assertThrows(() =>
+    nameComparison(out, { cases: new Map([["a", "A"]]), scorers: new Map() })
+  );
 });
