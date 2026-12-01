@@ -549,26 +549,22 @@ export async function transition(
   emit(progress, 1);
   const additions = pendingMigrations(old.migrations, target, rollback);
   emit(progress, 2, additions.length ? `${additions.length} to apply` : "none");
-  // Only an update of a running installation pauses work. A rollback has to
-  // work when Bakery is broken, and a first install has nothing to pause. The
-  // journal records which release's code holds the pause (`paused`) before it
-  // is taken, so a launcher that dies mid-update is resumed by `recover`, and
-  // a host where nothing was paused never calls the database to resume. A
-  // refused pause clears the record and throws before anything else is
-  // written, so nothing needs undoing.
-  const pausing = !rollback && !bootstrap && Boolean(old.active) &&
+  let pausing = !bootstrap && Boolean(old.active) &&
     typeof operations.pause === "function";
   if (pausing) {
     await store.write({ ...old, paused: sha });
     try {
-      await operations.pause(sha);
+      await (rollback
+        ? operations.pause(sha, { rollback: true })
+        : operations.pause(sha));
     } catch (error) {
       try {
         await store.write(old);
       } catch {
         // The journal cannot be written; recover clears the record.
       }
-      throw error;
+      if (!rollback) throw error;
+      pausing = false;
     }
   }
   emit(progress, 3, pausing ? "quiet" : "skipped");
@@ -991,6 +987,7 @@ const RESUME_REFUSALS = {
 export const BLOCKED_RESUMES = new Set(Object.values(RESUME_REFUSALS));
 export const BLOCKED_EXIT_CODE = 3;
 export const ACCEPT_MOVED = "--accept-moved";
+export const ROLLBACK_PAUSE = "--rollback";
 
 async function hostAction(name, ...args) {
   try {
@@ -1302,7 +1299,8 @@ export function hostOperations(
     await action("proxy", path);
   };
   return {
-    pause: (sha) => updateTask(sha, "pause"),
+    pause: (sha, { rollback = false } = {}) =>
+      updateTask(sha, "pause", ...(rollback ? [ROLLBACK_PAUSE] : [])),
     resume: (sha) =>
       updateTask(sha, "resume", ...(acceptMoved ? [ACCEPT_MOVED] : [])),
     policy: (sha) => updateTask(sha, "policy"),

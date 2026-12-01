@@ -82,6 +82,7 @@ export type CarriedOver = {
 
 export type UpdatePauseResult = {
   readonly state: "quiesced";
+  readonly drained: boolean;
   readonly carriedOver: CarriedOver;
   readonly checkpointId: string;
   readonly attemptsFenced: number;
@@ -258,63 +259,106 @@ export type Transact = <T>(
  */
 export async function pauseForUpdate(
   transact: Transact,
-  options: {
-    readonly timeoutSeconds?: number;
-    readonly sleep?: (milliseconds: number) => Promise<void>;
-    readonly now?: () => number;
-  } = {},
+  options: PauseOptions = {},
 ): Promise<UpdatePauseResult> {
+  await transact(enterUpdatePause);
+  if (!(await waitForQuiet(transact, options))) {
+    await transact(releaseUpdatePause);
+    throw new UpdatePauseRefusal("DRAIN_TIMEOUT");
+  }
+  return await transact((transaction) =>
+    checkpointPause(transaction, { drained: true, rollback: false })
+  );
+}
+
+export async function pauseForRollback(
+  transact: Transact,
+  options: PauseOptions = {},
+): Promise<UpdatePauseResult> {
+  await transact(enterUpdatePause);
+  const drained = await waitForQuiet(transact, options);
+  return await transact(async (transaction) => {
+    if (!drained) await forceQuiesced(transaction);
+    return await checkpointPause(transaction, { drained, rollback: true });
+  });
+}
+
+type PauseOptions = {
+  readonly timeoutSeconds?: number;
+  readonly sleep?: (milliseconds: number) => Promise<void>;
+  readonly now?: () => number;
+};
+
+async function waitForQuiet(
+  transact: Transact,
+  options: PauseOptions,
+): Promise<boolean> {
   const sleep = options.sleep ??
     ((milliseconds) =>
       new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
   const now = options.now ?? Date.now;
   const deadline = now() +
     (options.timeoutSeconds ?? UPDATE_DRAIN_TIMEOUT_SECONDS) * 1000;
-  await transact(enterUpdatePause);
   for (;;) {
     const look = await transact(advanceUpdatePause);
-    if (look.quiesced) break;
-    if (now() >= deadline) {
-      await transact(releaseUpdatePause);
-      throw new UpdatePauseRefusal("DRAIN_TIMEOUT");
-    }
+    if (look.quiesced) return true;
+    if (now() >= deadline) return false;
     await sleep(look.waitSeconds * 1000);
   }
-  return await transact(async (transaction) => {
-    const requestId = `update:${crypto.randomUUID()}`;
-    const fenced = await fenceClaimedAttempts(transaction, {
-      requestId,
-      traceId: requestId,
-      reason: MAINTENANCE_REASON_UPDATE,
-    });
-    const checkpointId = crypto.randomUUID();
-    const heldEffectIds = await holdUnsettledEffects(transaction, {
-      statuses: ["submitted"],
-      evidence: {
-        source: MAINTENANCE_REASON_UPDATE,
-        reason: UPDATE_EVIDENCE_REASON,
-        checkpointId,
-      },
-    });
-    await writeUpdateCheckpoint(transaction, {
-      ...(await readUpdateState(transaction)),
-      fencedAttemptIds: fenced.attemptIds,
-      heldEffectIds,
-    }, checkpointId);
-    const carriedOver = await readCarriedOver(transaction);
-    await audit(transaction, UPDATE_PAUSE_OPERATION, {
-      ...carriedOver,
-      attemptsFenced: fenced.attemptIds.length,
-      effectsHeld: heldEffectIds.length,
-    });
-    return {
-      state: MaintenanceState.Quiesced,
-      carriedOver,
-      checkpointId,
-      attemptsFenced: fenced.attemptIds.length,
-      effectsHeld: heldEffectIds.length,
-    };
+}
+
+async function forceQuiesced(transaction: PgTransactionClient): Promise<void> {
+  const held = await transaction.query(
+    `update bakery.installation_maintenance
+        set state = 'quiesced', version = version + 1
+      where id = true and reason = $1 and state = 'draining'
+        and lease_expires_at > clock_timestamp()`,
+    [MAINTENANCE_REASON_UPDATE],
+  );
+  if ((held.rowCount ?? 0) === 0) {
+    throw new UpdatePauseRefusal("MAINTENANCE_HELD");
+  }
+}
+
+async function checkpointPause(
+  transaction: PgTransactionClient,
+  how: { readonly drained: boolean; readonly rollback: boolean },
+): Promise<UpdatePauseResult> {
+  const requestId = `update:${crypto.randomUUID()}`;
+  const fenced = await fenceClaimedAttempts(transaction, {
+    requestId,
+    traceId: requestId,
+    reason: MAINTENANCE_REASON_UPDATE,
   });
+  const checkpointId = crypto.randomUUID();
+  const heldEffectIds = await holdUnsettledEffects(transaction, {
+    statuses: ["submitted"],
+    evidence: {
+      source: MAINTENANCE_REASON_UPDATE,
+      reason: UPDATE_EVIDENCE_REASON,
+      checkpointId,
+    },
+  });
+  await writeUpdateCheckpoint(transaction, {
+    ...(await readUpdateState(transaction)),
+    fencedAttemptIds: fenced.attemptIds,
+    heldEffectIds,
+  }, checkpointId);
+  const carriedOver = await readCarriedOver(transaction);
+  await audit(transaction, UPDATE_PAUSE_OPERATION, {
+    ...carriedOver,
+    attemptsFenced: fenced.attemptIds.length,
+    effectsHeld: heldEffectIds.length,
+    ...(how.rollback ? { rollback: true, drained: how.drained } : {}),
+  });
+  return {
+    state: MaintenanceState.Quiesced,
+    drained: how.drained,
+    carriedOver,
+    checkpointId,
+    attemptsFenced: fenced.attemptIds.length,
+    effectsHeld: heldEffectIds.length,
+  };
 }
 
 /** Resumes work after the update and reports what was carried over. */
