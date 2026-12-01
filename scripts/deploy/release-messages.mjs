@@ -6,6 +6,7 @@
 
 import {
   BLOCKED_RESUME_CODES,
+  BLOCKED_RESUMES,
   JOURNAL_PHASES,
   PAUSE_REFUSAL_CODES,
   UPDATE_EVENT_KINDS,
@@ -22,7 +23,6 @@ export const STEP_LABELS = [
 ];
 
 const COMMAND = "bakery-release";
-const BLOCKED_RESUMES_SET = new Set(Object.values(BLOCKED_RESUME_CODES));
 const RESTORE_HINT = [
   "To go further back, restore a backup. See the runbook, After a restore",
   "(docs/runbooks/backups.md). An administrator then finishes the restore",
@@ -147,7 +147,7 @@ export function failureLines(error, context = {}) {
   const current = short(context.active);
   const previous = short(context.previous);
   const lines = (...rows) => [...rows, tail];
-  if (context.command === "rollback" && BLOCKED_RESUMES_SET.has(code)) {
+  if (context.command === "rollback" && BLOCKED_RESUMES.includes(code)) {
     return lines(...rollbackHeldLines(code, context));
   }
   switch (code) {

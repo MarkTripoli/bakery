@@ -33,7 +33,7 @@ import {
   unsureLines,
 } from "./release-messages.mjs";
 import {
-  BLOCKED_RESUME_CODES,
+  BLOCKED_RESUMES,
   DECISION_EVENT_KINDS,
   JOURNAL_PHASES,
   PAUSE_REFUSAL_EXIT_CODES,
@@ -643,7 +643,7 @@ export async function transition(
     return done;
   } catch (error) {
     // finish() already undid it, asked and recorded: once is the rule.
-    if (settled.has(error) && BLOCKED_RESUMES.has(error.message)) {
+    if (settled.has(error) && BLOCKED_RESUMES.includes(error.message)) {
       await note(operations, progress, {
         kind: rollback
           ? UPDATE_EVENT_KINDS.RolledBack
@@ -779,7 +779,7 @@ async function recoverUnlessBlocked(store, operations) {
     await recover(store, operations);
     return null;
   } catch (refusal) {
-    if (BLOCKED_RESUMES.has(refusal?.message)) return refusal;
+    if (BLOCKED_RESUMES.includes(refusal?.message)) return refusal;
     throw refusal;
   }
 }
@@ -929,7 +929,9 @@ async function resumeWork(operations, sha) {
   try {
     return (await operations.resume(sha)).carriedOver;
   } catch (error) {
-    if (BLOCKED_RESUMES.has(error?.message)) return { blocked: error.message };
+    if (BLOCKED_RESUMES.includes(error?.message)) {
+      return { blocked: error.message };
+    }
     return null;
   }
 }
@@ -1030,7 +1032,6 @@ const byExitCode = (codes) =>
   Object.fromEntries(Object.entries(codes).map(([code, exit]) => [exit, code]));
 const PAUSE_REFUSALS = byExitCode(PAUSE_REFUSAL_EXIT_CODES);
 const RESUME_REFUSALS = byExitCode(RESUME_REFUSAL_EXIT_CODES);
-export const BLOCKED_RESUMES = new Set(Object.values(BLOCKED_RESUME_CODES));
 export const BLOCKED_EXIT_CODE = 3;
 export const ACCEPT_MOVED = UPDATE_FLAGS.AcceptMoved;
 export const ROLLBACK_PAUSE = UPDATE_FLAGS.Rollback;
@@ -1473,7 +1474,7 @@ async function main() {
     const state = await readState();
     const code = error instanceof Error ? error.message.split(":")[0] : "";
     const failed = ["deploy", "bootstrap", "rollback"].includes(command) &&
-        !BLOCKED_RESUMES.has(code)
+        !BLOCKED_RESUMES.includes(code)
       ? failedStepLine(lastStep + 1, STEP_LABELS.length, code)
       : null;
     if (failed) console.error(failed);
@@ -1507,7 +1508,7 @@ async function main() {
         notes.recorded?.findLast((e) => DECISION_EVENT_KINDS.includes(e.kind)),
       )
     ) console.error(line);
-    process.exitCode = BLOCKED_RESUMES.has(code) ? BLOCKED_EXIT_CODE : 1;
+    process.exitCode = BLOCKED_RESUMES.includes(code) ? BLOCKED_EXIT_CODE : 1;
   }
 }
 
