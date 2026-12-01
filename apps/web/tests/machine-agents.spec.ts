@@ -2147,6 +2147,54 @@ test.describe("the Accounts tab, Everyone view", () => {
     expect(state.writes).toEqual(["turn-offs", "turn-ons"]);
   });
 
+  test("Sign out confirms in the danger style and Turn off keeps the plain one", async ({ page }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await everyoneRoutes(page, [signInRow(), graceRow()]);
+    await everyoneView(page).click();
+    const ask = page.getByRole("alertdialog");
+    for (
+      const [action, variant] of [["Sign out", "destructive"], [
+        "Turn off",
+        "primary",
+      ]]
+    ) {
+      await page.getByRole("button", {
+        name: /More for Grace Hopper's Codex account/,
+      }).click();
+      await page.getByRole("navigation", { name: /^More for / }).getByRole(
+        "button",
+        { name: action },
+      ).click();
+      await expect(ask.getByRole("button", { name: action }))
+        .toHaveAttribute("data-variant", variant);
+      if (action === "Sign out") {
+        await still(page, "machine-accounts-everyone-sign-out", ask);
+      }
+      await ask.getByRole("button", { name: "Cancel" }).click();
+      await expect(ask).toHaveCount(0);
+    }
+  });
+
+  test("on an offline machine the dialog says the change finishes when it is back", async ({ page, context }) => {
+    await open(page, signedInWorld(), accountsPath);
+    await everyoneRoutes(page, [signInRow(), graceRow()]);
+    await everyoneView(page).click();
+    await expect(page.locator("[data-sign-in]")).toHaveCount(2);
+    await context.setOffline(true);
+    await expect(page.getByText("is offline.", { exact: false }).first())
+      .toBeVisible({ timeout: 20_000 });
+    await page.getByRole("button", {
+      name: /More for Grace Hopper's Codex account/,
+    }).click();
+    await page.getByRole("navigation", { name: /^More for / }).getByRole(
+      "button",
+      { name: "Sign out" },
+    ).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "fixture-host is offline, so this finishes when it is back.",
+    );
+  });
+
   test("an unreadable list says so and Try again reads again", async ({ page }) => {
     await open(page, signedInWorld(), accountsPath);
     const state = await everyoneRoutes(page, [], { listStatus: 500 });

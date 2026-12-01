@@ -42,13 +42,13 @@ export function useSignInChanges(
 
   const act = async (
     row: ProviderSignIn,
-    run: () => Promise<{ readonly ok: boolean }>,
+    run: (organization: string) => Promise<{ readonly ok: boolean }>,
   ) => {
     if (organizationId === null || busyId !== null) return;
     setBusyId(row.id);
     setFailed(false);
     try {
-      const result = await run();
+      const result = await run(organizationId);
       if (!result.ok) {
         setFailed(true);
         return;
@@ -61,8 +61,8 @@ export function useSignInChanges(
       setBusyId(null);
     }
   };
-  const target = (row: ProviderSignIn) => ({
-    organizationId: organizationId ?? "",
+  const target = (organization: string, row: ProviderSignIn) => ({
+    organizationId: organization,
     workerId: row.workerHostId,
     bindingId: row.id,
     idempotencyKey: crypto.randomUUID(),
@@ -73,7 +73,11 @@ export function useSignInChanges(
     busyId,
     failed,
     turnOn: (row) =>
-      act(row, () => api.workerProviderBindings.enable(target(row))),
+      act(
+        row,
+        (organization) =>
+          api.workerProviderBindings.enable(target(organization, row)),
+      ),
     ask: (kind, row) => {
       setFailed(false);
       setPending({ kind, row });
@@ -86,10 +90,10 @@ export function useSignInChanges(
       const { kind, row } = pending;
       return act(
         row,
-        () =>
+        (organization) =>
           kind === "turnOff"
-            ? api.workerProviderBindings.disable(target(row))
-            : api.workerProviderBindings.signOut(target(row)),
+            ? api.workerProviderBindings.disable(target(organization, row))
+            : api.workerProviderBindings.signOut(target(organization, row)),
       );
     },
   };
@@ -270,7 +274,10 @@ export function SignInRows(
 }
 
 export function SignInChangeDialog(
-  { changes }: { readonly changes: SignInChanges },
+  { changes, offline = false }: {
+    readonly changes: SignInChanges;
+    readonly offline?: boolean;
+  },
 ) {
   const { say, agentOf } = useWords();
   const { pending, busyId, failed } = changes;
@@ -293,7 +300,7 @@ export function SignInChangeDialog(
       }
       confirmAction={
         <UI.Button
-          variant="primary"
+          variant={pending.kind === "signOut" ? "destructive" : "primary"}
           disabled={busyId !== null}
           onClick={() => void changes.confirm()}
         >
@@ -303,6 +310,15 @@ export function SignInChangeDialog(
     >
       <UI.Stack gap="compact">
         <UI.Text>{say(`settings.signIns.${pending.kind}.body`, named)}</UI.Text>
+        {offline
+          ? (
+            <UI.Text variant="muted">
+              {say("machines.accounts.signOut.offline", {
+                machine: pending.row.machineName,
+              })}
+            </UI.Text>
+          )
+          : null}
         {failed
           ? (
             <UI.InlineNotice tone="error">

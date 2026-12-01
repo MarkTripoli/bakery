@@ -116,7 +116,7 @@ export function MachineEveryone(
           </UI.Button>
         )
         : null}
-      <SignInChangeDialog changes={changes} />
+      <SignInChangeDialog changes={changes} offline={offline} />
     </UI.Stack>
   );
 }
