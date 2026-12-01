@@ -1,13 +1,53 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "4a36be5e428a21635f7c821622b4f7eb6763a477"
+    "76bbcb53251beaab39624a46bf9fa6b738900502"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c",
-  "reason": "Rebound onto main 4a36be5e: #75 names the scorers and cases in the run comparison read, so EvaluationMeasure, EvaluationCaseSides and EvaluationUnpaired gain required scorerSlug and caseName fields. The earlier approval for 55cc9fd3 is displaced.",
+  "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
+  "reason": "Rebind the #1264 offline evaluation run fields onto main 76bbcb53 after #1261 merged.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "bf651b3dd23c3533ce15aed259234e0f8c47f73c"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:1605d4491c53b503bbebe0f7c4949c923e0b43e2b9f781dc7f8359ef7f27b3de",
+      "reason": "Rebound onto main bf651b3d: #427 records the offline kernel run that scores an evaluation batch, so EvaluationBatch gains a required nullable runId. The earlier approval for a0d2618e is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "a0d2618e4daaa6003ff89ac88b07c7240b599df1"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
+      "reason": "Rebound onto main a0d2618e: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for f71fb933 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f71fb93381d0aeb7399d670efb36516e6eaa1ccd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
+      "reason": "Rebound onto main f71fb933: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for 4a36be5e is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "4a36be5e428a21635f7c821622b4f7eb6763a477"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c",
+      "reason": "Rebound onto main 4a36be5e: #75 names the scorers and cases in the run comparison read, so EvaluationMeasure, EvaluationCaseSides and EvaluationUnpaired gain required scorerSlug and caseName fields. The earlier approval for 55cc9fd3 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -8432,5 +8432,12 @@
   "library.skills.editor.addFile.notAdded.full": "⟪The skill has {limit} files, its limit, so these were not added: {names}. Remove files you don't need, then add them.⟫",
   "library.skills.editor.addFile.notAdded.tooLong": "⟪These names are longer than {limit} characters: {names}. Shorten them, then add them.⟫",
   "library.skills.editor.addFile.notAdded.more": "⟪{names} and {n} more⟫",
+  "machines.accounts.view.label": "⟪Whose accounts⟫",
+  "machines.accounts.view.mine": "⟪Mine⟫",
+  "machines.accounts.view.everyone": "⟪Everyone⟫",
+  "machines.accounts.everyone.lead": "⟪Everyone's sign-ins on this machine. You can turn one off or sign it out, but not use it.⟫",
+  "machines.accounts.everyone.offline": "⟪{machine} is offline. Turn off and Sign out finish when it is back.⟫",
+  "machines.accounts.everyone.empty": "⟪Sign-ins appear here when people sign in to a coding agent on {machine}.⟫",
+  "machines.accounts.everyone.caption": "⟪Everyone's coding-agent sign-ins on {machine}⟫",
   "tasks.run.revision.patch": "⟪Patch⟫"
 }
