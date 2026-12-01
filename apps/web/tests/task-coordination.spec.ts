@@ -726,6 +726,7 @@ test("the plan shows while the task read is still held, and its title follows", 
   await expect(root(page)).toContainText("1 of 3 lanes completed");
   await expect(page.locator("[data-lane-key]")).toHaveCount(3);
   await expect(root(page)).not.toContainText("Ship the contract change");
+  await shot(page, "task-coordination-plan-before-task");
   release();
   await expect(root(page)).toContainText("Ship the contract change");
 });
