@@ -5982,6 +5982,7 @@
   "library.evaluations.result.notScoredBare": "Could not be scored. This is not a score of zero.",
   "library.evaluations.result.notRun": "Not run: {reason}",
   "library.evaluations.result.notRunYet": "Not run yet",
+  "library.evaluations.result.notRunModel": "Not run: Bakery cannot run scorers read by a model yet.",
   "library.evaluations.result.notRunBare": "Not run",
   "library.evaluations.result.stopped": "Stopped",
   "library.evaluations.result.skipped": "Skipped: {reason}",

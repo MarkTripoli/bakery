@@ -60,7 +60,7 @@ for (
       await still(page, "library-evaluations-list");
     });
 
-    test("with no runs the tab says what a run is and offers no button", async ({ page }) => {
+    test("with no runs the tab says what a run is and offers one way in, Start a run", async ({ page }) => {
       await evaluationsFixture(page, { empty: true });
       await page.goto(LIST);
       await expect(page.getByText("No runs yet")).toBeVisible();
@@ -70,7 +70,7 @@ for (
         ),
       ).toBeVisible();
       await expect(page.getByRole("button", { name: /Start|New run/ }))
-        .toHaveCount(0);
+        .toHaveCount(1);
       await page.mouse.move(700, 700);
       await still(page, "library-evaluations-empty");
     });

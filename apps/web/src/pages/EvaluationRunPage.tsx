@@ -632,6 +632,11 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     ? null
     : words(pinTitle(batch.baseline, batch.baselineDefinition));
 
+  const modelScorers = new Set(
+    batch.scorers
+      .filter((scorer) => scorer.evaluatorType === "model")
+      .map((scorer) => scorer.scorerId),
+  );
   const scorerLine = (result: EvaluationBatchResult) => {
     const base = scorerName(result.scorerId);
     const scorer = result.repetition > 1
@@ -640,7 +645,9 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
         n: result.repetition,
       })
       : base;
-    const text = words(resultWords(result, live));
+    const text = words(
+      resultWords(result, live, modelScorers.has(result.scorerId)),
+    );
     return result.score === null
       ? translate("library.evaluation.result.line", { scorer, words: text })
       : translate("library.evaluation.result.lineScore", {

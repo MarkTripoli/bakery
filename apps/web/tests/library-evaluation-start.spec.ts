@@ -289,6 +289,22 @@ for (
       await expect(page.getByTestId("evaluation-measuring")).toHaveCount(0);
     });
 
+    test("a waiting run says Bakery cannot run a scorer read by a model, and not that it is not run yet", async ({ page }) => {
+      await evaluationsFixture(page);
+      await page.goto("/library/evaluations/" + IDS.queued);
+      const results = page.getByTestId("evaluation-results");
+      await expect(
+        results.getByText(
+          "polite-tone: Not run: Bakery cannot run scorers read by a model yet.",
+        ).first(),
+      ).toBeVisible();
+      await expect(results.getByText("polite-tone: Not run yet")).toHaveCount(
+        0,
+      );
+      await expect(results.getByText("exact-answer: Not run yet").first())
+        .toBeVisible();
+    });
+
     test("a person who may not write runs is told who can start a waiting run", async ({ page }) => {
       await evaluationsFixture(page, { viewer: true });
       await page.goto("/library/evaluations/" + IDS.queued);
