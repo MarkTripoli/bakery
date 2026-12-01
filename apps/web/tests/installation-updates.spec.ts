@@ -59,6 +59,7 @@ function event(
     fromRelease: fields.from ?? null,
     toRelease: fields.to ?? null,
     detail: fields.detail ?? null,
+    workHeld: null,
     dismissedAt: null,
   };
 }

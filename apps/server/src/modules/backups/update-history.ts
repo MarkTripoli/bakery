@@ -8,7 +8,12 @@ import {
   encodeCursor,
 } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
-import { FAILURE_KINDS, MOVE_KINDS } from "../../platform/update-history.ts";
+import {
+  FAILURE_KINDS,
+  MOVE_KINDS,
+  UpdateEventKind,
+} from "../../platform/update-history.ts";
+import { BLOCKED_RESUME_CODES } from "../../../../../scripts/deploy/release-contract.mjs";
 
 /**
  * What the Updates page reads (issue #59 server asks 12 and 14): which release
@@ -40,7 +45,13 @@ const COLUMNS = `id, kind, occurred_at as "at", by_name as "by",
   from_release as "fromRelease", to_release as "toRelease", detail,
   dismissed_at as "dismissedAt"`;
 
+const WORK_HELD_BY_CODE: ReadonlyMap<string, Event["workHeld"]> = new Map([
+  [BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED, "state_moved"],
+  [BLOCKED_RESUME_CODES.UPDATE_EFFECT_UNCERTAIN, "effect_uncertain"],
+]);
+
 function view(row: Row): Event {
+  const rolledBack = row.kind === UpdateEventKind.RolledBack;
   return contractSchemas.InstallationUpdateEvent.parse({
     id: row.id,
     kind: row.kind,
@@ -48,7 +59,10 @@ function view(row: Row): Event {
     by: row.by,
     fromRelease: row.fromRelease,
     toRelease: row.toRelease,
-    detail: row.detail,
+    detail: rolledBack ? null : row.detail,
+    workHeld: rolledBack
+      ? WORK_HELD_BY_CODE.get(row.detail ?? "") ?? null
+      : null,
     dismissedAt: row.dismissedAt?.toISOString() ?? null,
   });
 }

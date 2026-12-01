@@ -38,6 +38,10 @@ export const BLOCKED_RESUME_CODES = Object.freeze({
   UPDATE_EFFECT_UNCERTAIN: "UPDATE_EFFECT_UNCERTAIN",
 });
 
+export const BLOCKED_RESUMES = Object.freeze(
+  Object.values(BLOCKED_RESUME_CODES),
+);
+
 export const PAUSE_REFUSAL_EXIT_CODES = Object.freeze({
   DRAIN_TIMEOUT: 74,
   INSTALLATION_RESTORING: 75,
