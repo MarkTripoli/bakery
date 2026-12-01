@@ -1202,3 +1202,63 @@ Deno.test("a batch canceled after its run was admitted has nothing more settled 
     );
     assertEquals(attempts.rows[0]?.n, 0);
   }));
+
+Deno.test("a repeat run queues the scoring step again while the run is unsettled, and nothing once it is settled", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-again", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const runPath = "/v1/evaluation-batches/" + batch.id + "/run";
+    const pendingRequests = async () =>
+      (await fixture.pgDatabase.query<{ delivery_key: string }>(
+        `select o.delivery_key from bakery.outbox o
+           join bakery.domain_events e
+             on e.organization_id = o.organization_id and e.id = o.event_id
+          where o.organization_id = $1 and e.aggregate_id = $2
+            and e.event_type = 'evaluation.batch.run_requested'
+            and o.status = 'pending'`,
+        [fixture.organizationId, batch.id],
+      )).rows.map((r) => r.delivery_key);
+    const admitted = await ok(
+      await call(fixture, "POST", runPath, { body: {} }),
+    );
+    assertEquals(await pendingRequests(), [
+      "evaluation-batch-run:" + admitted.runId,
+    ]);
+    await fixture.pgDatabase.query(
+      `update bakery.outbox o set status = 'failed'
+         from bakery.domain_events e
+        where e.organization_id = o.organization_id and e.id = o.event_id
+          and o.organization_id = $1 and e.aggregate_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(await pendingRequests(), []);
+
+    const again = await ok(await call(fixture, "POST", runPath, { body: {} }));
+    assertEquals(again.runId, admitted.runId, "no second run is admitted");
+    const requeued = await pendingRequests();
+    assertEquals(requeued.length, 1);
+    assertEquals(
+      requeued[0]?.startsWith("evaluation-batch-run:" + admitted.runId + ":"),
+      true,
+    );
+
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 2);
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+    );
+    assertEquals(read.state, "completed");
+
+    const settledRun = await ok(
+      await call(fixture, "POST", runPath, { body: {} }),
+    );
+    assertEquals(settledRun.runId, admitted.runId);
+    assertEquals(await pendingRequests(), requeued);
+  }));

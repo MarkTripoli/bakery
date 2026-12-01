@@ -1305,8 +1305,51 @@ export async function runBatch(context: ActionContext) {
       traceId: context.traceId,
       outboxDeliveryKey: "evaluation-batch-run:" + runId,
     });
+  } else {
+    await requestScoringAgain(
+      tx,
+      context,
+      organizationId,
+      batchId,
+      locked.run_id,
+    );
   }
   return await batchView(tx, organizationId, batchId);
+}
+
+async function requestScoringAgain(
+  tx: PgTransactionClient,
+  context: ActionContext,
+  organizationId: string,
+  batchId: string,
+  runId: string,
+) {
+  const pending = await tx.query<{ next_version: number }>(
+    `select coalesce(max(e.aggregate_version), 0) + 1 as next_version
+       from bakery.evaluation_batches b
+       join bakery.workflow_runs r
+         on r.organization_id = b.organization_id and r.id = b.run_id
+       left join bakery.domain_events e
+         on e.organization_id = b.organization_id and e.aggregate_id = b.id
+        and e.event_type = 'evaluation.batch.run_requested'
+      where b.organization_id = $1 and b.id = $2 and r.id = $3
+        and r.status = 'running'
+        and b.state not in ('completed', 'completed_with_errors')
+      group by b.id`,
+    [organizationId, batchId, runId],
+  );
+  const nextVersion = pending.rows[0]?.next_version;
+  if (nextVersion === undefined) return;
+  await appendDomainEvent(tx, {
+    organizationId,
+    eventType: "evaluation.batch.run_requested",
+    aggregateId: batchId,
+    aggregateVersion: Number(nextVersion),
+    payload: { batchId },
+    traceId: context.traceId,
+    outboxDeliveryKey: "evaluation-batch-run:" + runId + ":" +
+      crypto.randomUUID(),
+  });
 }
 
 export type BatchScoringChunk = Readonly<{

@@ -1,3 +1,4 @@
+import { scoreInBackground } from "../helpers/evaluation-corpus.ts";
 /**
  * #44 slice 1 against Postgres and the real routes. Admission writes every
  * required result as missing; a duplicate delivery adds no attempt (AC1);
@@ -960,6 +961,7 @@ Deno.test("canceling a running batch ends its offline run canceled, and run read
         "run_kind_unsupported",
       );
     }
+    await scoreInBackground(fixture, batch.id);
     await fixture.pgDatabase.query(
       `update bakery.evaluation_results set state = 'missing', reason = null
         where batch_id = $1 and id = (
