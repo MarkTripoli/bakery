@@ -14,6 +14,7 @@ import {
   failureStatus,
   isForbiddenFailure,
 } from "../app/async-state.ts";
+import { focusAfterPaint } from "../app/focus.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -150,7 +151,17 @@ function GroupRows(
       {hidden > 0
         ? (
           <UI.Button
-            onClick={() => setShown(rows.length)}
+            onClick={() => {
+              const firstNew = visible.length;
+              setShown(rows.length);
+              focusAfterPaint(() =>
+                document
+                  .querySelector(`[data-group="${group}"]`)
+                  ?.querySelectorAll<HTMLElement>(
+                    phone ? '[role="listitem"]' : "tbody tr",
+                  )[firstNew]
+              );
+            }}
             type="button"
             variant="secondary"
           >
@@ -640,7 +651,9 @@ export function EvaluationComparePage(
                     ? <UI.Disclosure summary={heading3}>{rows}</UI.Disclosure>
                     : (
                       <UI.Stack gap="standard">
-                        <UI.Text>{heading3}</UI.Text>
+                        <UI.Heading level="subsection-compact">
+                          {heading3}
+                        </UI.Heading>
                         {rows}
                       </UI.Stack>
                     )}
@@ -650,12 +663,12 @@ export function EvaluationComparePage(
             {onlyGroups.map((entry) => (
               <div data-group={`only-${entry.side}`} key={entry.side}>
                 <UI.Stack gap="standard">
-                  <UI.Text>
+                  <UI.Heading level="subsection-compact">
                     {translate("library.compare.group.heading", {
                       name: entry.name,
                       count: entry.rows.length,
                     })}
-                  </UI.Text>
+                  </UI.Heading>
                   <OnlyRows
                     labels={labels}
                     name={entry.name}

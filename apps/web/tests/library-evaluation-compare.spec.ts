@@ -77,10 +77,16 @@ for (
         "stillFailing",
         "passingBoth",
       ]);
-      await expect(changes.getByText("Now failing (1)")).toBeVisible();
-      await expect(changes.getByText("Now passing (1)")).toBeVisible();
-      await expect(changes.getByText("Not measured in one of them (1)"))
-        .toBeVisible();
+      for (
+        const title of [
+          "Now failing (1)",
+          "Now passing (1)",
+          "Not measured in one of them (1)",
+        ]
+      ) {
+        await expect(changes.getByRole("heading", { level: 3, name: title }))
+          .toBeVisible();
+      }
       await expect(changes.getByText("Still failing (1)")).toBeVisible();
       await expect(changes.getByText("Passing in both (6)")).toBeVisible();
       const failing = changes.locator('[data-group="nowFailing"]');
@@ -112,6 +118,7 @@ for (
       await expect(both.locator("[data-case]")).toHaveCount(24);
       await expect(both.getByRole("button", { name: /Show .* more/ }))
         .toHaveCount(0);
+      await expect(both.locator("[data-case]").nth(10)).toBeFocused();
     });
 
     test("nothing changed reads No change on every scorer", async ({ page }) => {
@@ -129,8 +136,12 @@ for (
           "Both measured on Support questions, 5 test cases, with the same 2 scorers",
         ),
       ).toBeVisible();
-      await expect(page.getByText("Only in version 4 (1)")).toBeVisible();
-      await expect(page.getByText("Only in version 5 (1)")).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 3, name: "Only in version 4 (1)" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 3, name: "Only in version 5 (1)" }),
+      ).toBeVisible();
       await expect(page.getByText(/No match in the other run\./)).toHaveCount(
         2,
       );
