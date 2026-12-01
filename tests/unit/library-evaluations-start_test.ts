@@ -8,6 +8,7 @@ import {
   nextBatchSize,
   pendingMeasurements,
   repeatsOf,
+  startFormFrom,
   startProblems,
   startRefusal,
   subjectOf,
@@ -214,4 +215,86 @@ Deno.test("the next batch is at most what one call measures", () => {
   assertEquals(nextBatchSize(4), 4);
   assertEquals(nextBatchSize(2000), 2000);
   assertEquals(nextBatchSize(5000), 2000);
+});
+
+const run = {
+  candidate: { kind: "workflowVersion", id: "w1", version: 6 },
+  datasetId: "d1",
+  scorers: [
+    { scorerId: "s1", required: true },
+    { scorerId: "s2", required: false },
+  ],
+  requiredCount: 15,
+  gate: {
+    rule:
+      "Every required case and scorer has a measured result, and every one passed.",
+  },
+  budget: { limitUsd: null },
+};
+const sets = [{ id: "d1", cases: [1, 2, 3, 4, 5] }];
+
+Deno.test("Run again fills the form from the run: what, version, set, checks, gate, repeats", () => {
+  assertEquals(startFormFrom(run, sets, [{ id: "s1" }]), {
+    subject: subjectValue({ kind: "workflow", id: "w1" }),
+    version: "6",
+    datasetId: "d1",
+    scorerIds: ["s1"],
+    gate: "all",
+    rate: "80",
+    repeats: "3",
+    stopAt: "",
+  });
+});
+
+Deno.test("Run again keeps a share gate and its percent, and a rule that also needs every pass stays every pass", () => {
+  const share = (rule: string) =>
+    startFormFrom({ ...run, gate: { rule } }, sets, [{ id: "s1" }]);
+  assertEquals(
+    [
+      share(
+        "Every required case and scorer has a measured result, and at least 65% passed.",
+      ).gate,
+      share(
+        "Every required case and scorer has a measured result, and at least 65% passed.",
+      ).rate,
+    ],
+    ["rate", "65"],
+  );
+  assertEquals(
+    share(
+      "Every required case and scorer has a measured result, and every one passed, and at least 65% passed.",
+    ).gate,
+    "all",
+  );
+});
+
+Deno.test("Run again drops a scorer that can no longer be used and a set that no longer exists", () => {
+  assertEquals(startFormFrom(run, sets, []).scorerIds, []);
+  const gone = startFormFrom(run, [], [{ id: "s1" }]);
+  assertEquals([gone.datasetId, gone.repeats], ["", "1"]);
+});
+
+Deno.test("Run again reads repeats from the required count and leaves 1 when the count does not divide or is over the limit", () => {
+  const repeats = (requiredCount: number) =>
+    startFormFrom({ ...run, requiredCount }, sets, [{ id: "s1" }]).repeats;
+  assertEquals([repeats(5), repeats(10), repeats(25)], ["1", "2", "5"]);
+  assertEquals([repeats(7), repeats(30), repeats(0)], ["1", "1", "1"]);
+});
+
+Deno.test("Run again carries the spending limit without trailing zeros, and nothing when there was none", () => {
+  const stopAt = (limitUsd: string | null) =>
+    startFormFrom({ ...run, budget: { limitUsd } }, sets, [{ id: "s1" }])
+      .stopAt;
+  assertEquals([stopAt("12.5000"), stopAt("200"), stopAt(null)], [
+    "12.5",
+    "200",
+    "",
+  ]);
+});
+
+Deno.test("Run again leaves what and version empty for a pin it cannot read", () => {
+  const form = startFormFrom({ ...run, candidate: { kind: "x" } }, sets, [{
+    id: "s1",
+  }]);
+  assertEquals([form.subject, form.version], ["", ""]);
 });

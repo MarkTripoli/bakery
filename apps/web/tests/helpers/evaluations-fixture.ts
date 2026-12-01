@@ -50,6 +50,8 @@ export const IDS = {
   sampled: uuid(124),
   /** No limit, one cost not known. */
   noLimit: uuid(125),
+  /** Three repeats of one check, a share gate and a spending limit (only with `repeatRun`). */
+  again: uuid(126),
 } as const;
 
 const CASES = [
@@ -250,6 +252,8 @@ export type EvaluationsOptions = {
   attemptCosts?: boolean;
   placeholderReasons?: boolean;
   repeats?: boolean;
+  /** Add a finished run made with repeats, a share gate and a limit. */
+  repeatRun?: boolean;
   noStopRight?: boolean;
   adminWithoutStopRight?: boolean;
   compare?: {
@@ -451,6 +455,23 @@ export async function evaluationsFixture(
             rule: "at least 80% of required results pass",
             blockers: [],
           },
+        }),
+      ]
+      : []),
+    ...(options.repeatRun === true
+      ? [
+        run(IDS.again, 12, {
+          scorers: [SCORERS[0]],
+          requiredCount: 15,
+          measuredCount: 15,
+          counts: { ...ZERO, passed: 15 },
+          gate: {
+            decision: "met",
+            rule:
+              "Every required case and scorer has a measured result, and at least 70% passed.",
+            blockers: [],
+          },
+          budget: { ...NO_BUDGET, limitUsd: "12.50" },
         }),
       ]
       : []),

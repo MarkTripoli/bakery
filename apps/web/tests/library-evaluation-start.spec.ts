@@ -307,6 +307,89 @@ for (
         .toBeVisible();
     });
 
+    test("Run again opens the dialog filled in from the run, and starts a new run with the same inputs", async ({ page }) => {
+      const fixture = await evaluationsFixture(page, { repeatRun: true });
+      await page.goto("/library/evaluations/" + IDS.again);
+      await page.getByRole("button", { name: "Run again" }).click();
+      const dialog = page.getByRole("dialog", { name: "Start a run" });
+      await expect(dialog.getByRole("combobox", { name: /What to measure/ }))
+        .toHaveValue("workflow:" + IDS.workflow);
+      await expect(dialog.getByRole("combobox", { name: /Version/ }))
+        .toHaveValue("5");
+      await expect(dialog.getByRole("combobox", { name: /Test cases/ }))
+        .toHaveValue(IDS.dataset);
+      await expect(dialog.getByRole("checkbox", { name: "exact-answer" }))
+        .toBeChecked();
+      await expect(
+        dialog.getByRole("radio", {
+          name: "Only a share of results must pass",
+        }),
+      ).toBeChecked();
+      await expect(dialog.getByLabel("Share that must pass, in percent"))
+        .toHaveValue("70");
+      await expect(dialog.getByLabel("Repeats")).toHaveValue("3");
+      await expect(dialog.getByLabel("Stop at, in US dollars")).toHaveValue(
+        "12.5",
+      );
+      await expect(dialog.getByTestId("evaluation-start-summary")).toHaveText(
+        "This run makes 15 measurements: 5 test cases × 3 repeats.",
+      );
+      await still(page, "evaluation-run-again");
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      await expect(page).toHaveURL(/\/library\/evaluations\/[0-9a-f-]+$/);
+      const created = fixture.seen.find((entry) =>
+        entry.method === "POST" && entry.path === "/v1/evaluation-batches"
+      );
+      expect(created?.body).toEqual({
+        datasetId: IDS.dataset,
+        candidate: { kind: "workflowVersion", id: IDS.workflow, version: 5 },
+        scorerIds: [IDS.scorerExact],
+        requireAllPassed: false,
+        minPassRate: 0.7,
+        repetitions: 3,
+        budgetLimitUsd: "12.5",
+      });
+    });
+
+    test("Run again drops a scorer Bakery cannot run, and Cancel returns focus to the button", async ({ page }) => {
+      await evaluationsFixture(page, { costRuns: true });
+      await page.goto("/library/evaluations/" + IDS.sampled);
+      const opener = page.getByRole("button", { name: "Run again" });
+      await opener.click();
+      const dialog = page.getByRole("dialog", { name: "Start a run" });
+      await expect(dialog.getByRole("checkbox", { name: "exact-answer" }))
+        .toBeChecked();
+      await expect(dialog.getByRole("checkbox", { name: "polite-tone" }))
+        .not.toBeChecked();
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(opener).toBeFocused();
+    });
+
+    test("Run again with a set that no longer exists leaves it empty and says so on press", async ({ page }) => {
+      const fixture = await evaluationsFixture(page, {
+        repeatRun: true,
+        start: { noDatasets: true },
+      });
+      await page.goto("/library/evaluations/" + IDS.again);
+      await page.getByRole("button", { name: "Run again" }).click();
+      const dialog = page.getByRole("dialog", { name: "Start a run" });
+      await dialog.getByRole("button", { name: "Start run" }).click();
+      await expect(dialog.getByText("Choose a set of test cases."))
+        .toBeVisible();
+      expect(fixture.seen.filter((entry) => entry.method === "POST"))
+        .toHaveLength(0);
+    });
+
+    test("a person who may not write runs has no Run again", async ({ page }) => {
+      await evaluationsFixture(page, { viewer: true });
+      await page.goto("/library/evaluations/" + IDS.met);
+      await expect(page.getByTestId("evaluation-page")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Run again" })).toHaveCount(
+        0,
+      );
+    });
+
     test("a person who may not write runs is told who can start a waiting run", async ({ page }) => {
       await evaluationsFixture(page, { viewer: true });
       await page.goto("/library/evaluations/" + IDS.queued);

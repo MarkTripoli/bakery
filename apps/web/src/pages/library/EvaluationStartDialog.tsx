@@ -2,7 +2,10 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
-import type { EvaluationDefinition } from "../../api/client.ts";
+import type {
+  EvaluationBatch,
+  EvaluationDefinition,
+} from "../../api/client.ts";
 import { useBakeryApi } from "../../api/context.tsx";
 import {
   agentVersionsQueryOptions,
@@ -25,6 +28,7 @@ import {
   RUN_LIMIT,
   type StartField,
   type StartForm,
+  startFormFrom,
   type StartProblem,
   startProblems,
   startRefusal,
@@ -36,7 +40,10 @@ import {
 type Refusal = { readonly field: StartField; readonly problem: StartProblem };
 
 export function EvaluationStartDialog(
-  { onClose }: { readonly onClose: () => void },
+  { onClose, from }: {
+    readonly onClose: () => void;
+    readonly from?: EvaluationBatch;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -49,6 +56,7 @@ export function EvaluationStartDialog(
   const datasets = useQuery(evaluationDatasetsQueryOptions(api, scope));
   const definitions = useQuery(evaluationDefinitionsQueryOptions(api, scope));
   const [form, setForm] = useState<StartForm>(EMPTY_START_FORM);
+  const [seeded, setSeeded] = useState(from === undefined);
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [failed, setFailed] = useState(false);
@@ -89,6 +97,13 @@ export function EvaluationStartDialog(
 
   const everyDefinition = definitions.data?.items ?? [];
   const usable = everyDefinition.filter(isUsable);
+  if (
+    !seeded && from !== undefined && datasets.data !== undefined &&
+    definitions.data !== undefined
+  ) {
+    setSeeded(true);
+    setForm(startFormFrom(from, datasets.data.items, usable));
+  }
   const problems = startProblems(form, usable);
   const patch = (next: Partial<StartForm>) => {
     setForm((current) => ({ ...current, ...next }));
@@ -423,7 +438,9 @@ export function EvaluationStartDialog(
         <UI.Disclosure
           summary={translate("library.evaluations.start.more")}
           defaultOpen={textOf("repeats") !== undefined ||
-            textOf("stopAt") !== undefined}
+            textOf("stopAt") !== undefined ||
+            form.repeats !== EMPTY_START_FORM.repeats ||
+            form.stopAt !== EMPTY_START_FORM.stopAt}
         >
           <UI.Stack gap="standard">
             <UI.Field

@@ -26,12 +26,14 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { focusAfterPaint } from "../app/focus.ts";
+import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { EvaluationStartDialog } from "./library/EvaluationStartDialog.tsx";
 import { subtractDecimalStrings, usd } from "../screens/usage/usage-money.ts";
 import {
   attemptCostKind,
@@ -417,6 +419,8 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
   const [filter, setFilter] = useState<ResultFilter | null>(null);
   const [stopping, setStopping] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [again, setAgain] = useState(false);
+  const offline = useConnectivity() === "offline";
   const [stopFailure, setStopFailure] = useState<"changed" | "failed" | null>(
     null,
   );
@@ -754,6 +758,18 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
       </UI.Button>
     )
     : null;
+  const againButton = canStop
+    ? (
+      <UI.Button
+        data-testid={RUN_AGAIN_OPENER}
+        variant="secondary"
+        disabled={offline}
+        onClick={() => setAgain(true)}
+      >
+        {translate("library.evaluation.again")}
+      </UI.Button>
+    )
+    : null;
   const compareButton = (
     <UI.Button
       data-testid={COMPARE_OPENER}
@@ -820,6 +836,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     : null;
   const headerActions = (
     <UI.Inline gap="compact">
+      {againButton}
       {compareButton}
       {stopButton}
     </UI.Inline>
@@ -829,6 +846,19 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     <>
       {breadcrumbs}
       {!phone ? <ShellSlot name="actions">{headerActions}</ShellSlot> : null}
+      {again
+        ? (
+          <EvaluationStartDialog
+            from={batch}
+            onClose={() => {
+              setAgain(false);
+              focusAfterPaint(() =>
+                document.querySelector(`[data-testid="${RUN_AGAIN_OPENER}"]`)
+              );
+            }}
+          />
+        )
+        : null}
       <EvaluationComparePicker
         current={batch}
         onOpenChange={setPicking}
@@ -1131,3 +1161,4 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
     </>
   );
 }
+const RUN_AGAIN_OPENER = "evaluation-run-again";
