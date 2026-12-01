@@ -117,6 +117,7 @@ export function LibraryPage() {
   const [importing, setImporting] = useState(false);
   const [newSkill, setNewSkill] = useState(false);
   const importOpener = useRef<HTMLElement | null>(null);
+  const copyOpener = useRef<HTMLElement | null>(null);
   const openNewSkill = () => {
     importOpener.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -271,11 +272,15 @@ export function LibraryPage() {
       <LibraryRows
         arrowKeys={tab === "memory"}
         label={label}
-        onCopy={(row) =>
+        onCopy={(row) => {
+          copyOpener.current = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
           setCopying(
             (presets.data?.items ?? []).find((item) => item.id === row.id) ??
               null,
-          )}
+          );
+        }}
         onNavigate={(href) => void navigate({ to: href })}
         onOpen={(row) =>
           void (tab === "memory"
@@ -734,7 +739,10 @@ export function LibraryPage() {
             description: presetCopy(translate, copying.id).description ??
               null,
           })}
-          onClose={() => setCopying(null)}
+          onClose={() => {
+            setCopying(null);
+            focusAfterPaint(() => copyOpener.current);
+          }}
           onMade={(workflow) => {
             setCopying(null);
             void navigate({
