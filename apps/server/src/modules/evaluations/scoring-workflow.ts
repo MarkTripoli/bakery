@@ -2,7 +2,7 @@ import type { Inngest } from "inngest";
 import { INNGEST_EVENT_DEFINITIONS } from "@bakery/contracts/events";
 import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
-import { scoreBatchChunk } from "./store.ts";
+import { type ModelScoreDispatch, scoreBatchChunk } from "./store.ts";
 
 export const EVALUATION_SCORING_FUNCTION_ID = "bakery-evaluation-scoring";
 const EVALUATION_SCORING_EVENT =
@@ -31,6 +31,7 @@ export function scoreEvaluationChunk(
   database: PgDatabase,
   request: EvaluationScoringRequest,
   blobStore?: OrganizationBlobStore,
+  dispatch: ModelScoreDispatch = {},
 ) {
   return withPgTransaction(
     database,
@@ -40,6 +41,7 @@ export function scoreEvaluationChunk(
         request.organizationId,
         request.batchId,
         blobStore,
+        dispatch,
       ),
   );
 }
@@ -60,9 +62,10 @@ export function scoreEvaluationBatch(
   database: PgDatabase,
   request: EvaluationScoringRequest,
   blobStore?: OrganizationBlobStore,
+  dispatch: ModelScoreDispatch = {},
 ): Promise<{ chunks: number; settled: number }> {
   return scoreInChunks(() =>
-    scoreEvaluationChunk(database, request, blobStore)
+    scoreEvaluationChunk(database, request, blobStore, dispatch)
   );
 }
 
@@ -71,6 +74,7 @@ export function createEvaluationScoringWorkflow(
     client: Inngest;
     database: PgDatabase;
     blobStore?: OrganizationBlobStore;
+    dispatch?: ModelScoreDispatch;
   }>,
 ) {
   return options.client.createFunction(
@@ -87,7 +91,12 @@ export function createEvaluationScoringWorkflow(
         step.run(
           `score-evaluation-batch-${request.batchId}-${chunk}`,
           () =>
-            scoreEvaluationChunk(options.database, request, options.blobStore),
+            scoreEvaluationChunk(
+              options.database,
+              request,
+              options.blobStore,
+              options.dispatch,
+            ),
         )
       );
       return { kind: "scored" as const, batchId: request.batchId, settled };

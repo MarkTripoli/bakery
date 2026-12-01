@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "a2812df11038697d60f1cba82e2883f4ee03d5a3"
+    "65c08ed04087550a53462452dcf6ab7328483ed7"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:1e6ba90bff7dae62a96b3aa462206273acd069da969b37985c363c19c91b7be6",
-  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main a2812df1. The earlier approval for 86834732 is displaced.",
+  "reason": "Count the test cases of each evaluation batch (#75): EvaluationBatch gains a required caseCount, a read of the dataset the batch already pins, onto main 65c08ed0. The earlier approval for a2812df1 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "a2812df11038697d60f1cba82e2883f4ee03d5a3"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
+      "reason": "Model scorers pin the agent version that bills their model calls (#427)."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
