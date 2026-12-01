@@ -759,17 +759,20 @@ export async function getRepository(context: ActionContext) {
     latest_readiness: string | null;
     latest_observed_at: Date | null;
     latest_revision: number | null;
+    latest_check_id: string | null;
     passed_observed_at: Date | null;
     passed_revision: number | null;
   }>(
     `select latest.readiness as latest_readiness,
             latest.observed_at as latest_observed_at,
             latest.profile_revision as latest_revision,
+            latest.check_id as latest_check_id,
             passed.observed_at as passed_observed_at,
             passed.profile_revision as passed_revision
        from (select 1) as anchor
        left join lateral (
-         select readiness, observed_at, profile_revision
+         select readiness, observed_at, profile_revision,
+                payload->>'inspectionId' as check_id
            from bakery.repository_profile_observations
           where organization_id = $1 and application_id = $2
             and repository_id = $3
@@ -802,6 +805,7 @@ function checkHistoryOf(
       latest_readiness: string | null;
       latest_observed_at: Date | null;
       latest_revision: number | null;
+      latest_check_id: string | null;
       passed_observed_at: Date | null;
       passed_revision: number | null;
     }
@@ -820,6 +824,7 @@ function checkHistoryOf(
     latestCheckProfileRevision: finished === null
       ? null
       : Number(check?.latest_revision),
+    latestCheckId: finished === null ? null : check?.latest_check_id ?? null,
     lastPassedAt: passed === null ? null : toIso(passed),
     lastPassedProfileRevision: passed === null
       ? null
