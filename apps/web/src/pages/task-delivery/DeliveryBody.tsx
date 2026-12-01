@@ -256,7 +256,12 @@ function Line(
   );
 }
 
-function PathPart({ part }: Readonly<{ part: TracePart }>) {
+function PathPart(
+  { part, known }: Readonly<{
+    part: TracePart;
+    known: ReturnType<typeof knownCommits>;
+  }>,
+) {
   const { translate: t } = useI18n();
   switch (part.kind) {
     case "issue":
@@ -286,9 +291,12 @@ function PathPart({ part }: Readonly<{ part: TracePart }>) {
     case "merged":
       return (
         <>
-          {t("tasks.delivery.path.merged", {
-            commit: UI.shortReference("commit", part.sha),
-          })}
+          <ReferenceText
+            known={known}
+            text={t("tasks.delivery.path.merged", {
+              commit: UI.shortReference("commit", part.sha),
+            })}
+          />
         </>
       );
     case "running":
@@ -303,12 +311,15 @@ function PathPart({ part }: Readonly<{ part: TracePart }>) {
 }
 
 function PathLine({ parts }: Readonly<{ parts: readonly TracePart[] }>) {
+  const known = knownCommits(
+    parts.flatMap((part) => part.kind === "merged" ? [part.sha] : []),
+  );
   return (
     <Line done key="path" testId="delivery-path-line">
       <UI.Text>
         {parts.map((part, index) => (
           <Fragment key={part.kind}>
-            <PathPart part={part} />
+            <PathPart known={known} part={part} />
             {index === parts.length - 1 ? null : (
               <>
                 <span aria-hidden="true">&nbsp;·</span>

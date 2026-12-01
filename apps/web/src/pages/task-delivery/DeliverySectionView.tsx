@@ -1009,7 +1009,7 @@ function ReadyView(
   const nowContent = copy === null ? null : (
     <>
       <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        {copy.title}
+        <ReferenceText known={known} text={copy.title} />
       </UI.Heading>
       {copy.body === "" ? null : (
         <UI.Text>
@@ -1288,12 +1288,17 @@ function ReadyView(
             : goBackNotice !== null
             ? "error"
             : "open"}
-          title={t("tasks.delivery.release.dialog.title", {
-            environment: environmentWord(t, release.environment),
-            commit: release.previousCommitSha === null
-              ? t("tasks.delivery.release.previousFallback")
-              : UI.shortReference("commit", release.previousCommitSha),
-          })}
+          title={
+            <ReferenceText
+              known={known}
+              text={t("tasks.delivery.release.dialog.title", {
+                environment: environmentWord(t, release.environment),
+                commit: release.previousCommitSha === null
+                  ? t("tasks.delivery.release.previousFallback")
+                  : UI.shortReference("commit", release.previousCommitSha),
+              })}
+            />
+          }
           variant="destructive"
         >
           <UI.Stack gap="compact">

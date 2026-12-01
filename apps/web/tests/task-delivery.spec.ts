@@ -3592,6 +3592,8 @@ test("a degraded release offers Roll back in the headline; a reason is required 
   await button(nowCard(page), "Roll back").click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Roll back staging to 4444444?");
+  await expect(dialog.getByRole("heading").locator(".ui-reference__plain"))
+    .toHaveText("4444444");
   await expect(dialog).toContainText("This change stays merged");
   const confirm = dialog.getByRole("button", {
     name: "Roll back",
@@ -3634,6 +3636,10 @@ test("rolling back shows as rolling back once the read says so", async ({ page }
     exact: true,
   }).click();
   await expect(nowCard(page)).toContainText("Rolling back to 4444444");
+  await expect(
+    nowCard(page).getByRole("heading").locator(".ui-reference__plain"),
+  )
+    .toHaveText("4444444");
 });
 
 for (
@@ -3734,6 +3740,7 @@ test("the settled line shows the path from issue to release, each part a link wh
   await expect(line).toContainText("Issue acme/web#7");
   await expect(line).toContainText("Pull request #482");
   await expect(line).toContainText("Merged as 9999999");
+  await expect(line.locator(".ui-reference__plain")).toHaveText("9999999");
   await expect(line).toContainText("Running in staging");
   await expect(line.getByRole("link", { name: /acme\/web#7/ }))
     .toHaveAttribute("href", "https://github.com/acme/web/issues/7");

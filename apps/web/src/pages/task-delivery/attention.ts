@@ -34,6 +34,8 @@ export type AttentionItem =
   }>
   | Readonly<{ kind: "evidence"; id: "unknown" }>;
 
+const UNKNOWN_EVIDENCE: AttentionItem = { kind: "evidence", id: "unknown" };
+
 const NOT_PASSED: ReadonlySet<CheckRow["result"]> = new Set([
   "failed",
   "unavailable",
@@ -89,8 +91,6 @@ export function attentionItems(
       why: whyNotPassed(row),
       evidenceVersionId: row.evidenceVersionId,
     })),
-    ...(unknownEvidence
-      ? [{ kind: "evidence", id: "unknown" } as AttentionItem]
-      : []),
+    ...(unknownEvidence ? [UNKNOWN_EVIDENCE] : []),
   ];
 }
