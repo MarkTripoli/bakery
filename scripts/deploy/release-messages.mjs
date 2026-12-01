@@ -4,6 +4,14 @@
 // in, the next says whether anything changed, then the one next command, and
 // the code goes last in square brackets so it can be searched for.
 
+import {
+  BLOCKED_RESUME_CODES,
+  JOURNAL_PHASES,
+  PAUSE_REFUSAL_CODES,
+  UPDATE_EVENT_KINDS,
+  UPDATE_FLAGS,
+} from "./release-contract.mjs";
+
 export const STEP_LABELS = [
   "Checking the release",
   "Checking database changes",
@@ -31,14 +39,14 @@ const NOTHING_CHANGED = new Set([
   "APPLIED_MIGRATION_CHANGED",
   "APPLIED_MIGRATION_REMOVED",
   "MIGRATION_COMPATIBILITY_REVIEW_REQUIRED",
-  "INSTALLATION_RESTORING",
+  PAUSE_REFUSAL_CODES.INSTALLATION_RESTORING,
   "TRUSTED_GATE_CHANGE",
   "GATE_RELEASE_NOT_PREPARED",
   "GATE_NOTHING_RUNNING",
   "GATE_NOT_APPROVED",
   "GATE_NEEDS_A_PERSON",
-  "MAINTENANCE_HELD",
-  "DRAIN_TIMEOUT",
+  PAUSE_REFUSAL_CODES.MAINTENANCE_HELD,
+  PAUSE_REFUSAL_CODES.DRAIN_TIMEOUT,
   "ROLLBACK_SCHEMA_INCOMPATIBLE",
   "NO_ROLLBACK_BASELINE",
   "ROLLBACK_HEAD_CHANGED",
@@ -139,34 +147,34 @@ export function failureLines(error, context = {}) {
         "A person has to review the migration and list it as safe in the",
         "release's expand list before it can be installed.",
       );
-    case "INSTALLATION_RESTORING":
+    case PAUSE_REFUSAL_CODES.INSTALLATION_RESTORING:
       return lines(
         "Bakery is held after a restore, so it was not updated.",
         "Finish the restore first: open Bakery, Installation, Restore.",
       );
-    case "MAINTENANCE_HELD":
+    case PAUSE_REFUSAL_CODES.MAINTENANCE_HELD:
       return lines(
         "A backup is running, so Bakery was not updated. Nothing was changed.",
         `${running(context)} Try again when the backup has finished.`,
       );
-    case "UPDATE_STATE_MOVED":
+    case BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED:
       return lines(
         "Blocked: state moved during the update.",
         `${running(context)} Work stays paused, because tasks, questions`,
         "or budgets changed while Bakery was paused. A person has to check",
         "them before work resumes. When they are fine, run:",
-        `  ${COMMAND} recover --accept-moved`,
+        `  ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
       );
-    case "UPDATE_EFFECT_UNCERTAIN":
+    case BLOCKED_RESUME_CODES.UPDATE_EFFECT_UNCERTAIN:
       return lines(
         "Blocked: an outside action may or may not have happened during the",
         `update. ${running(context)} It is held: Bakery will not send it`,
         "again. Work stays paused until a person checks it.",
         `See it: ${COMMAND} status --unsure`,
         `Once it is reconciled, run: ${COMMAND} recover`,
-        `To let work go while it stays held: ${COMMAND} recover --accept-moved`,
+        `To let work go while it stays held: ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
       );
-    case "DRAIN_TIMEOUT":
+    case PAUSE_REFUSAL_CODES.DRAIN_TIMEOUT:
       return lines(
         "Work that is running did not finish in time, so Bakery was not",
         `updated. ${running(context)} It is taking work as before.`,
@@ -252,13 +260,16 @@ export function failureLines(error, context = {}) {
       break;
   }
   const verb = context.command === "rollback" ? "Going back" : "The update";
-  if (context.phase === "committed" && NOTHING_CHANGED.has(code) === false) {
+  if (
+    context.phase === JOURNAL_PHASES.Committed &&
+    NOTHING_CHANGED.has(code) === false
+  ) {
     return lines(
       `${verb} did not go through. ${running(context)}`,
       `Check what is running: ${COMMAND} status`,
     );
   }
-  if (context.phase && context.phase !== "committed") {
+  if (context.phase && context.phase !== JOURNAL_PHASES.Committed) {
     return lines(
       "The switch was interrupted and Bakery cannot tell which version is",
       `active. Last known: ${current}. Do not start anything by hand.`,
@@ -404,7 +415,7 @@ export function decisionLines(decision) {
   const who = `by ${decision.by} at ${
     clock(decision.at)
   } UTC, from the server.`;
-  const lines = decision.kind === "decided_go_back"
+  const lines = decision.kind === UPDATE_EVENT_KINDS.DecidedGoBack
     ? [`Decision recorded: gone back ${who}`]
     : [
       `Decision recorded: kept ${short(decision.fromRelease)} ${who}`,
@@ -455,7 +466,7 @@ export function statusLines(state, counts, policy) {
   }
   const back = state.previous?.sha ?? "No earlier version is kept.";
   const unsure = unsureLinesFor(counts ?? undefined);
-  if (state.phase === "committed") {
+  if (state.phase === JOURNAL_PHASES.Committed) {
     return [
       row("Running", `${state.active.sha} (${state.active.slot})`),
       row("Can go back to", back),
@@ -465,7 +476,7 @@ export function statusLines(state, counts, policy) {
       ...unsure,
     ];
   }
-  if (state.phase === "enrollment") {
+  if (state.phase === JOURNAL_PHASES.Enrollment) {
     return [
       row("Running", `${state.desired.sha} (${state.desired.slot})`),
       row("Can go back to", back),
