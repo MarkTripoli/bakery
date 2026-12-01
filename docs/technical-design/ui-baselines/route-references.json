@@ -1572,6 +1572,34 @@
       "frames": []
     },
     {
+      "routeId": "installation-alerts",
+      "path": "/installation/monitoring/alerts",
+      "status": "no-mock",
+      "rationale": "The Monitoring alert tabs: the alerts, the alert channels and the alert history. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-rule",
+      "path": "/installation/monitoring/alerts/$rule",
+      "status": "no-mock",
+      "rationale": "One alert on its own page, where its limit and wording are changed. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-channel-new",
+      "path": "/installation/monitoring/alerts/channels/new",
+      "status": "no-mock",
+      "rationale": "Adding an alert channel on its own page. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-channel",
+      "path": "/installation/monitoring/alerts/channels/$channelId",
+      "status": "no-mock",
+      "rationale": "One alert channel on its own page, with its settings, test and signing secret in tabs. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
       "routeId": "organization-storage",
       "path": "/organization/storage",
       "status": "no-mock",

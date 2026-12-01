@@ -1,5 +1,5 @@
 import {
-  MODEL_SCORER_CONFIG,
+  modelScorerConfig,
   scoreInBackground,
 } from "../helpers/evaluation-corpus.ts";
 /**
@@ -162,7 +162,7 @@ async function world(fixture: Fixture) {
           revision,
           evaluatorType,
           config: evaluatorType === "model"
-            ? MODEL_SCORER_CONFIG
+            ? await modelScorerConfig(fixture)
             : { check: slug },
         },
       }),
@@ -195,6 +195,7 @@ async function admit(
           version: 2,
         },
         scorerIds: scorers.map((s) => s.id),
+        budgetLimitUsd: "1",
         ...rule,
       },
     }),

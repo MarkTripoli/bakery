@@ -24,7 +24,10 @@ import {
   type WorkerConfig,
 } from "./config.ts";
 import { createCheckExecutor } from "./check-runner.ts";
-import { createClaudeJudgeTransport } from "./bounded-judge.ts";
+import {
+  createClaudeJudgeTransport,
+  createHarnessJudgeTransport,
+} from "./bounded-judge.ts";
 import { createEvaluationExecutor } from "./evaluation-executor.ts";
 import { createPiHarnessExecutor } from "./pi-harness.ts";
 import { designToolAvailableFrom } from "./harness-rpi.ts";
@@ -34,7 +37,10 @@ import {
   discoverLocalMcpServers,
   LOCAL_MCP_DISCOVERY_INTERVAL_MS,
 } from "./local-mcp-discovery.ts";
-import { createCodexHarnessExecutor } from "./codex-harness.ts";
+import {
+  createCodexHarnessExecutor,
+  createCodexJudgeTransport,
+} from "./codex-harness.ts";
 import { withSessionCredentialFile } from "./session-credential-file.ts";
 import { createReviewerExecutor } from "./reviewer.ts";
 import {
@@ -368,17 +374,37 @@ export async function main(
           const served = await client.attemptContext(attemptId, proof);
           return served.value;
         },
-        judge: claudeHarness
+        judge: claudeHarness || codexHarness
           ? {
-            transport: createClaudeJudgeTransport({
-              readModelKey,
-              authSourceDir: config.claudeAuthSourceDir ??
-                join(home!, ".claude"),
-              accountHomeFor: (assignment) =>
-                accountFolders.accountHomeFor("claude_code", assignment),
-              claudeExecutable: claudeHarness.executable,
-              model: claudeHarness.model,
-              stateDir: config.stateDir,
+            transport: createHarnessJudgeTransport({
+              ...(claudeHarness
+                ? {
+                  claude_code: createClaudeJudgeTransport({
+                    readModelKey,
+                    authSourceDir: config.claudeAuthSourceDir ??
+                      join(home!, ".claude"),
+                    accountHomeFor: (assignment) =>
+                      accountFolders.accountHomeFor("claude_code", assignment),
+                    claudeExecutable: claudeHarness.executable,
+                    model: claudeHarness.model,
+                    stateDir: config.stateDir,
+                  }),
+                }
+                : {}),
+              ...(codexHarness
+                ? {
+                  codex: createCodexJudgeTransport({
+                    readModelKey,
+                    authSourceDir: config.codexAuthSourceDir ??
+                      join(home!, ".codex"),
+                    accountHomeFor: (assignment) =>
+                      accountFolders.accountHomeFor("codex", assignment),
+                    codexExecutable: codexHarness.executable,
+                    model: codexHarness.model,
+                    stateDir: config.stateDir,
+                  }),
+                }
+                : {}),
             }),
           }
           : {},

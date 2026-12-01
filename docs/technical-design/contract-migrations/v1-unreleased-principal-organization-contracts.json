@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "868347327e08de2bdeea36c3aa3812fa16f11415"
+    "a2812df11038697d60f1cba82e2883f4ee03d5a3"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
-  "reason": "Add the draft origin to the workflow version read (#39), onto main 86834732.",
+  "reason": "Model scorers pin the agent version that bills their model calls (#427).",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "868347327e08de2bdeea36c3aa3812fa16f11415"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda",
+      "reason": "Add the draft origin to the workflow version read (#39), onto main 86834732."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

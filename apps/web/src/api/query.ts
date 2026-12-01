@@ -8,6 +8,9 @@ import type { MembershipPage } from "./access-client.ts";
 import type {
   AgentDefinitionResponse,
   AgentVersionResponse,
+  AlertChannelList,
+  AlertList,
+  AlertRuleList,
   ApiFailure,
   ApiResult,
   ApplicationListResponse,
@@ -5371,6 +5374,69 @@ export function telemetryDestinationsQueryOptions(
       ),
     enabled: Boolean(scope.organizationId),
     refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export const ALERT_POLL_MS = 15_000;
+
+export function alertRulesQueryOptions(
+  client: Pick<BakeryApiClient, "alertRules">,
+  scope: ApiScope,
+) {
+  return queryOptions<AlertRuleList, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "alertRules.list", {}),
+    queryFn: async ({ signal }) => unwrap(await client.alertRules.list(signal)),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function alertChannelsQueryOptions(
+  client: Pick<BakeryApiClient, "alertChannels">,
+  scope: ApiScope,
+) {
+  return queryOptions<AlertChannelList, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "alertChannels.list", {}),
+    queryFn: async ({ signal }) =>
+      unwrap(await client.alertChannels.list(signal)),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function alertsQueryOptions(
+  client: Pick<BakeryApiClient, "alerts">,
+  scope: ApiScope,
+  limit = 25,
+) {
+  return infiniteQueryOptions<
+    AlertList,
+    ApiFailure,
+    { pages: AlertList[]; pageParams: (string | null)[] },
+    ReturnType<typeof protectedQueryKey>,
+    string | null
+  >({
+    queryKey: protectedQueryKey(scope, "alerts.list", { limit }),
+    initialPageParam: null,
+    getNextPageParam: (last) => last.nextCursor,
+    queryFn: async ({ signal, pageParam }) =>
+      unwrap(
+        await client.alerts.list(
+          { limit, ...(pageParam === null ? {} : { cursor: pageParam }) },
+          signal,
+        ),
+      ),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval: ALERT_POLL_MS,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: retryNetworkOnce,

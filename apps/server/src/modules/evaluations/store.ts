@@ -11,6 +11,19 @@ import {
   evaluateCheck,
   type EvaluationCheckSpec,
 } from "@bakery/contracts/evaluation-scoring";
+import {
+  type AgentVersionCreateConfig,
+  AgentVersionCreateConfigSchema,
+} from "@bakery/contracts/contracts";
+import { repositoryExecutionRequirements } from "@bakery/persistence/repository-admission";
+import { canonicalJson } from "../../platform/canonical-json.ts";
+import {
+  budgetContentDigest,
+  type BudgetPolicy,
+  budgetPolicyUsable,
+  reserveWorkflowAction,
+} from "../work/budget.ts";
+import { pinStepContextInputs } from "../workflow-adapter/step-context-inputs.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { ModelScorerConfig } from "@bakery/contracts/model-scorer-config";
 import {
@@ -137,6 +150,50 @@ function modelScorerConfigOf(config: unknown): ModelScorerConfig {
   return parsed.data;
 }
 
+type ScorerAgent =
+  | Readonly<{ ok: true; config: AgentVersionCreateConfig }>
+  | Readonly<{ ok: false; reason: string }>;
+
+async function loadScorerAgent(
+  tx: PgTransactionClient,
+  organizationId: string,
+  scorer: ModelScorerConfig,
+): Promise<ScorerAgent> {
+  const agent = (await tx.query<{ config: unknown; enabled: boolean }>(
+    `select version.config, definition.enabled
+       from bakery.agent_versions version
+       join bakery.agent_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.agent_id
+      where version.organization_id = $1 and version.id = $2`,
+    [organizationId, scorer.agentVersionId],
+  )).rows[0];
+  if (!agent) return { ok: false, reason: "model_scorer_agent_not_found" };
+  if (!agent.enabled) {
+    return { ok: false, reason: "model_scorer_agent_disabled" };
+  }
+  const config = AgentVersionCreateConfigSchema.safeParse(agent.config);
+  if (!config.success) {
+    return { ok: false, reason: "model_scorer_agent_invalid" };
+  }
+  if (config.data.harness !== scorer.harness) {
+    return { ok: false, reason: "model_scorer_agent_harness_mismatch" };
+  }
+  if (config.data.billing?.model !== scorer.model) {
+    return { ok: false, reason: "model_scorer_agent_model_mismatch" };
+  }
+  return { ok: true, config: config.data };
+}
+
+async function requireScorerAgentBilling(
+  tx: PgTransactionClient,
+  organizationId: string,
+  scorer: ModelScorerConfig,
+) {
+  const agent = await loadScorerAgent(tx, organizationId, scorer);
+  if (!agent.ok) unprocessable("config", agent.reason);
+}
+
 /**
  * A scorer revision. The same slug and revision again with the same content
  * answers the stored row; with other content it is a conflict, since a
@@ -156,6 +213,13 @@ export async function createDefinition(
   const config = input.evaluatorType === "model"
     ? modelScorerConfigOf(input.config)
     : input.config;
+  if (input.evaluatorType === "model") {
+    await requireScorerAgentBilling(
+      tx,
+      organizationId,
+      config as ModelScorerConfig,
+    );
+  }
   const digest = await sha256(canonical({
     slug: input.slug,
     revision: input.revision,
@@ -552,6 +616,10 @@ export async function createBatch(context: ActionContext, input: BatchCreate) {
     optionalIds,
   );
   if (problem !== null) unprocessable(problem.field, problem.reason);
+  if (
+    scorerRows.rows.some((s) => s.evaluator_type === "model") &&
+    !(Number(input.budgetLimitUsd ?? 0) > 0)
+  ) unprocessable("budgetLimitUsd", "model_scorer_budget_required");
   const scorers: ScorerPin[] = scorerRows.rows
     .map((s) => ({
       scorerId: s.id,
@@ -1258,13 +1326,16 @@ async function settleBatchState(
 ) {
   const view = await batchView(tx, organizationId, batchId);
   if (view.state === "completed" || view.state === "completed_with_errors") {
-    await tx.query(
+    const settled = await tx.query<{ run_id: string | null }>(
       `update bakery.evaluation_batches
           set state = $3, completed_at = coalesce(completed_at, now()),
               updated_at = now(), version = version + 1
-        where organization_id = $1 and id = $2 and state <> $3`,
+        where organization_id = $1 and id = $2 and state <> $3
+        returning run_id`,
       [organizationId, batchId, view.state],
     );
+    const runId = settled.rows[0]?.run_id;
+    if (runId) await finishBatchRun(tx, organizationId, runId, "completed");
   } else if (view.state === "running") {
     await tx.query(
       `update bakery.evaluation_batches set state = 'running', updated_at = now(),
@@ -1374,6 +1445,7 @@ export async function scoreBatchChunk(
   organizationId: string,
   batchId: string,
   blobStore?: OrganizationBlobStore,
+  dispatch: ModelScoreDispatch = {},
 ): Promise<BatchScoringChunk> {
   const batch = await tx.query<
     { canceled_at: Date | null; run_id: string | null; run_status: string }
@@ -1403,8 +1475,19 @@ export async function scoreBatchChunk(
        join bakery.evaluation_definitions d
          on d.organization_id = r.organization_id and d.id = r.scorer_id
       where r.organization_id = $1 and r.batch_id = $2 and r.state = 'missing'
+        and not exists (
+          select 1 from bakery.run_steps s
+           where s.organization_id = r.organization_id and s.run_id = $4
+             and s.step_key = $5 || r.id::text
+        )
       order by r.ordinal, r.id limit $3`,
-    [organizationId, batchId, LOCAL_RUN_MAX_RESULTS],
+    [
+      organizationId,
+      batchId,
+      LOCAL_RUN_MAX_RESULTS,
+      locked.run_id,
+      MODEL_SCORE_STEP_PREFIX,
+    ],
   );
   const wanted = [
     ...new Set(
@@ -1431,11 +1514,28 @@ export async function scoreBatchChunk(
     }
   }
   const now = () => new Date();
+  const policy = dispatch.budgetPolicy !== undefined &&
+      budgetPolicyUsable(dispatch.budgetPolicy)
+    ? dispatch.budgetPolicy
+    : undefined;
   for (const result of pending.rows) {
     const step = localRunStep({
       role: result.role,
       evaluatorType: result.evaluator_type,
     });
+    if (
+      policy !== undefined && result.role === "candidate" &&
+      result.evaluator_type === "model"
+    ) {
+      await dispatchModelScore(tx, {
+        organizationId,
+        batchId,
+        runId,
+        result,
+        policy,
+      });
+      continue;
+    }
     if (step.action === "skip") {
       await tx.query(
         `update bakery.evaluation_results
@@ -1497,6 +1597,146 @@ export async function scoreBatchChunk(
   };
 }
 
+export type ModelScoreDispatch = Readonly<{ budgetPolicy?: BudgetPolicy }>;
+
+const MODEL_SCORE_ACTION = "evaluation.score";
+const MODEL_SCORE_STEP_PREFIX = "evaluation.score:";
+const MODEL_SCORE_OUTPUT_SCHEMA = Object.freeze({ type: "object" });
+
+async function dispatchModelScore(
+  tx: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    batchId: string;
+    runId: string;
+    result: RunRow;
+    policy: BudgetPolicy;
+  }>,
+) {
+  const { organizationId, runId, result } = options;
+  const fail = async (reason: string, stepId?: string) => {
+    if (stepId !== undefined) {
+      await tx.query(
+        `update bakery.run_steps
+            set status = 'failed', finished_at = now(), updated_at = now(),
+                error = $4::jsonb, version = version + 1
+          where organization_id = $1 and run_id = $2 and id = $3`,
+        [organizationId, runId, stepId, JSON.stringify({ reason })],
+      );
+    }
+    await recordAttempt(tx, organizationId, result.id, {
+      state: "error",
+      score: null,
+      reason,
+      deliveryKey: MODEL_SCORE_STEP_PREFIX + result.id,
+      startedAt: new Date(),
+      endedAt: new Date(),
+      outputArtifactVersionId: result.input_artifact_version_id,
+    }, { settleBatch: false });
+  };
+  const scorer = ModelScorerConfig.safeParse(result.config);
+  if (!scorer.success) {
+    return await fail("The model scorer config is not valid.");
+  }
+  const agent = await loadScorerAgent(tx, organizationId, scorer.data);
+  if (!agent.ok) {
+    return await fail(
+      `The scorer's agent version cannot pay for it: ${agent.reason}.`,
+    );
+  }
+  const outputVersionId = result.input_artifact_version_id;
+  if (outputVersionId === null) {
+    return await fail("The case has no recorded output to score.");
+  }
+  const input = {
+    evaluationResultId: result.id,
+    outputArtifactVersionId: outputVersionId,
+    rubric: scorer.data.rubric,
+    outputSchema: MODEL_SCORE_OUTPUT_SCHEMA,
+  };
+  const step = (await tx.query<{ id: string }>(
+    `insert into bakery.run_steps (
+       organization_id, run_id, step_key, position, status, input, started_at
+     ) select $1, $2, $3, coalesce(max(position), 0) + 1, 'running',
+              $4::jsonb, now()
+         from bakery.run_steps
+        where organization_id = $1 and run_id = $2
+     returning id`,
+    [
+      organizationId,
+      runId,
+      MODEL_SCORE_STEP_PREFIX + result.id,
+      JSON.stringify(input),
+    ],
+  )).rows[0];
+  if (!step) throw new StandardError({ code: "STATE_CONFLICT" });
+  const pinned = await pinStepContextInputs(tx, {
+    organizationId,
+    runId,
+    slots: [{ slot: "output", value: outputVersionId }],
+  });
+  if (!pinned.ok) {
+    return await fail(
+      "The recorded output cannot be pinned for the judge.",
+      step.id,
+    );
+  }
+  const agentVersionId = scorer.data.agentVersionId;
+  await tx.query("savepoint model_score_reservation");
+  let reservation;
+  try {
+    reservation = await reserveWorkflowAction(tx, {
+      organizationId,
+      runId,
+      runStepId: step.id,
+      action: MODEL_SCORE_ACTION,
+      actionVersion: options.batchId,
+      contentDigest: await budgetContentDigest({
+        action: MODEL_SCORE_ACTION,
+        input,
+        agentVersionId,
+      }),
+      agentVersionId,
+      billing: agent.config.billing ?? null,
+      policy: options.policy,
+    });
+  } catch (error) {
+    await tx.query("rollback to savepoint model_score_reservation");
+    await tx.query("release savepoint model_score_reservation");
+    const reason = error instanceof StandardError &&
+        error.code === "STATE_CONFLICT"
+      ? (error.params as { reason?: unknown } | undefined)?.reason
+      : undefined;
+    if (typeof reason !== "string") throw error;
+    return await fail(
+      `The model scoring budget refused this result: ${reason}.`,
+      step.id,
+    );
+  }
+  await tx.query("release savepoint model_score_reservation");
+  await tx.query(
+    `insert into bakery.jobs (
+       organization_id, run_step_id, action, input, status, available_at,
+       priority, max_attempts, requirements, agent_version_id, agent_config,
+       skill_refs, billing, installation_reservation_id, context_inputs
+     ) values ($1, $2, $3, $4::jsonb, 'queued', now(), 0, 1, $5::jsonb, $6,
+               $7::jsonb, '[]'::jsonb, $8::jsonb, $9, $10::jsonb)
+     on conflict (run_step_id, action) do nothing`,
+    [
+      organizationId,
+      step.id,
+      MODEL_SCORE_ACTION,
+      JSON.stringify(input),
+      canonicalJson(repositoryExecutionRequirements(null, MODEL_SCORE_ACTION)),
+      agentVersionId,
+      canonicalJson(agent.config),
+      JSON.stringify(agent.config.billing ?? null),
+      reservation?.installationReservationId ?? null,
+      JSON.stringify(pinned.inputs),
+    ],
+  );
+}
+
 const BATCH_RUN_ENVIRONMENT: RunEnvironment = "offline";
 const BATCH_RUN_STEP_KEY = "evaluation.score";
 
@@ -1516,14 +1756,17 @@ async function admitOfflineBatchRun(
     `insert into bakery.workflow_runs (
        id, organization_id, kind, task_id, workflow_version_id, requested_by,
        status, snapshot, budget_limit_usd, environment, started_at
-     ) values ($1, $2, 'evaluation', null, null, $3, 'running', $4::jsonb, 0,
-       $5, now())`,
+     ) select $1, $2, 'evaluation', null, null, $3, 'running', $4::jsonb,
+              coalesce((b.limits->>'budgetLimitUsd')::numeric, 0), $5, now()
+         from bakery.evaluation_batches b
+        where b.organization_id = $2 and b.id = $6`,
     [
       runId,
       organizationId,
       principalId,
       JSON.stringify(snapshot),
       BATCH_RUN_ENVIRONMENT,
+      batchId,
     ],
   );
   await tx.query(

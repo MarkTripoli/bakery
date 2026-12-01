@@ -56,6 +56,7 @@ import {
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
+import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
 import {
   type AccountHomeFor,
@@ -201,7 +202,7 @@ async function sweepCodexAttemptDirectories(stateDir: string): Promise<void> {
  * Codex never resumes, so nothing is retained.
  */
 async function codexAttemptDirectory(
-  options: CodexHarnessOptions,
+  options: Pick<CodexHarnessOptions, "stateDir">,
   assignment: JobAssignment,
 ): Promise<{ root: string; codexHome: string; home: string }> {
   let root: string;
@@ -761,7 +762,10 @@ const CODEX_MODEL_KEY_VARIABLES: ModelKeyVariables = {
 };
 
 function codexCredentials(
-  options: CodexHarnessOptions,
+  options: Pick<
+    CodexHarnessOptions,
+    "accountHomeFor" | "authSourceDir" | "readModelKey"
+  >,
   destination: string,
   assignment: JobAssignment,
 ): Promise<HarnessCredentials> {
@@ -948,5 +952,151 @@ export function codexChildEnvironment(
     CODEX_HOME: dirs.codexHome,
     // The harness continues the trace that caused this work.
     ...traceEnvironment(assignment),
+  };
+}
+
+export type CodexJudgeOptions =
+  & Pick<
+    CodexHarnessOptions,
+    | "accountHomeFor"
+    | "authSourceDir"
+    | "readModelKey"
+    | "stateDir"
+    | "codexExecutable"
+    | "groupKillExecutable"
+  >
+  & Readonly<{ model?: string }>;
+
+type CodexJudgeStream = {
+  threadId: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+
+function addTokens(total: number | null, value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value)
+    ? (total ?? 0) + value
+    : total;
+}
+
+export function createCodexJudgeTransport(
+  options: CodexJudgeOptions,
+): JudgeTransport {
+  return async (call) => {
+    const dirs = await codexAttemptDirectory(options, call.assignment);
+    try {
+      const credentials = await codexCredentials(
+        options,
+        dirs.codexHome,
+        call.assignment,
+      );
+      if (!credentials.ok) {
+        return {
+          kind: "unavailable",
+          reason: "Codex credentials are unavailable to the worker",
+        };
+      }
+      const workDir = join(dirs.root, "work");
+      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      const schemaPath = join(dirs.root, "answer-schema.json");
+      const answerPath = join(dirs.root, "answer.json");
+      await Deno.writeTextFile(schemaPath, JSON.stringify(call.answerSchema));
+      const stream: CodexJudgeStream = {
+        threadId: null,
+        inputTokens: null,
+        outputTokens: null,
+      };
+      const reader = createJsonlReader((record) => {
+        if (
+          record.type === "thread.started" &&
+          typeof record.thread_id === "string"
+        ) stream.threadId = record.thread_id;
+        if (
+          record.type === "turn.completed" && record.usage !== null &&
+          typeof record.usage === "object"
+        ) {
+          const usage = record.usage as Record<string, unknown>;
+          stream.inputTokens = addTokens(
+            stream.inputTokens,
+            usage.input_tokens,
+          );
+          stream.outputTokens = addTokens(
+            stream.outputTokens,
+            usage.output_tokens,
+          );
+        }
+      });
+      const model = call.assignment.billing?.model ?? options.model;
+      const run = await runBoundedHarness({
+        executable: options.codexExecutable ?? "codex",
+        cwd: workDir,
+        prompt: call.prompt,
+        timeLimitMs: call.timeLimitMs,
+        signal: call.signal,
+        output: undefined,
+        groupKillExecutable: options.groupKillExecutable,
+        environment: {
+          ...codexChildEnvironment(dirs, call.assignment),
+          ...credentials.environment,
+        },
+        onOutput: (channel, chunk) => {
+          if (channel === "stdout") reader.feed(chunk);
+        },
+        args: [
+          "exec",
+          "--cd",
+          workDir,
+          "--skip-git-repo-check",
+          "--sandbox",
+          "read-only",
+          "--json",
+          "--output-schema",
+          schemaPath,
+          "--output-last-message",
+          answerPath,
+          "--color",
+          "never",
+          ...(model ? ["--model", model] : []),
+          "-",
+        ],
+      });
+      reader.finish();
+      if (call.signal.aborted) return { kind: "canceled" };
+      if (run.timedOut) return { kind: "timeout" };
+      const usage: JudgeCallUsage = {
+        providerCallId: stream.threadId ?? call.assignment.attemptId,
+        inputTokens: stream.inputTokens,
+        outputTokens: stream.outputTokens,
+        costUsd: null,
+      };
+      if (
+        run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
+      ) {
+        return {
+          kind: "failed",
+          reason: "the codex process could not be confirmed stopped",
+          usage,
+        };
+      }
+      if (run.code !== 0) {
+        return {
+          kind: "failed",
+          reason: `codex exited with code ${run.code}`,
+          usage,
+        };
+      }
+      const text = await Deno.readTextFile(answerPath).catch(() => "");
+      try {
+        return { kind: "answered", answer: JSON.parse(text), usage };
+      } catch {
+        return {
+          kind: "failed",
+          reason: "codex finished without a JSON answer",
+          usage,
+        };
+      }
+    } finally {
+      await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+    }
   };
 }

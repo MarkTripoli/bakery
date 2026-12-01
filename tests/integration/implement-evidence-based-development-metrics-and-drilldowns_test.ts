@@ -16,6 +16,11 @@ import {
 import { fakeRepositories } from "../helpers/fake-github-app.ts";
 import { call, orgHeader } from "../helpers/account-settings.ts";
 import { seedEligibleNonmodelJob } from "../helpers/worker-execution/nonmodel-job.ts";
+import { insertCheckRun } from "../helpers/deterministic-checks/run-fixture.ts";
+import {
+  insertReviewCycle,
+  seedReviewRun,
+} from "../helpers/review-repair/run-fixture.ts";
 
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 type Json = Record<string, unknown>;
@@ -637,6 +642,136 @@ Deno.test("loc.changedLines reads the current count of the merged head only, and
     assertEquals(
       [byId.get(ids[2])!.lineCount, byId.get(ids[2])!.missingReason],
       [null, "no_line_count"],
+    );
+  } finally {
+    await f.finish();
+  }
+});
+
+Deno.test("checks passed first time and repair rounds read each merged pull request's task, and a task with neither is unknown", async () => {
+  const f = await openGitHubAppFixture();
+  try {
+    const { connectionId, selected } = await enabledConnection(f, {
+      repositories: fakeRepositories(1, ["admin"]),
+      selected: 1,
+    });
+    const repo = await seedRepository(
+      f,
+      f.organizationId,
+      connectionId,
+      selected[0].external_id,
+    );
+    const principalId = (await f.pgDatabase.query<{ id: string }>(
+      "select principal_id as id from bakery.organization_memberships where organization_id = $1 order by created_at, id limit 1",
+      [f.organizationId],
+    )).rows[0]!.id;
+    const scope = { organizationId: f.organizationId, principalId };
+    const at = (minute: number) => new Date(Date.UTC(2026, 5, 2, 12, minute));
+    const check = (
+      runId: string,
+      headSha: string,
+      result: string,
+      minute: number,
+    ) =>
+      insertCheckRun(f.pgDatabase, {
+        organizationId: f.organizationId,
+        runId,
+        headSha,
+        result,
+        createdAt: at(minute),
+      });
+    const cycles = async (
+      run: Awaited<ReturnType<typeof seedReviewRun>>,
+      count: number,
+    ) => {
+      for (let ordinal = 1; ordinal <= count; ordinal++) {
+        await insertReviewCycle(f.pgDatabase, {
+          organizationId: f.organizationId,
+          runId: run.runId,
+          runStepId: run.reviewStepId,
+          ordinal,
+          reviewerSessionId: run.reviewerSessionId,
+          implementerSessionId: run.implementerSessionId,
+        });
+      }
+    };
+    const clean = await seedReviewRun(f.pgDatabase, scope);
+    await check(clean.runId, "a".repeat(40), "pending", 0);
+    await check(clean.runId, "a".repeat(40), "passed", 1);
+    await check(clean.runId, "a".repeat(40), "skipped", 2);
+    await cycles(clean, 2);
+    const repaired = await seedReviewRun(f.pgDatabase, scope);
+    await check(repaired.runId, "b".repeat(40), "passed", 1);
+    await check(repaired.runId, "b".repeat(40), "failed", 2);
+    await check(repaired.runId, "c".repeat(40), "passed", 3);
+    await cycles(repaired, 3);
+    const rerun = await seedReviewRun(f.pgDatabase, scope);
+    await f.pgDatabase.query(
+      "update bakery.workflow_runs set task_id = $2 where id = $1",
+      [rerun.runId, repaired.taskId],
+    );
+    await cycles(rerun, 2);
+    const unchecked = await seedReviewRun(f.pgDatabase, scope);
+    const ids: string[] = [];
+    for (
+      const [number, taskId] of [clean, repaired, unchecked].map((
+        run,
+        index,
+      ) => [index + 1, run.taskId] as const)
+    ) {
+      ids.push(
+        await seedPullRequest(f, f.organizationId, {
+          repositoryId: repo.repositoryId,
+          taskId,
+        }, number),
+      );
+      await observe(
+        f,
+        repo.repositoryId,
+        read(f.organizationId, number, {
+          state: "closed",
+          merged: true,
+          mergedSha: SHA,
+          providerUpdatedAt: new Date("2026-06-03T12:00:00Z"),
+          closedAt: new Date("2026-06-03T12:00:00Z"),
+          mergedAt: new Date("2026-06-03T12:00:00Z"),
+        }),
+      );
+    }
+
+    const firstPass = await ok(
+      await get(f, "/v1/metrics?metric=prs.checksFirstPass&" + june),
+    );
+    assertEquals(firstPass.unit, "ratio");
+    assertEquals(sum(firstPass), 0.5);
+    assertEquals(firstPass.sampleCount, 2);
+    assertEquals(firstPass.missingReasons, [
+      { reason: "no_check_runs", count: 1 },
+    ]);
+
+    const rounds = await ok(
+      await get(f, "/v1/metrics?metric=prs.repairRounds&" + june),
+    );
+    assertEquals(rounds.unit, "rounds");
+    assertEquals(sum(rounds), 2);
+    assertEquals(rounds.sampleCount, 2);
+    assertEquals(rounds.missingReasons, [
+      { reason: "no_review_cycles", count: 1 },
+    ]);
+
+    const sources = await ok(
+      await get(
+        f,
+        "/v1/metrics/sources?metric=prs.repairRounds&" +
+          june.replace("&resolution=day", ""),
+      ),
+    );
+    const byId = new Map(
+      (sources.items as Json[]).map((item) => [item.id as string, item]),
+    );
+    assertEquals(
+      ids.map((id) => [byId.get(id)!.value, byId.get(id)!.missingReason]),
+      [[1, null], [3, null], [null, "no_review_cycles"]],
     );
   } finally {
     await f.finish();

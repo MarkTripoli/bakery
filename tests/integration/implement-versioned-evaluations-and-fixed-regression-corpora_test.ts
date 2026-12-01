@@ -21,8 +21,10 @@ import type { SkillFileStoreOperations } from "../../apps/server/src/modules/cat
 import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
 import {
+  billedScorerAgent,
   definition,
   MODEL_SCORER_CONFIG,
+  modelScorerConfig,
   runBatch,
   scoreInBackground,
 } from "../helpers/evaluation-corpus.ts";
@@ -131,7 +133,7 @@ async function world(fixture: Fixture) {
           revision,
           evaluatorType,
           config: evaluatorType === "model"
-            ? MODEL_SCORER_CONFIG
+            ? await modelScorerConfig(fixture)
             : { check: slug },
         },
       }),
@@ -246,6 +248,7 @@ Deno.test("AC2: an optional model scorer that never ran neither blocks the gate 
     for (const optionalScorerIds of [[w.schema.id], [crypto.randomUUID()]]) {
       const refused = await admitWith(fixture, w, {
         scorerIds: [w.schema.id, w.rubric.id],
+        budgetLimitUsd: "1",
         optionalScorerIds,
       });
       assertEquals(refused.status, 422, await refused.text());
@@ -253,6 +256,7 @@ Deno.test("AC2: an optional model scorer that never ran neither blocks the gate 
     const batch = await ok(
       await admitWith(fixture, w, {
         scorerIds: [w.schema.id, w.rubric.id],
+        budgetLimitUsd: "1",
         optionalScorerIds: [w.rubric.id],
       }),
       201,
@@ -320,7 +324,10 @@ Deno.test("AC2: an optional model scorer that never ran neither blocks the gate 
     );
     // A required model scorer that is unavailable keeps the gate from judging.
     const strict = await ok(
-      await admitWith(fixture, w, { scorerIds: [w.schema.id, w.rubric.id] }),
+      await admitWith(fixture, w, {
+        scorerIds: [w.schema.id, w.rubric.id],
+        budgetLimitUsd: "1",
+      }),
       201,
     );
     for (const row of await results(fixture, strict.id)) {
@@ -689,7 +696,10 @@ Deno.test("AC2: a local run never replaces a check with an opinion: model and ba
     });
     // A required model scorer that cannot run keeps the gate from judging.
     const strict = await ok(
-      await admitWith(fixture, w, { scorerIds: [check.id, w.rubric.id] }),
+      await admitWith(fixture, w, {
+        scorerIds: [check.id, w.rubric.id],
+        budgetLimitUsd: "1",
+      }),
       201,
     );
     let ran = await runBatch(fixture, strict.id);
@@ -721,6 +731,7 @@ Deno.test("AC2: a local run never replaces a check with an opinion: model and ba
     const loose = await ok(
       await admitWith(fixture, w, {
         scorerIds: [check.id, w.rubric.id],
+        budgetLimitUsd: "1",
         optionalScorerIds: [w.rubric.id],
       }),
       201,
@@ -1421,37 +1432,156 @@ Deno.test("a batch with more missing results than one chunk holds is scored in t
 
 Deno.test("a model scorer pins its harness, model, rubric and pass score, and any other config is refused", () =>
   withWorkerFixture(async (fixture) => {
+    const pinned = await modelScorerConfig(fixture);
     const create = (slug: string, config: unknown) =>
       call(fixture, "POST", "/v1/evaluation-definitions", {
         body: { slug, revision: 1, evaluatorType: "model", config },
       });
+    const refuse = async (slug: string, config: unknown, reason: string) => {
+      const refused = await create(slug, config);
+      const text = await refused.text();
+      assertEquals(refused.status, 422, slug + " " + text);
+      assertEquals(text.includes(reason), true, text);
+    };
     for (
       const [slug, config] of [
         ["no-config", {}],
         ["a-check", { check: "rubric" }],
-        ["no-model", { ...MODEL_SCORER_CONFIG, model: " " }],
-        ["unknown-harness", { ...MODEL_SCORER_CONFIG, harness: "server" }],
-        ["over-one", { ...MODEL_SCORER_CONFIG, passThreshold: 1.5 }],
-        ["a-key", { ...MODEL_SCORER_CONFIG, apiKey: "sk-test" }],
+        ["no-agent", MODEL_SCORER_CONFIG],
+        ["no-model", { ...pinned, model: " " }],
+        ["unknown-harness", { ...pinned, harness: "server" }],
+        ["over-one", { ...pinned, passThreshold: 1.5 }],
+        ["a-key", { ...pinned, apiKey: "sk-test" }],
       ] as const
-    ) {
-      const refused = await create(slug, config);
-      const text = await refused.text();
-      assertEquals(refused.status, 422, slug + " " + text);
-      assertEquals(text.includes("model_scorer_config_invalid"), true, text);
-    }
+    ) await refuse(slug, config, "model_scorer_config_invalid");
     const created = await ok(
-      await create("pinned", {
-        ...MODEL_SCORER_CONFIG,
-        model: ` ${MODEL_SCORER_CONFIG.model} `,
-      }),
+      await create("pinned", { ...pinned, model: ` ${pinned.model} ` }),
       201,
     );
-    assertEquals(created.config, MODEL_SCORER_CONFIG);
+    assertEquals(created.config, pinned);
     assertEquals(
       (await definition(fixture, "a-check-scorer", "deterministic", {
         check: "free",
       })).evaluatorType,
       "deterministic",
     );
+  }));
+
+Deno.test("a model scorer is refused unless its agent version bills the same harness and model", () =>
+  withWorkerFixture(async (fixture) => {
+    const pinned = await modelScorerConfig(fixture);
+    const refuse = async (slug: string, config: unknown, reason: string) => {
+      const refused = await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-definitions",
+        { body: { slug, revision: 1, evaluatorType: "model", config } },
+      );
+      const text = await refused.text();
+      assertEquals(refused.status, 422, slug + " " + text);
+      assertEquals(text.includes(reason), true, text);
+    };
+    await refuse(
+      "unknown-agent",
+      { ...pinned, agentVersionId: crypto.randomUUID() },
+      "model_scorer_agent_not_found",
+    );
+    await refuse(
+      "other-harness",
+      { ...pinned, harness: "codex" },
+      "model_scorer_agent_harness_mismatch",
+    );
+    await refuse(
+      "other-model",
+      { ...pinned, model: "claude-haiku-5-5" },
+      "model_scorer_agent_model_mismatch",
+    );
+    const otherOrganizationId = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      "insert into bakery.organizations (id,name,slug,created_at,updated_at) values ($1,'Other',$2,now(),now())",
+      [otherOrganizationId, `other-${otherOrganizationId}`],
+    );
+    await refuse(
+      "other-organization",
+      {
+        ...pinned,
+        agentVersionId: await billedScorerAgent({
+          ...fixture,
+          organizationId: otherOrganizationId,
+        }),
+      },
+      "model_scorer_agent_not_found",
+    );
+    for (
+      const table of ["agent_versions", "agent_definitions"]
+    ) {
+      await fixture.pgDatabase.query(
+        `delete from bakery.${table} where organization_id = $1`,
+        [otherOrganizationId],
+      );
+    }
+    await fixture.pgDatabase.query(
+      "delete from bakery.organizations where id = $1",
+      [otherOrganizationId],
+    );
+    const disabled = await billedScorerAgent(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.agent_definitions set enabled = false
+        where id = (select agent_id from bakery.agent_versions where id = $1)`,
+      [disabled],
+    );
+    await refuse(
+      "disabled-agent",
+      { ...pinned, agentVersionId: disabled },
+      "model_scorer_agent_disabled",
+    );
+    const malformed = await billedScorerAgent(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.agent_versions
+        set config = config || '{"billing": {"model": 7}}'::jsonb
+        where id = $1`,
+      [malformed],
+    );
+    await refuse(
+      "malformed-agent",
+      { ...pinned, agentVersionId: malformed },
+      "model_scorer_agent_invalid",
+    );
+    const codexAgent = await billedScorerAgent(fixture, "codex", "gpt-6.2-sol");
+    await ok(
+      await call(fixture, "POST", "/v1/evaluation-definitions", {
+        body: {
+          slug: "codex-scorer",
+          revision: 1,
+          evaluatorType: "model",
+          config: {
+            ...pinned,
+            harness: "codex",
+            model: "gpt-6.2-sol",
+            agentVersionId: codexAgent,
+          },
+        },
+      }),
+      201,
+    );
+  }));
+
+Deno.test("a batch with a model scorer needs a budget above zero", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const scorerIds = [w.schema.id, w.rubric.id];
+    for (const budgetLimitUsd of [undefined, "0"]) {
+      const refused = await admitWith(fixture, w, {
+        scorerIds,
+        ...(budgetLimitUsd === undefined ? {} : { budgetLimitUsd }),
+      });
+      const text = await refused.text();
+      assertEquals(refused.status, 422, text);
+      assertEquals(text.includes("model_scorer_budget_required"), true, text);
+    }
+    await ok(
+      await admitWith(fixture, w, { scorerIds, budgetLimitUsd: "1" }),
+      201,
+    );
+    await ok(await admitWith(fixture, w, { scorerIds: [w.schema.id] }), 201);
   }));
