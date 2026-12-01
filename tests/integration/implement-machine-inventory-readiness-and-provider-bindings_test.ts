@@ -15,6 +15,7 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
+import { recordAgentReleases } from "../../apps/server/src/modules/execution/agent-releases.ts";
 import {
   claimAssignment,
   heartbeatRequest,
@@ -1417,6 +1418,58 @@ Deno.test("an ACP agent on a machine lists with its known name and can be turned
       [hostId],
     );
     assertEquals(defaults.rows, []);
+  }));
+
+Deno.test("a newer published release shows as the agent's latest version and offers an update", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-latest-release",
+      capabilities: [...workerFixtureCapabilities],
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportComponents(fixture, worker, [
+      codexComponent(),
+      geminiComponent(),
+    ]);
+    await recordAgentReleases(fixture.pgDatabase, [
+      { agentKey: "codex", version: "0.49.0" },
+    ], new Date("2026-12-01T00:00:00Z"));
+    await recordAgentReleases(fixture.pgDatabase, [
+      { agentKey: "codex", version: "99.0.0" },
+    ], new Date("2026-12-01T06:00:00Z"));
+    try {
+      const list = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(list.status, 200, await list.clone().text());
+      const items = (await list.json() as {
+        items: {
+          agentKey: string;
+          version: string | null;
+          latestVersion: string | null;
+          status: string;
+        }[];
+      }).items;
+      assertEquals(
+        items.map((item) => [
+          item.agentKey,
+          item.version,
+          item.latestVersion,
+          item.status,
+        ]),
+        [
+          ["codex", "0.50.0", "99.0.0", "update_available"],
+          ["acp:gemini", geminiComponent().actualVersion, null, "sign_in"],
+        ],
+      );
+    } finally {
+      await fixture.pgDatabase.query(
+        `delete from bakery.coding_agent_releases where agent_key = 'codex'`,
+      );
+    }
   }));
 
 Deno.test("an ACP agent left on does not keep a machine with its built-in agents off claiming", () =>

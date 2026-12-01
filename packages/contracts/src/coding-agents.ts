@@ -136,6 +136,15 @@ export const ACP_KNOWN_AGENTS: readonly AcpKnownAgent[] = Object.freeze([
   }),
 ]);
 
+export const AGENT_RELEASE_PACKAGES: Readonly<Record<string, string>> = Object
+  .freeze({
+    claude_code: "@anthropic-ai/claude-code",
+    codex: "@openai/codex",
+    pi: "@mariozechner/pi-coding-agent",
+    "acp:gemini": "@google/gemini-cli",
+    "acp:opencode": "opencode-ai",
+  });
+
 export function acpKnownAgent(agentKey: string): AcpKnownAgent | undefined {
   return ACP_KNOWN_AGENTS.find((agent) => agent.agentKey === agentKey);
 }
