@@ -53,6 +53,7 @@ export type StartProblem =
   | "stopAtRange"
   | "tooLarge"
   | "scorerOff"
+  | "scorerGone"
   | "datasetGone"
   | "versionRefused";
 
@@ -202,7 +203,7 @@ function lostChoice(choice: StartChoice): StartRefusal {
     return { field: "dataset", problem: "datasetGone", reload: true };
   }
   if (choice.scorerIds.some((id) => !choice.knownScorerIds.includes(id))) {
-    return { field: "scorers", problem: "scorerOff", reload: true };
+    return { field: "scorers", problem: "scorerGone", reload: true };
   }
   return { field: null };
 }

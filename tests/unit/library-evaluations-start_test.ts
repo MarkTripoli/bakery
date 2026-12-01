@@ -211,7 +211,7 @@ Deno.test("a 404 lands on whichever list no longer holds the chosen id", () => {
   );
   assertEquals(
     startRefusal(refusal(404), { ...known, knownScorerIds: ["s9"] }),
-    { field: "scorers", problem: "scorerOff", reload: true },
+    { field: "scorers", problem: "scorerGone", reload: true },
   );
   assertEquals(
     startRefusal(refusal(404), {
