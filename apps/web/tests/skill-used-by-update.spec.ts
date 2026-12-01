@@ -1,0 +1,370 @@
+import { expect, type Page, test } from "@playwright/test";
+import { registerPageHealth } from "./helpers/page-health.ts";
+import { uuid } from "./helpers/library-fixture.ts";
+import { IDS, skillsFixture, versionId } from "./helpers/skills-fixture.ts";
+import { still } from "./helpers/stills.ts";
+
+registerPageHealth(test);
+
+const PAGE = `/library/skills/${IDS.writingGuide}`;
+const REVIEWER = uuid(601);
+const PLANNER = uuid(604);
+const CODER = uuid(605);
+const AT = "2026-11-20T10:00:00.000Z";
+
+const usage = (
+  kind: "agent" | "workflow",
+  definitionId: string,
+  name: string,
+  versionUuid: string,
+  revision: number,
+  pinned: readonly number[],
+) => ({
+  kind,
+  definitionId,
+  definitionName: name,
+  versionId: versionUuid,
+  revision,
+  skillVersionIds: pinned.map((number) => versionId(IDS.writingGuide, number)),
+  createdAt: AT,
+});
+
+const USAGE = [
+  usage("agent", REVIEWER, "Reviewer", uuid(611), 4, [1]),
+  usage("agent", REVIEWER, "Reviewer", uuid(610), 2, [1]),
+  usage("agent", PLANNER, "Planner", uuid(614), 5, [2]),
+  usage("agent", CODER, "Coder", uuid(615), 1, [3]),
+  usage("workflow", uuid(602), "Release", uuid(612), 2, [1]),
+];
+
+type StubAgent = {
+  id: string;
+  name: string;
+  activeVersionId: string;
+  version: number;
+  versions: { id: string; revision: number; pinned: number }[];
+};
+
+const agents = (): StubAgent[] => [
+  {
+    id: REVIEWER,
+    name: "Reviewer",
+    activeVersionId: uuid(611),
+    version: 1,
+    versions: [
+      { id: uuid(610), revision: 2, pinned: 1 },
+      { id: uuid(611), revision: 4, pinned: 1 },
+    ],
+  },
+  {
+    id: PLANNER,
+    name: "Planner",
+    activeVersionId: uuid(614),
+    version: 1,
+    versions: [{ id: uuid(614), revision: 5, pinned: 2 }],
+  },
+  {
+    id: CODER,
+    name: "Coder",
+    activeVersionId: uuid(615),
+    version: 1,
+    versions: [{ id: uuid(615), revision: 1, pinned: 3 }],
+  },
+];
+
+const json = (body: unknown, status = 200) => ({
+  status,
+  contentType: "application/json",
+  body: JSON.stringify(body),
+});
+const problem = (status: number, code: string) => ({
+  status,
+  contentType: "application/problem+json",
+  body: JSON.stringify({
+    type: "https://bakery.example/problems/test",
+    title: code,
+    detail: code,
+    status,
+    code,
+    retryable: status >= 500,
+    requestId: crypto.randomUUID(),
+    traceId: crypto.randomUUID(),
+  }),
+});
+
+type Stub = {
+  readonly created: {
+    agentId: string;
+    revision: number;
+    config: Record<string, unknown>;
+    key: string | undefined;
+  }[];
+  readonly activated: {
+    agentId: string;
+    versionId: string;
+    ifMatch: string | null;
+  }[];
+  readonly moved: Set<string>;
+};
+
+type Failures = {
+  readonly create?: { readonly [agentId: string]: number };
+  readonly activate?: { readonly [agentId: string]: number };
+};
+
+const configOf = (pinned: number) => ({
+  harness: "claude_code",
+  skillBindings: { "writing-guide": versionId(IDS.writingGuide, pinned) },
+});
+
+async function stubAgents(page: Page, failures: Failures = {}): Promise<Stub> {
+  const state = agents();
+  const stub: Stub = { created: [], activated: [], moved: new Set() };
+  const agentBody = (agent: StubAgent) => ({
+    id: agent.id,
+    slug: agent.name.toLowerCase(),
+    name: agent.name,
+    description: `${agent.name} does its work.`,
+    activeVersionId: stub.moved.has(agent.id)
+      ? uuid(999)
+      : agent.activeVersionId,
+    enabled: true,
+    createdAt: AT,
+    updatedAt: AT,
+    version: agent.version,
+  });
+  const versionBody = (
+    agent: StubAgent,
+    row: StubAgent["versions"][number],
+  ) => ({
+    id: row.id,
+    agentId: agent.id,
+    revision: row.revision,
+    config: configOf(row.pinned),
+    digest: String(row.revision).padStart(2, "0").repeat(32),
+    createdBy: uuid(1),
+    createdAt: AT,
+    updatedAt: AT,
+    version: 1,
+  });
+  const agentOf = (url: URL) =>
+    state.find((item) => item.id === url.pathname.split("/")[3]);
+  await page.route(
+    (url) => /^\/v1\/agents\/[^/]+$/.test(url.pathname),
+    (route) => {
+      const agent = agentOf(new URL(route.request().url()));
+      return route.fulfill(
+        agent ? json(agentBody(agent)) : problem(404, "RESOURCE_NOT_FOUND"),
+      );
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/agents\/[^/]+\/versions$/.test(url.pathname),
+    (route) => {
+      const agent = agentOf(new URL(route.request().url()));
+      if (!agent) return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
+      if (route.request().method() === "POST") {
+        const input = route.request().postDataJSON() as {
+          revision: number;
+          config: Record<string, unknown>;
+        };
+        stub.created.push({
+          agentId: agent.id,
+          revision: input.revision,
+          config: input.config,
+          key: route.request().headers()["idempotency-key"],
+        });
+        const status = failures.create?.[agent.id];
+        if (status !== undefined) {
+          return route.fulfill(problem(status, "SERVER_ERROR"));
+        }
+        const pinned = Number(
+          Object.values(
+            (input.config.skillBindings ?? {}) as Record<string, string>,
+          )[0]?.slice(-1) ?? 0,
+        );
+        const row = {
+          id: uuid(7000 + stub.created.length),
+          revision: input.revision,
+          pinned,
+        };
+        agent.versions.push(row);
+        return route.fulfill(json(versionBody(agent, row), 201));
+      }
+      return route.fulfill(json({
+        items: agent.versions.map((row) => versionBody(agent, row)),
+        nextCursor: null,
+      }));
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/agents\/[^/]+\/activations$/.test(url.pathname),
+    (route) => {
+      const agent = agentOf(new URL(route.request().url()));
+      if (!agent) return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
+      const request = route.request().postDataJSON() as { versionId: string };
+      stub.activated.push({
+        agentId: agent.id,
+        versionId: request.versionId,
+        ifMatch: route.request().headers()["if-match"] ?? null,
+      });
+      const status = failures.activate?.[agent.id];
+      if (status !== undefined) {
+        return route.fulfill(problem(status, "RESOURCE_CONFLICT"));
+      }
+      agent.activeVersionId = request.versionId;
+      agent.version += 1;
+      return route.fulfill(json(agentBody(agent)));
+    },
+  );
+  return stub;
+}
+
+for (
+  const viewport of [
+    { name: "desktop", width: 1440, height: 900 },
+    { name: "phone", width: 390, height: 844 },
+  ]
+) {
+  test.describe(`${viewport.name}: update agents after a publish`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    const open = async (
+      page: Page,
+      options: { role?: "admin" | "developer"; failures?: Failures } = {},
+    ) => {
+      await skillsFixture(page, {
+        role: options.role ?? "admin",
+        usedByItems: USAGE,
+      });
+      const stub = await stubAgents(page, options.failures);
+      await page.goto(PAGE);
+      const used = page.getByTestId("skill-used-by");
+      await expect(used.getByText("Reviewer, version 4 · uses version 1"))
+        .toBeVisible();
+      return { stub, used };
+    };
+
+    test("Update shows only on the agent version in use that is behind", async ({ page }) => {
+      const { used } = await open(page);
+      await expect(used.getByRole("button", { name: "Update Reviewer" }))
+        .toHaveCount(1);
+      await expect(used.getByRole("button", { name: "Update Planner" }))
+        .toBeVisible();
+      await expect(used.getByRole("button", { name: "Update Coder" }))
+        .toHaveCount(0);
+      await expect(used.getByRole("button", { name: "Update Release" }))
+        .toHaveCount(0);
+      await expect(
+        used.getByRole("button", { name: "Update both to version 3" }),
+      )
+        .toBeVisible();
+      await still(page, `skill-used-by-update-${viewport.name}`);
+    });
+
+    test("a person who cannot administer sees no Update", async ({ page }) => {
+      const { used } = await open(page, { role: "developer" });
+      await expect(used.getByRole("button", { name: /^Update/ }))
+        .toHaveCount(0);
+    });
+
+    test("one agent: says what it saves, then saves and uses a new version", async ({ page }) => {
+      const { stub, used } = await open(page);
+      await used.getByRole("button", { name: "Update Reviewer" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByRole("heading", {
+        name: "Use Writing guide version 3 in Reviewer?",
+      })).toBeVisible();
+      await expect(dialog.getByText(
+        "Bakery saves Reviewer as version 5, the same as version 4 but with Writing guide version 3, and puts version 5 in use.",
+      )).toBeVisible();
+      await expect(dialog.getByText(/Runs already going keep version 4/))
+        .toBeVisible();
+      await still(page, `skill-used-by-update-dialog-${viewport.name}`);
+      await dialog.getByRole("button", { name: "Save and use" }).click();
+      await expect(used.getByText("Updated 1 agent.")).toBeVisible();
+      expect(stub.created).toHaveLength(1);
+      expect(stub.created[0]).toMatchObject({
+        agentId: REVIEWER,
+        revision: 5,
+        config: {
+          harness: "claude_code",
+          skillBindings: { "writing-guide": versionId(IDS.writingGuide, 3) },
+        },
+      });
+      expect(stub.created[0]?.key).toBeTruthy();
+      expect(stub.activated).toEqual([
+        { agentId: REVIEWER, versionId: uuid(7001), ifMatch: '"v1"' },
+      ]);
+      await expect(used.getByRole("button", { name: "Update Reviewer" }))
+        .toHaveCount(0);
+    });
+
+    test("Update all updates every agent that is behind", async ({ page }) => {
+      const { stub, used } = await open(page);
+      await used.getByRole("button", { name: "Update both to version 3" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByRole("heading", {
+        name: "Update 2 agents to Writing guide version 3?",
+      })).toBeVisible();
+      await expect(dialog.getByText(/Reviewer and Planner/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Update 2 agents" }).click();
+      await expect(used.getByText("Updated 2 agents.")).toBeVisible();
+      expect(stub.created.map((entry) => entry.agentId)).toEqual([
+        REVIEWER,
+        PLANNER,
+      ]);
+      expect(stub.activated.map((entry) => entry.agentId)).toEqual([
+        REVIEWER,
+        PLANNER,
+      ]);
+      await expect(used.getByRole("button", { name: /^Update/ }))
+        .toHaveCount(0);
+    });
+
+    test("an agent changed somewhere else is named and left alone", async ({ page }) => {
+      const { stub, used } = await open(page, {
+        failures: { activate: { [PLANNER]: 412 } },
+      });
+      await used.getByRole("button", { name: "Update both to version 3" })
+        .click();
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Update 2 agents",
+      }).click();
+      await expect(used.getByText(
+        "Updated 1 of 2. Planner changed somewhere else, so it was not updated.",
+      )).toBeVisible();
+      await expect(used.getByRole("link", { name: "Planner" }))
+        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
+      expect(stub.created).toHaveLength(2);
+      await still(page, `skill-used-by-update-partial-${viewport.name}`);
+    });
+
+    test("an agent whose version in use moved before the save is not touched", async ({ page }) => {
+      const { stub, used } = await open(page);
+      await used.getByRole("button", { name: "Update Reviewer" }).click();
+      stub.moved.add(REVIEWER);
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Save and use",
+      }).click();
+      await expect(used.getByText(
+        "Updated 0 of 1. Reviewer changed somewhere else, so it was not updated.",
+      )).toBeVisible();
+      expect(stub.created).toEqual([]);
+    });
+
+    test("a failed save keeps the dialog open and says so", async ({ page }) => {
+      const { stub, used } = await open(page, {
+        failures: { create: { [REVIEWER]: 500 } },
+      });
+      await used.getByRole("button", { name: "Update Reviewer" }).click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Save and use" }).click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      expect(stub.activated).toEqual([]);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await expect(dialog).toHaveCount(0);
+    });
+  });
+}

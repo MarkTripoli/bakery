@@ -190,6 +190,8 @@ export type SkillsOptions = {
   readonly grantsStatus?: number;
   /** What-uses-it answers with this status. */
   readonly usedByStatus?: number;
+  /** What-uses-it answers with these rows for every skill. */
+  readonly usedByItems?: readonly Record<string, unknown>[];
   /** The licence each skill's own version declares, by skill id; Writing guide is MIT. */
   readonly ownLicenses?: Readonly<Record<string, string>>;
   /** The licence the source of Writing guide declares; MIT unless this says otherwise. */
@@ -356,6 +358,9 @@ export async function skillsFixture(page: Page, options: SkillsOptions = {}) {
             updatedAt: "2026-11-01T10:00:00.000Z",
             version: 1,
             starts: [],
+            originKind: null,
+            originProposalId: null,
+            originConversationId: null,
           }],
           nextCursor: null,
         }),
@@ -511,41 +516,42 @@ export async function skillsFixture(page: Page, options: SkillsOptions = {}) {
               statusOf(options.usedByStatus),
             );
           }
-          const items = entry.id === IDS.releaseNotes
-            ? [
-              {
-                kind: "agent",
-                definitionId: uuid(601),
-                definitionName: "Reviewer",
-                versionId: uuid(611),
-                revision: 4,
-                skillVersionIds: [versionId(entry.id, 1)],
-                createdAt: "2026-11-15T09:00:00.000Z",
-              },
-              {
-                kind: "workflow",
-                definitionId: uuid(602),
-                definitionName: "Release",
-                versionId: uuid(612),
-                revision: 2,
-                skillVersionIds: [versionId(entry.id, 1)],
-                createdAt: "2026-11-16T09:00:00.000Z",
-              },
-              {
-                kind: "workflow",
-                definitionId: uuid(603),
-                definitionName: "Nightly build",
-                versionId: uuid(613),
-                revision: 7,
-                skillVersionIds: [
-                  versionId(entry.id, 2),
-                  versionId(entry.id, 1),
-                ],
-                createdAt: "2026-11-17T09:00:00.000Z",
-              },
-            ]
-            : [];
-          return json(route, pageOf(items, url));
+          const items = options.usedByItems ??
+            (entry.id === IDS.releaseNotes
+              ? [
+                {
+                  kind: "agent",
+                  definitionId: uuid(601),
+                  definitionName: "Reviewer",
+                  versionId: uuid(611),
+                  revision: 4,
+                  skillVersionIds: [versionId(entry.id, 1)],
+                  createdAt: "2026-11-15T09:00:00.000Z",
+                },
+                {
+                  kind: "workflow",
+                  definitionId: uuid(602),
+                  definitionName: "Release",
+                  versionId: uuid(612),
+                  revision: 2,
+                  skillVersionIds: [versionId(entry.id, 1)],
+                  createdAt: "2026-11-16T09:00:00.000Z",
+                },
+                {
+                  kind: "workflow",
+                  definitionId: uuid(603),
+                  definitionName: "Nightly build",
+                  versionId: uuid(613),
+                  revision: 7,
+                  skillVersionIds: [
+                    versionId(entry.id, 2),
+                    versionId(entry.id, 1),
+                  ],
+                  createdAt: "2026-11-17T09:00:00.000Z",
+                },
+              ]
+              : []);
+          return json(route, pageOf([...items], url));
         }
         case "use-grants": {
           if (options.grantsStatus !== undefined) {
@@ -582,6 +588,10 @@ export async function skillsFixture(page: Page, options: SkillsOptions = {}) {
           return problem(route, 404, "RESOURCE_NOT_FOUND");
       }
     },
+  );
+  await page.route(
+    (url) => /^\/v1\/agents\/[^/]+$/.test(url.pathname),
+    (route) => problem(route, 404, "RESOURCE_NOT_FOUND"),
   );
   await page.route(
     (url) => /^\/v1\/skill-versions\/[^/]+\/files\//.test(url.pathname),

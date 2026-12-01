@@ -8806,5 +8806,14 @@
   "settings.integrations.tabs.label": "⟪Integration sections⟫",
   "settings.integrations.tabs.providers": "⟪Provider credentials⟫",
   "settings.integrations.tabs.replace": "⟪Replace credentials⟫",
-  "settings.integrations.tabs.storage": "⟪Storage⟫"
+  "settings.integrations.tabs.storage": "⟪Storage⟫",
+  "library.skill.usedBy.update": "⟪Update⟫",
+  "library.skill.usedBy.updateNamed": "⟪Update {name}⟫",
+  "library.skill.usedBy.updateAll": "⟪{count, plural, =2 {Update both} other {Update all #}} to version {version}⟫",
+  "library.skill.usedBy.updateAll.title": "⟪Update {count} agents to {skill} version {version}?⟫",
+  "library.skill.usedBy.updateAll.body": "⟪Bakery saves a new version of each and puts it in use: {names}. Runs already going keep the version they started with.⟫",
+  "library.skill.usedBy.updateAll.confirm": "⟪Update {count} agents⟫",
+  "library.skill.usedBy.updated": "⟪Updated {count, plural, one {# agent} other {# agents}}.⟫",
+  "library.skill.usedBy.partial.before": "⟪Updated {done} of {count}.⟫",
+  "library.skill.usedBy.partial.after": "⟪{count, plural, one {changed} other {changed}} somewhere else, so {count, plural, one {it was} other {they were}} not updated.⟫"
 }

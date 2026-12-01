@@ -4,6 +4,7 @@ import {
   freeBindingName,
   nextRevision,
   offeredSkills,
+  rebindSkill,
   skillRowOf,
   versionInputFor,
   withBinding,
@@ -144,5 +145,16 @@ Deno.test("the skills offered leave out turned-off, private, unpublished and alr
       [used],
     ).map((item: { id: string }) => item.id),
     ["ok"],
+  );
+});
+
+Deno.test("an update points every binding of the skill at the new version and leaves others", () => {
+  assertEquals(
+    rebindSkill(
+      { guide: "sv-1", "guide-2": "sv-2", review: "other-1" },
+      ["sv-1", "sv-2"],
+      "sv-4",
+    ),
+    { guide: "sv-4", "guide-2": "sv-4", review: "other-1" },
   );
 });
