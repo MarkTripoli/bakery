@@ -1146,6 +1146,7 @@ export function EvaluationRunPage({ batchId }: { readonly batchId: string }) {
                   "library.evaluation.used.testCasesValue",
                   {
                     set: setName,
+                    cases: batch.caseCount,
                     date: when(batch.createdAt),
                   },
                 )}

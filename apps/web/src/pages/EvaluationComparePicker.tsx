@@ -42,6 +42,7 @@ function RunChoices(
                 <UI.Text variant="caption">
                   {translate("library.evaluations.rowLine", {
                     set: run.datasetName,
+                    cases: run.caseCount,
                     started: when(run.createdAt),
                   })}
                 </UI.Text>
