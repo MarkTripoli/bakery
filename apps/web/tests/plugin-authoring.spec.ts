@@ -434,6 +434,7 @@ test.describe("Create with AI", () => {
       }),
     ).toBeVisible();
     await expect(page.getByText("Meetings is ready.")).toHaveCount(0);
+    await expect(page.getByText("Meetings is on.")).toHaveCount(1);
     await expect(
       page.getByText("It's installed for you only. Read what it does below."),
     ).toBeVisible();
