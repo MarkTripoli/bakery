@@ -123,6 +123,7 @@ import type {
   RouteContinuationOffersResponse,
   RouteHealthResponse,
   RunControlCapabilities,
+  RunDeliveryResponse,
   RunListResponse,
   RunPreviewResponse,
   RunRequestsResponse,
@@ -1682,6 +1683,30 @@ export function reviewFindingsQueryOptions(
       );
     },
     enabled: Boolean(scope.organizationId) && reviewCycleId !== null,
+    retry: retryNetworkOnce,
+  });
+}
+
+export function runDeliveryQueryOptions(
+  client: Pick<BakeryApiClient, "getRunDelivery">,
+  scope: ApiScope,
+  runId: string,
+) {
+  return queryOptions<RunDeliveryResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "runDelivery.get", { runId }),
+    queryFn: async ({ signal }) => {
+      if (!scope.organizationId) {
+        throw { kind: "invalid-response", status: 0 } satisfies ApiFailure;
+      }
+      return unwrap(
+        await client.getRunDelivery({
+          organizationId: scope.organizationId,
+          runId,
+          signal,
+        }),
+      );
+    },
+    enabled: Boolean(scope.organizationId),
     retry: retryNetworkOnce,
   });
 }

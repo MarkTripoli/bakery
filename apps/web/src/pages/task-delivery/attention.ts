@@ -31,7 +31,8 @@ export type AttentionItem =
     result: "failed" | "unavailable" | "canceled";
     why: Readonly<{ key: MessageKey; values?: { code: number } }>;
     evidenceVersionId: string | null;
-  }>;
+  }>
+  | Readonly<{ kind: "evidence"; id: "unknown" }>;
 
 const NOT_PASSED: ReadonlySet<CheckRow["result"]> = new Set([
   "failed",
@@ -57,6 +58,7 @@ export function whyNotPassed(
 /** Every item that needs attention, in the order the list shows them. */
 export function attentionItems(
   model: Pick<DeliveryModel, "checks" | "review">,
+  unknownEvidence = false,
 ): readonly AttentionItem[] {
   const review = model.review;
   // A stale review's findings belong to an older commit; an accepted review's
@@ -87,5 +89,8 @@ export function attentionItems(
       why: whyNotPassed(row),
       evidenceVersionId: row.evidenceVersionId,
     })),
+    ...(unknownEvidence
+      ? [{ kind: "evidence", id: "unknown" } as AttentionItem]
+      : []),
   ];
 }

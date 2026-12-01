@@ -119,6 +119,7 @@ export type SessionFeedResponse = ClientOutputMap["SessionFeed"];
 export type CheckRunListResponse = ClientOutputMap["Page<CheckRun>"];
 export type ReviewCycleListResponse = ClientOutputMap["Page<ReviewCycle>"];
 export type ReviewFindingListResponse = ClientOutputMap["Page<ReviewFinding>"];
+export type RunDeliveryResponse = ClientOutputMap["RunDelivery"];
 export type DeliveryDecisionListResponse =
   ClientOutputMap["Page<DeliveryDecision>"];
 export type PullRequestListResponse = ClientOutputMap["Page<PullRequest>"];
@@ -2187,6 +2188,11 @@ export type BakeryApiClient = {
     readonly limit?: number;
     readonly signal?: AbortSignal;
   }) => Promise<ApiResult<ReviewFindingListResponse>>;
+  readonly getRunDelivery: (options: {
+    readonly organizationId: string;
+    readonly runId: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ApiResult<RunDeliveryResponse>>;
   readonly listRunDeliveryDecisions: (options: {
     readonly organizationId: string;
     readonly runId: string;
@@ -7312,6 +7318,24 @@ export function createBakeryApiClient({
           },
           { signal: options.signal },
         );
+        return { ok: true, data };
+      } catch (error) {
+        return failed(error);
+      } finally {
+        organizationId = undefined;
+      }
+    },
+
+    async getRunDelivery(options) {
+      organizationId = options.organizationId;
+      try {
+        const data = await client.actions["runDelivery.get"](
+          { id: options.runId },
+          { signal: options.signal },
+        );
+        if (data.runId !== options.runId) {
+          throw new ApiTransportError("protocol", 200);
+        }
         return { ok: true, data };
       } catch (error) {
         return failed(error);

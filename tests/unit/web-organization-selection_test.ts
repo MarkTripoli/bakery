@@ -356,6 +356,7 @@ function fakeApi(
     listRunChecks: rejecting,
     listRunReviews: rejecting,
     listReviewFindings: rejecting,
+    getRunDelivery: rejecting,
     listRunDeliveryDecisions: rejecting,
     listPullRequests: rejecting,
     listMergeAttempts: rejecting,

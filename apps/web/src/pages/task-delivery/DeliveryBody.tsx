@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useState } from "react";
 import * as UI from "@bakery/ui";
 import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { ReferenceLink } from "../../app/ReferenceLink.tsx";
@@ -15,7 +15,8 @@ import {
 } from "./check-copy.ts";
 import { mergeStepCopy } from "./merge-copy.ts";
 import type { CheckRow, DeliveryModel, FindingRow, Try } from "./model.ts";
-import { releaseDetails } from "./release-copy.ts";
+import { environmentWord, releaseDetails } from "./release-copy.ts";
+import type { DeliveryTrace, TracePart } from "./trace.ts";
 
 /** At most this many rows show before "Show all". */
 const SHOWN = 5;
@@ -145,7 +146,9 @@ function Attention(
   if (items.length === 0) return null;
   const shown = all ? items : items.slice(0, SHOWN);
   const what = (item: AttentionItem) =>
-    item.kind === "finding"
+    item.kind === "evidence"
+      ? <UI.Text>{t("tasks.delivery.attention.evidence")}</UI.Text>
+      : item.kind === "finding"
       ? (
         <UI.Stack gap="none">
           <UI.Text>{t("tasks.delivery.attention.finding")}</UI.Text>
@@ -156,7 +159,9 @@ function Attention(
       )
       : <UI.DataText fit>{item.name}</UI.DataText>;
   const why = (item: AttentionItem) =>
-    item.kind === "finding"
+    item.kind === "evidence"
+      ? null
+      : item.kind === "finding"
       ? (
         <UI.ExpandableText
           hideLabel={t("tasks.delivery.showLess")}
@@ -168,7 +173,9 @@ function Attention(
       )
       : <UI.Text>{t(item.why.key, item.why.values)}</UI.Text>;
   const link = (item: AttentionItem) =>
-    item.kind === "finding" ? null : item.rule
+    item.kind === "finding" || item.kind === "evidence"
+      ? null
+      : item.rule
       ? (
         <UI.Link
           href="#run-details"
@@ -249,7 +256,77 @@ function Line(
   );
 }
 
-function Settled({ model }: Readonly<{ model: DeliveryModel }>) {
+function PathPart({ part }: Readonly<{ part: TracePart }>) {
+  const { translate: t } = useI18n();
+  switch (part.kind) {
+    case "issue":
+      return (
+        <>
+          {t("core.reference.kind.issue")}{" "}
+          <ReferenceLink
+            external
+            href={part.url}
+            kind="issue"
+            value={part.key}
+          />
+        </>
+      );
+    case "pullRequest":
+      return (
+        <>
+          {t("core.reference.kind.pullRequest")}{" "}
+          <ReferenceLink
+            external
+            href={part.url}
+            kind="pullRequest"
+            value={`#${part.number}`}
+          />
+        </>
+      );
+    case "merged":
+      return (
+        <>
+          {t("tasks.delivery.path.merged", {
+            commit: UI.shortReference("commit", part.sha),
+          })}
+        </>
+      );
+    case "running":
+      return (
+        <>
+          {t("tasks.delivery.path.running", {
+            environment: environmentWord(t, part.environment),
+          })}
+        </>
+      );
+  }
+}
+
+function PathLine({ parts }: Readonly<{ parts: readonly TracePart[] }>) {
+  return (
+    <Line done key="path" testId="delivery-path-line">
+      <UI.Text>
+        {parts.map((part, index) => (
+          <Fragment key={part.kind}>
+            <PathPart part={part} />
+            {index === parts.length - 1 ? null : (
+              <>
+                <span aria-hidden="true">&nbsp;·</span>
+                {" "}
+              </>
+            )}
+          </Fragment>
+        ))}
+      </UI.Text>
+    </Line>
+  );
+}
+
+function Settled(
+  { model, trace }: Readonly<
+    { model: DeliveryModel; trace: DeliveryTrace | null }
+  >,
+) {
   const { locale, timeZone, translate: t } = useI18n();
   const { checks, review } = model;
   const lines: ReactNode[] = [];
@@ -325,9 +402,12 @@ function Settled({ model }: Readonly<{ model: DeliveryModel }>) {
       </Line>,
     );
   }
-  const pullRequest = model.approval?.state === "approved"
-    ? model.afterApproval.pullRequest
-    : null;
+  const pullRequest = trace !== null || model.approval?.state !== "approved"
+    ? null
+    : model.afterApproval.pullRequest;
+  if (trace !== null && trace.path.length > 0) {
+    lines.push(<PathLine key="path" parts={trace.path} />);
+  }
   if (pullRequest !== null) {
     lines.push(
       <Line done key="pull-request" testId="delivery-pull-request-line">
@@ -665,6 +745,12 @@ function Details(
       summary={t("tasks.delivery.links.details")}
     >
       <UI.Stack>
+        <UI.Text>
+          <UI.Text variant="strong">
+            {t("tasks.delivery.details.commit")}
+          </UI.Text>{" "}
+          <ReferenceText known={known} text={commit} />
+        </UI.Text>
         {model.release === null ? null : (
           <ReleaseGroup
             goBackButton={goBackButton}
@@ -672,12 +758,6 @@ function Details(
             release={model.release}
           />
         )}
-        <UI.Text>
-          <UI.Text variant="strong">
-            {t("tasks.delivery.details.commit")}
-          </UI.Text>{" "}
-          <ReferenceText known={known} text={commit} />
-        </UI.Text>
         {checks.rows.length === 0 ? null : (
           <UI.Stack gap="compact">
             <UI.Inline gap="compact">
@@ -798,16 +878,20 @@ function Details(
  * attention, one settled line, and two closed links. Each fact has one home.
  */
 export function DeliveryBody(
-  { goBackButton, model, onOpenRules }: Readonly<{
+  { goBackButton, model, onOpenRules, trace }: Readonly<{
     goBackButton: ReactNode;
     model: DeliveryModel;
     onOpenRules: () => void;
+    trace: DeliveryTrace | null;
   }>,
 ) {
   return (
     <>
-      <Attention items={attentionItems(model)} onOpenRules={onOpenRules} />
-      <Settled model={model} />
+      <Attention
+        items={attentionItems(model, trace?.unknownEvidence === true)}
+        onOpenRules={onOpenRules}
+      />
+      <Settled model={model} trace={trace} />
       {model.checks.rows.length === 0 && model.review === null &&
           model.release === null
         ? null
