@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "f71fb93381d0aeb7399d670efb36516e6eaa1ccd",
+    "a0d2618e4daaa6003ff89ac88b07c7240b599df1",
   ];
+  const batchRuleFieldsBase = "f71fb93381d0aeb7399d670efb36516e6eaa1ccd";
+  const batchRuleFieldsDigest =
+    "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16";
   const batchRuleBase = "4a36be5e428a21635f7c821622b4f7eb6763a477";
   const batchRuleDigest =
     "sha256:e4adf2dbf4b7d7a3b59230259dbf384397914c0aa7cd4f52af70b3870e0a949c";
@@ -1368,6 +1371,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    batchRuleFields,
     batchRule,
     comparisonNames,
     deployLink,
@@ -1385,6 +1389,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      batchRuleFields,
       batchRule,
       comparisonNames,
       deployLink,
@@ -1405,6 +1410,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[batchRuleFieldsBase], batchRuleFieldsDigest],
       [[batchRuleBase], batchRuleDigest],
       [[comparisonNamesBase], comparisonNamesDigest],
       [[deployLinkBase], deployLinkDigest],

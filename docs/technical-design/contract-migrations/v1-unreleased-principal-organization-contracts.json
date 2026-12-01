@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "f71fb93381d0aeb7399d670efb36516e6eaa1ccd"
+    "a0d2618e4daaa6003ff89ac88b07c7240b599df1"
   ],
   "status": "approved",
   "allowBreaking": true,
   "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
-  "reason": "Rebound onto main f71fb933: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for 4a36be5e is displaced.",
+  "reason": "Rebound onto main a0d2618e: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for f71fb933 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f71fb93381d0aeb7399d670efb36516e6eaa1ccd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
+      "reason": "Rebound onto main f71fb933: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for 4a36be5e is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
