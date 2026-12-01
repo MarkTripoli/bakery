@@ -1,3 +1,4 @@
+import type { ApiFailure } from "../api/client.ts";
 import { machineBadge } from "./machine-state.ts";
 import {
   ENROLLMENT_CAPABILITIES,
@@ -26,6 +27,14 @@ export function addProblems(answers: AddAnswers): AddProblem[] {
   if (answers.name.trim().length > ADD_NAME_MAX) problems.push("nameTooLong");
   if (parsedSlots(answers.slots) === null) problems.push("slotsInvalid");
   return problems;
+}
+
+export function refusesName(failure: ApiFailure): boolean {
+  return failure.kind === "problem" &&
+    failure.problem.code === "VALIDATION_FAILED" &&
+    (failure.problem.issues ?? []).some((issue) =>
+      issue.path === "/name" || issue.path === "name"
+    );
 }
 
 export type CommandInput = Readonly<{

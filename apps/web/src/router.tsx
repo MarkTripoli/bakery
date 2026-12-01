@@ -2640,9 +2640,7 @@ const revokeRoute = createRoute({
   validateSearch: (
     search: Record<string, unknown>,
   ): { session?: string } => ({
-    session: typeof search.session === "string" && isUuid(search.session)
-      ? search.session
-      : undefined,
+    session: typeof search.session === "string" ? search.session : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
