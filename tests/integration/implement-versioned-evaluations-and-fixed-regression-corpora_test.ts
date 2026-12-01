@@ -1535,6 +1535,18 @@ Deno.test("a model scorer is refused unless its agent version bills the same har
       { ...pinned, agentVersionId: disabled },
       "model_scorer_agent_disabled",
     );
+    const malformed = await billedScorerAgent(fixture);
+    await fixture.pgDatabase.query(
+      `update bakery.agent_versions
+        set config = config || '{"billing": {"model": 7}}'::jsonb
+        where id = $1`,
+      [malformed],
+    );
+    await refuse(
+      "malformed-agent",
+      { ...pinned, agentVersionId: malformed },
+      "model_scorer_agent_invalid",
+    );
     const codexAgent = await billedScorerAgent(fixture, "codex", "gpt-6.2-sol");
     await ok(
       await call(fixture, "POST", "/v1/evaluation-definitions", {
