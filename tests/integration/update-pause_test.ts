@@ -397,6 +397,20 @@ Deno.test("a rollback pause with no claimed work drains and says so in the resul
     assertEquals(audit.details.drained, true);
   }));
 
+Deno.test("a rollback pause that fails after taking the switch gives the installation back", () =>
+  withFixture(async (fixture) => {
+    await assertRejects(
+      () =>
+        pauseForRollback(transact(fixture.pgDatabase), {
+          sleep: () => Promise.reject(new Error("pause lost")),
+        }),
+      Error,
+      "pause lost",
+    );
+    assertEquals((await switchRow(fixture)).state, "off");
+    assertEquals(await guard(fixture), "open");
+  }));
+
 Deno.test("a rollback pause holds an outside action the broken release had in flight", () =>
   withFixture(async (fixture) => {
     await seedEffect(

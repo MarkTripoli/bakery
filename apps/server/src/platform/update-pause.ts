@@ -276,11 +276,16 @@ export async function pauseForRollback(
   options: PauseOptions = {},
 ): Promise<UpdatePauseResult> {
   await transact(enterUpdatePause);
-  const drained = await waitForQuiet(transact, options);
-  return await transact(async (transaction) => {
-    if (!drained) await forceQuiesced(transaction);
-    return await checkpointPause(transaction, { drained, rollback: true });
-  });
+  try {
+    const drained = await waitForQuiet(transact, options);
+    return await transact(async (transaction) => {
+      if (!drained) await forceQuiesced(transaction);
+      return await checkpointPause(transaction, { drained, rollback: true });
+    });
+  } catch (failure) {
+    await transact(releaseUpdatePause);
+    throw failure;
+  }
 }
 
 type PauseOptions = {
