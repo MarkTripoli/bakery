@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e",
+    "868347327e08de2bdeea36c3aa3812fa16f11415",
   ];
+  const draftOriginReadRebindBase = "9e9eb45b472b533b1b9f8cb926aefa33448bfa4e";
+  const draftOriginReadRebindDigest =
+    "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d";
   const draftOriginEnumRebindBase = "4216d2937556d52f6a5a5e9c443cc3535f73cb4f";
   const draftOriginEnumRebindDigest =
     "sha256:40ef6c60d59ba2471105b9d211e01930df84ac9a656b91738fef3a4385885129";
@@ -938,7 +941,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d";
+    "sha256:03261d8b26fa7eb4008bb46692f0e7c0990e27d7d16febdb8941f3ee94c17dda";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1386,6 +1389,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    draftOriginReadRebind,
     draftOriginEnumRebind,
     draftOriginRebind,
     rollbackWordingRebind,
@@ -1409,6 +1413,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      draftOriginReadRebind,
       draftOriginEnumRebind,
       draftOriginRebind,
       rollbackWordingRebind,
@@ -1435,6 +1440,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[draftOriginReadRebindBase], draftOriginReadRebindDigest],
       [[draftOriginEnumRebindBase], draftOriginEnumRebindDigest],
       [[draftOriginRebindBase], draftOriginRebindDigest],
       [[rollbackWordingRebindBase], rollbackWordingRebindDigest],
