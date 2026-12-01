@@ -343,6 +343,7 @@ function fakeApi(
     listNotifications: rejecting,
     notificationCount: rejecting,
     resolveNotificationTarget: rejecting,
+    getNotification: rejecting,
     createSkill: rejecting,
     openSkillDraft: rejecting,
     getSkillDraft: rejecting,

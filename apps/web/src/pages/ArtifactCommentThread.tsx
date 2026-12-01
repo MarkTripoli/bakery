@@ -27,6 +27,8 @@ export function ArtifactCommentThread(
     artifact,
     viewVersionId,
     selected,
+    selectable = true,
+    shared = false,
     busy,
     onSelect,
     onReply,
@@ -39,6 +41,8 @@ export function ArtifactCommentThread(
     readonly artifact: ArtifactResponse;
     readonly viewVersionId: string;
     readonly selected: boolean;
+    readonly selectable?: boolean;
+    readonly shared?: boolean;
     readonly busy: boolean;
     readonly onSelect: (value: boolean) => void;
     readonly onReply: () => void;
@@ -57,6 +61,12 @@ export function ArtifactCommentThread(
     ...effectiveAccessQueryOptions(api, scope),
     enabled: scope.organizationId !== null,
   });
+  const when = (iso: string) =>
+    new Intl.DateTimeFormat(locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone,
+    }).format(new Date(iso));
   const canEdit = (comment: ArtifactCommentResponse) =>
     !comment.deletedAt &&
     ((!profile.isError && profile.data?.principalId === comment.authorId) ||
@@ -97,11 +107,7 @@ export function ArtifactCommentThread(
         title={t("artifact.comments.discussion")}
         author={authorOf(root.authorName)}
         initials={initialsOf(authorOf(root.authorName))}
-        timestamp={new Intl.DateTimeFormat(locale, {
-          dateStyle: "medium",
-          timeStyle: "short",
-          timeZone,
-        }).format(new Date(root.createdAt))}
+        timestamp={when(root.createdAt)}
         body={root.deletedAt ? t("artifact.comments.deleted") : root.body}
         location={root.artifactVersionId !== viewVersionId
           ? t("artifact.comments.fromRevision")
@@ -152,7 +158,7 @@ export function ArtifactCommentThread(
           disabled: busy,
           pressed: composer !== undefined,
         }}
-        resolveAction={root.deletedAt ? undefined : {
+        resolveAction={root.deletedAt || shared ? undefined : {
           label: t(
             root.status === "resolved"
               ? "artifact.comments.reopen"
@@ -168,19 +174,21 @@ export function ArtifactCommentThread(
       {canEdit(root)
         ? <ArtifactCommentEditor comment={root} onUpdated={onUpdated} />
         : null}
-      <UI.Link
-        href={`/tasks/${artifact.taskId}/artifacts/${artifact.id}?version=${
-          encodeURIComponent(root.artifactVersionId)
-        }&comment=${encodeURIComponent(root.id)}`}
-      >
-        {t("artifact.comments.original")}
-      </UI.Link>
+      {shared ? null : (
+        <UI.Link
+          href={`/tasks/${artifact.taskId}/artifacts/${artifact.id}?version=${
+            encodeURIComponent(root.artifactVersionId)
+          }&comment=${encodeURIComponent(root.id)}`}
+        >
+          {t("artifact.comments.original")}
+        </UI.Link>
+      )}
       <UI.Inline gap="compact">
         <UI.Button variant="secondary" onClick={() => setExpanded(!expanded)}>
           {t("artifact.comments.replies")}
         </UI.Button>
       </UI.Inline>
-      {!root.deletedAt && artifact.taskTitle
+      {!root.deletedAt && selectable && artifact.taskTitle
         ? (
           <UI.Checkbox
             checked={selected}
