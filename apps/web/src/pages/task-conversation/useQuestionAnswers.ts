@@ -15,6 +15,7 @@ export const TASK_READS = new Set([
   "approvals.list",
   "runRequests.list",
   "questions.list",
+  "workflowDefinitionProposals.list",
   "tasks.get",
   "tasks.list",
 ]);

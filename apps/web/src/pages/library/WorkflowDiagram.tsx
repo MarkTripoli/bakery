@@ -29,6 +29,7 @@ import {
   STEP_SIZE,
   WIRE_LENGTH,
 } from "./canvas-graph.ts";
+import type { SuggestionMark } from "./suggested-edit.ts";
 import type {
   GroupLabel,
   Tree,
@@ -90,7 +91,12 @@ export type DiagramProps = {
   readonly detail?: (uses: string, id: string) => ReactNode;
   readonly lines?: ReadonlyMap<string, string>;
   readonly view?: "diagram" | "outline";
+  readonly marks?: ReadonlyMap<string, SuggestionMark>;
 };
+
+const MARK_TONE: Readonly<
+  Record<SuggestionMark, "success" | "information" | "neutral">
+> = { new: "success", changed: "information", removed: "neutral" };
 
 const GROUP_LABEL: Readonly<Record<GroupLabel, string>> = {
   yes: "library.editor.group.yes",
@@ -121,6 +127,7 @@ export function WorkflowDiagram(
     detail,
     editable,
     lines,
+    marks,
     onAdd,
     onPick,
     onPickClose,
@@ -372,10 +379,27 @@ export function WorkflowDiagram(
       ),
     [graph],
   );
-  const markedName = (node: TreeStep, marked: boolean): string =>
-    marked && editedInCode !== undefined
+  const markedName = (node: TreeStep, marked: boolean): string => {
+    const base = marked && editedInCode !== undefined
       ? `${stepName(node)} ${editedInCode}.`
       : stepName(node);
+    const mark = marks?.get(node.id);
+    return mark === undefined
+      ? base
+      : translate(`library.suggested.step.${mark}` as never, { step: base });
+  };
+  const chipOf = (node: TreeStep): ReactNode => {
+    const mark = marks?.get(node.id);
+    return mark === undefined ? null : (
+      <UI.Badge tone={MARK_TONE[mark]}>
+        {translate(`library.suggested.chip.${mark}` as never)}
+      </UI.Badge>
+    );
+  };
+  const titleOf = (node: TreeStep): ReactNode =>
+    marks?.get(node.id) === "removed"
+      ? <del>{cardName(node)}</del>
+      : cardName(node);
 
   const card = (node: TreeStep): ReactNode => {
     const facts = stepFacts(node);
@@ -385,10 +409,11 @@ export function WorkflowDiagram(
         <UI.StepCard
           aria-label={markedName(node, marked)}
           codeMark={marked ? codeMark() : undefined}
+          faded={marks?.get(node.id) === "removed"}
           icon={facts.glyph === undefined
             ? undefined
             : <UI.IconGlyph name={facts.glyph as never} size="small" />}
-          title={cardName(node)}
+          title={titleOf(node)}
           selected={selectedId === node.id}
           needsSetup={facts.drawing}
           needsSetupLabel={translate("library.editor.card.needsSetup" as never)}
@@ -398,9 +423,16 @@ export function WorkflowDiagram(
             })
           )}
           summary={facts.summary}
-          detail={facts.extra === undefined
+          detail={facts.extra === undefined && marks?.get(node.id) === undefined
             ? undefined
-            : <span data-step-extra="true">{facts.extra}</span>}
+            : (
+              <>
+                {chipOf(node)}
+                {facts.extra === undefined
+                  ? null
+                  : <span data-step-extra="true">{facts.extra}</span>}
+              </>
+            )}
           disabled={!canManage}
           onClick={() => onSelect(node.id)}
         />
@@ -600,6 +632,7 @@ export function WorkflowDiagram(
         add={outlineAdd(node.id)}
         codeMark={marked ? codeMark() : undefined}
         data-card={node.id}
+        faded={marks?.get(node.id) === "removed"}
         icon={facts.glyph === undefined
           ? undefined
           : <UI.IconGlyph name={facts.glyph as never} size="small" />}
@@ -609,12 +642,21 @@ export function WorkflowDiagram(
         onSelect={canManage ? () => onSelect(node.id) : undefined}
         selectLabel={markedName(node, marked)}
         selected={selectedId === node.id}
-        summary={facts.extra === undefined ? facts.summary : (
-          <>
-            {facts.summary} <span data-step-extra="true">{facts.extra}</span>
-          </>
-        )}
-        title={cardName(node)}
+        summary={facts.extra === undefined &&
+            marks?.get(node.id) === undefined
+          ? facts.summary
+          : (
+            <>
+              {chipOf(node)} {facts.summary}
+              {facts.extra === undefined ? null : (
+                <>
+                  {" "}
+                  <span data-step-extra="true">{facts.extra}</span>
+                </>
+              )}
+            </>
+          )}
+        title={titleOf(node)}
       />
     );
   };

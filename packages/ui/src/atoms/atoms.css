@@ -242,6 +242,15 @@
     inline-size: 100%;
   }
 }
+@media (max-width: 743px) {
+  .ui-inline--stack {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ui-inline--stack > .ui-button {
+    inline-size: 100%;
+  }
+}
 .ui-inline--split {
   align-items: start;
   display: grid;

@@ -180,6 +180,7 @@ import type {
   UsageSummary,
   UserPreferences,
   UserProfile,
+  ValidationReportResponse,
   WorkerAttemptListResponse,
   WorkerAttemptState,
   WorkerComponentListResponse,
@@ -189,9 +190,12 @@ import type {
   WorkerProviderAuthAttemptResponse,
   WorkerProviderBindingListResponse,
   WorkerResponse,
+  WorkflowDefinitionProposalListResponse,
   WorkflowDefinitionResponse,
   WorkflowDraftRevisionListResponse,
+  WorkflowEditProposalResponse,
   WorkflowPresetListResponse,
+  WorkflowValidationInput,
   WorkflowVersionResponse,
   WorkflowVersionSkills,
 } from "./client.ts";
@@ -4059,6 +4063,61 @@ export function workflowVersionsQueryOptions(
   });
 }
 
+export function workflowEditProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowEditProposals">,
+  scope: ApiScope,
+  workflowId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse[], ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposals", {
+      workflowId,
+    }),
+    queryFn: async ({ signal }) => {
+      const items: WorkflowEditProposalResponse[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < LIBRARY_COLLECTION_PAGES; page += 1) {
+        const read = unwrap(
+          await client.listWorkflowEditProposals({
+            organizationId: requireOrganization(scope),
+            workflowId,
+            cursor,
+            limit: 100,
+            signal,
+          }),
+        );
+        items.push(...read.items);
+        if (read.nextCursor === null) break;
+        cursor = read.nextCursor;
+      }
+      return items;
+    },
+    enabled: Boolean(scope.organizationId) && workflowId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowEditProposalQueryOptions(
+  client: Pick<BakeryApiClient, "getWorkflowEditProposal">,
+  scope: ApiScope,
+  proposalId: string,
+) {
+  return queryOptions<WorkflowEditProposalResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "library.workflowEditProposal", {
+      proposalId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.getWorkflowEditProposal({
+          organizationId: requireOrganization(scope),
+          proposalId,
+          signal,
+        }),
+      ),
+    enabled: Boolean(scope.organizationId) && proposalId !== "",
+    retry: retryNetworkOnce,
+  });
+}
+
 export function workflowDraftRevisionsQueryOptions(
   client: Pick<BakeryApiClient, "listWorkflowDraftRevisions">,
   scope: ApiScope,
@@ -4299,6 +4358,53 @@ export function conversationTurnsQueryOptions(
           signal,
         }),
       ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionProposalsQueryOptions(
+  client: Pick<BakeryApiClient, "listWorkflowDefinitionProposals">,
+  scope: ApiScope,
+  conversationId: string,
+) {
+  return queryOptions<WorkflowDefinitionProposalListResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.list", {
+      conversationId,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.listWorkflowDefinitionProposals({
+          organizationId: requireOrganization(scope),
+          conversationId,
+          limit: 25,
+          signal,
+        }),
+      ),
+    retry: retryNetworkOnce,
+  });
+}
+
+export function workflowDefinitionCheckQueryOptions(
+  client: Pick<BakeryApiClient, "validateWorkflow">,
+  scope: ApiScope,
+  proposalId: string,
+  digest: string,
+  definition: WorkflowValidationInput["definition"],
+) {
+  return queryOptions<ValidationReportResponse, ApiFailure>({
+    queryKey: protectedQueryKey(scope, "workflowDefinitionProposals.check", {
+      proposalId,
+      digest,
+    }),
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await client.validateWorkflow({
+          organizationId: requireOrganization(scope),
+          input: { definition },
+          signal,
+        }),
+      ),
+    staleTime: Infinity,
     retry: retryNetworkOnce,
   });
 }
