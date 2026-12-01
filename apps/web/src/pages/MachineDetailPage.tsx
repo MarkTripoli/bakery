@@ -52,6 +52,8 @@ import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
 import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
+import { useSoftwareChange } from "./machine-software-change.ts";
+import { isUnderway } from "./machine-maintenance.ts";
 import { accountLines } from "./machine-accounts.ts";
 import { useAccountActions } from "./machine-account-actions.ts";
 import { MachineWork } from "./MachineWork.tsx";
@@ -146,6 +148,7 @@ export function MachineDetailPage(
   const blockers = useQuery(
     dispatchBlockersQueryOptions(api, scope, machineId),
   );
+  const softwareChange = useSoftwareChange(machineId);
   const [componentCursor, setComponentCursor] = useState<string | null>(null);
   const components = useQuery(
     workerComponentsListQueryOptions(api, scope, machineId),
@@ -424,6 +427,8 @@ export function MachineDetailPage(
       agentAccess === "adminOnly" ? componentsRead : agentsKnown,
     )
     : "checking";
+  const updating = isUnderway(softwareChange.card) &&
+    (headerBadge === "ready" || headerBadge === "checking");
   const changeMode = async (mode: MachineMode): Promise<boolean> => {
     if (!organizationId || !workerData) return false;
     setModeBusy(true);
@@ -573,8 +578,15 @@ export function MachineDetailPage(
               : undefined}
             summary={workerData
               ? (
-                <UI.Badge tone={machineBadgeTone(headerBadge)}>
-                  {message(translate, `machines.badge.${headerBadge}`)}
+                <UI.Badge
+                  tone={updating ? "neutral" : machineBadgeTone(headerBadge)}
+                >
+                  {message(
+                    translate,
+                    updating
+                      ? "machines.badge.updating"
+                      : `machines.badge.${headerBadge}`,
+                  )}
                 </UI.Badge>
               )
               : null}
@@ -1185,6 +1197,10 @@ export function MachineDetailPage(
                           onLoadMore={setComponentCursor}
                           isRetired={isRetired}
                           focusChecks={focusChecks}
+                          change={softwareChange}
+                          machine={workerData.name}
+                          isAdmin={isAdmin}
+                          offline={machineBadge(workerData) === "offline"}
                         />
                       )
                       : null,
