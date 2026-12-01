@@ -4536,7 +4536,6 @@
   "files.tab.details": "⟪Details⟫",
   "files.tab.versions": "⟪Versions⟫",
   "files.tab.uses": "⟪Used by⟫",
-  "files.detail.path": "⟪Path⟫",
   "files.detail.kind": "⟪Kind⟫",
   "files.detail.type": "⟪Type⟫",
   "files.detail.size": "⟪Size⟫",
@@ -7308,7 +7307,6 @@
   "library.skills.editor.file.actions": "⟪Actions for {file}⟫",
   "library.skills.editor.file.replace": "⟪Replace⟫",
   "library.skills.editor.addFile.upload": "⟪Upload files⟫",
-  "library.skills.editor.addFile.skipped": "⟪Not added, because a file with that name already exists or the name cannot be used: {names}⟫",
   "library.skills.editor.leave.title": "⟪Leave the editor?⟫",
   "library.skills.editor.leave.body": "⟪What you just typed may not be saved yet.⟫",
   "library.skills.editor.leave.confirm": "⟪Leave anyway⟫",
@@ -8288,5 +8286,15 @@
   "library.skills.editor.problems.code.name_folder": "⟪The name differs from this skill's folder, {folder}. Tools that find skills by folder won't match them.⟫",
   "library.skills.editor.problems.code.skill_md_long": "⟪SKILL.md has {count, number} lines. Agents read all of it each time, so keep it under {limit, number} and move detail into files it links to.⟫",
   "library.skills.editor.problems.code.reference_chain": "⟪This file links to {target}. Agents may not follow a second link, so link to it from SKILL.md instead.⟫",
-  "library.skills.editor.problems.code.template_text": "⟪“{section}” still has the template's example text.⟫"
+  "library.skills.editor.problems.code.template_text": "⟪“{section}” still has the template's example text.⟫",
+  "library.skills.editor.addFile.notAdded.count": "⟪{count} files were not added.⟫",
+  "library.skills.editor.addFile.notAdded.taken": "⟪Already in this skill: {names}. Rename the file on your computer, or remove the one here first.⟫",
+  "library.skills.editor.addFile.notAdded.invalid": "⟪These names use a character a skill file can't have, such as a backslash: {names}. Rename the files, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.full": "⟪The skill has {limit} files, its limit, so these were not added: {names}. Remove files you don't need, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.tooLong": "⟪These names are longer than {limit} characters: {names}. Shorten them, then add them.⟫",
+  "library.skills.editor.addFile.notAdded.more": "⟪{names} and {n} more⟫",
+  "library.skills.editor.frontMatter.summary": "⟪Front matter · lines 1–{end} · {fields}⟫",
+  "library.skills.editor.frontMatter.summaryBare": "⟪Front matter · lines 1–{end}⟫",
+  "library.skills.editor.frontMatter.show": "⟪Show⟫",
+  "library.skills.editor.frontMatter.hide": "⟪Hide⟫"
 }

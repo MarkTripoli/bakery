@@ -4537,7 +4537,6 @@
   "files.tab.details": "⟦Ðëŧàïļš…⟧",
   "files.tab.versions": "⟦Ṽëŕšïôñš…⟧",
   "files.tab.uses": "⟦Ûšëð ƀÿ…⟧",
-  "files.detail.path": "⟦Þàŧĥ⟧",
   "files.detail.kind": "⟦Ķïñð⟧",
   "files.detail.type": "⟦Ŧÿþë⟧",
   "files.detail.size": "⟦Šïžë⟧",
@@ -7308,7 +7307,6 @@
   "library.skills.editor.file.actions": "⟦Àçŧïôñš ƒôŕ {file} ŧëšŧ⟧",
   "library.skills.editor.file.replace": "⟦Ŕëþļàçë…⟧",
   "library.skills.editor.addFile.upload": "⟦Ûþļôàð ƒïļëš ŧë⟧",
-  "library.skills.editor.addFile.skipped": "⟦Ñôŧ àððëð, ƀëçàûšë à ƒïļë ŵïŧĥ ŧĥàŧ ñàɱë àļŕëàðÿ ëẋïšŧš ôŕ ŧĥë ñàɱë çàññôŧ ƀë ûšëð: {names} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "library.skills.editor.leave.title": "⟦Ļëàṽë ŧĥë ëðïŧôŕ? ŧëš⟧",
   "library.skills.editor.leave.body": "⟦Ŵĥàŧ ÿôû ĵûšŧ ŧÿþëð ɱàÿ ñôŧ ƀë šàṽëð ÿëŧ. ŧëšŧ çôþÿ ŧë⟧",
   "library.skills.editor.leave.confirm": "⟦Ļëàṽë àñÿŵàÿ ŧë⟧",
@@ -8288,5 +8286,15 @@
   "library.skills.editor.problems.code.name_folder": "⟦Ŧĥë ñàɱë ðïƒƒëŕš ƒŕôɱ ŧĥïš šķïļļ'š ƒôļðëŕ, {folder}. Ŧôôļš ŧĥàŧ ƒïñð šķïļļš ƀÿ ƒôļðëŕ ŵôñ'ŧ ɱàŧçĥ ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "library.skills.editor.problems.code.skill_md_long": "⟦ŠĶÏĻĻ.ɱð ĥàš {count, number} ļïñëš. Àĝëñŧš ŕëàð àļļ ôƒ ïŧ ëàçĥ ŧïɱë, šô ķëëþ ïŧ ûñðëŕ {limit, number} àñð ɱôṽë ðëŧàïļ ïñŧô ƒïļëš ïŧ ļïñķš ŧô. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "library.skills.editor.problems.code.reference_chain": "⟦Ŧĥïš ƒïļë ļïñķš ŧô {target}. Àĝëñŧš ɱàÿ ñôŧ ƒôļļôŵ à šëçôñð ļïñķ, šô ļïñķ ŧô ïŧ ƒŕôɱ ŠĶÏĻĻ.ɱð ïñšŧëàð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
-  "library.skills.editor.problems.code.template_text": "⟦“{section}” šŧïļļ ĥàš ŧĥë ŧëɱþļàŧë'š ëẋàɱþļë ŧëẋŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "library.skills.editor.problems.code.template_text": "⟦“{section}” šŧïļļ ĥàš ŧĥë ŧëɱþļàŧë'š ëẋàɱþļë ŧëẋŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "library.skills.editor.addFile.notAdded.count": "⟦{count} ƒïļëš ŵëŕë ñôŧ àððëð. ŧëšŧ çôþ⟧",
+  "library.skills.editor.addFile.notAdded.taken": "⟦Àļŕëàðÿ ïñ ŧĥïš šķïļļ: {names}. Ŕëñàɱë ŧĥë ƒïļë ôñ ÿôûŕ çôɱþûŧëŕ, ôŕ ŕëɱôṽë ŧĥë ôñë ĥëŕë ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "library.skills.editor.addFile.notAdded.invalid": "⟦Ŧĥëšë ñàɱëš ûšë à çĥàŕàçŧëŕ à šķïļļ ƒïļë çàñ'ŧ ĥàṽë, šûçĥ àš à ƀàçķšļàšĥ: {names}. Ŕëñàɱë ŧĥë ƒïļëš, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.skills.editor.addFile.notAdded.full": "⟦Ŧĥë šķïļļ ĥàš {limit} ƒïļëš, ïŧš ļïɱïŧ, šô ŧĥëšë ŵëŕë ñôŧ àððëð: {names}. Ŕëɱôṽë ƒïļëš ÿôû ðôñ'ŧ ñëëð, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "library.skills.editor.addFile.notAdded.tooLong": "⟦Ŧĥëšë ñàɱëš àŕë ļôñĝëŕ ŧĥàñ {limit} çĥàŕàçŧëŕš: {names}. Šĥôŕŧëñ ŧĥëɱ, ŧĥëñ àðð ŧĥëɱ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "library.skills.editor.addFile.notAdded.more": "⟦{names} àñð {n} ɱôŕë ŧëšŧ⟧",
+  "library.skills.editor.frontMatter.summary": "⟦Ƒŕôñŧ ɱàŧŧëŕ · ļïñëš 1–{end} · {fields} ŧëšŧ çôþÿ ŧ⟧",
+  "library.skills.editor.frontMatter.summaryBare": "⟦Ƒŕôñŧ ɱàŧŧëŕ · ļïñëš 1–{end} ŧëšŧ çô⟧",
+  "library.skills.editor.frontMatter.show": "⟦Šĥôŵ⟧",
+  "library.skills.editor.frontMatter.hide": "⟦Ĥïðë⟧"
 }
