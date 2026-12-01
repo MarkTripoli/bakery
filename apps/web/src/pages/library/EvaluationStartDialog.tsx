@@ -16,6 +16,7 @@ import {
   workflowVersionsQueryOptions,
 } from "../../api/query.ts";
 import { failureStatus } from "../../app/async-state.ts";
+import { useShellViewport } from "../../app/responsive.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import {
@@ -49,6 +50,7 @@ export function EvaluationStartDialog(
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const phone = useShellViewport() === "phone";
   const { translate, locale, timeZone } = useI18n();
   const organizationId = scope.organizationId as string;
   const workflows = useQuery(libraryWorkflowsQueryOptions(api, scope));
@@ -377,7 +379,7 @@ export function EvaluationStartDialog(
                 options={datasetOptions}
                 onChange={(event) => patch({ datasetId: event.target.value })}
               />
-              {chosenSet === undefined ? null : (
+              {chosenSet === undefined || !phone ? null : (
                 <UI.Text
                   variant="hint"
                   data-testid="evaluation-start-set-name"

@@ -6,6 +6,7 @@
 
 import {
   BLOCKED_RESUME_CODES,
+  BLOCKED_RESUMES,
   JOURNAL_PHASES,
   PAUSE_REFUSAL_CODES,
   UPDATE_EVENT_KINDS,
@@ -84,6 +85,47 @@ export function failureCode(error) {
   return message.split(":")[0];
 }
 
+const MOVED_REASON = [
+  "tasks, questions or budgets changed while Bakery was paused. A person has",
+  "to check them before work resumes. When they are fine, run:",
+  `  ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
+];
+
+const UNSURE_NEXT = [
+  `See it: ${COMMAND} status --unsure`,
+  `Once it is reconciled, run: ${COMMAND} recover`,
+  `To let work go while it stays held: ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
+];
+
+function rollbackHeldLines(code, context) {
+  const opening = [
+    `Went back. Bakery is running ${short(context.active)}.`,
+    "The database was not changed.",
+    ...rollbackPauseLines(context.paused),
+  ];
+  if (code === BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED) {
+    return [...opening, "Work is still held, because", ...MOVED_REASON];
+  }
+  return [
+    ...opening,
+    "Work is still held: an outside action may or may not have happened",
+    "while Bakery was paused. It is held: Bakery will not send it again.",
+    ...UNSURE_NEXT,
+  ];
+}
+
+export function rollbackPauseLines(paused) {
+  if (!paused) return [];
+  return [
+    paused.drained
+      ? "Work was quiet before the switch."
+      : "Work did not finish in time, so it was stopped for the switch.",
+    `${plural(paused.attemptsFenced, "running attempt")} stopped, ${
+      plural(paused.effectsHeld, "outside action")
+    } held.`,
+  ];
+}
+
 function running(context) {
   return context.active
     ? `Bakery is still running ${short(context.active)}.`
@@ -105,6 +147,9 @@ export function failureLines(error, context = {}) {
   const current = short(context.active);
   const previous = short(context.previous);
   const lines = (...rows) => [...rows, tail];
+  if (context.command === "rollback" && BLOCKED_RESUMES.includes(code)) {
+    return lines(...rollbackHeldLines(code, context));
+  }
   switch (code) {
     case "ROOT_REQUIRED":
       return lines(
@@ -160,19 +205,15 @@ export function failureLines(error, context = {}) {
     case BLOCKED_RESUME_CODES.UPDATE_STATE_MOVED:
       return lines(
         "Blocked: state moved during the update.",
-        `${running(context)} Work stays paused, because tasks, questions`,
-        "or budgets changed while Bakery was paused. A person has to check",
-        "them before work resumes. When they are fine, run:",
-        `  ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
+        `${running(context)} Work stays paused, because`,
+        ...MOVED_REASON,
       );
     case BLOCKED_RESUME_CODES.UPDATE_EFFECT_UNCERTAIN:
       return lines(
         "Blocked: an outside action may or may not have happened during the",
         `update. ${running(context)} It is held: Bakery will not send it`,
         "again. Work stays paused until a person checks it.",
-        `See it: ${COMMAND} status --unsure`,
-        `Once it is reconciled, run: ${COMMAND} recover`,
-        `To let work go while it stays held: ${COMMAND} recover ${UPDATE_FLAGS.AcceptMoved}`,
+        ...UNSURE_NEXT,
       );
     case PAUSE_REFUSAL_CODES.DRAIN_TIMEOUT:
       return lines(
@@ -309,6 +350,17 @@ export function failedStepLine(step, total = STEP_LABELS.length, code = "") {
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+function resumedLines(resumed) {
+  if (resumed) return [`${carriedOverLine(resumed)} Work has resumed.`];
+  if (resumed === null) {
+    return [
+      "Work could not be resumed just now. It starts again by itself within",
+      `35 minutes, or run: ${COMMAND} recover`,
+    ];
+  }
+  return [];
+}
+
 /** "Carried over: 3 tasks, 1 approval, 2 open questions." */
 export function carriedOverLine(counts) {
   return `Carried over: ${plural(counts.tasks, "task")}, ${
@@ -334,26 +386,25 @@ function unsureLinesFor(counts) {
  * waited through an update: the counts when work was resumed, null when it could
  * not be (the pause then lapses by itself), undefined when nothing was paused.
  */
-export function completionLines(command, state, before, resumed) {
+export function completionLines(command, state, before, resumed, paused) {
   const active = state.active?.sha;
   if (command === "rollback") {
     return [
       `Went back. Bakery is running ${short(active)}.`,
       "The database was not changed.",
+      ...rollbackPauseLines(paused),
+      ...resumedLines(resumed),
+      ...unsureLinesFor(resumed),
     ];
   }
   if (before?.active?.sha === active) {
     return [`Bakery is already running ${short(active)}. Nothing was changed.`];
   }
-  const lines = [`Updated. Bakery is running ${short(active)}.`];
-  if (resumed) lines.push(`${carriedOverLine(resumed)} Work has resumed.`);
-  else if (resumed === null) {
-    lines.push(
-      "Work could not be resumed just now. It starts again by itself within",
-      `35 minutes, or run: ${COMMAND} recover`,
-    );
-  }
-  lines.push(...unsureLinesFor(resumed));
+  const lines = [
+    `Updated. Bakery is running ${short(active)}.`,
+    ...resumedLines(resumed),
+    ...unsureLinesFor(resumed),
+  ];
   if (state.previous?.sha) {
     lines.push(
       `${short(state.previous.sha)} is kept so you can go back:`,

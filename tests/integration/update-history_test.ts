@@ -36,6 +36,7 @@ type Event = {
   fromRelease: string | null;
   toRelease: string | null;
   detail: string | null;
+  workHeld: string | null;
   dismissedAt: string | null;
 };
 type Status = {
@@ -586,4 +587,34 @@ Deno.test("a new incident after a dismissed one shows again, and a later success
       toRelease: C,
     });
     assertEquals((await status(o)).lastFailure, null);
+  }));
+
+Deno.test("a rollback whose resume was blocked reads as went back with work held; a plain one does not", () =>
+  withFixture(async (o) => {
+    const rows = [
+      [UpdateEventKind.RolledBack, "UPDATE_STATE_MOVED", 1],
+      [UpdateEventKind.RolledBack, "UPDATE_EFFECT_UNCERTAIN", 2],
+      [UpdateEventKind.RolledBack, null, 3],
+    ] as const;
+    for (const [kind, detail, minute] of rows) {
+      const saved = await record(o, {
+        kind,
+        occurredAt: at(minute),
+        fromRelease: B,
+        toRelease: A,
+        detail,
+      });
+      assert(saved.recorded);
+    }
+    const response = await o.admin("GET", LIST);
+    assertEquals(response.status, 200, await response.clone().text());
+    const page = await response.json() as Page;
+    assertEquals(
+      page.items.map((e) => [e.kind, e.workHeld, e.detail]),
+      [
+        ["rolled_back", null, null],
+        ["rolled_back", "effect_uncertain", null],
+        ["rolled_back", "state_moved", null],
+      ],
+    );
   }));

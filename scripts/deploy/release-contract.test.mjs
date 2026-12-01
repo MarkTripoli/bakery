@@ -1,12 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as contract from "./release-contract.mjs";
-import {
-  ACCEPT_MOVED,
-  BLOCKED_RESUMES,
-  refusalFor,
-  ROLLBACK_PAUSE,
-} from "./release.mjs";
+import { ACCEPT_MOVED, refusalFor, ROLLBACK_PAUSE } from "./release.mjs";
 
 test("the release contract pins every value the launcher and server share", () => {
   assert.deepEqual(contract.UPDATE_EVENT_KINDS, {
@@ -98,7 +93,7 @@ test("the launcher reads refusals and flags from the release contract", () => {
     assert.equal(refusalFor("pause", exit), undefined);
   }
   assert.deepEqual(
-    [...BLOCKED_RESUMES],
+    [...contract.BLOCKED_RESUMES],
     Object.values(contract.BLOCKED_RESUME_CODES),
   );
   assert.equal(ACCEPT_MOVED, contract.UPDATE_FLAGS.AcceptMoved);
