@@ -430,7 +430,7 @@ test.describe("Create with AI", () => {
       .toBeVisible();
     await expect(
       page.getByRole("heading", {
-        name: "Meetings is installed for you and turned on.",
+        name: "Meetings is on.",
       }),
     ).toBeVisible();
     await expect(page.getByText("Meetings is ready.")).toHaveCount(0);
@@ -439,8 +439,6 @@ test.describe("Create with AI", () => {
     ).toBeVisible();
     await expect(page.getByText("turn it off")).toHaveCount(0);
     await expect(page.getByText("turned off")).toHaveCount(0);
-    await expect(page.getByText("is on.")).toHaveCount(0);
-    await expect(page.getByText(/turned on/)).toHaveCount(1);
     const turnOn = fixture.sent[1];
     expect(turnOn.method).toBe("PATCH");
     expect(turnOn.body).toEqual({ status: "enabled" });
@@ -496,7 +494,7 @@ test.describe("Create with AI", () => {
     await page.getByRole("button", { name: "Build plugin" }).click();
     await expect(
       page.getByRole("heading", {
-        name: "Meetings is installed for you and turned on.",
+        name: "Meetings is on.",
       }),
     ).toBeVisible();
     await page.getByRole("button", { name: "Turn off" }).click();
