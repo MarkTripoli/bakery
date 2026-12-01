@@ -17,6 +17,11 @@ import { ScopedOrganizationBlobStore } from "../../apps/server/src/modules/catal
 import type { SkillFileStoreOperations } from "../../apps/server/src/modules/catalog/storage.ts";
 import { commitArtifactVersion } from "../../apps/server/src/modules/knowledge/persistence.ts";
 import { sha256Bytes } from "../../apps/server/src/modules/knowledge/bytes.ts";
+import {
+  definition,
+  runBatch,
+  scoreInBackground,
+} from "../helpers/evaluation-corpus.ts";
 
 type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 type Json = Record<string, unknown>;
@@ -575,29 +580,6 @@ Deno.test("two pins that differ only in the case of the id are one pin with one 
     );
   }));
 
-/** A scorer revision with its own config (a deterministic check is {kind, config}). */
-async function definition(
-  fixture: Fixture,
-  slug: string,
-  evaluatorType: string,
-  config: unknown,
-) {
-  return await ok(
-    await call(fixture, "POST", "/v1/evaluation-definitions", {
-      body: { slug, revision: 1, evaluatorType, config },
-    }),
-    201,
-  );
-}
-
-const runBatch = async (fixture: Fixture, batchId: unknown, status = 200) =>
-  await ok(
-    await call(fixture, "POST", "/v1/evaluation-batches/" + batchId + "/run", {
-      body: {},
-    }),
-    status,
-  );
-
 /** Each case x scorer with its verdict, in a fixed order: result ids are random, so listing order is not. */
 const outcome = (rows: Json[]) =>
   rows.map((r) => [r.caseName, r.scorerId, r.state, r.reason, r.score])
@@ -777,15 +759,25 @@ Deno.test("AC3: a canceled batch is not run, and two runs at once settle each re
       await admitWith(fixture, w, { scorerIds: [check.id] }),
       201,
     );
+    await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
     const both = await Promise.all([
-      call(fixture, "POST", "/v1/evaluation-batches/" + batch.id + "/run", {
-        body: {},
-      }),
-      call(fixture, "POST", "/v1/evaluation-batches/" + batch.id + "/run", {
-        body: {},
-      }),
+      scoreInBackground(fixture, batch.id),
+      scoreInBackground(fixture, batch.id),
     ]);
-    for (const response of both) await ok(response, 200);
+    assertEquals(
+      both.map((b) => b.settled).sort(),
+      [0, 2],
+      "one execution settles both results, the other finds none left",
+    );
     const rows = await results(fixture, batch.id);
     assertEquals(rows.map((r) => [r.state, r.attemptCount]), [["passed", 1], [
       "passed",
@@ -1082,7 +1074,7 @@ Deno.test("a local run reads an inline, a blob-backed and a purged recorded outp
       }),
       201,
     );
-    await runBatch(fixture, batch.id);
+    await runBatch(fixture, batch.id, blobs);
     const rows = await results(fixture, batch.id);
     const by = (name: string) =>
       rows.find((r) => r.caseName === "out-" + name)!;
@@ -1104,3 +1096,109 @@ Deno.test("a local run reads an inline, a blob-backed and a purged recorded outp
     assertEquals(String(by("huge").reason).includes("over the 1048576"), true);
   }, { skillFileStore: objects });
 });
+
+Deno.test("running a batch only admits its offline run; the background step scores it and completes the run", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-bg", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    assertEquals(typeof admitted.runId, "string");
+    assertEquals(admitted.state, "queued");
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["missing", 0], ["missing", 0]],
+      "the request scored nothing",
+    );
+    const runStatus = async () =>
+      (await fixture.pgDatabase.query<{ status: string; step: string }>(
+        `select r.status, s.status as step from bakery.workflow_runs r
+           join bakery.run_steps s
+             on s.organization_id = r.organization_id and s.run_id = r.id
+          where r.organization_id = $1 and r.id = $2`,
+        [fixture.organizationId, admitted.runId],
+      )).rows;
+    assertEquals(await runStatus(), [{ status: "running", step: "running" }]);
+    const requested = await fixture.pgDatabase.query<{ payload: Json }>(
+      `select payload from bakery.domain_events
+        where organization_id = $1 and event_type = 'evaluation.batch.run_requested'
+          and aggregate_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(requested.rows.map((r) => r.payload), [{ batchId: batch.id }]);
+
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 2);
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["passed", 1], ["passed", 1]],
+    );
+    assertEquals(await runStatus(), [{
+      status: "completed",
+      step: "completed",
+    }]);
+    const read = await ok(
+      await call(fixture, "GET", "/v1/evaluation-batches/" + batch.id),
+    );
+    assertEquals(read.state, "completed");
+  }));
+
+Deno.test("a batch canceled after its run was admitted has nothing more settled by the background step", () =>
+  withWorkerFixture(async (fixture) => {
+    const w = await world(fixture);
+    const check = await definition(fixture, "has-hi-cancel", "deterministic", {
+      kind: "contains",
+      config: { substring: "hi" },
+    });
+    const batch = await ok(
+      await admitWith(fixture, w, { scorerIds: [check.id] }),
+      201,
+    );
+    const admitted = await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/run",
+        {
+          body: {},
+        },
+      ),
+    );
+    await ok(
+      await call(
+        fixture,
+        "POST",
+        "/v1/evaluation-batches/" + batch.id + "/cancel",
+        { body: {}, ifMatch: Number(admitted.version) },
+      ),
+    );
+    const scored = await scoreInBackground(fixture, batch.id);
+    assertEquals(scored.settled, 0);
+    assertEquals(
+      (await results(fixture, batch.id)).map((r) => [r.state, r.attemptCount]),
+      [["canceled", 0], ["canceled", 0]],
+    );
+    const attempts = await fixture.pgDatabase.query<{ n: number }>(
+      `select count(*)::int as n from bakery.evaluation_attempts a
+         join bakery.evaluation_results r
+           on r.organization_id = a.organization_id and r.id = a.result_id
+        where r.organization_id = $1 and r.batch_id = $2`,
+      [fixture.organizationId, batch.id],
+    );
+    assertEquals(attempts.rows[0]?.n, 0);
+  }));

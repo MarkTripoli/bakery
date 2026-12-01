@@ -7,6 +7,8 @@
 import { assertEquals } from "@std/assert";
 import { seedEligibleJob } from "./worker-execution.ts";
 import type { withWorkerFixture } from "./worker-execution/scenarios.ts";
+import type { OrganizationBlobStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
+import { scoreEvaluationBatch } from "../../apps/server/src/modules/evaluations/scoring-workflow.ts";
 
 export type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 export type Json = Record<string, unknown>;
@@ -153,16 +155,31 @@ export async function definition(
   );
 }
 
-export const runBatch = async (
+export async function scoreInBackground(
   fixture: Fixture,
   batchId: unknown,
-  status = 200,
-) =>
+  blobStore?: OrganizationBlobStore,
+) {
+  return await scoreEvaluationBatch(fixture.pgDatabase, {
+    organizationId: fixture.organizationId,
+    batchId: String(batchId),
+  }, blobStore);
+}
+
+export async function runBatch(
+  fixture: Fixture,
+  batchId: unknown,
+  blobStore?: OrganizationBlobStore,
+) {
   await ok(
     await call(fixture, "POST", "/v1/evaluation-batches/" + batchId + "/run", {
       body: {},
     }),
-    status,
   );
+  await scoreInBackground(fixture, batchId, blobStore);
+  return await ok(
+    await call(fixture, "GET", "/v1/evaluation-batches/" + batchId),
+  );
+}
 
 /** Each case x scorer with its verdict, in a fixed order: result ids are random, so listing order is not. */
