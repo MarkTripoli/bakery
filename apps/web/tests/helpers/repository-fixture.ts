@@ -75,7 +75,6 @@ export type Options = {
     | "unknown_refusal";
   /** A check that already exists, named by the address (`?check=`). */
   existingCheck?: boolean;
-  /** The repository read names its newest finished check, as a fresh page sees it. */
   newestCheck?: {
     lastPassedAt: string | null;
     lastPassedRevision: number | null;

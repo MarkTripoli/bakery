@@ -789,7 +789,6 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   const observer = observe(page, needles());
   await fundedStep("P4 coordinator turns");
 
-  // Plan first creates the task, no run, and sends the brief as the first message.
   await page.goto("/tasks/new");
   await fillComposer(
     page,
