@@ -156,6 +156,22 @@ test("a change a proposal wrote reads as Bakery's, accepted by the person, and l
   await expect(
     rows.nth(1).getByRole("link", { name: "Bakery, accepted by Dana Okafor" }),
   ).toHaveAttribute("href", `/shared/conversations/${conversationId}`);
+  const brokenWords = await rows.locator("td:first-child").evaluateAll((
+    cells,
+  ) =>
+    cells.flatMap((cell) => {
+      const node = cell.querySelector("p")?.firstChild;
+      if (!(node instanceof Text)) return ["no text"];
+      const text = node.data;
+      return [...text.matchAll(/\S+/g)].filter((word) => {
+        const range = document.createRange();
+        range.setStart(node, word.index!);
+        range.setEnd(node, word.index! + word[0].length);
+        return range.getClientRects().length > 1;
+      }).map((word) => word[0]);
+    })
+  );
+  expect(brokenWords).toEqual([]);
   await still(page, "draft-history-bakery");
 });
 

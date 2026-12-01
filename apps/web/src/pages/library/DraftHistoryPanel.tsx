@@ -214,6 +214,7 @@ export function DraftHistoryPanel(
               {
                 id: "when",
                 header: say("colWhen"),
+                width: "30%",
                 cell: (entry) => (
                   <UI.Text
                     title={new Date(entry.replacedAt).toLocaleString(
@@ -228,11 +229,13 @@ export function DraftHistoryPanel(
               {
                 id: "who",
                 header: say("colWho"),
+                width: "40%",
                 cell: (entry) => whoOf(entry),
               },
               {
                 id: "what",
                 header: say("colWhat"),
+                width: "30%",
                 cell: (entry) => wordsOf(entry),
               },
             ]}
