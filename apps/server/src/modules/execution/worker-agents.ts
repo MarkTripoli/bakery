@@ -62,7 +62,8 @@ const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
   setting.auto_update_set_at as "autoUpdateSetAt",
   setting.version as "settingsVersion",
   component.id as "componentId", component.actual_version as "actualVersion",
-  component.available_version as "latestVersion", component.support,
+  coalesce(release.latest_version, component.available_version)
+    as "latestVersion", component.support,
   component.supported_range as "supportedRange",
   component.sign_in_state as "signIn",
   component.observed_at as "lastDetectedAt"
@@ -70,7 +71,9 @@ const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
   left join bakery.worker_components as component
     on component.organization_id = setting.organization_id
    and component.worker_host_id = setting.worker_host_id
-   and component.agent_key = setting.agent_key`;
+   and component.agent_key = setting.agent_key
+  left join bakery.coding_agent_releases as release
+    on release.agent_key = setting.agent_key`;
 
 const UNKNOWN_FEATURES = Object.freeze({
   steering: null,
