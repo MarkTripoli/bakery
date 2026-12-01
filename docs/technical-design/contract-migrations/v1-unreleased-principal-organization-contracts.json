@@ -1,13 +1,33 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "a0d2618e4daaa6003ff89ac88b07c7240b599df1"
+    "bf651b3dd23c3533ce15aed259234e0f8c47f73c"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:3b4cd85aa46dd5dd623422adb210120c9b68d1342d531bc669c3d5dfeaa49b0a",
-  "reason": "Rebound onto main a0d2618e: #59 marks a rollback whose resume was blocked, so InstallationUpdateEvent gains a required nullable workHeld. The earlier approval is displaced.",
+  "targetCompatibilityDigest": "sha256:31094c3c14ef53c37204c70c824703171867ebd8e6552359a88b1fafedf094ee",
+  "reason": "Rebound onto main bf651b3d: #59 marks a rollback whose resume was blocked, so InstallationUpdateEvent gains a required nullable workHeld. The earlier approval for a0d2618e is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "a0d2618e4daaa6003ff89ac88b07c7240b599df1"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
+      "reason": "Rebound onto main a0d2618e: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for f71fb933 is displaced."
+    },
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f71fb93381d0aeb7399d670efb36516e6eaa1ccd"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:570a48a739dc1978a10e872ff0ca3a6c2b825ea9686c6b7089341dba260aba16",
+      "reason": "Rebound onto main f71fb933: #75 serves the gate rule on the evaluation batch read, so EvaluationBatch gains required repetitions and a nullable minPassRate. The earlier approval for 4a36be5e is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
