@@ -242,10 +242,9 @@ type TargetRow = {
 
 /**
  * Why a turn's proposals cannot be recorded, or null. A target must be an
- * unlisted definition this same conversation's coordinator proposed, or a
- * built-in one, recorded so the person can be offered a copy; accepting a
- * built-in target is refused by the draft writers. Any other listed workflow
- * is edited by people in the editor. The document must fit the draft bound.
+ * unlisted definition this same conversation's coordinator proposed; a
+ * listed workflow is edited by people in the editor, never by a proposal
+ * here. The document must fit the draft bound.
  */
 export async function definitionProposalProblem(
   transaction: PgTransactionClient,
