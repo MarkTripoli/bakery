@@ -246,6 +246,25 @@ function SoftwareSection(
       variant="stack"
       data-testid="machine-software"
     >
+      {change.readFailed
+        ? (
+          <UI.InlineNotice
+            tone="error"
+            action={
+              <UI.Button
+                loading={change.readRetrying}
+                onClick={change.retryRead}
+                type="button"
+                variant="quiet"
+              >
+                {message(translate, "machines.retry")}
+              </UI.Button>
+            }
+          >
+            {message(translate, "machines.software.readFailed")}
+          </UI.InlineNotice>
+        )
+        : null}
       <SoftwareOperationCard
         change={change}
         machine={machine}
@@ -377,6 +396,8 @@ function SoftwareSection(
             translate,
             change.notice === "inProgress"
               ? "machines.software.notice.inProgress"
+              : change.notice === "readFailed"
+              ? "machines.software.notice.readFailed"
               : "machines.software.notice.failed",
           )}
         </UI.Text>

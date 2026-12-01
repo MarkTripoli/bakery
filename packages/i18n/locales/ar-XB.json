@@ -8288,5 +8288,7 @@
   "machines.software.op.expired.body": "⟪{machine} did not come back within a day, so Bakery dropped it.⟫",
   "machines.software.op.cancel": "⟪Cancel⟫",
   "machines.software.op.tryAgain": "⟪Try again⟫",
-  "machines.badge.updating": "⟪Updating⟫"
+  "machines.badge.updating": "⟪Updating⟫",
+  "machines.software.notice.readFailed": "⟪Bakery couldn't check for updates in progress. Press Try again above first.⟫",
+  "machines.software.readFailed": "⟪Bakery couldn't check whether this machine is being updated. Try again before you update anything.⟫"
 }

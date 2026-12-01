@@ -952,7 +952,6 @@ export function workerMaintenanceListQueryOptions(
     },
     enabled: Boolean(scope.organizationId && workerId),
     retry: retryNetworkOnce,
-    refetchInterval: 5_000,
   });
 }
 

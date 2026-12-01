@@ -8288,5 +8288,7 @@
   "machines.software.op.expired.body": "⟦{machine} ðïð ñôŧ çôɱë ƀàçķ ŵïŧĥïñ à ðàÿ, šô Ɓàķëŕÿ ðŕôþþëð ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.cancel": "⟦Çàñçëļ…⟧",
   "machines.software.op.tryAgain": "⟦Ŧŕÿ àĝàïñ ŧ⟧",
-  "machines.badge.updating": "⟦Ûþðàŧïñĝ…⟧"
+  "machines.badge.updating": "⟦Ûþðàŧïñĝ…⟧",
+  "machines.software.notice.readFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ çĥëçķ ƒôŕ ûþðàŧëš ïñ þŕôĝŕëšš. Þŕëšš Ŧŕÿ àĝàïñ àƀôṽë ƒïŕšŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "machines.software.readFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ çĥëçķ ŵĥëŧĥëŕ ŧĥïš ɱàçĥïñë ïš ƀëïñĝ ûþðàŧëð. Ŧŕÿ àĝàïñ ƀëƒôŕë ÿôû ûþðàŧë àñÿŧĥïñĝ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧"
 }

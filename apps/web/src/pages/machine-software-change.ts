@@ -12,7 +12,7 @@ import {
 
 export type PendingChange = Readonly<{ name: string; version: string }>;
 
-export type ChangeNotice = "inProgress" | "failed" | null;
+export type ChangeNotice = "inProgress" | "failed" | "readFailed" | null;
 
 export type SoftwareChange = Readonly<{
   card: OperationCard | null;
@@ -20,6 +20,7 @@ export type SoftwareChange = Readonly<{
   notice: ChangeNotice;
   busy: boolean;
   readFailed: boolean;
+  readRetrying: boolean;
   retryRead: () => void;
   ask: (change: PendingChange) => void;
   dismiss: () => void;
@@ -27,6 +28,8 @@ export type SoftwareChange = Readonly<{
   cancelOperation: () => Promise<void>;
   tryAgain: () => void;
 }>;
+
+const OPEN_OPERATION_POLL_MS = 5_000;
 
 const REFRESHED = [
   "workerMaintenance.list",
@@ -39,9 +42,18 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const queryClient = useQueryClient();
-  const list = useQuery(
-    workerMaintenanceListQueryOptions(api, scope, machineId),
-  );
+  const list = useQuery({
+    ...workerMaintenanceListQueryOptions(api, scope, machineId),
+    refetchInterval: (query) => {
+      const operation = currentOperation(
+        query.state.data?.items ?? [],
+        Date.now(),
+      );
+      return operation !== null && isOpenOperation(operation)
+        ? OPEN_OPERATION_POLL_MS
+        : false;
+    },
+  });
   const operation = currentOperation(list.data?.items ?? [], Date.now());
   const card = operation === null ? null : operationCard(operation);
   const [pending, setPending] = useState<PendingChange | null>(null);
@@ -62,6 +74,10 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
   };
   const isBusy = operation !== null && isOpenOperation(operation);
   const ask = (change: PendingChange) => {
+    if (list.isError) {
+      setNotice("readFailed");
+      return;
+    }
     if (isBusy) {
       setNotice("inProgress");
       return;
@@ -118,7 +134,13 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
     notice,
     busy,
     readFailed: list.isError,
-    retryRead: () => void list.refetch(),
+    readRetrying: list.isError && list.isFetching,
+    retryRead: () =>
+      void list.refetch().then((read) => {
+        if (!read.isError) {
+          setNotice((current) => current === "readFailed" ? null : current);
+        }
+      }),
     ask,
     dismiss: () => setPending(null),
     confirm,

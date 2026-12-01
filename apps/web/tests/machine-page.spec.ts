@@ -56,6 +56,8 @@ type Fixture = {
   changes: Request[];
   operationCancels: Request[];
   changeRefusal: number | null;
+  maintenanceReads: number;
+  maintenanceReadFails: boolean;
 };
 
 function fixture(
@@ -87,6 +89,8 @@ function fixture(
     changes: [],
     operationCancels: [],
     changeRefusal: null,
+    maintenanceReads: 0,
+    maintenanceReadFails: false,
     // The server stores x86_64 as x64: that is what a real machine carries.
     system: { os: "linux", architecture: "x64" },
     ...more,
@@ -140,6 +144,22 @@ async function open(
     }
     if (path.endsWith("/maintenance")) {
       if (route.request().method() !== "POST") {
+        f.maintenanceReads += 1;
+        if (f.maintenanceReadFails) {
+          return route.fulfill({
+            status: 500,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/x",
+              title: "x",
+              status: 500,
+              code: "INTERNAL",
+              retryable: false,
+              requestId: "00000000-0000-4000-8000-00000000f004",
+              traceId: "00000000000000000000000000000004",
+            }),
+          });
+        }
         return route.fulfill(json({ items: f.operations, nextCursor: null }));
       }
       f.changes.push(route.request());
@@ -1702,6 +1722,62 @@ test.describe("machine page: software changes", () => {
     ).toBeVisible();
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
     expect(f.changes).toHaveLength(1);
+  });
+
+  test("a failed read of updates says so, keeps Update enabled and refuses it with the reason", async ({ page }) => {
+    const f = fixture({}, {
+      components: UPDATABLE,
+      maintenanceReadFails: true,
+    });
+    await open(page, f);
+    await openChecks(page);
+    const software = page.getByTestId("machine-software");
+    const notice =
+      "Bakery couldn't check whether this machine is being updated. Try again before you update anything.";
+    await expect(software.getByText(notice)).toBeVisible();
+    await expect(update(page)).toBeEnabled();
+    await shot(page, "machine-page-software-read-failed");
+    await update(page).click();
+    await expect(
+      page.getByRole("alert").filter({
+        hasText:
+          "Bakery couldn't check for updates in progress. Press Try again above first.",
+      }),
+    ).toBeVisible();
+    await shot(page, "machine-page-software-read-failed-pressed");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(f.changes).toHaveLength(0);
+    f.maintenanceReadFails = false;
+    await software.getByRole("button", { name: "Try again" }).click();
+    await expect(software.getByText(notice)).toHaveCount(0);
+    await expect(
+      page.getByRole("alert").filter({
+        hasText: "Press Try again above first.",
+      }),
+    ).toHaveCount(0);
+    await update(page).click();
+    await expect(page.getByRole("alertdialog")).toBeVisible();
+  });
+
+  test("the list of updates is read again only while an update is open", async ({ page }) => {
+    await page.clock.install();
+    const f = fixture({}, { components: UPDATABLE });
+    await open(page, f);
+    await openChecks(page);
+    await expect(update(page)).toBeVisible();
+    const readsAtRest = f.maintenanceReads;
+    await page.clock.runFor(16_000);
+    expect(f.maintenanceReads).toBe(readsAtRest);
+    await update(page).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Update" })
+      .click();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    expect(f.changes).toHaveLength(1);
+    const readsWhileOpen = f.maintenanceReads;
+    await page.clock.runFor(6_000);
+    await expect.poll(() => f.maintenanceReads).toBeGreaterThan(
+      readsWhileOpen,
+    );
   });
 
   test("an offline machine is told the update starts when it is back", async ({ page }) => {

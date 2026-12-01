@@ -8190,6 +8190,8 @@
   "machines.software.confirm.update": "Update",
   "machines.software.notice.inProgress": "Bakery is already changing this machine. Wait for it to finish.",
   "machines.software.notice.failed": "Bakery could not do that. Try again.",
+  "machines.software.notice.readFailed": "Bakery couldn't check for updates in progress. Press Try again above first.",
+  "machines.software.readFailed": "Bakery couldn't check whether this machine is being updated. Try again before you update anything.",
   "machines.software.op.working.title": "Updating {name} to {version}",
   "machines.software.op.working.body": "No new work starts here until it is done.",
   "machines.software.op.waiting.title": "Waiting for running work to finish",
