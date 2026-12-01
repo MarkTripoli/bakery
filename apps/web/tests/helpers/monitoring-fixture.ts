@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { alertRule, stubAlertRules } from "./alerts-fixture.ts";
 import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
@@ -202,6 +203,17 @@ export async function monitoringFixture(
           capabilities: [],
         }),
       }),
+  );
+  await stubAlertRules(
+    page,
+    [
+      "service_down",
+      "worker_lost",
+      "queue_age",
+      "route_incident",
+      "export_loss",
+    ]
+      .map((rule) => alertRule(rule)),
   );
   const items: Destination[] = options.empty ? [] : [
     destination(1, {

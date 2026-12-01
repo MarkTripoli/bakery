@@ -207,6 +207,7 @@ function DestinationEditor(
   return (
     <>
       <MonitoringDestinationScreen
+        dirty={dirty}
         draft={draft}
         editing={editing}
         issues={issues}

@@ -3016,6 +3016,8 @@ const transportSchemas = {
             "prs.turnaroundHours",
             "prs.changedLines",
             "loc.changedLines",
+            "prs.checksFirstPass",
+            "prs.repairRounds",
             "tasks.leadTimeHours",
             "delivery.deploymentFrequency",
             "delivery.changeLeadTimeHours",
@@ -3023,7 +3025,7 @@ const transportSchemas = {
             "delivery.failedDeploymentRecoveryHours",
             "delivery.deploymentReworkRate"
           ],
-          "description": "Allowlisted metric key: prs.opened, prs.merged and prs.closedUnmerged count distinct pull requests by provider time in each bucket; prs.openAtCutoff counts those open at each bucket's end; prs.mergeRate is, for the cohort first opened in each bucket, merged by the window's end over all opened; prs.turnaroundHours is the mean merged minus opened time of pull requests merged in each bucket; prs.changedLines sums additions plus deletions once per distinct merged pull request; loc.changedLines sums the added plus deleted lines of source, test, docs and config files (lock, vendored and generated files excluded) from a complete line count of each merged pull request's head, leaving a pull request with no count, a binary file or a truncated file list unknown. tasks.leadTimeHours is the nearest-rank median hours from a task's first admitted run to its delivery point (its first merged pull request, else its last completed run) for tasks delivered in each bucket, with mean, median, 9-in-10 and where the time went in the summary. The delivery.* keys are the production delivery metrics (deployment frequency, change lead time, change fail rate, failed-deployment recovery time, deployment rework rate); until Bakery records a deployment they answer unknown with reason no_deploy_evidence."
+          "description": "Allowlisted metric key: prs.opened, prs.merged and prs.closedUnmerged count distinct pull requests by provider time in each bucket; prs.openAtCutoff counts those open at each bucket's end; prs.mergeRate is, for the cohort first opened in each bucket, merged by the window's end over all opened; prs.turnaroundHours is the mean merged minus opened time of pull requests merged in each bucket; prs.changedLines sums additions plus deletions once per distinct merged pull request; loc.changedLines sums the added plus deleted lines of source, test, docs and config files (lock, vendored and generated files excluded) from a complete line count of each merged pull request's head, leaving a pull request with no count, a binary file or a truncated file list unknown; prs.checksFirstPass is, for pull requests merged in each bucket, the share whose task's first checked head passed every finished check (unknown with no_check_runs when none was recorded); prs.repairRounds is the mean review cycles after the first of the task behind each merged pull request (unknown with no_review_cycles when it had none). tasks.leadTimeHours is the nearest-rank median hours from a task's first admitted run to its delivery point (its first merged pull request, else its last completed run) for tasks delivered in each bucket, with mean, median, 9-in-10 and where the time went in the summary. The delivery.* keys are the production delivery metrics (deployment frequency, change lead time, change fail rate, failed-deployment recovery time, deployment rework rate); until Bakery records a deployment they answer unknown with reason no_deploy_evidence."
         },
         {
           "name": "from",
@@ -14895,6 +14897,8 @@ const transportSchemas = {
             "prs.turnaroundHours",
             "prs.changedLines",
             "loc.changedLines",
+            "prs.checksFirstPass",
+            "prs.repairRounds",
             "tasks.leadTimeHours",
             "delivery.deploymentFrequency",
             "delivery.changeLeadTimeHours",
@@ -14902,7 +14906,7 @@ const transportSchemas = {
             "delivery.failedDeploymentRecoveryHours",
             "delivery.deploymentReworkRate"
           ],
-          "description": "Allowlisted metric key: prs.opened, prs.merged and prs.closedUnmerged count distinct pull requests by provider time in each bucket; prs.openAtCutoff counts those open at each bucket's end; prs.mergeRate is, for the cohort first opened in each bucket, merged by the window's end over all opened; prs.turnaroundHours is the mean merged minus opened time of pull requests merged in each bucket; prs.changedLines sums additions plus deletions once per distinct merged pull request; loc.changedLines sums the added plus deleted lines of source, test, docs and config files (lock, vendored and generated files excluded) from a complete line count of each merged pull request's head, leaving a pull request with no count, a binary file or a truncated file list unknown. tasks.leadTimeHours is the nearest-rank median hours from a task's first admitted run to its delivery point (its first merged pull request, else its last completed run) for tasks delivered in each bucket, with mean, median, 9-in-10 and where the time went in the summary. The delivery.* keys are the production delivery metrics (deployment frequency, change lead time, change fail rate, failed-deployment recovery time, deployment rework rate); until Bakery records a deployment they answer unknown with reason no_deploy_evidence."
+          "description": "Allowlisted metric key: prs.opened, prs.merged and prs.closedUnmerged count distinct pull requests by provider time in each bucket; prs.openAtCutoff counts those open at each bucket's end; prs.mergeRate is, for the cohort first opened in each bucket, merged by the window's end over all opened; prs.turnaroundHours is the mean merged minus opened time of pull requests merged in each bucket; prs.changedLines sums additions plus deletions once per distinct merged pull request; loc.changedLines sums the added plus deleted lines of source, test, docs and config files (lock, vendored and generated files excluded) from a complete line count of each merged pull request's head, leaving a pull request with no count, a binary file or a truncated file list unknown; prs.checksFirstPass is, for pull requests merged in each bucket, the share whose task's first checked head passed every finished check (unknown with no_check_runs when none was recorded); prs.repairRounds is the mean review cycles after the first of the task behind each merged pull request (unknown with no_review_cycles when it had none). tasks.leadTimeHours is the nearest-rank median hours from a task's first admitted run to its delivery point (its first merged pull request, else its last completed run) for tasks delivered in each bucket, with mean, median, 9-in-10 and where the time went in the summary. The delivery.* keys are the production delivery metrics (deployment frequency, change lead time, change fail rate, failed-deployment recovery time, deployment rework rate); until Bakery records a deployment they answer unknown with reason no_deploy_evidence."
         },
         {
           "name": "from",
@@ -27608,7 +27612,7 @@ const transportSchemas = {
         "from": "timestamp",
         "to": "timestamp",
         "resolution": "enum(minute|hour|day|week)",
-        "unit": "enum(count|ratio|hours|lines)",
+        "unit": "enum(count|ratio|hours|lines|rounds)",
         "cohort": "string",
         "sampleCount": "integer",
         "missingCount": "integer",
@@ -27630,7 +27634,7 @@ const transportSchemas = {
         "from": "Start of the requested time range.",
         "to": "End of the requested time range.",
         "resolution": "Aggregation resolution used for the metric series.",
-        "unit": "Unit of every point value: count of pull requests, ratio from 0 to 1, hours, or lines.",
+        "unit": "Unit of every point value: count of pull requests, ratio from 0 to 1, hours, lines, or repair rounds.",
         "cohort": "Plain-language description of which pull requests each point counts, for the card's subtitle.",
         "sampleCount": "Distinct pull requests that contributed a known value across the window.",
         "missingCount": "Distinct pull requests in the cohort whose value is unknown (no provider time or no diff totals); they are left out, never counted as zero.",
@@ -39104,12 +39108,12 @@ const transportSchemas = {
         "count"
       ],
       "fieldTypes": {
-        "reason": "enum(no_opened_time|no_merged_time|no_closed_time|no_diff_totals|no_line_count|line_count_binary|line_count_truncated|still_open)",
+        "reason": "enum(no_opened_time|no_merged_time|no_closed_time|no_diff_totals|no_line_count|line_count_binary|line_count_truncated|no_check_runs|no_review_cycles|still_open)",
         "count": "integer"
       },
       "description": "One reason records were left out of a metric and how many.",
       "fieldDescriptions": {
-        "reason": "no_opened_time, no_merged_time or no_closed_time: the provider time the metric needs was never read; no_diff_totals: the provider gave no line totals; no_line_count: the merged head has not been counted yet; line_count_binary: the diff holds a binary file whose lines are unknown; line_count_truncated: the provider's file list stopped before every changed file; still_open: the cohort member has not finished, so a completed-only metric cannot count it yet.",
+        "reason": "no_opened_time, no_merged_time or no_closed_time: the provider time the metric needs was never read; no_diff_totals: the provider gave no line totals; no_line_count: the merged head has not been counted yet; line_count_binary: the diff holds a binary file whose lines are unknown; line_count_truncated: the provider's file list stopped before every changed file; no_check_runs: no finished check was recorded for the pull request's task; no_review_cycles: the pull request's task had no review cycle; still_open: the cohort member has not finished, so a completed-only metric cannot count it yet.",
         "count": "How many records were left out for this reason."
       }
     },
@@ -39239,7 +39243,7 @@ const transportSchemas = {
         "closedAt": "timestamp|null",
         "countedAt": "timestamp|null",
         "value": "number|null",
-        "missingReason": "enum(no_opened_time|no_merged_time|no_closed_time|no_diff_totals|no_line_count|line_count_binary|line_count_truncated|still_open)|null",
+        "missingReason": "enum(no_opened_time|no_merged_time|no_closed_time|no_diff_totals|no_line_count|line_count_binary|line_count_truncated|no_check_runs|no_review_cycles|still_open)|null",
         "title": "string|null",
         "requestedAt": "timestamp|null",
         "deliveredAt": "timestamp|null",

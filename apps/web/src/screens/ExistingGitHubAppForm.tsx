@@ -49,6 +49,7 @@ export type ExistingGitHubAppFormProps = {
   readonly stored: StoredSecretRevisions | null;
   readonly onChange: (field: keyof ExistingAppValues, value: string) => void;
   readonly onSubmit: () => void;
+  readonly heading?: boolean;
 };
 
 const STATUS_COPY: Readonly<
@@ -103,7 +104,7 @@ export function parseAppId(value: string): number | null {
  * submit. A stored secret is described by its revision only.
  */
 export function ExistingGitHubAppForm(
-  { mode, values, status, stored, onChange, onSubmit }:
+  { mode, values, status, stored, onChange, onSubmit, heading = true }:
     ExistingGitHubAppFormProps,
 ) {
   const { translate } = useI18n();
@@ -137,7 +138,8 @@ export function ExistingGitHubAppForm(
     show: translate("settings.integrations.existing.show"),
     hide: translate("settings.integrations.existing.hide"),
   };
-  const outcome = status === "idle" || status === "saving"
+  const outcome = status === "idle" || status === "saving" ||
+      status === "saved"
     ? null
     : STATUS_COPY[status];
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -146,13 +148,17 @@ export function ExistingGitHubAppForm(
   };
   return (
     <UI.Stack gap="standard">
-      <UI.Heading level="section">
-        {translate(
-          mode === "register"
-            ? "settings.integrations.existing.heading"
-            : "settings.integrations.replace.heading",
-        )}
-      </UI.Heading>
+      {heading
+        ? (
+          <UI.Heading level="section">
+            {translate(
+              mode === "register"
+                ? "settings.integrations.existing.heading"
+                : "settings.integrations.replace.heading",
+            )}
+          </UI.Heading>
+        )
+        : null}
       <UI.Text variant="muted">
         {translate(
           mode === "register"
