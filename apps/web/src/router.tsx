@@ -136,6 +136,8 @@ import { RevokeClientPage } from "./pages/RevokeClientPage.tsx";
 import { NotificationOpening } from "./notifications/NotificationOpening.tsx";
 import { NotificationsPage } from "./notifications/NotificationsPage.tsx";
 import { type LandingSearch, landingSearch } from "./notifications/landing.ts";
+import { SharedConversationPage } from "./pages/shared/SharedConversationPage.tsx";
+import { SharedDocumentPage } from "./pages/shared/SharedDocumentPage.tsx";
 import { isNotificationView } from "./notifications/presentation.ts";
 import { OAuthConsentPage } from "./pages/OAuthConsentPage.tsx";
 import { createConsentGateway } from "./app/consent-gateway.ts";
@@ -1093,6 +1095,34 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "shared-document",
+    path: "/shared/documents/$artifactId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "forbidden",
+      "unavailable",
+      "offline",
+      "error",
+    ],
+  },
+  {
+    id: "shared-conversation",
+    path: "/shared/conversations/$conversationId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "forbidden",
+      "unavailable",
+      "offline",
+      "error",
+    ],
+  },
+  {
     id: "security",
     path: "/settings/security",
     classification: "production",
@@ -1487,11 +1517,7 @@ const taskDetailRoute = createRoute({
       <TasksPage
         taskId={taskDetailRoute.useParams().taskId}
         landing={landing}
-        stripLanding={() =>
-          void navigate({
-            search: (previous) => ({ ...previous, n: undefined, r: undefined }),
-            replace: true,
-          })}
+        stripLanding={() => void navigate(strippedLanding)}
       />
     );
   },
@@ -1783,6 +1809,16 @@ const agentRoute = createRoute({
   component: () => <AgentPage agentId={agentRoute.useParams().agentId} />,
   errorComponent: ProtectedRouteError,
 });
+
+const strippedLanding = {
+  search: (previous: Record<string, unknown>) => ({
+    ...previous,
+    n: undefined,
+    r: undefined,
+  }),
+  replace: true,
+  resetScroll: false,
+} as const;
 
 const skillAddRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -2570,11 +2606,69 @@ const artifactRetrievalRoute = createRoute({
         artifactId={artifactId}
         taskId={taskId}
         landing={landing}
-        stripLanding={() =>
-          void navigate({
-            search: (previous) => ({ ...previous, n: undefined, r: undefined }),
-            replace: true,
-          })}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const sharedDocumentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shared/documents/$artifactId",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { version?: string; comment?: string } & LandingSearch => ({
+    version: typeof search.version === "string" && isUuid(search.version)
+      ? search.version
+      : undefined,
+    comment: typeof search.comment === "string" && isUuid(search.comment)
+      ? search.comment
+      : undefined,
+    ...landingSearch(search),
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { artifactId } = sharedDocumentRoute.useParams();
+    const { version, comment, ...landing } = sharedDocumentRoute.useSearch();
+    const navigate = sharedDocumentRoute.useNavigate();
+    return (
+      <SharedDocumentPage
+        artifactId={artifactId}
+        version={version}
+        comment={comment}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const sharedConversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shared/conversations/$conversationId",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { message?: string } & LandingSearch => ({
+    message: typeof search.message === "string" && isUuid(search.message)
+      ? search.message
+      : undefined,
+    ...landingSearch(search),
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { conversationId } = sharedConversationRoute.useParams();
+    const { message, ...landing } = sharedConversationRoute.useSearch();
+    const navigate = sharedConversationRoute.useNavigate();
+    return (
+      <SharedConversationPage
+        conversationId={conversationId}
+        message={message}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
       />
     );
   },
@@ -2839,19 +2933,12 @@ const notificationsRoute = createRoute({
           revision={r ?? null}
           onLand={(destination) => {
             const { route, search } = destination;
-            void (route.to === "/tasks/$taskId"
-              ? landNavigate({
-                to: route.to,
-                params: route.params,
-                search,
-                replace: true,
-              })
-              : landNavigate({
-                to: route.to,
-                params: route.params,
-                search,
-                replace: true,
-              }));
+            void landNavigate({
+              to: route.to,
+              params: route.params,
+              search,
+              replace: true,
+            });
           }}
           onBack={() =>
             void navigate({
@@ -3241,6 +3328,8 @@ const routeTree = rootRoute.addChildren([
   settingsScimRoute,
   projectsRoute,
   artifactRetrievalRoute,
+  sharedDocumentRoute,
+  sharedConversationRoute,
   securityRoute,
   sessionsRoute,
   revokeRoute,
