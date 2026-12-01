@@ -8,6 +8,7 @@ import {
   nextBatchSize,
   pendingMeasurements,
   repeatsOf,
+  startFormFrom,
   startProblems,
   startRefusal,
   subjectOf,
@@ -245,4 +246,68 @@ Deno.test("the next batch is at most what one call measures", () => {
   assertEquals(nextBatchSize(4), 4);
   assertEquals(nextBatchSize(2000), 2000);
   assertEquals(nextBatchSize(5000), 2000);
+});
+
+const run = {
+  candidate: { kind: "workflowVersion", id: "w1", version: 6 },
+  datasetId: "d1",
+  scorers: [{ scorerId: "s1" }, { scorerId: "s2" }],
+  repetitions: 3,
+  minPassRate: null,
+  budget: { limitUsd: null },
+};
+const sets = [{ id: "d1" }];
+
+Deno.test("Run again fills the form from the run: what, version, set, checks, gate, repeats", () => {
+  assertEquals(startFormFrom(run, sets, [{ id: "s1" }]), {
+    subject: subjectValue({ kind: "workflow", id: "w1" }),
+    version: "6",
+    datasetId: "d1",
+    scorerIds: ["s1"],
+    gate: "all",
+    rate: "80",
+    repeats: "3",
+    stopAt: "",
+  });
+});
+
+Deno.test("Run again keeps a share gate and its percent, and every pass when the run sets no rate", () => {
+  const gate = (minPassRate: number | null) => {
+    const form = startFormFrom({ ...run, minPassRate }, sets, [{ id: "s1" }]);
+    return [form.gate, form.rate];
+  };
+  assertEquals(gate(0.65), ["rate", "65"]);
+  assertEquals(gate(1), ["rate", "100"]);
+  assertEquals(gate(null), ["all", "80"]);
+});
+
+Deno.test("Run again drops a scorer that can no longer be used and a set that no longer exists", () => {
+  assertEquals(startFormFrom(run, sets, []).scorerIds, []);
+  const gone = startFormFrom(run, [], [{ id: "s1" }]);
+  assertEquals([gone.datasetId, gone.repeats], ["", "3"]);
+});
+
+Deno.test("Run again reads repeats from the run and leaves 1 for a count outside 1 to 5", () => {
+  const repeats = (repetitions: number) =>
+    startFormFrom({ ...run, repetitions }, sets, [{ id: "s1" }]).repeats;
+  assertEquals([repeats(1), repeats(2), repeats(5)], ["1", "2", "5"]);
+  assertEquals([repeats(0), repeats(6), repeats(2.5)], ["1", "1", "1"]);
+});
+
+Deno.test("Run again carries the spending limit without trailing zeros, and nothing when there was none", () => {
+  const stopAt = (limitUsd: string | null) =>
+    startFormFrom({ ...run, budget: { limitUsd } }, sets, [{ id: "s1" }])
+      .stopAt;
+  assertEquals([stopAt("12.5000"), stopAt("200"), stopAt(null)], [
+    "12.5",
+    "200",
+    "",
+  ]);
+});
+
+Deno.test("Run again leaves what and version empty for a pin it cannot read", () => {
+  const form = startFormFrom({ ...run, candidate: { kind: "x" } }, sets, [{
+    id: "s1",
+  }]);
+  assertEquals([form.subject, form.version], ["", ""]);
 });
