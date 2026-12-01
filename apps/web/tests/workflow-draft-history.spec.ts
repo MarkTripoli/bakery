@@ -105,9 +105,14 @@ test("Undo this change sends the draft's version, then the draft and the list sh
   expect(seen.undos[0]).toEqual({ versionId: uuid(1001), ifMatch: '"v1"' });
   await expect(page.locator("[data-card='review']")).toHaveCount(0);
   await expect(page.locator("[data-card='implement']")).toBeVisible();
-  await expect(panel(page).getByRole("row")).toHaveCount(2);
-  await expect(panel(page).getByText("Last change: Added “Implement”."))
+  await expect(panel(page).getByRole("row")).toHaveCount(4);
+  const rows = panel(page).getByRole("row");
+  await expect(rows.nth(1)).toContainText("Undid “Added “Review””");
+  await expect(rows.nth(2)).toContainText("Added “Review”");
+  await expect(rows.nth(3)).toContainText("Added “Implement”");
+  await expect(panel(page).getByText("Last change: Undid “Added “Review””."))
     .toBeVisible();
+  await still(page, "draft-history-undone");
 });
 
 test("a draft changed elsewhere refuses the undo and Reload reads the history again", async ({ page }) => {
@@ -133,6 +138,33 @@ test("a draft with no changes says so and offers no Undo", async ({ page }) => {
     .toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Undo this change" }))
     .toHaveCount(0);
+  await still(page, "draft-history-empty");
+});
+
+test("a history that fails to load says so and Try again reads it", async ({ page }) => {
+  const seen = await open(page, {
+    revisions: REVISIONS,
+    revisionReads: "fail",
+  });
+  await history(page).click();
+  await expect(panel(page).getByRole("button", { name: "Try again" }))
+    .toBeVisible();
+  await still(page, "draft-history-failed");
+  const reads = seen.revisionReads;
+  await panel(page).getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => seen.revisionReads).toBeGreaterThan(reads);
+});
+
+test("the history shows loading rows until the list answers", async ({ page }) => {
+  const seen = await open(page, {
+    revisions: REVISIONS,
+    revisionReads: "hold",
+  });
+  await history(page).click();
+  await expect(panel(page).getByRole("status")).toBeVisible();
+  await still(page, "draft-history-loading");
+  seen.releaseRevisions();
+  await expect(panel(page).getByRole("row")).toHaveCount(3);
 });
 
 test("Show older loads the next page and goes when there is no more", async ({ page }) => {
@@ -145,6 +177,7 @@ test("Show older loads the next page and goes when there is no more", async ({ p
   await open(page, { revisions: many });
   await history(page).click();
   await expect(panel(page).getByRole("row")).toHaveCount(11);
+  await still(page, "draft-history-show-older");
   await panel(page).getByRole("button", { name: "Show older" }).click();
   await expect(panel(page).getByRole("row")).toHaveCount(13);
   await expect(panel(page).getByRole("button", { name: "Show older" }))

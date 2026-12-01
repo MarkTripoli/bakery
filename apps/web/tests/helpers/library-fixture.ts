@@ -104,8 +104,8 @@ export type Options = {
   catalog?: unknown[] | "fail";
   /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
   saveDelayMs?: number;
-  /** The contents the draft has replaced, newest first; each undo drops the first. */
   revisions?: DraftRevisionRow[];
+  revisionReads?: "fail" | "hold";
   /** An undo that answers 412 (the draft changed since the list loaded) or 500. */
   undo?: "stale" | "fail";
 };
@@ -159,6 +159,18 @@ const workflowBody = (item: Definition) => ({
     sourceDigest: null,
   },
 });
+const digestOf = (steps: unknown): string => {
+  const text = JSON.stringify(steps);
+  let hash = 2166136261;
+  const parts: string[] = [];
+  for (let round = 0; round < 8; round += 1) {
+    for (let index = 0; index < text.length; index += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(index) ^ round, 16777619) >>> 0;
+    }
+    parts.push(hash.toString(16).padStart(8, "0"));
+  }
+  return parts.join("");
+};
 const versionBody = (row: VersionRow) => ({
   id: row.id,
   workflowId: row.workflowId,
@@ -174,7 +186,9 @@ const versionBody = (row: VersionRow) => ({
     steps: row.spec ?? row.steps,
     ...(row.agents ? { agents: row.agents } : {}),
   },
-  digest: String(row.revision).padStart(2, "0").repeat(32),
+  digest: row.status === "draft"
+    ? digestOf(row.steps)
+    : String(row.revision).padStart(2, "0").repeat(32),
   status: row.status,
   createdBy: uuid(1),
   createdAt: row.createdAt ?? "2026-02-0" + Math.min(row.revision, 9) +
@@ -253,6 +267,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     presetReads: 0,
     /** Reads of a version's skills, and what the next one answers (a test may change it). */
     skillReads: 0,
+    releaseRevisions: (): void => undefined,
     skillsAnswer: options.skills as Options["skills"],
     /** Reads of the skills catalog, and what the next one answers. */
     catalogReads: 0,
@@ -441,6 +456,9 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     },
   );
   const revisions = (options.revisions ?? []).map((row) => ({ ...row }));
+  const revisionsHeld = new Promise<void>((resolve) => {
+    seen.releaseRevisions = resolve;
+  });
   const revisionBody = (row: DraftRevisionRow, version: number) => ({
     id: row.id,
     workflowId: versions[0]?.workflowId ?? "",
@@ -448,7 +466,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     draftVersion: version,
     sourceYaml: "",
     definition: { kind: "fixed", steps: row.steps },
-    digest: String(row.id).replace(/\D/g, "").padStart(64, "0").slice(-64),
+    digest: digestOf(row.steps),
     starts: [],
     writtenBy: row.replacedBy,
     replacedBy: row.replacedBy,
@@ -456,8 +474,12 @@ export async function libraryFixture(page: Page, options: Options = {}) {
   });
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/draft-revisions$/.test(url.pathname),
-    (route) => {
+    async (route) => {
       seen.revisionReads += 1;
+      if (options.revisionReads === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      if (options.revisionReads === "hold") await revisionsHeld;
       const url = new URL(route.request().url());
       const from = Number(url.searchParams.get("cursor") ?? 0);
       const limit = Number(url.searchParams.get("limit") ?? 25);
@@ -487,11 +509,17 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       if (options.undo === "fail") {
         return route.fulfill(problem(500, "INTERNAL_ERROR"));
       }
-      const back = revisions.shift();
+      const back = revisions[0];
       const row = versions.find((one) => one.id === parts[5]);
       if (back === undefined || row === undefined) {
         return route.fulfill(problem(409, "STATE_CONFLICT"));
       }
+      revisions.unshift({
+        id: uuid(9000 + seen.undos.length),
+        steps: row.steps,
+        replacedAt: new Date().toISOString(),
+        replacedBy: back.replacedBy,
+      });
       row.steps = back.steps;
       return route.fulfill(json(versionBody(row)));
     },
