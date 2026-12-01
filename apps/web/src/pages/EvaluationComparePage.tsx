@@ -26,6 +26,7 @@ import {
   EvaluationComparePicker,
 } from "./EvaluationComparePicker.tsx";
 import {
+  caseNames,
   CLOSED_COMPARE_GROUPS,
   COMPARE_GROUPS,
   COMPARE_PAGE_SIZE,
@@ -49,7 +50,7 @@ import {
   type Words,
 } from "./library/evaluations-state.ts";
 
-const SCORER_LABEL_LENGTH = 8;
+const SHORT_ID_LENGTH = 8;
 
 function useCaseNames(batchId: string): ReadonlyMap<string, string> {
   const api = useBakeryApi();
@@ -61,11 +62,7 @@ function useCaseNames(batchId: string): ReadonlyMap<string, string> {
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-  return new Map(
-    (results.data?.pages ?? []).flatMap((page) =>
-      page.items.map((item) => [item.caseId, item.caseName] as const)
-    ),
-  );
+  return caseNames((results.data?.pages ?? []).flatMap((page) => page.items));
 }
 
 function scorerNames(
@@ -230,31 +227,27 @@ function OnlyRows(
     );
 }
 
-function changeBadge(
-  change: CompareChange,
-  translate: (key: never, values?: Record<string, string | number>) => string,
-) {
-  const say = translate as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
+function ChangeBadge({ change }: { readonly change: CompareChange }) {
+  const { translate } = useI18n();
   switch (change.kind) {
     case "up":
       return (
         <UI.Badge tone="success">
-          {say("library.compare.change.up", { points: change.points })}
+          {translate("library.compare.change.up", { points: change.points })}
         </UI.Badge>
       );
     case "down":
       return (
         <UI.Badge tone="danger">
-          {say("library.compare.change.down", { points: change.points })}
+          {translate("library.compare.change.down", { points: change.points })}
         </UI.Badge>
       );
     case "same":
-      return <UI.Badge>{say("library.compare.change.same")}</UI.Badge>;
+      return <UI.Badge>{translate("library.compare.change.same")}</UI.Badge>;
     case "unavailable":
-      return <UI.Badge>{say("library.compare.change.unavailable")}</UI.Badge>;
+      return (
+        <UI.Badge>{translate("library.compare.change.unavailable")}</UI.Badge>
+      );
   }
 }
 
@@ -415,11 +408,11 @@ export function EvaluationComparePage(
   const refusal = compareRefusal(result);
   const names = scorerNames(first, second);
   const caseLabel = (id: string) =>
-    leftNames.get(id) ?? rightNames.get(id) ?? id.slice(0, SCORER_LABEL_LENGTH);
+    leftNames.get(id) ?? rightNames.get(id) ?? id.slice(0, SHORT_ID_LENGTH);
   const labels: Labels = {
     text,
     caseName: caseLabel,
-    scorerName: (id) => names.get(id) ?? id.slice(0, SCORER_LABEL_LENGTH),
+    scorerName: (id) => names.get(id) ?? id.slice(0, SHORT_ID_LENGTH),
   };
   const titleOf = (run: EvaluationBatch) =>
     text(pinTitle(run.candidate, run.candidateDefinition));
@@ -502,11 +495,7 @@ export function EvaluationComparePage(
     {
       id: "change",
       header: translate("library.compare.column.change"),
-      cell: (measure) =>
-        changeBadge(
-          measure.change,
-          translate as Parameters<typeof changeBadge>[1],
-        ),
+      cell: (measure) => <ChangeBadge change={measure.change} />,
     },
   ];
   const liveNotices = liveSides(first, second).map((side) => {
@@ -590,10 +579,7 @@ export function EvaluationComparePage(
                             <SideCell side={measure.right} />
                           </UI.Stack>
                           <UI.Inline gap="compact">
-                            {changeBadge(
-                              measure.change,
-                              translate as Parameters<typeof changeBadge>[1],
-                            )}
+                            <ChangeBadge change={measure.change} />
                           </UI.Inline>
                         </UI.Stack>
                       </UI.StackedRow>
