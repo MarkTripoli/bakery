@@ -93,6 +93,14 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowDefinitionProposalDecision>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowDefinitionProposal>>;
+  listDraftRevisions: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<WorkflowDraftRevision>"]>>;
+  undoDraft: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowVersion>>;
   createEditProposal: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowEditProposalCreate>,
@@ -328,6 +336,26 @@ export function createWorkflowsActionRegistry(
     explicitIdempotency: "key-and-if-match",
     successStatus: 200,
     handler: handlers.decideProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowDraftRevisionsList,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/draft-revisions",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<WorkflowDraftRevision>"],
+    policy: queryPolicy,
+    handler: handlers.listDraftRevisions,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowDraftUndosCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflows/:id/versions/:versionId/undo",
+    input: contractSchemas.Empty,
+    output: contractSchemas.WorkflowVersion,
+    policy: commandPolicy,
+    explicitIdempotency: "key-and-if-match",
+    successStatus: 200,
+    handler: handlers.undoDraft,
   });
   registry.register({
     name: WorkflowImplementedAction.WorkflowEditProposalsCreate,
