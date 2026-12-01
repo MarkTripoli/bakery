@@ -69778,7 +69778,42 @@ export const clientManifest = {
                 "type": "string",
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
-                "description": "Principal who last wrote this content into the draft."
+                "description": "Principal who last wrote this content into the draft; when a proposal wrote it, the person who accepted that proposal."
+              },
+              "originKind": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "How this content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change)."
+              },
+              "originProposalId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The accepted proposal that wrote this content, or null when a person saved it or the proposal was since deleted."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkflowDraftRevision.originProposalId may be null in the safe projection."
+              },
+              "originConversationId": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "The conversation that proposed this content, or null when a person saved it or no conversation is linked."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the projected value is unavailable."
+                  }
+                ],
+                "description": "WorkflowDraftRevision.originConversationId may be null in the safe projection."
               },
               "replacedBy": {
                 "type": "string",
@@ -69803,6 +69838,9 @@ export const clientManifest = {
               "digest",
               "starts",
               "writtenBy",
+              "originKind",
+              "originProposalId",
+              "originConversationId",
               "replacedBy",
               "replacedAt"
             ],

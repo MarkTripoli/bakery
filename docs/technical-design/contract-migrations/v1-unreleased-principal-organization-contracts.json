@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "f4b3496363c157fd5d5b5de7ba2397ac63be729b"
+    "4216d2937556d52f6a5a5e9c443cc3535f73cb4f"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:cc0cf5997e9373e0c7f82569bff3ff20e9538658a7fa9f9175e491705673b5ac",
-  "reason": "Rebind the #1265 rollback wording and workHeld fields onto main f4b34963 after #1264 merged.",
+  "targetCompatibilityDigest": "sha256:40ef6c60d59ba2471105b9d211e01930df84ac9a656b91738fef3a4385885129",
+  "reason": "Add the origin of each draft revision (#39): who or what proposed it and the conversation, onto main 4216d293.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "f4b3496363c157fd5d5b5de7ba2397ac63be729b"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:cc0cf5997e9373e0c7f82569bff3ff20e9538658a7fa9f9175e491705673b5ac",
+      "reason": "Rebind the #1265 rollback wording and workHeld fields onto main f4b34963 after #1264 merged."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [
