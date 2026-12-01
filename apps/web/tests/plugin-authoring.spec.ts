@@ -361,6 +361,9 @@ test.describe("Create with AI", () => {
     await expect(page.getByRole("button", { name: "Build plugin" }))
       .toHaveCount(0);
     await still(page, "plugin-authoring-building");
+    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
+      await page.waitForTimeout(2000);
+    }
     release();
     const heading = page.getByRole("heading", { name: "Meetings is ready." });
     await expect(heading).toBeVisible();
@@ -372,6 +375,9 @@ test.describe("Create with AI", () => {
     await expect(page.getByText("Cost: $0.42")).toBeVisible();
     await expect(page.getByText("Read the data it has saved")).toBeVisible();
     await still(page, "plugin-authoring-ready");
+    if (process.env.BAKERY_EVIDENCE_VIDEO === "1") {
+      await page.waitForTimeout(1500);
+    }
     const created = fixture.sent[0];
     expect(created.path).toBe("/v1/plugin-authoring-runs");
     expect(created.body).toEqual({
