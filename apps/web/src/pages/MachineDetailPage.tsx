@@ -53,6 +53,7 @@ import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
 import { accountLines } from "./machine-accounts.ts";
+import { useAccountActions } from "./machine-account-actions.ts";
 import { MachineWork } from "./MachineWork.tsx";
 import {
   agentNeedingSignIn,
@@ -378,6 +379,12 @@ export function MachineDetailPage(
     offline,
     machineName: machineTitle,
     translate,
+    onChanged: refreshMachine,
+  });
+  const accountActions = useAccountActions({
+    api,
+    organizationId: organizationId ?? "",
+    machineId,
     onChanged: refreshMachine,
   });
   // The wizard's last button lands here with the agent whose sign-in to open.
@@ -1082,6 +1089,7 @@ export function MachineDetailPage(
                           offline={offline ||
                             machineBadge(workerData) === "offline"}
                           signIn={signIn}
+                          actions={accountActions}
                         />
                       )
                       : null,

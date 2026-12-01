@@ -8221,5 +8221,16 @@
   "projects.list.application.slugTaken": "⟦Àñôŧĥëŕ àþþļïçàŧïôñ àļŕëàðÿ ûšëš {slug}. Çĥôôšë à ðïƒƒëŕëñŧ ôñë. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.wizard.nameBlank": "⟦Ëñŧëŕ à ñàɱë ƒôŕ ŧĥïš ɱàçĥïñë. ŧëšŧ çôþ⟧",
   "projects.repository.setup.footnoteCheckFailed": "⟦Ŧĥë ļàšŧ ŕëàðïñëšš çĥëçķ ðïð ñôŧ þàšš. Ƒïẋ ŵĥàŧ ïŧ ƒôûñð, ŧĥëñ çĥëçķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "projects.repository.check.lastPassed": "⟦Ïŧ ļàšŧ þàššëð {when}, ƒôŕ ṽëŕšïôñ {version}. ŧëšŧ çôþÿ ŧëš⟧"
+  "projects.repository.check.lastPassed": "⟦Ïŧ ļàšŧ þàššëð {when}, ƒôŕ ṽëŕšïôñ {version}. ŧëšŧ çôþÿ ŧëš⟧",
+  "machines.accounts.more": "⟦Ṁôŕë⟧",
+  "machines.accounts.moreAbout": "⟦ ƒôŕ {account} ŧë⟧",
+  "machines.accounts.moreNamed": "⟦Ṁôŕë ƒôŕ {account} ŧëšŧ⟧",
+  "machines.accounts.menu.check": "⟦Çĥëçķ šïĝñ-ïñ ŧë⟧",
+  "machines.accounts.menu.signOut": "⟦Šïĝñ ôûŧ…⟧",
+  "machines.accounts.checkFailed": "⟦Ɓàķëŕÿ çôûļð ñôŧ çĥëçķ ŧĥïš. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "machines.accounts.signOut.title": "⟦Šïĝñ ôûŧ ôƒ {account} ôñ {machine}? ŧëšŧ çôþÿŧ⟧",
+  "machines.accounts.signOut.body": "⟦Ɓàķëŕÿ šïĝñš ŧĥïš {agent} àççôûñŧ ôûŧ ôñ {machine} àñð ðëļëŧëš ïŧš ƒôļðëŕ ŧĥëŕë. Ÿôûŕ {agent} ŵôŕķ ĥëŕë ŵàïŧš ûñŧïļ ÿôû šïĝñ ïñ àĝàïñ. Ôŧĥëŕ ɱàçĥïñëš, àñð àñÿ {agent} šïĝñ-ïñ ôñ {machine} ôûŧšïðë Ɓàķëŕÿ, šŧàÿ àš ŧĥëÿ àŕë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "machines.accounts.signOut.offline": "⟦{machine} ïš ôƒƒļïñë, šô ŧĥïš ƒïñïšĥëš ŵĥëñ ïŧ ïš ƀàçķ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "machines.accounts.signOut.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ šïĝñ ŧĥïš ôûŧ. Ŧŕÿ àĝàïñ ïñ à ɱôɱëñŧ. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "machines.accounts.signOut.confirm": "⟦Šïĝñ ôûŧ…⟧"
 }
