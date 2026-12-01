@@ -5,7 +5,7 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:40ef6c60d59ba2471105b9d211e01930df84ac9a656b91738fef3a4385885129",
+  "targetCompatibilityDigest": "sha256:0b7501810fa56adc61dd271d0c0440b452d649045cd5b212678b93a5be8c1d1d",
   "reason": "Close originKind of each draft revision (#39) to person, definition_proposal or edit_proposal, onto main 9e9eb45b.",
   "priorApprovals": [
     {

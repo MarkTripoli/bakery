@@ -25344,7 +25344,7 @@ const transportSchemas = {
         "digest": "string",
         "starts": "json",
         "writtenBy": "uuid",
-        "originKind": "string",
+        "originKind": "enum(person|definition_proposal|edit_proposal)",
         "originProposalId": "uuid",
         "originConversationId": "uuid",
         "replacedBy": "uuid",

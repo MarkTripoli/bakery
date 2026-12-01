@@ -69782,7 +69782,11 @@ export const clientManifest = {
               },
               "originKind": {
                 "type": "string",
-                "maxLength": 65536,
+                "enum": [
+                  "person",
+                  "definition_proposal",
+                  "edit_proposal"
+                ],
                 "description": "How this content was written: person (a save or an undo), definition_proposal (an accepted proposed workflow) or edit_proposal (an approved proposed change)."
               },
               "originProposalId": {
