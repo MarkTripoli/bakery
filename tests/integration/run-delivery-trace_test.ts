@@ -19,10 +19,7 @@ import type {
   GitHubPullRequest,
 } from "../../apps/server/src/modules/integrations/github-app.ts";
 import { apiCall } from "../helpers/fixed-coding-preset.ts";
-import {
-  insertCheckRun,
-  seedRun,
-} from "../helpers/deterministic-checks/run-fixture.ts";
+import { insertCheckRun } from "../helpers/deterministic-checks/run-fixture.ts";
 import { openChecksFixture } from "../helpers/deterministic-checks/checks-fixture.ts";
 import {
   mergeDispatchStub,
@@ -36,7 +33,10 @@ import { fakeRepositories } from "../helpers/fake-github-app.ts";
 import { finding, fingerprintOf } from "../helpers/review-repair/fixtures.ts";
 import { expectJson } from "../helpers/fixed-coding-preset.ts";
 import { heartbeatRequest } from "../helpers/worker-execution/scenarios.ts";
-import { seedReviewRun } from "../helpers/review-repair/run-fixture.ts";
+import {
+  insertReviewCycle,
+  seedReviewRun,
+} from "../helpers/review-repair/run-fixture.ts";
 import {
   HEADS,
   loopFixtureCloseStep,
@@ -842,6 +842,7 @@ Deno.test("another organization's run and a caller without the read permission g
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "2222222222222222222222222222222222222222";
+const POLICY = "c".repeat(64);
 
 function githubAnswering(pullRequest: Partial<GitHubPullRequest>) {
   const merges: string[] = [];
@@ -904,7 +905,10 @@ Deno.test("an unknown merge reads unknown until mergeAttempts.reconcile settles 
         order by created_at, id limit 1`,
       [organizationId],
     )).rows[0]!.id;
-    const run = await seedRun(f.pgDatabase, { organizationId, principalId });
+    const run = await seedReviewRun(f.pgDatabase, {
+      organizationId,
+      principalId,
+    });
     const applicationId = (await f.pgDatabase.query<{ id: string }>(
       "select application_id as id from bakery.tasks where id = $1",
       [run.taskId],
@@ -942,6 +946,34 @@ Deno.test("an unknown merge reads unknown until mergeAttempts.reconcile settles 
         HEAD,
         BASE,
       ],
+    );
+    const reviewCycleId = await insertReviewCycle(f.pgDatabase, {
+      organizationId,
+      runId: run.runId,
+      runStepId: run.reviewStepId,
+      reviewerSessionId: run.reviewerSessionId,
+      implementerSessionId: run.implementerSessionId,
+      headSha: HEAD,
+      baseSha: BASE,
+      policyDigest: POLICY,
+    });
+    cleanup.push(() =>
+      f.pgDatabase.query("delete from bakery.review_cycles where id = $1", [
+        reviewCycleId,
+      ])
+    );
+    const checkRunId = await insertCheckRun(f.pgDatabase, {
+      organizationId,
+      runId: run.runId,
+      headSha: HEAD,
+      baseSha: BASE,
+      policyDigest: POLICY,
+      result: "passed",
+    });
+    cleanup.push(() =>
+      f.pgDatabase.query("delete from bakery.check_runs where id = $1", [
+        checkRunId,
+      ])
     );
     const sourceId = crypto.randomUUID();
     const ticketId = crypto.randomUUID();
@@ -1041,6 +1073,10 @@ Deno.test("an unknown merge reads unknown until mergeAttempts.reconcile settles 
           {
             expectedHeadSha: HEAD,
             expectedBaseSha: BASE,
+            runId: run.runId,
+            policyDigest: POLICY,
+            reviewCycleId,
+            checkRunIds: [checkRunId],
             mergeMethod: "squash",
           },
         ),

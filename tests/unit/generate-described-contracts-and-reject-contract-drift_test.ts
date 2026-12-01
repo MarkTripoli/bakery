@@ -884,8 +884,14 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "fefbcc335331bfd9274fc99f39e40de07734531a",
+    "55cc9fd32463d3126f757bbbda06b0ea20e8c55b",
   ];
+  const deployLinkBase = "9fce53bc21a82588939834677505de3af319c883";
+  const deployLinkDigest =
+    "sha256:e4887fa925023a718e375f33a92bca988bae47b21c5636ec9a8b803af5f1b0c6";
+  const deliveryTraceBase = "fefbcc335331bfd9274fc99f39e40de07734531a";
+  const deliveryTraceDigest =
+    "sha256:049a7dae0e4552b117e7f68dcf4967a25cfe05502365cebdff7f5209b52a366d";
   const mergeEvidenceBase = "7045824ccfbfce30e8bb7d37ff9b144e837ac445";
   const mergeEvidenceDigest =
     "sha256:6d24607363b14a320f408e5bc6c049b3487ca4d29de7bf48686da3fbbd01c289";
@@ -908,7 +914,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:049a7dae0e4552b117e7f68dcf4967a25cfe05502365cebdff7f5209b52a366d";
+    "sha256:d20c4c8068369048aaaf44aed87e9993224126b1e346cb775e29e6e78ee0265e";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1356,6 +1362,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    deployLink,
+    deliveryTrace,
     mergeEvidence,
     latestRebound,
     rebound,
@@ -1369,6 +1377,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      deployLink,
+      deliveryTrace,
       mergeEvidence,
       latestRebound,
       rebound,
@@ -1385,6 +1395,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[deployLinkBase], deployLinkDigest],
+      [[deliveryTraceBase], deliveryTraceDigest],
       [[mergeEvidenceBase], mergeEvidenceDigest],
       [[latestReboundBase], latestReboundDigest],
       [[reboundBase], reboundDigest],
