@@ -8895,10 +8895,10 @@
   "library.evaluations.rowLine": "⟪{set}, {cases, plural, one {# test case} other {# test cases}} · {started}⟫",
   "library.evaluation.used.testCasesValue": "⟪{set}, {cases, plural, one {# test case} other {# test cases}}, as it stood on {date}⟫",
   "projects.repository.check.group.skippedScripts.name": "⟪{count, plural, one {# script file} other {# script files}} Bakery couldn't read⟫",
-  "projects.repository.check.group.skippedScripts.text": "⟪Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these. Ready isn't affected.⟫",
   "projects.repository.check.skipped.symlink": "⟪It's a link to another file.⟫",
   "projects.repository.check.skipped.submodule": "⟪It's in a submodule.⟫",
   "projects.repository.check.skipped.tooLarge": "⟪It's over 1 MiB.⟫",
   "projects.repository.check.skipped.overLimit": "⟪Bakery stopped reading after its file limit.⟫",
-  "projects.repository.check.skipped.unrecorded": "⟪Reason not recorded.⟫"
+  "projects.repository.check.skipped.unrecorded": "⟪Reason not recorded.⟫",
+  "projects.repository.check.group.skippedScripts.text": "⟪Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these.⟫"
 }

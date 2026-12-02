@@ -272,6 +272,7 @@ export function ReadinessStep(
       {grouped.paths.length > SHOWN_SKIPPED_FILES
         ? (
           <UI.Disclosure
+            variant="row"
             summary={translate(
               "projects.repository.check.group.showAll" as never,
             )}
@@ -314,11 +315,15 @@ export function ReadinessStep(
                 : "projects.repository.check.optional") as never,
             )}
           </UI.Badge>
-          <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
-            {translate(
-              `projects.repository.check.outcome.${result.status}` as never,
+          {result.id === GROUPED_CHECK.skippedScripts
+            ? null
+            : (
+              <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
+                {translate(
+                  `projects.repository.check.outcome.${result.status}` as never,
+                )}
+              </UI.Badge>
             )}
-          </UI.Badge>
         </>
       );
   const failedList = (outcome: CheckOutcome): ReactNode => {

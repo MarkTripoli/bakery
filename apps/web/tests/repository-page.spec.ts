@@ -996,7 +996,7 @@ test.describe("the readiness check", () => {
     const skipped = page.locator('[data-check-id="manifest.skipped"]');
     await expect(skipped).toContainText("1 script file Bakery couldn't read");
     await expect(skipped).toContainText(
-      "Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these. Ready isn't affected.",
+      "Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these.",
     );
     await expect(skipped).toContainText("packages/app-1/scripts/build.mjs");
     await expect(skipped).toContainText("It's over 1 MiB.");

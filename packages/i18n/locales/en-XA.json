@@ -8895,10 +8895,10 @@
   "library.evaluations.rowLine": "⟦{set}, {cases, plural, one {# test case} other {# test cases}} · {started} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.evaluation.used.testCasesValue": "⟦{set}, {cases, plural, one {# test case} other {# test cases}}, àš ïŧ šŧôôð ôñ {date} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "projects.repository.check.group.skippedScripts.name": "⟦{count, plural, one {# script file} other {# script files}} Ɓàķëŕÿ çôûļðñ'ŧ ŕëàð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
-  "projects.repository.check.group.skippedScripts.text": "⟦Ɓàķëŕÿ šķïþš šôɱë ƒïļëš ŵĥëñ ïŧ ŕëàðš ŧĥë ŕëþôšïŧôŕÿ, šô ïŧ çôûļðñ'ŧ çĥëçķ ŧĥë šçŕïþŧš ŧĥàŧ ûšë ŧĥëšë. Ŕëàðÿ ïšñ'ŧ àƒƒëçŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "projects.repository.check.skipped.symlink": "⟦Ïŧ'š à ļïñķ ŧô àñôŧĥëŕ ƒïļë. ŧëšŧ çô⟧",
   "projects.repository.check.skipped.submodule": "⟦Ïŧ'š ïñ à šûƀɱôðûļë. ŧëšŧ⟧",
   "projects.repository.check.skipped.tooLarge": "⟦Ïŧ'š ôṽëŕ 1 ṀïƁ. ŧëš⟧",
   "projects.repository.check.skipped.overLimit": "⟦Ɓàķëŕÿ šŧôþþëð ŕëàðïñĝ àƒŧëŕ ïŧš ƒïļë ļïɱïŧ. ŧëšŧ çôþÿ ŧëš⟧",
-  "projects.repository.check.skipped.unrecorded": "⟦Ŕëàšôñ ñôŧ ŕëçôŕðëð. ŧëšŧ⟧"
+  "projects.repository.check.skipped.unrecorded": "⟦Ŕëàšôñ ñôŧ ŕëçôŕðëð. ŧëšŧ⟧",
+  "projects.repository.check.group.skippedScripts.text": "⟦Ɓàķëŕÿ šķïþš šôɱë ƒïļëš ŵĥëñ ïŧ ŕëàðš ŧĥë ŕëþôšïŧôŕÿ, šô ïŧ çôûļðñ'ŧ çĥëçķ ŧĥë šçŕïþŧš ŧĥàŧ ûšë ŧĥëšë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧"
 }
