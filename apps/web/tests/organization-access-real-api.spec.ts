@@ -1070,10 +1070,10 @@ test.describe("organization access against the real API", () => {
           expect(((await demote.json()) as { code: string }).code).toBe(
             "STATE_CONFLICT",
           );
-          const notice = adminPage.getByTestId("org-access-notice");
-          await expectPerceivable(notice);
-          await expect(dialog.getByTestId("org-access-notice")).toContainText(
-            "without an admin",
+          await expectPerceivable(
+            dialog.getByText(
+              "is the only admin. Make someone else an admin first.",
+            ),
           );
           await shot(adminPage, "11-desktop-refusal-in-dialog");
 
