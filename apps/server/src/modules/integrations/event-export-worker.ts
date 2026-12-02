@@ -43,6 +43,20 @@ const PASSING_FAILURES: ReadonlySet<string> = new Set([
   DISPATCH_ERROR,
 ]);
 
+function logDispatchError(
+  error: unknown,
+  subscriptionId: string,
+  sourceEventId: string,
+): void {
+  console.warn(JSON.stringify({
+    event: "integration.event_export.dispatch_error",
+    subscriptionId,
+    sourceEventId,
+    error: error instanceof Error ? error.name : "unknown",
+    message: error instanceof Error ? error.message.slice(0, 200) : null,
+  }));
+}
+
 export function deferUntilFor(reason: string, attempt: number): Date | null {
   if (!PASSING_FAILURES.has(reason)) return null;
   return new Date(Date.now() + retryDelayMs(attempt));
@@ -183,10 +197,10 @@ export async function exportSourceEvent(
       event.sourceEventId,
     );
 
-    const result = await dispatchOne(row, attempt).catch(() => ({
-      ok: false as const,
-      reason: DISPATCH_ERROR,
-    }));
+    const result = await dispatchOne(row, attempt).catch((error: unknown) => {
+      logDispatchError(error, row.subscription_id, event.sourceEventId);
+      return { ok: false as const, reason: DISPATCH_ERROR };
+    });
 
     if (result.ok) {
       dispatched += 1;
@@ -271,9 +285,12 @@ async function digest(raw: Uint8Array<ArrayBuffer>): Promise<string> {
 
 export const EXPORT_SWEEP_BATCH = 50;
 
+export const EXPORT_DESTINATION_SHARE = 10;
+
 export async function exportPendingIntakeEvents(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   limit = EXPORT_SWEEP_BATCH,
+  perDestination = EXPORT_DESTINATION_SHARE,
 ): Promise<{ readonly offered: number; readonly events: number }> {
   const due = await dependencies.database.query<{
     organization_id: string;
@@ -282,12 +299,15 @@ export async function exportPendingIntakeEvents(
     event_kind: string;
     payload: string;
   }>(
-    `select distinct on (receipt.id, subscription.id)
+    `with candidate as (
+       select distinct on (receipt.id, subscription.id)
             route.organization_id,
             route.resource_id,
             receipt.id as event_id,
             receipt.event_kind,
-            coalesce(receipt.normalized_projection::text, '{}') as payload
+            coalesce(receipt.normalized_projection::text, '{}') as payload,
+            subscription.destination_id,
+            receipt.received_at as due_at
        from bakery.inbound_event_routes as route
        join bakery.inbound_events as receipt
          on receipt.id = route.inbound_event_id
@@ -303,8 +323,20 @@ export async function exportPendingIntakeEvents(
              and attempt.source_event_id = receipt.id::text
         )
       order by receipt.id, subscription.id
+     ),
+     ranked as (
+       select candidate.*,
+              row_number() over (
+                partition by candidate.destination_id
+                order by candidate.due_at, candidate.event_id
+              ) as destination_rank
+         from candidate
+     )
+     select * from ranked
+      where destination_rank <= $2
+      order by due_at, event_id
       limit $1`,
-    [limit],
+    [limit, perDestination],
   );
 
   let offered = 0;
@@ -324,6 +356,7 @@ export async function exportPendingIntakeEvents(
 export async function retryDueUncertainAttempts(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   limit = EXPORT_SWEEP_BATCH,
+  perDestination = EXPORT_DESTINATION_SHARE,
 ): Promise<{ readonly retried: number }> {
   const due = await dependencies.database.query<{
     organization_id: string;
@@ -337,7 +370,8 @@ export async function retryDueUncertainAttempts(
     delivery_id: string;
     payload_digest: string;
   }>(
-    `select latest.organization_id,
+    `with candidate as (
+     select latest.organization_id,
             latest.destination_id,
             latest.subscription_id,
             latest.source_event_id,
@@ -346,7 +380,12 @@ export async function retryDueUncertainAttempts(
             coalesce(receipt.normalized_projection::text, '{}') as payload,
             subscription.source_resource_id,
             latest.id as delivery_id,
-            latest.attempt
+            latest.attempt,
+            case latest.status
+              when 'pending' then latest.attempted_at
+              when 'superseded' then latest.updated_at
+              else coalesce(latest.not_before, latest.updated_at)
+            end as due_at
        from (
          select distinct on (attempt.subscription_id, attempt.source_event_id)
                 attempt.*
@@ -374,9 +413,20 @@ export async function retryDueUncertainAttempts(
             and latest.updated_at < now() - $2::interval)
         )
         and subscription.status = 'active'
-      order by latest.source_event_id, latest.subscription_id
+     ),
+     ranked as (
+       select candidate.*,
+              row_number() over (
+                partition by candidate.destination_id
+                order by candidate.due_at, candidate.delivery_id
+              ) as destination_rank
+         from candidate
+     )
+     select * from ranked
+      where destination_rank <= $3
+      order by due_at, delivery_id
       limit $1`,
-    [limit, INTERRUPTED_SEND_AFTER],
+    [limit, INTERRUPTED_SEND_AFTER, perDestination],
   );
 
   let retried = 0;
@@ -419,7 +469,10 @@ export async function retryDueUncertainAttempts(
         payload: row.payload,
       },
       { retrySubscriptionId: row.subscription_id },
-    ).catch(() => null);
+    ).catch((error: unknown) => {
+      logDispatchError(error, row.subscription_id, row.source_event_id);
+      return null;
+    });
     if (result === null || result.dispatched === 0) {
       const reason = result === null
         ? DISPATCH_ERROR
