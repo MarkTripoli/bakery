@@ -1,7 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { type Page, type Route, test } from "@playwright/test";
 import {
-  type ChildServer,
+  type AdminChildServer,
   control,
   expect,
   forwardToApi,
@@ -17,8 +17,6 @@ const APP_NAME = "Acme Issues Proof";
 const CONNECT_PAGE = "/settings/organization/integrations";
 const INSTALLATION_PAGE = "/settings/installation/integrations";
 
-type IssuesServer = Omit<ChildServer, "developerCookie">;
-
 test.describe("Issues against the real API and the fake GitHub App", () => {
   test.describe.configure({ mode: "serial" });
   test.skip(
@@ -27,11 +25,11 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
   );
 
   let child: ChildProcess | undefined;
-  let server: IssuesServer;
+  let server: AdminChildServer;
 
   test.beforeAll(async () => {
     test.setTimeout(laneBudgetMs(180_000));
-    const started = await startChild<ChildServer>(
+    const started = await startChild<AdminChildServer>(
       "tests/helpers/issues-server.child.ts",
     );
     child = started.child;
@@ -46,7 +44,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
   });
 
   const post = (path: string, body: Record<string, unknown>) =>
-    control<Record<string, string>>(server as ChildServer, path, body);
+    control<Record<string, string>>(server, path, body);
 
   const open = async (page: Page, baseURL: string | undefined) => {
     await forwardToApi(
@@ -126,7 +124,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
         }[];
       };
     }>(
-      server as ChildServer,
+      server,
       `/probe?path=${encodeURIComponent("/v1/ticket-sources")}`,
     );
     expect(probe.status, JSON.stringify(probe)).toBe(200);
