@@ -884,8 +884,14 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "b330ea76202d73bf30ed62891e766d070d3c3c78",
+    "52123eaec678e5bed4a665a192c3fc5be242713e",
   ];
+  const repoFreeBase = "dacd3c4557692fbfbe00abc1d87d0eded9bbf1c6";
+  const repoFreeDigest =
+    "sha256:84dad3f29f78a0fa6f34c7dbc48a50b8629f555d6b022968ab7c246c1d5f8852";
+  const effectRenameBase = "b330ea76202d73bf30ed62891e766d070d3c3c78";
+  const effectRenameDigest =
+    "sha256:5b5d71ab1a40233588e0f99fa4f9bd279831a460f237c5014142522eee031a98";
   const autoUpdateRebindBase = "c5e6cce0cc9d8951e580f1d592a35ab8b339e730";
   const autoUpdateRebindDigest =
     "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab";
@@ -968,7 +974,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:5b5d71ab1a40233588e0f99fa4f9bd279831a460f237c5014142522eee031a98";
+    "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1416,6 +1422,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    repoFree,
+    effectRename,
     autoUpdateRebind,
     autoTrigger,
     caseCountOnMain,
@@ -1448,6 +1456,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      repoFree,
+      effectRename,
       autoUpdateRebind,
       autoTrigger,
       caseCountOnMain,
@@ -1483,6 +1493,8 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[repoFreeBase], repoFreeDigest],
+      [[effectRenameBase], effectRenameDigest],
       [[autoUpdateRebindBase], autoUpdateRebindDigest],
       [autoTriggerBases, autoTriggerDigest],
       [[caseCountOnMainBase], caseCountOnMainDigest],

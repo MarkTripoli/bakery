@@ -8978,6 +8978,12 @@
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "tasks.preset.contentFactory.title": "⟦Ŵŕïŧŧëñ çôñŧëñŧ ŧëš⟧",
+  "tasks.preset.contentFactory.description": "⟦Àñ àĝëñŧ ðŕàƒŧš ŧĥë þïëçë ƒŕôɱ ÿôûŕ ðëšçŕïþŧïôñ, à šëçôñð àĝëñŧ ŕëṽïëŵš ïŧ, àñð ÿôû àþþŕôṽë ïŧ. Ñô ŕëþôšïŧôŕÿ ïš ñëëðëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "tasks.composer.setup.default_writer_agent_unset": "⟦Ñô ŵŕïŧïñĝ àĝëñŧ ïš çĥôšëñ ƒôŕ ŵôŕķ ŵïŧĥôûŧ à ŕëþôšïŧôŕÿ. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ çĥôôšë ôñë ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.setup.default_writer_agent_unusable": "⟦Ŧĥë ŵŕïŧïñĝ àĝëñŧ çĥôšëñ ïñ {defaultAgents} ïš ŧûŕñëð ôƒƒ ôŕ ĥàš ñô ŵàÿ ŧô þàÿ ƒôŕ ïŧš ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
+  "tasks.composer.setup.default_reviewer_agent_unset": "⟦Ñô ŕëṽïëŵïñĝ àĝëñŧ ïš çĥôšëñ ƒôŕ ŵôŕķ ŵïŧĥôûŧ à ŕëþôšïŧôŕÿ. Àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ çàñ çĥôôšë ôñë ïñ {defaultAgents}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
+  "tasks.composer.setup.default_reviewer_agent_unusable": "⟦Ŧĥë ŕëṽïëŵïñĝ àĝëñŧ çĥôšëñ ïñ {defaultAgents} ïš ŧûŕñëð ôƒƒ ôŕ ĥàš ñô ŵàÿ ŧô þàÿ ƒôŕ ïŧš ɱôðëļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "issues.refreshing": "⟦Ɓàķëŕÿ ïš ŕëàðïñĝ ĜïŧĤûƀ. Ŧĥë ļïšŧ ûþðàŧëš ŵĥëñ ïŧ'š ðôñë. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "issues.status.repositoryOff": "⟦Ŕëþôšïŧôŕÿ ôƒƒ ŧë⟧",
   "issues.trouble.degraded": "⟦Ɓàķëŕÿ çàñ'ŧ ŕëàð ĜïŧĤûƀ ŕïĝĥŧ ñôŵ, šô ŧĥïš ļïšŧ ɱàÿ ƀë ôûŧ ôƒ ðàŧë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
@@ -8990,5 +8996,6 @@
   "issues.neverRead.title": "⟦Ɓàķëŕÿ ĥàšñ'ŧ ŕëàð ÿôûŕ ŕëþôšïŧôŕïëš ÿëŧ ŧëšŧ çôþÿ ŧ⟧",
   "issues.neverRead.description": "⟦Ûšë Ŕëƒŕëšĥ àŧ ŧĥë ŧôþ ŧô ŕëàð ŧĥëɱ ñôŵ. ŧëšŧ çôþÿ ŧ⟧",
   "issues.neverRead.askAdmin": "⟦Àšķ àñ ôŕĝàñïžàŧïôñ àðɱïñïšŧŕàŧôŕ ŧô ŕëàð ŧĥëɱ ŵïŧĥ Ŕëƒŕëšĥ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "issues.card.repositoryOff": "⟦Ɓàķëŕÿ ïšñ'ŧ ŧàķïñĝ ïššûëš ƒŕôɱ {repository}. ŧëšŧ çôþÿ ŧëš⟧"
+  "issues.card.repositoryOff": "⟦Ɓàķëŕÿ ïšñ'ŧ ŧàķïñĝ ïššûëš ƒŕôɱ {repository}. ŧëšŧ çôþÿ ŧëš⟧",
+  "tasks.composer.setup.defaultAgentsPage": "⟦Ðëƒàûļŧ àĝëñŧš ŧë⟧"
 }

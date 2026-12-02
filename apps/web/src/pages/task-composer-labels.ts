@@ -25,6 +25,10 @@ export const SETUP_REASONS: readonly TaskComposerSetupReason[] = [
   "repair_agent_unavailable",
   "profile_effect_denied",
   "required_check_missing",
+  "default_writer_agent_unset",
+  "default_writer_agent_unusable",
+  "default_reviewer_agent_unset",
+  "default_reviewer_agent_unusable",
   "budget_below_reservation",
   "budget_policy_unavailable",
 ];
@@ -61,6 +65,11 @@ export function presetCopy(t: Translator, id: string) {
       return {
         title: t("tasks.preset.deliverPrd.title"),
         description: t("tasks.preset.deliverPrd.description"),
+      };
+    case "content-factory":
+      return {
+        title: t("tasks.preset.contentFactory.title"),
+        description: t("tasks.preset.contentFactory.description"),
       };
     default:
       return { title: id, description: undefined };
@@ -132,6 +141,10 @@ export function composerLabels(
           ? `${t(`tasks.composer.setup.${reason}`)} ${
             t("tasks.composer.budgetMinimum", { amount: minimumBudget })
           }`
+          : reason.startsWith("default_")
+          ? t(`tasks.composer.setup.${reason}`, {
+            defaultAgents: t("tasks.composer.setup.defaultAgentsPage"),
+          })
           : t(`tasks.composer.setup.${reason}`),
       ]),
     ) as TaskComposerLabels["setupRequired"],

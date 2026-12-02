@@ -8978,6 +8978,12 @@
   "machines.software.op.failed.versionMismatch": "⟪After the update the machine still reported a different version.⟫",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫",
   "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫",
+  "tasks.preset.contentFactory.title": "⟪Written content⟫",
+  "tasks.preset.contentFactory.description": "⟪An agent drafts the piece from your description, a second agent reviews it, and you approve it. No repository is needed.⟫",
+  "tasks.composer.setup.default_writer_agent_unset": "⟪No writing agent is chosen for work without a repository. An organization administrator can choose one in {defaultAgents}.⟫",
+  "tasks.composer.setup.default_writer_agent_unusable": "⟪The writing agent chosen in {defaultAgents} is turned off or has no way to pay for its model.⟫",
+  "tasks.composer.setup.default_reviewer_agent_unset": "⟪No reviewing agent is chosen for work without a repository. An organization administrator can choose one in {defaultAgents}.⟫",
+  "tasks.composer.setup.default_reviewer_agent_unusable": "⟪The reviewing agent chosen in {defaultAgents} is turned off or has no way to pay for its model.⟫",
   "issues.refreshing": "⟪Bakery is reading GitHub. The list updates when it's done.⟫",
   "issues.status.repositoryOff": "⟪Repository off⟫",
   "issues.trouble.degraded": "⟪Bakery can't read GitHub right now, so this list may be out of date.⟫",
@@ -8990,5 +8996,6 @@
   "issues.neverRead.title": "⟪Bakery hasn't read your repositories yet⟫",
   "issues.neverRead.description": "⟪Use Refresh at the top to read them now.⟫",
   "issues.neverRead.askAdmin": "⟪Ask an organization administrator to read them with Refresh.⟫",
-  "issues.card.repositoryOff": "⟪Bakery isn't taking issues from {repository}.⟫"
+  "issues.card.repositoryOff": "⟪Bakery isn't taking issues from {repository}.⟫",
+  "tasks.composer.setup.defaultAgentsPage": "⟪Default agents⟫"
 }

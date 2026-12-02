@@ -49,6 +49,7 @@ Deno.test("the content factory needs no repository, unlike fixed-coding (#442, O
 
 Deno.test("the content factory uses only actions a run can admit (#442)", () => {
   assertEquals(actionsOf(), [
+    "task.brief",
     "agent.freeform",
     "agent.freeform",
     "human.approval",
@@ -67,6 +68,13 @@ Deno.test("publish receives the draft's artifact reference out of a freeform ste
     sha256: "a".repeat(64),
   };
   const outputs: Record<string, JsonValue> = {
+    brief: {
+      artifact: {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: "b".repeat(64),
+      },
+    },
     draft: {
       sessionId: crypto.randomUUID(),
       status: "completed",
@@ -95,10 +103,15 @@ Deno.test("publish receives the draft's artifact reference out of a freeform ste
   );
   assert(runtime !== null);
   const rows: PlanStepRow[] = [];
+  const brief = {
+    title: "Release note",
+    description: "A short post.",
+    taskType: "maintenance",
+  };
   let publishInput: unknown;
   for (let guard = 0; guard < 10 && publishInput === undefined; guard += 1) {
     const next = nextPlanStep(runtime, {
-      inputs: { brief: "A short post." },
+      inputs: { brief },
       task: {},
       rows: JSON.parse(JSON.stringify(rows)),
     });

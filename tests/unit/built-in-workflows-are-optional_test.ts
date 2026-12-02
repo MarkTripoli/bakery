@@ -3,6 +3,7 @@ import type { ActionContext } from "../../packages/contracts/src/action-registry
 import { WORKFLOW_PRESETS } from "../../packages/contracts/src/workflow-presets.ts";
 import {
   createWorkflowPresetHandlers,
+  presetNeedsRepository,
   presetOutput,
 } from "../../apps/server/src/modules/work/workflow-presets.ts";
 
@@ -42,8 +43,15 @@ Deno.test("the list answers an empty page when every built-in is removed", async
   });
 });
 
-Deno.test("the list answers every built-in without a repository, with no verdict and no database read (#442)", async () => {
-  const handlers = createWorkflowPresetHandlers();
+Deno.test("without a repository, a built-in that needs one is listed with no verdict and no database read (#442)", async () => {
+  const needingOne = WORKFLOW_PRESETS.filter(presetNeedsRepository);
+  assertEquals(
+    WORKFLOW_PRESETS.filter((preset) => !presetNeedsRepository(preset)).map((
+      preset,
+    ) => preset.id),
+    ["content-factory"],
+  );
+  const handlers = createWorkflowPresetHandlers({ presets: needingOne });
   const context = {
     transaction: {},
     authority: { organizationId: "org", subject: { principalId: "person" } },
@@ -53,7 +61,7 @@ Deno.test("the list answers every built-in without a repository, with no verdict
   assert(Array.isArray(items));
   assertEquals(
     items.map((item) => Reflect.get(Object(item), "id")),
-    WORKFLOW_PRESETS.map((preset) => preset.id),
+    needingOne.map((preset) => preset.id),
   );
   for (const item of items) {
     assertEquals(Reflect.get(Object(item), "availability"), null);

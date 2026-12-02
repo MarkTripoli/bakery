@@ -1,6 +1,7 @@
 import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import { StandardError } from "@bakery/contracts/http";
 import {
+  buildWorkflowPlan,
   compileWorkflowDocumentDetailed,
   type WorkflowActionSite,
   type WorkflowSemanticDocument,
@@ -16,6 +17,8 @@ import {
   planActionAgentBindings,
   planHoldsUnsupportedNodes,
 } from "../workflow-adapter/plan-admission.ts";
+import { bindDefaultAgents } from "./default-agents.ts";
+import { deriveRunWorkspaceRequirement } from "./run-steps.ts";
 import {
   type AgentVersionSelection,
   type FrozenStepAgent,
@@ -71,11 +74,19 @@ export async function resolvePlanAdmission(
     },
   );
   if (!result.ok) conflict("workflow_plan_not_compilable");
-  const document = result.document;
-  // The reason the fixed executor gave for any plan it could not run.
-  if (planHoldsUnsupportedNodes(document)) conflict("workflow_not_executable");
+  if (planHoldsUnsupportedNodes(result.document)) {
+    conflict("workflow_not_executable");
+  }
+  const document = deriveRunWorkspaceRequirement(options.definition).required
+    ? result.document
+    : await bindDefaultAgents(transaction, {
+      organizationId: options.organizationId,
+      document: result.document,
+      sites: actionSites,
+      profileAgentBindings: options.profileAgentBindings,
+    });
   const stepAgentVersion = new Map(
-    result.plan.steps.flatMap((step) =>
+    buildWorkflowPlan(document).steps.flatMap((step) =>
       step.kind === "action" ? [[step.qualifiedId, step.agentVersionId]] : []
     ),
   );
