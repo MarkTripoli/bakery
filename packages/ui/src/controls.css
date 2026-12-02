@@ -278,6 +278,7 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 }
 .ui-switch {
   flex-wrap: nowrap;
+  overflow-wrap: anywhere;
 }
 .ui-checkbox input,
 .ui-radio input,

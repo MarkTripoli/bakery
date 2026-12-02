@@ -19,6 +19,7 @@
   color: var(--color-fg);
   font: var(--type-heading-page);
   margin: var(--space-0);
+  overflow-wrap: anywhere;
 }
 .ui-status-page__title:focus-visible {
   outline-color: transparent;

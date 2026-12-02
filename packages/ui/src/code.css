@@ -75,22 +75,28 @@
   display: inline-grid;
   padding: var(--space-0);
 }
+.ui-code-editor__tip-trigger:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
 @media (pointer: coarse) {
   .ui-code-editor .cm-editor .ui-code-editor__problem-gutter {
     min-inline-size: var(--target-coarse);
   }
   .ui-code-editor__tip-trigger {
-    position: relative;
+    margin-block: calc((var(--space-5) - var(--target-coarse)) / 2);
+    min-block-size: var(--target-coarse);
+    min-inline-size: var(--target-coarse);
+    place-content: center;
+    place-items: center;
   }
-  .ui-code-editor__tip-trigger::after {
-    content: "";
-    inset: calc((100% - var(--target-coarse)) / 2);
-    position: absolute;
+  .ui-code-editor__tip-trigger:focus-visible {
+    outline-color: transparent;
   }
-}
-.ui-code-editor__tip-trigger:focus-visible {
-  outline: var(--focus-width) solid var(--color-focus);
-  outline-offset: var(--focus-offset);
+  .ui-code-editor__tip-trigger:focus-visible .ui-code-editor__glyph {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+  }
 }
 .ui-code-editor__tip .ui-tooltip__content {
   display: none;
@@ -154,6 +160,39 @@
 .ui-syntax-marker,
 .ui-syntax-heading.ui-syntax-marker {
   color: var(--color-syntax-comment);
+}
+.ui-code-block .ui-syntax-key {
+  color: color-mix(
+    in srgb,
+    var(--color-syntax-key) 45%,
+    var(--color-syntax-foreground)
+  );
+}
+.ui-code-block .ui-syntax-string {
+  color: color-mix(
+    in srgb,
+    var(--color-syntax-string) 45%,
+    var(--color-syntax-foreground)
+  );
+}
+.ui-code-block .ui-syntax-literal {
+  color: color-mix(
+    in srgb,
+    var(--color-syntax-literal) 45%,
+    var(--color-syntax-foreground)
+  );
+}
+.ui-code-block .ui-syntax-heading {
+  color: var(--color-syntax-foreground);
+}
+.ui-code-block .ui-syntax-comment,
+.ui-code-block .ui-syntax-marker,
+.ui-code-block .ui-syntax-heading.ui-syntax-marker {
+  color: color-mix(
+    in srgb,
+    var(--color-syntax-comment) 45%,
+    var(--color-syntax-foreground)
+  );
 }
 .ui-code-editor .cm-line.ui-document-editor__marked {
   background: var(--color-status-warning-surface);
