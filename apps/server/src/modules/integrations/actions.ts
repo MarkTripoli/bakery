@@ -98,6 +98,7 @@ import {
 import {
   createInstallationListHandler,
   getInstallation,
+  updateInstallation,
 } from "./installations.ts";
 import {
   authorizeEffectRead,
@@ -1138,6 +1139,15 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationInstallation,
     policy: { ...policy, type: ActionKind.Query },
     handler: getInstallation,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationInstallationsUpdate,
+    method: HttpMethod.Patch,
+    path: "/v1/integration-installations/:id",
+    input: contractSchemas.IntegrationInstallationUpdate,
+    output: contractSchemas.IntegrationInstallation,
+    explicitIdempotency: "key-and-if-match",
+    policy: { ...policy, type: ActionKind.Command, sessionOnly: true },
+    handler: updateInstallation,
   });
 
   // GitHub's signed webhook: no session and no organization; the raw-body

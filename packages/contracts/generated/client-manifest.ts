@@ -21943,6 +21943,7 @@ export const clientManifest = {
             "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
+            "integrationInstallations.update",
             "integrationAppRegistrations.get",
             "integrationAppRegistrations.begin",
             "integrationAppRegistrations.put",
@@ -54070,6 +54071,7 @@ export const clientManifest = {
                   "mySlackLink.delete",
                   "integrationInstallations.list",
                   "integrationInstallations.get",
+                  "integrationInstallations.update",
                   "integrationAppRegistrations.get",
                   "integrationAppRegistrations.begin",
                   "integrationAppRegistrations.put",
@@ -81531,6 +81533,7 @@ export const clientManifest = {
             "mySlackLink.delete",
             "integrationInstallations.list",
             "integrationInstallations.get",
+            "integrationInstallations.update",
             "integrationAppRegistrations.get",
             "integrationAppRegistrations.begin",
             "integrationAppRegistrations.put",
@@ -93535,6 +93538,15 @@ export const clientManifest = {
           ],
           "description": "Current lifecycle state of this integration installation record."
         },
+        "approvedScopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these. Each array item follows this format."
+          },
+          "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these."
+        },
         "lastCheckedAt": {
           "anyOf": [
             {
@@ -93596,6 +93608,7 @@ export const clientManifest = {
         "grantedPermissions",
         "authorizationRevision",
         "status",
+        "approvedScopes",
         "lastCheckedAt",
         "createdAt",
         "updatedAt",
@@ -93809,6 +93822,15 @@ export const clientManifest = {
                 ],
                 "description": "Current lifecycle state of this integration installation record."
               },
+              "approvedScopes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these. Each array item follows this format."
+                },
+                "description": "Bakery scopes an installation administrator has approved for this installation, sorted; connections on it can use only these."
+              },
               "lastCheckedAt": {
                 "anyOf": [
                   {
@@ -93870,6 +93892,7 @@ export const clientManifest = {
               "grantedPermissions",
               "authorizationRevision",
               "status",
+              "approvedScopes",
               "lastCheckedAt",
               "createdAt",
               "updatedAt",

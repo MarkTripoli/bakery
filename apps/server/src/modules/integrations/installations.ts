@@ -9,9 +9,14 @@ import {
   decodeCursor,
   encodeCursor,
 } from "../../platform/cursor.ts";
+import { githubIntegration } from "../catalog/integration-providers/github.ts";
 import { GITHUB_PROVIDER_ID, installationActor } from "./postgres.ts";
+import { requireExpectedVersion } from "./updates.ts";
 
 type Installation = z.output<typeof contractSchemas.IntegrationInstallation>;
+type InstallationUpdate = z.output<
+  typeof contractSchemas.IntegrationInstallationUpdate
+>;
 type InstallationQuery = z.output<
   typeof contractSchemas.IntegrationInstallationQuery
 >;
@@ -33,6 +38,10 @@ const installationProjection = `select installation.id,
     installation.granted_permissions as "grantedPermissions",
     installation.authorization_revision as "authorizationRevision",
     installation.status,
+    coalesce((select array_agg(approval.scope order by approval.scope)
+        from bakery.integration_installation_scope_approvals as approval
+       where approval.installation_id = installation.id), '{}')
+      as "approvedScopes",
     to_char(installation.last_checked_at at time zone 'UTC', ${TIMESTAMP})
       as "lastCheckedAt",
     to_char(installation.created_at at time zone 'UTC', ${TIMESTAMP})
@@ -144,4 +153,58 @@ export function createInstallationListHandler(cursorSecret: string) {
         : null,
     };
   };
+}
+
+const DECLARED_SCOPES: ReadonlySet<string> = new Set([
+  ...githubIntegration.manifest.bakery.required,
+  ...githubIntegration.manifest.bakery.optional,
+]);
+
+export async function updateInstallation(
+  context: ActionContext,
+  input: InstallationUpdate,
+): Promise<Installation> {
+  const { context: value, actor } = installationActor(context);
+  const expectedVersion = requireExpectedVersion(context);
+  const id = contractSchemas.IdPath.parse({ id: context.params.id }).id;
+  const scopes = [...new Set(input.approvedScopes)].sort();
+  if (scopes.some((scope) => !DECLARED_SCOPES.has(scope))) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
+  }
+  const current = await value.transaction.query<{ version: number }>(
+    `select version from bakery.integration_installations
+      where id = $1 for update`,
+    [id],
+  );
+  const row = current.rows[0];
+  if (row === undefined) {
+    throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  if (row.version !== expectedVersion) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  await value.transaction.query(
+    `delete from bakery.integration_installation_scope_approvals
+      where installation_id = $1 and not (scope = any($2::text[]))`,
+    [id, scopes],
+  );
+  await value.transaction.query(
+    `insert into bakery.integration_installation_scope_approvals (
+       installation_id, scope, approved_by, approved_at
+     ) select $1, scope, $3, now() from unnest($2::text[]) as scope
+     on conflict do nothing`,
+    [id, scopes, actor.subject.principalId],
+  );
+  await value.transaction.query(
+    `update bakery.integration_installations
+        set authorization_revision = authorization_revision + 1,
+            version = version + 1, updated_at = now()
+      where id = $1`,
+    [id],
+  );
+  const result = await value.transaction.query<InstallationRow>(
+    `${installationProjection} where installation.id = $1`,
+    [id],
+  );
+  return toInstallation(result.rows[0]!);
 }
