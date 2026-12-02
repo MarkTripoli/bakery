@@ -215,3 +215,41 @@ Deno.test("a workspace keeps one linear revision chain per run and refuses a sec
     await fixture.close();
   }
 });
+
+const GIT_TABLES = [
+  "check_runs",
+  "delivery_decisions",
+  "deployments",
+  "integration_remote_facts",
+  "merge_entries",
+  "prepared_operations",
+  "pull_request_line_counts",
+  "pull_request_merge_attempts",
+  "pull_requests",
+  "repositories",
+  "repository_onboardings",
+  "repository_profile_observations",
+  "review_cycles",
+  "update_checkpoints",
+];
+
+Deno.test("only repository, delivery and release tables have a column named for git (#438)", async () => {
+  const fixture = await openSocketFixture();
+  try {
+    const columns = await fixture.pgDatabase.query<
+      { table_name: string; column_name: string }
+    >(
+      `select table_name, column_name
+         from information_schema.columns
+        where table_schema = 'bakery'
+          and column_name ~ '(^|_)(sha|commit|branch)(_|$)'
+        order by table_name, column_name`,
+    );
+    assertEquals(
+      [...new Set(columns.rows.map((row) => row.table_name))],
+      GIT_TABLES,
+    );
+  } finally {
+    await fixture.close();
+  }
+});

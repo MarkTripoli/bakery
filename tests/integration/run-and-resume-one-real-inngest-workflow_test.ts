@@ -440,7 +440,7 @@ Deno.test("Postgres admission and concurrent delivery are durable", async () => 
         id, organization_id, application_id, repository_id, conversation_id,
         parent_task_id, title, description, task_type, status, created_by,
         repository_profile_id, repository_profile_revision, repository_profile_digest,
-        observation_id, observation_digest, base_sha
+        observation_id, observation_digest, base_revision
       ) values (
         ${expiryTaskId}, ${organizationId}, ${applicationId}, ${repositoryId},
         ${conversationId}, null, 'Issue 40 lease expiry', '', 'feature',
@@ -453,7 +453,7 @@ Deno.test("Postgres admission and concurrent delivery are durable", async () => 
         status, snapshot, created_at, updated_at, version, budget_limit_usd,
         application_id, repository_id, repository_profile_id,
         repository_profile_revision, repository_profile_digest,
-        observation_id, observation_digest, base_sha
+        observation_id, observation_digest, base_revision
       ) values (
         $1, $2, $3, $4, $5, 'queued', $6::jsonb, $7, $7, 1, '1.000000',
         $8, $9, $10, 1, $11, null, null, null

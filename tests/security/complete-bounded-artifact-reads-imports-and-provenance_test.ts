@@ -1340,7 +1340,7 @@ Deno.test("live validators and extraction enforce authority before bytes and uns
     const unsafeVersion = await fixture.pgDatabase.query<{ id: string }>(
       `insert into bakery.artifact_versions (
          organization_id, artifact_id, task_id, run_step_id, revision,
-         author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+         author_id, subject_revision, subject_base_revision, step_key, metadata,
          content, sha256, size_bytes, media_type
        ) values ($1, $2, $3, null, 1, $4, null, null, null, $5, $6, $7, $8, $9)
        returning id`,
