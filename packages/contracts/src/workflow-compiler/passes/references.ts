@@ -30,6 +30,7 @@ export type FlowEnv = {
    * so a read through one resolves untyped rather than as an error.
    */
   readonly opaqueInputs: ReadonlySet<string>;
+  readonly workspaces: ReadonlySet<string>;
   /**
    * False when the compile has no catalog: action outputs, event payloads and
    * `$task` are of unknown type, and reads of them resolve to an untyped value
@@ -472,7 +473,8 @@ function resolveStep(
  * declared workflow input; `$task.*` walks the catalog task type;
  * `$repeat.currentCandidate.*` reads the enclosing repeat's candidate;
  * `$each.<as>.*` reads the current item of the enclosing forEach named `as`;
- * `$step.*` walks absolute node paths from the workflow root, descending into
+ * `$workspace.<name>.revision` reads the revision of a workspace some step
+ * declares; `$step.*` walks absolute node paths from the workflow root, descending into
  * containers by the scope rules and stopping at an action output or a
  * container export. A failure carries only a code: nothing submitted is
  * echoed.
@@ -521,6 +523,15 @@ export function resolveReference(
       const loop = eachContext(reader.scope, path[0]!);
       if (!loop) return { ok: false, code: "reference_each_scope" };
       return finishWalk(loop.eachItem, path.slice(1));
+    }
+    case "workspace": {
+      if (!env.workspaces.has(path[0]!)) {
+        return { ok: false, code: "reference_workspace_unknown" };
+      }
+      if (path.length !== 2 || path[1] !== "revision") {
+        return { ok: false, code: "reference_field_unknown" };
+      }
+      return { ok: true, type: { kind: "string" } };
     }
     case "step":
       return resolveStep(env, reader, path);

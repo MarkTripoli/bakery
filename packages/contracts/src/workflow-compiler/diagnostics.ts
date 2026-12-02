@@ -75,6 +75,8 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "action_tools_invalid",
     "workflow_tools_invalid",
     "action_files_invalid",
+    "action_workspace_invalid",
+    "action_workspace_reviewer_write",
     "action_files_write_needs_grant",
     "action_sealed_invalid",
     "action_sealed_conflicts_files",
@@ -96,6 +98,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "reference_input_unknown",
     "reference_step_unknown",
     "reference_field_unknown",
+    "reference_workspace_unknown",
     "needs_invalid",
     "needs_unknown",
     "needs_forward",
@@ -234,6 +237,10 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "The files section is not a read and write list of known areas without repeats.",
   action_files_write_needs_grant:
     "A files section can only narrow the default write areas; writing anywhere else needs a person's grant.",
+  action_workspace_invalid:
+    "The workspace is not an object with a lower-case name and an access of read or write.",
+  action_workspace_reviewer_write:
+    "A reviewer step reads its workspace and never writes it, so declare access read.",
   action_sealed_invalid: "The sealed field is true or false.",
   action_sealed_conflicts_files:
     "A sealed step reads only inputs and writes only outputs; a files section naming anything else contradicts it, so remove one of them.",
@@ -258,6 +265,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   reference_input_unknown: "A reference names an undeclared input.",
   reference_step_unknown: "A reference names an unknown step.",
   reference_field_unknown: "A reference names an unknown field.",
+  reference_workspace_unknown:
+    "A workspace reference names a workspace that no step declares.",
   needs_invalid: "The needs list is invalid.",
   needs_unknown: "The needs list names an unknown sibling.",
   needs_forward: "The needs list names a later sibling.",

@@ -27,6 +27,7 @@ import {
 import { guardsOfScope } from "./flow-index.ts";
 import { inputTypesOf } from "./references.ts";
 import type { NodeLocations } from "./shape.ts";
+import { declaredWorkspaceNames } from "./workspace-names.ts";
 import {
   type AnalysisEnv,
   type Analyzed,
@@ -372,6 +373,7 @@ export function checkWorkflowFlow(
     typed: catalog !== undefined,
     inputs: types,
     opaqueInputs: opaque,
+    workspaces: declaredWorkspaceNames(document.steps),
     collector,
   };
   // A catalog that cannot type a declared structured input is a catalog

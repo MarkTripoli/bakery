@@ -1361,6 +1361,32 @@ Deno.test("delivery state that the host has not resolved is refused when read", 
   );
 });
 
+Deno.test("a workspace revision the host has not resolved is refused when read", async () => {
+  const document = await compiled([
+    noop("edit", { workspace: { name: "project", access: "write" } }),
+    noop("check", {
+      needs: ["edit"],
+      with: { revision: "$workspace.project.revision" },
+    }),
+  ]);
+  const afterEdit = stateOf({ steps: new Map([["edit", completed()]]) });
+  assertEquals(
+    refusal(() => nextStep(document, afterEdit)),
+    "workspace_unresolved",
+  );
+  const next: NextStep = nextStep(
+    document,
+    stateOf({
+      steps: new Map([["edit", completed()]]),
+      workspaces: { project: { revision: "files:sha256:abc" } },
+    }),
+  );
+  assertEquals(
+    next.kind === "dispatch" && (next.step as ActionDispatch).input,
+    { revision: "files:sha256:abc" },
+  );
+});
+
 Deno.test("an error never echoes what the workflow or the run carried", () => {
   const sentinel = "SENTINEL-VALUE";
   const literal = (value: string | number): WorkflowExpressionNode => ({
