@@ -93,8 +93,7 @@ Deno.test("commit-before-response is readable and exactly replayable after app r
     const body = input(draft, slice);
     const committed = await edit(first, draft, body);
     assertEquals(committed.status, 201);
-    // Simulate losing the response after the server has committed it.
-    await first.close();
+    await first.close({ resetToBaseline: false });
     const restarted = await openAuthFixture({ secret });
     resumed = {
       ...restarted,

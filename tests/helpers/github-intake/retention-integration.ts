@@ -657,6 +657,7 @@ Deno.test("issue 71 retention: the retention function runs hourly at minute 17, 
     assertEquals(outcome, {
       inbound: { deleted: 2, batches: 1 },
       slack: { deleted: 0, batches: 0 },
+      slackInteractions: 0,
     });
     assertEquals(steps, ["sweep-expired-intake-receipts"]);
     assertEquals(await receiptIds(f), [live]);
