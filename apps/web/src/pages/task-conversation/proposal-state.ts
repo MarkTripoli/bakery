@@ -25,25 +25,122 @@ const record = (value: unknown): Record<string, unknown> =>
     ? value as Record<string, unknown>
     : {};
 
+type LeafStep = {
+  readonly id: string;
+  readonly step: Record<string, unknown>;
+};
+
+function leafSteps(definition: unknown, prefix = ""): LeafStep[] {
+  const steps = record(definition).steps;
+  if (!Array.isArray(steps)) return [];
+  return steps.flatMap((raw) => {
+    const step = record(raw);
+    if (typeof step.id !== "string") return [];
+    const id = prefix + step.id;
+    return Array.isArray(step.steps)
+      ? leafSteps(step, `${id}.`)
+      : [{ id, step }];
+  });
+}
+
+function titleOf(step: Record<string, unknown>, translate: Translate): string {
+  const uses = typeof step.uses === "string" ? step.uses : "";
+  const named = typeof step.name === "string" && step.name !== ""
+    ? step.name
+    : null;
+  const key = ACTION_TITLES[uses];
+  return named ?? (key === undefined ? uses : translate(key));
+}
+
+const lastSegment = (id: string): string => id.split(".").pop() ?? id;
+
 export function proposalSteps(
   definition: unknown,
   translate: Translate,
 ): ProposalStep[] {
-  const steps = record(definition).steps;
-  if (!Array.isArray(steps)) return [];
-  return steps.flatMap((raw, index) => {
-    const step = record(raw);
-    const uses = typeof step.uses === "string" ? step.uses : "";
-    if (uses === "") return [];
-    const named = typeof step.name === "string" && step.name !== ""
-      ? step.name
-      : null;
-    const key = ACTION_TITLES[uses];
-    return [{
-      id: typeof step.id === "string" ? step.id : String(index),
-      title: named ?? (key === undefined ? uses : translate(key)),
-    }];
+  return leafSteps(definition).flatMap(({ id, step }) =>
+    typeof step.uses === "string" && step.uses !== ""
+      ? [{ id, title: titleOf(step, translate) }]
+      : []
+  );
+}
+
+export type ChangeDetail =
+  | { readonly kind: "first" }
+  | { readonly kind: "after"; readonly step: string }
+  | {
+    readonly kind: "renamed";
+    readonly before: string;
+    readonly after: string;
+  }
+  | { readonly kind: "other" }
+  | { readonly kind: "none" };
+
+export type ProposalChange = {
+  readonly id: string;
+  readonly kind: "added" | "changed" | "removed";
+  readonly title: string;
+  readonly detail: ChangeDetail;
+};
+
+export type ProposalChanges = {
+  readonly items: readonly ProposalChange[];
+  readonly kept: number;
+};
+
+export function proposalChanges(
+  proposal: Pick<
+    WorkflowDefinitionProposalResponse,
+    "definition" | "stepChanges"
+  >,
+  translate: Translate,
+): ProposalChanges | null {
+  const raw = proposal.stepChanges;
+  if (raw === null || raw === undefined) return null;
+  const leaves = leafSteps(proposal.definition);
+  const proposed = new Map(
+    leaves.map(({ id, step }) => [id, titleOf(step, translate)]),
+  );
+  const named = (id: string, title: string) =>
+    title === "" ? lastSegment(id) : title;
+  const items = raw.map((change): ProposalChange => {
+    const before = change.before === null
+      ? null
+      : named(change.stepId, titleOf(record(change.before), translate));
+    const after = change.after === null
+      ? null
+      : named(change.stepId, titleOf(record(change.after), translate));
+    if (change.change === "added") {
+      return {
+        id: change.stepId,
+        kind: "added",
+        title: after ?? lastSegment(change.stepId),
+        detail: change.previousStepId === null ? { kind: "first" } : {
+          kind: "after",
+          step: proposed.get(change.previousStepId) ??
+            lastSegment(change.previousStepId),
+        },
+      };
+    }
+    if (change.change === "removed") {
+      return {
+        id: change.stepId,
+        kind: "removed",
+        title: before ?? lastSegment(change.stepId),
+        detail: { kind: "none" },
+      };
+    }
+    return {
+      id: change.stepId,
+      kind: "changed",
+      title: after ?? lastSegment(change.stepId),
+      detail: before !== null && after !== null && before !== after
+        ? { kind: "renamed", before, after }
+        : { kind: "other" },
+    };
   });
+  const touched = items.filter((item) => item.kind !== "removed").length;
+  return { items, kept: Math.max(0, leaves.length - touched) };
 }
 
 export function isChangeToDraft(

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useBakeryApi } from "../../api/context.tsx";
 import { decisionPhase, type ProposalPhase } from "./proposal-state.ts";
 
@@ -8,6 +8,18 @@ type PendingDecision = {
   decision: "accept" | "reject";
   version: number;
 };
+
+export function invalidateProposals(
+  cache: QueryClient,
+  organizationId: string | null,
+) {
+  return cache.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      queryKey[0] === "protected" && queryKey[2] === organizationId &&
+      (queryKey[3] === "workflowDefinitionProposals.list" ||
+        queryKey[3] === "library.workflowVersions"),
+  });
+}
 
 export function useProposalDecisions(organizationId: string | null) {
   const api = useBakeryApi();
@@ -21,13 +33,7 @@ export function useProposalDecisions(organizationId: string | null) {
   }, []);
   const [phases, setPhases] = useState<Record<string, ProposalPhase>>({});
   const pending = useRef<Record<string, PendingDecision>>({});
-  const reread = () =>
-    cache.invalidateQueries({
-      predicate: ({ queryKey }) =>
-        queryKey[0] === "protected" && queryKey[2] === organizationId &&
-        (queryKey[3] === "workflowDefinitionProposals.list" ||
-          queryKey[3] === "library.workflowVersions"),
-    });
+  const reread = () => invalidateProposals(cache, organizationId);
   const decide = async (
     id: string,
     decision: "accept" | "reject",

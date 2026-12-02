@@ -1,3 +1,4 @@
+import { createContext, type ReactNode, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type {
@@ -13,29 +14,65 @@ import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { withoutUnboundAgent } from "../library/editor-validation.ts";
 import { ProposalCard } from "./ProposalCard.tsx";
-import { proposalSteps } from "./proposal-state.ts";
+import { proposalChanges, proposalSteps } from "./proposal-state.ts";
 import { useProposalDecisions } from "./useProposalDecisions.ts";
 
-type ProposalSectionProps = Readonly<{
-  conversationId: string;
+type ProposalsValue = Readonly<{
+  query: ReturnType<typeof useProposalList>;
+  decisions: ReturnType<typeof useProposalDecisions>;
   canDecide: boolean;
   offline: boolean;
-  refetchInterval: number | false;
 }>;
 
-function ProposalItem(
-  { proposal, canDecide, offline, phase, onDecide, onRetry }: Readonly<{
-    proposal: WorkflowDefinitionProposalResponse;
+const ProposalsContext = createContext<ProposalsValue | null>(null);
+
+function useProposalList(
+  conversationId: string,
+  refetchInterval: number | false,
+) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  return useQuery({
+    ...workflowDefinitionProposalsQueryOptions(api, scope, conversationId),
+    enabled: Boolean(scope.organizationId),
+    refetchInterval,
+  });
+}
+
+function useProposals(): ProposalsValue {
+  const value = useContext(ProposalsContext);
+  if (value === null) {
+    throw new Error("Proposals are read inside a ProposalsProvider");
+  }
+  return value;
+}
+
+export function ProposalsProvider(
+  { conversationId, canDecide, offline, refetchInterval, children }: Readonly<{
+    conversationId: string;
     canDecide: boolean;
     offline: boolean;
-    phase: Parameters<typeof ProposalCard>[0]["phase"];
-    onDecide: (decision: "accept" | "reject") => void;
-    onRetry: () => void;
+    refetchInterval: number | false;
+    children: ReactNode;
   }>,
+) {
+  const scope = useProtectedScope();
+  const query = useProposalList(conversationId, refetchInterval);
+  const decisions = useProposalDecisions(scope.organizationId);
+  return (
+    <ProposalsContext.Provider value={{ query, decisions, canDecide, offline }}>
+      {children}
+    </ProposalsContext.Provider>
+  );
+}
+
+function ProposalItem(
+  { proposal }: Readonly<{ proposal: WorkflowDefinitionProposalResponse }>,
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
+  const { canDecide, offline, decisions } = useProposals();
   const check = useQuery({
     ...workflowDefinitionCheckQueryOptions(
       api,
@@ -44,7 +81,8 @@ function ProposalItem(
       proposal.digest,
       proposal.definition as WorkflowValidationInput["definition"],
     ),
-    enabled: proposal.state === "waiting" && Boolean(scope.organizationId),
+    enabled: proposal.state === "waiting" && !proposal.targetManaged &&
+      Boolean(scope.organizationId),
   });
   const report = check.data;
   const problems = report === undefined ? 0 : withoutUnboundAgent([
@@ -55,38 +93,49 @@ function ProposalItem(
     <ProposalCard
       proposal={proposal}
       steps={proposalSteps(proposal.definition, t)}
+      changes={proposalChanges(proposal, t)}
       problems={problems}
-      phase={phase}
+      phase={decisions.phases[proposal.id] ?? "idle"}
       mayDecide={canDecide}
       offline={offline}
-      onDecide={onDecide}
-      onRetry={onRetry}
+      onDecide={(decision) =>
+        void decisions.decide(proposal.id, decision, proposal.version)}
+      onRetry={() => decisions.retry(proposal.id)}
     />
   );
 }
 
-export function ProposalSection(
-  { conversationId, canDecide, offline, refetchInterval }: ProposalSectionProps,
+export function MessageProposals(
+  { messageId }: Readonly<{ messageId: string }>,
 ) {
-  const api = useBakeryApi();
-  const scope = useProtectedScope();
-  const { translate: t } = useI18n();
-  const proposals = useQuery({
-    ...workflowDefinitionProposalsQueryOptions(api, scope, conversationId),
-    enabled: Boolean(scope.organizationId),
-    refetchInterval,
-  });
-  const { phases, decide, retry } = useProposalDecisions(
-    scope.organizationId,
+  const { query } = useProposals();
+  const items =
+    query.data?.items.filter((proposal) => proposal.messageId === messageId) ??
+      [];
+  return (
+    <>
+      {items.map((proposal) => (
+        <UI.PaneSection key={proposal.id}>
+          <ProposalItem proposal={proposal} />
+        </UI.PaneSection>
+      ))}
+    </>
   );
-  if (proposals.isPending) {
+}
+
+export function UnplacedProposals(
+  { placedMessageIds }: Readonly<{ placedMessageIds: ReadonlySet<string> }>,
+) {
+  const { translate: t } = useI18n();
+  const { query } = useProposals();
+  if (query.isPending) {
     return (
       <UI.PaneSection data-ui-region="proposals-loading">
         <UI.Skeleton shape="row" />
       </UI.PaneSection>
     );
   }
-  if (proposals.isError) {
+  if (query.isError) {
     return (
       <UI.PaneSection data-ui-region="proposals-error">
         <UI.InlineNotice
@@ -94,7 +143,7 @@ export function ProposalSection(
           action={
             <UI.Button
               variant="outline"
-              onClick={() => void proposals.refetch()}
+              onClick={() => void query.refetch()}
             >
               {t("tasks.conversation.proposal.retry")}
             </UI.Button>
@@ -107,17 +156,11 @@ export function ProposalSection(
   }
   return (
     <>
-      {proposals.data.items.map((proposal) => (
+      {query.data.items.filter((proposal) =>
+        !placedMessageIds.has(proposal.messageId)
+      ).map((proposal) => (
         <UI.PaneSection key={proposal.id}>
-          <ProposalItem
-            proposal={proposal}
-            canDecide={canDecide}
-            offline={offline}
-            phase={phases[proposal.id] ?? "idle"}
-            onDecide={(decision) =>
-              void decide(proposal.id, decision, proposal.version)}
-            onRetry={() => retry(proposal.id)}
-          />
+          <ProposalItem proposal={proposal} />
         </UI.PaneSection>
       ))}
     </>

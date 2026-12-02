@@ -47,6 +47,7 @@ export type StepItemProps =
      * default draws `upcoming` as "not done yet"). Use with `upcoming`.
      */
     number?: number;
+    marker?: string;
   };
 
 /**
@@ -84,6 +85,7 @@ export function StepItem(
     action,
     children,
     group,
+    marker,
     number,
     status,
     statusLabel,
@@ -104,7 +106,9 @@ export function StepItem(
       <li
         className="ui-step-item"
         {...props}
-        data-numbered={number === undefined ? undefined : "true"}
+        data-numbered={number === undefined && marker === undefined
+          ? undefined
+          : "true"}
         data-state={status}
         data-ui-component="stepItem"
         data-variant="default"
@@ -113,6 +117,8 @@ export function StepItem(
           <span aria-hidden="true">
             {number !== undefined
               ? number
+              : marker !== undefined
+              ? marker
               : status === "done"
               ? <IconGlyph name="check" size="small" />
               : status === "upcoming"
