@@ -52,7 +52,6 @@ export type DrainableResponse = {
   ): void;
   on(event: "end", listener: () => void): void;
   on(event: "error", listener: () => void): void;
-  on(event: "close", listener: () => void): void;
   destroy(): void;
   resume(): void;
 };
