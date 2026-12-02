@@ -465,6 +465,97 @@ Deno.test("only a newer supported release is an automatic update", () => {
   );
 });
 
+Deno.test("an agent the person installed can be updated but not removed", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-agent-update",
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportMaintenanceInventory(fixture, worker, 1, [{
+      componentKey: "harness.codex",
+      kind: "harness",
+      actualVersion: "0.50.0",
+      installOwner: "external",
+      adapterVersion: "agent-detection-1",
+      observedAt: new Date().toISOString(),
+      capabilities: [],
+      maintenanceSupport: { remoteLogin: "none", verbs: ["update_component"] },
+      agentKey: "codex",
+      signIn: "signed_in",
+      detectionTrigger: "start",
+    }]);
+    for (const targetVersion of ["--help", "latest"]) {
+      const refused = await createMaintenance(fixture, hostId, {
+        verb: "update_component",
+        componentKey: "harness.codex",
+        targetVersion,
+      });
+      assertEquals(refused.status, 422);
+      const refusal = await refused.json() as {
+        issues?: { path?: string[]; code: string }[];
+      };
+      assertEquals(refusal.issues?.[0]?.path, ["targetVersion"]);
+      assertEquals(refusal.issues?.[0]?.code, "invalid_version");
+    }
+    const update = await createMaintenance(fixture, hostId, {
+      verb: "update_component",
+      componentKey: "harness.codex",
+      targetVersion: "0.64.0",
+    });
+    assertEquals(update.status, 201, await update.clone().text());
+    const operation = await update.json() as MaintenanceOperation;
+    assertEquals(operation.componentKey, "harness.codex");
+    await fixture.pgDatabase.query(
+      `update bakery.worker_maintenance_operations set phase = 'canceled'
+        where id = $1`,
+      [operation.id],
+    );
+    const remove = await createMaintenance(fixture, hostId, {
+      verb: "remove_component",
+      componentKey: "harness.codex",
+    });
+    assertEquals(remove.status, 422);
+    const problem = await remove.json() as {
+      issues?: { code: string }[];
+    };
+    assertEquals(problem.issues?.[0]?.code, "externally_managed");
+  }));
+
+Deno.test("an ACP agent the person installed cannot be updated remotely", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-acp-update",
+    });
+    const hostId = worker.registration.workerHostId;
+    await reportMaintenanceInventory(fixture, worker, 1, [{
+      componentKey: "harness.acp:gemini",
+      kind: "harness",
+      actualVersion: "0.10.0",
+      installOwner: "external",
+      adapterVersion: "agent-detection-1",
+      observedAt: new Date().toISOString(),
+      capabilities: [],
+      maintenanceSupport: { remoteLogin: "none", verbs: [] },
+      agentKey: "acp:gemini",
+      signIn: "unknown",
+      detectionTrigger: "start",
+      source: "acp_known",
+      featureSteering: null,
+      featureToolGateway: null,
+      featureUsage: null,
+    }]);
+    const update = await createMaintenance(fixture, hostId, {
+      verb: "update_component",
+      componentKey: "harness.acp:gemini",
+      targetVersion: "0.11.0",
+    });
+    assertEquals(update.status, 422, await update.clone().text());
+    const problem = await update.json() as {
+      issues?: { code: string }[];
+    };
+    assertEquals(problem.issues?.[0]?.code, "externally_managed");
+  }));
+
 Deno.test("a Developer reads maintenance but cannot request or cancel it", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, { name: "issue25-dev" });

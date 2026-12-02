@@ -1,6 +1,10 @@
 import { type Context } from "hono";
 import { StandardError } from "@bakery/contracts/http";
 import { contractSchemas } from "@bakery/contracts/contracts";
+import {
+  isCodingAgentKey,
+  readableAgentVersion,
+} from "@bakery/contracts/coding-agents";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { openMutatingMaintenance } from "@bakery/persistence/machine-readiness";
 import { jsonResponse, parseContract } from "./http.ts";
@@ -329,8 +333,11 @@ export async function createWorkerMaintenance(
         });
       }
       if (input.componentKey !== undefined) {
-        const components = await transaction.query<{ install_owner: string }>(
-          `select install_owner from bakery.worker_components
+        const components = await transaction.query<{
+          install_owner: string;
+          agent_key: string | null;
+        }>(
+          `select install_owner, agent_key from bakery.worker_components
            where organization_id = $1 and worker_host_id = $2
              and component_key = $3`,
           [organization, workerHostId, input.componentKey],
@@ -341,7 +348,18 @@ export async function createWorkerMaintenance(
         if (!component && input.verb !== "install_component") {
           throw unprocessable("componentKey", "unknown_component");
         }
-        if (component && component.install_owner !== "bakery") {
+        if (
+          component?.agent_key && input.targetVersion !== undefined &&
+          readableAgentVersion(input.targetVersion) !== input.targetVersion
+        ) {
+          throw unprocessable("targetVersion", "invalid_version");
+        }
+        if (
+          component && component.install_owner !== "bakery" &&
+          !(component.agent_key !== null &&
+            isCodingAgentKey(component.agent_key) &&
+            input.verb === "update_component")
+        ) {
           throw unprocessable("componentKey", "externally_managed");
         }
       }
