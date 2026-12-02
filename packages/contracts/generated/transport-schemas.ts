@@ -22610,7 +22610,7 @@ const transportSchemas = {
         "capturedDesiredMode": "The machine's desired mode when the operation was requested, restored only if no newer Admin change replaces it.",
         "phase": "Current phase: queued, waiting_for_idle (running work finishes first), assigned, applying, reconciling, or a terminal succeeded, failed, canceled, expired; needs_attention when it waited too long or the outcome is unknown.",
         "trigger": "manual when an Admin asked for the operation; auto when Bakery started it because that agent's auto-update is on for this machine.",
-        "deadlineAt": "When an operation still waiting for the machine to go idle needs Admin attention (30 minutes after the request); running work is never canceled.",
+        "deadlineAt": "When an operation still waiting for the machine to go idle needs Admin attention (30 minutes after an Admin request, 7 days after an automatic one); running work is never canceled.",
         "expiresAt": "When a request that never reached the machine expires instead of running on a later reconnect (24 hours after the request).",
         "result": "Bounded, redacted outcome reported for a finished operation, or null.",
         "createdAt": "UTC timestamp when the operation was requested.",
