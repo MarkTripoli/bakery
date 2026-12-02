@@ -362,7 +362,7 @@ async function frozenJob(
     repository_profile_digest: profile.digest,
     observation_id: null,
     observation_digest: null,
-    base_sha: null,
+    base_revision: null,
     task_type: "feature",
     step_key: "check",
     step_outputs: { source: { revision: callerInput.revision } },

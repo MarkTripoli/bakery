@@ -1371,7 +1371,7 @@
           "references": null
         },
         {
-          "name": "base_sha",
+          "name": "base_revision",
           "type": "text?",
           "nullable": true,
           "references": null
@@ -1390,7 +1390,7 @@
         }
       ],
       "executionAdmission": "Task creation freezes canonical strict-v1 profile pins with null observation triple, or the complete exact eligible observed-v2 publication tuple. Task edits never repin from the active pointer.",
-      "constraints": "repository required before executable kickoff; priority 0..100; versioned CAS edits; parent and repository must belong to application; repository profile ID, revision and digest are jointly nullable and, when present, identify one repository profile; an observation pin may be absent only with observation_id, observation_digest and base_sha all null, otherwise application, repository, profile ID, profile revision, profile digest, observation ID, observation digest and base SHA are all required; base SHA is 40 or 64 lowercase hexadecimal characters; task observation and profile identity references use same-organization/application/repository/profile composite keys. Migration 0046 adds same-organization observation-owner, profile-identity and exact observation-pin composite foreign keys with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; existing profile pins are checked against their complete tenant-scoped identity and the profile-identity foreign key is validated before migration commit. Strict-v1 tasks may carry a complete profile identity without an observation; observation_id, observation_digest and base_sha are independently all null or a complete matching evidence pin. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Task/conversation scope must agree: a repository-scoped conversation permits only that repository; installation conversations and their linked tasks remain visible only to principals with the installation grant plus any repository grant required for task effects. Creating a task never widens transcript or artifact access. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "repository required before executable kickoff; priority 0..100; versioned CAS edits; parent and repository must belong to application; repository profile ID, revision and digest are jointly nullable and, when present, identify one repository profile; an observation pin may be absent only with observation_id, observation_digest and base_revision all null, otherwise application, repository, profile ID, profile revision, profile digest, observation ID, observation digest and base SHA are all required; base SHA is 40 or 64 lowercase hexadecimal characters; task observation and profile identity references use same-organization/application/repository/profile composite keys. Migration 0046 adds same-organization observation-owner, profile-identity and exact observation-pin composite foreign keys with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; existing profile pins are checked against their complete tenant-scoped identity and the profile-identity foreign key is validated before migration commit. Strict-v1 tasks may carry a complete profile identity without an observation; observation_id, observation_digest and base_revision are independently all null or a complete matching evidence pin. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Task/conversation scope must agree: a repository-scoped conversation permits only that repository; installation conversations and their linked tasks remain visible only to principals with the installation grant plus any repository grant required for task effects. Creating a task never widens transcript or artifact access. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": [
         {
           "fields": [
@@ -1446,7 +1446,7 @@
             "repository_profile_revision",
             "repository_profile_digest",
             "observation_digest",
-            "base_sha"
+            "base_revision"
           ],
           "references": "repository_profile_observations(organization_id,application_id,repository_id,id,profile_id,profile_revision,profile_digest,observation_digest,base_sha)",
           "nullable": true
@@ -5222,7 +5222,7 @@
           "references": null
         },
         {
-          "name": "base_sha",
+          "name": "base_revision",
           "type": "text?",
           "nullable": true,
           "references": null
@@ -5271,7 +5271,7 @@
         }
       ],
       "executionAdmission": "Repository run admission revalidates the task's frozen tuple and saves authorized organization/application/repository identity, canonical config and all six pins in the snapshot and relational columns. Completed receipt/attempt authority is historical, not a current inspector lease. TypeScript data migration 0049, registered in workDataMigrations and consumed by migrateData after published SQL in src/tasks.ts migrate/startup, expands only canonical strict-v1 contexts with exact same-tenant task/run/profile and published fixed workflow identity. Atomic batches examine at most 100 rows; interrupted scans are idempotent and completion is recorded only after both phases finish. Original config/id/revision/digest are preserved; the active pointer is never consulted. No SQL data backfill or empty schema migration exists. Cloud/null contexts are unchanged; runtime accepts only the single complete context shape.",
-      "constraints": "UNIQUE active run per task; snapshot holds immutable config/skill refs + base commit, not granted authority; Inngest owns checkpoint scheduling. Non-repository automation/import runs may omit repository profile; repository execution cannot. Migration 0046 adds same-organization application and repository owner, profile-identity, observation-owner and exact observation-pin composite foreign keys, all with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; legacy runs with a profile are checked and backfilled from their matching same-organization task and profile, mismatches are rejected, and the profile-identity foreign key is validated before migration commit. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Strict-v1 runs may carry complete application, repository, profile ID, revision and digest identity with observation_id, observation_digest and base_sha all null; null-profile non-repository runs retain null identity fields. Profile identity is all absent or all present; a v2 observation pin requires the complete application, repository, profile ID, revision, digest, observation ID, observation digest and base SHA tuple, with base SHA 40 or 64 lowercase hexadecimal characters. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "UNIQUE active run per task; snapshot holds immutable config/skill refs + base commit, not granted authority; Inngest owns checkpoint scheduling. Non-repository automation/import runs may omit repository profile; repository execution cannot. Migration 0046 adds same-organization application and repository owner, profile-identity, observation-owner and exact observation-pin composite foreign keys, all with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; legacy runs with a profile are checked and backfilled from their matching same-organization task and profile, mismatches are rejected, and the profile-identity foreign key is validated before migration commit. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Strict-v1 runs may carry complete application, repository, profile ID, revision and digest identity with observation_id, observation_digest and base_revision all null; null-profile non-repository runs retain null identity fields. Profile identity is all absent or all present; a v2 observation pin requires the complete application, repository, profile ID, revision, digest, observation ID, observation digest and base SHA tuple, with base SHA 40 or 64 lowercase hexadecimal characters. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": [
         {
           "fields": [
@@ -5343,7 +5343,7 @@
             "repository_profile_revision",
             "repository_profile_digest",
             "observation_digest",
-            "base_sha"
+            "base_revision"
           ],
           "references": "repository_profile_observations(organization_id,application_id,repository_id,id,profile_id,profile_revision,profile_digest,observation_digest,base_sha)",
           "nullable": true
@@ -5578,7 +5578,7 @@
           "references": null
         },
         {
-          "name": "base_sha",
+          "name": "base_revision",
           "type": "text?",
           "nullable": true,
           "references": null
@@ -5627,7 +5627,7 @@
         }
       ],
       "executionAdmission": "Workflow admission and claims require matching job/run/task/snapshot identity and immutable profile/observation evidence. input.repositoryProfile freezes the authorized context. Requirements retain registered action capabilities, existing stricter capabilities/platform constraints and metadata, and add only required observed policy tools plus Linux; request capabilities cannot broaden persisted enrolled host authority. Optional missing tools do not block eligible jobs. Bounded TypeScript data migration 0049 uses migrateData after published SQL in src/tasks.ts migrate/startup to establish only canonical strict-v1 job contexts and absent legacy identity from the exact same-tenant published fixed workflow run-step/run. Registered local action metadata supplies missing capabilities; original config/pins, input/requirement extras and saved encrypted claim replays, attempts, fences and journal digests remain untouched. Cloud/null contexts are not transformed. Jobs/job_attempts have no input digest; claim replay request_digest hashes the claim request, not job input. Corrupt config/digest is denied before migration mutation and independently at runtime.",
-      "constraints": "UNIQUE(run_step_id,action); Inngest materializes job once, workers pull jobs; no Redis queue. Repository may be absent only for explicitly registered non-code host actions such as MCP discovery. Migration 0046 adds same-organization application, repository, repository-profile, profile-identity, observation-owner and exact observation-pin composite foreign keys, all with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; existing non-null profile identities are checked against their complete tenant-scoped tuple and the profile-identity foreign key is validated before migration commit. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Legacy repository-only jobs may retain repository_id while application_id, repository_profile_id, repository_profile_revision, repository_profile_digest, observation_id, observation_digest and base_sha remain null; strict-v1 jobs may carry complete application, repository, profile ID, revision and digest identity without an observation. Profile identity is all absent or all present; an observation pin is independently all absent or the exact complete matching identity and observation ID, observation digest and base SHA tuple, with base SHA 40 or 64 lowercase hexadecimal characters. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
+      "constraints": "UNIQUE(run_step_id,action); Inngest materializes job once, workers pull jobs; no Redis queue. Repository may be absent only for explicitly registered non-code host actions such as MCP discovery. Migration 0046 adds same-organization application, repository, repository-profile, profile-identity, observation-owner and exact observation-pin composite foreign keys, all with ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED; existing non-null profile identities are checked against their complete tenant-scoped tuple and the profile-identity foreign key is validated before migration commit. A direct delete of a referenced observation fails at commit under the new deferred pin; pre-0046 ON DELETE RESTRICT profile references can reject a direct profile delete at the DELETE statement. Both referenced rows remain protected by the end of the transaction; whole-organization cascade may remove tenant rows together. Legacy repository-only jobs may retain repository_id while application_id, repository_profile_id, repository_profile_revision, repository_profile_digest, observation_id, observation_digest and base_revision remain null; strict-v1 jobs may carry complete application, repository, profile ID, revision and digest identity without an observation. Profile identity is all absent or all present; an observation pin is independently all absent or the exact complete matching identity and observation ID, observation digest and base SHA tuple, with base SHA 40 or 64 lowercase hexadecimal characters. UNIQUE(organization_id,id) supports composite foreign keys; tenant-owned parent references are constrained to the same organization unless this record documents a host-owned exception.",
       "scopedReferences": [
         {
           "fields": [
@@ -5691,7 +5691,7 @@
             "repository_profile_revision",
             "repository_profile_digest",
             "observation_digest",
-            "base_sha"
+            "base_revision"
           ],
           "references": "repository_profile_observations(organization_id,application_id,repository_id,id,profile_id,profile_revision,profile_digest,observation_digest,base_sha)",
           "nullable": true
@@ -6406,7 +6406,7 @@
           "references": "workspaces"
         },
         {
-          "name": "head_sha",
+          "name": "revision",
           "type": "text",
           "nullable": false,
           "references": null
@@ -6576,13 +6576,13 @@
           "references": null
         },
         {
-          "name": "subject_head_sha",
+          "name": "subject_revision",
           "type": "text?",
           "nullable": true,
           "references": null
         },
         {
-          "name": "subject_base_sha",
+          "name": "subject_base_revision",
           "type": "text?",
           "nullable": true,
           "references": null
