@@ -106,7 +106,6 @@ export type RepositoryBinding = Readonly<{
   profile: BriefProfile;
 }>;
 
-/** Deterministic canonical JSON for the frozen brief and its profile pin. */
 export function renderTaskBrief(
   input: Pick<BriefInput, "brief">,
   binding: RepositoryBinding | null,
