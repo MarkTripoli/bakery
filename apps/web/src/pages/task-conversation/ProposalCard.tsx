@@ -175,11 +175,20 @@ export function ProposalCard(
           <UI.Text>
             {changes !== null
               ? changes.items.length === 0
-                ? t("tasks.conversation.proposal.summaryNoChange")
-                : t("tasks.conversation.proposal.summaryChanges", {
-                  count: String(changes.items.length),
-                  kept: String(changes.kept),
-                })
+                ? t(
+                  managed
+                    ? "tasks.conversation.proposal.summaryNoChangeManaged"
+                    : "tasks.conversation.proposal.summaryNoChange",
+                )
+                : t(
+                  managed
+                    ? "tasks.conversation.proposal.summaryChangesManaged"
+                    : "tasks.conversation.proposal.summaryChanges",
+                  {
+                    count: String(changes.items.length),
+                    kept: String(changes.kept),
+                  },
+                )
               : steps.length === 0
               ? t("tasks.conversation.proposal.noSteps")
               : t(

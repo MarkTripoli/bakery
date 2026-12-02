@@ -5689,6 +5689,10 @@ test.describe("workflow proposals", () => {
     await expect(card(page)).toContainText(
       "Bakery maintains “Release train”, so this change can’t be made to it.",
     );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version. The other 2 steps are the same.",
+    );
+    await expect(card(page)).not.toContainText("to the draft");
     await expect(accept(page)).toHaveCount(0);
     await expect(reject(page)).toHaveCount(0);
     await still(page, "proposal-managed");
@@ -5724,6 +5728,9 @@ test.describe("workflow proposals", () => {
     });
     await expect(card(page)).toContainText(
       "Built-in workflows cannot be changed. An organization administrator can make a copy to edit.",
+    );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version.",
     );
     await expect(card(page).getByRole("button", { name: "Make a copy" }))
       .toHaveCount(0);

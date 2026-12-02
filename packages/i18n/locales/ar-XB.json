@@ -8919,5 +8919,7 @@
   "tasks.conversation.proposal.locked.hasCopy": "⟪{organization} already has a copy: “{copy}”.⟫",
   "tasks.conversation.proposal.locked.hasCopyLoading": "⟪{organization} already has a copy.⟫",
   "tasks.conversation.proposal.locked.openCopy": "⟪Open the copy⟫",
-  "tasks.conversation.proposal.locked.loadFailed": "⟪The workflow to copy could not be loaded.⟫"
+  "tasks.conversation.proposal.locked.loadFailed": "⟪The workflow to copy could not be loaded.⟫",
+  "tasks.conversation.proposal.summaryChangesManaged": "⟪{count, plural, one {# change compared with the published version.} other {# changes compared with the published version.}} {kept, plural, =0 {} one {The other # step is the same.} other {The other # steps are the same.}}⟫",
+  "tasks.conversation.proposal.summaryNoChangeManaged": "⟪This proposal matches the published version.⟫"
 }

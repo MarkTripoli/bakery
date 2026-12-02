@@ -3952,6 +3952,8 @@
   "tasks.conversation.proposal.loadFailed": "This proposal could not be loaded.",
   "tasks.conversation.proposal.summaryChanges": "{count, plural, one {# change to the draft.} other {# changes to the draft.}} {kept, plural, =0 {} one {The other # step stays as it is.} other {The other # steps stay as they are.}}",
   "tasks.conversation.proposal.summaryNoChange": "This proposal changes nothing in the draft.",
+  "tasks.conversation.proposal.summaryChangesManaged": "{count, plural, one {# change compared with the published version.} other {# changes compared with the published version.}} {kept, plural, =0 {} one {The other # step is the same.} other {The other # steps are the same.}}",
+  "tasks.conversation.proposal.summaryNoChangeManaged": "This proposal matches the published version.",
   "tasks.conversation.proposal.changesLabel": "Proposed changes",
   "tasks.conversation.proposal.showAllChanges": "Show all {count} changes",
   "tasks.conversation.proposal.showWhole": "Show the whole workflow",

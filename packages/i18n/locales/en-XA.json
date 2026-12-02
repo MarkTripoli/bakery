@@ -8919,5 +8919,7 @@
   "tasks.conversation.proposal.locked.hasCopy": "⟦{organization} àļŕëàðÿ ĥàš à çôþÿ: “{copy}”. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.conversation.proposal.locked.hasCopyLoading": "⟦{organization} àļŕëàðÿ ĥàš à çôþÿ. ŧëšŧ çôþÿ⟧",
   "tasks.conversation.proposal.locked.openCopy": "⟦Ôþëñ ŧĥë çôþÿ ŧë⟧",
-  "tasks.conversation.proposal.locked.loadFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŧô çôþÿ çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧë⟧"
+  "tasks.conversation.proposal.locked.loadFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŧô çôþÿ çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧë⟧",
+  "tasks.conversation.proposal.summaryChangesManaged": "⟦{count, plural, one {# change compared with the published version.} other {# changes compared with the published version.}} {kept, plural, =0 {} one {The other # step is the same.} other {The other # steps are the same.}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.conversation.proposal.summaryNoChangeManaged": "⟦Ŧĥïš þŕôþôšàļ ɱàŧçĥëš ŧĥë þûƀļïšĥëð ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëš⟧"
 }
