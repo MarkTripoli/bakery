@@ -3,6 +3,7 @@ import { jsonBodyResponse, parseContract } from "./http.ts";
 import { createHeartbeatRepository } from "@bakery/persistence/heartbeat";
 import type { ExecutionRouteOptions, WorkerIdentity } from "./shared.ts";
 import { deliverMaintenance } from "./maintenance-delivery.ts";
+import { readAcpRegistryAgents } from "./agent-releases.ts";
 import {
   assertWorkerSessionPair,
   contractSchemas,
@@ -85,6 +86,7 @@ export async function heartbeat(
             heartbeatTime,
             metadata,
           ),
+        acpRegistryAgents: () => readAcpRegistryAgents(transaction),
       });
     },
   );

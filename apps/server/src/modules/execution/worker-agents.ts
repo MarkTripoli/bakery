@@ -49,6 +49,7 @@ export type WorkerAgentRow = {
   componentId: string | null;
   actualVersion: string | null;
   latestVersion: string | null;
+  registryDisplayName: string | null;
   support: string | null;
   supportedRange: string | null;
   signIn: string | null;
@@ -63,7 +64,8 @@ const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
   setting.version as "settingsVersion",
   component.id as "componentId", component.actual_version as "actualVersion",
   coalesce(release.latest_version, component.available_version)
-    as "latestVersion", component.support,
+    as "latestVersion", registry.display_name as "registryDisplayName",
+  component.support,
   component.supported_range as "supportedRange",
   component.sign_in_state as "signIn",
   component.observed_at as "lastDetectedAt"
@@ -73,7 +75,9 @@ const WORKER_AGENT_COLUMNS = `setting.id, setting.agent_key as "agentKey",
    and component.worker_host_id = setting.worker_host_id
    and component.agent_key = setting.agent_key
   left join bakery.coding_agent_releases as release
-    on release.agent_key = setting.agent_key`;
+    on release.agent_key = setting.agent_key
+  left join bakery.acp_registry_agents as registry
+    on registry.agent_key = setting.agent_key`;
 
 const UNKNOWN_FEATURES = Object.freeze({
   steering: null,
@@ -81,7 +85,7 @@ const UNKNOWN_FEATURES = Object.freeze({
   usage: null,
 });
 
-function agentIdentity(agentKey: string) {
+function agentIdentity(agentKey: string, registryDisplayName: string | null) {
   if (isCodingAgentKey(agentKey)) {
     return {
       displayName: CODING_AGENT_DISPLAY_NAMES[agentKey],
@@ -91,7 +95,7 @@ function agentIdentity(agentKey: string) {
   }
   const known = acpKnownAgent(agentKey);
   return {
-    displayName: known?.displayName ?? agentKey,
+    displayName: known?.displayName ?? registryDisplayName ?? agentKey,
     source: isMachineAgentKey(agentKey)
       ? agentSourceOf(agentKey)
       : "acp_registry" as const,
@@ -103,7 +107,7 @@ export function workerAgentProjection(row: WorkerAgentRow) {
   const detected = row.componentId !== null;
   const version = detected ? readableAgentVersion(row.actualVersion) : null;
   const latestVersion = detected ? row.latestVersion : null;
-  const identity = agentIdentity(row.agentKey);
+  const identity = agentIdentity(row.agentKey, row.registryDisplayName);
   return contractSchemas.WorkerAgent.parse({
     agentKey: row.agentKey,
     displayName: identity.displayName,

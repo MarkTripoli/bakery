@@ -204136,6 +204136,44 @@
           ],
           "description": "JSON value node."
         },
+        "WorkerAcpRegistryAgent": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "agentKey": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Agent key, acp: followed by the registry id."
+            },
+            "displayName": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "The registry's display name, or the command name when the registry gives none."
+            },
+            "program": {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Command name the machine looks for on its PATH; never a path or a download."
+            },
+            "launchArgs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell. Each array item follows this format."
+              },
+              "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell."
+            }
+          },
+          "required": [
+            "agentKey",
+            "displayName",
+            "program",
+            "launchArgs"
+          ],
+          "additionalProperties": false,
+          "description": "One agent from the public Agent Client Protocol registry, reduced to the command a machine can look for locally and the arguments that start its ACP session."
+        },
         "WorkerHeartbeatResult": {
           "$schema": "https://json-schema.org/draft/2020-12/schema",
           "type": "object",
@@ -204456,6 +204494,48 @@
                 ],
                 "additionalProperties": false,
                 "description": "Up to 20 maintenance operations this machine must run or keep reporting on (assigned, applying or reconciling), oldest first; always present in new responses, and an empty list means nothing to do. A replayed heartbeat repeats the stored list. Each array item follows this format."
+              }
+            },
+            "acpRegistryAgents": {
+              "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. WorkerHeartbeatResult.acpRegistryAgents must contain at most 64 items.",
+              "maxItems": 64,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "agentKey": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Agent key, acp: followed by the registry id."
+                  },
+                  "displayName": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "The registry's display name, or the command name when the registry gives none."
+                  },
+                  "program": {
+                    "type": "string",
+                    "maxLength": 65536,
+                    "description": "Command name the machine looks for on its PATH; never a path or a download."
+                  },
+                  "launchArgs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell. Each array item follows this format."
+                    },
+                    "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell."
+                  }
+                },
+                "required": [
+                  "agentKey",
+                  "displayName",
+                  "program",
+                  "launchArgs"
+                ],
+                "additionalProperties": false,
+                "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. Each array item follows this format."
               }
             }
           },
@@ -458473,6 +458553,44 @@
         }
       }
     },
+    "WorkerAcpRegistryAgent": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "agentKey": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Agent key, acp: followed by the registry id."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "The registry's display name, or the command name when the registry gives none."
+        },
+        "program": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "Command name the machine looks for on its PATH; never a path or a download."
+        },
+        "launchArgs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell. Each array item follows this format."
+          },
+          "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell."
+        }
+      },
+      "required": [
+        "agentKey",
+        "displayName",
+        "program",
+        "launchArgs"
+      ],
+      "additionalProperties": false,
+      "description": "One agent from the public Agent Client Protocol registry, reduced to the command a machine can look for locally and the arguments that start its ACP session."
+    },
     "WorkerHeartbeatResult": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -458793,6 +458911,48 @@
             ],
             "additionalProperties": false,
             "description": "Up to 20 maintenance operations this machine must run or keep reporting on (assigned, applying or reconciling), oldest first; always present in new responses, and an empty list means nothing to do. A replayed heartbeat repeats the stored list. Each array item follows this format."
+          }
+        },
+        "acpRegistryAgents": {
+          "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. WorkerHeartbeatResult.acpRegistryAgents must contain at most 64 items.",
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentKey": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Agent key, acp: followed by the registry id."
+              },
+              "displayName": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The registry's display name, or the command name when the registry gives none."
+              },
+              "program": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "Command name the machine looks for on its PATH; never a path or a download."
+              },
+              "launchArgs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell. Each array item follows this format."
+                },
+                "description": "Up to 8 fixed arguments that start the agent's ACP session, passed without a shell."
+              }
+            },
+            "required": [
+              "agentKey",
+              "displayName",
+              "program",
+              "launchArgs"
+            ],
+            "additionalProperties": false,
+            "description": "Up to 64 agents from the public Agent Client Protocol registry that the machine may look for on its PATH; it lists one only after that program answers an ACP handshake. Bakery never downloads or installs them. Each array item follows this format."
           }
         }
       },

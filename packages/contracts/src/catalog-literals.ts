@@ -1967,6 +1967,7 @@ export type ContractOutputName =
   | "WebSocketFrames"
   | "WebhookReceipt"
   | "WorkerAck"
+  | "WorkerAcpRegistryAgent"
   | "WorkerAgent"
   | "WorkerAgentFeatures"
   | "WorkerAttemptAccountPlacement"

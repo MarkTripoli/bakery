@@ -2,6 +2,7 @@ import { join } from "node:path";
 import {
   ACP_KNOWN_AGENTS,
   type AcpKnownAgent,
+  acpKnownAgent,
   agentComponentKey,
   type AgentDetectionTrigger,
   type AgentFeatures,
@@ -11,6 +12,7 @@ import {
   type CodingAgentKey,
   isCodingAgentKey,
   type MachineAgentKey,
+  readAcpRegistryAgent,
   UNREADABLE_AGENT_VERSION,
 } from "@bakery/contracts/coding-agents";
 import { type AcpHandshake, runAcpHandshake } from "./acp-handshake.ts";
@@ -198,6 +200,22 @@ function signInFrom(result: AgentProgramResult): AgentSignInState {
     : "unknown";
 }
 
+export type RegistryAgentOffer = Readonly<{
+  agentKey: string;
+  displayName: string;
+  program: string;
+  launchArgs: readonly string[];
+}>;
+
+const REGISTRY_AGENT_LIMIT = 64;
+const REGISTRY_VERSION_ARGS: readonly string[] = Object.freeze(["--version"]);
+const REGISTRY_MINIMUM_VERSION = "0.0.0";
+const REGISTRY_FEATURES: AgentFeatures = Object.freeze({
+  steering: null,
+  toolGateway: null,
+  usage: null,
+});
+
 export class AgentDetector {
   readonly #targets: readonly AgentProbeTarget[];
   readonly #run: AgentProgramRunner;
@@ -208,6 +226,7 @@ export class AgentDetector {
   readonly #acpAgents: readonly AcpKnownAgent[];
   readonly #acpLocations: AcpAgentLocations | undefined;
   readonly #handshake: AcpHandshake;
+  #registryAgents: readonly AcpKnownAgent[] = [];
   #detected: readonly DetectedAgent[] = [];
   #tail: Promise<void> = Promise.resolve();
   #firstRun: Promise<void> | null = null;
@@ -249,6 +268,23 @@ export class AgentDetector {
     return this.detect("schedule");
   }
 
+  setRegistryAgents(agents: readonly RegistryAgentOffer[]): void {
+    this.#registryAgents = agents
+      .slice(0, REGISTRY_AGENT_LIMIT)
+      .flatMap((offer) => {
+        const agent = readAcpRegistryAgent(offer);
+        return agent === null || acpKnownAgent(agent.agentKey) !== undefined
+          ? []
+          : [agent];
+      })
+      .map((agent) => ({
+        ...agent,
+        versionArgs: REGISTRY_VERSION_ARGS,
+        minimumVersion: REGISTRY_MINIMUM_VERSION,
+        features: REGISTRY_FEATURES,
+      }));
+  }
+
   async stop(): Promise<void> {
     this.#stopped.abort();
     await this.#tail;
@@ -283,7 +319,14 @@ export class AgentDetector {
         this.#detectOne(target, trigger, observedAt).catch(() => null)
       ),
       ...this.#acpAgents.map((agent) =>
-        this.#detectAcp(agent, trigger, observedAt).catch(() => null)
+        this.#detectAcp(agent, "acp_known", trigger, observedAt).catch(() =>
+          null
+        )
+      ),
+      ...this.#registryAgents.map((agent) =>
+        this.#detectAcp(agent, "acp_registry", trigger, observedAt).catch(
+          () => null,
+        )
       ),
     ]);
     if (this.#stopped.signal.aborted) return;
@@ -319,6 +362,7 @@ export class AgentDetector {
 
   async #detectAcp(
     agent: AcpKnownAgent,
+    source: "acp_known" | "acp_registry",
     trigger: AgentDetectionTrigger,
     observedAt: string,
   ): Promise<DetectedAgent | null> {
@@ -347,7 +391,7 @@ export class AgentDetector {
     if (!answered) return null;
     return {
       agentKey: agent.agentKey,
-      source: "acp_known",
+      source,
       features: agent.features,
       version: readVersion(version),
       signIn: "unknown",
