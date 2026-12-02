@@ -1002,6 +1002,9 @@ test.describe("the readiness check", () => {
     await expect(skipped).toContainText("It's over 1 MiB.");
     await expect(skipped).not.toContainText("Scripts Bakery can't run yet");
     await expect(skipped).not.toContainText("A check Bakery does not know");
+    await expect(skipped).not.toContainText("Not supported");
+    await expect(skipped).not.toContainText("Ready isn't affected");
+    await expect(skipped.getByText("Optional", { exact: true })).toHaveCount(1);
     await expect(skipped.getByText("Show all")).toHaveCount(0);
     await page.mouse.move(700, 700);
     await shot(page, "repository-check-skipped-one");
@@ -1033,6 +1036,12 @@ test.describe("the readiness check", () => {
     }
     await expect(skipped.getByText("packages/app-6/scripts/build.mjs"))
       .toBeHidden();
+    if (test.info().project.name === "mobile") {
+      const control = (await skipped.locator("summary").boundingBox())!;
+      const line = (await skipped.getByTestId("skipped-file").first()
+        .boundingBox())!;
+      expect(control.width).toBeGreaterThanOrEqual(line.width - 1);
+    }
     await skipped.getByText("Show all").click();
     await expect(skipped.getByText("packages/app-6/scripts/build.mjs"))
       .toBeVisible();
