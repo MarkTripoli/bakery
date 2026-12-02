@@ -154,7 +154,7 @@ for (
       );
       await page.goto(`/issues/${uuid(READY.number)}`);
       await expect(page.getByText(
-        "Bakery could not read which repositories it takes issues from",
+        "Bakery could not read your repository settings",
         { exact: false },
       )).toBeVisible();
       await expect(page.getByRole("button", { name: "Try again" }))

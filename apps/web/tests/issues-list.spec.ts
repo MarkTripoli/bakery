@@ -443,7 +443,7 @@ for (
       );
       await page.goto("/issues");
       const banner = page.getByText(
-        "Bakery could not read which repositories it takes issues from",
+        "Bakery could not read your repository settings",
         { exact: false },
       );
       await expect(banner).toBeVisible();

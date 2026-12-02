@@ -4952,7 +4952,7 @@
   "issues.refresh": "Refresh",
   "issues.refreshing": "Bakery is reading GitHub. The list updates when it's done.",
   "issues.refreshFailed": "Bakery could not ask GitHub for new issues. Try again.",
-  "issues.sourcesUnread": "Bakery could not read which repositories it takes issues from, so it can't say yet which issues can start. Try again.",
+  "issues.sourcesUnread": "Bakery could not read your repository settings, so it won't start work from here yet. Try again.",
   "issues.list": "Issues",
   "issues.card.loading": "Checking whether this issue can start…",
   "issues.loading": "Loading issues.",

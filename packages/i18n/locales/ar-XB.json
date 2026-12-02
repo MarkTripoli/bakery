@@ -8998,5 +8998,5 @@
   "issues.neverRead.askAdmin": "⟪Ask an organization administrator to read them with Refresh.⟫",
   "issues.card.repositoryOff": "⟪Bakery isn't taking issues from {repository}.⟫",
   "tasks.composer.setup.defaultAgentsPage": "⟪Default agents⟫",
-  "issues.sourcesUnread": "⟪Bakery could not read which repositories it takes issues from, so it can't say yet which issues can start. Try again.⟫"
+  "issues.sourcesUnread": "⟪Bakery could not read your repository settings, so it won't start work from here yet. Try again.⟫"
 }
