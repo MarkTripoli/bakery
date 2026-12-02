@@ -11,6 +11,12 @@ const PROJECTS_REASONS: ReadonlySet<TaskComposerSetupReason> = new Set([
   "no_active_profile",
 ]);
 
+export const CONTENT_TASK_TYPE = "content";
+
+export function isRepositoryFreePreset(presetId: string): boolean {
+  return presetId === "content-factory";
+}
+
 /** Every availability reason the contract defines, each with its own copy. */
 export const SETUP_REASONS: readonly TaskComposerSetupReason[] = [
   "repository_archived",
@@ -80,6 +86,7 @@ export function composerLabels(
   t: Translator,
   /** The smallest budget that works, already formatted, when the server says. */
   minimumBudget: string | null = null,
+  repositoryFree = false,
 ): TaskComposerLabels {
   return {
     heading: t("tasks.composer.heading"),
@@ -97,6 +104,9 @@ export function composerLabels(
       maintenance: t("tasks.composer.taskType.maintenance"),
     },
     description: t("tasks.composer.description"),
+    brief: t("tasks.composer.brief"),
+    briefHint: t("tasks.composer.briefHint"),
+    briefStartNote: t("tasks.composer.briefStartNote"),
     budget: t("tasks.composer.budget"),
     budgetHint: t("tasks.composer.budgetHint"),
     submit: t("tasks.composer.submit"),
@@ -110,14 +120,20 @@ export function composerLabels(
     reconnecting: t("tasks.composer.reconnecting"),
     unknown: t("tasks.composer.unknown"),
     conflict: t("tasks.composer.conflict"),
-    forbidden: t("tasks.composer.forbidden"),
+    forbidden: t(
+      repositoryFree
+        ? "tasks.composer.forbiddenAnywhere"
+        : "tasks.composer.forbidden",
+    ),
     error: t("tasks.composer.error"),
     setupHeading: t("tasks.composer.setupHeading"),
     setupNoWorkflow: t("tasks.composer.setupNoWorkflow"),
-    setupUnknown: withLink(
-      t("tasks.composer.setup.unknown", { projects: LINK_SLOT }),
-      projectsLink(t),
-    ),
+    setupUnknown: repositoryFree
+      ? t("tasks.composer.setup.unknownOrganization")
+      : withLink(
+        t("tasks.composer.setup.unknown", { projects: LINK_SLOT }),
+        projectsLink(t),
+      ),
     setupRequired: Object.fromEntries(
       SETUP_REASONS.map((reason) => [
         reason,
@@ -142,9 +158,14 @@ export function composerLabels(
             t("tasks.composer.budgetMinimum", { amount: minimumBudget })
           }`
           : reason.startsWith("default_")
-          ? t(`tasks.composer.setup.${reason}`, {
-            defaultAgents: t("tasks.composer.setup.defaultAgentsPage"),
-          })
+          ? withLink(
+            t(`tasks.composer.setup.${reason}`, { defaultAgents: LINK_SLOT }),
+            createElement(
+              RouterLink,
+              { to: "/settings/organization/default-agents" },
+              t("tasks.composer.setup.defaultAgentsPage"),
+            ),
+          )
           : t(`tasks.composer.setup.${reason}`),
       ]),
     ) as TaskComposerLabels["setupRequired"],

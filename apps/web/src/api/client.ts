@@ -230,6 +230,11 @@ export type AlertChannelSecretIssued =
 export type AlertChannelTestResult = ClientOutputMap["AlertChannelTestResult"];
 export type AlertList = ClientOutputMap["AlertList"];
 export type AlertListQuery = ClientInputMap["AlertListQuery"];
+export type AgentDefaults = ClientOutputMap["AgentDefaults"];
+export type AgentDefaultsPut = ClientInputMap["AgentDefaultsPut"];
+export type AgentDefaultChoicePage =
+  ClientOutputMap["Page<AgentDefaultChoice>"];
+export type AgentDefaultChoice = AgentDefaultChoicePage["items"][number];
 export type StorageSettings = ClientOutputMap["StorageSettings"];
 export type StorageSettingsPut = ClientInputMap["StorageSettingsPut"];
 export type SkillStorageSettings = ClientOutputMap["SkillStorageSettings"];
@@ -1883,6 +1888,25 @@ export type BakeryApiClient = {
       query?: AlertListQuery,
       signal?: AbortSignal,
     ) => Promise<ApiResult<AlertList>>;
+  };
+  readonly agentDefaults: {
+    readonly get: (options: {
+      readonly organizationId: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AgentDefaults>>;
+    readonly listOptions: (options: {
+      readonly organizationId: string;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AgentDefaultChoicePage>>;
+    readonly put: (options: {
+      readonly organizationId: string;
+      readonly input: AgentDefaultsPut;
+      readonly version: number;
+      readonly idempotencyKey: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<AgentDefaults>>;
   };
   readonly storageSettings: {
     /** `GET /v1/storage/settings`: the organization's storage limits and how much of the quota is used. */
@@ -5868,6 +5892,56 @@ export function createBakeryApiClient({
           return {
             ok: true,
             data: await client.actions["alerts.list"](query ?? {}, { signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+    },
+
+    agentDefaults: {
+      async get(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "agentDefaults.get"
+            ]({}, { signal: options.signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async listOptions(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "agentDefaults.listOptions"
+            ]({
+              ...(options.cursor === undefined
+                ? {}
+                : { cursor: options.cursor }),
+              ...(options.limit === undefined ? {} : { limit: options.limit }),
+            }, { signal: options.signal }),
+          };
+        } catch (error) {
+          return failed(error);
+        }
+      },
+      async put(options) {
+        try {
+          return {
+            ok: true,
+            data: await scoped(options.organizationId).actions[
+              "agentDefaults.put"
+            ](options.input, {
+              ...(options.version === 0
+                ? {}
+                : { ifMatch: versionEtag(options.version) }),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
           };
         } catch (error) {
           return failed(error);

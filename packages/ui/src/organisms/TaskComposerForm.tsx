@@ -37,6 +37,8 @@ export type TaskComposerPreset = {
   id: string;
   title: string;
   description?: ReactNode;
+  disabled?: boolean;
+  repositoryFree?: boolean;
 };
 
 export type TaskComposerValues = {
@@ -81,6 +83,9 @@ export type TaskComposerLabels = Readonly<{
   taskType: string;
   taskTypes: Readonly<Record<TaskComposerTaskType, string>>;
   description: ReactNode;
+  brief: ReactNode;
+  briefHint: ReactNode;
+  briefStartNote: ReactNode;
   budget: ReactNode;
   budgetHint: ReactNode;
   submit: ReactNode;
@@ -128,6 +133,7 @@ export type TaskComposerFormProps = {
   labels: TaskComposerLabels;
   planFirst?: TaskComposerPlanFirst;
   repositories: readonly { id: string; label: string }[];
+  repositoryNeeded?: ReactNode;
   presets: readonly TaskComposerPreset[];
   /**
    * Availability reasons of the selected preset, in server order. Every one is
@@ -156,7 +162,7 @@ export type TaskComposerFormProps = {
 const TASK_TYPES = TASK_COMPOSER_TASK_TYPES;
 
 /**
- * Controlled new-task form: repository, preset, title, type, description and
+ * Controlled new-task form: preset, repository, title, type, description and
  * budget. It owns no request. While a submission is in flight or its outcome
  * is unknown every field is read-only and only Retry or Discard act, so the
  * same intent is replayed rather than a second one created. One persistent
@@ -174,6 +180,7 @@ export function TaskComposerForm(
     planFirst,
     presets,
     repositories,
+    repositoryNeeded,
     setupReasons = [],
     submitState = "idle",
     titleError,
@@ -202,6 +209,7 @@ export function TaskComposerForm(
   const planning = planFirst?.checked === true;
   const chosen = presets.find((preset) => preset.id === values.presetId);
   const withWorkflow = !planning && chosen !== undefined;
+  const repositoryFree = withWorkflow && chosen.repositoryFree === true;
   const setup = setupReasons.length > 0 && !planning;
   const locked = submitState === "submitting" || submitState === "unknown";
   const inert = locked || view !== "ready";
@@ -215,7 +223,8 @@ export function TaskComposerForm(
     }`
     : "idle";
   const canSubmit = view === "ready" && submitState === "idle" &&
-    values.repositoryId !== "" && values.title.trim() !== "";
+    (repositoryFree || values.repositoryId !== "") &&
+    values.title.trim() !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
@@ -278,7 +287,7 @@ export function TaskComposerForm(
           )
           : null}
       </div>
-      {planFirst
+      {planFirst && !repositoryFree && repositoryNeeded === undefined
         ? (
           <div className="ui-task-composer__plan-first">
             <Checkbox
@@ -296,28 +305,6 @@ export function TaskComposerForm(
           </div>
         )
         : null}
-      <Combobox
-        appearance="field"
-        disabled={inert}
-        id={`${id}-repository`}
-        label={labels.repository}
-        onChange={(event) => onChange("repositoryId", event.target.value)}
-        options={[
-          ...(values.repositoryId === ""
-            ? [{
-              disabled: true,
-              label: labels.repositoryPlaceholder,
-              value: "",
-            }]
-            : []),
-          ...repositories.map((repository) => ({
-            label: repository.label,
-            value: repository.id,
-          })),
-        ]}
-        required
-        value={values.repositoryId}
-      />
       {planning || presets.length === 0 ? null : (
         <>
           <Combobox
@@ -327,8 +314,13 @@ export function TaskComposerForm(
             label={labels.preset}
             onChange={(event) => onChange("presetId", event.target.value)}
             options={[
-              { label: labels.presetNone, value: "" },
+              {
+                disabled: repositoryNeeded !== undefined,
+                label: labels.presetNone,
+                value: "",
+              },
               ...presets.map((preset) => ({
+                disabled: preset.disabled,
                 label: preset.title,
                 value: preset.id,
               })),
@@ -338,7 +330,38 @@ export function TaskComposerForm(
           <Text data-ui-region="preset-hint" variant="hint">
             {chosen === undefined ? labels.presetNoneHint : chosen.description}
           </Text>
+          {repositoryNeeded === undefined
+            ? null
+            : (
+              <Text data-ui-region="repository-needed" variant="muted">
+                {repositoryNeeded}
+              </Text>
+            )}
         </>
+      )}
+      {repositoryFree ? null : (
+        <Combobox
+          appearance="field"
+          disabled={inert}
+          id={`${id}-repository`}
+          label={labels.repository}
+          onChange={(event) => onChange("repositoryId", event.target.value)}
+          options={[
+            ...(values.repositoryId === ""
+              ? [{
+                disabled: true,
+                label: labels.repositoryPlaceholder,
+                value: "",
+              }]
+              : []),
+            ...repositories.map((repository) => ({
+              label: repository.label,
+              value: repository.id,
+            })),
+          ]}
+          required
+          value={values.repositoryId}
+        />
       )}
       {withWorkflow && approval
         ? (
@@ -386,7 +409,9 @@ export function TaskComposerForm(
           <TaskSetupNotice
             heading={labels.setupHeading}
             id={setupId}
-            nextStep={labels.setupNoWorkflow}
+            nextStep={repositoryNeeded === undefined
+              ? labels.setupNoWorkflow
+              : undefined}
             reasons={setupReasons.map((reason) => ({
               id: reason,
               content: labels.setupRequired[reason] ?? labels.setupUnknown,
@@ -413,35 +438,45 @@ export function TaskComposerForm(
           value={values.title}
         />
       </Field>
-      <Combobox
-        appearance="field"
-        disabled={inert}
-        id={`${id}-type`}
-        label={labels.taskType}
-        onChange={(event) => onChange("taskType", event.target.value)}
-        options={[
-          ...TASK_TYPES.map((type) => ({
-            label: labels.taskTypes[type],
-            value: type as string,
-          })),
-          // A label this picker does not offer is shown as itself. The form is
-          // read-only over a frozen submission, so the honest choice is to name
-          // the row's real label rather than present it as one of the four.
-          ...(TASK_TYPES.includes(values.taskType as TaskComposerTaskType)
-            ? []
-            : [{ label: values.taskType, value: values.taskType }]),
-        ]}
-        value={values.taskType}
-      />
+      {repositoryFree ? null : (
+        <Combobox
+          appearance="field"
+          disabled={inert}
+          id={`${id}-type`}
+          label={labels.taskType}
+          onChange={(event) => onChange("taskType", event.target.value)}
+          options={[
+            ...TASK_TYPES.map((type) => ({
+              label: labels.taskTypes[type],
+              value: type as string,
+            })),
+            ...(TASK_TYPES.includes(values.taskType as TaskComposerTaskType)
+              ? []
+              : [{ label: values.taskType, value: values.taskType }]),
+          ]}
+          value={values.taskType}
+        />
+      )}
       <Field
         error={descriptionError}
-        hint={descriptionHint}
+        hint={repositoryFree
+          ? (
+            <span id={`${id}-description-hint`}>
+              {labels.briefHint} {descriptionHint}
+            </span>
+          )
+          : descriptionHint}
         htmlFor={`${id}-description`}
-        label={labels.description}
+        label={repositoryFree ? labels.brief : labels.description}
+        required={repositoryFree}
         variant="textarea"
       >
         <textarea
+          aria-describedby={repositoryFree && !descriptionError
+            ? `${id}-description-hint`
+            : undefined}
           aria-invalid={descriptionError ? true : undefined}
+          aria-required={repositoryFree || undefined}
           className="ui-text-input"
           id={`${id}-description`}
           onChange={(event) => onChange("description", event.target.value)}
@@ -495,6 +530,9 @@ export function TaskComposerForm(
             </Button>
           )}
       </div>
+      {repositoryFree
+        ? <Text variant="muted">{labels.briefStartNote}</Text>
+        : null}
     </form>
   );
 }

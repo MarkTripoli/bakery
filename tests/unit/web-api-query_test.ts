@@ -2,6 +2,7 @@ import { assertEquals } from "@std/assert";
 import type { BakeryApiClient } from "../../apps/web/src/api/client.ts";
 import { protectedQueryKey } from "../../apps/web/src/app/query-scope.ts";
 import {
+  agentDefaultOptionsQueryOptions,
   artifactVersionsQueryOptions,
   readAllPages,
   readinessQueryOptions,
@@ -11,7 +12,6 @@ import {
   runStepsListQueryOptions,
   syncQueryOptions,
   tasksListQueryOptions,
-  workflowPresetsQueryOptions,
 } from "../../apps/web/src/api/query.ts";
 
 const client: Pick<
@@ -456,17 +456,29 @@ Deno.test("the app's artifact versions query keeps current versions only", async
   assertEquals(page.nextCursor, "next");
 });
 
-Deno.test("the preset list the web reads leaves out the repository-free workflow until the composer can start it (#442)", () => {
-  const options = workflowPresetsQueryOptions(
-    {} as Parameters<typeof workflowPresetsQueryOptions>[0],
-    {} as Parameters<typeof workflowPresetsQueryOptions>[1],
-    null,
+Deno.test("the default agent picker reads every page of agents", async () => {
+  const cursors: (string | undefined)[] = [];
+  const query = agentDefaultOptionsQueryOptions(
+    {
+      agentDefaults: {
+        listOptions: ({ cursor }: { cursor?: string }) => {
+          cursors.push(cursor);
+          return Promise.resolve({
+            ok: true as const,
+            data: {
+              items: [{ agentId: cursor ?? "first" }],
+              nextCursor: cursor === undefined ? "second" : null,
+            },
+          });
+        },
+      },
+    } as unknown as Pick<BakeryApiClient, "agentDefaults">,
+    { sessionGeneration: 1, organizationId: "org-a" },
   );
-  const page = {
-    items: [{ id: "fixed-coding" }, { id: "content-factory" }],
-    nextCursor: null,
-  } as unknown as Parameters<NonNullable<typeof options.select>>[0];
-  assertEquals(options.select?.(page).items.map((item) => item.id), [
-    "fixed-coding",
-  ]);
+  if (typeof query.queryFn !== "function") throw new Error("missing query fn");
+  const items = await query.queryFn(
+    { signal: new AbortController().signal } as never,
+  );
+  assertEquals(items.items.map((item) => item.agentId), ["first", "second"]);
+  assertEquals(cursors, [undefined, "second"]);
 });

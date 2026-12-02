@@ -24,6 +24,7 @@ import {
 } from "./task-composer-intent.ts";
 import {
   composerLabels,
+  isRepositoryFreePreset,
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
@@ -82,21 +83,25 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       alive.current = false;
     };
   }, []);
+  const repositoryFree = task.repositoryId === null;
   const presets = useQuery({
     ...workflowPresetsQueryOptions(api, scope, task.repositoryId),
-    enabled: organizationId !== null && task.repositoryId !== null,
+    enabled: organizationId !== null,
   });
+  const offered = presets.data?.items.filter((item) =>
+    isRepositoryFreePreset(item.id) === repositoryFree
+  );
   const [presetId, setPresetId] = useState("");
   const [budget, setBudget] = useState("");
   const [budgetTyped, setBudgetTyped] = useState(false);
-  const preset = presets.data?.items.find((item) => item.id === presetId);
+  const preset = offered?.find((item) => item.id === presetId);
   const [chooseAsked, setChooseAsked] = useState(false);
   const [budgetAsked, setBudgetAsked] = useState(false);
   const setupRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
   const choose = (id: string) => {
     setPresetId(id);
-    const picked = presets.data?.items.find((item) => item.id === id);
+    const picked = offered?.find((item) => item.id === id);
     if (!budgetTyped) setBudget(picked?.defaultBudgetLimitUsd ?? "");
   };
   // A task whose plan stage waits for a human starts only from the approved,
@@ -118,12 +123,13 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       gate.decision === "approve" && gate.consumedAt === null
     ? gate.id
     : undefined;
-  const labels = composerLabels(t);
+  const labels = composerLabels(t, null, repositoryFree);
   const reasons = preset?.availability?.status === "setup_required"
     ? preset.availability.reasons
     : [];
   const profileId = task.repositoryProfileId;
-  const blocked = reasons.length > 0 || profileId === null || !preset ||
+  const profileMissing = !repositoryFree && profileId === null;
+  const blocked = reasons.length > 0 || profileMissing || !preset ||
     !validBudget(budget);
 
   const send = async (current: IntentRecord<RunSubmission> & RunSubmission) => {
@@ -186,15 +192,16 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       document.getElementById("start-run-budget")?.focus();
       return;
     }
-    if (profileId === null) {
+    if (profileMissing) {
       profileRef.current?.focus();
       return;
     }
     if (key === null || blocked) return;
     const run: RunCreate = {
       presetId: preset.id,
-      repositoryProfileId: profileId,
-      executionMode: "repository",
+      ...(profileId === null
+        ? { executionMode: "cloud_only" }
+        : { repositoryProfileId: profileId, executionMode: "repository" }),
       budgetLimitUsd: budget.trim(),
       ...(approvalId === undefined ? {} : { approvalId }),
     };
@@ -232,7 +239,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
       )
       : null;
   }
-  if (presets.data !== undefined && presets.data.items.length === 0) {
+  if (offered !== undefined && offered.length === 0) {
     return null;
   }
   const shown = expiredRace ? null : refusal;
@@ -252,7 +259,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
     ? { tone: "error" as const, text: t("tasks.startRun.forbidden") }
     : phase === "error"
     ? { tone: "error" as const, text: t("tasks.startRun.error") }
-    : profileId === null
+    : profileMissing
     ? { tone: "information" as const, text: t("tasks.startRun.noProfile") }
     : null;
   return (
@@ -265,7 +272,7 @@ export function TaskStartRun({ task }: { task: TaskResponse }) {
           ? t("tasks.startRun.chooseFirst")
           : undefined}
         id="start-run-preset"
-        items={(presets.data?.items ?? []).map((item) => {
+        items={(offered ?? []).map((item) => {
           const words = presetCopy(t, item.id);
           return {
             id: item.id,

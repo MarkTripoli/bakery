@@ -1,0 +1,47 @@
+import type { MessageKey } from "@bakery/i18n";
+import type { AgentDefaultChoice, AgentDefaults } from "../../api/client.ts";
+
+export const DEFAULT_AGENT_ROLES = ["writer", "reviewer"] as const;
+export type DefaultAgentRole = typeof DEFAULT_AGENT_ROLES[number];
+export type DefaultAgentDraft = Readonly<Record<DefaultAgentRole, string>>;
+
+type UnusableState = Exclude<AgentDefaultChoice["state"], "ready">;
+
+export const UNUSABLE_OPTION = {
+  turned_off: "settings.defaultAgents.option.turnedOff",
+  cannot_run_model: "settings.defaultAgents.option.cannotPay",
+} as const satisfies Record<UnusableState, MessageKey>;
+
+export const UNUSABLE_WARNING = {
+  turned_off: "settings.defaultAgents.warning.turnedOff",
+  cannot_run_model: "settings.defaultAgents.warning.cannotPay",
+} as const satisfies Record<UnusableState, MessageKey>;
+
+export function savedDraft(defaults: AgentDefaults): DefaultAgentDraft {
+  return {
+    writer: defaults.writer?.agentId ?? "",
+    reviewer: defaults.reviewer?.agentId ?? "",
+  };
+}
+
+export function sameDraft(a: DefaultAgentDraft, b: DefaultAgentDraft): boolean {
+  return DEFAULT_AGENT_ROLES.every((role) => a[role] === b[role]);
+}
+
+export function agentsByName(
+  agents: readonly AgentDefaultChoice[],
+  locale: string,
+): readonly AgentDefaultChoice[] {
+  const collator = new Intl.Collator(locale);
+  return [...agents].sort((a, b) =>
+    collator.compare(a.name, b.name) || a.agentId.localeCompare(b.agentId)
+  );
+}
+
+export function nothingToChoose(
+  agents: readonly AgentDefaultChoice[],
+  defaults: AgentDefaults,
+): boolean {
+  return defaults.writer === null && defaults.reviewer === null &&
+    agents.every((agent) => agent.state === "turned_off");
+}
