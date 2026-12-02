@@ -193,6 +193,7 @@ function fakeApi(
       cancel: rejecting,
       replace: rejecting,
     },
+    workerAgents: { list: rejecting, setAutoUpdate: rejecting },
     workerComponents: { list: rejecting },
     workerMaintenance: {
       refreshInventory: rejecting,

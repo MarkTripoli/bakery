@@ -145,6 +145,9 @@ Deno.test("the version a person reads comes from the report", () => {
     supported: true,
     minimumVersion: "2.1.41",
     signInUnknown: false,
+    agentKey: "claude_code",
+    updateKey: "harness.claude",
+    external: false,
     observedAt: SEEN,
   });
 });

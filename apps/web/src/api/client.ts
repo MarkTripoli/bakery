@@ -350,6 +350,8 @@ export type WorkerEnrollmentResponse = ClientOutputMap["WorkerEnrollment"];
 export type EnrollmentStatus = ClientOutputMap["EnrollmentStatus"];
 export type WorkerComponentListResponse =
   ClientOutputMap["Page<WorkerComponent>"];
+export type WorkerAgentListResponse = ClientOutputMap["Page<WorkerAgent>"];
+export type WorkerAgentResponse = WorkerAgentListResponse["items"][number];
 export type WorkerAttemptListResponse =
   ClientOutputMap["Page<WorkerAttemptRead>"];
 export type WorkerAttemptResponse = WorkerAttemptListResponse["items"][number];
@@ -1569,6 +1571,24 @@ export type BakeryApiClient = {
       readonly idempotencyKey?: string;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerEnrollmentResponse>>;
+  };
+  readonly workerAgents: {
+    readonly list: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly cursor?: string;
+      readonly limit?: number;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerAgentListResponse>>;
+    readonly setAutoUpdate: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly agentKey: string;
+      readonly autoUpdate: boolean;
+      readonly version: number;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerAgentResponse>>;
   };
   readonly workerComponents: {
     readonly list: (options: {
@@ -4496,6 +4516,34 @@ export function createBakeryApiClient({
               ifMatch: options.version === undefined
                 ? undefined
                 : versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
+        );
+      },
+    },
+    workerAgents: {
+      list(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerAgents.list"]({
+              id: options.id,
+              cursor: options.cursor,
+              limit: options.limit,
+            }, { signal: options.signal }),
+        );
+      },
+      setAutoUpdate(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerAgents.update"]({
+              id: options.id,
+              agentKey: options.agentKey,
+              autoUpdate: options.autoUpdate,
+            }, {
+              ifMatch: versionEtag(options.version),
               idempotencyKey: options.idempotencyKey,
               signal: options.signal,
             }),

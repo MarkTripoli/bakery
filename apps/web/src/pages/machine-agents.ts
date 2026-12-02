@@ -39,6 +39,7 @@ export type ComponentFacts = Readonly<{
   signIn?: AgentSignInState | null;
   support?: AgentSupportState | null;
   supportedRange?: string | null;
+  installOwner?: string | null;
   observedAt?: string;
 }>;
 
@@ -48,6 +49,9 @@ export type AgentDetection = Readonly<{
   supported: boolean;
   minimumVersion: string | null;
   signInUnknown: boolean;
+  agentKey: string;
+  updateKey: string;
+  external: boolean;
   observedAt: string;
 }>;
 
@@ -147,6 +151,9 @@ function detectionOf(
     minimumVersion: component.supportedRange?.replace(/^>=\s*/, "") ?? null,
     signInUnknown: component.signIn === "unknown" &&
       !(binding?.enabled && binding.lastCheckedAt),
+    agentKey: component.agentKey ?? "",
+    updateKey: component.componentKey,
+    external: component.installOwner === "external",
     observedAt: component.observedAt ?? "",
   };
 }

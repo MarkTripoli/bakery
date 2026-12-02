@@ -53,6 +53,9 @@ import { MachineAccounts } from "./MachineAccounts.tsx";
 import { MachineModels } from "./MachineModels.tsx";
 import { MachineChecks } from "./MachineChecks.tsx";
 import { useSoftwareChange } from "./machine-software-change.ts";
+import { useAgentSettings } from "./machine-agent-settings.ts";
+import { AutoUpdateConfirm } from "./AutoUpdateConfirm.tsx";
+import { SoftwareConfirm } from "./MachineSoftwareChange.tsx";
 import { isUnderway } from "./machine-maintenance.ts";
 import { accountLines } from "./machine-accounts.ts";
 import { useAccountActions } from "./machine-account-actions.ts";
@@ -149,6 +152,7 @@ export function MachineDetailPage(
     dispatchBlockersQueryOptions(api, scope, machineId),
   );
   const softwareChange = useSoftwareChange(machineId);
+  const agentSettings = useAgentSettings(machineId, isAdmin);
   const [componentCursor, setComponentCursor] = useState<string | null>(null);
   const components = useQuery(
     workerComponentsListQueryOptions(api, scope, machineId),
@@ -904,6 +908,8 @@ export function MachineDetailPage(
                                 bannerAgent={agentBannerRow?.agent ?? null}
                                 signIn={signIn}
                                 checkNow={checkNow}
+                                change={softwareChange}
+                                settings={agentSettings}
                                 formatTime={formatDate}
                                 translate={translate}
                               />
@@ -1208,6 +1214,21 @@ export function MachineDetailPage(
                   },
                 ]}
               />
+              {tab === "overview" && !isRetired
+                ? (
+                  <>
+                    <SoftwareConfirm
+                      change={softwareChange}
+                      machine={workerData.name}
+                      offline={machineBadge(workerData) === "offline"}
+                    />
+                    <AutoUpdateConfirm
+                      settings={agentSettings}
+                      machine={workerData.name}
+                    />
+                  </>
+                )
+                : null}
             </>
           )
           : null}

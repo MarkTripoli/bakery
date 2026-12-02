@@ -1,3 +1,4 @@
+import type { AgentUpdate } from "./machine-agent-update.ts";
 import { agentOfFailedChecks, type AgentRow } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
 
@@ -7,11 +8,18 @@ export type AgentStatus =
   | "updateAvailable"
   | "unsupported"
   | "unreadable"
-  | "checking";
+  | "checking"
+  | "updating"
+  | "updateFailed";
 
-export function agentStatus(row: AgentRow): AgentStatus {
+export function agentStatus(
+  row: AgentRow,
+  update: AgentUpdate = { kind: "none" },
+): AgentStatus {
   const detected = row.detected;
   if (detected === null) return "checking";
+  if (update.kind === "waiting" || update.kind === "running") return "updating";
+  if (update.kind === "failed") return "updateFailed";
   if (detected.version === null) return "unreadable";
   if (!detected.supported) return "unsupported";
   if (row.state === "signedOut" || row.state === "notSignedIn") return "signIn";

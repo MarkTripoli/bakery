@@ -183,6 +183,15 @@ export function SoftwareConfirm(
         <UI.Text>
           {message(translate, "machines.software.confirm.body", { machine })}
         </UI.Text>
+        {pending?.external
+          ? (
+            <UI.Text>
+              {message(translate, "machines.software.confirm.external", {
+                name,
+              })}
+            </UI.Text>
+          )
+          : null}
         {offline
           ? (
             <UI.Text>

@@ -10,7 +10,11 @@ import {
   operationCard,
 } from "./machine-maintenance.ts";
 
-export type PendingChange = Readonly<{ name: string; version: string }>;
+export type PendingChange = Readonly<{
+  name: string;
+  version: string;
+  external?: boolean;
+}>;
 
 export type ChangeNotice = "inProgress" | "failed" | "readFailed" | null;
 
