@@ -4,6 +4,7 @@ import {
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
 import { shot } from "./helpers/real-api.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 /** The phone draws events as a list of rows; a wide screen draws a table. */
 const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 744;
@@ -313,7 +314,7 @@ test.describe("organization audit log", () => {
     await page.goto("/settings/audit");
     const rows = page.locator('[data-paged-list="audit"]');
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
-    await context.setOffline(true);
+    await goOffline(page);
     await page.getByLabel("Period").selectOption("7");
     await expect(
       page.getByRole("status").filter({
@@ -326,6 +327,32 @@ test.describe("organization audit log", () => {
     await expect(rows.getByText("Loading…")).toHaveCount(0);
     await context.setOffline(false);
     await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+  });
+
+  test("offline, a read being asked again after it failed does not swap the page away", async ({ page }) => {
+    const state = await organizationAuditFixture(page, { items: [orgRow(3)] });
+    await page.goto("/settings/audit");
+    await expect(eventRow(page, "Ada Rivera").first()).toBeVisible();
+    state.failing = true;
+    await page.getByLabel("Period").selectOption("7");
+    const retry = page.getByRole("button", { name: "Try again" });
+    await expect(retry).toBeVisible();
+    let asked!: () => void;
+    const held = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    await page.route("**/v1/audit-events?**", () => asked());
+    await retry.click();
+    await held;
+    await goOffline(page);
+    await page.getByLabel("Period").selectOption("90");
+    await expect(
+      page.getByRole("status").filter({
+        hasText:
+          "You’re offline. The audit log for this period loads when the connection is back.",
+      }),
+    ).toBeVisible();
+    await expect(page.getByTestId("status-offline")).toHaveCount(0);
   });
 
   test("filters sit on one row at their natural width and the caption is not shown", async ({ page }) => {

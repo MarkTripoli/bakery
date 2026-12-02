@@ -2839,15 +2839,14 @@ test("an artifact published outside this run never becomes the aside card", asyn
     },
   ]);
   await page.goto(`/tasks/${id}`);
+  await expect(
+    page.getByLabel("Task artifacts").getByText("Prior run patch"),
+  ).toBeVisible();
   const pane = page.getByRole("complementary", {
     name: "Artifact",
     exact: true,
   });
-  await expect(pane.getByRole("heading", { name: "Prior run patch" }))
-    .toHaveCount(0);
-  // Nothing of this run to show: the pane is not drawn at all.
   await expect(pane).toHaveCount(0);
-  await expect(page.getByText("Prior run patch")).toHaveCount(0);
 });
 
 test("a transcript log owned by this run never becomes the aside card", async ({ page }) => {

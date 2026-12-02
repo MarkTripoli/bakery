@@ -9,6 +9,7 @@ import {
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 registerPageHealth(test);
 
@@ -297,7 +298,7 @@ test("the history shows loading rows until the list answers", async ({ page }) =
 
 test("History first opened offline says so with no loading rows, and loads when back", async ({ page, context }) => {
   await open(page);
-  await context.setOffline(true);
+  await goOffline(page);
   await history.click(page);
   await expect(panel(page).getByRole("status")).toHaveText(
     "You’re offline. The history loads when the connection is back.",

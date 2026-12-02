@@ -3,6 +3,7 @@ import { libraryFixture, uuid } from "./helpers/library-fixture.ts";
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { goOffline } from "./helpers/go-offline.ts";
 
 registerPageHealth(test);
 
@@ -555,7 +556,7 @@ for (
       await memoryFixture(page);
       await page.goto("/library?tab=memory");
       await expect(row(page, 1)).toBeVisible();
-      await context.setOffline(true);
+      await goOffline(page);
       await row(page, 1).getByRole("button", { name: /^Open fact:/ }).click();
       const sheet = page.getByTestId("memory-fact");
       await expect(
