@@ -31606,7 +31606,7 @@
         "visibility": "Visibility of the ticket as reported by the provider at last sync: \"public\" for an openly viewable issue or ticket, \"private\" for one restricted to the tracker's authorized members.",
         "state": "Current lifecycle state of this external ticket record.",
         "lastObservedAt": "Timestamp recording when the last observed event occurred for this external ticket record.",
-        "latestReadiness": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. Omitted by servers that predate it.",
+        "latestReadiness": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. While the source cannot take issues, the source_live check and the verdict say why. Omitted by servers that predate it.",
         "activeRequest": "The one nonterminal ticket request for this ticket (waiting, admitted, active or suspended) as a JSON object with id, intent, generation, disposition, disposition reason and run id, or null when none exists. Omitted by servers that predate it.",
         "createdAt": "Timestamp recording when the created event occurred for this external ticket record.",
         "updatedAt": "Timestamp recording the last update to this external ticket record.",

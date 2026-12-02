@@ -15,20 +15,9 @@ import {
 } from "../../platform/cursor.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { presetAvailability } from "./workflow-presets.ts";
+import { takesIssues } from "./ticket-readiness.ts";
+import { readSourceLiveness } from "./ticket-source-liveness.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
-
-/**
- * What a batch would take in a repository, read-only (#58).
- *
- * The list is the open issues of the repository's enabled sources whose last stored
- * readiness check passes everything a batch needs, in the order the supervisor takes
- * them: lowest issue number first. A batch starts an issue as an explicit manual request,
- * so the two checks that decide how an automatic request is authorized do not count: the
- * request label (`intent_authorized`) and who applied it (`authority_live`). An issue that
- * only lacks the request label can still be started, and admission re-checks the starter's
- * authority live. No provider is read here; a batch reads GitHub again
- * before it starts each issue, so the list is a forecast and carries when it was checked.
- */
 
 type Startable = z.output<typeof contractSchemas.BatchStartable>;
 type StartableQuery = z.output<typeof contractSchemas.BatchStartableQuery>;
@@ -62,6 +51,25 @@ export async function smallestBatchSpend(
     budget,
   );
   return availability.minimumBudgetLimitUsd ?? null;
+}
+
+async function issueTakingSources(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<string[]> {
+  const sources = await transaction.query<{ id: string }>(
+    `select id from bakery.ticket_sources
+      where organization_id = $1 and repository_id = $2`,
+    [organizationId, repositoryId],
+  );
+  const liveness = await readSourceLiveness(
+    transaction,
+    organizationId,
+    sources.rows.map((source) => source.id),
+  );
+  return [...liveness].filter(([, source]) => takesIssues(source))
+    .map(([id]) => id);
 }
 
 /** `batches.startable`. */
@@ -100,15 +108,17 @@ export function createBatchStartableHandler(
       binding,
     );
     const limit = input.limit ?? 25;
+    const sourceIds = await issueTakingSources(
+      transaction,
+      organizationId,
+      input.repositoryId,
+    );
     const rows = (await transaction.query<Row>(
       `select ticket.id, ticket.number::int as number,
               ticket.snapshot ->> 'title' as title, ticket.safe_url,
               to_char(report.evaluated_at at time zone 'UTC',
                       'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as checked_at
          from bakery.external_tickets as ticket
-         join bakery.ticket_sources as source
-           on source.organization_id = ticket.organization_id
-          and source.id = ticket.ticket_source_id
          join lateral (
            select latest.evaluated_at, latest.checks
              from bakery.ticket_readiness_reports as latest
@@ -117,8 +127,9 @@ export function createBatchStartableHandler(
             order by latest.version desc
             limit 1
          ) as report on true
-        where ticket.organization_id = $1 and source.repository_id = $2
-          and source.enabled and ticket.state = 'open'
+        where ticket.organization_id = $1
+          and ticket.ticket_source_id = any($2::uuid[])
+          and ticket.state = 'open'
           and ticket.number ~ '^[0-9]+$'
           and not exists (
             select 1 from jsonb_array_elements(report.checks) as pass_check
@@ -138,7 +149,7 @@ export function createBatchStartableHandler(
         limit $5`,
       [
         organizationId,
-        input.repositoryId,
+        sourceIds,
         position?.position ?? null,
         position?.id ?? null,
         limit + 1,
