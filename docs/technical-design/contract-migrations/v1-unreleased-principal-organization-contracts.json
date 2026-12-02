@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c5e6cce0cc9d8951e580f1d592a35ab8b339e730"
+    "84c18a0d216af0e346a7f3ee29f296307580d793"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab",
-  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main c5e6cce0. The earlier approval for ce8b4dd3 and 2edb1573 is displaced.",
+  "targetCompatibilityDigest": "sha256:2401d5bdc8e4d03d5e0d73febab064767974d6a206a656acae968706931197ed",
+  "reason": "Written content runs without a repository (#442): availability gains four default-agent reasons and the preset lists gain content-factory, onto main 84c18a0d. The earlier approval for c5e6cce0 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c5e6cce0cc9d8951e580f1d592a35ab8b339e730"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab",
+      "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main c5e6cce0. The earlier approval for ce8b4dd3 and 2edb1573 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

@@ -884,8 +884,11 @@ Deno.test("CheckOutput field descriptions say what each field means before they 
 
 Deno.test("compatibility migration approves only its exact generated delta", () => {
   const approvedBases = [
-    "c5e6cce0cc9d8951e580f1d592a35ab8b339e730",
+    "84c18a0d216af0e346a7f3ee29f296307580d793",
   ];
+  const maintenanceStarterBase = "c5e6cce0cc9d8951e580f1d592a35ab8b339e730";
+  const maintenanceStarterDigest =
+    "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab";
   const autoTriggerBases = [
     "2edb157338f7db2c75cbaf3d91fa17223395d3fe",
     "ce8b4dd36397acdba4e349a6506aed60ec497a29",
@@ -965,7 +968,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   const olderRebindDigest =
     "sha256:003fab5f1bd5116cf33a43e1256cad240c87f6604bfcca13ef921887c86759ea";
   const approvedDigest =
-    "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab";
+    "sha256:2401d5bdc8e4d03d5e0d73febab064767974d6a206a656acae968706931197ed";
   const rejectedPriorDigests = [
     olderRebindDigest,
     "sha256:309dcdf280769132dddc36873b29c72898a8d69619508d60bcd03c68d4ef70b7",
@@ -1413,6 +1416,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   assertEquals(migration.targetCompatibilityDigest, approvedDigest);
   assert(alteredDigest !== approvedDigest);
   const [
+    maintenanceStarter,
     autoTrigger,
     caseCountOnMain,
     caseCountRebindTwo,
@@ -1444,6 +1448,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
   ] = migration.priorApprovals;
   assertEquals(
     [
+      maintenanceStarter,
       autoTrigger,
       caseCountOnMain,
       caseCountRebindTwo,
@@ -1478,6 +1483,7 @@ Deno.test("compatibility migration approves only its exact generated delta", () 
       approval.targetCompatibilityDigest,
     ]),
     [
+      [[maintenanceStarterBase], maintenanceStarterDigest],
       [autoTriggerBases, autoTriggerDigest],
       [[caseCountOnMainBase], caseCountOnMainDigest],
       [[caseCountRebindTwoBase], caseCountRebindTwoDigest],
