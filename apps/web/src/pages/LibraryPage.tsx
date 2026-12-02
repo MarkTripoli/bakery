@@ -368,9 +368,10 @@ export function LibraryPage() {
     />
   );
 
-  const workflowRows = byName(workflows.data?.items ?? []).map((row) =>
-    badgeRow(row, true)
+  const ownWorkflows = (workflows.data?.items ?? []).filter((row) =>
+    row.origin.kind !== "catalog"
   );
+  const workflowRows = byName(ownWorkflows).map((row) => badgeRow(row, true));
   const unnamedAgent = translate("library.agent.unnamed" as never);
   const agentRows = byName(agents.data?.items ?? []).map((row) => ({
     ...badgeRow(

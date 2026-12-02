@@ -21,6 +21,7 @@ export type Definition = {
   version?: number;
   /** The address the server holds; the name's words when not given. */
   slug?: string;
+  originKind?: "authored" | "catalog" | "copy";
 };
 
 /** One version of a workflow, with the steps its specification holds. */
@@ -160,9 +161,9 @@ const body = (item: Definition) => ({
 const workflowBody = (item: Definition) => ({
   ...body(item),
   origin: {
-    kind: "authored",
-    catalogKey: null,
-    catalogVersion: null,
+    kind: item.originKind ?? "authored",
+    catalogKey: item.originKind === "catalog" ? "fixed-coding" : null,
+    catalogVersion: item.originKind === "catalog" ? 2 : null,
     sourceWorkflowId: null,
     sourceVersionId: null,
     sourceDigest: null,

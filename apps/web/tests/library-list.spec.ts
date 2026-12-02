@@ -120,6 +120,36 @@ for (
       await shot(page, "library-empty");
     });
 
+    test("a built-in workflow the server saved is listed once, and a copy of it stays (#442)", async ({ page }) => {
+      await open(page, {
+        workflows: [
+          definition(14, "fixed-coding", { originKind: "catalog" }),
+          definition(15, "Our fixed coding", { originKind: "copy" }),
+        ],
+      });
+      const own = section(page, "library-organization");
+      await expect(own).toContainText("Our fixed coding");
+      await expect(own.locator("[data-library-id]")).toHaveCount(1);
+      await expect(section(page, "library-built-in")).toContainText(
+        "Fixed coding",
+      );
+      await page.mouse.move(700, 700);
+      await shot(page, "library-saved-built-in-hidden");
+    });
+
+    test("an organization whose only saved workflow is a built-in one has none of its own (#442)", async ({ page }) => {
+      await open(page, {
+        workflows: [
+          definition(14, "fixed-coding", { originKind: "catalog" }),
+        ],
+      });
+      await expect(page.getByText("No workflows of your own yet"))
+        .toBeVisible();
+      await expect(
+        section(page, "library-organization").locator("[data-library-id]"),
+      ).toHaveCount(0);
+    });
+
     test("the Agents tab lists the organization's agents, and says so when there are none", async ({ page }) => {
       await open(page);
       await page.getByRole("tab", { name: "Agents" }).click();
