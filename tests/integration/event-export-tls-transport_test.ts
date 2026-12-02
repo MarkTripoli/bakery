@@ -10,8 +10,9 @@ function loopbackAvailable(hostname: string): boolean {
   try {
     Deno.listen({ hostname, port: 0 }).close();
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof Deno.errors.AddrNotAvailable) return false;
+    throw error;
   }
 }
 
