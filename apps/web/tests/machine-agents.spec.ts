@@ -600,10 +600,11 @@ test.describe("the Coding agents rows", () => {
     );
     await expect(row(page, "pi")).toContainText("Update available");
     await expect(row(page, "pi")).toContainText("1.1.0 is out");
-    await expect(
-      page.getByTestId("machine-agents").getByRole("table")
-        .getByRole("button"),
-    ).toHaveCount(0);
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "codex").getByRole("button")).toHaveCount(0);
+    await expect(row(page, "pi").getByRole("button")).toHaveCount(1);
+    await expect(row(page, "pi").getByRole("button", { name: "Update" }))
+      .toBeVisible();
     await shot(page, "machine-agents-cannot-work");
   });
 
