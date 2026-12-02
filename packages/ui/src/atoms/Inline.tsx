@@ -20,6 +20,7 @@ export type InlineProps =
       | "quarters"
       | "end"
       | "between"
+      | "trailing"
       | "aside"
       | "stack";
   };
@@ -38,6 +39,7 @@ export function Inline(
         variant === "quarters" && "ui-inline--quarters",
         variant === "end" && "ui-inline--end",
         variant === "between" && "ui-inline--between",
+        variant === "trailing" && "ui-inline--trailing",
         variant === "aside" && "ui-inline--aside",
         variant === "stack" && "ui-inline--stack",
       ].filter(Boolean).join(" ")}

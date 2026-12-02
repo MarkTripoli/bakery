@@ -1580,6 +1580,15 @@ export type BakeryApiClient = {
       readonly limit?: number;
       readonly signal?: AbortSignal;
     }) => Promise<ApiResult<WorkerAgentListResponse>>;
+    readonly setEnabled: (options: {
+      readonly organizationId: string;
+      readonly id: string;
+      readonly agentKey: string;
+      readonly enabled: boolean;
+      readonly version: number;
+      readonly idempotencyKey?: string;
+      readonly signal?: AbortSignal;
+    }) => Promise<ApiResult<WorkerAgentResponse>>;
     readonly setAutoUpdate: (options: {
       readonly organizationId: string;
       readonly id: string;
@@ -4532,6 +4541,21 @@ export function createBakeryApiClient({
               cursor: options.cursor,
               limit: options.limit,
             }, { signal: options.signal }),
+        );
+      },
+      setEnabled(options) {
+        return workerResult(
+          options.organizationId,
+          (scoped) =>
+            scoped.actions["workerAgents.update"]({
+              id: options.id,
+              agentKey: options.agentKey,
+              enabled: options.enabled,
+            }, {
+              ifMatch: versionEtag(options.version),
+              idempotencyKey: options.idempotencyKey,
+              signal: options.signal,
+            }),
         );
       },
       setAutoUpdate(options) {

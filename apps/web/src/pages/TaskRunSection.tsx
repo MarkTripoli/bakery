@@ -57,6 +57,8 @@ import { HandOver } from "./task-handover/HandOver.tsx";
 import { useHandoverEvents } from "./task-handover/use-handover-events.ts";
 import { RouteWaiting } from "./task-waiting/RouteWaiting.tsx";
 import { WaitingFor } from "./task-waiting/WaitingFor.tsx";
+import { AgentWaiting } from "./task-waiting/AgentWaiting.tsx";
+import { agentWaitOf, waitingStepOf } from "./task-waiting/agent-wait.ts";
 import { stepRowCopy } from "./task-waiting/model.ts";
 import { useWaitingOffers } from "./task-waiting/use-waiting-offers.ts";
 
@@ -249,6 +251,8 @@ export function TaskRunSection(
   const waitingOffers = waiting.offers;
   // A failed read of the choices still leaves the run waiting on a model.
   const waitingOnModel = waitingOffers.length > 0 || waiting.failed;
+  const agentWait = agentWaitOf(run.data);
+  const waitingStep = waitingStepOf(steps.data?.items ?? []);
   const stepApproval = useStepApproval(taskId, runId);
   const waitingOnYou = enabled && stepApproval.approval?.mayDecide === true;
   const waitingOnOthers = enabled && stepApproval.approval !== null &&
@@ -607,9 +611,11 @@ export function TaskRunSection(
           steps.data.items,
           t,
           new Map(
-            waitingOffers.map((offer) =>
-              [offer.runStepId, stepRowCopy(offer, t)] as const
-            ),
+            [
+              ...waitingOffers.map((offer) =>
+                [offer.runStepId, stepRowCopy(offer, t)] as const
+              ),
+            ],
           ),
           (iso) =>
             formatDate(new Date(iso), locale, {
@@ -654,7 +660,7 @@ export function TaskRunSection(
                 <UI.Badge
                   tone={outcome !== null
                     ? outcome.decision === "reject" ? "danger" : "warning"
-                    : waitingOnModel || waitingOnYou
+                    : agentWait !== null || waitingOnModel || waitingOnYou
                     ? "warning"
                     : RUN_TONES[run.data.status]}
                 >
@@ -662,6 +668,8 @@ export function TaskRunSection(
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
                     : waitingOnYou
                     ? t("tasks.stepApproval.badge")
+                    : agentWait !== null
+                    ? t("tasks.agentWait.badge")
                     : waitingOnModel
                     ? t("tasks.waiting.badge")
                     : t(`tasks.run.status.${run.data.status}`)}
@@ -712,6 +720,20 @@ export function TaskRunSection(
           )}
           {validRun && run.data
             ? (
+              <AgentWaiting
+                key={`agent:${runId}`}
+                taskId={taskId}
+                runId={runId}
+                wait={agentWait}
+                stepName={waitingStep === null
+                  ? null
+                  : labels.get(waitingStep.id) ??
+                    stepTitle(t, waitingStep.stepKey)}
+              />
+            )
+            : null}
+          {validRun && run.data
+            ? (
               <RouteWaiting
                 key={runId}
                 taskId={taskId}
@@ -749,6 +771,8 @@ export function TaskRunSection(
                 <>
                   {t("tasks.run.heading")}: {outcome !== null
                     ? t(`tasks.stepApproval.outcome.badge.${outcome.decision}`)
+                    : agentWait !== null
+                    ? t("tasks.agentWait.badge")
                     : waitingOnModel
                     ? t("tasks.waiting.badge")
                     : t(`tasks.run.status.${run.data.status}`)}

@@ -1,5 +1,6 @@
 import { assertEquals } from "@std/assert";
 import {
+  agentsBehind,
   belongsToWords,
   changedWhen,
   copiedWords,
@@ -309,4 +310,39 @@ Deno.test("a leading YAML header is not part of the instructions", () => {
     withoutFrontMatter("# Title\n---\nmore\n"),
     "# Title\n---\nmore\n",
   );
+});
+
+Deno.test("an agent is behind only when its version in use pins an older version than the one given out", () => {
+  const usage = (
+    kind: string,
+    definitionId: string,
+    versionId: string,
+    skillVersionIds: string[],
+  ) => ({ kind, definitionId, versionId, skillVersionIds }) as never;
+  const items = [
+    usage("agent", "a", "a-4", ["sv-1"]),
+    usage("agent", "a", "a-2", ["sv-1"]),
+    usage("agent", "b", "b-1", ["sv-3"]),
+    usage("agent", "c", "c-1", ["sv-4"]),
+    usage("agent", "d", "d-1", ["sv-1"]),
+    usage("workflow", "w", "w-1", ["sv-1"]),
+  ];
+  const versions = [1, 2, 3, 4].map((revision) => ({
+    id: `sv-${revision}`,
+    revision,
+  }));
+  const inUse = new Map<string, string | null>([
+    ["a", "a-4"],
+    ["b", "b-1"],
+    ["c", "c-1"],
+    ["d", null],
+  ]);
+  const behind = (given: number | null, enabled = true) =>
+    agentsBehind(items, inUse, { enabled, activeRevision: given }, versions)
+      .map((item) => item.versionId);
+  assertEquals(behind(3), ["a-4"]);
+  assertEquals(behind(4), ["a-4", "b-1"]);
+  assertEquals(behind(1), []);
+  assertEquals(behind(null), []);
+  assertEquals(behind(4, false), []);
 });
