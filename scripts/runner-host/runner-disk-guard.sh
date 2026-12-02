@@ -12,6 +12,7 @@ set -u
 LIMIT_PCT="${LIMIT_PCT:-75}"
 MIN_AGE_HOURS="${MIN_AGE_HOURS:-2}"
 IDLE_AGE_HOURS="${IDLE_AGE_HOURS:-24}"
+STALE_STACK_HOURS="${STALE_STACK_HOURS:-24}"
 # Only this project's own runner user. Other projects' runners share these hosts
 # under the `runner` user and their Docker is not ours to prune.
 GUARD_USERS="${GUARD_USERS:-ci-runner}"
@@ -46,6 +47,28 @@ eligible_volumes() {
     }
     if [ "$ts" -lt "$cutoff" ]; then printf '%s\n' "$vol"; fi
   done < <(docker volume ls -q -f dangling=true)
+}
+
+remove_stale_stacks() {
+  local hours="$1" cutoff project newest created ts out
+  cutoff="$(date -u -d "-${hours} hours" +%s)"
+  while read -r project; do
+    [ -n "$project" ] || continue
+    newest=0
+    while read -r created; do
+      ts="$(date -u -d "$created" +%s 2>/dev/null)" || continue
+      [ "$ts" -gt "$newest" ] && newest="$ts"
+    done < <(docker ps -aq --filter "label=com.docker.compose.project=${project}" | xargs -r docker inspect -f '{{.Created}}')
+    [ "$newest" -gt 0 ] && [ "$newest" -lt "$cutoff" ] || continue
+    if out="$(docker ps -aq --filter "label=com.docker.compose.project=${project}" | xargs -r docker rm -f 2>&1)"; then
+      log "removed stale stack ${project}"
+    else
+      log "could not remove stale stack ${project}: ${out}"
+      continue
+    fi
+    docker volume ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker volume rm >/dev/null 2>&1 || log "could not remove the volumes of ${project}"
+    docker network ls -q --filter "label=com.docker.compose.project=${project}" | xargs -r docker network rm >/dev/null 2>&1 || log "could not remove the networks of ${project}"
+  done < <(docker ps -a --format '{{.Label "com.docker.compose.project"}}' | sort -u)
 }
 
 # prune_docker <age-hours> <pressure 0|1>
@@ -84,6 +107,7 @@ main() {
     [ -S "$sock" ] || { log "no Docker socket for ${user}"; continue; }
     export DOCKER_HOST="unix://${sock}"
     timeout 60 docker info >/dev/null 2>&1 || { log "Docker for ${user} is not answering"; continue; }
+    remove_stale_stacks "$STALE_STACK_HOURS"
     prune_docker "$hours" "$pressure"
   done
   if [ "$pressure" = 1 ]; then

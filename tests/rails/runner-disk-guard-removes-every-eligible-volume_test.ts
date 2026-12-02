@@ -359,3 +359,147 @@ Deno.test("the git guard only ever touches the ci-runner checkout", async () => 
     removeTreeSync(root);
   }
 });
+
+const STACK_STUB_DOCKER = `#!/usr/bin/env bash
+S="$STUB_STATE"
+label_of() { sed -n 's/^project=//p' "$S/containers/$1"; }
+case "$1" in
+  ps)
+    if [ "$3" = "--format" ]; then
+      for c in "$S"/containers/*; do [ -e "$c" ] && label_of "$(basename "$c")"; done
+    else
+      want="\${4#label=com.docker.compose.project=}"
+      for c in "$S"/containers/*; do
+        [ -e "$c" ] || continue
+        n="$(basename "$c")"
+        [ "$(label_of "$n")" = "$want" ] && echo "$n"
+      done
+    fi ;;
+  inspect) for n in "\${@:4}"; do sed -n 's/^created=//p' "$S/containers/$n"; done ;;
+  rm) for n in "\${@:3}"; do rm -f "$S/containers/$n"; done ;;
+  volume|network)
+    case "$2" in
+      ls)
+        want="\${5#label=com.docker.compose.project=}"
+        for v in "$S/$1s"/*; do
+          [ -e "$v" ] || continue
+          [ "$(cat "$v")" = "$want" ] && basename "$v"
+        done ;;
+      rm) for n in "\${@:3}"; do rm -f "$S/$1s/$n"; done ;;
+    esac ;;
+esac
+`;
+
+async function onStackHost(
+  stacks: { project: string; containerAgesHours: number[] }[],
+) {
+  const root = Deno.makeTempDirSync({ prefix: "bakery-stack-guard-" });
+  try {
+    for (
+      const dir of [
+        "bin",
+        "state/containers",
+        "state/volumes",
+        "state/networks",
+      ]
+    ) {
+      Deno.mkdirSync(join(root, dir), { recursive: true });
+    }
+    Deno.writeTextFileSync(join(root, "bin/docker"), STACK_STUB_DOCKER, {
+      mode: 0o755,
+    });
+    for (const stack of stacks) {
+      stack.containerAgesHours.forEach((age, index) => {
+        Deno.writeTextFileSync(
+          join(root, "state/containers", `${stack.project}-${index}`),
+          `project=${stack.project}\ncreated=${hoursAgoIso(age)}\n`,
+        );
+      });
+      Deno.writeTextFileSync(
+        join(root, "state/volumes", `${stack.project}_postgres-data`),
+        stack.project,
+      );
+      Deno.writeTextFileSync(
+        join(root, "state/networks", `${stack.project}_default`),
+        stack.project,
+      );
+    }
+    const logFile = join(root, "guard.log");
+    const result = await new Deno.Command("bash", {
+      args: ["-c", `source "$GUARD"; remove_stale_stacks 24`],
+      env: {
+        PATH: `${join(root, "bin")}:/usr/bin:/bin`,
+        STUB_STATE: join(root, "state"),
+        GUARD,
+        GUARD_LOG_FILE: logFile,
+      },
+      stdout: "piped",
+      stderr: "piped",
+    }).output();
+    if (!result.success) throw new Error(decoder.decode(result.stderr));
+    const list = (directory: string) =>
+      [...Deno.readDirSync(join(root, "state", directory))]
+        .map((entry) => entry.name)
+        .sort();
+    let log = "";
+    try {
+      log = Deno.readTextFileSync(logFile);
+    } catch {
+      log = "";
+    }
+    return {
+      containers: list("containers"),
+      volumes: list("volumes"),
+      networks: list("networks"),
+      log,
+    };
+  } finally {
+    removeTreeSync(root);
+  }
+}
+
+Deno.test("a compose stack a killed run left running for a day goes whole, a younger one stays", async () => {
+  const left = await onStackHost([
+    { project: "bakery-e2e-leaked", containerAgesHours: [230, 230, 229] },
+    { project: "bakery-e2e-current", containerAgesHours: [2, 1] },
+    { project: "bakery-e2e-restarted", containerAgesHours: [300, 3] },
+  ]);
+  assertEquals(left.containers, [
+    "bakery-e2e-current-0",
+    "bakery-e2e-current-1",
+    "bakery-e2e-restarted-0",
+    "bakery-e2e-restarted-1",
+  ]);
+  assertEquals(left.volumes, [
+    "bakery-e2e-current_postgres-data",
+    "bakery-e2e-restarted_postgres-data",
+  ]);
+  assertEquals(left.networks, [
+    "bakery-e2e-current_default",
+    "bakery-e2e-restarted_default",
+  ]);
+  assertStringIncludes(left.log, "removed stale stack bakery-e2e-leaked");
+});
+
+Deno.test("the guard's main sweeps stale stacks before it prunes", async () => {
+  const run = await onStubHost(
+    { volumes: [] },
+    "main",
+    {
+      bins: HOST_USERS,
+      env: {
+        STUB_THIS_UID: THIS_RUNNER_UID,
+        STUB_OTHER_UID: OTHER_RUNNER_UID,
+        STALE_STACK_HOURS: "24",
+      },
+      prepare: bothUsersHaveADocker,
+    },
+  );
+  const calls = run.dockerCalls.split("\n");
+  const stackSweep = calls.findIndex((line) =>
+    line.includes('ps -a --format {{.Label "com.docker.compose.project"}}')
+  );
+  const prune = calls.findIndex((line) => line.includes("container prune"));
+  assertEquals(stackSweep >= 0, true, "main lists compose projects");
+  assertEquals(stackSweep < prune, true, "stacks go before the prune");
+});

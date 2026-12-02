@@ -1,0 +1,129 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as UI from "@bakery/ui";
+import type { WorkflowDefinitionProposalResponse } from "../../api/client.ts";
+import { useBakeryApi } from "../../api/context.tsx";
+import {
+  effectiveAccessQueryOptions,
+  organizationQueryOptions,
+  workflowQueryOptions,
+  workflowVersionsQueryOptions,
+} from "../../api/query.ts";
+import { RouterLink } from "../../app/router-link.tsx";
+import { useProtectedScope } from "../../app/query-scope-context.tsx";
+import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { MakeCopyDialog } from "../library/MakeCopyDialog.tsx";
+import { versionSource } from "../library/copy-workflow.ts";
+import { invalidateProposals } from "./useProposalDecisions.ts";
+
+export function ProposalManagedTarget(
+  { proposal }: Readonly<{ proposal: WorkflowDefinitionProposalResponse }>,
+) {
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const cache = useQueryClient();
+  const { translate: t } = useI18n();
+  const [copying, setCopying] = useState(false);
+  const copyId = proposal.targetCopyWorkflowId ?? null;
+  const targetId = proposal.workflowId ?? null;
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const canCopy = access.data?.role === "admin";
+  const organization = useQuery(organizationQueryOptions(api, scope));
+  const organizationName = organization.data?.name ??
+    t("tasks.conversation.proposal.locked.organization");
+  const existing = useQuery({
+    ...workflowQueryOptions(api, scope, copyId ?? ""),
+    enabled: copyId !== null && Boolean(scope.organizationId),
+  });
+  const needsSource = copyId === null && canCopy && targetId !== null;
+  const source = useQuery({
+    ...workflowQueryOptions(api, scope, targetId ?? ""),
+    enabled: needsSource && Boolean(scope.organizationId),
+  });
+  const versions = useQuery({
+    ...workflowVersionsQueryOptions(api, scope, targetId ?? ""),
+    enabled: needsSource && Boolean(scope.organizationId),
+  });
+  const version =
+    versions.data?.items.find((row) => row.status === "published") ??
+      versions.data?.items[0];
+
+  if (copyId !== null) {
+    return (
+      <UI.InlineNotice tone="information">
+        <UI.Stack gap="compact">
+          <UI.Text>
+            {existing.data === undefined
+              ? t("tasks.conversation.proposal.locked.hasCopyLoading", {
+                organization: organizationName,
+              })
+              : t("tasks.conversation.proposal.locked.hasCopy", {
+                organization: organizationName,
+                copy: existing.data.name,
+              })}
+          </UI.Text>
+          <RouterLink
+            to="/library/workflows/$workflowId"
+            params={{ workflowId: copyId }}
+          >
+            {t("tasks.conversation.proposal.locked.openCopy")}
+          </RouterLink>
+        </UI.Stack>
+      </UI.InlineNotice>
+    );
+  }
+  if (!canCopy) {
+    return (
+      <UI.InlineNotice tone="information">
+        {t("library.builtIn.page.memberNotice")}
+      </UI.InlineNotice>
+    );
+  }
+  const failed = source.isError || versions.isError;
+  return (
+    <>
+      <UI.InlineNotice
+        tone={failed ? "error" : "warning"}
+        action={
+          <UI.Button
+            variant="outline"
+            disabled={!failed && (source.data === undefined ||
+              version === undefined)}
+            loading={!failed && (source.isPending || versions.isPending)}
+            onClick={() => {
+              if (failed) {
+                void source.refetch();
+                void versions.refetch();
+                return;
+              }
+              setCopying(true);
+            }}
+          >
+            {failed
+              ? t("tasks.conversation.proposal.retry")
+              : t("tasks.conversation.proposal.locked.copy")}
+          </UI.Button>
+        }
+      >
+        {failed
+          ? t("tasks.conversation.proposal.locked.loadFailed")
+          : t("tasks.conversation.proposal.locked.notice", {
+            name: source.data?.name ?? proposal.name,
+            organization: organizationName,
+          })}
+      </UI.InlineNotice>
+      {copying && source.data !== undefined && version !== undefined
+        ? (
+          <MakeCopyDialog
+            source={versionSource(source.data, version)}
+            onClose={() => setCopying(false)}
+            onMade={() => {
+              setCopying(false);
+              void invalidateProposals(cache, scope.organizationId);
+            }}
+          />
+        )
+        : null}
+    </>
+  );
+}
