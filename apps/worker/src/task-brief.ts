@@ -32,7 +32,7 @@ type BriefInput = Readonly<{
       >[];
     }>;
   }>;
-  repositoryId: string;
+  repositoryId?: string;
 }>;
 
 type BriefProfile = Readonly<{
@@ -101,10 +101,14 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   ).join("");
 }
 
-/** Deterministic canonical JSON for the frozen brief and its profile pin. */
+export type RepositoryBinding = Readonly<{
+  repositoryId: string;
+  profile: BriefProfile;
+}>;
+
 export function renderTaskBrief(
-  input: BriefInput,
-  profile: BriefProfile,
+  input: Pick<BriefInput, "brief">,
+  binding: RepositoryBinding | null,
 ): RenderedTaskBrief {
   const text = encodeValue({
     schema: TASK_BRIEF_SCHEMA,
@@ -114,13 +118,15 @@ export function renderTaskBrief(
     ...(input.brief.approvedPlan === undefined
       ? {}
       : { approvedPlan: input.brief.approvedPlan }),
-    repositoryId: input.repositoryId,
-    profile: {
-      id: profile.id,
-      revision: profile.revision,
-      digest: profile.digest,
-    },
-    baseSha: profile.baseSha,
+    ...(binding === null ? {} : {
+      repositoryId: binding.repositoryId,
+      profile: {
+        id: binding.profile.id,
+        revision: binding.profile.revision,
+        digest: binding.profile.digest,
+      },
+      baseSha: binding.profile.baseSha,
+    }),
   });
   return Object.freeze({
     bytes: encoder.encode(text),
@@ -250,18 +256,30 @@ export async function executeTaskBrief(
     : registeredWorkerActionInputSchema("task.brief").safeParse(registered);
   const input = parsed?.success ? parsed.data as BriefInput : null;
   const profile = RepositoryExecutionContextSchema.safeParse(rawProfile);
-  if (input === null || !profile.success) {
+  const binding: RepositoryBinding | null =
+    input?.repositoryId !== undefined && profile.success
+      ? {
+        repositoryId: input.repositoryId,
+        profile: {
+          id: profile.data.id,
+          revision: profile.data.revision,
+          digest: profile.data.digest,
+          baseSha: profile.data.baseSha,
+        },
+      }
+      : null;
+  if (
+    input === null ||
+    (input.repositoryId !== undefined
+      ? binding === null
+      : rawProfile !== undefined)
+  ) {
     return briefFault(
       "TASK_BRIEF_INPUT_INVALID",
       "The task brief input or repository profile was not valid.",
     );
   }
-  const rendered = renderTaskBrief(input, {
-    id: profile.data.id,
-    revision: profile.data.revision,
-    digest: profile.data.digest,
-    baseSha: profile.data.baseSha,
-  });
+  const rendered = renderTaskBrief(input, binding);
   const localDigest = await sha256Hex(rendered.bytes);
   if (signal.aborted) return provenCanceledOutcome();
   let artifact: ArtifactRef;
