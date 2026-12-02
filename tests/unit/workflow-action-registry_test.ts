@@ -38,10 +38,30 @@ function registration(
 }
 
 Deno.test("workflow registry exposes the exact documented metadata allowlist", () => {
-  assertEquals(WORKFLOW_ACTION_NAMES.length, 21);
+  assertEquals(WORKFLOW_ACTION_NAMES.length, 27);
+  assertEquals(WORKFLOW_ACTION_METADATA["delivery.openPullRequest"], {
+    input: "OpenPullRequestInput",
+    output: "PullRequest",
+    capabilities: ["delivery"],
+    cancel: "cooperative",
+    retry: {
+      maxAttempts: 1,
+      backoff: "0s",
+      faults: ["DEPENDENCY_UNAVAILABLE"],
+    },
+    effectPolicy: "external_effect_keyed",
+  });
   assertEquals(Object.keys(WORKFLOW_ACTION_METADATA), [
     ...WORKFLOW_ACTION_NAMES,
   ]);
+  assertEquals(WORKFLOW_ACTION_METADATA["people.tag"], {
+    input: "PeopleTagInput",
+    output: "PeopleTagOutput",
+    capabilities: [],
+    cancel: "cooperative",
+    retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+    effectPolicy: "none",
+  });
   assertEquals(WORKFLOW_ACTION_METADATA["rpi.research"], {
     input: "ResearchInput",
     output: "ResearchOutput",
@@ -108,6 +128,31 @@ Deno.test("workflow registry exposes the exact documented metadata allowlist", (
   assertEquals(WORKFLOW_ACTION_METADATA["evaluation.sample"], {
     input: "EvaluationInput",
     output: "EvaluationOutput",
+    capabilities: ["model", "storage"],
+    cancel: "cooperative",
+    retry: {
+      maxAttempts: 1,
+      backoff: "0s",
+      faults: ["DEPENDENCY_UNAVAILABLE"],
+    },
+    effectPolicy: "evaluation_write",
+  });
+  // #44 slice 2: the deterministic scorer runs no model; the judge does.
+  assertEquals(WORKFLOW_ACTION_METADATA["evaluation.check"], {
+    input: "EvaluationCheckInput",
+    output: "EvaluationCheckOutput",
+    capabilities: ["storage"],
+    cancel: "cooperative",
+    retry: {
+      maxAttempts: 2,
+      backoff: "30s",
+      faults: ["DEPENDENCY_UNAVAILABLE"],
+    },
+    effectPolicy: "evaluation_write",
+  });
+  assertEquals(WORKFLOW_ACTION_METADATA["evaluation.score"], {
+    input: "EvaluationScoreInput",
+    output: "EvaluationScoreOutput",
     capabilities: ["model", "storage"],
     cancel: "cooperative",
     retry: {
@@ -244,14 +289,25 @@ Deno.test("workflow runtime registers the exact runtime set with strict schemas"
     runtime.list().map(({ action }) => action).sort(),
     [
       "agent.freeform",
+      "artifact.publish",
+      "coordination.split",
+      "delivery.deploy",
+      "delivery.health",
+      "delivery.prepare",
+      "evaluation.check",
+      "evaluation.score",
       "harness.implement",
       "harness.repair",
       "human.approval",
+      "people.tag",
       "quality.check",
       "review.independent",
       "rpi.design",
       "rpi.plan",
+      "rpi.research",
+      "secret.identity.read",
       "task.brief",
+      "tool.call",
       "workflow.noop",
       "workflow.stop",
     ],

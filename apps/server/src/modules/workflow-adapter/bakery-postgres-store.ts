@@ -1,4 +1,7 @@
-import { RepositoryExecutionContextSchema } from "@bakery/contracts/repository-inspection";
+import {
+  RepositoryExecutionContextSchema,
+  RunPlacementSchema,
+} from "@bakery/contracts/repository-inspection";
 import {
   actionAndInputFromSnapshot,
   admitRepositoryExecutionJob,
@@ -8,8 +11,15 @@ import {
   loadExecutableRepositoryProfile,
   planDispatchFromRow,
   repositoryExecutionRequirements,
+  withRunPlacement,
 } from "@bakery/persistence/repository-admission";
-import { HUMAN_APPROVAL_EVENT } from "@bakery/contracts/human-approval";
+import {
+  HUMAN_APPROVAL_EVENT,
+  HUMAN_APPROVAL_WAIT_LIMIT_MS,
+  HumanApprovalInputSchema,
+  normalizeWorkflowStop,
+  WorkflowStopInputSchema,
+} from "@bakery/contracts/human-approval";
 import { isEngineProjectionAction } from "@bakery/contracts/workflow-action-registry";
 import { StandardError } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
@@ -34,18 +44,32 @@ import {
 } from "@bakery/contracts/workflow-interpreter";
 import { canonicalJson } from "../../platform/canonical-json.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
   type BudgetPolicy,
+  reserveToolCallCost,
   reserveWorkflowAction,
+  settleExistingToolCallCost,
+  settleRunToolCallCosts,
+  settleToolCallCost,
+  type ToolCallCostReservation,
 } from "../work/budget.ts";
+import { pinStepContextInputs } from "./step-context-inputs.ts";
 import {
   type AdmissionRecord,
   assertLogicalKey,
   type LogicalInvocationKey,
 } from "./invocation-contract.ts";
+import { chooseStepFacts } from "../knowledge/step-facts.ts";
 import { type AuthoritativeState, decideResume } from "./resume-decision.ts";
+import {
+  recordNotesDelivered,
+  undeliveredStepNotes,
+} from "../execution/step-notes.ts";
 import { runFixedWorkflow } from "./fixed-workflow.ts";
+import { isEngineSettledStepAction } from "@bakery/contracts/implemented-actions";
+import type { EngineStepRunner } from "./engine-steps.ts";
 import {
   nextPlanStep,
   planActionAgentsFromSnapshot,
@@ -60,6 +84,7 @@ const terminalStatuses: Record<string, true> = {
   canceled: true,
   blocked: true,
   skipped: true,
+  needs_human: true,
 };
 const eligibleRunStatuses: Record<string, true> = {
   queued: true,
@@ -144,6 +169,7 @@ type LogicalRow = {
   runObservationId: string | null;
   runObservationDigest: string | null;
   runBaseSha: string | null;
+  runPlacement: unknown;
   taskId: string;
   applicationId: string;
   repositoryId: string | null;
@@ -194,6 +220,7 @@ type AdmissionStepRow = Pick<
   | "runObservationId"
   | "runObservationDigest"
   | "runBaseSha"
+  | "runPlacement"
   | "taskId"
   | "taskType"
   | "applicationId"
@@ -386,7 +413,11 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
   ): Promise<void>;
 }>;
 
-export type PlanRunOutcome = "completed" | "failed" | "canceled";
+export type PlanRunOutcome =
+  | "completed"
+  | "failed"
+  | "canceled"
+  | "needs_human";
 
 function isTerminal(
   row: Pick<
@@ -444,11 +475,21 @@ function stateFromRow(
     });
   }
   const terminal = isTerminal(row);
-  const admission = row.jobId === null ? undefined : {
-    key,
-    terminal,
-    ...(row.jobId ? { jobId: row.jobId } : {}),
-  };
+  // An engine-settled step has no job. While its next look is not due it reads as
+  // admitted and retryable, so the engine sleeps; once due it reads as not
+  // admitted, so the engine admits it again and the step reads its effect back.
+  const stepRetryAt = row.jobId === null && !terminal
+    ? stepRetryAtOf(row.stepDispatch)
+    : null;
+  const stepWaiting = stepRetryAt !== null &&
+    stepRetryAt.getTime() > Date.now();
+  const admission = row.jobId === null
+    ? (stepWaiting ? { key, terminal } : undefined)
+    : {
+      key,
+      terminal,
+      ...(row.jobId ? { jobId: row.jobId } : {}),
+    };
   const result = terminalResult(row);
   const attempts = Number(row.terminalAttemptCount);
   const liveAttempts = Number(row.liveAttemptCount);
@@ -459,7 +500,9 @@ function stateFromRow(
     attempts,
     liveAttempts,
     maxAttempts: persistedMaxAttempts(row, configuredMaxAttempts),
-    ...(row.availableAt && new Date(row.availableAt).getTime() > Date.now()
+    ...(stepWaiting && stepRetryAt !== null
+      ? { nextRetryAt: stepRetryAt }
+      : row.availableAt && new Date(row.availableAt).getTime() > Date.now()
       ? { nextRetryAt: new Date(row.availableAt) }
       : {}),
   };
@@ -493,6 +536,7 @@ async function loadLogical(
             run.observation_id as "runObservationId",
             run.observation_digest as "runObservationDigest",
             run.base_sha as "runBaseSha",
+            run.placement as "runPlacement",
             task.id as "taskId", task.application_id as "applicationId",
             task.repository_id as "repositoryId",
             task.task_type as "taskType",
@@ -762,7 +806,7 @@ async function assertEngineOwner(
         and engine_owner_token = $2
         and engine_owner_generation = $3
         and engine_owner_lease_expires_at > clock_timestamp()
-        and status not in ('completed', 'failed', 'canceled', 'blocked')`,
+        and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
     [runId, owner.token, owner.generation],
   );
   return result.rows.length > 0;
@@ -822,6 +866,8 @@ async function loadRunEndContext(
   return result.rows[0];
 }
 
+export const PLAN_LIMIT_REACHED_CODE = "limit_reached";
+
 /**
  * Ends a plan run as failed for a reason that belongs to no step (the plan
  * cannot be read, or asks for something this engine does not run yet). The run
@@ -833,8 +879,9 @@ async function endPlanRunFailed(
   context: RunEndRow,
   owner: EngineOwner | undefined,
   code: string,
+  details?: Readonly<Record<string, string | number>>,
 ): Promise<void> {
-  await finishPlanRunIn(transaction, context, "failed", owner, code);
+  await finishPlanRunIn(transaction, context, "failed", owner, code, details);
 }
 
 /**
@@ -851,6 +898,7 @@ async function finishPlanRunIn(
   outcome: PlanRunOutcome,
   owner: EngineOwner | undefined,
   code?: string,
+  details?: Readonly<Record<string, string | number>>,
 ): Promise<void> {
   if (typeof outcome !== "string" || !Object.hasOwn(RUN_END_STATUS, outcome)) {
     throw new Error("WORKFLOW_PLAN_OUTCOME_INVALID");
@@ -858,6 +906,10 @@ async function finishPlanRunIn(
   if (!carriesPlanRuntime(context.runSnapshot)) {
     throw new Error("WORKFLOW_PLAN_RUN_REQUIRED");
   }
+  await settleRunToolCallCosts(transaction, {
+    organizationId: context.organizationId,
+    runId: context.runId,
+  });
   await projectRunEnd(
     transaction,
     context,
@@ -875,7 +927,7 @@ async function finishPlanRunIn(
     requestId: `plan-run:${context.runId}`,
     traceId: originalTraceId(context),
     outcome: "failed",
-    details: { code },
+    details: { code, ...details },
   });
 }
 
@@ -886,7 +938,12 @@ async function finishPlanRunIn(
  * anything. The engine names no template and no module behind either: the host
  * injects the reader where it builds the engine.
  */
-export type PlanHostFacts = Readonly<{ delivery?: JsonValue; halt?: string }>;
+export type PlanHostFacts = Readonly<{
+  delivery?: JsonValue;
+  halt?: string;
+  /** Tries allowed beyond a repeat's `max`, by its step key; see `RunState.repeatExtra`. */
+  repeatExtra?: Readonly<Record<string, number>>;
+}>;
 
 /** Reads {@link PlanHostFacts} for one run, inside the engine's transaction. */
 export type PlanHostReader = (
@@ -907,6 +964,7 @@ async function askPlan(
   transaction: PgTransactionClient,
   run: Pick<RunEndRow, "organizationId" | "runId" | "runSnapshot">,
   delivery?: JsonValue,
+  repeatExtra?: Readonly<Record<string, number>>,
 ) {
   const runtime = await planRuntimeFromSnapshot(run.runSnapshot);
   if (runtime === null) throw new PlanStateError("plan_snapshot_invalid");
@@ -923,6 +981,7 @@ async function askPlan(
     inputs: planInputsFromSnapshot(run.runSnapshot),
     task: planTaskFromSnapshot(run.runSnapshot),
     ...(delivery === undefined ? {} : { delivery }),
+    ...(repeatExtra === undefined ? {} : { repeatExtra }),
     rows: rows.rows,
   });
 }
@@ -970,7 +1029,12 @@ async function findNextPlanKeys(
   }
   let answer;
   try {
-    answer = await askPlan(transaction, context, host.delivery);
+    answer = await askPlan(
+      transaction,
+      context,
+      host.delivery,
+      host.repeatExtra,
+    );
   } catch (error) {
     if (
       error instanceof PlanStateError ||
@@ -985,11 +1049,28 @@ async function findNextPlanKeys(
     await finishPlanRunIn(transaction, context, "completed", activeOwner);
     return undefined;
   }
+  if (answer.kind === "paused") {
+    await endPlanRunFailed(
+      transaction,
+      context,
+      activeOwner,
+      PLAN_LIMIT_REACHED_CODE,
+      {
+        repeatKey: answer.key,
+        iterations: answer.iterations,
+        allowed: answer.allowed,
+        max: answer.max,
+      },
+    );
+    return undefined;
+  }
   if (answer.kind === "halted") {
     await finishPlanRunIn(
       transaction,
       context,
-      answer.outcome === "canceled" ? "canceled" : "failed",
+      answer.outcome === "canceled" || answer.outcome === "needs_human"
+        ? answer.outcome
+        : "failed",
       activeOwner,
     );
     return undefined;
@@ -1025,16 +1106,11 @@ async function appendPlanStep(
     iteration: 0,
     actionVersion: context.workflowVersionId,
   });
+  if (planned.kind === "action" && planned.action === "human.approval") {
+    return await appendApprovalWait(transaction, context, activeOwner, planned);
+  }
   if (planned.kind === "wait") {
-    // A human.approval wait is the one event wait with a producer: a person's
-    // decision writes it. Its dispatch pins the approval id, so the step waits
-    // on exactly one approval and the answer can never be paired to the wrong
-    // step. Every other event wait still has no producer and is refused at
-    // admission with a stable code rather than left to hang.
-    const approvalWait = planned.wait.kind === "event" &&
-      planned.wait.event === HUMAN_APPROVAL_EVENT &&
-      planned.wait.approvalId !== undefined;
-    if (planned.wait.kind !== "duration" && !approvalWait) {
+    if (planned.wait.kind !== "duration") {
       await endPlanRunFailed(
         transaction,
         context,
@@ -1104,6 +1180,99 @@ async function appendPlanStep(
   return keyOf(planned.key);
 }
 
+async function appendApprovalWait(
+  transaction: PgTransactionClient,
+  context: RunEndRow,
+  activeOwner: EngineOwner,
+  planned: ActionDispatch,
+): Promise<LogicalInvocationKey | undefined> {
+  const key: LogicalInvocationKey = {
+    runId: context.runId,
+    stepKey: planned.key,
+    iteration: 0,
+    actionVersion: context.workflowVersionId,
+  };
+  const existing = await transaction.query(
+    `select 1 from bakery.run_steps
+      where organization_id = $1 and run_id = $2 and step_key = $3
+        and iteration = 0`,
+    [context.organizationId, context.runId, planned.key],
+  );
+  if (existing.rows.length > 0) return key;
+  const input = HumanApprovalInputSchema.safeParse(planned.input);
+  if (!input.success) {
+    await endPlanRunFailed(
+      transaction,
+      context,
+      activeOwner,
+      "APPROVAL_INPUT_INVALID",
+    );
+    return undefined;
+  }
+  const owner = await transaction.query<{ owner: string | null }>(
+    `select definition.owner_principal_id as owner
+       from bakery.workflow_versions version
+       join bakery.workflow_definitions definition
+         on definition.organization_id = version.organization_id
+        and definition.id = version.workflow_id
+      where version.organization_id = $1 and version.id = $2`,
+    [context.organizationId, context.workflowVersionId],
+  );
+  let asked;
+  try {
+    asked = await requestHumanApproval(transaction, {
+      organizationId: context.organizationId,
+      runId: context.runId,
+      taskId: context.taskId,
+      conversationId: context.conversationId,
+      stepKey: planned.key,
+      prompt: input.data.prompt,
+      ...(input.data.audience === undefined
+        ? {}
+        : { audience: input.data.audience }),
+      ownerPrincipalId: owner.rows[0]?.owner ?? context.requestedBy,
+      traceId: context.originalTraceId ?? crypto.randomUUID(),
+      applicationId: context.applicationId,
+      repositoryId: context.repositoryId,
+      stepIteration: key.iteration,
+    });
+  } catch (error) {
+    if (!(error instanceof StandardError)) throw error;
+    await endPlanRunFailed(
+      transaction,
+      context,
+      activeOwner,
+      String(error.params?.reason ?? "APPROVAL_UNRESOLVABLE"),
+    );
+    return undefined;
+  }
+  const wait: WaitDispatch = {
+    kind: "wait",
+    key: planned.key,
+    id: planned.id,
+    wait: {
+      kind: "event",
+      event: HUMAN_APPROVAL_EVENT,
+      timeoutMs: HUMAN_APPROVAL_WAIT_LIMIT_MS,
+      approvalId: asked.approvalId,
+    },
+    iterationPath: planned.iterationPath,
+  };
+  await transaction.query(
+    `insert into bakery.run_steps (
+       organization_id, run_id, step_key, position, iteration, status, input,
+       dispatch, started_at
+     )
+     select $1, $2, $3, coalesce(max(position), 0) + 1, 0, 'waiting',
+            '{}'::jsonb, $4::jsonb, clock_timestamp()
+       from bakery.run_steps
+      where organization_id = $1 and run_id = $2
+     on conflict (run_id, step_key, iteration) do nothing`,
+    [context.organizationId, context.runId, planned.key, JSON.stringify(wait)],
+  );
+  return key;
+}
+
 /** Audit operation recorded when the engine completes a projection step itself. */
 export const WORKFLOW_PROJECTION_OPERATION = "workflow.projection.complete";
 
@@ -1136,9 +1305,41 @@ async function completeProjectionStep(
     );
     return { key, terminal: true };
   }
+  return await finishEngineStep(
+    transaction,
+    row,
+    key,
+    action,
+    output,
+    WORKFLOW_PROJECTION_OPERATION,
+    "completed",
+  );
+}
+
+/**
+ * Completes a step the engine settled itself, in the caller's transaction:
+ * output written, a queued run moved to running with `run.updated`, one audit
+ * entry. A step that is no longer pending is left as it is.
+ */
+type EngineStepEnding = "completed" | "needs_human";
+
+const ENGINE_STEP_END_STATUS: Readonly<Record<EngineStepEnding, string>> = {
+  completed: "completed",
+  needs_human: "needs_human",
+};
+
+async function finishEngineStep(
+  transaction: PgTransactionClient,
+  row: AdmissionStepRow,
+  key: LogicalInvocationKey,
+  action: string,
+  output: unknown,
+  operation: string,
+  ending: EngineStepEnding,
+): Promise<AdmissionRecord> {
   const completed = await transaction.query<{ version: number }>(
     `update bakery.run_steps
-        set status = 'completed', output = $3::jsonb,
+        set status = '${ENGINE_STEP_END_STATUS[ending]}', output = $3::jsonb,
             started_at = coalesce(started_at, clock_timestamp()),
             finished_at = clock_timestamp(), updated_at = clock_timestamp(),
             version = version + 1
@@ -1161,14 +1362,132 @@ async function completeProjectionStep(
   const audited = await appendAudit(transaction, {
     organizationId: row.organizationId,
     principalId: row.requestedBy,
-    operation: WORKFLOW_PROJECTION_OPERATION,
+    operation,
     resourceType: "run_step",
     resourceId: row.runStepId,
     requestId: `projection:${row.runStepId}`,
     traceId: originalTraceId(row),
     details: { runId: row.runId, stepKey: key.stepKey, action },
   });
-  if (audited !== 1) throw new Error("WORKFLOW_PROJECTION_AUDIT_INSERT_FAILED");
+  if (audited !== 1) {
+    throw new Error("WORKFLOW_ENGINE_STEP_AUDIT_INSERT_FAILED");
+  }
+  return { key, terminal: true };
+}
+
+/** The one action this adapter settles by ending the run. */
+const WORKFLOW_STOP_ACTION = "workflow.stop";
+
+/** Audit operation recorded when the engine settles a `workflow.stop` step. */
+export const WORKFLOW_STOP_OPERATION = "workflow.stop.complete";
+
+/**
+ * Settles a `workflow.stop` step: it ends the run on purpose with a named
+ * outcome.
+ *
+ * A stop does not need a worker, like a projection, but it is not one: a
+ * projection's output is its input, while a stop changes the run. It is
+ * therefore settled here with the run's ending written in the same transaction,
+ * under the engine owner's fence, in this order:
+ *
+ * 1. take the step row (`for update`) so only one engine settles it,
+ * 2. refuse a run that has already ended, which is what stops a stop from
+ *    relabelling a canceled run as succeeded -- the defect that kept `stopRun`
+ *    without a producer,
+ * 3. write the ledger entry, the run's named outcome and the event, through the
+ *    one writer that already does exactly that,
+ * 4. complete the step with the normalized outcome, so the step row and the run
+ *    carry the same name.
+ *
+ * The step completes last on purpose: if any of the writes above fail, the
+ * transaction rolls back and the step is still pending, so a retry re-runs the
+ * whole ending rather than finding a completed step over a run that never ended.
+ */
+async function completeStopStep(
+  transaction: PgTransactionClient,
+  row: AdmissionStepRow,
+  key: LogicalInvocationKey,
+  input: unknown,
+  owner: EngineOwner | undefined,
+): Promise<AdmissionRecord> {
+  await requireEngineOwner(transaction, row.runId, owner);
+  const locked = await transaction.query<{ status: string; version: number }>(
+    `select step.status, step.version
+       from bakery.run_steps step
+       join bakery.workflow_runs run
+         on run.organization_id = step.organization_id and run.id = step.run_id
+      where step.organization_id = $1 and step.id = $2
+        and run.status in ('queued', 'running')
+        and step.status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')
+      for update of step`,
+    [row.organizationId, row.runStepId],
+  );
+  if (locked.rows[0] === undefined) return { key, terminal: true };
+
+  // The input is validated here, not by the worker that would have run it, so a
+  // malformed stop fails the run with the same projection-invalid code any other
+  // unvalidatable engine-side action uses. Nothing is written before this point.
+  let stop;
+  try {
+    stop = normalizeWorkflowStop(WorkflowStopInputSchema.parse(input ?? {}));
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    await projectFailure(
+      transaction,
+      row,
+      "WORKFLOW_STOP_INPUT_INVALID:The workflow.stop input is not the shape of its action.",
+      owner,
+    );
+    return { key, terminal: true };
+  }
+
+  await stopRun(transaction, {
+    organizationId: row.organizationId,
+    runId: row.runId,
+    taskId: row.taskId,
+    outcome: stop.outcome,
+    reason: stop.reason ??
+      "The workflow ended the run from a workflow.stop step.",
+    // A stop the engine reached on its own has no requesting person; the ledger
+    // already allows that for a system ending, and the audit row above names the
+    // step instead.
+    decidedBy: row.requestedBy ?? "system:workflow_stop",
+    traceId: originalTraceId(row),
+    applicationId: row.applicationId,
+    repositoryId: row.repositoryId,
+    conversationId: row.conversationId,
+  });
+
+  // The run is now ended by the writer above; the step records the same outcome
+  // so a reader of either row agrees about what this run ended as.
+  const completed = await transaction.query(
+    `update bakery.run_steps
+        set status = 'completed',
+            output = jsonb_build_object(
+              'outcome', $3::text,
+              'reason', $4::text
+            ),
+            started_at = coalesce(started_at, clock_timestamp()),
+            finished_at = clock_timestamp(), updated_at = clock_timestamp(),
+            version = version + 1
+      where organization_id = $1 and id = $2
+        and status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')`,
+    [row.organizationId, row.runStepId, stop.outcome, stop.reason ?? null],
+  );
+  if (completed.rowCount !== 1) {
+    throw new Error("WORKFLOW_STOP_STEP_UPDATE_FAILED");
+  }
+  const audited = await appendAudit(transaction, {
+    organizationId: row.organizationId,
+    principalId: row.requestedBy,
+    operation: WORKFLOW_STOP_OPERATION,
+    resourceType: "run_step",
+    resourceId: row.runStepId,
+    requestId: `stop:${row.runStepId}`,
+    traceId: originalTraceId(row),
+    details: { runId: row.runId, stepKey: key.stepKey, outcome: stop.outcome },
+  });
+  if (audited !== 1) throw new Error("WORKFLOW_STOP_AUDIT_INSERT_FAILED");
   return { key, terminal: true };
 }
 
@@ -1188,7 +1507,7 @@ async function projectFailure(
             and owner_run.engine_owner_token = $4
             and owner_run.engine_owner_generation = $5
             and owner_run.engine_owner_lease_expires_at > clock_timestamp()
-            and owner_run.status not in ('completed', 'failed', 'canceled', 'blocked')
+            and owner_run.status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
        )`
     : "";
   if (row.jobId !== null) {
@@ -1234,7 +1553,7 @@ async function projectFailure(
             started_at = coalesce(started_at, now()),
             finished_at = now(), updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2
-        and status not in ('completed', 'failed', 'canceled', 'skipped')
+        and status not in ('completed', 'failed', 'canceled', 'skipped', 'needs_human')
         ${ownerPredicate}`,
     owner
       ? [
@@ -1269,27 +1588,39 @@ async function projectFailure(
  * plan is finished or halted. `conflict` names the error when the run or the
  * task is no longer open.
  */
-const RUN_END_STATUS: Readonly<
-  Record<"completed" | "failed" | "canceled", string>
-> = { completed: "completed", failed: "failed", canceled: "canceled" };
+const RUN_END_STATUS: Readonly<Record<PlanRunOutcome, string>> = {
+  completed: "completed",
+  failed: "failed",
+  canceled: "canceled",
+  needs_human: "needs_human",
+};
+
+const TASK_END_STATUS: Readonly<Record<PlanRunOutcome, string>> = {
+  completed: "completed",
+  failed: "failed",
+  canceled: "canceled",
+  needs_human: "waiting_input",
+};
 
 async function projectRunEnd(
   transaction: PgTransactionClient,
   row: RunEndContext,
-  status: "completed" | "failed" | "canceled",
+  status: PlanRunOutcome,
   owner: EngineOwner | undefined,
   conflict: string,
 ): Promise<void> {
-  // A closed set of literals: the status is never taken from outside.
   const literal = RUN_END_STATUS[status];
-  if (literal === undefined) throw new Error(conflict);
+  const taskLiteral = TASK_END_STATUS[status];
+  if (literal === undefined || taskLiteral === undefined) {
+    throw new Error(conflict);
+  }
   const runUpdate = await transaction.query<{ version: number }>(
     `update bakery.workflow_runs
         set status = '${literal}', finished_at = now(), updated_at = now(),
             engine_owner_token = null, engine_owner_lease_expires_at = null,
             version = version + 1
       where organization_id = $1 and id = $2
-        and status not in ('completed', 'failed', 'canceled', 'blocked')
+        and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
         ${
       owner
         ? "and engine_owner_token = $3 and engine_owner_generation = $4 " +
@@ -1307,7 +1638,7 @@ async function projectRunEnd(
   await appendRunUpdated(transaction, row, runUpdate.rows[0].version);
   const taskUpdate = await transaction.query<{ version: number }>(
     `update bakery.tasks
-        set status = '${literal}', updated_at = now(), version = version + 1
+        set status = '${taskLiteral}', updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2
         and current_run_id = $3
         and status not in ('completed', 'failed', 'canceled')
@@ -1340,10 +1671,292 @@ async function projectRunEnd(
   });
 }
 
+/** Audit operation recorded when the engine settles a step a pack runner owns. */
+export const WORKFLOW_ENGINE_STEP_OPERATION = "workflow.step.complete";
+
+/** How long an engine-settled step that is not done waits before the engine looks at it again. */
+const ENGINE_STEP_RETRY_MS = 10_000;
+
+/**
+ * How long an engine-settled step may keep answering "not done" before the
+ * engine fails it. It has no job, so no attempt budget ends the wait.
+ */
+const ENGINE_STEP_WAIT_LIMIT_MS = 30 * 60_000;
+
+/** When an engine-settled step first answered "not done", as recorded on the step row. */
+function stepWaitingSinceOf(dispatch: unknown): Date | null {
+  const at = jsonRecord(dispatch)?.stepWaitingSince;
+  if (typeof at !== "string") return null;
+  const time = Date.parse(at);
+  return Number.isNaN(time) ? null : new Date(time);
+}
+
+/** When the engine looks at a waiting engine-settled step again, as it recorded on the step row. */
+function stepRetryAtOf(dispatch: unknown): Date | null {
+  const at = jsonRecord(dispatch)?.stepRetryAt;
+  if (typeof at !== "string") return null;
+  const time = Date.parse(at);
+  return Number.isNaN(time) ? null : new Date(time);
+}
+
+async function admitEngineStep(
+  database: PgDatabase,
+  runner: EngineStepRunner | undefined,
+  budgetPolicy: BudgetPolicy | undefined,
+  key: LogicalInvocationKey,
+  owner: EngineOwner | undefined,
+): Promise<AdmissionRecord | null> {
+  const due = await withPgTransaction(database, async (transaction) => {
+    await requireEngineOwner(transaction, key.runId, owner);
+    const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
+    if (key.actionVersion !== row.workflowVersionId) {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+    if (!carriesPlanRuntime(row.runSnapshot)) return null;
+    const dispatch = planDispatchFromRow(row.stepDispatch);
+    if (dispatch === null) return null;
+    const { action, input } = actionAndInputFromSnapshot(row);
+    if (!isEngineSettledStepAction(action)) return null;
+    const eligible = eligibleRunStatuses[row.runStatus] &&
+      eligibleStepStatuses[row.stepStatus] && row.cancelRequestedAt === null;
+    if (eligible !== true && action === "tool.call") {
+      await settleExistingToolCallCost(transaction, {
+        organizationId: row.organizationId,
+        runStepId: row.runStepId,
+        action,
+      });
+    }
+    return {
+      row,
+      action,
+      input,
+      limits: dispatch.limits,
+      eligible: eligible === true,
+    };
+  });
+  if (due === null) return null;
+  if (!due.eligible) return { key, terminal: true };
+  if (runner === undefined || !runner.handles(due.action)) {
+    return await withPgTransaction(database, async (transaction) => {
+      if (due.action === "tool.call") {
+        await settleExistingToolCallCost(transaction, {
+          organizationId: due.row.organizationId,
+          runStepId: due.row.runStepId,
+          action: due.action,
+        });
+      }
+      await projectFailure(
+        transaction,
+        due.row,
+        "ENGINE_STEP_UNAVAILABLE:No runner is configured for this step on this server.",
+        owner,
+      );
+      return { key, terminal: true };
+    });
+  }
+  const requestedBy = due.row.requestedBy;
+  if (requestedBy === null) {
+    return await withPgTransaction(database, async (transaction) => {
+      if (due.action === "tool.call") {
+        await settleExistingToolCallCost(transaction, {
+          organizationId: due.row.organizationId,
+          runStepId: due.row.runStepId,
+          action: due.action,
+        });
+      }
+      await projectFailure(
+        transaction,
+        due.row,
+        "ENGINE_STEP_REQUESTER_MISSING:The run has no requesting person to record the step under.",
+        owner,
+      );
+      return { key, terminal: true };
+    });
+  }
+  const costReservation = await withPgTransaction<
+    ToolCallCostReservation | null | false
+  >(database, async (transaction) => {
+    await requireEngineOwner(transaction, key.runId, owner);
+    const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
+    const eligible = eligibleRunStatuses[row.runStatus] &&
+      eligibleStepStatuses[row.stepStatus] && row.cancelRequestedAt === null;
+    if (eligible !== true) {
+      if (due.action === "tool.call") {
+        await settleExistingToolCallCost(transaction, {
+          organizationId: row.organizationId,
+          runStepId: row.runStepId,
+          action: due.action,
+        });
+      }
+      return false;
+    }
+    const maxCostUsd = due.limits?.maxCostUsd;
+    if (due.action !== "tool.call" || maxCostUsd === undefined) return null;
+    const contentDigest = await budgetContentDigest({
+      action: due.action,
+      actionVersion: key.actionVersion,
+      input: due.input,
+      maxCostUsd,
+    });
+    await transaction.query("savepoint tool_call_cost_reservation");
+    try {
+      const reservation = await reserveToolCallCost(transaction, {
+        organizationId: row.organizationId,
+        runId: row.runId,
+        runStepId: row.runStepId,
+        action: due.action,
+        maxCostUsd,
+        contentDigest,
+        policy: budgetPolicy,
+      });
+      await transaction.query("release savepoint tool_call_cost_reservation");
+      return reservation;
+    } catch (error) {
+      await transaction.query(
+        "rollback to savepoint tool_call_cost_reservation",
+      );
+      const refusal = budgetAdmissionRefusal(error);
+      if (!refusal) throw error;
+      await transaction.query("release savepoint tool_call_cost_reservation");
+      await projectFailure(
+        transaction,
+        row,
+        `${refusal.code}:${refusal.message}`,
+        owner,
+      );
+      return false;
+    }
+  });
+  if (costReservation === false) return { key, terminal: true };
+  const result = await runner.run({
+    organizationId: due.row.organizationId,
+    runId: due.row.runId,
+    taskId: due.row.taskId,
+    repositoryId: due.row.runRepositoryId,
+    requestedBy,
+    traceId: originalTraceId(due.row),
+    stepKey: due.row.stepKey,
+    iteration: due.row.iteration,
+    action: due.action,
+    input: due.input,
+  });
+  return await withPgTransaction(database, async (transaction) => {
+    await requireEngineOwner(transaction, key.runId, owner);
+    const row = await loadLogical(transaction, key, true) as AdmissionStepRow;
+    if (
+      !eligibleRunStatuses[row.runStatus] ||
+      !eligibleStepStatuses[row.stepStatus] || row.cancelRequestedAt !== null
+    ) {
+      if (costReservation) {
+        await settleToolCallCost(transaction, {
+          organizationId: row.organizationId,
+          intentId: costReservation.intentId,
+        });
+      }
+      return { key, terminal: true };
+    }
+    if (result.kind === "completed" || result.kind === "needs_human") {
+      if (costReservation) {
+        await settleToolCallCost(transaction, {
+          organizationId: row.organizationId,
+          intentId: costReservation.intentId,
+        });
+      }
+      return await finishEngineStep(
+        transaction,
+        row,
+        key,
+        due.action,
+        result.output,
+        WORKFLOW_ENGINE_STEP_OPERATION,
+        result.kind,
+      );
+    }
+    if (result.kind === "failed") {
+      if (costReservation) {
+        await settleToolCallCost(transaction, {
+          organizationId: row.organizationId,
+          intentId: costReservation.intentId,
+        });
+      }
+      await projectFailure(
+        transaction,
+        row,
+        `${result.code}:${result.message}`,
+        owner,
+      );
+      return { key, terminal: true };
+    }
+    const waitingSince = stepWaitingSinceOf(row.stepDispatch);
+    if (
+      waitingSince !== null &&
+      Date.now() - waitingSince.getTime() >=
+        (runner.pacing?.(due.action)?.waitLimitMs ?? ENGINE_STEP_WAIT_LIMIT_MS)
+    ) {
+      if (costReservation) {
+        await settleToolCallCost(transaction, {
+          organizationId: row.organizationId,
+          intentId: costReservation.intentId,
+        });
+      }
+      await projectFailure(
+        transaction,
+        row,
+        "ENGINE_STEP_TIMED_OUT:The step did not settle within its wait limit.",
+        owner,
+      );
+      return { key, terminal: true };
+    }
+    await transaction.query(
+      `update bakery.run_steps
+          set dispatch = dispatch || jsonb_build_object(
+                'stepRetryAt',
+                to_char(
+                  (clock_timestamp() + ($3::integer * interval '1 millisecond'))
+                    at time zone 'UTC',
+                  'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'
+                ),
+                'stepWaitingSince',
+                coalesce(
+                  dispatch -> 'stepWaitingSince',
+                  to_jsonb(
+                    to_char(
+                      clock_timestamp() at time zone 'UTC',
+                      'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'
+                    )
+                  )
+                )
+              ),
+              started_at = coalesce(started_at, clock_timestamp()),
+              updated_at = clock_timestamp(), version = version + 1
+        where organization_id = $1 and id = $2 and status = 'pending'`,
+      [
+        row.organizationId,
+        row.runStepId,
+        runner.pacing?.(due.action)?.retryMs ?? ENGINE_STEP_RETRY_MS,
+      ],
+    );
+    const runUpdate = await transaction.query<{ version: number }>(
+      `update bakery.workflow_runs
+          set status = 'running', started_at = coalesce(started_at, now()),
+              updated_at = now(), version = version + 1
+        where organization_id = $1 and id = $2 and status = 'queued'
+        returning version`,
+      [row.organizationId, row.runId],
+    );
+    if (runUpdate.rows[0]) {
+      await appendRunUpdated(transaction, row, runUpdate.rows[0].version);
+    }
+    return { key, terminal: false };
+  });
+}
+
 export function createBakeryPostgresWorkflowRepository(options: {
   database: PgDatabase;
   maxAttempts: number;
   budgetPolicy?: BudgetPolicy;
+  /** Settles the steps a pack owns (delivery prepare, deploy, health); none fails them with a stable code. */
+  engineSteps?: EngineStepRunner;
   /** The host's view of a plan run (`$delivery`, a halt); none leaves both unresolved. */
   planHost?: PlanHostReader;
 }): BakeryPostgresWorkflowRepository {
@@ -1368,7 +1981,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
                     clock_timestamp() + ($3::integer * interval '1 millisecond'),
                   updated_at = clock_timestamp(), version = version + 1
             where id = $1
-              and status not in ('completed', 'failed', 'canceled', 'blocked')
+              and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
               and (
                 engine_owner_token is null or
                 engine_owner_lease_expires_at <= clock_timestamp()
@@ -1392,7 +2005,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
             where id = $1 and engine_owner_token = $2
               and engine_owner_generation = $3
               and engine_owner_lease_expires_at > clock_timestamp()
-              and status not in ('completed', 'failed', 'canceled', 'blocked')
+              and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
             returning id`,
           [owner.runId, owner.token, owner.generation, owner.leaseMs],
         );
@@ -1409,7 +2022,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
             where id = $1 and engine_owner_token = $2
               and engine_owner_generation = $3
               and engine_owner_lease_expires_at > clock_timestamp()
-              and status not in ('completed', 'failed', 'canceled', 'blocked')
+              and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
             returning id`,
           [owner.runId, owner.token, owner.generation],
         );
@@ -1451,7 +2064,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
               and run.engine_owner_token = $2
               and run.engine_owner_generation = $3
               and run.engine_owner_lease_expires_at > clock_timestamp()
-              and run.status not in ('completed', 'failed', 'canceled', 'blocked')
+              and run.status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
             for update of run`,
           [owner.runId, owner.token, owner.generation],
         );
@@ -1783,6 +2396,14 @@ export function createBakeryPostgresWorkflowRepository(options: {
     },
     async admit(key, owner) {
       assertLogicalKey(key);
+      const delivery = await admitEngineStep(
+        options.database,
+        options.engineSteps,
+        options.budgetPolicy,
+        key,
+        owner,
+      );
+      if (delivery !== null) return delivery;
       return await withPgTransaction(options.database, async (transaction) => {
         await lockExistingJob(transaction, key);
         const row = await loadLogical(
@@ -1945,6 +2566,17 @@ export function createBakeryPostgresWorkflowRepository(options: {
             owner,
           );
         }
+        // A stop ends the run instead of running a worker, so it is settled here
+        // the same way a projection is: no job, no budget reservation.
+        if (planDispatch !== null && action === WORKFLOW_STOP_ACTION) {
+          return await completeStopStep(
+            transaction,
+            row,
+            key,
+            resolvedInput,
+            owner,
+          );
+        }
         workflowActionCapabilities(action, requiredCapabilities);
         assertActionAgentPolicy(requiredCapabilities, agent?.config ?? null);
         const value = jsonRecord(resolvedInput);
@@ -1959,7 +2591,18 @@ export function createBakeryPostgresWorkflowRepository(options: {
         const input = profileContext.success
           ? { ...value, repositoryProfile: profileContext.data }
           : value;
-        if (!executionJobInputFitsTransport(input)) {
+        // Notes left for this step before it started (#412) travel with the
+        // job's input; they are marked delivered below, only once the job
+        // exists. The budget digest is taken over `input`, without the notes.
+        const stepNotes = await undeliveredStepNotes(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          stepKey: row.stepKey,
+        });
+        const jobInput = stepNotes.length === 0
+          ? input
+          : { ...input, stepNotes: stepNotes.map((note) => note.body) };
+        if (!executionJobInputFitsTransport(jobInput)) {
           throw new StandardError({ code: "STATE_CONFLICT" });
         }
         await assertSecretIdentityRepositoryAdmission(transaction, {
@@ -1973,15 +2616,74 @@ export function createBakeryPostgresWorkflowRepository(options: {
             : null,
           requestedBy: row.requestedBy,
           runId: row.runId,
-          secretRef: typeof value.secretRef === "string"
-            ? value.secretRef
+          identityRef: typeof value.identityRef === "string"
+            ? value.identityRef
             : null,
         });
-        const requirements = repositoryExecutionRequirements(
+        // Each declared input slot is pinned before anything is reserved: a
+        // slot that cannot be pinned fails the step here, and the job carries
+        // the pins the worker will verify (never a re-fetch of the artifact).
+        const stepInputs = await pinStepContextInputs(transaction, {
+          organizationId: row.organizationId,
+          runId: row.runId,
+          slots: planDispatch?.inputs ?? [],
+        });
+        if (!stepInputs.ok) {
+          await projectFailure(
+            transaction,
+            row,
+            `${stepInputs.code}:${stepInputs.message}`,
+            owner,
+          );
+          return { key, terminal: true };
+        }
+        if (planDispatch !== undefined && row.runRepositoryId !== null) {
+          const stepFacts = await chooseStepFacts(transaction, {
+            organizationId: row.organizationId,
+            repositoryId: row.runRepositoryId,
+          });
+          if (stepFacts.facts.length > 0 || stepFacts.omitted > 0) {
+            await transaction.query(
+              `update bakery.run_steps
+                  set dispatch = dispatch || jsonb_build_object('facts', $4::jsonb)
+                where organization_id = $1 and run_id = $2 and id = $3`,
+              [
+                row.organizationId,
+                row.runId,
+                row.runStepId,
+                JSON.stringify(stepFacts),
+              ],
+            );
+          }
+        }
+        const ownRequirements = repositoryExecutionRequirements(
           profile,
           action,
           requiredCapabilities,
         );
+        let requirements;
+        try {
+          requirements = withRunPlacement(
+            ownRequirements,
+            RunPlacementSchema.parse(row.runPlacement ?? {}),
+          );
+        } catch (error) {
+          // A placement no host can satisfy fails this step with its reason,
+          // for the person to see: leaving it thrown would roll admission back
+          // and retry the same refusal on every tick.
+          if (
+            error instanceof StandardError && error.code === "STATE_CONFLICT"
+          ) {
+            await projectFailure(
+              transaction,
+              row,
+              `placement_conflict:${String(error.params?.reason ?? "")}`,
+              owner,
+            );
+            return { key, terminal: true };
+          }
+          throw error;
+        }
         const contentDigest = await budgetContentDigest({
           action,
           actionVersion: key.actionVersion,
@@ -2024,7 +2726,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
         await transaction.query(
           "release savepoint workflow_budget_reservation",
         );
-        await transaction.query(
+        const createdJob = await transaction.query<{ id: string }>(
           `insert into bakery.jobs (
              organization_id, run_step_id, action, input, status,
              available_at, priority, max_attempts,
@@ -2032,16 +2734,17 @@ export function createBakeryPostgresWorkflowRepository(options: {
              repository_profile_revision, repository_profile_digest,
              observation_id, observation_digest, base_sha, requirements,
              agent_version_id, agent_config, skill_refs, billing,
-             installation_reservation_id
+             installation_reservation_id, context_inputs
            ) values ($1, $2, $3, $4::jsonb, 'queued', now(), 0, $5,
                      $6, $7, $8, $9, $10, $11, $12, $13, $14::jsonb,
-                     $15, $16::jsonb, $17::jsonb, $18::jsonb, $19)
-           on conflict (run_step_id, action) do nothing`,
+                     $15, $16::jsonb, $17::jsonb, $18::jsonb, $19, $20::jsonb)
+           on conflict (run_step_id, action) do nothing
+           returning id`,
           [
             row.organizationId,
             row.runStepId,
             action,
-            JSON.stringify(input ?? {}),
+            JSON.stringify(jobInput ?? {}),
             action === "secret.identity.read"
               ? 1
               : planDispatch?.retry.maxAttempts ?? options.maxAttempts,
@@ -2059,8 +2762,17 @@ export function createBakeryPostgresWorkflowRepository(options: {
             canonicalJson(agent?.skillRefs ?? []),
             JSON.stringify(agent?.config.billing ?? null),
             budgetReservation?.installationReservationId ?? null,
+            JSON.stringify(stepInputs.inputs),
           ],
         );
+        const newJobId = createdJob.rows[0]?.id;
+        if (newJobId !== undefined && stepNotes.length > 0) {
+          await recordNotesDelivered(transaction, {
+            organizationId: row.organizationId,
+            jobId: newJobId,
+            noteIds: stepNotes.map((note) => note.id),
+          });
+        }
         if (agent && workerActionOutputCarriesSession(action)) {
           // Worker results must name a server-created session of this step.
           await transaction.query(
@@ -2222,7 +2934,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
               where id = $1
                 and engine_owner_token = $2
                 and engine_owner_lease_expires_at > clock_timestamp()
-                and status not in ('completed', 'failed', 'canceled', 'blocked')`,
+                and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
             [runId, ownerToken],
           );
           if (!result.rows[0]) return undefined;
@@ -2277,6 +2989,8 @@ export function createBakeryFixedWorkflow(options: {
   engineRetries: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  /** Settles the steps a pack owns; none fails them with a stable code. */
+  engineSteps?: EngineStepRunner;
   /** Durable operations one function run may use; a test sets it small. */
   stepOperationBudget?: number;
 }) {
@@ -2287,6 +3001,7 @@ export function createBakeryFixedWorkflow(options: {
     maxAttempts: options.maxAttempts,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    engineSteps: options.engineSteps,
   });
   const engineRetries = options.engineRetries as
     | 1
@@ -2848,12 +3563,14 @@ export function createBakeryWorkflowRecovery(options: {
   limit?: number;
   budgetPolicy?: BudgetPolicy;
   planHost?: PlanHostReader;
+  engineSteps?: EngineStepRunner;
 }) {
   const repository = createBakeryPostgresWorkflowRepository({
     database: options.database,
     maxAttempts: 1,
     budgetPolicy: options.budgetPolicy,
     planHost: options.planHost,
+    engineSteps: options.engineSteps,
   });
   const limit = options.limit ?? 50;
   return options.client.createFunction(

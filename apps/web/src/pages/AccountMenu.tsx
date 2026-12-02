@@ -1,0 +1,33 @@
+import * as UI from "@bakery/ui";
+import { type ReactNode, useState } from "react";
+
+export function AccountMenu(
+  { label, trigger, items, onSelect }: {
+    readonly label: string;
+    readonly trigger: ReactNode;
+    readonly items: { id: string; label: string; disabled: boolean }[];
+    readonly onSelect: (id: string) => void;
+  },
+) {
+  const [open, setOpen] = useState(false);
+  return (
+    <UI.Popover
+      label={label}
+      variant="interactive"
+      floating
+      open={open}
+      onOpenChange={setOpen}
+      triggerAppearance="toolbar"
+      trigger={trigger}
+    >
+      <UI.Menu
+        aria-label={label}
+        items={items}
+        onSelect={(id) => {
+          setOpen(false);
+          onSelect(id);
+        }}
+      />
+    </UI.Popover>
+  );
+}

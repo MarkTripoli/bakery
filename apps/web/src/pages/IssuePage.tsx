@@ -12,6 +12,7 @@ import {
 } from "../api/query.ts";
 import { isUuid } from "@bakery/contracts/contracts";
 import { failureStatus, isForbiddenFailure } from "../app/async-state.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useConnectivity } from "../app/connectivity.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
@@ -20,8 +21,12 @@ import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ISSUES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
+import { presetOfPolicy } from "./issue-sources.ts";
+import { presetCopy } from "./task-composer-labels.ts";
 import { reasonSentence } from "./IssuesList.tsx";
 import { IssuesTroubleBanner } from "./IssuesTroubleBanner.tsx";
+import { IssueWork } from "./IssueWork.tsx";
+import { IssueWorkBanner } from "./IssueWorkBanner.tsx";
 import { type StartRefusal, StartWorkDialog } from "./StartWorkDialog.tsx";
 import { StartWorkNotices } from "./StartWorkNotices.tsx";
 import {
@@ -79,7 +84,7 @@ function RepositorySetupButton({ repositoryId }: { repositoryId: string }) {
         void navigate({
           to: "/projects/repositories/$repositoryId",
           params: { repositoryId },
-          search: { check: undefined },
+          search: { check: undefined, settings: undefined },
         })}
     >
       {repository.data === undefined
@@ -221,6 +226,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     item.id === row?.ticketSourceId
   );
   const policyRevision = source?.policyRevision ?? null;
+  const sourcePreset = presetOfPolicy(source?.policy);
   const check = useMutation({
     mutationKey: ["ticketReadiness.create"],
     mutationFn: async () => {
@@ -300,10 +306,10 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                   <UI.Button
                     variant="secondary"
                     onClick={() =>
-                      void navigate({
+                      void navigate(leaveDeadEnd({
                         to: "/issues",
                         search: { choose: undefined },
-                      })}
+                      }))}
                   >
                     {translate("issues.back" as never)}
                   </UI.Button>
@@ -353,6 +359,16 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
     ? []
     : checks.filter((entry) => entry.status !== "pass");
   const passing = guarded ? 0 : checks.length - failing.length;
+  // The reason line the card shows when no check names one itself.
+  const cardReasonLine = failing.length === 0 && status !== "canStart" &&
+      status !== "closed" && status !== "waitingToStart" && reason !== null
+    ? reason
+    : null;
+  // Every reason the card already says, so Bakery's work does not say it again.
+  const cardReasons = [
+    ...failing.map((entry) => entry.reason),
+    ...(cardReasonLine === null ? [] : [cardReasonLine]),
+  ];
   const closed = snapshot.state === "closed";
   const checkedAt = issueCheckedAt(row);
   // While GitHub cannot be read the answer is "not checked", so no check age.
@@ -370,6 +386,13 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       .map((dependency) => `${dependency.repository}#${dependency.number}`)
       .join(", ");
   })();
+  // The dependency is said once: by the line above when it is known by name
+  // ("Bakery will start this when … is done", #61 revision 9), and by the Start
+  // when ready note whether or not it is (revision 10). It is not said again
+  // as "Depends on".
+  const dependsOnSaid = (code: string) =>
+    code === "predecessor_open" &&
+    (waitingOn !== "" || offer === "startWhenReady");
   const hasRelations = links.dependencies.length > 0 || links.parent !== null ||
     links.subIssues > 0;
 
@@ -383,7 +406,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       </UI.HelpTip>
     </UI.Inline>
   );
-  const cardBody = (
+  const cardContent = (
     <UI.Stack gap="standard">
       <UI.Stack gap="compact" aria-live="polite">
         <UI.Inline gap="compact">
@@ -412,7 +435,11 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           : null}
         {failing.map((entry) => (
           <UI.Stack gap="compact" key={entry.id}>
-            <UI.Text>{reasonSentence(row, entry.reason, translate)}</UI.Text>
+            {dependsOnSaid(entry.reason) ? null : (
+              <UI.Text>
+                {reasonSentence(row, entry.reason, translate)}
+              </UI.Text>
+            )}
             <ReasonNext
               code={entry.reason}
               row={row}
@@ -424,10 +451,8 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             />
           </UI.Stack>
         ))}
-        {failing.length === 0 && status !== "canStart" &&
-            status !== "closed" && status !== "waitingToStart" &&
-            reason !== null
-          ? <UI.Text>{reasonSentence(row, reason, translate)}</UI.Text>
+        {cardReasonLine !== null && !dependsOnSaid(cardReasonLine)
+          ? <UI.Text>{reasonSentence(row, cardReasonLine, translate)}</UI.Text>
           : null}
       </UI.Stack>
       {offer !== "none"
@@ -465,12 +490,17 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
                 : null}
             </UI.Inline>
             <UI.Text variant="caption">
-              {offer === "startWhenReady"
+              {offer === "startWhenReady" && waitingOn !== ""
                 ? translate("issues.card.startWhenReadyCaption" as never, {
                   dependency: waitingOn,
                 })
+                : sourcePreset === null
+                ? translate("issues.card.workflowNone" as never, {
+                  repository: snapshot.repository,
+                })
                 : translate("issues.card.workflow" as never, {
                   repository: snapshot.repository,
+                  workflow: presetCopy(translate, sourcePreset).title,
                 })}
             </UI.Text>
           </UI.Stack>
@@ -547,6 +577,21 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         : null}
     </UI.Stack>
   );
+  const cardLoading = sources.isLoading || access.isLoading;
+  const cardBody = cardLoading
+    ? (
+      <UI.Stack
+        aria-busy="true"
+        aria-label={translate("issues.card.loading")}
+        data-testid="issue-card-loading"
+        gap="compact"
+        role="status"
+      >
+        <UI.Skeleton shape="row" />
+        <UI.Skeleton shape="row" />
+      </UI.Stack>
+    )
+    : cardContent;
   // On a phone the card is a plain section of the page at the page's own left
   // edge; beside the page it is the inspector column.
   const card = phone
@@ -602,6 +647,12 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             />
           )
           : null}
+        <IssueWorkBanner
+          issueId={issueId}
+          issueUrl={row.safeUrl}
+          isAdmin={isAdmin}
+          onStartAgain={() => openDialog("start")}
+        />
         <StartWorkNotices
           number={number}
           started={started}
@@ -635,6 +686,17 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           </UI.Text>
         </UI.Stack>
         {phone ? card : null}
+        <IssueWork
+          issueId={issueId}
+          issueNumber={number}
+          issueUrl={row.safeUrl}
+          canWrite={access.data?.role === "admin" ||
+            access.data?.role === "developer"}
+          // The card above already says why the issue waits; the row says it
+          // only when its own reason differs (#61 revision 8).
+          cardReasons={cardReasons}
+          reasonSentence={(code) => reasonSentence(row, code, translate)}
+        />
         {description.body !== ""
           ? (
             <UI.Stack gap="compact">
@@ -753,6 +815,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
             intent={dialog}
             row={row}
             policyRevision={policyRevision}
+            sourcePreset={sourcePreset}
             onClose={() => {
               setDialog(null);
               // Cancel or Escape: back to the button that opened it.

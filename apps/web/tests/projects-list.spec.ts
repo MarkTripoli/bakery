@@ -6,6 +6,7 @@ import {
   repository,
 } from "./helpers/projects-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
+import { still } from "./helpers/stills.ts";
 import { shot } from "./helpers/real-api.ts";
 
 registerPageHealth(test);
@@ -66,7 +67,7 @@ for (
       await expect(page.getByRole("heading", { name: "Projects", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "Your applications and the repositories Bakery works in.",
+        "Applications and the repositories Bakery works in.",
       )).toBeVisible();
       const payments = section(page, "Payments");
       await expect(payments.getByText("2 repositories")).toBeVisible();
@@ -124,7 +125,11 @@ for (
 
     test('a repositories read that fails is an error with Try again, never "no repositories"', async ({ page }) => {
       const seen = await open(page, { ...WORLD, repositoriesDown: true });
-      await expect(page.getByText("Projects could not be loaded."))
+      await expect(
+        page.getByText("Projects could not be loaded", { exact: true }),
+      )
+        .toBeVisible();
+      await expect(page.getByText("Check your connection, then try again."))
         .toBeVisible();
       // Not the applications as empty groups.
       await expect(page.getByText("No repositories in this application"))
@@ -134,11 +139,14 @@ for (
       await expect(retry).toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "projects-repositories-failed");
+      await still(page, "projects-error");
       const before = seen.repositoryReads;
       seen.repositoriesDown = false;
       await retry.click();
       await expect.poll(() => seen.repositoryReads).toBeGreaterThan(before);
-      await expect(page.getByText("Projects could not be loaded."))
+      await expect(
+        page.getByText("Projects could not be loaded", { exact: true }),
+      )
         .toHaveCount(0);
       await expect(section(page, "Payments")).toContainText("acme/ledger");
     });
@@ -157,6 +165,26 @@ for (
       await expect(page.getByText("Connect GitHub first")).toBeVisible();
       await expect(page.getByRole("button", { name: "Open Integrations" }))
         .toBeVisible();
+    });
+
+    test("Add repository with no GitHub connection says to connect GitHub first", async ({ page }) => {
+      await open(page, { ...WORLD, offered: null });
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await expect(dialog.getByText("Connect GitHub first")).toBeVisible();
+      await expect(dialog.getByText(
+        "Bakery works in repositories from your GitHub connection.",
+      )).toBeVisible();
+      await expect(
+        dialog.getByText("Choose a repository from your GitHub connection."),
+      ).toHaveCount(0);
+      await expect(dialog.getByText(/has no repository/)).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await shot(page, "projects-add-no-github", [], { windowOnly: true });
+      await still(page, "projects-add-no-github");
+      await dialog.getByRole("button", { name: "Open Integrations" }).click();
+      await expect(page).toHaveURL("/settings/organization/integrations");
     });
 
     test("a member reads the list and cannot add or change anything", async ({ page }) => {
@@ -329,6 +357,29 @@ for (
       await expect(dialog.getByText("Enter a branch name.")).toBeVisible();
     });
 
+    test("a branch over 255 characters is kept, named under the field, focused, and sends nothing", async ({ page }) => {
+      const seen = await open(page);
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
+      await dialog.getByRole("combobox").selectOption({
+        label: "Payments",
+      });
+      const long = "a".repeat(300);
+      const branch = dialog.getByLabel("Default branch");
+      await branch.fill(long);
+      await expect(branch).toHaveValue(long);
+      await dialog.getByRole("button", { name: "Add repository" }).click();
+      await expect(
+        dialog.getByText("A branch name can have at most 255 characters."),
+      ).toBeVisible();
+      await expect(branch).toBeFocused();
+      await expect(dialog.getByRole("button", { name: "Add repository" }))
+        .toBeEnabled();
+      expect(seen.createdRepositories).toEqual([]);
+    });
+
     test("a refusal without a reason says the short name is used or the repository was just added", async ({ page }) => {
       await open(page, { ...WORLD, create: "conflict" });
       await page.getByRole("button", { name: "Add repository" }).first()
@@ -399,6 +450,55 @@ for (
       });
       await expect(page.getByRole("heading", { name: "Data platform" }))
         .toBeVisible();
+    });
+
+    test("a taken short name is named under its field, keeps what was typed and takes focus", async ({ page }) => {
+      const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
+      await page.getByRole("button", { name: "New application" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "New application" });
+      await dialog.getByLabel(/^Name\b/).fill("Payments");
+      await dialog.getByRole("button", { name: "Create application" }).click();
+      await expect.poll(() => seen.createdApplications.length).toBe(1);
+      await expect(dialog.getByText(
+        "Another application already uses payments. Choose a different one.",
+      )).toBeVisible();
+      await expect(dialog.getByLabel("Short name")).toHaveValue("payments");
+      await expect(dialog.getByLabel("Short name")).toBeFocused();
+      await expect(dialog.getByLabel("Short name")).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      await expect(dialog.getByText("That did not work. Try again."))
+        .toHaveCount(0);
+      await shot(page, "application-short-name-taken", [], {
+        windowOnly: true,
+      });
+      await dialog.getByLabel("Short name").fill("payments-core");
+      await expect(dialog.getByText("Another application already uses"))
+        .toHaveCount(0);
+    });
+
+    test("a taken application short name inside Add repository is named under that field", async ({ page }) => {
+      const seen = await open(page, { ...WORLD, applicationSlugTaken: true });
+      await page.getByRole("button", { name: "Add repository" }).first()
+        .click();
+      const dialog = page.getByRole("dialog", { name: "Add repository" });
+      await dialog.getByRole("button", { name: /acme\/payments-web/ }).click();
+      await dialog.getByRole("combobox").selectOption({
+        label: "New application…",
+      });
+      await dialog.getByLabel("Application name").fill("Payments");
+      await dialog.getByRole("button", { name: "Add repository" }).click();
+      await expect.poll(() => seen.createdApplications.length).toBe(1);
+      await expect(dialog.getByText(
+        "Another application already uses payments. Choose a different one.",
+      )).toBeVisible();
+      await expect(dialog.getByLabel("Application short name")).toHaveValue(
+        "payments",
+      );
+      await expect(dialog.getByLabel("Application short name")).toBeFocused();
+      expect(seen.createdRepositories).toEqual([]);
     });
 
     test("Rename sends the new name with the version it saw", async ({ page }) => {

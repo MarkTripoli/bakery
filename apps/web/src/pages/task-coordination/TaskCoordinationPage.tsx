@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
 import * as UI from "@bakery/ui";
 import { useBakeryApi } from "../../api/context.tsx";
@@ -16,6 +17,7 @@ import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { RouterLink } from "../../app/router-link.tsx";
+import { NotificationBellControl } from "../../notifications/NotificationBellControl.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { commandFailure } from "../task-conversation/model.ts";
 import { LaneCards, useLaneColumns } from "./LaneRow.tsx";
@@ -90,7 +92,9 @@ export function TaskCoordinationPage(
     task.data
       ? [
         { type: "task", id: taskId },
-        { type: "application", id: task.data.applicationId },
+        ...(task.data.applicationId === null
+          ? []
+          : [{ type: "application" as const, id: task.data.applicationId }]),
       ]
       : [],
     () => refreshRef.current(),
@@ -157,6 +161,7 @@ export function TaskCoordinationPage(
   refreshRef.current = () => void refresh();
 
   const phone = useShellViewport() === "phone";
+  const navigate = useNavigate();
   const handoff = (
     input: { fromLane: string; outputKey: string },
   ): HandoffState => {
@@ -242,8 +247,7 @@ export function TaskCoordinationPage(
     failure.problem.status === 403;
   const missing = !valid ||
     (task.error?.kind === "problem" && task.error.problem.status === 404);
-  const loading = valid && (task.isPending || plans.isPending) &&
-    failure === null;
+  const loading = valid && plans.isPending && failure === null;
   const stale = plans.isError && plans.data !== undefined;
   const counts = laneCounts(lanes);
   const reference = (id: string) => references?.[id] ?? id.slice(0, 8);
@@ -489,26 +493,34 @@ export function TaskCoordinationPage(
           <UI.TopBar
             variant="compact"
             leading={
-              <RouterLink
-                to="/tasks/$taskId"
-                params={{ taskId }}
+              <UI.Link
+                href={"/tasks/" + taskId}
                 variant="back"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void navigate({ to: "/tasks/$taskId", params: { taskId } });
+                }}
               >
                 <UI.IconGlyph name="chevron-left" size="small" />
                 {t("tasks.coordination.back")}
-              </RouterLink>
+              </UI.Link>
             }
-            actions={plan && cancelable(plan) && phase === "idle"
-              ? (
-                <UI.Button
-                  variant="destructive-quiet"
-                  disabled={!online}
-                  onClick={() => setPhase("confirming")}
-                >
-                  {t("tasks.coordination.cancel.action")}
-                </UI.Button>
-              )
-              : undefined}
+            actions={
+              <>
+                {plan && cancelable(plan) && phase === "idle"
+                  ? (
+                    <UI.Button
+                      variant="destructive-quiet"
+                      disabled={!online}
+                      onClick={() => setPhase("confirming")}
+                    >
+                      {t("tasks.coordination.cancel.action")}
+                    </UI.Button>
+                  )
+                  : null}
+                <NotificationBellControl />
+              </>
+            }
           />
         )}
         {plan

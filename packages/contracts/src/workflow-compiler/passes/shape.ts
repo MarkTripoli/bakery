@@ -5,6 +5,8 @@ import {
   type WorkflowCompilerDiagnosticCode,
 } from "../diagnostics.ts";
 import { rememberAuthoredOrder } from "./authored-order.ts";
+import type { WorkflowCallNode } from "../call.ts";
+import { parseReferenceText } from "../reference.ts";
 import { HUMAN_APPROVAL_EVENT as HUMAN_APPROVAL_COMPILER_EVENT } from "../../human-approval.ts";
 import { parseDuration, WORKFLOW_COMPILER_LIMITS } from "../limits.ts";
 import {
@@ -13,11 +15,29 @@ import {
   registeredActionMetadata,
 } from "../registry.ts";
 import { WORKFLOW_ACTION_REGISTRY_VERSION } from "../../workflow-action-registry.ts";
-import { WORKFLOW_STRUCTURED_INPUT_TYPES } from "../schema.ts";
+import {
+  WORKFLOW_MCP_TOOL_NAME,
+  WORKFLOW_STEP_TOOL_REFERENCE,
+  WORKFLOW_STRUCTURED_INPUT_TYPES,
+  WORKFLOW_TOOL_ENTRY_NAME,
+} from "../schema.ts";
+import {
+  DEFAULT_STEP_FILES,
+  isBoundConnectionId,
+  MAX_STEP_BOUND_CONNECTIONS,
+  OMITTED_STEP_FILES_WRITE,
+  SEALED_STEP_FILES,
+  sealedByDefault,
+  WORKFLOW_FILE_READ_AREAS,
+  WORKFLOW_FILE_WRITE_AREAS,
+  type WorkflowStepFiles,
+  WorkflowStepSealedSchema,
+} from "../step-files.ts";
 import type {
   WorkflowActionNode,
   WorkflowBranchNode,
   WorkflowExpressionNode,
+  WorkflowForEachNode,
   WorkflowInputSlot,
   WorkflowLane,
   WorkflowNode,
@@ -70,6 +90,8 @@ const ROOT_KEYS: ReadonlySet<string> = new Set([
   "limits",
   "agents",
   "cancel",
+  "outputs",
+  "tools",
   "steps",
 ]);
 const NODE_BASE_KEYS = ["id", "needs", "if", "agentVersionId"] as const;
@@ -79,8 +101,11 @@ const ACTION_KEYS: ReadonlySet<string> = new Set([
   "with",
   "skills",
   "role",
+  "tools",
   "inputs",
   "outputs",
+  "files",
+  "sealed",
   "requires",
   "checks",
   "limits",
@@ -95,6 +120,8 @@ const KIND_KEYS = [
   "repeat",
   "wait",
   "parallel",
+  "forEach",
+  "call",
 ] as const;
 const ACTION_LIMIT_KEYS: ReadonlySet<string> = new Set([
   "maxDuration",
@@ -126,6 +153,8 @@ const REPEAT_NODE_KEYS: ReadonlySet<string> = new Set([
 ]);
 const REPEAT_BODY_KEYS: ReadonlySet<string> = new Set([
   "max",
+  "min",
+  "allow",
   "seed",
   "until",
   "steps",
@@ -146,6 +175,24 @@ const PARALLEL_BODY_KEYS: ReadonlySet<string> = new Set([
   "branches",
   "outputs",
 ]);
+const FOR_EACH_NODE_KEYS: ReadonlySet<string> = new Set([
+  ...NODE_BASE_KEYS,
+  "forEach",
+]);
+const FOR_EACH_BODY_KEYS: ReadonlySet<string> = new Set([
+  "items",
+  "max",
+  "maxConcurrency",
+  "as",
+  "steps",
+  "collect",
+]);
+const FOR_EACH_AS = /^[a-z][A-Za-z0-9]{0,63}$/;
+const CALL_NODE_KEYS: ReadonlySet<string> = new Set([
+  ...NODE_BASE_KEYS,
+  "call",
+]);
+const CALL_BODY_KEYS: ReadonlySet<string> = new Set(["workflow", "with"]);
 const WORKFLOW_LIMIT_KEYS: ReadonlySet<string> = new Set([
   "wallClock",
   "maxCostUsd",
@@ -180,6 +227,8 @@ const MAX_SET_ITEMS = 32;
 type Context = {
   readonly collector: DiagnosticCollector;
   readonly locations: NodeLocations;
+  /** Each step's tools references, checked against the tools section at the end. */
+  readonly toolReferences?: Array<{ path: Path; references: string[] }>;
 };
 
 function report(
@@ -328,6 +377,178 @@ function readInputSlots(
 }
 
 /** Reads named output slots; `kind` is optional but never invented. */
+const FILES_KEYS: ReadonlySet<string> = new Set([
+  "read",
+  "write",
+  "connections",
+]);
+
+/**
+ * Reads one axis of a files section: a list of known areas, each once. The
+ * list comes back in canonical order, so two documents naming the same areas
+ * share a digest; a repeat or an unknown area is refused, never collapsed.
+ * A read area named under write is the one widening a definition might try
+ * (/shared, the project tree), and it gets its own refusal: that needs a
+ * person's grant.
+ */
+function readFileAreas<T extends string>(
+  context: Context,
+  raw: unknown,
+  path: Path,
+  known: readonly T[],
+  widening: ReadonlySet<string>,
+): T[] | null {
+  if (!Array.isArray(raw) || raw.length > known.length) {
+    report(context, path, "action_files_invalid");
+    return null;
+  }
+  const seen = new Set<string>();
+  for (const [index, item] of raw.entries()) {
+    if (typeof item !== "string" || seen.has(item)) {
+      report(context, [...path, index], "action_files_invalid");
+      return null;
+    }
+    if (!(known as readonly string[]).includes(item)) {
+      report(
+        context,
+        [...path, index],
+        widening.has(item)
+          ? "action_files_write_needs_grant"
+          : "action_files_invalid",
+      );
+      return null;
+    }
+    seen.add(item);
+  }
+  return known.filter((area) => seen.has(area));
+}
+
+/**
+ * Reads a step's `sealed` sugar (O53). True expands into the sealed files
+ * section, so it and the explicit section normalize to the same node and
+ * digest; a files section naming anything else is a conflict, never resolved
+ * silently. False leaves the step's own files section alone. Absent, an
+ * evaluation step with no files section is sealed by default, and any other
+ * step keeps its own section or the defaults.
+ */
+function readSealed(
+  context: Context,
+  raw: Record<string, unknown>,
+  files: WorkflowStepFiles | undefined | null,
+  path: Path,
+  action: string,
+): WorkflowStepFiles | undefined | null {
+  if (!Object.hasOwn(raw, "sealed")) {
+    if (files !== undefined || !sealedByDefault(action)) return undefined;
+    return {
+      read: [...SEALED_STEP_FILES.read],
+      write: [...SEALED_STEP_FILES.write],
+    };
+  }
+  const parsed = WorkflowStepSealedSchema.safeParse(raw["sealed"]);
+  if (!parsed.success) {
+    report(context, [...path, "sealed"], "action_sealed_invalid");
+    return null;
+  }
+  if (!parsed.data) return undefined;
+  const sealed: WorkflowStepFiles = {
+    read: [...SEALED_STEP_FILES.read],
+    write: [...SEALED_STEP_FILES.write],
+  };
+  if (files === null) return null;
+  if (
+    files !== undefined &&
+    (!sameAreas(files.read, sealed.read) ||
+      !sameAreas(files.write, sealed.write))
+  ) {
+    report(context, [...path, "files"], "action_sealed_conflicts_files");
+    return null;
+  }
+  return sealed;
+}
+
+function sameAreas(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((area, index) => area === b[index]);
+}
+
+/**
+ * Reads a step's files section (section 17.6). Absent means the O44 and O45
+ * defaults and is left absent, so a document without one keeps its digest. An
+ * axis left out takes its default; the normalized section always has both.
+ */
+function readStepFiles(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): WorkflowStepFiles | undefined | null {
+  if (raw === undefined) return undefined;
+  if (!isPlainObject(raw)) {
+    report(context, path, "action_files_invalid");
+    return null;
+  }
+  for (const key of Object.keys(raw)) {
+    if (!FILES_KEYS.has(key)) {
+      report(context, [...path, key], "action_files_invalid");
+      return null;
+    }
+  }
+  const read = Object.hasOwn(raw, "read")
+    ? readFileAreas(
+      context,
+      raw["read"],
+      [...path, "read"],
+      WORKFLOW_FILE_READ_AREAS,
+      new Set(),
+    )
+    : [...DEFAULT_STEP_FILES.read];
+  const write = Object.hasOwn(raw, "write")
+    ? readFileAreas(
+      context,
+      raw["write"],
+      [...path, "write"],
+      WORKFLOW_FILE_WRITE_AREAS,
+      new Set(WORKFLOW_FILE_READ_AREAS),
+    )
+    : [...OMITTED_STEP_FILES_WRITE];
+  if (read === null || write === null) return null;
+  if (!Object.hasOwn(raw, "connections")) return { read, write };
+  const connections = readBoundConnections(
+    context,
+    raw["connections"],
+    [...path, "connections"],
+  );
+  if (connections === null) return null;
+  if (!read.includes("connections")) {
+    report(context, [...path, "connections"], "action_files_invalid");
+    return null;
+  }
+  return { read, write, connections };
+}
+
+function readBoundConnections(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): string[] | null {
+  if (
+    !Array.isArray(raw) || raw.length === 0 ||
+    raw.length > MAX_STEP_BOUND_CONNECTIONS
+  ) {
+    report(context, path, "action_files_invalid");
+    return null;
+  }
+  const seen = new Set<string>();
+  for (const [index, item] of raw.entries()) {
+    const id = typeof item === "string" ? item.toLowerCase() : undefined;
+    if (!isBoundConnectionId(id) || seen.has(id)) {
+      report(context, [...path, index], "action_files_invalid");
+      return null;
+    }
+    seen.add(id);
+  }
+  return [...seen].sort();
+}
+
 function readOutputSlots(
   context: Context,
   raw: unknown,
@@ -747,6 +968,30 @@ function shapeAction(
     }
   }
 
+  // The MCP tools the step's session may call, by reference into the workflow
+  // tools section; whether each reference resolves is checked once the section
+  // is read.
+  let tools: string[] | undefined;
+  if (Object.hasOwn(raw, "tools")) {
+    tools = readStringSet(
+      context,
+      raw["tools"],
+      [...path, "tools"],
+      32,
+      "action_tools_invalid",
+      "action_tools_invalid",
+      (item) => WORKFLOW_STEP_TOOL_REFERENCE.test(item),
+    );
+    if (tools === undefined) failed = true;
+    else {
+      tools = [...tools].sort();
+      context.toolReferences?.push({
+        path: [...path, "tools"],
+        references: tools,
+      });
+    }
+  }
+
   const inputSlots = readInputSlots(
     context,
     raw["inputs"],
@@ -759,6 +1004,10 @@ function shapeAction(
     [...path, "outputs"],
   );
   if (outputSlots === null) failed = true;
+  const files = readStepFiles(context, raw["files"], [...path, "files"]);
+  if (files === null) failed = true;
+  const sealedFiles = readSealed(context, raw, files, path, action);
+  if (sealedFiles === null) failed = true;
 
   let limits: WorkflowActionNode["limits"];
   if (Object.hasOwn(raw, "limits")) {
@@ -813,8 +1062,11 @@ function shapeAction(
   if (agentVersionId) node.agentVersionId = agentVersionId;
   if (skills) node.skills = skills;
   if (role) node.role = role;
+  if (tools && tools.length > 0) node.tools = tools;
   if (inputSlots) node.inputs = inputSlots;
   if (outputSlots) node.outputs = outputSlots;
+  if (sealedFiles) node.files = sealedFiles;
+  else if (files) node.files = files;
   if (checks) node.checks = checks;
   if (effectKey) node.effectKey = effectKey;
   if (limits) node.limits = limits;
@@ -1042,6 +1294,24 @@ function shapeRepeat(
   } else {
     max = body["max"];
   }
+  let min: number | undefined;
+  let allow: number | undefined;
+  if (Object.hasOwn(body, "min")) {
+    if (max > 0 && isInteger(body["min"], 1, max)) {
+      min = body["min"];
+    } else if (max > 0) {
+      report(context, [...bodyPath, "min"], "repeat_min_invalid");
+      failed = true;
+    }
+  }
+  if (Object.hasOwn(body, "allow")) {
+    if (max > 0 && isInteger(body["allow"], min ?? 1, max)) {
+      allow = body["allow"];
+    } else if (max > 0) {
+      report(context, [...bodyPath, "allow"], "repeat_allow_invalid");
+      failed = true;
+    }
+  }
   let seed: WorkflowRepeatSeed | undefined;
   if (!Object.hasOwn(body, "seed")) {
     report(context, [...bodyPath, "seed"], "field_missing");
@@ -1095,8 +1365,224 @@ function shapeRepeat(
     steps,
     currentCandidate,
   };
+  if (min !== undefined) node.min = min;
+  if (allow !== undefined) node.allow = allow;
   if (condition) node.if = condition;
   return node;
+}
+
+function shapeForEach(
+  context: Context,
+  raw: Raw,
+  path: Path,
+  id: string,
+  needs: string[],
+  condition: WorkflowExpressionNode | undefined,
+): WorkflowForEachNode | undefined {
+  checkKeys(context, raw, path, FOR_EACH_NODE_KEYS, NODE_PRESENTATION);
+  const body = raw["forEach"];
+  const bodyPath = [...path, "forEach"];
+  if (!isPlainObject(body)) {
+    report(context, bodyPath, "field_invalid");
+    return undefined;
+  }
+  checkKeys(context, body, bodyPath, FOR_EACH_BODY_KEYS);
+  let failed = false;
+  let items: WorkflowValueNode | undefined;
+  if (!Object.hasOwn(body, "items")) {
+    report(context, [...bodyPath, "items"], "field_missing");
+    failed = true;
+  } else {
+    items = compileWorkflowValue(
+      body["items"],
+      [...bodyPath, "items"],
+      context.collector,
+    );
+    if (!items) failed = true;
+  }
+  let max = 0;
+  if (!Object.hasOwn(body, "max")) {
+    report(context, [...bodyPath, "max"], "field_missing");
+    failed = true;
+  } else if (!isInteger(body["max"], 1, WORKFLOW_COMPILER_LIMITS.forEachMax)) {
+    report(context, [...bodyPath, "max"], "for_each_max_invalid");
+    failed = true;
+  } else {
+    max = body["max"];
+  }
+  let maxConcurrency = 1;
+  if (Object.hasOwn(body, "maxConcurrency")) {
+    if (!isInteger(body["maxConcurrency"], 1, max || 1)) {
+      report(
+        context,
+        [...bodyPath, "maxConcurrency"],
+        "parallel_concurrency_invalid",
+      );
+      failed = true;
+    } else {
+      maxConcurrency = body["maxConcurrency"];
+    }
+  }
+  let as = "";
+  if (!Object.hasOwn(body, "as")) {
+    report(context, [...bodyPath, "as"], "field_missing");
+    failed = true;
+  } else if (typeof body["as"] !== "string" || !FOR_EACH_AS.test(body["as"])) {
+    report(context, [...bodyPath, "as"], "for_each_as_invalid");
+    failed = true;
+  } else {
+    as = body["as"];
+  }
+  let steps: WorkflowNode[] | undefined;
+  if (!Object.hasOwn(body, "steps")) {
+    report(context, [...bodyPath, "steps"], "field_missing");
+    failed = true;
+  } else {
+    steps = shapeNodeList(
+      context,
+      body["steps"],
+      [...bodyPath, "steps"],
+      false,
+    );
+    if (!steps) failed = true;
+  }
+  const collect: Record<string, WorkflowValueNode> = Object.create(null);
+  if (Object.hasOwn(body, "collect")) {
+    const rawCollect = body["collect"];
+    const collectPath = [...bodyPath, "collect"];
+    if (!isPlainObject(rawCollect)) {
+      report(context, collectPath, "field_invalid");
+      failed = true;
+    } else {
+      for (const name of Object.keys(rawCollect)) {
+        if (!OUTPUT_NAME.test(name)) {
+          report(context, collectPath, "output_name_invalid");
+          failed = true;
+          continue;
+        }
+        const value = compileWorkflowValue(
+          rawCollect[name],
+          [...collectPath, name],
+          context.collector,
+        );
+        if (value) collect[name] = value;
+        else failed = true;
+      }
+    }
+  }
+  if (failed || !items || !steps) return undefined;
+  const node: WorkflowForEachNode = {
+    kind: "forEach",
+    id,
+    needs,
+    items,
+    max,
+    maxConcurrency,
+    as,
+    steps,
+    collect,
+  };
+  if (condition) node.if = condition;
+  return node;
+}
+
+/**
+ * A call to a published workflow version (#418). It is shaped to a call node
+ * here and replaced by the child's steps right after, before any other pass
+ * sees the document, so nothing downstream knows a call existed.
+ */
+function shapeCall(
+  context: Context,
+  raw: Raw,
+  path: Path,
+  id: string,
+  needs: string[],
+  condition: WorkflowExpressionNode | undefined,
+): WorkflowNode | undefined {
+  checkKeys(context, raw, path, CALL_NODE_KEYS, NODE_PRESENTATION);
+  const body = raw["call"];
+  const bodyPath = [...path, "call"];
+  if (!isPlainObject(body)) {
+    report(context, bodyPath, "call_shape_invalid");
+    return undefined;
+  }
+  checkKeys(context, body, bodyPath, CALL_BODY_KEYS);
+  let failed = false;
+  const version = body["workflow"];
+  if (typeof version !== "string" || !UUID_TEXT.test(version)) {
+    report(context, [...bodyPath, "workflow"], "call_shape_invalid");
+    failed = true;
+  }
+  const bindings: Record<string, WorkflowValueNode> = Object.create(null);
+  if (Object.hasOwn(body, "with")) {
+    const given = body["with"];
+    if (!isPlainObject(given)) {
+      report(context, [...bodyPath, "with"], "call_shape_invalid");
+      failed = true;
+    } else {
+      for (const name of Object.keys(given)) {
+        if (!INPUT_NAME.test(name)) {
+          report(context, [...bodyPath, "with"], "call_input_unknown");
+          failed = true;
+          continue;
+        }
+        const value = compileWorkflowValue(
+          given[name],
+          [...bodyPath, "with", name],
+          context.collector,
+        );
+        if (value) bindings[name] = value;
+        else failed = true;
+      }
+    }
+  }
+  if (failed) return undefined;
+  const node: WorkflowCallNode = {
+    kind: "call",
+    id,
+    needs,
+    workflow: (version as string).toLowerCase(),
+    with: bindings,
+  };
+  if (condition) node.if = condition;
+  // The call node is replaced before the document is validated, so it never
+  // reaches the compiled schema; the cast keeps the union closed everywhere else.
+  return node as unknown as WorkflowNode;
+}
+
+/**
+ * A workflow's declared outputs: a name mapped to a `$step` reference. They are
+ * what a caller can read from this workflow; the reference itself is checked
+ * with the rest of the flow.
+ */
+function shapeOutputs(
+  context: Context,
+  raw: unknown,
+): WorkflowSemanticDocument["outputs"] | undefined {
+  const path: Path = ["outputs"];
+  if (!isPlainObject(raw)) {
+    report(context, path, "workflow_outputs_invalid");
+    return undefined;
+  }
+  const outputs: NonNullable<WorkflowSemanticDocument["outputs"]> = Object
+    .create(null);
+  let failed = false;
+  for (const name of Object.keys(raw)) {
+    const text = raw[name];
+    const parsed = typeof text === "string"
+      ? parseReferenceText(text)
+      : undefined;
+    if (
+      !OUTPUT_NAME.test(name) || !parsed || !parsed.ok ||
+      parsed.root !== "step"
+    ) {
+      report(context, path, "workflow_outputs_invalid");
+      failed = true;
+      continue;
+    }
+    outputs[name] = { kind: "ref", root: "step", path: parsed.path };
+  }
+  return failed ? undefined : outputs;
 }
 
 function shapeWait(
@@ -1137,15 +1623,9 @@ function shapeWait(
     if (durationMs !== undefined) wait = { kind: "duration", durationMs };
   } else if (hasEvent && !hasDuration) {
     const keys = Object.keys(body);
-    // A human.approval wait names the approval it waits on, so the step and the
-    // answer are paired by id rather than by position; "approvalId" is the only
-    // key an event wait may carry beyond event and timeout.
-    if (
-      keys.some((key) =>
-        key !== "event" && key !== "timeout" &&
-        key !== "approvalId"
-      )
-    ) {
+    if (body["event"] === HUMAN_APPROVAL_COMPILER_EVENT) {
+      report(context, [...bodyPath, "event"], "approval_wait_use_step");
+    } else if (keys.some((key) => key !== "event" && key !== "timeout")) {
       report(context, bodyPath, "wait_shape_invalid");
     } else if (
       typeof body["event"] !== "string" || !EVENT_NAME.test(body["event"])
@@ -1154,36 +1634,16 @@ function shapeWait(
     } else if (!Object.hasOwn(body, "timeout")) {
       report(context, bodyPath, "wait_timeout_required");
     } else {
-      // A human.approval wait lasts up to seven days; every other wait keeps the
-      // one-day ceiling.
-      const eventMax = body["event"] === HUMAN_APPROVAL_COMPILER_EVENT
-        ? WORKFLOW_COMPILER_LIMITS.approvalWaitMaxMs
-        : max;
       const timeoutMs = readDurationField(
         context,
         body,
         "timeout",
         bodyPath,
         min,
-        eventMax,
+        max,
       );
       if (timeoutMs !== undefined) {
-        const approvalId = body["approvalId"];
-        if (
-          approvalId !== undefined &&
-          (typeof approvalId !== "string" || approvalId === "")
-        ) {
-          report(context, [...bodyPath, "approvalId"], "wait_shape_invalid");
-        } else {
-          wait = {
-            kind: "event",
-            event: body["event"],
-            timeoutMs,
-            ...(approvalId === undefined
-              ? {}
-              : { approvalId: approvalId as string }),
-          };
-        }
+        wait = { kind: "event", event: body["event"], timeoutMs };
       }
     }
   } else {
@@ -1224,6 +1684,8 @@ export const STRUCTURAL_KEY_NAMES: ReadonlySet<string> = new Set([
   ...WAIT_BODY_KEYS,
   ...PARALLEL_NODE_KEYS,
   ...PARALLEL_BODY_KEYS,
+  ...FOR_EACH_NODE_KEYS,
+  ...FOR_EACH_BODY_KEYS,
   ...WORKFLOW_LIMIT_KEYS,
   ...BRANCH_ARM_KEYS,
   ...INPUT_KEYS,
@@ -1437,6 +1899,8 @@ function shapeNode(
     repeat: shapeRepeat,
     wait: shapeWait,
     parallel: shapeParallel,
+    forEach: shapeForEach,
+    call: shapeCall,
   } as const;
   const node = shapers[kind](
     context,
@@ -1646,6 +2110,102 @@ function shapeAgents(
 }
 
 /**
+ * Reads the workflow tools section (25-one-engine.md 15.5): named MCP
+ * connections, each with the exact tools the workflow may use and the seats that
+ * get all of them. Absent is no section. Lists are sorted and must not repeat,
+ * because the section is digest-bearing.
+ */
+function shapeTools(
+  context: Context,
+  raw: unknown,
+): NonNullable<WorkflowSemanticDocument["tools"]> | null {
+  const path: Path = ["tools"];
+  if (!isPlainObject(raw) || Object.keys(raw).length > 32) {
+    report(context, path, "workflow_tools_invalid");
+    return null;
+  }
+  const tools: NonNullable<WorkflowSemanticDocument["tools"]> = Object.create(
+    null,
+  );
+  let failed = false;
+  for (const name of Object.keys(raw)) {
+    const entry = raw[name];
+    if (
+      !WORKFLOW_TOOL_ENTRY_NAME.test(name) || !isPlainObject(entry) ||
+      Object.keys(entry).some((key) =>
+        key !== "connectionId" && key !== "allow" && key !== "seats"
+      ) ||
+      typeof entry["connectionId"] !== "string" ||
+      !UUID_TEXT.test(entry["connectionId"])
+    ) {
+      report(context, path, "workflow_tools_invalid");
+      failed = true;
+      continue;
+    }
+    const entryPath: Path = [...path, name];
+    const allow = readStringSet(
+      context,
+      entry["allow"],
+      [...entryPath, "allow"],
+      64,
+      "workflow_tools_invalid",
+      "workflow_tools_invalid",
+      (item) => WORKFLOW_MCP_TOOL_NAME.test(item),
+    );
+    if (allow === undefined || allow.length === 0) {
+      if (allow !== undefined) {
+        report(context, [...entryPath, "allow"], "workflow_tools_invalid");
+      }
+      failed = true;
+      continue;
+    }
+    let seats: string[] | undefined;
+    if (Object.hasOwn(entry, "seats")) {
+      seats = readStringSet(
+        context,
+        entry["seats"],
+        [...entryPath, "seats"],
+        32,
+        "workflow_tools_invalid",
+        "workflow_tools_invalid",
+        (item) => STEP_ROLE.test(item),
+      );
+      if (seats === undefined) {
+        failed = true;
+        continue;
+      }
+    }
+    tools[name] = {
+      connectionId: entry["connectionId"].toLowerCase(),
+      allow: [...allow].sort(),
+      ...(seats && seats.length > 0 ? { seats: [...seats].sort() } : {}),
+    };
+  }
+  return failed ? null : tools;
+}
+
+/** Every step's tools reference must name an entry, and a tool that entry allows. */
+function checkToolReferences(
+  context: Context,
+  tools: WorkflowSemanticDocument["tools"],
+): void {
+  for (const { path, references } of context.toolReferences ?? []) {
+    for (const reference of references) {
+      const dot = reference.indexOf(".");
+      const name = dot < 0 ? reference : reference.slice(0, dot);
+      const entry = tools?.[name];
+      const tool = dot < 0 ? null : reference.slice(dot + 1);
+      if (
+        entry === undefined || (tool !== null && !entry.allow.includes(tool))
+      ) {
+        report(context, path, "action_tools_invalid");
+        break;
+      }
+    }
+  }
+}
+
+/**
  * Walks an inert snapshot of an authored definition and builds the normalized
  * semantic document. Presentation keys are stripped only at the workflow
  * root, node objects and lane objects; everywhere else a key such as `name`
@@ -1657,7 +2217,7 @@ export function shapeWorkflow(
   collector: DiagnosticCollector,
 ): ShapeResult {
   const locations: NodeLocations = new WeakMap();
-  const context: Context = { collector, locations };
+  const context: Context = { collector, locations, toolReferences: [] };
   const before = collector.size;
   if (!isPlainObject(root)) {
     report(context, [], "field_invalid");
@@ -1678,10 +2238,20 @@ export function shapeWorkflow(
       cancel = "stop-started-actions";
     } else report(context, ["cancel"], "field_invalid");
   }
+  const outputs = Object.hasOwn(root, "outputs")
+    ? shapeOutputs(context, root["outputs"])
+    : undefined;
+  const tools = Object.hasOwn(root, "tools")
+    ? shapeTools(context, root["tools"])
+    : undefined;
   const steps = Object.hasOwn(root, "steps")
     ? shapeNodeList(context, root["steps"], ["steps"], false)
     : (report(context, ["steps"], "field_missing"), undefined);
+  if (tools !== null) checkToolReferences(context, tools);
   if (collector.size > before || !inputs || !limits || !agents || !steps) {
+    return { document: undefined, locations };
+  }
+  if (Object.hasOwn(root, "outputs") && !outputs) {
     return { document: undefined, locations };
   }
   const document: WorkflowSemanticDocument = {
@@ -1695,5 +2265,7 @@ export function shapeWorkflow(
     steps,
   };
   if (cancel) document.cancel = cancel;
+  if (outputs && Object.keys(outputs).length > 0) document.outputs = outputs;
+  if (tools && Object.keys(tools).length > 0) document.tools = tools;
   return { document, locations };
 }

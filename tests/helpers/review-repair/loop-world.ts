@@ -229,6 +229,8 @@ export type LoopWorld = {
   steps(): Promise<StepRow[]>;
   /** A plan run: the key the plan asks for next, or undefined once it is over. */
   nextKey(): Promise<string | undefined>;
+  /** A plan run reopened after it ended: the engine takes it up again. */
+  resumeEngine(): Promise<void>;
   /**
    * A plan run: asks the plan for its next step and admits it through the
    * production engine, as the engine function does. A step the engine
@@ -403,14 +405,20 @@ const sha = (text: string) => sha256Hex(canonicalJson(text));
 export async function openLoopWorld(
   fixture: WorkerFixture,
   options: {
-    budgetLimitUsd?: string;
+    budgetLimitUsd?: string | null;
     maxUsd?: number;
     /**
      * Run the reviewed workflow as a compiled plan that repairs at most
      * `repairs` times (#397), instead of the flat preset. The world's methods
      * keep their names: `check(1, …)` admits `repair@1.repair_check`.
      */
-    plan?: { readonly repairs: number };
+    plan?: {
+      readonly repairs: number;
+      readonly limits?: {
+        readonly wallClock?: string;
+        readonly maxCostUsd?: number;
+      };
+    };
   } = {},
 ): Promise<LoopWorld> {
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -434,13 +442,16 @@ export async function openLoopWorld(
         name: `plan-loop-${suffix}`,
         agents: bindings,
         repairs: options.plan?.repairs ?? 2,
+        limits: options.plan?.limits,
       }),
     );
     return {
       workflowVersionId: published.versionId,
       executionMode: "repository",
       repositoryProfileId: repository.profileId,
-      budgetLimitUsd: options.budgetLimitUsd ?? "12.00",
+      ...(options.budgetLimitUsd === null
+        ? {}
+        : { budgetLimitUsd: options.budgetLimitUsd ?? "12.00" }),
       inputs: {
         repositoryId: repository.repositoryId,
         brief: {
@@ -471,12 +482,13 @@ export async function openLoopWorld(
     // The host's view of a plan run, composed here as the server composes it.
     planHost: readPlanHost,
   });
-  const owner = await engine.acquireEngineOwner(
+  const firstOwner = await engine.acquireEngineOwner(
     run.id,
     crypto.randomUUID(),
     600_000,
   );
-  assertExists(owner);
+  assertExists(firstOwner);
+  let owner: typeof firstOwner = firstOwner;
   const reviewerCapabilities = [...workerFixtureCapabilities, "reviewer"];
   // Replay the plan the way the dispatcher does: admit (and so complete) every
   // projection step the engine asks for, then let it answer. A recorded result
@@ -811,6 +823,17 @@ export async function openLoopWorld(
     async nextKey() {
       return (await settle())?.stepKey;
     },
+    async resumeEngine() {
+      // A run the engine ended and a person reopened is started again by its
+      // `run.requested` event; the world plays that part: a new owner.
+      const resumed = await engine.acquireEngineOwner(
+        run.id,
+        crypto.randomUUID(),
+        600_000,
+      );
+      assertExists(resumed, "the reopened run has no engine owner");
+      owner = resumed;
+    },
     async admitNext() {
       const next = await settle();
       assertExists(next, "the plan asks for nothing");
@@ -969,10 +992,13 @@ export async function openLoopWorld(
 export async function withReviewedRun<T>(
   work: (world: LoopWorld, seeded: SeededChecks) => Promise<T>,
   options: {
-    budgetLimitUsd?: string;
+    budgetLimitUsd?: string | null;
     maxUsd?: number;
     /** Run the reviewed workflow as a compiled plan (#397). */
-    plan?: { readonly repairs: number };
+    plan?: {
+      readonly repairs: number;
+      readonly limits?: { wallClock?: string; maxCostUsd?: number };
+    };
     seed?: Readonly<Record<string, Outcome>>;
     /** Skip implement and the seed check, for a test that drives them itself. */
     bare?: boolean;

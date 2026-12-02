@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { still } from "./helpers/stills.ts";
 import {
   MOCK_PRINCIPAL_ID,
   mockAuthenticatedSession,
@@ -12,6 +13,7 @@ async function settingsFixture(page: Page) {
   const record = {
     registrationMode: "invitation",
     organizationCreationPolicy: "installation_admins",
+    updateFailurePolicy: "go_back",
     version: 1,
     updatedByPrincipalId: MOCK_PRINCIPAL_ID,
     updatedAt: "2026-10-11T14:12:00.000Z",
@@ -180,6 +182,31 @@ test("installation administrator changes policy with CAS and persisted reload", 
   await expect(page.getByRole("radio", { name: /^Any user/ })).toBeChecked();
 });
 
+for (
+  const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]
+) {
+  test(`the account menu on an installation page opens under the top bar at ${viewport.width}`, async ({ page }) => {
+    await settingsFixture(page);
+    await page.setViewportSize(viewport);
+    await page.goto("/installation/settings");
+    const trigger = page.locator(
+      '.bakery-top-bar [data-ui-component="userMenu"] .ui-popover__trigger',
+    );
+    await trigger.click();
+    const menu = page.getByRole("dialog", { name: "Fixture Admin" });
+    await expect(menu).toBeVisible();
+    const triggerBox = (await trigger.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(menuBox.y).toBeGreaterThanOrEqual(triggerBox.y + triggerBox.height);
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(viewport.width);
+    await expect(
+      menu.getByRole("button", { name: "Sign out" }),
+    ).toBeInViewport();
+    await still(page, "installation-account-menu");
+  });
+}
+
 test("save error preserves edits and retries identical immutable request", async ({ page }) => {
   const f = await settingsFixture(page);
   f.fail(503);
@@ -341,8 +368,15 @@ for (
       ),
     ).toBe(true);
     if (viewport.width === 390) {
-      expect(await page.evaluate(() => document.documentElement.scrollHeight))
-        .toBeLessThanOrEqual(viewport.height);
+      // On a phone the actions stay on the first screen. The page is not pinned
+      // to the viewport's height: the section picker above the title already
+      // makes the document a few pixels taller, and the buttons are what must
+      // not fall below the fold.
+      for (const name of ["Save settings", "Discard"]) {
+        const box = await page.getByRole("button", { name }).boundingBox();
+        expect(box, name).not.toBeNull();
+        expect(box!.y + box!.height, name).toBeLessThanOrEqual(viewport.height);
+      }
     }
   });
 }

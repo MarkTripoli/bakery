@@ -123,7 +123,7 @@ test.describe("real API machines authenticated projections", () => {
       page.getByRole("button", { name: "Add machine", exact: true }),
     ).toHaveCount(0);
     await expect(page.getByTestId("machines-finishing-setup")).toHaveCount(0);
-    await page.goto("/machines/new");
+    await page.goto("/machines/new/by-hand");
     await expect(page.getByText("Only administrators can add machines"))
       .toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
@@ -141,8 +141,6 @@ test.describe("real API machines authenticated projections", () => {
       request.method() === "POST"
     );
     await page.getByLabel("Name").fill(name);
-    await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
     await page.getByRole("button", { name: "Continue" }).click();
     const request = await requestPromise;
     expect(request.headers()["idempotency-key"]).toBeTruthy();
@@ -218,6 +216,7 @@ test.describe("real API machines authenticated projections", () => {
         "failedChecks",
         "credentialGeneration",
         "inventoryRevision",
+        "meteredModelReady",
       ]),
     );
     for (const check of body.failedChecks) {

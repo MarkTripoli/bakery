@@ -1,5 +1,11 @@
 import type { ClientOutputMap } from "@bakery/contracts/client";
-import { type FormEvent, type ReactNode, useId } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import { Button } from "../atoms/Button.tsx";
 import { Checkbox } from "../atoms/Checkbox.tsx";
 import { Text } from "../atoms/Text.tsx";
@@ -7,7 +13,7 @@ import { TextInput } from "../atoms/TextInput.tsx";
 import { Combobox } from "../molecules/Combobox.tsx";
 import { Field } from "../molecules/Field.tsx";
 import { InlineNotice } from "../molecules/InlineNotice.tsx";
-import { PresetOption } from "../molecules/PresetOption.tsx";
+import { TaskSetupNotice } from "../molecules/TaskSetupNotice.tsx";
 import "../controls.css";
 
 /**
@@ -29,13 +35,8 @@ export type { TaskComposerTaskType };
 
 export type TaskComposerPreset = {
   id: string;
-  title: ReactNode;
+  title: string;
   description?: ReactNode;
-  /**
-   * The whole choice as one plain line. With a single preset there is nothing
-   * to pick, so the form shows this line instead of a radio group.
-   */
-  line?: ReactNode;
 };
 
 export type TaskComposerValues = {
@@ -73,7 +74,9 @@ export type TaskComposerLabels = Readonly<{
   heading: ReactNode;
   repository: string;
   repositoryPlaceholder: string;
-  preset: ReactNode;
+  preset: string;
+  presetNone: string;
+  presetNoneHint: ReactNode;
   title: ReactNode;
   taskType: string;
   taskTypes: Readonly<Record<TaskComposerTaskType, string>>;
@@ -81,6 +84,7 @@ export type TaskComposerLabels = Readonly<{
   budget: ReactNode;
   budgetHint: ReactNode;
   submit: ReactNode;
+  submitTask: ReactNode;
   submitting: ReactNode;
   retry: ReactNode;
   discard: ReactNode;
@@ -93,7 +97,7 @@ export type TaskComposerLabels = Readonly<{
   forbidden: ReactNode;
   error: ReactNode;
   setupHeading: ReactNode;
-  setupBadge: ReactNode;
+  setupNoWorkflow: ReactNode;
   /** Copy for a reason this build does not know; keeps the form explained. */
   setupUnknown: ReactNode;
   setupRequired: Readonly<Record<TaskComposerSetupReason, ReactNode>>;
@@ -112,7 +116,15 @@ export type TaskComposerPlanFirst = Readonly<{
   onChange: (checked: boolean) => void;
 }>;
 
+export type TaskComposerApproval = Readonly<{
+  label: ReactNode;
+  hint: ReactNode;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}>;
+
 export type TaskComposerFormProps = {
+  approval?: TaskComposerApproval;
   labels: TaskComposerLabels;
   planFirst?: TaskComposerPlanFirst;
   repositories: readonly { id: string; label: string }[];
@@ -123,6 +135,11 @@ export type TaskComposerFormProps = {
    */
   setupReasons?: readonly TaskComposerSetupReason[];
   values: TaskComposerValues;
+  titleError?: ReactNode;
+  titleRefusals?: number;
+  descriptionError?: ReactNode;
+  descriptionHint?: ReactNode;
+  descriptionRefusals?: number;
   onChange: <Name extends TaskComposerField>(
     field: Name,
     value: TaskComposerValues[Name],
@@ -147,6 +164,7 @@ const TASK_TYPES = TASK_COMPOSER_TASK_TYPES;
  */
 export function TaskComposerForm(
   {
+    approval,
     headingLevel = 2,
     labels,
     onChange,
@@ -158,6 +176,11 @@ export function TaskComposerForm(
     repositories,
     setupReasons = [],
     submitState = "idle",
+    titleError,
+    titleRefusals = 0,
+    descriptionError,
+    descriptionHint,
+    descriptionRefusals = 0,
     values,
     view = "ready",
   }: TaskComposerFormProps,
@@ -166,8 +189,19 @@ export function TaskComposerForm(
   const headingId = `${id}-heading`;
   const setupId = `${id}-setup`;
   const noticeId = `${id}-notice`;
+  const setupRef = useRef<HTMLDivElement>(null);
   const Heading = `h${headingLevel}` as "h1" | "h2" | "h3";
+  useEffect(() => {
+    if (titleError) document.getElementById(`${id}-title`)?.focus();
+  }, [id, titleError, titleRefusals]);
+  useEffect(() => {
+    if (descriptionError && !titleError) {
+      document.getElementById(`${id}-description`)?.focus();
+    }
+  }, [id, descriptionError, descriptionRefusals, titleError]);
   const planning = planFirst?.checked === true;
+  const chosen = presets.find((preset) => preset.id === values.presetId);
+  const withWorkflow = !planning && chosen !== undefined;
   const setup = setupReasons.length > 0 && !planning;
   const locked = submitState === "submitting" || submitState === "unknown";
   const inert = locked || view !== "ready";
@@ -180,12 +214,16 @@ export function TaskComposerForm(
       setupReasons[0] in labels.setupRequired ? setupReasons[0] : "unknown"
     }`
     : "idle";
-  const canSubmit = view === "ready" && submitState === "idle" && !setup &&
-    values.repositoryId !== "" && (planning || values.presetId !== "") &&
-    values.title.trim() !== "";
+  const canSubmit = view === "ready" && submitState === "idle" &&
+    values.repositoryId !== "" && values.title.trim() !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (canSubmit) onSubmit();
+    if (!canSubmit) return;
+    if (setup) {
+      setupRef.current?.focus();
+      return;
+    }
+    onSubmit();
   };
   const notice = view === "loading"
     ? { tone: "neutral", text: labels.loading }
@@ -280,48 +318,93 @@ export function TaskComposerForm(
         required
         value={values.repositoryId}
       />
-      {planning
-        ? null
-        : presets.length === 1 && presets[0].line !== undefined
-        ? <Text data-ui-region="preset-line">{presets[0].line}</Text>
-        : (
-          <fieldset className="ui-task-composer__presets" disabled={inert}>
-            <legend>{labels.preset}</legend>
-            {presets.map((preset) => (
-              <PresetOption
-                checked={preset.id === values.presetId}
-                description={preset.description}
-                disabled={inert}
-                key={preset.id}
-                name={`${id}-preset`}
-                onChange={() => onChange("presetId", preset.id)}
-                title={preset.title}
-                unavailable={setup && preset.id === values.presetId
-                  ? labels.setupBadge
-                  : undefined}
-                value={preset.id}
-              />
-            ))}
-          </fieldset>
-        )}
-      {setup
+      {planning || presets.length === 0 ? null : (
+        <>
+          <Combobox
+            appearance="field"
+            disabled={inert}
+            id={`${id}-preset`}
+            label={labels.preset}
+            onChange={(event) => onChange("presetId", event.target.value)}
+            options={[
+              { label: labels.presetNone, value: "" },
+              ...presets.map((preset) => ({
+                label: preset.title,
+                value: preset.id,
+              })),
+            ]}
+            value={chosen === undefined ? "" : chosen.id}
+          />
+          <Text data-ui-region="preset-hint" variant="hint">
+            {chosen === undefined ? labels.presetNoneHint : chosen.description}
+          </Text>
+        </>
+      )}
+      {withWorkflow && approval
         ? (
-          <div className="ui-task-composer__setup" id={setupId}>
-            <p>{labels.setupHeading}</p>
-            <ul>
-              {setupReasons.map((reason) => (
-                <li data-reason={reason} key={reason}>
-                  {labels.setupRequired[reason] ?? labels.setupUnknown}
-                </li>
-              ))}
-            </ul>
+          <div
+            className="ui-task-composer__approval"
+            data-ui-region="approval"
+          >
+            <Checkbox
+              aria-describedby={`${id}-approval-hint`}
+              checked={approval.checked}
+              disabled={inert}
+              name="approval"
+              onChange={(event) => approval.onChange(event.target.checked)}
+            >
+              {approval.label}
+            </Checkbox>
+            <Text id={`${id}-approval-hint`} variant="hint">
+              {approval.hint}
+            </Text>
           </div>
         )
         : null}
-      <Field htmlFor={`${id}-title`} label={labels.title} required>
+      {withWorkflow
+        ? (
+          <Field
+            hint={labels.budgetHint}
+            htmlFor={`${id}-budget`}
+            label={labels.budget}
+          >
+            <TextInput
+              autoComplete="off"
+              id={`${id}-budget`}
+              inputMode="decimal"
+              name="budget"
+              onChange={(value) => onChange("budget", value)}
+              readOnly={inert}
+              type="text"
+              value={values.budget}
+            />
+          </Field>
+        )
+        : null}
+      {setup
+        ? (
+          <TaskSetupNotice
+            heading={labels.setupHeading}
+            id={setupId}
+            nextStep={labels.setupNoWorkflow}
+            reasons={setupReasons.map((reason) => ({
+              id: reason,
+              content: labels.setupRequired[reason] ?? labels.setupUnknown,
+            }))}
+            ref={setupRef}
+          />
+        )
+        : null}
+      <Field
+        error={titleError}
+        htmlFor={`${id}-title`}
+        label={labels.title}
+        required
+      >
         <TextInput
           autoComplete="off"
           id={`${id}-title`}
+          invalid={Boolean(titleError)}
           name="title"
           onChange={(value) => onChange("title", value)}
           readOnly={inert}
@@ -351,11 +434,14 @@ export function TaskComposerForm(
         value={values.taskType}
       />
       <Field
+        error={descriptionError}
+        hint={descriptionHint}
         htmlFor={`${id}-description`}
         label={labels.description}
         variant="textarea"
       >
         <textarea
+          aria-invalid={descriptionError ? true : undefined}
           className="ui-text-input"
           id={`${id}-description`}
           onChange={(event) => onChange("description", event.target.value)}
@@ -364,24 +450,6 @@ export function TaskComposerForm(
           value={values.description}
         />
       </Field>
-      {planning ? null : (
-        <Field
-          hint={labels.budgetHint}
-          htmlFor={`${id}-budget`}
-          label={labels.budget}
-        >
-          <TextInput
-            autoComplete="off"
-            id={`${id}-budget`}
-            inputMode="decimal"
-            name="budget"
-            onChange={(value) => onChange("budget", value)}
-            readOnly={inert}
-            type="text"
-            value={values.budget}
-          />
-        </Field>
-      )}
       <div className="ui-task-composer__actions">
         {submitState === "unknown" || submitState === "conflict" ||
             submitState === "error" || submitState === "forbidden"
@@ -421,7 +489,9 @@ export function TaskComposerForm(
                 ? labels.submitting
                 : planning
                 ? planFirst?.submit
-                : labels.submit}
+                : withWorkflow
+                ? labels.submit
+                : labels.submitTask}
             </Button>
           )}
       </div>

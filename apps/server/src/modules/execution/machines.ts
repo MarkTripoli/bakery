@@ -1,16 +1,23 @@
+import { escapeIlikePattern } from "../../platform/like-pattern.ts";
 import { type Context } from "hono";
 import { paymentMethodsOf } from "./coding-agent-payment.ts";
-import { StandardError } from "@bakery/contracts/http";
+import { parseStrongIfMatch, StandardError } from "@bakery/contracts/http";
 import {
   connectivityState,
   createMachineReadinessWorkflows,
   derivedEnrollmentState,
   dispatchGate,
   evaluateReadiness,
+  isFreshCheck,
 } from "@bakery/persistence/machine-readiness";
-import { IDEMPOTENCY_REPLAY_TTL_SECONDS } from "@bakery/persistence";
+import {
+  IDEMPOTENCY_REPLAY_TTL_SECONDS,
+  WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
+} from "@bakery/persistence";
 import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import { cancelOpenMaintenanceOnRevoke } from "./maintenance.ts";
 import { jsonResponse, parseContract } from "./http.ts";
+import { replayedJsonCommand } from "./replayed-command.ts";
 import type { AuthVariables } from "../auth/middleware.ts";
 import { authorize } from "../auth/application/authorize.ts";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
@@ -38,6 +45,12 @@ import {
   withPgTransaction,
   workerTransaction,
 } from "./shared.ts";
+import { linkCodeHash, mintShortCode, withLinkCommand } from "./link-codes.ts";
+import { hasAsciiControlCharacter } from "../../platform/control-characters.ts";
+import {
+  hostHoldsModelKey,
+  meteredModelWorkOnly,
+} from "@bakery/persistence/model-key-coverage";
 
 const WORKER_UPDATE_STATUS_DESIRED_MODE: Record<string, string> = {
   online: "accepting",
@@ -45,9 +58,25 @@ const WORKER_UPDATE_STATUS_DESIRED_MODE: Record<string, string> = {
   draining: "draining",
   revoked: "revoked",
 };
-type CursorQueryInput = { cursor?: string; limit?: number };
+type CursorQueryInput = { cursor?: string; limit: number };
 
-function parseCursorQuery(
+const DEFAULT_PAGE_LIMIT = 25;
+
+export function parsePageLimit(rawLimit: string | undefined): number {
+  if (rawLimit === undefined) return DEFAULT_PAGE_LIMIT;
+  const parsed = /^[1-9][0-9]*$/u.test(rawLimit)
+    ? contractSchemas.CursorQuery.safeParse({ limit: Number(rawLimit) })
+    : undefined;
+  if (!parsed?.success || parsed.data.limit === undefined) {
+    throw new StandardError({
+      code: "MALFORMED_REQUEST",
+      ...(parsed === undefined ? {} : { cause: parsed.error }),
+    });
+  }
+  return parsed.data.limit;
+}
+
+export function parseCursorQuery(
   context: Context<{ Variables: AuthVariables }>,
 ): CursorQueryInput {
   const search = new URL(context.req.url).searchParams;
@@ -61,18 +90,18 @@ function parseCursorQuery(
   ) {
     throw new StandardError({ code: "MALFORMED_REQUEST" });
   }
-  const rawLimit = limits[0];
-  if (rawLimit !== undefined && !/^[1-9][0-9]*$/u.test(rawLimit)) {
-    throw new StandardError({ code: "MALFORMED_REQUEST" });
-  }
+  const limit = parsePageLimit(limits[0]);
   const parsed = contractSchemas.CursorQuery.safeParse({
     ...(cursors[0] === undefined ? {} : { cursor: cursors[0] }),
-    ...(rawLimit === undefined ? {} : { limit: Number(rawLimit) }),
+    limit,
   });
   if (!parsed.success) {
     throw new StandardError({ code: "MALFORMED_REQUEST", cause: parsed.error });
   }
-  return parsed.data;
+  return {
+    ...(parsed.data.cursor === undefined ? {} : { cursor: parsed.data.cursor }),
+    limit,
+  };
 }
 
 type AuthVariables0 = AuthVariables["principal"];
@@ -82,21 +111,36 @@ export type MachineTransactionClient = Parameters<
   Parameters<typeof withPgTransaction>[1]
 >[0];
 
-/**
- * Organization-scoped transaction with an explicit permission key. Machine
- * routes mix Admin maintenance (worker:manage) and Developer safe reads
- * (worker:read) over the same resources, so the permission is a parameter
- * instead of a hardcoded admin key.
- */
+type MachinePermission =
+  | "worker:read"
+  | "worker:manage"
+  | "providerAccount:manageOwn";
+
+type OrganizationActor = Awaited<ReturnType<typeof resolveOrganizationActor>>;
+
+export function actorAllows(
+  actor: OrganizationActor,
+  permission: MachinePermission,
+): boolean {
+  try {
+    authorize(actor, permission);
+    return true;
+  } catch (cause) {
+    if (cause instanceof StandardError) return false;
+    throw cause;
+  }
+}
+
 export async function machineTransaction<T>(
   context: Context<{ Variables: AuthVariables }>,
   options: ExecutionRouteOptions,
-  permission: "worker:read" | "worker:manage",
+  permission: MachinePermission,
   action: CatalogActionName,
   work: (
     transaction: MachineTransactionClient,
     organization: OrganizationId,
     principal: AuthenticatedSubject,
+    actor: OrganizationActor,
   ) => Promise<T>,
 ): Promise<T> {
   const principal = context.get("principal");
@@ -116,7 +160,7 @@ export async function machineTransaction<T>(
       organization,
     );
     authorize(actor, permission, { action });
-    return await work(transaction, organization, principal);
+    return await work(transaction, organization, principal, actor);
   }, context.req.raw.signal);
 }
 
@@ -129,6 +173,8 @@ export function readinessWorkflows(
     enrollmentTtlSeconds: ENROLLMENT_TTL_MS / 1000,
     randomSecret,
     hash: sha256Hex,
+    mintLinkCode: mintShortCode,
+    hashLinkCode: linkCodeHash,
     protect: (value) => protect(options.secret, value),
     unprotect: (value) => unprotect(options.secret, value),
   });
@@ -167,16 +213,29 @@ async function safeWorkerProjection(
     last_heartbeat_at: Date | null;
     credential_generation: number;
     inventory_revision: number;
+    archived_at: Date | null;
+    cleanup_state: string;
+    cleanup_requested_at: Date | null;
+    cleanup_confirmed_at: Date | null;
     created_at: Date;
     updated_at: Date;
     version: number;
     now: Date;
+    active_attempt_count: number;
   }>(
     `select id, organization_id, principal_id, name, os, architecture,
             capabilities, toolchain_versions, slots, status, desired_mode,
             last_heartbeat_at, credential_generation, inventory_revision,
-            created_at, updated_at, version, clock_timestamp() as now
-     from bakery.worker_hosts
+            archived_at, cleanup_state, cleanup_requested_at,
+            cleanup_confirmed_at,
+            created_at, updated_at, version, clock_timestamp() as now,
+            (select count(*)::int from bakery.job_attempts attempt
+              where attempt.organization_id = host.organization_id
+                and attempt.worker_host_id = host.id
+                and attempt.status in ('leased', 'running', 'canceling')
+                and attempt.lease_expires_at > clock_timestamp())
+              as active_attempt_count
+     from bakery.worker_hosts host
      where id = $1`,
     [hostId],
   );
@@ -184,15 +243,46 @@ async function safeWorkerProjection(
   if (!host) return null;
   const checks = await transaction.query<{
     check_id: string;
+    component_key: string | null;
     status: string;
+    reason: string | null;
     host_generation: number;
     inventory_revision: number;
     expires_at: Date;
+    observed_at: Date;
   }>(
-    `select check_id, status, host_generation, inventory_revision, expires_at
+    `select check_id, component_key, status, reason, host_generation,
+            inventory_revision, expires_at, observed_at
      from bakery.worker_checks
-     where worker_host_id = $1`,
+     where worker_host_id = $1
+     order by check_id asc, component_key asc nulls first, id asc`,
     [host.id],
+  );
+  const retirement = host.status === "revoked"
+    ? (await transaction.query<{
+      principal_id: string | null;
+      name: string | null;
+      created_at: Date;
+    }>(
+      `select audit.principal_id, principal.display_name as name,
+              audit.created_at
+         from bakery.audit_events audit
+         left join bakery.principals principal on principal.id = audit.principal_id
+        where audit.organization_id = $1 and audit.resource_type = 'worker_host'
+          and audit.resource_id = $2::text and audit.outcome = 'succeeded'
+          and audit.operation = 'workers.revoke'
+        order by audit.created_at desc, audit.id desc
+        limit 1`,
+      [host.organization_id, host.id],
+    )).rows[0] ?? null
+    : null;
+  // Work this machine has not finished with: running, being stopped, or of
+  // unknown outcome. A machine finishing its work is done when this is zero.
+  const unsettled = await transaction.query<{ count: number }>(
+    `select count(*)::int as count from bakery.job_attempts
+      where organization_id = $1 and worker_host_id = $2
+        and status in ('leased', 'running', 'canceling', 'quarantined')`,
+    [host.organization_id, host.id],
   );
   // Same database clock the heartbeat writes, so skew cannot flip stale.
   const now = host.now;
@@ -228,10 +318,47 @@ async function safeWorkerProjection(
     readiness: readiness.state,
     readinessReason: readiness.reason,
     failedCheckIds: readiness.failedCheckIds,
+    unsettledAttemptCount: unsettled.rows[0]?.count ?? 0,
+    activeAttemptCount: host.active_attempt_count,
     lastHeartbeatAt: host.last_heartbeat_at
       ? iso(host.last_heartbeat_at)
       : null,
     credentialGeneration: host.credential_generation,
+    archivedAt: host.archived_at ? iso(host.archived_at) : null,
+    checks: checks.rows.map((row) => ({
+      checkId: row.check_id,
+      componentKey: row.component_key,
+      result: isFreshCheck({
+          checkId: row.check_id,
+          componentKey: row.component_key,
+          status: row.status,
+          hostGeneration: row.host_generation,
+          inventoryRevision: row.inventory_revision,
+          expiresAt: row.expires_at,
+        }, {
+          now,
+          credentialGeneration: host.credential_generation,
+          inventoryRevision: host.inventory_revision,
+        })
+        ? row.status
+        : "unknown",
+      reason: row.reason,
+      observedAt: iso(row.observed_at),
+    })),
+    retirement: retirement === null ? null : {
+      principalId: retirement.principal_id,
+      name: retirement.name,
+      at: iso(retirement.created_at),
+    },
+    cleanup: {
+      state: host.cleanup_state,
+      requestedAt: host.cleanup_requested_at
+        ? iso(host.cleanup_requested_at)
+        : null,
+      confirmedAt: host.cleanup_confirmed_at
+        ? iso(host.cleanup_confirmed_at)
+        : null,
+    },
     createdAt: iso(host.created_at),
     updatedAt: iso(host.updated_at),
     version: host.version,
@@ -328,7 +455,7 @@ export async function listWorkerEnrollments(
         schemaVersion: 1,
       };
       const query = parseCursorQuery(context);
-      const limit = query.limit ?? 25;
+      const limit = query.limit;
       const position = await decodeCursor(
         options.secret,
         query.cursor,
@@ -360,6 +487,9 @@ export async function listWorkerEnrollments(
          from bakery.worker_enrollments
          where organization_id = $1
            and ($2::timestamptz is null or (created_at, id) < ($2, $3::uuid))
+           and (consumed_at is not null
+             or least(coalesce(canceled_at, expires_at), expires_at)
+               > clock_timestamp() - ($5::integer * interval '1 second'))
          order by created_at desc, id desc
          limit $4`,
         [
@@ -367,6 +497,7 @@ export async function listWorkerEnrollments(
           position?.createdAt ?? null,
           position?.id ?? null,
           limit + 1,
+          WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
         ],
       );
       const visible = rows.rows.slice(0, limit);
@@ -472,7 +603,7 @@ export async function replaceWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = contractSchemas.WorkerEnrollment.parse(result.response);
+      const response = withLinkCommand(options, result.response);
       return jsonResponse(response, 201, result.replayed);
     },
   );
@@ -503,7 +634,7 @@ export async function repairWorkerEnrollment(
         metadata,
         now: new Date(),
       });
-      const response = contractSchemas.WorkerEnrollment.parse(result.response);
+      const response = withLinkCommand(options, result.response);
       return jsonResponse(response, 201, result.replayed);
     },
   );
@@ -533,18 +664,29 @@ export async function revokeWorker(
       if (host.status === "revoked") {
         throw new StandardError({ code: "STATE_CONFLICT" });
       }
-      // Terminal for the credential generation: claims deny immediately, and
-      // offline cleanup stays unconfirmed until the host is seen again.
+      // Terminal for the credential generation: claims and heartbeats deny
+      // immediately. The host can no longer report, online or not, so its
+      // local cleanup is requested and stays unconfirmed: only host evidence
+      // may ever mark it confirmed, never the act of revoking.
       const updated = await transaction.query<{ version: number }>(
         `update bakery.worker_hosts
          set status = 'revoked', desired_mode = 'revoked',
              credential_generation = credential_generation + 1,
+             cleanup_state = 'unconfirmed',
+             cleanup_requested_at = clock_timestamp(),
              updated_at = current_timestamp, version = version + 1
          where organization_id = $1 and id = $2
          returning version`,
         [organization, workerHostId],
       );
       const version = updated.rows[0]?.version ?? 1;
+      await cancelOpenMaintenanceOnRevoke(
+        transaction,
+        organization,
+        principal.principalId,
+        workerHostId,
+        metadata,
+      );
       await appendWorkerEvent(
         transaction,
         organization,
@@ -574,6 +716,120 @@ export async function revokeWorker(
   );
 }
 
+/**
+ * Archives a revoked host: hides it from the default machine list while every
+ * historical reference (attempts, billing, maintenance history) keeps pointing
+ * at the same row. Archiving an archived host returns its archived state.
+ */
+export async function archiveWorker(
+  context: Context<{ Variables: AuthVariables }>,
+  options: ExecutionRouteOptions,
+): Promise<Response> {
+  const workerHostId = context.req.param("id") ?? "";
+  parseIdempotencyKey(context.req.header("Idempotency-Key"));
+  const metadata = requestMetadata(context);
+  return await machineTransaction(
+    context,
+    options,
+    "worker:manage",
+    "workers.archive",
+    async (transaction, organization, principal) => {
+      const hosts = await transaction.query<{
+        status: string;
+        archived_at: Date | null;
+      }>(
+        `select status, archived_at from bakery.worker_hosts
+         where organization_id = $1 and id = $2
+         for update`,
+        [organization, workerHostId],
+      );
+      const host = hosts.rows[0];
+      if (!host) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      if (host.archived_at === null) {
+        if (host.status !== "revoked") {
+          throw new StandardError({
+            code: "STATE_CONFLICT",
+            params: { reason: "not_revoked" },
+          });
+        }
+        const updated = await transaction.query<{ version: number }>(
+          `update bakery.worker_hosts
+           set archived_at = clock_timestamp(),
+               updated_at = current_timestamp, version = version + 1
+           where organization_id = $1 and id = $2
+           returning version`,
+          [organization, workerHostId],
+        );
+        await appendWorkerEvent(
+          transaction,
+          organization,
+          "worker.updated",
+          workerHostId,
+          updated.rows[0]?.version ?? 1,
+          metadata.traceId,
+        );
+        await transaction.query(
+          `insert into bakery.audit_events (
+             organization_id, principal_id, operation, resource_type,
+             resource_id, outcome, request_id, trace_id, details
+           ) values ($1, $2, 'workers.archive', 'worker_host', $3,
+             'succeeded', $4, $5, '{}'::jsonb)`,
+          [
+            organization,
+            principal.principalId,
+            workerHostId,
+            metadata.requestId,
+            metadata.traceId,
+          ],
+        );
+      }
+      const projection = await safeWorkerProjection(transaction, workerHostId);
+      const response = contractSchemas.WorkerHost.parse(projection);
+      return jsonResponse(response, 200, host.archived_at !== null);
+    },
+  );
+}
+
+const WORKER_NAME_QUERY_MAX_BYTES = 200;
+
+function parseWorkerListQuery(
+  context: Context<{ Variables: AuthVariables }>,
+): {
+  cursor?: string;
+  limit: number;
+  includeArchived: boolean;
+  query: string | null;
+} {
+  const search = new URL(context.req.url).searchParams;
+  const flags = search.getAll("includeArchived");
+  const flag = flags[0];
+  if (
+    flags.length > 1 ||
+    (flag !== undefined && flag !== "true" && flag !== "false")
+  ) {
+    throw new StandardError({ code: "MALFORMED_REQUEST" });
+  }
+  const queries = search.getAll("query");
+  const query = queries[0]?.trim() ?? "";
+  if (
+    queries.length > 1 ||
+    new TextEncoder().encode(query).byteLength > WORKER_NAME_QUERY_MAX_BYTES ||
+    hasAsciiControlCharacter(query)
+  ) {
+    throw new StandardError({ code: "MALFORMED_REQUEST" });
+  }
+  const cursor = search.get("cursor") ?? undefined;
+  const limits = search.getAll("limit");
+  if (limits.length > 1) throw new StandardError({ code: "MALFORMED_REQUEST" });
+  const limit = parsePageLimit(limits[0]);
+  return {
+    ...(cursor === undefined ? {} : { cursor }),
+    limit,
+    includeArchived: flag === "true",
+    query: query === "" ? null : query,
+  };
+}
+
 export async function listWorkers(
   context: Context<{ Variables: AuthVariables }>,
   options: ExecutionRouteOptions,
@@ -584,28 +840,42 @@ export async function listWorkers(
     "worker:read",
     "workers.list",
     async (transaction, organization, principal) => {
+      const query = parseWorkerListQuery(context);
       const binding: CursorBinding = {
         action: "workers.list",
         organizationId: organization,
         principalId: principal.principalId,
         ordering: "createdAt:asc,id:asc",
-        filters: JSON.stringify({}),
+        filters: JSON.stringify({
+          includeArchived: query.includeArchived,
+          query: query.query,
+        }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
-      const position = await decodeCursor(options.secret, cursor, binding);
+      const limit = query.limit;
+      const position = await decodeCursor(
+        options.secret,
+        query.cursor,
+        binding,
+      );
+      // Archived hosts are hidden unless the caller asks for them; the
+      // cursor is bound to that choice so a page cannot switch views.
       const rows = await transaction.query<{ id: string; created_at: Date }>(
         `select id, created_at from bakery.worker_hosts
          where organization_id = $1
-           and ($2::timestamptz is null or (created_at, id) > ($2, $3::uuid))
-         order by created_at asc, id asc
+           and ($5::boolean or archived_at is null)
+           and ($6::text is null or name ilike $6 escape '\\')
+           and ($2::timestamptz is null
+             or (date_trunc('milliseconds', created_at), id) > ($2, $3::uuid))
+         order by date_trunc('milliseconds', created_at) asc, id asc
          limit $4`,
         [
           organization,
           position?.createdAt ?? null,
           position?.id ?? null,
           limit + 1,
+          query.includeArchived,
+          query.query === null ? null : `%${escapeIlikePattern(query.query)}%`,
         ],
       );
       const visible = rows.rows.slice(0, limit);
@@ -691,12 +961,20 @@ export async function dispatchBlockers(
           expiresAt: row.expires_at,
         })),
       });
+      const meteredModelReady = projection.blockedCapabilities.includes(
+        "model",
+      ) &&
+        meteredModelWorkOnly(
+          projection,
+          await hostHoldsModelKey(transaction, organization, workerHostId),
+        );
       const response = contractSchemas.DispatchBlockers.parse({
         workerHostId,
         ...projection,
         connectivity,
         credentialGeneration: host.credential_generation,
         inventoryRevision: host.inventory_revision,
+        meteredModelReady,
       });
       return jsonResponse(response, 200, false);
     },
@@ -735,81 +1013,99 @@ export async function updateWorker(
 ): Promise<Response> {
   const workerHostId = context.req.param("id") ?? "";
   const input = await parseContract(context, contractSchemas.WorkerUpdate);
+  const idempotencyKey = parseIdempotencyKey(
+    context.req.header("Idempotency-Key"),
+  );
+  const expectedVersion = parseStrongIfMatch(context.req.header("If-Match"));
   const metadata = requestMetadata(context);
   return await machineTransaction(
     context,
     options,
     "worker:manage",
     "workers.update",
-    async (transaction, organization, principal) => {
-      const hosts = await transaction.query<{
-        id: string;
-        version: number;
-        status: string;
-      }>(
-        `select id, version, status from bakery.worker_hosts
+    async (transaction, organization, principal) =>
+      await replayedJsonCommand(context, {
+        transaction,
+        organizationId: organization,
+        principalId: principal.principalId,
+        operation: "workers.update",
+        target: workerHostId,
+        idempotencyKey,
+        ...(expectedVersion === undefined ? {} : { expectedVersion }),
+        input,
+        requestId: metadata.requestId,
+        traceId: metadata.traceId,
+      }, async () => {
+        const hosts = await transaction.query<{
+          id: string;
+          version: number;
+          status: string;
+        }>(
+          `select id, version, status from bakery.worker_hosts
          where organization_id = $1 and id = $2
          for update`,
-        [organization, workerHostId],
-      );
-      const host = hosts.rows[0];
-      if (!host) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-      const ifMatch = context.req.header("If-Match");
-      if (ifMatch !== undefined && ifMatch !== `"${host.version}"`) {
-        throw new StandardError({ code: "PRECONDITION_FAILED" });
-      }
-      if (input.status !== undefined) {
-        const desiredMode = WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ??
-          "accepting";
-        if (host.status === "revoked" && desiredMode !== "revoked") {
-          throw new StandardError({ code: "STATE_CONFLICT" });
+          [organization, workerHostId],
+        );
+        const host = hosts.rows[0];
+        if (!host) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+        if (expectedVersion !== undefined && expectedVersion !== host.version) {
+          throw new StandardError({ code: "PRECONDITION_FAILED" });
         }
-        await transaction.query(
-          `update bakery.worker_hosts
+        if (input.status !== undefined) {
+          const desiredMode = WORKER_UPDATE_STATUS_DESIRED_MODE[input.status] ??
+            "accepting";
+          if (host.status === "revoked" && desiredMode !== "revoked") {
+            throw new StandardError({ code: "STATE_CONFLICT" });
+          }
+          await transaction.query(
+            `update bakery.worker_hosts
            set desired_mode = $3, updated_at = current_timestamp,
                version = version + 1
            where organization_id = $1 and id = $2`,
-          [organization, workerHostId, desiredMode],
-        );
-      }
-      if (input.slots !== undefined) {
-        if (input.slots < 1 || input.slots > 100) {
-          throw new StandardError({ code: "UNPROCESSABLE" });
+            [organization, workerHostId, desiredMode],
+          );
         }
-        await transaction.query(
-          `update bakery.worker_hosts
+        if (input.slots !== undefined) {
+          if (input.slots < 1 || input.slots > 100) {
+            throw new StandardError({ code: "UNPROCESSABLE" });
+          }
+          await transaction.query(
+            `update bakery.worker_hosts
            set slots = $3, updated_at = current_timestamp,
                version = version + 1
            where organization_id = $1 and id = $2`,
-          [organization, workerHostId, input.slots],
+            [organization, workerHostId, input.slots],
+          );
+        }
+        const projection = await safeWorkerProjection(
+          transaction,
+          workerHostId,
         );
-      }
-      const projection = await safeWorkerProjection(transaction, workerHostId);
-      const response = contractSchemas.WorkerHost.parse(projection);
-      await appendWorkerEvent(
-        transaction,
-        organization,
-        "worker.updated",
-        workerHostId,
-        response.version,
-        metadata.traceId,
-      );
-      await transaction.query(
-        `insert into bakery.audit_events (
+        const response = contractSchemas.WorkerHost.parse(projection);
+        await appendWorkerEvent(
+          transaction,
+          organization,
+          "worker.updated",
+          workerHostId,
+          response.version,
+          metadata.traceId,
+        );
+        await transaction.query(
+          `insert into bakery.audit_events (
            organization_id, principal_id, operation, resource_type,
            resource_id, outcome, request_id, trace_id, details
          ) values ($1, $2, 'workers.update', 'worker_host', $3,
            'succeeded', $4, $5, '{}'::jsonb)`,
-        [
-          organization,
-          principal.principalId,
-          workerHostId,
-          metadata.requestId,
-          metadata.traceId,
-        ],
-      );
-      return jsonResponse(response, 200, false);
-    },
+          [
+            organization,
+            principal.principalId,
+            workerHostId,
+            metadata.requestId,
+            metadata.traceId,
+          ],
+        );
+        return response;
+      }),
   );
 }
 
@@ -832,8 +1128,7 @@ export async function listWorkerComponents(
         filters: JSON.stringify({ workerHostId }),
         schemaVersion: 1,
       };
-      const cursor = context.req.query("cursor") ?? undefined;
-      const limit = Math.min(Number(context.req.query("limit") ?? 25), 100);
+      const { cursor, limit } = parseCursorQuery(context);
       const hosts = await transaction.query<{ id: string }>(
         `select id from bakery.worker_hosts
          where organization_id = $1 and id = $2`,
@@ -853,7 +1148,13 @@ export async function listWorkerComponents(
                 actual_version as "actualVersion", actual_digest as "actualDigest",
                 install_owner as "installOwner", adapter_version as "adapterVersion",
                 available_version as "availableVersion", channel, observed_at,
-                maintenance_support as "maintenanceSupport"
+                maintenance_support as "maintenanceSupport",
+                agent_key as "agentKey", sign_in_state as "signIn", support,
+                supported_range as "supportedRange",
+                detection_trigger as "detectionTrigger", source,
+                feature_steering as "featureSteering",
+                feature_tool_gateway as "featureToolGateway",
+                feature_usage as "featureUsage"
          from bakery.worker_components
          where organization_id = $1 and worker_host_id = $2
            and ($3::timestamptz is null or (observed_at, id) > ($3, $4::uuid))

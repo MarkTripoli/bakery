@@ -24,10 +24,15 @@ export type TaskDetailProps =
       readonly reference?: string;
       readonly status: string;
     };
+    /**
+     * Session layout: the line of metadata in the header. Conversation layout:
+     * its own row under the header (for example the issue a task came from).
+     */
     meta?: ReactNode;
     presence?: ReactNode;
     /** Conversation layout, phone: back control before the title. */
     leading?: ReactNode;
+    trailing?: ReactNode;
     /** Conversation layout: stage strip under the title block. */
     stages?: ReactNode;
     /** Conversation layout: one muted line under the title. */
@@ -54,6 +59,7 @@ export function TaskDetail(
     state = "ready",
     subtitle,
     title,
+    trailing,
     variant = "rail",
     ...props
   }: TaskDetailProps,
@@ -86,7 +92,11 @@ export function TaskDetail(
                   ? <p className="ui-task-detail__subtitle">{subtitle}</p>
                   : null}
               </div>
+              {trailing
+                ? <div className="ui-task-detail__trailing">{trailing}</div>
+                : null}
             </header>
+            {meta ? <div className="ui-task-detail__linked">{meta}</div> : null}
             {stages
               ? <div className="ui-task-detail__stages">{stages}</div>
               : null}

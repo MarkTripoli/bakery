@@ -51,7 +51,7 @@ Deno.test("terminal result usage survives the durable spool and the terminal req
       providerCallId: `call-${crypto.randomUUID()}`,
       provider: "openai",
       billingAccountId: "review-account",
-      model: "gpt-5.6-luna",
+      model: "gpt-6-luna",
       billingRoute: "api" as const,
       pricingMetadataSnapshot: "review-price-v1",
       inputTokens: "2",
@@ -958,6 +958,7 @@ Deno.test("worker cgroup launch grants stay inside canonical subtree", () => {
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
+    "/usr/bin/df",
   ]);
   assertEquals(permissions.sys, ["uid"]);
   assert(permissions.read.includes("/sys/fs/cgroup/worker-subtree"));

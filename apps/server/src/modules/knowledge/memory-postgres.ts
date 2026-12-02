@@ -8,7 +8,13 @@ import {
   MemoryProvenanceSchema,
 } from "@bakery/contracts/memory-promotion";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { appendDomainEvent } from "@bakery/persistence/event-audit";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  type MemorySource,
+  readerMayReadArtifactVersions,
+  resolveMemorySources,
+} from "./memory-source-state.ts";
 
 /**
  * Memory persistence (#22, chapter 17 "Memory promotes evidence, never policy").
@@ -28,13 +34,14 @@ import { requireWorkTransaction } from "../work/work-transaction.ts";
 
 const MEMORY_COLUMNS = `
   m.id, m.repository_id, m.topic, m.tags, m.current_revision_id, m.status,
-  m.created_at, m.updated_at, m.version
+  m.created_at, m.updated_at, m.version, m.approved_by, m.approved_at
 `;
 
 const REVISION_COLUMNS = `
   r.id, r.memory_id, r.revision, r.body, r.reason,
   r.source_artifact_version_id, r.supersedes_id, r.confidence,
-  r.expires_at, r.created_by, r.created_at, r.updated_at, r.version
+  r.expires_at, r.created_by, r.created_at, r.updated_at, r.version,
+  r.suggested_by_run_step_id
 `;
 
 type MemoryRow = {
@@ -47,6 +54,8 @@ type MemoryRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  approved_by: string | null;
+  approved_at: Date | string | null;
 };
 
 type RevisionRow = {
@@ -63,7 +72,15 @@ type RevisionRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  suggested_by_run_step_id: string | null;
 };
+
+type SuggestingStep = Readonly<{
+  runStepId: string;
+  stepKey: string;
+  runId: string;
+  taskId: string;
+}>;
 
 type MemoryEntry = z.output<typeof contractSchemas.MemoryEntry>;
 type MemoryRevision = z.output<typeof contractSchemas.MemoryRevision>;
@@ -71,14 +88,24 @@ type MemoryRevision = z.output<typeof contractSchemas.MemoryRevision>;
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
 
-function toEntry(row: MemoryRow): MemoryEntry {
+function toEntry(
+  row: MemoryRow,
+  currentRevision: MemoryRevision | null,
+  approvedByName: string | null,
+): MemoryEntry {
   return {
     id: row.id,
     repositoryId: row.repository_id,
     topic: row.topic,
     tags: (row.tags ?? []) as MemoryEntry["tags"],
     currentRevisionId: row.current_revision_id,
+    currentRevision,
+    // The entry's source state is its current revision's.
+    sourceState: currentRevision?.sourceState ?? "unknown",
     status: row.status as MemoryEntry["status"],
+    approvedBy: row.approved_by,
+    approvedByName,
+    approvedAt: iso(row.approved_at),
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     version: row.version,
@@ -96,14 +123,28 @@ function decimalString(value: string | number): string {
     : `${whole}.${fraction.slice(0, 6).padEnd(1, "0")}`;
 }
 
-function toRevision(row: RevisionRow): MemoryRevision {
+function toRevision(
+  row: RevisionRow,
+  source: MemorySource,
+  createdByName: string | null,
+  suggestedBy: SuggestingStep | null,
+): MemoryRevision {
+  const sourceState = source.state;
   return {
     id: row.id,
     memoryId: row.memory_id,
     revision: row.revision,
     body: row.body,
     reason: row.reason,
-    sourceArtifactVersionId: row.source_artifact_version_id,
+    // Withheld when the reader cannot read artifact versions: those reads answer
+    // a denied read as not found, so naming the id here would confirm a record
+    // the reader's own artifact reads refuse to.
+    sourceArtifactVersionId: sourceState === "no_access"
+      ? null
+      : row.source_artifact_version_id,
+    sourceState,
+    sourceName: source.name,
+    sourceRevision: source.revision,
     supersedesId: row.supersedes_id,
     // `decimal` is an exact decimal string on the wire, never a float: the
     // driver already returns numeric as text, so it is passed through rather
@@ -111,10 +152,197 @@ function toRevision(row: RevisionRow): MemoryRevision {
     confidence: decimalString(row.confidence),
     expiresAt: iso(row.expires_at),
     createdBy: row.created_by,
+    createdByName,
+    suggestedByRunStepId: suggestedBy?.runStepId ?? null,
+    suggestedByStepKey: suggestedBy?.stepKey ?? null,
+    suggestedByRunId: suggestedBy?.runId ?? null,
+    suggestedByTaskId: suggestedBy?.taskId ?? null,
     createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     version: row.version,
   };
+}
+
+/** Display names of the principals who made these revisions: one query, never one per row. */
+async function principalNames(
+  transaction: PgTransactionClient,
+  principalIds: readonly (string | null)[],
+): Promise<Map<string, string>> {
+  const ids = [
+    ...new Set(principalIds.filter((id): id is string => id !== null)),
+  ];
+  const names = new Map<string, string>();
+  if (ids.length === 0) return names;
+  const found = await transaction.query<{ id: string; display_name: string }>(
+    `select id, display_name from bakery.principals where id = any($1::uuid[])`,
+    [ids],
+  );
+  for (const principal of found.rows) {
+    if (principal.display_name.trim() !== "") {
+      names.set(principal.id, principal.display_name);
+    }
+  }
+  return names;
+}
+
+/**
+ * Revisions as this reader sees them: one batched source lookup per call, never
+ * one per row.
+ */
+async function revisionsForReader(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  rows: readonly RevisionRow[],
+): Promise<MemoryRevision[]> {
+  const sources = await resolveMemorySources(transaction, {
+    organizationId,
+    readerMayRead: readerMayReadArtifactVersions(context),
+    versionIds: rows.map((row) => row.source_artifact_version_id),
+  });
+  const names = await principalNames(
+    transaction,
+    rows.map((row) => row.created_by),
+  );
+  const steps = await suggestingSteps(transaction, organizationId, rows);
+  return rows.map((row) =>
+    toRevision(
+      row,
+      sources.get(row.source_artifact_version_id) ??
+        { state: "unknown", name: null, revision: null },
+      names.get(row.created_by) ?? null,
+      row.suggested_by_run_step_id === null
+        ? null
+        : steps.get(row.suggested_by_run_step_id) ?? null,
+    )
+  );
+}
+
+async function suggestingSteps(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  rows: readonly RevisionRow[],
+): Promise<Map<string, SuggestingStep>> {
+  const ids = [
+    ...new Set(
+      rows.flatMap((row) =>
+        row.suggested_by_run_step_id === null
+          ? []
+          : [row.suggested_by_run_step_id]
+      ),
+    ),
+  ];
+  const steps = new Map<string, SuggestingStep>();
+  if (ids.length === 0) return steps;
+  const found = await transaction.query<SuggestingStep>(
+    `select step.id as "runStepId", step.step_key as "stepKey",
+            step.run_id as "runId", run.task_id as "taskId"
+       from bakery.run_steps as step
+       join bakery.workflow_runs as run
+         on run.organization_id = step.organization_id
+        and run.id = step.run_id
+      where step.organization_id = $1 and step.id = any($2::uuid[])`,
+    [organizationId, ids],
+  );
+  for (const step of found.rows) steps.set(step.runStepId, step);
+  return steps;
+}
+
+async function suggestingStepForSession(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+): Promise<string | null> {
+  if (context.agentSession === undefined) return null;
+  const found = await transaction.query<{ runStepId: string }>(
+    `select job.run_step_id as "runStepId"
+       from bakery.job_attempts as attempt
+       join bakery.jobs as job
+         on job.organization_id = attempt.organization_id
+        and job.id = attempt.job_id
+      where attempt.organization_id = $1 and attempt.id = $2
+        and job.run_step_id is not null`,
+    [organizationId, context.agentSession.attemptId],
+  );
+  const runStepId = found.rows[0]?.runStepId;
+  if (runStepId === undefined) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      detail: "Only a step of a run can suggest a fact.",
+      params: { reason: "memory_suggestion_outside_run" },
+    });
+  }
+  return runStepId;
+}
+
+/**
+ * Entries as this reader sees them, each with its current revision (wording,
+ * source, confidence, expiry) so a list needs no read per row. One query loads
+ * every current revision and one resolves their sources, whatever the page size.
+ */
+async function entriesForReader(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  organizationId: string,
+  rows: readonly MemoryRow[],
+): Promise<MemoryEntry[]> {
+  const revisionIds = rows.flatMap((row) =>
+    row.current_revision_id === null ? [] : [row.current_revision_id]
+  );
+  const current = new Map<string, MemoryRevision>();
+  if (revisionIds.length > 0) {
+    const revisionRows = await transaction.query<RevisionRow>(
+      `select ${REVISION_COLUMNS} from bakery.memory_revisions r
+        where r.organization_id = $1 and r.id = any($2::uuid[])`,
+      [organizationId, revisionIds],
+    );
+    for (
+      const revision of await revisionsForReader(
+        context,
+        transaction,
+        organizationId,
+        revisionRows.rows,
+      )
+    ) {
+      current.set(revision.id, revision);
+    }
+  }
+  const approvers = await principalNames(
+    transaction,
+    rows.map((row) => row.approved_by),
+  );
+  return rows.map((row) =>
+    toEntry(
+      row,
+      row.current_revision_id === null
+        ? null
+        : current.get(row.current_revision_id) ?? null,
+      row.approved_by === null ? null : approvers.get(row.approved_by) ?? null,
+    )
+  );
+}
+
+/** One content-free invalidation, written in the transaction of the change. */
+async function appendMemoryEvent(
+  context: ActionContext,
+  transaction: PgTransactionClient,
+  input: {
+    organizationId: string;
+    eventType: "memories.created" | "memories.updated" | "memory.revised";
+    memoryId: string;
+    repositoryId: string;
+    version: number;
+  },
+): Promise<void> {
+  await appendDomainEvent(transaction, {
+    organizationId: input.organizationId,
+    repositoryId: input.repositoryId,
+    eventType: input.eventType,
+    aggregateId: input.memoryId,
+    aggregateVersion: input.version,
+    payload: { resourceId: input.memoryId, resourceVersion: input.version },
+    traceId: context.traceId,
+  });
 }
 
 /**
@@ -322,32 +550,47 @@ export async function createMemory(
     conflictScan: provenance.conflictScan,
     topic: input.subject,
   });
+  const suggestedByRunStepId = await suggestingStepForSession(
+    context,
+    transaction,
+    organizationId,
+  );
 
   const entry = await transaction.query<MemoryRow>(
     `insert into bakery.memory_entries
        (organization_id, repository_id, topic, tags, status)
-     values ($1, $2, $3, $4::jsonb, 'active')
+     values ($1, $2, $3, $4::jsonb, $5)
      returning id, repository_id, topic, tags, current_revision_id, status,
-               created_at, updated_at, version`,
-    [organizationId, input.repositoryId, input.subject, JSON.stringify([])],
+               created_at, updated_at, version, approved_by, approved_at`,
+    [
+      organizationId,
+      input.repositoryId,
+      input.subject,
+      JSON.stringify([]),
+      suggestedByRunStepId === null ? "active" : "proposed",
+    ],
   );
   const created = entry.rows[0];
 
   const revision = await transaction.query<RevisionRow>(
     `insert into bakery.memory_revisions
        (organization_id, memory_id, revision, body, reason,
-        source_artifact_version_id, confidence, expires_at, created_by)
-     values ($1, $2, 1, $3, $4, $5, $6, $7, $8)
+        source_artifact_version_id, confidence, expires_at, created_by,
+        suggested_by_run_step_id)
+     values ($1, $2, 1, $3, $4, $5, $6, $7, $8, $9)
      returning ${REVISION_COLUMNS.replace(/\br\./g, "")}`,
     [
       organizationId,
       created.id,
       input.content,
-      "initial promotion",
+      suggestedByRunStepId === null
+        ? "initial promotion"
+        : "suggested by a step",
       provenance.sourceArtifactVersionId,
       provenance.confidence,
       provenance.expiresAt ?? null,
       principalId,
+      suggestedByRunStepId,
     ],
   );
 
@@ -358,10 +601,20 @@ export async function createMemory(
         set current_revision_id = $1, updated_at = now()
       where organization_id = $2 and id = $3
       returning id, repository_id, topic, tags, current_revision_id, status,
-                created_at, updated_at, version`,
+                created_at, updated_at, version, approved_by, approved_at`,
     [revision.rows[0].id, organizationId, created.id],
   );
-  return toEntry(updated.rows[0]);
+  const row = updated.rows[0];
+  await appendMemoryEvent(context, transaction, {
+    organizationId,
+    eventType: "memories.created",
+    memoryId: row.id,
+    repositoryId: row.repository_id,
+    version: Number(row.version),
+  });
+  return (await entriesForReader(context, transaction, organizationId, [row]))[
+    0
+  ];
 }
 
 export async function addMemoryRevision(
@@ -380,7 +633,7 @@ export async function addMemoryRevision(
   // next revision number from the same current one.
   const current = await transaction.query<MemoryRow>(
     `select id, repository_id, topic, tags, current_revision_id, status,
-            created_at, updated_at, version
+            created_at, updated_at, version, approved_by, approved_at
        from bakery.memory_entries
       where organization_id = $1 and id = $2
       for update`,
@@ -458,15 +711,25 @@ export async function addMemoryRevision(
     ],
   );
 
-  await transaction.query(
+  const moved = await transaction.query<{ version: number }>(
     `update bakery.memory_entries
         set current_revision_id = $1,
             updated_at = now(),
             version = version + 1
-      where organization_id = $2 and id = $3`,
+      where organization_id = $2 and id = $3
+      returning version`,
     [inserted.rows[0].id, organizationId, memoryId],
   );
-  return toRevision(inserted.rows[0]);
+  await appendMemoryEvent(context, transaction, {
+    organizationId,
+    eventType: "memory.revised",
+    memoryId,
+    repositoryId: entry.repository_id,
+    version: Number(moved.rows[0].version),
+  });
+  return (await revisionsForReader(context, transaction, organizationId, [
+    inserted.rows[0],
+  ]))[0];
 }
 
 export async function listMemoryRevisions(
@@ -489,7 +752,12 @@ export async function listMemoryRevisions(
   const visible = rows.rows.slice(0, limit);
   const last = visible.at(-1);
   return {
-    items: visible.map(toRevision),
+    items: await revisionsForReader(
+      context,
+      transaction,
+      organizationId,
+      visible,
+    ),
     nextCursor: rows.rows.length > limit && last ? String(last.revision) : null,
   };
 }
@@ -513,7 +781,9 @@ export async function getMemory(
       params: { reason: "memory_not_found" },
     });
   }
-  return toEntry(rows.rows[0]);
+  return (await entriesForReader(context, transaction, organizationId, [
+    rows.rows[0],
+  ]))[0];
 }
 
 /**
@@ -528,8 +798,11 @@ export async function updateMemory(
   rawInput: unknown,
   memoryId: string,
 ): Promise<MemoryEntry> {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const input = rawInput as z.output<typeof contractSchemas.MemoryUpdate>;
+  let approvesSuggestion = false;
 
   // The version the caller read is part of the update, not decoration: an edit
   // computed against a stale read must fail rather than silently win.
@@ -587,6 +860,7 @@ export async function updateMemory(
       [organizationId, memoryId],
     );
     const current = existing.rows[0];
+    approvesSuggestion = current?.status === "proposed";
     if (current && current.status !== "active") {
       // An entry with no revision has no evidence, so it cannot be reactivated
       // by claiming active: there is nothing to judge it by.
@@ -619,17 +893,21 @@ export async function updateMemory(
     `update bakery.memory_entries
         set topic = coalesce($1, topic),
             status = coalesce($2, status),
+            approved_by = case when $6::boolean then $7::uuid else approved_by end,
+            approved_at = case when $6::boolean then now() else approved_at end,
             updated_at = now(),
             version = version + 1
       where organization_id = $3 and id = $4 and version = $5
       returning id, repository_id, topic, tags, current_revision_id, status,
-                created_at, updated_at, version`,
+                created_at, updated_at, version, approved_by, approved_at`,
     [
       input.subject ?? null,
       input.status ?? null,
       organizationId,
       memoryId,
       expectedVersion,
+      approvesSuggestion,
+      principalId,
     ],
   );
   if (rows.rows.length === 0) {
@@ -650,7 +928,17 @@ export async function updateMemory(
       },
     });
   }
-  return toEntry(rows.rows[0]);
+  const row = rows.rows[0];
+  await appendMemoryEvent(context, transaction, {
+    organizationId,
+    eventType: "memories.updated",
+    memoryId: row.id,
+    repositoryId: row.repository_id,
+    version: Number(row.version),
+  });
+  return (await entriesForReader(context, transaction, organizationId, [row]))[
+    0
+  ];
 }
 
 /** One row per accepted entry, newest first, joined to its current revision. */
@@ -676,7 +964,12 @@ export async function listMemory(
   const visible = rows.rows.slice(0, limit);
   const last = visible.at(-1);
   return {
-    items: visible.map(toEntry),
+    items: await entriesForReader(
+      context,
+      transaction,
+      organizationId,
+      visible,
+    ),
     nextCursor: rows.rows.length > limit && last ? last.cursor_at : null,
   };
 }

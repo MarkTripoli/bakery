@@ -1,5 +1,7 @@
 import type { BudgetRuntimeConfig, InngestRuntimeConfig } from "@bakery/config";
+import type { EngineStepRunner } from "../workflow-adapter/engine-steps.ts";
 import type { PgDatabase } from "@bakery/persistence";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { Inngest } from "inngest";
 import { serve } from "inngest/hono";
 import {
@@ -8,7 +10,10 @@ import {
 } from "../workflow-adapter/bakery-postgres-store.ts";
 import { readPlanHost } from "../delivery/plan-host.ts";
 import { createBakeryBudgetRecovery } from "../work/budget-recovery.ts";
+import { createMergeQueueWorkflow } from "../delivery/merge-queue.ts";
 import { createDependencyReleaseWorkflow } from "../work/dependency-release-workflow.ts";
+import { createEvaluationScoringWorkflow } from "../evaluations/scoring-workflow.ts";
+import { createLaneDispatchWorkflow } from "../work/coordination-dispatch-workflow.ts";
 import {
   createSkillImportRecovery,
   createSkillImportWorkflow,
@@ -24,6 +29,13 @@ import {
 } from "../integrations/discovery-workflow.ts";
 import { createIntegrationIntakeRetention } from "../integrations/intake-retention.ts";
 import { createBlobUploadReaper } from "../knowledge/blob-upload-reaper.ts";
+import { createStorageRetentionReaper } from "../knowledge/storage-retention-reaper.ts";
+import {
+  createStorageConnectionSyncWorkflow,
+  createStorageExportWorkflow,
+  defaultStorageConnections,
+} from "../knowledge/storage-connections.ts";
+import { createProviderProbeWorkflow } from "./provider-probe.ts";
 import {
   createIntegrationIntakeRecovery,
   createIntegrationIntakeWorkflow,
@@ -43,10 +55,35 @@ import {
   createTicketIntakeWorkflow,
   createTicketPollWorkflow,
 } from "../work/ticket-workflows.ts";
+import { createBatchSupervisorWorkflow } from "../work/batch-tick.ts";
+import { createBatchCancelPort } from "../work/batch-cancel-port.ts";
+import { createBatchStartPort } from "../work/batch-start-port.ts";
+import type { TicketLabelWriter } from "../work/ticket-labels.ts";
+import type { TicketStatusWriter } from "../work/ticket-statuses.ts";
+import type { TicketNoteWriter } from "../work/ticket-notes.ts";
+import { selectTicketSourceReader } from "../work/ticket-reader-selection.ts";
+import { GITHUB_PROVIDER } from "../integrations/registry.ts";
 import { createAuditRetentionFunction } from "../auth/audit/mod.ts";
 import { createAutomationIntakeFunction } from "../workflows/automations/event-intake.ts";
 import { createAutomationPromoteFunction } from "../workflows/automations/promote.ts";
 import { createAutomationTickFunction } from "../workflows/automations/tick.ts";
+import { createStartClockFunction } from "../workflows/start-clock.ts";
+import {
+  createRequestEmailFunction,
+  type RequestEmailDependencies,
+} from "../work/request-email.ts";
+import {
+  createRequestSlackFunction,
+  type RequestSlackDependencies,
+} from "../work/request-slack.ts";
+import {
+  createSlackInteractionRecovery,
+  createSlackInteractionWorkflow,
+} from "../integrations/slack-interactions.ts";
+import {
+  createSlackOutboundRecovery,
+  createSlackOutboundWorkflow,
+} from "../integrations/slack-outbound.ts";
 
 import { createOutputArchiveWorkflow } from "./output-archive.ts";
 import {
@@ -97,16 +134,32 @@ function createTicketAutomation(options: {
   database: PgDatabase;
   budget?: BudgetRuntimeConfig;
   integrations: IntegrationsBackgroundDependencies;
+  /** Writes the ticket status note; without it the poll keeps none. */
+  noteWriter?: TicketNoteWriter;
+  labelWriter?: TicketLabelWriter;
+  statusWriter?: TicketStatusWriter;
 }) {
   const deps = {
     client: options.client,
     database: options.database,
-    reader: createTicketSourceReader({
-      database: options.database,
-      ...options.integrations,
-    }),
+    // The same per-provider choice the HTTP app makes: one reader per provider
+    // this build deploys, and a source whose provider has none fails closed.
+    reader: selectTicketSourceReader(
+      new Map([
+        [
+          GITHUB_PROVIDER,
+          createTicketSourceReader({
+            database: options.database,
+            ...options.integrations,
+          }),
+        ],
+      ]),
+    ),
     factIndex: createTicketFactIndex(),
     budget: options.budget,
+    noteWriter: options.noteWriter,
+    labelWriter: options.labelWriter,
+    statusWriter: options.statusWriter,
   };
   return [createTicketIntakeWorkflow(deps), createTicketPollWorkflow(deps)];
 }
@@ -119,9 +172,25 @@ export function createDefaultInngestFunctions(options: {
   skillImport?: SkillImportDependencies;
   /** GitHub integration lifecycle and intake; their functions register only when present. */
   integrations?: IntegrationsBackgroundDependencies;
+  /** Writes the ticket status note on each poll; absent, the poll keeps none. */
+  ticketNoteWriter?: TicketNoteWriter;
+  ticketLabelWriter?: TicketLabelWriter;
+  ticketStatusWriter?: TicketStatusWriter;
   /** Coordinator executor override; default is the worker executor outside the test environment (see `readCoordinatorExecutor`). */
   coordinatorExecutor?: CoordinatorTurnExecutor;
+  /** Settles the steps a pack owns (delivery today); absent, they fail with a stable code. */
+  engineSteps?: EngineStepRunner;
+  storageLocalRoot?: string;
+  storageBlobStore?: OrganizationBlobStore;
+  requestEmail?: RequestEmailDependencies;
+  requestSlack?: RequestSlackDependencies;
 }): readonly unknown[] {
+  const storage = defaultStorageConnections({
+    storageLocalRoot: options.storageLocalRoot,
+    ...(options.storageBlobStore === undefined
+      ? {}
+      : { blobStore: options.storageBlobStore }),
+  });
   const coordinatorExecutor = options.coordinatorExecutor ??
     readCoordinatorExecutor(readCoordinatorEnv(), {
       database: options.database,
@@ -137,12 +206,14 @@ export function createDefaultInngestFunctions(options: {
       engineRetries: options.config.engineRetries,
       budgetPolicy: options.budget,
       planHost: readPlanHost,
+      engineSteps: options.engineSteps,
     }),
     createBakeryWorkflowRecovery({
       client: options.client,
       database: options.database,
       budgetPolicy: options.budget,
       planHost: readPlanHost,
+      engineSteps: options.engineSteps,
     }),
     createBakeryBudgetRecovery({
       client: options.client,
@@ -232,20 +303,47 @@ export function createDefaultInngestFunctions(options: {
           client: options.client,
           database: options.database,
         }),
+        createStorageRetentionReaper({
+          client: options.client,
+          database: options.database,
+        }),
+        createStorageConnectionSyncWorkflow({
+          client: options.client,
+          database: options.database,
+          storage,
+        }),
+        createStorageExportWorkflow({
+          client: options.client,
+          database: options.database,
+          storage,
+        }),
         createIntegrationFactSweep({
           client: options.client,
           database: options.database,
           ...options.integrations,
+        }),
+        createMergeQueueWorkflow({
+          client: options.client,
+          database: options.database,
+          github: options.integrations.github,
+          broker: options.integrations.broker,
         }),
         ...createTicketAutomation({
           client: options.client,
           database: options.database,
           budget: options.budget,
           integrations: options.integrations,
+          noteWriter: options.ticketNoteWriter,
+          labelWriter: options.ticketLabelWriter,
+          statusWriter: options.ticketStatusWriter,
         }),
       ]
       : []),
     createAuditRetentionFunction({
+      client: options.client,
+      database: options.database,
+    }),
+    createProviderProbeWorkflow({
       client: options.client,
       database: options.database,
     }),
@@ -264,6 +362,85 @@ export function createDefaultInngestFunctions(options: {
     createDependencyReleaseWorkflow({
       client: options.client,
       database: options.database,
+    }),
+    createLaneDispatchWorkflow({
+      client: options.client,
+      database: options.database,
+    }),
+    createEvaluationScoringWorkflow({
+      client: options.client,
+      database: options.database,
+      dispatch: { budgetPolicy: options.budget },
+      ...(options.storageBlobStore === undefined
+        ? {}
+        : { blobStore: options.storageBlobStore }),
+    }),
+    createStartClockFunction({
+      client: options.client,
+      database: options.database,
+    }),
+    ...(options.requestEmail === undefined ? [] : [
+      createRequestEmailFunction({
+        ...options.requestEmail,
+        client: options.client,
+        database: options.database,
+      }),
+    ]),
+    ...(options.requestSlack === undefined ? [] : [
+      createRequestSlackFunction({
+        ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackInteractionWorkflow({
+        ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackInteractionRecovery({
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackOutboundWorkflow({
+        ...options.requestSlack,
+        client: options.client,
+        database: options.database,
+      }),
+      createSlackOutboundRecovery({
+        client: options.client,
+        database: options.database,
+      }),
+    ]),
+    // The batch supervisor: a supervisor over ordinary requests, not an engine. It
+    // starts an issue only through the existing admission, with the same live reader
+    // and budget policy as the ticket functions, so it is wired where they are; with no
+    // integrations a batch that must start an issue pauses with a named reason.
+    createBatchSupervisorWorkflow({
+      client: options.client,
+      database: options.database,
+      ports: {
+        // A cancel needs no provider, so it is always wired.
+        cancelRun: createBatchCancelPort({ database: options.database }),
+        ...(options.integrations
+          ? {
+            startNext: createBatchStartPort({
+              database: options.database,
+              reader: selectTicketSourceReader(
+                new Map([
+                  [
+                    GITHUB_PROVIDER,
+                    createTicketSourceReader({
+                      database: options.database,
+                      ...options.integrations,
+                    }),
+                  ],
+                ]),
+              ),
+              budget: options.budget,
+            }),
+          }
+          : {}),
+      },
     }),
   ];
 }
@@ -307,6 +484,14 @@ export function createInngestHttpHandler(options: {
   budget?: BudgetRuntimeConfig;
   skillImport?: SkillImportDependencies;
   integrations?: IntegrationsBackgroundDependencies;
+  ticketNoteWriter?: TicketNoteWriter;
+  ticketLabelWriter?: TicketLabelWriter;
+  ticketStatusWriter?: TicketStatusWriter;
+  engineSteps?: EngineStepRunner;
+  storageLocalRoot?: string;
+  storageBlobStore?: OrganizationBlobStore;
+  requestEmail?: RequestEmailDependencies;
+  requestSlack?: RequestSlackDependencies;
 }): (context: unknown) => Promise<Response> {
   const client = (options.client ?? new Inngest({
     id: "bakery-server",
@@ -324,6 +509,14 @@ export function createInngestHttpHandler(options: {
         budget: options.budget,
         skillImport: options.skillImport,
         integrations: options.integrations,
+        ticketNoteWriter: options.ticketNoteWriter,
+        ticketLabelWriter: options.ticketLabelWriter,
+        ticketStatusWriter: options.ticketStatusWriter,
+        engineSteps: options.engineSteps,
+        storageLocalRoot: options.storageLocalRoot,
+        storageBlobStore: options.storageBlobStore,
+        requestEmail: options.requestEmail,
+        requestSlack: options.requestSlack,
       })
       : [])) as ServeOptions["functions"];
   const officialHandler = serve({

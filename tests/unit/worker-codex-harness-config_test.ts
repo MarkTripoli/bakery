@@ -81,19 +81,57 @@ Deno.test("the codex harness repository is required when the flag is enabled and
   );
 });
 
-Deno.test("the worker rejects multiple enabled coding harnesses", () => {
-  assertThrows(
-    () =>
-      readWorkerConfig({
-        ...base,
-        BAKERY_CODEX_HARNESS: "1",
-        BAKERY_CODEX_HARNESS_REPOSITORY: "/tmp/codex-repo",
-        BAKERY_PI_HARNESS: "1",
-        BAKERY_PI_HARNESS_REPOSITORY: "/tmp/pi-repo",
-      }),
-    Error,
-    "BAKERY_CODING_HARNESS_CONFLICT",
+Deno.test("two enabled harnesses are both configured", () => {
+  const env = {
+    ...base,
+    BAKERY_PI_HARNESS: "1",
+    BAKERY_PI_HARNESS_REPOSITORY: "/tmp/pi-repo",
+    BAKERY_CLAUDE_HARNESS: "1",
+    BAKERY_CLAUDE_HARNESS_REPOSITORY: "/tmp/claude-repo",
+    BAKERY_CODEX_HARNESS: "1",
+    BAKERY_CODEX_HARNESS_REPOSITORY: "/tmp/codex-repo",
+  };
+  const config = readWorkerConfig(env);
+  assertEquals(
+    config.codingHarnesses?.map((
+      harness,
+    ) => [harness.name, harness.repository]),
+    [
+      ["claude", "/tmp/claude-repo"],
+      ["codex", "/tmp/codex-repo"],
+      ["pi", "/tmp/pi-repo"],
+    ],
   );
+  assertEquals(config.codingHarness?.name, "claude");
+  assertEquals(config.codexHarness?.repository, "/tmp/codex-repo");
+  assertEquals(config.claudeAuthSourceDir, "/home/bakery/.claude");
+  assertEquals(config.codexAuthSourceDir, "/home/bakery/.codex");
+  assertEquals(config.capabilities, [
+    "git",
+    "tool-gateway",
+    "harness:claude_code",
+    "harness:codex",
+    "harness:pi",
+  ]);
+  const permissions = readWorkerLaunchPermissions(env, "/srv/bakery");
+  for (
+    const path of [
+      "/tmp/claude-repo",
+      "/tmp/codex-repo",
+      "/tmp/pi-repo",
+      "/home/bakery/.claude",
+      "/home/bakery/.codex",
+      "/home/bakery/.pi/agent",
+    ]
+  ) {
+    assert(permissions.read.includes(path), `read permission for ${path}`);
+  }
+  for (const path of ["/tmp/claude-repo", "/tmp/codex-repo", "/tmp/pi-repo"]) {
+    assert(permissions.write.includes(path), `write permission for ${path}`);
+  }
+  for (const executable of ["claude", "codex", "pi"]) {
+    assert(permissions.run.includes(executable), `run ${executable}`);
+  }
 });
 
 Deno.test("the generic Claude harness keys use the shared defaults", () => {
@@ -127,6 +165,7 @@ Deno.test("Claude harness permissions include its repository, state, executable,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
+    "/usr/bin/df",
     "/usr/bin/setsid",
     "/usr/bin/git",
     "claude",
@@ -139,6 +178,7 @@ Deno.test("Claude harness permissions include its repository, state, executable,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
+    "/usr/bin/df",
   ]);
   assert(!disabled.read.includes("/usr/bin/setsid"));
 });
@@ -186,10 +226,10 @@ Deno.test("the harness config parses model and effort selectors", () => {
     ...base,
     BAKERY_PI_HARNESS: "1",
     BAKERY_PI_HARNESS_REPOSITORY: "/tmp/pi-repo",
-    BAKERY_PI_HARNESS_MODEL: "openai/gpt-5.6-luna",
+    BAKERY_PI_HARNESS_MODEL: "openai/gpt-6-luna",
     BAKERY_PI_HARNESS_EFFORT: "high",
   });
-  assertEquals(piConfig.codingHarness?.model, "openai/gpt-5.6-luna");
+  assertEquals(piConfig.codingHarness?.model, "openai/gpt-6-luna");
   assertEquals(piConfig.codingHarness?.effort, "high");
 });
 

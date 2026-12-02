@@ -83,6 +83,14 @@ export type ActionPolicy = {
    */
   organizationIdParam?: string;
   /**
+   * Query parameter that may carry the organization when the request cannot
+   * send the organization header, as a `<video>` or `<audio>` src cannot.
+   * The header wins when present; a header and query that differ are refused.
+   * The value goes through the same parsing and membership check as the
+   * header. Only valid on a GET action with `RequiredAuthenticatedContext`.
+   */
+  organizationIdQuery?: string;
+  /**
    * Access-management mutation that changes who has access or mints a durable
    * credential. The authority runner refuses it with `SESSION_REQUIRED` when
    * the request was authenticated by an access token.
@@ -101,6 +109,21 @@ export type ActionContext = {
   signal: AbortSignal;
   principal?: unknown;
   /**
+   * Set only when an agent's session dispatched this call on behalf of a
+   * person: the attempt the session runs under. It labels the call as an
+   * agent's action (O50) and lets the guard for an off-by-default power find the
+   * workflow the agent runs under. Absent for a person's own request.
+   */
+  agentSession?: Readonly<{ attemptId: string }>;
+  /**
+   * Operation scopes the session credential holds, set only when an agent's
+   * session dispatched this call on behalf of a person. It can only narrow what
+   * an action returns, never widen it: an action that reads across several
+   * surfaces leaves out the ones whose scope is missing. Absent for a person's
+   * own request, which is bounded by their permissions alone.
+   */
+  sessionScopes?: readonly string[];
+  /**
    * Effective locale resolved for this request (person preference, then
    * `Accept-Language`, then `en`). Carries no authorization meaning.
    */
@@ -114,6 +137,12 @@ export type ActionContext = {
    * listed session as the caller's own.
    */
   sessionId?: string;
+  /**
+   * Address of the client that sent the request (the socket peer, or the
+   * client resolved through a trusted proxy), when the transport knows one.
+   * Only per-client rate limits key on it; it grants nothing.
+   */
+  clientAddress?: string;
   /**
    * How the request reached the action. `mcp` marks a tool call dispatched by
    * the MCP catalog runner, which authenticates with an MCP principal and
@@ -179,6 +208,12 @@ export type ActionDefinition<
    * that only queues work for later (an accepted receipt) pins 202.
    */
   successStatus?: 200 | 201 | 202;
+  /**
+   * A query whose handler may return null to answer 204 with no body; any
+   * other result is validated against the output and answered 200. Declare
+   * the 204 as an httpVariant of the output in the transport schemas.
+   */
+  noContentWhenNull?: true;
   /**
    * Strong validator a query returns in the ETag header, derived from its
    * validated output; the If-Match value a later command must send.
@@ -301,6 +336,13 @@ export function validateEncodedSuccessResponse(
   return value;
 }
 
+function invalidOutputMessage(name: string, error: z.ZodError): string {
+  const issues = error.issues.slice(0, 5).map((issue) =>
+    `${issue.path.slice(0, 8).join(".") || "(root)"} ${issue.code}`
+  ).join(", ");
+  return `action ${name} returned an invalid output: ${issues}`;
+}
+
 export function encodeValidatedSuccess(
   action: ActionDefinition,
   result: unknown,
@@ -308,7 +350,7 @@ export function encodeValidatedSuccess(
   const validated = action.output.safeParse(result);
   if (!validated.success) {
     throw new ActionRegistryError(
-      `action ${action.name} returned an invalid output`,
+      invalidOutputMessage(action.name, validated.error),
     );
   }
   if (action.output === contractSchemas.NoContent) {
@@ -541,6 +583,18 @@ export class ActionRegistry {
         `action ${definition.name} declares organizationIdParam ${organizationIdParam} that is not a route parameter of a required-context action`,
       );
     }
+    const { organizationIdQuery } = definition.policy;
+    if (
+      organizationIdQuery !== undefined &&
+      (organizationContext !==
+          OrganizationContextPolicy.RequiredAuthenticatedContext ||
+        method !== HttpMethod.Get ||
+        !/^[A-Za-z][A-Za-z0-9]*$/.test(organizationIdQuery))
+    ) {
+      throw new ActionRegistryError(
+        `action ${definition.name} declares organizationIdQuery ${organizationIdQuery} but only a GET required-context action may name an organization query parameter`,
+      );
+    }
     const binding = `${method} ${normalizeRoutePath(definition.path)}`;
     const existing = this.#bindings.get(binding);
     if (existing) {
@@ -595,6 +649,18 @@ export class ActionRegistry {
     }
     return action;
   }
+  #runsThroughCommandRunner(action: ActionDefinition): boolean {
+    return action.policy.type === ActionKind.Command &&
+      this.#commandRunner !== undefined &&
+      (this.#commandRunnerScope === "all" || action.naturalIdempotency ||
+        action.explicitIdempotency !== undefined);
+  }
+
+  requiresIdempotencyKey(action: ActionDefinition): boolean {
+    return action.naturalIdempotency !== true &&
+      this.#runsThroughCommandRunner(action);
+  }
+
   list(): readonly ActionDefinition[] {
     return [...this.#actions.values()];
   }
@@ -672,10 +738,7 @@ export class ActionRegistry {
       if (authorizedContext.signal.aborted) {
         throw new DOMException("Action aborted", "AbortError");
       }
-      const commandRunner = action.policy.type === ActionKind.Command &&
-          this.#commandRunner &&
-          (this.#commandRunnerScope === "all" || action.naturalIdempotency ||
-            action.explicitIdempotency !== undefined)
+      const commandRunner = this.#runsThroughCommandRunner(action)
         ? this.#commandRunner
         : undefined;
       const metadata =
@@ -719,10 +782,14 @@ export class ActionRegistry {
         }) as ActionContext
         : authorizedContext;
       const result = await action.handler(handlerContext, normalizedInput);
+      if (
+        result === null && action.noContentWhenNull &&
+        action.policy.type === ActionKind.Query
+      ) return null;
       const validated = output.safeParse(result);
       if (!validated.success) {
         throw new ActionRegistryError(
-          `action ${name} returned an invalid output`,
+          invalidOutputMessage(name, validated.error),
         );
       }
       return validated.data;
@@ -746,7 +813,7 @@ function describeMismatchValue(value: unknown): string {
 }
 
 export function assertRegisteredActions(
-  registry: Pick<ActionRegistry, "list">,
+  registry: Pick<ActionRegistry, "list" | "requiresIdempotencyKey">,
 ): void {
   for (const action of registry.list()) {
     const matches = catalogActions.filter((catalog) =>
@@ -758,6 +825,14 @@ export function assertRegisteredActions(
       );
     }
     const catalog = matches[0];
+    if (
+      registry.requiresIdempotencyKey(action) &&
+      !catalog.idempotency.includes("Idempotency-Key")
+    ) {
+      throw new ActionRegistryError(
+        `action ${action.name} needs an Idempotency-Key the catalog does not tell clients to send`,
+      );
+    }
     const fields: [string, unknown, unknown][] = [
       ["method", action.method.toUpperCase(), catalog.method.toUpperCase()],
       [
@@ -792,6 +867,16 @@ export function assertRegisteredActions(
         "organization id route parameter",
         action.policy.organizationIdParam,
         catalog.organizationIdParam,
+      ]);
+    }
+    if (
+      action.policy.organizationIdQuery !== undefined ||
+      catalog.organizationIdQuery !== undefined
+    ) {
+      fields.push([
+        "organization id query parameter",
+        action.policy.organizationIdQuery,
+        catalog.organizationIdQuery,
       ]);
     }
     for (const [field, actual, expected] of fields) {

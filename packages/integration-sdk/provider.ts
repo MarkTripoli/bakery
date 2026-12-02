@@ -6,17 +6,23 @@
  * `node:` builtins, no `process.env` and no bare `fetch`, which rail B1 enforces.
  */
 export {
+  activatedProviders,
+  activateProviders,
   defineServerProvider,
   isServerProvider,
   serverProviderDefects,
 } from "./src/server-provider.ts";
+export { IntegrationActivationError } from "./src/errors.ts";
+export type { IntegrationDefect } from "./src/errors.ts";
 export type {
+  ActivatedProviders,
   CodeFor,
   ConnectFor,
   IngressFor,
   ProviderDefect,
   ServerImpl,
   ServerProvider,
+  StorageFor,
   TicketsFor,
 } from "./src/server-provider.ts";
 export {
@@ -28,6 +34,9 @@ export {
   RESERVED_PROVIDER_SLUGS,
   ResourceKindSchema,
   servesFamily,
+  TicketActionRefSchema,
+  TicketFamilyActionSchema,
+  TicketTriggerSchema,
 } from "./src/provider-manifest.ts";
 export type {
   AppRegistration,
@@ -35,6 +44,9 @@ export type {
   ProviderFamily,
   ProviderManifest,
   ResourceKind,
+  TicketActionRef,
+  TicketFamilyAction,
+  TicketTrigger,
 } from "./src/provider-manifest.ts";
 export {
   credentialFieldAccepts,
@@ -53,12 +65,50 @@ export type {
   TicketSnapshot,
   TicketsPort,
 } from "./src/family-ports.ts";
+export {
+  isStoragePath,
+  MAX_STORAGE_CHANGES_PAGE,
+  MAX_STORAGE_PAGE_SIZE,
+  MAX_STORAGE_PATH_LENGTH,
+  MAX_STORAGE_READ_BYTES,
+  StorageChangeEventSchema,
+  StorageChangesInputSchema,
+  StorageChangesPageSchema,
+  StorageListInputSchema,
+  StorageListPageSchema,
+  StorageObjectSchema,
+  storageParentPath,
+  StoragePathSchema,
+  StorageReadInputSchema,
+  StorageReadRangeSchema,
+  StorageWriteInputSchema,
+  StorageWriteResultSchema,
+} from "./src/storage-port.ts";
+export type {
+  StorageChangeEvent,
+  StorageChangesInput,
+  StorageChangesPage,
+  StorageListInput,
+  StorageListPage,
+  StorageObject,
+  StoragePort,
+  StorageReadInput,
+  StorageReadRange,
+  StorageReadResult,
+  StorageWriteInput,
+  StorageWriteResult,
+} from "./src/storage-port.ts";
 export type {
   ApiTokenProbe,
+  ConnectedResource,
+  ConnectedResourceGrant,
+  ConnectedResourceInput,
+  ConnectRefusal,
   ConnectStrategy,
   CredentialStrategy,
   IntakeIntent,
   OAuth2Profile,
+  SignedEventSource,
   WebhookIngress,
 } from "./src/strategies.ts";
 export type {

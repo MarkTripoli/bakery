@@ -1,5 +1,16 @@
+import { checkAgentsNow, checkSettled } from "./machine-agent-check.ts";
+import {
+  canTakeWork,
+  lastDetectedAt,
+  onlyModelChecks,
+} from "./machine-agent-status.ts";
+import { type AgentsRead, MachineAgents } from "./MachineAgents.tsx";
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
@@ -7,6 +18,8 @@ import { useBakeryApi } from "../api/context.tsx";
 import {
   dispatchBlockersQueryOptions,
   effectiveAccessQueryOptions,
+  modelProviderAccountsQueryOptions,
+  workerAttemptsQueryOptions,
   workerComponentsListQueryOptions,
   workerEnrollmentQueryOptions,
   workerProviderBindingsListQueryOptions,
@@ -15,53 +28,66 @@ import {
 import {
   asyncKindForConnectivity,
   asyncKindForError,
+  failureStatus,
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
+import { useSession } from "../app/session-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
-import { boundedReason, formatMachineDate } from "./MachinesPage.tsx";
+import { formatMachineDate } from "./MachinesPage.tsx";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
-import { machineLine } from "./MachineList.tsx";
-import { SetupInstructions } from "./SetupInstructions.tsx";
+import { MachineLoading } from "./MachineLoading.tsx";
 import {
-  CodingAgentBanner,
-  CodingAgentRow,
-  useAgentSignIn,
-} from "./CodingAgents.tsx";
+  bannerBodyKey,
+  bannerTitle,
+  RetireWarning,
+} from "./machine-wording.tsx";
+import { MachineRepair, type RepairIssued } from "./MachineRepair.tsx";
+import { issueRepair } from "./machine-repair.ts";
+import { CodingAgentBanner, useAgentSignIn } from "./CodingAgents.tsx";
+import { MachineAccounts } from "./MachineAccounts.tsx";
+import { MachineModels } from "./MachineModels.tsx";
+import { MachineChecks } from "./MachineChecks.tsx";
+import { useSoftwareChange } from "./machine-software-change.ts";
+import { useAgentSettings } from "./machine-agent-settings.ts";
+import { AutoUpdateConfirm } from "./AutoUpdateConfirm.tsx";
+import { SoftwareConfirm } from "./MachineSoftwareChange.tsx";
+import { isUnderway } from "./machine-maintenance.ts";
+import { accountLines } from "./machine-accounts.ts";
+import { useAccountActions } from "./machine-account-actions.ts";
+import { MachineWork } from "./MachineWork.tsx";
 import {
   agentNeedingSignIn,
   agentOfFailedChecks,
   agentRows,
+  failedModelCheckAgents,
   pageBadge,
-  softwareEntries,
 } from "./machine-agents.ts";
 import {
   type BannerFix,
   bannerFix,
-  checkInfo,
   controlMode,
-  groupChecks,
   MACHINE_MODES,
   type MachineMode,
   modeStatus,
 } from "./machine-page-state.ts";
 import {
+  checkCounts,
   type CodingAgent,
   codingAgents,
+  hasReportedInventory,
   machineBadge,
   machineBadgeTone,
   machineReason,
   requestedMode,
 } from "./machine-state.ts";
-import {
-  type EnrollmentInput,
-  hasInstaller,
-  installState,
-  type MachineSystem,
-} from "./machine-wizard.ts";
+import { installState } from "./machine-wizard.ts";
+import { hasSetupSteps, processorLabel } from "./machine-systems.ts";
+import { isUuid } from "@bakery/contracts/contracts";
 
 function message(
   translate: Translator,
@@ -80,29 +106,6 @@ const BANNER_BODY: ReadonlySet<string> = new Set([
   "needsAttention",
 ]);
 
-/** What a machine's own record says it is, for the settings a re-pair needs. */
-function repairInput(
-  worker: {
-    name: string;
-    os: string;
-    architecture: string;
-    slots: number;
-    capabilities?: unknown;
-  },
-): EnrollmentInput {
-  return {
-    name: worker.name,
-    os: worker.os as MachineSystem,
-    architecture: worker.architecture,
-    capabilities: Array.isArray(worker.capabilities)
-      ? worker.capabilities.filter((value): value is string =>
-        typeof value === "string"
-      )
-      : [],
-    slots: worker.slots,
-  };
-}
-
 function dateLabel(
   value: string | null | undefined,
   locale: string,
@@ -118,7 +121,17 @@ function dateLabel(
 }
 
 export function MachineDetailPage(
-  { machineId, signInAgent }: {
+  {
+    machineId,
+    signInAgent,
+    tab = "overview",
+    justAdded = false,
+    focusChecks = false,
+  }: {
+    readonly tab?: "overview" | "accounts" | "models" | "checks" | "work";
+    readonly focusChecks?: boolean;
+    /** True when the Models tab was reached by saving a new model, which it says once. */
+    readonly justAdded?: boolean;
     readonly machineId: string;
     /** An agent whose sign-in dialog should open on arrival (the wizard's last button). */
     readonly signInAgent?: CodingAgent;
@@ -132,9 +145,14 @@ export function MachineDetailPage(
   const worker = useQuery(workerQueryOptions(api, scope, machineId));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
+  const canSignIn = isAdmin ||
+    access.data?.capabilities.includes("providerAccount:manageOwn") === true;
+  const me = useSession().identity?.principalId ?? null;
   const blockers = useQuery(
     dispatchBlockersQueryOptions(api, scope, machineId),
   );
+  const softwareChange = useSoftwareChange(machineId);
+  const agentSettings = useAgentSettings(machineId, isAdmin);
   const [componentCursor, setComponentCursor] = useState<string | null>(null);
   const components = useQuery(
     workerComponentsListQueryOptions(api, scope, machineId),
@@ -163,27 +181,24 @@ export function MachineDetailPage(
     scope,
     machineId,
   );
-  // Only an administrator reads the sign-ins, and only for a machine that is still in use.
   const providers = useQuery({
     ...providersOptions,
-    enabled: isAdmin && worker.data !== undefined &&
+    enabled: canSignIn && worker.data !== undefined &&
       worker.data.status !== "revoked" && providersOptions.enabled,
+  });
+  const accounts = useQuery({
+    ...modelProviderAccountsQueryOptions(api, scope),
+    enabled: canSignIn && worker.data !== undefined &&
+      worker.data.status !== "revoked",
   });
   useEffect(() => {
     setComponentCursor(null);
   }, [scope.organizationId, machineId]);
-  const [repairToken, setRepairToken] = useState<
-    | Readonly<{
-      enrollmentId: string;
-      enrollmentToken: string;
-      expiresAt: string;
-    }>
-    | null
-  >(null);
+  const [repairToken, setRepairToken] = useState<RepairIssued | null>(null);
   const [repairNow, setRepairNow] = useState(() => Date.now());
   useEffect(() => {
     if (repairToken === null) return;
-    const timer = setInterval(() => setRepairNow(Date.now()), 15_000);
+    const timer = setInterval(() => setRepairNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, [repairToken]);
   const [repairEnrollmentId, setRepairEnrollmentId] = useState<string | null>(
@@ -207,6 +222,8 @@ export function MachineDetailPage(
     : null;
   useEffect(() => {
     if (repairEnrollment.data?.state !== "consumed") return;
+    setRepairToken(null);
+    setRepairEnrollmentId(null);
     void queryClient.invalidateQueries({
       queryKey: [
         "protected",
@@ -226,26 +243,26 @@ export function MachineDetailPage(
     refetching: worker.isFetching,
     dataUpdatedAt: worker.dataUpdatedAt,
   });
+  const offline = connectivity === "offline";
   const organizationId = scope.organizationId;
   const formatDate = (value: string) =>
     dateLabel(value, locale, timeZone, translate);
   const repair = async () => {
     if (!organizationId) return;
     setRepairFailed(false);
-    const result = await api.workers.repairEnrollment({
-      organizationId,
-      id: machineId,
-      idempotencyKey: crypto.randomUUID(),
-    });
+    const result = await issueRepair(api, organizationId, machineId);
     if (!result.ok) {
       setRepairFailed(true);
       return;
     }
     setRepairEnrollmentId(result.data.enrollmentId);
+    setRepairNow(Date.now());
     setRepairToken({
       enrollmentId: result.data.enrollmentId,
       enrollmentToken: result.data.enrollmentToken,
+      command: result.data.command,
       expiresAt: result.data.expiresAt,
+      issuedAt: Date.now(),
     });
     await queryClient.invalidateQueries({
       queryKey: workerQueryOptions(api, scope, machineId).queryKey,
@@ -265,6 +282,18 @@ export function MachineDetailPage(
     : null;
   const machineTitle = workerData?.name ??
     message(translate, "machines.detail.title");
+  const attention = useInfiniteQuery(
+    workerAttemptsQueryOptions(api, scope, machineId, "needs_attention"),
+  );
+  const needsLook =
+    attention.data?.pages.flatMap((page) => page.items).length ??
+      0;
+  const needsLookHasMore = attention.hasNextPage;
+  const missing = !isUuid(machineId) ||
+    (worker.isError && failureStatus(worker.error) === 404);
+  const blocking = worker.data && worker.data.status !== "revoked"
+    ? checkCounts(worker.data)
+    : { failed: 0, unchecked: 0 };
   const [modeNote, setModeNote] = useState<
     | { kind: "saved"; mode: MachineMode }
     | { kind: "conflict" }
@@ -298,10 +327,55 @@ export function MachineDetailPage(
     workerData ? codingAgents(workerData.capabilities) : [],
     providerItems,
     componentItems,
+    failedModelCheckAgents(workerData?.failedCheckIds),
+    hasReportedInventory(workerData),
   );
+  const agentsRead: AgentsRead = components.isError ||
+      canSignIn && providers.isError
+    ? canSignIn && providers.isError && isForbiddenFailure(providers.error)
+      ? "forbidden"
+      : "failed"
+    : components.isPending || canSignIn && providers.isPending
+    ? "loading"
+    : "ready";
+  const [checking, setChecking] = useState(false);
+  const [checkFailed, setCheckFailed] = useState(false);
+  const readDetectedAt = async () => {
+    const read = await components.refetch();
+    return lastDetectedAt(agentRows([], [], read.data?.items ?? []));
+  };
+  const checkNow = {
+    running: checking,
+    failed: checkFailed,
+    run: () => {
+      if (!organizationId || checking) return;
+      setChecking(true);
+      setCheckFailed(false);
+      void checkSettled(
+        () =>
+          checkAgentsNow(
+            api,
+            { organizationId, id: machineId },
+            readDetectedAt,
+          ),
+        refreshMachine,
+      ).then((checked) => {
+        setCheckFailed(!checked);
+        setChecking(false);
+      });
+    },
+  };
+  const accountLinesNow = accountLines(agents, accounts.data?.items ?? [], me);
+  const accountsRead = !canSignIn
+    ? "ready"
+    : accounts.isError || providers.isError
+    ? "failed"
+    : accounts.isPending || providers.isPending || components.isPending
+    ? "loading"
+    : "ready";
   const agentAccess = workerData?.status === "revoked"
     ? "readOnly"
-    : isAdmin
+    : canSignIn
     ? "full"
     : "adminOnly";
   const navigate = useNavigate();
@@ -309,8 +383,15 @@ export function MachineDetailPage(
     api,
     organizationId: organizationId ?? "",
     machineId,
+    offline,
     machineName: machineTitle,
     translate,
+    onChanged: refreshMachine,
+  });
+  const accountActions = useAccountActions({
+    api,
+    organizationId: organizationId ?? "",
+    machineId,
     onChanged: refreshMachine,
   });
   // The wizard's last button lands here with the agent whose sign-in to open.
@@ -338,15 +419,22 @@ export function MachineDetailPage(
   const bannerAgent = agentAccess === "full"
     ? agentNeedingSignIn(agents)
     : null;
-  // Only an administrator reads the sign-ins, so only then (and once they and
-  // the machine's software have loaded) can an agent be called not signed in.
+  const componentsRead = !components.isLoading && !components.isError;
   const agentsKnown = agentAccess === "full" && !providers.isLoading &&
-    !providers.isError && !components.isLoading && !components.isError;
+    !providers.isError && componentsRead;
   const headerBadge = workerData
-    ? pageBadge(machineBadge(workerData), agents, agentsKnown)
+    ? pageBadge(
+      machineBadge(workerData),
+      agentAccess === "adminOnly"
+        ? agents.filter((row) => row.detected !== null)
+        : agents,
+      agentAccess === "adminOnly" ? componentsRead : agentsKnown,
+    )
     : "checking";
-  const changeMode = async (mode: MachineMode) => {
-    if (!organizationId || !workerData) return;
+  const updating = isUnderway(softwareChange.card) &&
+    (headerBadge === "ready" || headerBadge === "checking");
+  const changeMode = async (mode: MachineMode): Promise<boolean> => {
+    if (!organizationId || !workerData) return false;
     setModeBusy(true);
     setModeNote(null);
     const result = await api.workers.update({
@@ -366,6 +454,13 @@ export function MachineDetailPage(
       setModeNote({ kind: conflict ? "conflict" : "failed" });
     }
     await refreshMachine();
+    return result.ok;
+  };
+  const [focusBanner, setFocusBanner] = useState(false);
+  const finishInstead = async () => {
+    if (!(await changeMode("draining"))) return;
+    setRetireOpen(false);
+    setFocusBanner(true);
   };
   const retire = async () => {
     if (!organizationId || !workerData) return;
@@ -385,22 +480,62 @@ export function MachineDetailPage(
     await refreshMachine();
   };
   const reason = workerData ? machineReason(workerData) : null;
+  // A retired machine shows its header, the one banner and what Bakery knows about it: no empty Checks or Coding agents.
+  const isRetired = reason?.kind === "retired";
+  useEffect(() => {
+    if (tab === "accounts" && isRetired) {
+      void navigate({
+        to: "/machines/$machineId",
+        params: { machineId },
+        search: {},
+        replace: true,
+      });
+    }
+  }, [tab, isRetired, machineId, navigate]);
   // One problem, one banner: failed checks that are only an agent's sign-in are that agent's banner.
   const signInBanner = agentsKnown && reason?.kind === "checkFailed" &&
       workerData && Array.isArray(workerData.failedCheckIds)
     ? agentOfFailedChecks(workerData.failedCheckIds, agents)
     : null;
+  const bannerSaysMode = reason !== null && signInBanner === null &&
+    (reason.kind === "paused" || reason.kind === "finishing");
+  useEffect(() => {
+    if (!focusBanner || !bannerSaysMode) return;
+    const problem = document.querySelector<HTMLElement>(
+      '[data-testid="machine-problem-banner"]',
+    );
+    if (problem === null) return;
+    problem.setAttribute("tabindex", "-1");
+    problem.scrollIntoView({ block: "start" });
+    problem.focus({ preventScroll: true });
+    setFocusBanner(false);
+  }, [focusBanner, bannerSaysMode]);
+  const noCodingAgent = componentsRead && agents.length === 0 &&
+    hasReportedInventory(workerData);
+  const emptyAgentsSaysIt = noCodingAgent && reason?.kind === "checkFailed" &&
+    onlyModelChecks(workerData?.failedCheckIds);
+  // The agent the coding-agent banner names, if that banner is drawn.
+  const agentBannerRow = (!reason && bannerAgent) || signInBanner
+    ? (signInBanner ?? bannerAgent!)
+    : null;
   const wantedFix: BannerFix | null = reason ? bannerFix(reason) : null;
+  // A system with no set-up steps cannot be set up again, so it is not offered, and no setup code is made.
+  const canSetUpAgain = workerData ? hasSetupSteps(workerData.os) : true;
   // Taking work again and setting it up again change the machine: administrators only.
-  const fix: BannerFix | null = wantedFix === "seeChecks" || isAdmin
+  const fix: BannerFix | null = wantedFix === "setUpAgain" &&
+      (!canSetUpAgain || repairToken !== null)
+    ? null
+    : wantedFix === "seeChecks" || isAdmin
     ? wantedFix
     : null;
   const runFix = (kind: BannerFix) => {
     if (kind === "takeWork") void changeMode("accepting");
     else if (kind === "setUpAgain") void repair();
     else {
-      document.querySelector('[data-testid="machine-checks"]')?.scrollIntoView({
-        block: "start",
+      void navigate({
+        to: "/machines/$machineId/checks",
+        params: { machineId },
+        search: { focus: "checks" },
       });
     }
   };
@@ -424,51 +559,82 @@ export function MachineDetailPage(
         />
       </ShellSlot>
       <UI.SettingsContent data-testid="machine-detail-page" variant="wide">
-        <UI.PageHeader
-          flush
-          variant="list"
-          title={machineTitle}
-          subtitle={workerData
-            ? message(
-              translate,
-              workerData.lastHeartbeatAt
-                ? "machines.page.subtitle"
-                : "machines.page.subtitleNever",
-              {
-                os: message(translate, `machines.os.${workerData.os}`),
-                architecture: workerData.architecture,
-                time: formatDate(workerData.lastHeartbeatAt ?? ""),
-              },
-            )
-            : machineId}
-          summary={workerData
-            ? (
-              <UI.Badge tone={machineBadgeTone(headerBadge)}>
-                {message(translate, `machines.badge.${headerBadge}`)}
-              </UI.Badge>
-            )
-            : null}
-        />
+        {missing ? null : (
+          <UI.PageHeader
+            flush
+            variant="list"
+            title={machineTitle}
+            subtitle={workerData
+              ? message(
+                translate,
+                workerData.lastHeartbeatAt
+                  ? "machines.page.subtitle"
+                  : "machines.page.subtitleNever",
+                {
+                  os: message(translate, `machines.os.${workerData.os}`),
+                  architecture: processorLabel(
+                    workerData.os,
+                    workerData.architecture,
+                  ),
+                  time: formatDate(workerData.lastHeartbeatAt ?? ""),
+                },
+              )
+              : undefined}
+            summary={workerData
+              ? (
+                <UI.Badge
+                  tone={updating ? "neutral" : machineBadgeTone(headerBadge)}
+                >
+                  {message(
+                    translate,
+                    updating
+                      ? "machines.badge.updating"
+                      : `machines.badge.${headerBadge}`,
+                  )}
+                </UI.Badge>
+              )
+              : null}
+          />
+        )}
         {asyncKindForConnectivity(connectivity)
           ? (
             <UI.AlertBanner
               tone={connectivity === "offline" ? "warning" : "information"}
             >
-              {message(translate, `machines.${connectivity}.description`)}
+              {offline && worker.data
+                ? message(translate, "machines.offline.lastUpdated", {
+                  time: formatDate(
+                    new Date(worker.dataUpdatedAt).toISOString(),
+                  ),
+                })
+                : message(translate, `machines.${connectivity}.description`)}
             </UI.AlertBanner>
           )
           : null}
         {worker.isPending
-          ? (
-            <UI.AlertBanner tone="information">
-              {message(translate, "machines.loading")}
-            </UI.AlertBanner>
-          )
+          ? <MachineLoading label={message(translate, "machines.loading")} />
           : forbidden
           ? (
             <UI.EmptyState
               title={message(translate, "machines.forbidden.title")}
               description={message(translate, "machines.forbidden.description")}
+            />
+          )
+          : missing
+          ? (
+            <UI.ErrorState
+              headingLevel={1}
+              title={message(translate, "machines.missing.title")}
+              description={message(translate, "machines.missing.description")}
+              action={
+                <UI.Button
+                  variant="secondary"
+                  onClick={() =>
+                    void navigate(leaveDeadEnd({ to: "/machines" }))}
+                >
+                  {message(translate, "machines.missing.back")}
+                </UI.Button>
+              }
             />
           )
           : worker.isError
@@ -499,7 +665,7 @@ export function MachineDetailPage(
           : workerData
           ? (
             <>
-              {reason && !signInBanner
+              {reason && !signInBanner && !emptyAgentsSaysIt
                 ? (
                   <UI.AlertBanner
                     tone={reason.kind === "checkFailed" ||
@@ -514,6 +680,7 @@ export function MachineDetailPage(
                         <UI.Button
                           variant="secondary"
                           loading={modeBusy}
+                          disabled={offline && fix !== "seeChecks"}
                           onClick={() => runFix(fix)}
                         >
                           {message(translate, `machines.banner.fix.${fix}`)}
@@ -523,15 +690,20 @@ export function MachineDetailPage(
                   >
                     <UI.Stack gap="compact">
                       <UI.Text variant="strong">
-                        {machineLine(workerData, translate)}
+                        {bannerTitle(reason, workerData, translate)}
                       </UI.Text>
                       {BANNER_BODY.has(reason.kind)
                         ? (
                           <UI.Text>
                             {message(
                               translate,
-                              `machines.banner.body.${reason.kind}`,
+                              bannerBodyKey(
+                                reason,
+                                workerData.unsettledAttemptCount,
+                                canSetUpAgain,
+                              ),
                               {
+                                count: workerData.unsettledAttemptCount ?? 0,
                                 time: formatDate(
                                   workerData.lastHeartbeatAt ?? "",
                                 ),
@@ -564,15 +736,36 @@ export function MachineDetailPage(
                   </UI.AlertBanner>
                 )
                 : null}
-              {(!reason && bannerAgent) || signInBanner
+              {isRetired && workerData.retirement
+                ? (
+                  <UI.Text variant="muted">
+                    {message(
+                      translate,
+                      workerData.retirement.name
+                        ? "machines.retired.by"
+                        : "machines.retired.on",
+                      {
+                        name: workerData.retirement.name ?? "",
+                        date: formatDate(workerData.retirement.at),
+                      },
+                    )}
+                  </UI.Text>
+                )
+                : null}
+              {tab !== "accounts" && ((!reason && bannerAgent) || signInBanner)
                 ? (
                   <CodingAgentBanner
                     row={signInBanner ?? bannerAgent!}
                     translate={translate}
-                    signIn={signIn}
+                    onGoToAccounts={isRetired ? null : () =>
+                      void navigate({
+                        to: "/machines/$machineId/accounts",
+                        params: { machineId },
+                        search: {},
+                      })}
                     otherAgentReady={agents.some((entry) =>
                       entry.agent !== (signInBanner ?? bannerAgent!).agent &&
-                      entry.state === "ready"
+                      canTakeWork(entry)
                     )}
                   />
                 )
@@ -586,69 +779,17 @@ export function MachineDetailPage(
                 : null}
               {repairToken
                 ? (
-                  <UI.SettingsSection
-                    title={message(translate, "machines.repair.title", {
-                      name: workerData.name,
-                    })}
-                    variant="stack"
-                    data-testid="machine-repair"
-                  >
-                    {repairState === "connected"
-                      ? (
-                        <UI.AlertBanner tone="success" role="status">
-                          {message(
-                            translate,
-                            "machines.wizard.install.connected",
-                            { name: workerData.name },
-                          )}
-                        </UI.AlertBanner>
-                      )
-                      : repairState === "expired" || repairState === "canceled"
-                      ? (
-                        <UI.Stack gap="standard">
-                          <UI.AlertBanner tone="warning" role="status">
-                            {message(
-                              translate,
-                              "machines.wizard.install.expired",
-                            )}
-                          </UI.AlertBanner>
-                          <UI.Inline gap="compact">
-                            <UI.Button
-                              variant="primary"
-                              onClick={() => void repair()}
-                            >
-                              {message(
-                                translate,
-                                "machines.wizard.install.newSettings",
-                              )}
-                            </UI.Button>
-                          </UI.Inline>
-                        </UI.Stack>
-                      )
-                      : !hasInstaller(workerData.os as MachineSystem)
-                      ? (
-                        <UI.AlertBanner tone="information" role="status">
-                          {message(translate, "machines.wizard.macos")}
-                        </UI.AlertBanner>
-                      )
-                      : (
-                        <UI.Stack gap="standard">
-                          <SetupInstructions
-                            input={repairInput(workerData)}
-                            agent={codingAgents(workerData.capabilities)[0] ??
-                              null}
-                            code={repairToken.enrollmentToken}
-                            expiresAt={repairToken.expiresAt}
-                            now={repairNow}
-                            serverUrl={globalThis.location?.origin ?? ""}
-                            translate={translate}
-                          />
-                          <UI.Text variant="muted">
-                            {message(translate, "machines.repair.leave")}
-                          </UI.Text>
-                        </UI.Stack>
-                      )}
-                  </UI.SettingsSection>
+                  <MachineRepair
+                    key={repairToken.enrollmentId}
+                    machine={workerData}
+                    issued={repairToken}
+                    expired={repairState === "expired" ||
+                      repairState === "canceled"}
+                    now={repairNow}
+                    offline={offline}
+                    onNewCommand={() => void repair()}
+                    translate={translate}
+                  />
                 )
                 : null}
               {isAdmin && controlMode(requestedMode(workerData)) !== null
@@ -676,9 +817,11 @@ export function MachineDetailPage(
                       options={MACHINE_MODES.map((mode) => ({
                         value: mode,
                         label: message(translate, `machines.mode.${mode}`),
+                        disabled: offline,
                       }))}
                     />
-                    {modeNote
+                    {modeNote &&
+                        !(modeNote.kind === "saved" && bannerSaysMode)
                       ? (
                         <UI.InlineNotice
                           tone={modeNote.kind === "saved"
@@ -703,351 +846,387 @@ export function MachineDetailPage(
                   </UI.Stack>
                 )
                 : null}
-              <UI.SettingsSection
-                title={message(translate, "machines.checks.title")}
-                variant="stack"
-                data-testid="machine-checks"
-              >
-                {blockers.isPending
-                  ? (
-                    <UI.AlertBanner tone="information">
-                      {message(translate, "machines.loading")}
-                    </UI.AlertBanner>
-                  )
-                  : blockers.isError
-                  ? (
-                    <UI.ErrorState
-                      title={message(translate, "machines.error.title")}
-                      description={message(
-                        translate,
-                        "machines.error.description",
-                      )}
-                      action={
-                        <UI.Button
-                          variant="secondary"
-                          onClick={() => void blockers.refetch()}
-                        >
-                          {message(translate, "machines.retry")}
-                        </UI.Button>
+              <UI.Tabs
+                aria-label={message(translate, "machines.tabs.label")}
+                variant="route"
+                selectedId={tab}
+                onSelect={(id) =>
+                  void navigate(
+                    id === "accounts"
+                      ? {
+                        to: "/machines/$machineId/accounts",
+                        params: { machineId },
+                        search: {},
                       }
-                    />
-                  )
-                  : blockers.data?.failedChecks.length
-                  ? (
-                    <UI.Stack gap="standard">
-                      {groupChecks(
-                        blockers.data.failedChecks.map((check) =>
-                          check.checkId
-                        ),
-                      ).map(({ group, ids }) => (
-                        <UI.Stack key={group} gap="compact">
-                          <UI.Heading level="subsection-compact" rank={3}>
-                            {message(
-                              translate,
-                              `machines.checks.group.${group}`,
-                            )}
-                          </UI.Heading>
-                          <UI.DescriptionList>
-                            {ids.map((id) => {
-                              const info = checkInfo(id);
-                              const failed = blockers.data!.failedChecks.find((
-                                check,
-                              ) =>
-                                check.checkId === id
-                              )!;
-                              const agentName = info.agent
-                                ? message(
+                      : id === "work"
+                      ? {
+                        to: "/machines/$machineId/work",
+                        params: { machineId },
+                        search: {},
+                      }
+                      : id === "models"
+                      ? {
+                        to: "/machines/$machineId/models",
+                        params: { machineId },
+                        search: {},
+                      }
+                      : id === "checks"
+                      ? {
+                        to: "/machines/$machineId/checks",
+                        params: { machineId },
+                        search: {},
+                      }
+                      : {
+                        to: "/machines/$machineId",
+                        params: { machineId },
+                        search: {},
+                      },
+                  )}
+                tabs={[
+                  {
+                    id: "overview",
+                    label: message(translate, "machines.tabs.overview"),
+                    content: tab === "overview"
+                      ? (
+                        <UI.Stack gap="spacious">
+                          {!isRetired
+                            ? (
+                              <MachineAgents
+                                rows={agents}
+                                read={agentsRead}
+                                onRetry={() => {
+                                  void components.refetch();
+                                  if (isAdmin) void providers.refetch();
+                                }}
+                                machineName={machineTitle}
+                                isAdmin={isAdmin}
+                                canSignIn={canSignIn}
+                                offline={offline ||
+                                  machineBadge(workerData) === "offline"}
+                                lastReportedAt={workerData.lastHeartbeatAt ??
+                                  null}
+                                bannerAgent={agentBannerRow?.agent ?? null}
+                                signIn={signIn}
+                                checkNow={checkNow}
+                                change={softwareChange}
+                                settings={agentSettings}
+                                formatTime={formatDate}
+                                translate={translate}
+                              />
+                            )
+                            : null}
+                          <UI.SettingsSection
+                            title={message(translate, "machines.about.title")}
+                            variant="stack"
+                            data-testid="machine-about"
+                          >
+                            <UI.DescriptionList>
+                              <UI.DescriptionItem
+                                title={message(
                                   translate,
-                                  `machines.agent.${info.agent}`,
-                                )
-                                : null;
-                              return (
-                                <UI.DescriptionItem
-                                  key={id}
-                                  action={
-                                    <UI.Badge tone="danger">
+                                  "machines.about.system",
+                                )}
+                                description={message(
+                                  translate,
+                                  `machines.os.${workerData.os}`,
+                                )}
+                              />
+                              <UI.DescriptionItem
+                                title={message(
+                                  translate,
+                                  "machines.about.processor",
+                                )}
+                                description={processorLabel(
+                                  workerData.os,
+                                  workerData.architecture,
+                                )}
+                              />
+                              <UI.DescriptionItem
+                                title={message(
+                                  translate,
+                                  "machines.about.slots",
+                                )}
+                                description={String(workerData.slots)}
+                              />
+                            </UI.DescriptionList>
+                          </UI.SettingsSection>
+                          {isAdmin && workerData.status !== "revoked"
+                            ? (
+                              <UI.SettingsSection
+                                title={message(
+                                  translate,
+                                  "machines.retire.title",
+                                )}
+                                variant="stack"
+                                data-testid="machine-retire"
+                              >
+                                <UI.Text variant="muted">
+                                  {message(
+                                    translate,
+                                    canSetUpAgain
+                                      ? "machines.retire.description"
+                                      : "machines.retire.descriptionNoAgain",
+                                  )}
+                                </UI.Text>
+                                <UI.Inline gap="compact">
+                                  <UI.Button
+                                    variant="destructive-outline"
+                                    disabled={offline}
+                                    onClick={() => {
+                                      setRetireFailed(false);
+                                      setRetireOpen(true);
+                                    }}
+                                  >
+                                    {message(
+                                      translate,
+                                      "machines.retire.button",
+                                    )}
+                                  </UI.Button>
+                                </UI.Inline>
+                                <UI.AlertDialog
+                                  open={retireOpen}
+                                  onOpenChange={setRetireOpen}
+                                  title={message(
+                                    translate,
+                                    "machines.retire.dialogTitle",
+                                    {
+                                      name: workerData.name,
+                                    },
+                                  )}
+                                  cancelAction={
+                                    <UI.Inline gap="compact">
+                                      <UI.Button
+                                        variant="secondary"
+                                        onClick={() => setRetireOpen(false)}
+                                      >
+                                        {message(
+                                          translate,
+                                          "machines.retire.cancel",
+                                        )}
+                                      </UI.Button>
+                                      {requestedMode(workerData) === "draining"
+                                        ? null
+                                        : (
+                                          <UI.Button
+                                            variant="secondary"
+                                            loading={modeBusy}
+                                            disabled={offline}
+                                            onClick={() => void finishInstead()}
+                                          >
+                                            {message(
+                                              translate,
+                                              "machines.retire.finishInstead",
+                                            )}
+                                          </UI.Button>
+                                        )}
+                                    </UI.Inline>
+                                  }
+                                  confirmAction={
+                                    <UI.Button
+                                      variant="destructive"
+                                      disabled={offline}
+                                      onClick={() => void retire()}
+                                    >
                                       {message(
                                         translate,
-                                        "machines.checks.failed",
+                                        "machines.retire.confirm",
                                       )}
-                                    </UI.Badge>
+                                    </UI.Button>
                                   }
-                                  title={info.nameKey
-                                    ? message(
-                                      translate,
-                                      info.agent
-                                        ? "machines.check.name.capability.modelAgent"
-                                        : info.nameKey,
-                                      { agent: agentName ?? "" },
-                                    )
-                                    : id}
-                                  description={
-                                    <UI.Stack gap="compact">
-                                      {info.fixKey
-                                        ? (
-                                          <UI.Text>
-                                            {message(translate, info.fixKey)}
-                                          </UI.Text>
-                                        )
-                                        : null}
-                                      <UI.DataText
-                                        variant="code"
-                                        state="wrapped"
-                                      >
-                                        {boundedReason(failed.reason) ||
-                                          message(
+                                >
+                                  <UI.Stack gap="compact">
+                                    {offline
+                                      ? (
+                                        <UI.AlertBanner
+                                          tone="warning"
+                                          role="status"
+                                        >
+                                          {message(
                                             translate,
-                                            "machines.checks.noReason",
+                                            "machines.offline.now",
                                           )}
-                                      </UI.DataText>
-                                    </UI.Stack>
-                                  }
-                                />
-                              );
-                            })}
-                          </UI.DescriptionList>
+                                        </UI.AlertBanner>
+                                      )
+                                      : null}
+                                    <UI.Text>
+                                      {message(
+                                        translate,
+                                        "machines.retire.dialogBody",
+                                      )}
+                                    </UI.Text>
+                                    <RetireWarning
+                                      unfinished={workerData
+                                        .unsettledAttemptCount}
+                                      finishing={requestedMode(workerData) ===
+                                        "draining"}
+                                      translate={translate}
+                                    />
+                                    <UI.Text>
+                                      {message(
+                                        translate,
+                                        canSetUpAgain
+                                          ? "machines.retire.dialogAgain"
+                                          : "machines.retire.dialogNoAgain",
+                                      )}
+                                    </UI.Text>
+                                    {retireFailed
+                                      ? (
+                                        <UI.AlertBanner tone="error">
+                                          {message(
+                                            translate,
+                                            "machines.retire.failed",
+                                          )}
+                                        </UI.AlertBanner>
+                                      )
+                                      : null}
+                                  </UI.Stack>
+                                </UI.AlertDialog>
+                              </UI.SettingsSection>
+                            )
+                            : null}
                         </UI.Stack>
-                      ))}
-                    </UI.Stack>
-                  )
-                  : (
-                    <UI.Text>
-                      {message(translate, "machines.checks.none")}
-                    </UI.Text>
-                  )}
-              </UI.SettingsSection>
-              <UI.SettingsSection
-                title={message(translate, "machines.about.title")}
-                variant="stack"
-                data-testid="machine-about"
-              >
-                {nextComponentCursor
-                  ? (
-                    <UI.AlertBanner tone="information">
-                      {message(
-                        translate,
-                        "machines.pagination.truncated.components",
-                        {
-                          count: componentItems.length,
-                        },
-                      )}
-                    </UI.AlertBanner>
-                  )
-                  : null}
-                <UI.DescriptionList>
-                  <UI.DescriptionItem
-                    title={message(translate, "machines.about.system")}
-                    description={message(
-                      translate,
-                      `machines.os.${workerData.os}`,
-                    )}
-                  />
-                  <UI.DescriptionItem
-                    title={message(translate, "machines.about.processor")}
-                    description={workerData.architecture}
-                  />
-                  <UI.DescriptionItem
-                    title={message(translate, "machines.about.slots")}
-                    description={String(workerData.slots)}
-                  />
-                  {components.isError
-                    ? (
-                      <UI.DescriptionItem
-                        title={message(translate, "machines.software.title")}
-                        description={message(
-                          translate,
-                          "machines.error.description",
-                        )}
-                      />
-                    )
-                    : componentItems.length
-                    ? (
-                      <UI.DescriptionItem
-                        data-testid="machine-software"
-                        title={message(translate, "machines.software.title")}
-                        description={
-                          <UI.Stack gap="compact">
-                            {softwareEntries(componentItems).map((entry) => (
-                              <span key={entry.key}>
-                                {message(translate, "machines.software.entry", {
-                                  name: entry.agent
-                                    ? message(
-                                      translate,
-                                      `machines.agent.${entry.agent}`,
-                                    )
-                                    : entry.name,
-                                  version: entry.version,
-                                })}
-                              </span>
-                            ))}
-                          </UI.Stack>
-                        }
-                      />
-                    )
-                    : (
-                      <UI.DescriptionItem
-                        title={message(translate, "machines.software.title")}
-                        description={message(
-                          translate,
-                          "machines.software.empty",
-                        )}
-                      />
-                    )}
-                </UI.DescriptionList>
-                {componentContinuation.isError
-                  ? (
-                    <UI.AlertBanner tone="error">
-                      {message(
-                        translate,
-                        "machines.pagination.error.components",
-                      )}
-                    </UI.AlertBanner>
-                  )
-                  : null}
-                {nextComponentCursor
-                  ? (
-                    <UI.Button
-                      variant="secondary"
-                      disabled={componentContinuation.isFetching}
-                      onClick={() =>
-                        componentContinuation.isError
-                          ? void componentContinuation.refetch()
-                          : setComponentCursor(nextComponentCursor)}
-                    >
-                      {componentContinuation.isFetching
-                        ? message(
-                          translate,
-                          "machines.pagination.loadingMore",
-                        )
-                        : message(translate, "machines.pagination.loadMore")}
-                    </UI.Button>
-                  )
-                  : null}
-              </UI.SettingsSection>
-              <UI.SettingsSection
-                title={message(translate, "machines.detail.providers")}
-                variant="stack"
-                data-testid="machine-agents"
-              >
-                {providers.isError && isAdmin
-                  ? isForbiddenFailure(providers.error)
-                    ? (
-                      <UI.EmptyState
-                        title={message(translate, "machines.forbidden.title")}
-                        description={message(
-                          translate,
-                          "machines.agents.adminOnly",
-                        )}
-                      />
-                    )
-                    : (
-                      <UI.ErrorState
-                        title={message(translate, "machines.error.title")}
-                        description={message(
-                          translate,
-                          "machines.error.description",
-                        )}
-                        action={
-                          <UI.Button
-                            variant="secondary"
-                            onClick={() => void providers.refetch()}
-                          >
-                            {message(translate, "core.pagination.retry")}
-                          </UI.Button>
-                        }
-                      />
-                    )
-                  : agents.length
-                  ? (
-                    <UI.DescriptionList>
-                      {agents.map((row) => (
-                        <CodingAgentRow
-                          key={row.agent}
-                          row={row}
-                          translate={translate}
-                          access={agentAccess}
+                      )
+                      : null,
+                  },
+                  ...(isRetired ? [] : [{
+                    id: "accounts",
+                    label: message(translate, "machines.tabs.accounts"),
+                    content: tab === "accounts"
+                      ? (
+                        <MachineAccounts
+                          machineId={machineId}
+                          machineName={machineTitle}
+                          lines={accountLinesNow}
+                          read={accountsRead}
+                          retry={() => {
+                            void accounts.refetch();
+                            void providers.refetch();
+                            void components.refetch();
+                          }}
+                          canSignIn={canSignIn}
+                          offline={offline ||
+                            machineBadge(workerData) === "offline"}
                           signIn={signIn}
+                          actions={accountActions}
+                          isAdmin={isAdmin}
                         />
-                      ))}
-                    </UI.DescriptionList>
-                  )
-                  : (
-                    <UI.Text>
-                      {message(translate, "machines.provider.empty")}
-                    </UI.Text>
-                  )}
-                {agents.length
-                  ? (
-                    <UI.Text variant="muted">
-                      {message(translate, "machines.agents.apiKeyLater")}
-                    </UI.Text>
-                  )
-                  : null}
-              </UI.SettingsSection>
-              {isAdmin && workerData.status !== "revoked"
+                      )
+                      : null,
+                  }]),
+                  {
+                    id: "models",
+                    label: message(translate, "machines.tabs.models"),
+                    content: tab === "models"
+                      ? (
+                        <MachineModels
+                          machineId={machineId}
+                          isAdmin={isAdmin}
+                          offline={offline}
+                          agents={agents}
+                          bindings={providers.data
+                            ? {
+                              state: "ready",
+                              ids: new Set(
+                                providers.data.items.map((item) => item.id),
+                              ),
+                            }
+                            : providers.isError
+                            ? { state: "failed" }
+                            : providers.fetchStatus === "idle"
+                            // Not asked for: a machine that is no longer in use has no sign-ins to read.
+                            ? { state: "ready", ids: new Set<string>() }
+                            : { state: "loading" }}
+                          retryBindings={() => void providers.refetch()}
+                          justAdded={justAdded}
+                          signInHref={`${MACHINES_HOME}/${machineId}`}
+                        />
+                      )
+                      : null,
+                  },
+                  {
+                    id: "work",
+                    label: message(translate, "machines.tabs.work"),
+                    badge: needsLook === 0
+                      ? undefined
+                      : (
+                        <UI.Badge tone="warning">
+                          {message(
+                            translate,
+                            needsLookHasMore
+                              ? "machines.tabs.workNeedsLookMore"
+                              : "machines.tabs.workNeedsLook",
+                            { count: needsLook },
+                          )}
+                        </UI.Badge>
+                      ),
+                    content: tab === "work"
+                      ? (
+                        <MachineWork
+                          machineId={machineId}
+                          slots={workerData.slots}
+                          occupied={workerData.activeAttemptCount}
+                          connectivity={workerData.connectivity ?? "stale"}
+                          lastHeartbeatAt={workerData.lastHeartbeatAt}
+                        />
+                      )
+                      : null,
+                  },
+                  {
+                    id: "checks",
+                    label: message(translate, "machines.tabs.checks"),
+                    badge: blocking.failed + blocking.unchecked === 0
+                      ? undefined
+                      : (
+                        <UI.Badge
+                          tone={blocking.failed > 0 ? "danger" : "warning"}
+                        >
+                          {message(
+                            translate,
+                            blocking.failed > 0
+                              ? "machines.tabs.checksFailed"
+                              : "machines.tabs.checksUnchecked",
+                            { count: blocking.failed || blocking.unchecked },
+                          )}
+                        </UI.Badge>
+                      ),
+                    content: tab === "checks"
+                      ? (
+                        <MachineChecks
+                          blockers={blockers}
+                          noCodingAgent={noCodingAgent}
+                          reported={workerData.checks ?? []}
+                          reachable={workerData.connectivity === "online"}
+                          formatDate={formatDate}
+                          components={components}
+                          componentItems={componentItems}
+                          nextComponentCursor={nextComponentCursor}
+                          componentContinuation={componentContinuation}
+                          onLoadMore={setComponentCursor}
+                          isRetired={isRetired}
+                          focusChecks={focusChecks}
+                          change={softwareChange}
+                          machine={workerData.name}
+                          isAdmin={isAdmin}
+                          offline={machineBadge(workerData) === "offline"}
+                        />
+                      )
+                      : null,
+                  },
+                ]}
+              />
+              {tab === "overview" && !isRetired
                 ? (
-                  <UI.SettingsSection
-                    title={message(translate, "machines.retire.title")}
-                    variant="stack"
-                    data-testid="machine-retire"
-                  >
-                    <UI.Text variant="muted">
-                      {message(translate, "machines.retire.description")}
-                    </UI.Text>
-                    <UI.Inline gap="compact">
-                      <UI.Button
-                        variant="destructive-outline"
-                        onClick={() => {
-                          setRetireFailed(false);
-                          setRetireOpen(true);
-                        }}
-                      >
-                        {message(translate, "machines.retire.button")}
-                      </UI.Button>
-                    </UI.Inline>
-                    <UI.AlertDialog
-                      open={retireOpen}
-                      onOpenChange={setRetireOpen}
-                      title={message(translate, "machines.retire.dialogTitle", {
-                        name: workerData.name,
-                      })}
-                      cancelAction={
-                        <UI.Button
-                          variant="secondary"
-                          onClick={() => setRetireOpen(false)}
-                        >
-                          {message(translate, "machines.retire.cancel")}
-                        </UI.Button>
-                      }
-                      confirmAction={
-                        <UI.Button
-                          variant="destructive"
-                          onClick={() => void retire()}
-                        >
-                          {message(translate, "machines.retire.confirm")}
-                        </UI.Button>
-                      }
-                    >
-                      <UI.Stack gap="compact">
-                        <UI.Text>
-                          {message(translate, "machines.retire.dialogBody")}
-                        </UI.Text>
-                        <UI.Text>
-                          {message(translate, "machines.retire.dialogWork")}
-                        </UI.Text>
-                        <UI.Text>
-                          {message(translate, "machines.retire.dialogAgain")}
-                        </UI.Text>
-                        {retireFailed
-                          ? (
-                            <UI.AlertBanner tone="error">
-                              {message(translate, "machines.retire.failed")}
-                            </UI.AlertBanner>
-                          )
-                          : null}
-                      </UI.Stack>
-                    </UI.AlertDialog>
-                  </UI.SettingsSection>
+                  <>
+                    <SoftwareConfirm
+                      change={softwareChange}
+                      machine={workerData.name}
+                      offline={machineBadge(workerData) === "offline"}
+                    />
+                    <AutoUpdateConfirm
+                      settings={agentSettings}
+                      machine={workerData.name}
+                    />
+                  </>
                 )
                 : null}
             </>

@@ -162,14 +162,38 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     findings: arr(finding()),
     blockingFindings: int({ minimum: 0 }),
   }),
-  IntegrationActionInput: obj({
-    actionId: nonEmpty(),
-    actionVersion: int({ minimum: 1 }),
+  ToolCallInput: obj({
+    connectionId: uuid(),
+    tool: nonEmpty(),
+    toolVersion: int({ minimum: 1 }),
     resourceId: uuid(),
     arguments: jsonValue(),
+  }, ["connectionId", "tool", "arguments"]),
+  ToolCallOutput: jsonValue(),
+  SplitInput: obj({
+    split: jsonValue(),
+    budgetLimitUsd: nonEmpty(),
+  }, ["split"]),
+  SplitOutput: obj({
+    planId: uuid(),
+    status: nonEmpty(),
+    lanes: int({ minimum: 1 }),
+    completedLanes: int({ minimum: 0 }),
   }),
-  IntegrationActionOutput: jsonValue(),
   CandidateEvidence: candidateEvidence(),
+  OpenPullRequestInput: obj({
+    repositoryId: uuid(),
+    headBranch: nonEmpty({ maxLength: 250 }),
+    baseBranch: nonEmpty({ maxLength: 250 }),
+    title: nonEmpty({ maxLength: 256 }),
+    body: str({ maxLength: 65536 }),
+  }, ["headBranch", "title"]),
+  PullRequest: obj({
+    id: uuid(),
+    providerNumber: int({ minimum: 1 }),
+    url: nonEmpty(),
+    status: enumOf("open", "merged", "closed"),
+  }),
   PrepareInput: obj({
     repositoryId: uuid(),
     headSha: nonEmpty(),
@@ -238,7 +262,42 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     status: enumOf("completed", "failed"),
     measured: bool(),
   }),
+  // Shapes mirror the EvaluationCheckInput / EvaluationScoreInput inventory
+  // entries in docs/technical-design/transport-schemas.json and the pinned
+  // output contracts in packages/contracts/src/contracts.ts.
+  EvaluationCheckInput: obj({
+    evaluationResultId: uuid(),
+    outputArtifactVersionId: uuid(),
+    check: obj({
+      kind: enumOf("json_schema", "contains", "equals"),
+      config: jsonValue(),
+    }),
+  }),
+  EvaluationCheckOutput: obj({
+    state: enumOf("passed", "failed", "error"),
+    score: nullable(num()),
+    reason: nullable(str()),
+  }),
+  EvaluationScoreInput: obj({
+    evaluationResultId: uuid(),
+    outputArtifactVersionId: uuid(),
+    rubric: nonEmpty({ maxLength: 20000 }),
+    outputSchema: jsonValue(),
+  }),
+  EvaluationScoreOutput: obj({
+    state: enumOf("passed", "failed", "unscored", "error"),
+    score: nullable(num()),
+    reason: nullable(str()),
+    judgeOutput: jsonValue(),
+  }),
   TaskBriefInput: obj({ taskId: uuid() }),
+  SecretIdentityReadInput: obj({ identityRef: uuid() }),
+  SecretIdentityOutput: obj({
+    status: enumOf("completed", "denied", "uncertain"),
+    accountId: str({ minLength: 1, maxLength: 16 }),
+    login: nonEmpty({ maxLength: 39 }),
+    code: nonEmpty({ maxLength: 64 }),
+  }, ["status"]),
   // #554 added these two actions to the registry without adding their IO here,
   // so the design catalog could not resolve them and this test went red on
   // main. Shapes mirror docs/technical-design/transport-schemas.json and the
@@ -262,6 +321,21 @@ export const designSchemas: Readonly<Record<string, Schema>> = Object.freeze({
     decidedAt: str({ format: "date-time" }),
     approvalId: uuid(),
   }),
+  PeopleTagInput: obj({
+    recipientId: uuid(),
+    recipientRoleKey: str({ maxLength: 80 }),
+    recipientGroupId: uuid(),
+    recipientRunRole: enumOf("starter", "task_owner"),
+    intent: enumOf("fyi", "review"),
+    artifactVersionId: uuid(),
+    note: str({ maxLength: 280 }),
+    wait: bool(),
+  }, ["intent"]),
+  PeopleTagOutput: obj({
+    outcome: enumOf("sent", "responded", "expired"),
+    asked: int(),
+    respondedBy: uuid(),
+  }, ["outcome", "asked"]),
 });
 
 /** Check names of the design set (doc 06 specimen `checks` lists). */

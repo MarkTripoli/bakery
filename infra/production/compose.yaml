@@ -1,18 +1,36 @@
 name: bakery-production
 services:
   postgres:
-    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     restart: unless-stopped
     environment:
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
       BAKERY_OWNER_PASSWORD: ${BAKERY_OWNER_PASSWORD:?required}
       BAKERY_APP_PASSWORD: ${BAKERY_APP_PASSWORD:?required}
       BAKERY_INNGEST_DATABASE_PASSWORD: ${BAKERY_INNGEST_DATABASE_PASSWORD:?required}
+    # Continuous WAL archiving for "Restore to any minute" (#80): every finished
+    # segment, and at least one a minute, is copied to the host spool. The host
+    # backup runner encrypts and ships it off-site when the switch is on, and
+    # prunes the spool either way. A copy never overwrites an existing file, and
+    # it is written under .tmp and renamed, so the runner never sees (and ships,
+    # then deletes) a segment that is still being copied.
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=test ! -f /wal-spool/%f && cp %p /wal-spool/%f.tmp && mv /wal-spool/%f.tmp /wal-spool/%f
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - /var/lib/bakery/postgres:/var/lib/postgresql/data
+      - /var/lib/bakery/wal-spool:/wal-spool
       - /opt/bakery/production/001-roles.sh:/docker-entrypoint-initdb.d/001-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
@@ -20,7 +38,7 @@ services:
       timeout: 3s
       retries: 30
   redis:
-    image: redis:7.4-alpine@sha256:ff02b58f971e7d7d156a1267e283fcbbeee91773b6aa36c49dac28ecfe28eadf
+    image: redis:8.12.0-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
     restart: unless-stopped
     command: [
       "sh",

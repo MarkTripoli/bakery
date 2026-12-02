@@ -1,7 +1,15 @@
-import { type KeyboardEvent, type ReactNode, useId } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+} from "react";
 import "../controls.css";
+import { useEdgeFade } from "../use-edge-fade.ts";
 
 export type Tab = {
+  badge?: ReactNode;
   content: ReactNode;
   disabled?: boolean;
   id: string;
@@ -18,6 +26,24 @@ export type TabsProps = {
   variant?: "route" | "view";
 };
 
+const PERSON_GESTURES = ["pointerdown", "wheel", "touchstart", "keydown"];
+
+function revealSelectedTab(list: HTMLElement, behavior: ScrollBehavior) {
+  const tab = list.querySelector('[role="tab"][aria-selected="true"]');
+  if (!tab) return;
+  const inset = Number.parseFloat(
+    getComputedStyle(list).getPropertyValue("--space-6"),
+  ) || 0;
+  const box = list.getBoundingClientRect();
+  const at = tab.getBoundingClientRect();
+  const delta = at.left < box.left + inset
+    ? at.left - box.left - inset
+    : at.right > box.right - inset
+    ? at.right - box.right + inset
+    : 0;
+  if (delta !== 0) list.scrollBy({ left: delta, behavior });
+}
+
 export function Tabs(
   {
     "aria-label": ariaLabel,
@@ -33,6 +59,38 @@ export function Tabs(
   const selected = tabs.find((tab) => tab.id === selectedId && !tab.disabled) ??
     tabs.find((tab) => !tab.disabled);
   const tabDomId = (id: string) => `${instanceId}-tab-${id}`;
+  const listRef = useRef<HTMLDivElement>(null);
+  const firstScroll = useRef(true);
+  const fade = useEdgeFade(listRef, tabs.length);
+  const personTookStrip = useRef(false);
+  const selectedKey = selected?.id;
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const calm = firstScroll.current ||
+      globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    firstScroll.current = false;
+    revealSelectedTab(list, calm ? "auto" : "smooth");
+  }, [selectedKey]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || personTookStrip.current) return;
+    const widths = new ResizeObserver(() => revealSelectedTab(list, "auto"));
+    const stop = () => {
+      personTookStrip.current = true;
+      widths.disconnect();
+    };
+    for (const box of [list, ...list.children]) widths.observe(box);
+    for (const gesture of PERSON_GESTURES) {
+      list.addEventListener(gesture, stop, { passive: true });
+    }
+    return () => {
+      widths.disconnect();
+      for (const gesture of PERSON_GESTURES) {
+        list.removeEventListener(gesture, stop);
+      }
+    };
+  }, [tabs.length]);
   const panelDomId = (id: string) => `${instanceId}-panel-${id}`;
   const moveFocus = (
     event: KeyboardEvent<HTMLButtonElement>,
@@ -67,7 +125,14 @@ export function Tabs(
       data-variant={variant}
     >
       <div className="ui-tabs__bar">
-        <div aria-label={ariaLabel} className="ui-tabs__list" role="tablist">
+        <div
+          aria-label={ariaLabel}
+          className="ui-tabs__list"
+          data-fade-left={fade.left ? "true" : undefined}
+          data-fade-right={fade.right ? "true" : undefined}
+          ref={listRef}
+          role="tablist"
+        >
           {tabs.map((tab, index) => (
             <button
               aria-controls={panelDomId(tab.id)}
@@ -83,6 +148,7 @@ export function Tabs(
               type="button"
             >
               {tab.label}
+              {tab.badge}
             </button>
           ))}
         </div>

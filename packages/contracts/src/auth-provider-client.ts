@@ -9,6 +9,7 @@ import { z } from "zod";
  */
 export type AuthProviderFailureCode =
   | "INVALID_CREDENTIALS"
+  | "INVALID_EMAIL"
   | "ACCOUNT_EXISTS"
   | "TWO_FACTOR_INVALID"
   | "TWO_FACTOR_SESSION_EXPIRED"
@@ -173,6 +174,7 @@ export type AuthProviderClient = {
  */
 const PROVIDER_CODE_MAP: Readonly<Record<string, AuthProviderFailureCode>> = {
   INVALID_EMAIL_OR_PASSWORD: "INVALID_CREDENTIALS",
+  INVALID_EMAIL: "INVALID_EMAIL",
   // Better Auth 1.7.3 throws this exact key for a conflicting sign-up email
   // (`BASE_ERROR_CODES.USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`); the shorter
   // `USER_ALREADY_EXISTS` key exists but is not what `sign-up/email` throws.
@@ -205,6 +207,10 @@ const PROVIDER_CODE_MAP: Readonly<Record<string, AuthProviderFailureCode>> = {
   LAST_SIGN_IN_METHOD: "LAST_SIGN_IN_METHOD",
   PASSWORD_NOT_SET: "PASSWORD_NOT_SET",
 };
+
+const SIGN_IN_CODE_MAP: Readonly<
+  Record<string, AuthProviderFailureCode>
+> = { PASSWORD_TOO_LONG: "PASSWORD_TOO_LONG" };
 
 /**
  * `/bakery/reauthenticate` per-call override: a wrong password is a field
@@ -463,6 +469,7 @@ export function createAuthProviderClient(options: {
         "/api/auth/sign-in/email",
         { email: input.email, password: input.password },
         signal,
+        SIGN_IN_CODE_MAP,
       );
       const parsed = signInResponseSchema.safeParse(
         await response.json().catch(() => null),
@@ -662,3 +669,13 @@ export function createAuthProviderClient(options: {
     },
   };
 }
+
+/**
+ * The length rule every password must meet, in characters. The server gives the
+ * same numbers to the auth provider and the web app words the rule from them,
+ * so what a person is told before typing is what is enforced.
+ */
+export const PASSWORD_POLICY = Object.freeze({
+  minLength: 8,
+  maxLength: 128,
+});

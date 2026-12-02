@@ -1,4 +1,11 @@
+import { pluginBrokerRelayRoute } from "./plugin-broker-relay.ts";
+import { listMachineModels } from "./machine-models-read.ts";
+import type { RequestEmailSend } from "../work/request-email.ts";
+import type { RequestSlackDependencies } from "../work/request-slack.ts";
+import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import { pluginJobFilesRoute } from "./plugin-job-files.ts";
 import { type Context, Hono } from "hono";
+import type { EngineStepRunner } from "../workflow-adapter/engine-steps.ts";
 import type { ArtifactActions } from "../knowledge/resource-routes.ts";
 import type { InngestRuntimeConfig } from "@bakery/config";
 import { problemResponse, StandardError } from "@bakery/contracts/http";
@@ -9,6 +16,7 @@ import {
 } from "@bakery/persistence";
 import { claimJob } from "./claim.ts";
 import {
+  archiveWorker,
   cancelWorkerEnrollment,
   dispatchBlockers,
   getWorker,
@@ -24,13 +32,27 @@ import {
   workerEnrollmentStatus,
 } from "./machines.ts";
 import {
+  cancelWorkerMaintenance,
+  createWorkerMaintenance,
+  getWorkerMaintenance,
+  listWorkerMaintenance,
+} from "./maintenance.ts";
+import { reportMaintenance } from "./maintenance-delivery.ts";
+import { listWorkerAgents, updateWorkerAgent } from "./worker-agents.ts";
+import { listAllSignIns, listMachineSignIns } from "./provider-sign-ins.ts";
+import {
   cancelProviderAuthAttempt,
+  checkProviderBinding,
+  chooseProviderBindingAccount,
   createProviderAuthAttempt,
   createProviderBinding,
+  disableProviderBinding,
+  enableProviderBinding,
   getProviderAuthAttempt,
   listModelProviderAccounts,
   listProviderBindings,
   reportProviderAuth,
+  signOutProviderBinding,
   updateProviderBinding,
 } from "./provider-bindings.ts";
 import {
@@ -39,9 +61,37 @@ import {
   outputFinalizationRoute,
 } from "./output.ts";
 import { events } from "./events.ts";
+import { workerPreviewRoute } from "./previews.ts";
+import { workerHandoffManifestRoute } from "./handoff-manifests.ts";
+import {
+  createLocalToolCallRoute,
+  createToolInvocationRoute,
+  EFFECTIVE_TOOLS_PATH,
+  effectiveToolsRoute,
+  LOCAL_TOOL_CALL_OUTCOME_PATH,
+  LOCAL_TOOL_CALLS_PATH,
+  localToolCallOutcomeRoute,
+  TOOL_INVOCATIONS_PATH,
+} from "./tool-invocations.ts";
+import {
+  LOCAL_MCP_CONNECTIONS_PATH,
+  LOCAL_MCP_SNAPSHOTS_PATH,
+  localMcpConnectionsRoute,
+  localMcpSnapshotRoute,
+} from "./local-mcp-discovery.ts";
 import { inputReadRoute } from "./input-read.ts";
 import { heartbeat } from "./heartbeat.ts";
+import { listWorkerProviderPlacements } from "./provider-placements.ts";
 import { enrollWorker, registerWorker } from "./registration.ts";
+import {
+  approveLinkRequest,
+  createLinkRequest,
+  declineLinkRequest,
+  findLinkRequest,
+  inspectLinkCode,
+  pollLinkRequest,
+} from "./link.ts";
+import { workerLinkTarballRoute } from "./worker-link-package.ts";
 import { renewLease, resultRoute } from "./results.ts";
 import { repositoryInspectionSourceRoute } from "../projects/inspection-source.ts";
 import {
@@ -57,8 +107,13 @@ import {
 } from "./shared.ts";
 import { createExecutionRunControlApp } from "./control.ts";
 import { createAttemptReadApp } from "./attempt-read.ts";
+import { listMachineAttempts } from "./machine-attempt-read.ts";
+import { createSessionRoutes } from "./session-routes.ts";
 import { createOutputReadApp } from "./output-read.ts";
 import { secretIdentityToolRoute } from "./secret-identity.ts";
+import { workerModelKeyRoute } from "./model-key.ts";
+import { workerAttemptAccountPlacementRoute } from "./attempt-account-placement.ts";
+import { rejectMalformedWorkerIds } from "./worker-route-ids.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
 import type { SkillSourceAdapter } from "../catalog/source-adapters.ts";
 import type { SkillImportProcessHooks } from "../catalog/import-workflow.ts";
@@ -68,6 +123,9 @@ import {
   workerSkillVersionRoute,
 } from "../catalog/worker-reads.ts";
 import { WORKER_SKILL_READ_HEADERS } from "@bakery/contracts/worker-skill-read";
+import type { TicketLabelWriter } from "../work/ticket-labels.ts";
+import type { TicketStatusWriter } from "../work/ticket-statuses.ts";
+import type { TicketNoteWriter } from "../work/ticket-notes.ts";
 
 export type ExecutionRoutesOptions = ExecutionRouteOptions & {
   inngest?: InngestRuntimeConfig;
@@ -78,6 +136,17 @@ export type ExecutionRoutesOptions = ExecutionRouteOptions & {
     processHooks?: SkillImportProcessHooks;
   }>;
   integrations?: IntegrationsBackgroundDependencies;
+  /** Writes Bakery's status note on a ticket; the ticket poll keeps it current. Absent: the poll writes none. */
+  ticketNoteWriter?: TicketNoteWriter;
+  ticketLabelWriter?: TicketLabelWriter;
+  ticketStatusWriter?: TicketStatusWriter;
+  /** Settles the steps a pack owns (delivery today); absent, they fail with a stable code. */
+  engineSteps?: EngineStepRunner;
+  storageLocalRoot?: string;
+  storageBlobStore?: OrganizationBlobStore;
+  allowPlainLoopbackEmail?: boolean;
+  emailSend?: RequestEmailSend;
+  requestSlackGate?: Omit<RequestSlackDependencies, "publicBaseUrl">;
   /** Validated artifact preview origin; absent fails previews closed. */
   artifactPreviewOrigin?: string;
   /** Artifact registry shared with the MCP catalog tools. */
@@ -166,6 +235,18 @@ export function createExecutionRoutes(
   app.route("/", createExecutionRunControlApp(options));
   app.route("/", createOutputReadApp(options));
   app.route("/", createAttemptReadApp(options));
+  // The tool gateway. Mounted only when the caller supplies the operations a
+  // session may reach: an app that cannot execute them must not advertise
+  // routes that would refuse every call.
+  if (options.sessionTools) {
+    app.route(
+      "/",
+      createSessionRoutes({
+        ...options,
+        sessionTools: options.sessionTools,
+      }),
+    );
+  }
   app.onError((error, context) =>
     problemResponse(context, error, { publicBaseUrl: options.publicBaseUrl })
   );
@@ -176,6 +257,24 @@ export function createExecutionRoutes(
       budget: options.budget,
       skillImport: options.skillImport,
       integrations: options.integrations,
+      ticketNoteWriter: options.ticketNoteWriter,
+      ticketLabelWriter: options.ticketLabelWriter,
+      ticketStatusWriter: options.ticketStatusWriter,
+      engineSteps: options.engineSteps,
+      storageLocalRoot: options.storageLocalRoot,
+      storageBlobStore: options.storageBlobStore,
+      requestEmail: {
+        publicBaseUrl: options.publicBaseUrl,
+        secretsKey: options.secretsKey,
+        allowPlainLoopback: options.allowPlainLoopbackEmail,
+        send: options.emailSend,
+      },
+      ...(options.requestSlackGate === undefined ? {} : {
+        requestSlack: {
+          ...options.requestSlackGate,
+          publicBaseUrl: options.publicBaseUrl,
+        },
+      }),
     });
     app.all("/api/inngest", inngest);
     app.all("/api/inngest/*", inngest);
@@ -183,9 +282,16 @@ export function createExecutionRoutes(
 
   app.use("/v1/worker-enrollments", options.browserSession);
   app.use("/v1/worker-enrollments/*", options.browserSession);
+  app.use(
+    "/v1/worker-enrollments/*",
+    rejectMalformedWorkerIds(options.publicBaseUrl),
+  );
   app.use("/v1/workers", options.browserSession);
+  app.use("/v1/worker-link-requests/*", options.browserSession);
   app.use("/v1/workers/*", options.browserSession);
+  app.use("/v1/workers/*", rejectMalformedWorkerIds(options.publicBaseUrl));
   app.use("/v1/model-provider-accounts", options.browserSession);
+  app.use("/v1/provider-bindings", options.browserSession);
   app.post(
     "/v1/worker-enrollments",
     routeHandler(options, (context) => enrollWorker(context, options)),
@@ -219,6 +325,31 @@ export function createExecutionRoutes(
     "/v1/worker/enrollment-inspection",
     routeHandler(options, (context) => inspectEnrollment(context, options)),
   );
+  app.get("/v1/worker/link.tgz", (context) => workerLinkTarballRoute(context));
+  app.post(
+    "/v1/worker/link-code-inspection",
+    routeHandler(options, (context) => inspectLinkCode(context, options)),
+  );
+  app.post(
+    "/v1/worker/link-requests",
+    routeHandler(options, (context) => createLinkRequest(context, options)),
+  );
+  app.post(
+    "/v1/worker/link-requests/:requestId/polls",
+    routeHandler(options, (context) => pollLinkRequest(context, options)),
+  );
+  app.post(
+    "/v1/worker-link-requests/lookups",
+    routeHandler(options, (context) => findLinkRequest(context, options)),
+  );
+  app.post(
+    "/v1/worker-link-requests/:id/approvals",
+    routeHandler(options, (context) => approveLinkRequest(context, options)),
+  );
+  app.post(
+    "/v1/worker-link-requests/:id/declines",
+    routeHandler(options, (context) => declineLinkRequest(context, options)),
+  );
   app.post(
     "/v1/worker/inventory",
     workerRouteHandler(options, (context) => reportInventory(context, options)),
@@ -226,6 +357,14 @@ export function createExecutionRoutes(
   app.get(
     "/v1/workers",
     routeHandler(options, (context) => listWorkers(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/attempts",
+    routeHandler(options, (context) => listMachineAttempts(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/models",
+    routeHandler(options, (context) => listMachineModels(context, options)),
   );
   app.get(
     "/v1/workers/:id/dispatch-blockers",
@@ -244,6 +383,32 @@ export function createExecutionRoutes(
     routeHandler(options, (context) => revokeWorker(context, options)),
   );
   app.post(
+    "/v1/workers/:id/archives",
+    routeHandler(options, (context) => archiveWorker(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/maintenance",
+    routeHandler(
+      options,
+      (context) => createWorkerMaintenance(context, options),
+    ),
+  );
+  app.get(
+    "/v1/workers/:id/maintenance",
+    routeHandler(options, (context) => listWorkerMaintenance(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/maintenance/:operationId",
+    routeHandler(options, (context) => getWorkerMaintenance(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/maintenance/:operationId/cancellations",
+    routeHandler(
+      options,
+      (context) => cancelWorkerMaintenance(context, options),
+    ),
+  );
+  app.post(
     "/v1/workers/:id/enrollments",
     routeHandler(
       options,
@@ -253,6 +418,14 @@ export function createExecutionRoutes(
   app.get(
     "/v1/workers/:id/components",
     routeHandler(options, (context) => listWorkerComponents(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/agents",
+    routeHandler(options, (context) => listWorkerAgents(context, options)),
+  );
+  app.patch(
+    "/v1/workers/:id/agents/:agentKey",
+    routeHandler(options, (context) => updateWorkerAgent(context, options)),
   );
   app.get(
     "/v1/model-provider-accounts",
@@ -272,6 +445,46 @@ export function createExecutionRoutes(
   app.patch(
     "/v1/workers/:id/provider-bindings/:bindingId",
     routeHandler(options, (context) => updateProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/checks",
+    routeHandler(options, (context) => checkProviderBinding(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/sign-outs",
+    routeHandler(
+      options,
+      (context) => signOutProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/turn-offs",
+    routeHandler(
+      options,
+      (context) => disableProviderBinding(context, options),
+    ),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/turn-ons",
+    routeHandler(
+      options,
+      (context) => enableProviderBinding(context, options),
+    ),
+  );
+  app.get(
+    "/v1/provider-bindings",
+    routeHandler(options, (context) => listAllSignIns(context, options)),
+  );
+  app.get(
+    "/v1/workers/:id/sign-ins",
+    routeHandler(options, (context) => listMachineSignIns(context, options)),
+  );
+  app.post(
+    "/v1/workers/:id/provider-bindings/:bindingId/account-choices",
+    routeHandler(
+      options,
+      (context) => chooseProviderBindingAccount(context, options),
+    ),
   );
   app.post(
     "/v1/workers/:id/provider-bindings/:bindingId/auth-attempts",
@@ -302,8 +515,22 @@ export function createExecutionRoutes(
     ),
   );
   app.post(
+    "/v1/worker/maintenance/:operationId/reports",
+    workerRouteHandler(
+      options,
+      (context) => reportMaintenance(context, options),
+    ),
+  );
+  app.post(
     "/v1/worker/registration",
     workerRouteHandler(options, (context) => registerWorker(context, options)),
+  );
+  app.get(
+    "/v1/worker/provider-placements",
+    workerRouteHandler(
+      options,
+      (context) => listWorkerProviderPlacements(context, options),
+    ),
   );
   app.post(
     "/v1/worker/heartbeat",
@@ -323,6 +550,20 @@ export function createExecutionRoutes(
   app.get(
     "/v1/worker/attempts/:id/context",
     workerRouteHandler(options, (context) => inputReadRoute(context, options)),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/account-placement",
+    workerRouteHandler(
+      options,
+      (context) => workerAttemptAccountPlacementRoute(context, options),
+    ),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/model-key",
+    workerRouteHandler(
+      options,
+      (context) => workerModelKeyRoute(context, options),
+    ),
   );
   app.post(
     "/v1/worker/attempts/:id/output-bindings/close",
@@ -349,6 +590,63 @@ export function createExecutionRoutes(
     "/v1/worker/attempts/:id/events",
     workerRouteHandler(options, (context) => events(context, options)),
   );
+  app.post(
+    "/v1/worker/attempts/:id/previews",
+    workerRouteHandler(
+      options,
+      (context) => workerPreviewRoute(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/attempts/:id/handoff-manifests",
+    workerRouteHandler(
+      options,
+      (context) => workerHandoffManifestRoute(context, options),
+    ),
+  );
+  // The tool gateway's MCP door (#436): mounted only when the server has an
+  // MCP broker to send through, so it never advertises calls it cannot make.
+  const toolGateway = options.toolGateway;
+  if (toolGateway) {
+    const invokeTool = createToolInvocationRoute(toolGateway);
+    app.post(
+      EFFECTIVE_TOOLS_PATH,
+      workerRouteHandler(
+        options,
+        (context) => effectiveToolsRoute(context, options),
+      ),
+    );
+    app.post(
+      TOOL_INVOCATIONS_PATH,
+      workerRouteHandler(options, (context) => invokeTool(context, options)),
+    );
+    app.post(
+      LOCAL_MCP_CONNECTIONS_PATH,
+      workerRouteHandler(
+        options,
+        (context) => localMcpConnectionsRoute(context, options),
+      ),
+    );
+    app.post(
+      LOCAL_MCP_SNAPSHOTS_PATH,
+      workerRouteHandler(
+        options,
+        (context) => localMcpSnapshotRoute(context, options),
+      ),
+    );
+    const localToolCall = createLocalToolCallRoute(toolGateway);
+    app.post(
+      LOCAL_TOOL_CALLS_PATH,
+      workerRouteHandler(options, (context) => localToolCall(context, options)),
+    );
+    app.post(
+      LOCAL_TOOL_CALL_OUTCOME_PATH,
+      workerRouteHandler(
+        options,
+        (context) => localToolCallOutcomeRoute(context, options),
+      ),
+    );
+  }
   app.post(
     "/v1/worker/attempts/:id/lease-renewals",
     workerRouteHandler(options, (context) => renewLease(context, options)),
@@ -379,6 +677,20 @@ export function createExecutionRoutes(
     workerRouteHandler(
       options,
       (context) => secretIdentityToolRoute(context, options),
+    ),
+  );
+  app.get(
+    "/v1/worker/attempts/:id/plugin-job-files",
+    workerRouteHandler(
+      options,
+      (context) => pluginJobFilesRoute(context, options),
+    ),
+  );
+  app.post(
+    "/v1/worker/attempts/:id/plugin-broker",
+    workerRouteHandler(
+      options,
+      (context) => pluginBrokerRelayRoute(context, options),
     ),
   );
   app.post(

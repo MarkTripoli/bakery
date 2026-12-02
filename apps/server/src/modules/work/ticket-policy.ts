@@ -1,7 +1,10 @@
 import { unprocessable } from "@bakery/contracts/http";
 import {
+  type TicketPreviewFilters,
+  TicketPreviewFiltersSchema,
   type TicketRequestIntent,
   type TicketSourcePolicy,
+  TicketSourcePolicyInputSchema,
   TicketSourcePolicySchema,
 } from "@bakery/contracts/ticket-admission";
 
@@ -46,45 +49,126 @@ export function parseTicketSourcePolicy(value: unknown): TicketSourcePolicy {
 }
 
 /**
- * Intent the request labels ask for, ignoring the hold label: the execute
- * label covers planning and execution (`start`), the planning-only label asks
- * for a plan (`plan`). Names are matched exactly and case-sensitively.
+ * The policy to store from one a client sent. `automatic.since` is the
+ * server's: `now` when automatic admission is switched on (on create, on
+ * every false-to-true flip, and when a disabled source is enabled again, which
+ * the caller passes as no `previous`), unchanged while it stays on, null
+ * while off. Whatever the client sent for it is ignored. A preview of a draft
+ * (#69) stamps it the same way, so the draft is judged by the window saving
+ * would give it.
  */
+export function storedTicketSourcePolicy(
+  value: unknown,
+  previous: TicketSourcePolicy | null,
+  now: Date,
+): TicketSourcePolicy {
+  const parsed = TicketSourcePolicyInputSchema.safeParse(value);
+  if (!parsed.success) {
+    throw unprocessable(
+      ["policy"],
+      "ticket_source_policy_invalid",
+      parsed.error,
+    );
+  }
+  const enabled = parsed.data.automatic.enabled;
+  if (enabled && parsed.data.preset === undefined) {
+    throw unprocessable(
+      ["policy", "preset"],
+      "ticket_source_workflow_required",
+    );
+  }
+  const since = !enabled
+    ? null
+    : previous?.automatic.enabled === true
+    ? previous.automatic.since
+    : now.toISOString();
+  return parseTicketSourcePolicy({
+    ...parsed.data,
+    automatic: { enabled, since },
+  });
+}
+
+export function workflowRequired() {
+  return unprocessable(["preset"], "ticket_workflow_required");
+}
+
+export function chosenWorkflowId<T extends string>(
+  pinned: T | undefined,
+  chosen: T | null | undefined,
+  sourceDefault: T | undefined,
+): T | null {
+  return pinned ?? chosen ?? sourceDefault ?? null;
+}
+
+/** The `filters` of a preview; absent or empty narrows nothing, anything else unknown is 422. */
+export function parsePreviewFilters(value: unknown): TicketPreviewFilters {
+  if (value === undefined || value === null) return {};
+  const parsed = TicketPreviewFiltersSchema.safeParse(value);
+  if (!parsed.success) {
+    throw unprocessable(["filters"], "filters_invalid", parsed.error);
+  }
+  return parsed.data;
+}
+
+export type TicketLabelSet = Readonly<{
+  names: readonly string[];
+  ids: readonly string[] | null;
+}>;
+
+export type TicketLabels = readonly string[] | TicketLabelSet;
+
+type LabelRole = "execute" | "planOnly" | "hold";
+
+export function labelSetOf(
+  snapshot: Readonly<
+    { labels: readonly string[]; labelIds?: readonly string[] }
+  >,
+): TicketLabelSet {
+  return { names: snapshot.labels, ids: snapshot.labelIds ?? null };
+}
+
+function asLabelSet(labels: TicketLabels): TicketLabelSet {
+  return "names" in labels ? labels : { names: labels, ids: null };
+}
+
+export function carriedLabelName(
+  labels: TicketLabels,
+  policy: Pick<TicketSourcePolicy, "labels">,
+  role: LabelRole,
+): string | null {
+  const name = policy.labels[role];
+  if (name === null) return null;
+  const set = asLabelSet(labels);
+  const id = policy.labels.ids?.[role] ?? null;
+  if (id !== null && set.ids !== null) {
+    const at = set.ids.indexOf(id);
+    return at < 0 ? null : set.names[at] ?? null;
+  }
+  return set.names.includes(name) ? name : null;
+}
+
 export function requestedIntentFromLabels(
-  labels: readonly string[],
+  labels: TicketLabels,
   policy: Pick<TicketSourcePolicy, "labels">,
 ): TicketRequestIntent | null {
-  if (labels.includes(policy.labels.execute)) return "start";
-  if (
-    policy.labels.planOnly !== null && labels.includes(policy.labels.planOnly)
-  ) {
-    return "plan";
-  }
+  if (carriedLabelName(labels, policy, "execute") !== null) return "start";
+  if (carriedLabelName(labels, policy, "planOnly") !== null) return "plan";
   return null;
 }
 
-/**
- * Intent and hold state read from issue labels. The hold label wins: while it
- * is set no intent is granted, whatever other labels say.
- */
 export function intentFromLabels(
-  labels: readonly string[],
+  labels: TicketLabels,
   policy: Pick<TicketSourcePolicy, "labels">,
 ): TicketLabelIntent {
-  const hold = labels.includes(policy.labels.hold);
+  const hold = carriedLabelName(labels, policy, "hold") !== null;
   return {
     intent: hold ? null : requestedIntentFromLabels(labels, policy),
     hold,
   };
 }
 
-/**
- * Whether the labels carry a request label that covers `intent`. A `start`
- * intent needs the execute label; a `plan` intent is covered by the execute or
- * the planning-only label. The hold label is a separate check.
- */
 export function labelsCoverIntent(
-  labels: readonly string[],
+  labels: TicketLabels,
   policy: Pick<TicketSourcePolicy, "labels">,
   intent: TicketRequestIntent,
 ): boolean {

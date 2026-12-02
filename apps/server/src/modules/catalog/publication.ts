@@ -5,11 +5,16 @@ import { z } from "zod";
 import { appendAudit, appendDomainEvent } from "@bakery/persistence";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import { canonicalJson } from "../../platform/canonical-json.ts";
+import { BAKERY_PRINCIPAL_ID } from "./bakery-principal.ts";
 import { deriveSkillPublicationIdentity } from "./identity.ts";
+import { assertMayAuthorSkill, type SkillScope } from "./skill-scope-guard.ts";
 import type { SkillFileStoreOperations } from "./storage.ts";
 import { SkillFileStoreError } from "./storage.ts";
 import {
+  compareByCodeUnitPath,
   type LocalSkillVersionInput,
+  SkillUploadInvalid,
+  skillUploadIssues,
   type ValidatedSkillVersion,
   validateLocalSkillVersion,
 } from "./validation.ts";
@@ -27,10 +32,13 @@ export type SkillVersionRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  published_at: Date | string | null;
+  label: string | null;
 };
 
 export const VERSION_COLUMNS = `id, skill_id, revision, source_revision, digest,
-  entry_path, manifest, status, created_by, created_at, updated_at, version`;
+  entry_path, manifest, status, created_by, created_at, updated_at, version,
+  published_at, label`;
 
 /** Domain limits enforced before version metadata reaches PostgreSQL. */
 function validPersistencePath(value: string): boolean {
@@ -125,6 +133,8 @@ export function toSkillVersion(row: SkillVersionRow) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     version: row.version,
+    publishedAt: row.published_at === null ? null : iso(row.published_at),
+    label: row.label,
   };
 }
 
@@ -160,6 +170,12 @@ type SkillSnapshot = Readonly<{
 export type SkillVersionPublicationPreparation = Readonly<{
   organizationId: string;
   principalId: string;
+  /**
+   * True when Bakery installs a global skill as itself. Only the host sets it
+   * (no request field reaches it), and it is what lets a global skill be
+   * written at all: every other writer is refused a global skill.
+   */
+  hostInstall: boolean;
   sourceRevision: string;
   validated: ValidatedSkillVersion;
   identity: SkillPublicationIdentity;
@@ -184,10 +200,19 @@ async function querySkill(
   organizationId: string,
   skillId: string,
   sourceType: SkillSnapshot["sourceType"],
+  principalId: string,
   lockRows = false,
+  hostInstall = false,
 ): Promise<SkillSnapshot> {
-  const result = await transaction.query<SkillSnapshot>(
+  const result = await transaction.query<
+    SkillSnapshot & {
+      scope: SkillScope;
+      ownerPrincipalId: string | null;
+    }
+  >(
     `select skill.source_id as "sourceId",
+            skill.scope as scope,
+            skill.owner_principal_id as "ownerPrincipalId",
             source.source_type as "sourceType",
             source.locator as "sourceLocator",
             source.license as "sourceLicense",
@@ -198,11 +223,28 @@ async function querySkill(
         and source.id = skill.source_id
       where skill.organization_id = $1 and skill.id = $2
         and source.source_type = $3
+        and (skill.scope <> 'personal'
+          or skill.owner_principal_id = $4::uuid)
       ${lockRows ? "for update of skill, source" : ""}`,
-    [organizationId, skillId, sourceType],
+    [organizationId, skillId, sourceType, principalId],
   );
-  const row = result.rows[0];
-  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const found = result.rows[0];
+  if (!found) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  const { scope, ownerPrincipalId, ...row } = found;
+  // Publishing a local skill's version is authoring it: the owner for a
+  // personal skill, an Admin for an organization one. A remote import runs under
+  // the authority the Admin who asked for it held at admission.
+  if (hostInstall) {
+    // Bakery writes a global skill as itself and nothing else.
+    if (scope !== "global" || principalId !== BAKERY_PRINCIPAL_ID) {
+      throw new StandardError({ code: "AUTH_FORBIDDEN" });
+    }
+  } else if (sourceType === "local_bundle" || scope === "global") {
+    await assertMayAuthorSkill(transaction, organizationId, principalId, {
+      scope,
+      ownerPrincipalId,
+    });
+  }
   return Object.freeze(row);
 }
 
@@ -261,6 +303,7 @@ export async function prepareSkillVersionPublication(options: {
   sourceRevision: string;
   sourceType: SkillSnapshot["sourceType"];
   requireEnabled?: boolean;
+  hostInstall?: boolean;
 }): Promise<SkillVersionPublicationPreparation> {
   const {
     transaction,
@@ -270,6 +313,7 @@ export async function prepareSkillVersionPublication(options: {
     sourceRevision,
     sourceType,
   } = options;
+  const hostInstall = options.hostInstall === true;
   const identity = await deriveSkillPublicationIdentity({
     organizationId,
     skillId: validated.skillId,
@@ -309,6 +353,9 @@ export async function prepareSkillVersionPublication(options: {
     organizationId,
     validated.skillId,
     sourceType,
+    principalId,
+    false,
+    hostInstall,
   );
   const existing = await transaction.query<SkillVersionRow>(
     `select ${VERSION_COLUMNS} from bakery.skill_versions
@@ -318,6 +365,7 @@ export async function prepareSkillVersionPublication(options: {
   const preparation = Object.freeze({
     organizationId,
     principalId,
+    hostInstall,
     sourceRevision,
     validated,
     identity: Object.freeze(identity),
@@ -335,7 +383,6 @@ export async function prepareSkillVersionPublication(options: {
   }
   const license = requireLicense(validated);
   if (
-    skill.sourceLicense !== null && skill.sourceLicense !== license ||
     sourceType !== "local_bundle" && skill.sourceLicense !== license ||
     options.requireEnabled === true && !skill.sourceEnabled
   ) {
@@ -350,11 +397,19 @@ export async function prepareLocalSkillVersionPublication(options: {
   input: LocalSkillVersionInput;
   organizationId: string;
   principalId: string;
+  hostInstall?: boolean;
 }): Promise<LocalSkillVersionPublicationPreparation> {
   let validated: ValidatedSkillVersion;
   try {
     validated = await validateLocalSkillVersion(options.input);
   } catch (error) {
+    if (error instanceof SkillUploadInvalid) {
+      throw new StandardError({
+        code: "UNPROCESSABLE",
+        cause: error,
+        params: { issues: skillUploadIssues(error) },
+      });
+    }
     throw new StandardError({ code: "UNPROCESSABLE", cause: error });
   }
   return await prepareSkillVersionPublication({
@@ -364,6 +419,7 @@ export async function prepareLocalSkillVersionPublication(options: {
     validated,
     sourceRevision: validated.digest,
     sourceType: "local_bundle",
+    hostInstall: options.hostInstall,
   });
 }
 
@@ -474,6 +530,7 @@ export async function reserveSkillVersionPublication(
     organizationId,
     validated.skillId,
     preparation.skill.sourceType,
+    principalId,
     true,
   );
   if (
@@ -573,6 +630,7 @@ async function assertReservedFiles(
       order by path`,
     [preparation.organizationId, preparation.identity.versionId],
   );
+  const stored = [...result.rows].sort(compareByCodeUnitPath);
   const expected = preparation.validated.files.map((file, index) => ({
     path: file.path,
     media_type: file.mediaType,
@@ -580,10 +638,80 @@ async function assertReservedFiles(
     size_bytes: file.sizeBytes,
     sha256: file.sha256,
     is_executable: file.isExecutable,
-  })).sort((left, right) => left.path.localeCompare(right.path));
-  if (canonicalJson(result.rows) !== canonicalJson(expected)) {
+  })).sort(compareByCodeUnitPath);
+  if (canonicalJson(stored) !== canonicalJson(expected)) {
     throw new StandardError({ code: "SKILL_CONTENT_INTEGRITY_FAILED" });
   }
+}
+
+async function activateSkillVersion(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    principalId: string;
+    skillId: string;
+    versionId: string;
+    onlyWhenInactive: boolean;
+    operation: string;
+    requestId: string;
+    traceId: string;
+  }>,
+): Promise<number | null> {
+  const result = await transaction.query<{ version: number }>(
+    `update bakery.skills
+        set active_version_id = $3, updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2
+        and (not $4::boolean or active_version_id is distinct from $3)
+      returning version`,
+    [
+      options.organizationId,
+      options.skillId,
+      options.versionId,
+      options.onlyWhenInactive,
+    ],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  await appendAudit(transaction, {
+    organizationId: options.organizationId,
+    principalId: options.principalId,
+    operation: options.operation,
+    resourceType: "skill_version",
+    resourceId: options.versionId,
+    requestId: options.requestId,
+    traceId: options.traceId,
+  });
+  return row.version;
+}
+
+export async function reactivatePublishedSkillVersion(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    principalId: string;
+    skillId: string;
+    versionId: string;
+    operation: string;
+    requestId: string;
+    traceId: string;
+  }>,
+): Promise<void> {
+  const reactivated = await activateSkillVersion(transaction, {
+    ...options,
+    onlyWhenInactive: true,
+  });
+  if (reactivated === null) return;
+  await appendDomainEvent(transaction, {
+    organizationId: options.organizationId,
+    eventType: "skills.updated",
+    aggregateId: options.skillId,
+    aggregateVersion: reactivated,
+    payload: {
+      resourceId: options.skillId,
+      resourceVersion: reactivated,
+    },
+    traceId: options.traceId,
+  });
 }
 
 /** Finalizes shared local or reserved remote publication under live authority. */
@@ -610,7 +738,9 @@ export async function finalizeSkillVersionPublication(options: {
     organizationId,
     validated.skillId,
     preparation.skill.sourceType,
+    principalId,
     true,
+    preparation.hostInstall,
   );
   const remote = preparation.skill.sourceType !== "local_bundle";
   if (
@@ -624,7 +754,10 @@ export async function finalizeSkillVersionPublication(options: {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
   const license = requireLicense(validated);
-  if (skill.sourceLicense !== null && skill.sourceLicense !== license) {
+  if (
+    skill.sourceLicense !== preparation.skill.sourceLicense ||
+    remote && skill.sourceLicense !== null && skill.sourceLicense !== license
+  ) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
   const final = await transaction.query<SkillVersionRow>(
@@ -633,7 +766,18 @@ export async function finalizeSkillVersionPublication(options: {
     [organizationId, validated.skillId, validated.revision],
   );
   const replay = assertRevisionAvailable(final.rows[0], preparation);
-  if (replay?.status === "published") return replay;
+  if (replay?.status === "published") {
+    await reactivatePublishedSkillVersion(transaction, {
+      organizationId,
+      principalId,
+      skillId: validated.skillId,
+      versionId: replay.id,
+      operation: options.operation,
+      requestId: options.requestId,
+      traceId: options.traceId,
+    });
+    return replay;
+  }
 
   let row: SkillVersionRow;
   if (replay?.status === "draft") {
@@ -643,7 +787,8 @@ export async function finalizeSkillVersionPublication(options: {
     await assertReservedFiles(transaction, preparation);
     const published = await transaction.query<SkillVersionRow>(
       `update bakery.skill_versions
-          set status = 'published', updated_at = now(), version = version + 1
+          set status = 'published', published_at = now(), updated_at = now(),
+              version = version + 1
         where organization_id = $1 and id = $2 and status = 'draft'
         returning ${VERSION_COLUMNS}`,
       [organizationId, identity.versionId],
@@ -668,9 +813,9 @@ export async function finalizeSkillVersionPublication(options: {
       `update bakery.skill_sources
           set license = $3, updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2
-          and (license is null or license = $3)
+          and ($4::boolean or license is null or license = $3)
         returning id`,
-      [organizationId, skill.sourceId, license],
+      [organizationId, skill.sourceId, license, !remote],
     );
     if (source.rows.length !== 1) {
       throw new StandardError({ code: "STATE_CONFLICT" });
@@ -678,8 +823,8 @@ export async function finalizeSkillVersionPublication(options: {
     const inserted = await transaction.query<SkillVersionRow>(
       `insert into bakery.skill_versions (
          id, organization_id, skill_id, revision, source_revision, digest,
-         entry_path, manifest, status, created_by
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'published', $9)
+         entry_path, manifest, status, created_by, published_at
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, 'published', $9, now())
        returning ${VERSION_COLUMNS}`,
       [
         identity.versionId,
@@ -698,25 +843,19 @@ export async function finalizeSkillVersionPublication(options: {
     await insertSkillFiles(transaction, preparation, insertedRow.id);
     row = insertedRow;
   }
-  const active = await transaction.query<{ id: string }>(
-    `update bakery.skills
-        set active_version_id = $3, updated_at = now(), version = version + 1
-      where organization_id = $1 and id = $2
-      returning id`,
-    [organizationId, validated.skillId, row.id],
-  );
-  if (active.rows.length !== 1) {
-    throw new StandardError({ code: "PRECONDITION_FAILED" });
-  }
-  await appendAudit(transaction, {
+  const active = await activateSkillVersion(transaction, {
     organizationId,
     principalId,
+    skillId: validated.skillId,
+    versionId: row.id,
+    onlyWhenInactive: false,
     operation: options.operation,
-    resourceType: "skill_version",
-    resourceId: row.id,
     requestId: options.requestId,
     traceId: options.traceId,
   });
+  if (active === null) {
+    throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
   await appendDomainEvent(transaction, {
     organizationId,
     eventType: "skill.version_created",

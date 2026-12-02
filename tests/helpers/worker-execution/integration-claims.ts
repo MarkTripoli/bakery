@@ -14,6 +14,8 @@ import { withWorkerFixture } from "./scenarios.ts";
 import { claimAssignment } from "./scenarios.ts";
 import { openRepositoryInspectionHarness } from "../repository-inspection.ts";
 import { seedEligibleNonmodelJob } from "./nonmodel-job.ts";
+import { workerActionCapabilities } from "../../../packages/contracts/src/contracts.ts";
+import { assertClaimReplay } from "./replay-assert.ts";
 
 type RejectedClaimPrefix = {
   jobIds: string[];
@@ -209,6 +211,149 @@ Deno.test("concurrent claimers past a rejected prefix lease a successor only onc
     }
   }));
 
+Deno.test("a job for one agent is claimed only by a host that runs that agent", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-harness-claim",
+    });
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+        agentConfig: { harness: "codex" },
+      },
+    );
+    const claimWith = async (capabilities: string[]) => {
+      const claimKey = crypto.randomUUID();
+      const response = await workerRequest(
+        fixture,
+        worker.credential,
+        "/v1/worker/claims",
+        {
+          claimKey,
+          workerHostId: worker.registration.workerHostId,
+          capabilities,
+        },
+        { idempotencyKey: claimKey },
+      );
+      return {
+        status: response.status,
+        body: response.status === 200
+          ? await response.json()
+          : await response.text(),
+      };
+    };
+    const otherAgent = await claimWith([
+      ...workerFixtureCapabilities,
+      "harness:claude_code",
+      "harness:pi",
+    ]);
+    assertEquals(otherAgent, { status: 204, body: "" });
+    const unleased = await fixture.pgDatabase.query(
+      `select id from bakery.job_attempts
+        where organization_id = $1 and job_id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    assertEquals(unleased.rows, []);
+    const sameAgent = await claimWith([
+      ...workerFixtureCapabilities,
+      "harness:claude_code",
+      "harness:codex",
+    ]);
+    assertEquals(sameAgent.status, 200);
+    assertEquals(sameAgent.body.jobId, job.jobId);
+    assertEquals(sameAgent.body.agentConfig, { harness: "codex" });
+  }));
+
+Deno.test("a job that requires a harness goes only to a host that advertises it", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-unenrolled-harness",
+    });
+    const job = await seedEligibleJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+      {
+        action: "quality.check",
+        input: {
+          repositoryId: crypto.randomUUID(),
+          revision: "fixture",
+          checks: ["source.integrity"],
+        },
+        capabilities: [
+          ...workerActionCapabilities("quality.check"),
+          "harness:codex",
+        ],
+      },
+    );
+    const claimAs = async (
+      claimant: Awaited<ReturnType<typeof registeredWorker>>,
+      capabilities: readonly string[],
+    ) => {
+      const claimKey = crypto.randomUUID();
+      const response = await workerRequest(
+        fixture,
+        claimant.credential,
+        "/v1/worker/claims",
+        {
+          claimKey,
+          workerHostId: claimant.registration.workerHostId,
+          capabilities,
+        },
+        { idempotencyKey: claimKey },
+      );
+      return {
+        status: response.status,
+        jobId: response.status === 200
+          ? (await response.json()).jobId
+          : await response.text(),
+      };
+    };
+    assertEquals(await claimAs(worker, workerFixtureCapabilities), {
+      status: 204,
+      jobId: "",
+    });
+    const attempts = await fixture.pgDatabase.query(
+      `select id from bakery.job_attempts
+        where organization_id = $1 and job_id = $2`,
+      [fixture.organizationId, job.jobId],
+    );
+    assertEquals(attempts.rows, []);
+    assertEquals(
+      await claimAs(worker, [...workerFixtureCapabilities, "harness:codex"]),
+      { status: 200, jobId: job.jobId },
+    );
+  }));
+
+Deno.test("a host cannot claim with a harness capability that is not a known agent", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await registeredWorker(fixture, {
+      name: "issue1136-unknown-harness",
+    });
+    const claimKey = crypto.randomUUID();
+    const response = await workerRequest(
+      fixture,
+      worker.credential,
+      "/v1/worker/claims",
+      {
+        claimKey,
+        workerHostId: worker.registration.workerHostId,
+        capabilities: [...workerFixtureCapabilities, "harness:foo"],
+      },
+      { idempotencyKey: claimKey },
+    );
+    await response.body?.cancel();
+    assertEquals(response.status, 403);
+  }));
+
 Deno.test("heartbeat takeovers are ordered and exact retries replay the saved bytes", () =>
   withWorkerFixture(async (fixture) => {
     const worker = await registeredWorker(fixture, {
@@ -389,7 +534,10 @@ Deno.test("lost claim replay rebinds the live attempt before the replacement hea
       },
     );
     assertEquals(replay.status, 200);
-    assertEquals(new Uint8Array(await replay.arrayBuffer()), firstClaimRaw);
+    assertClaimReplay(
+      new Uint8Array(await replay.arrayBuffer()),
+      firstClaimRaw,
+    );
     const eventId = crypto.randomUUID();
     const event = await workerRequest(
       fixture,

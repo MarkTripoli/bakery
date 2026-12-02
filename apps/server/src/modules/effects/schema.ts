@@ -15,6 +15,9 @@ export const MAX_RECONCILIATION_EVIDENCE_BYTES = 4_096;
 /** Target prefix that marks an effect aimed at an integration resource. */
 export const INTEGRATION_TARGET_PREFIX = "integration-resource:";
 
+/** Target prefix that marks a write to a tool on an MCP connection. */
+export const MCP_TARGET_PREFIX = "mcp-tool:";
+
 /** Describes a schema and, for nullable or optional wrappers, the wrapped node too, so the description audit passes. */
 function described<T extends z.ZodType>(schema: T, text: string): T {
   if (schema instanceof z.ZodNullable) {
@@ -55,6 +58,10 @@ export const EFFECT_FAILURE_CODES = [
   "retry_exhausted",
   "provider_rejected",
   "provider_not_sent",
+  "environment_offline",
+  "async_poll_failed",
+  "async_poll_canceled",
+  "async_poll_invalid",
 ] as const;
 
 export const EffectFailureCodeSchema = z.enum(EFFECT_FAILURE_CODES).describe(
@@ -238,6 +245,17 @@ export const ExternalEffectRowSchema = z.strictObject({
       }
     }
   }
+  if (row.target.startsWith(MCP_TARGET_PREFIX)) {
+    // An MCP call names its connection and the snapshot digest the step pinned
+    // (kept in the adapter digest column, rechecked at claim); it carries no
+    // integration account, resource or install.
+    if (row.mcpConnectionId === null) {
+      issue("mcpConnectionId", "MCP effects require this column");
+    }
+    if (row.adapterManifestDigest === null) {
+      issue("adapterManifestDigest", "MCP effects require this column");
+    }
+  }
   const approval = [
     row.approvalId,
     row.approvalStage,
@@ -334,7 +352,12 @@ export const EffectOutcomeSchema = z.discriminatedUnion("kind", [
   }).describe("Outcome of a proven provider write."),
   z.strictObject({
     kind: z.literal("uncertain").describe(
-      "The write may or may not have reached the provider.",
+      "The write may or may not have reached the provider, or started a remote operation that has not ended.",
+    ),
+    remoteId: z.string().min(1).max(400).describe(
+      "Operation key of an asynchronous write the provider accepted, kept so its poll can find it.",
+    ).optional().describe(
+      "Operation key of an asynchronous write the provider accepted, kept so its poll can find it.",
     ),
   }).describe("Outcome that only a read-only reconciliation can settle."),
   z.strictObject({
@@ -378,6 +401,7 @@ export const ReconciliationEvidenceSchema = z.strictObject({
     "threw",
     "denied",
     "identity_drift",
+    "failed",
   ])
     .describe("How the check ended."),
   errorClass: z.string().max(100).describe(

@@ -10,7 +10,10 @@ import {
   withPgTransaction,
 } from "../../platform/database.ts";
 import { resolveOrganizationActor } from "../auth/adapters/authority-postgres.ts";
-import { authorize } from "../auth/application/authorize.ts";
+import {
+  authorize,
+  isOrganizationAdministratorRole,
+} from "../auth/application/authorize.ts";
 import {
   completeSkillImportExecution,
   failSkillImportExecution,
@@ -96,6 +99,7 @@ const nonRetriableImportCodes = new Set([
   "SOURCE_LIMIT_EXCEEDED",
   "SOURCE_ORIGIN_REJECTED",
   "SOURCE_REVISION_MISMATCH",
+  "SOURCE_REVISION_NOT_FOUND",
   "STATE_CONFLICT",
   "UNPROCESSABLE",
 ]);
@@ -131,7 +135,17 @@ async function requireCurrentAuthorityAndSource(
     toPrincipalId(principalId),
     toOrganizationId(checkpoint.organization_id),
   );
-  authorize(actor, "skill:manage", { action: "skills.import" });
+  // A personal import is its owner's own act; an organization import stays an
+  // Admin's, and both are checked again now, not only at admission.
+  authorize(actor, "skill:author", { action: "skills.import" });
+  if (
+    checkpoint.scope === "personal"
+      ? checkpoint.owner_principal_id !== principalId
+      : actor.role === undefined ||
+        !isOrganizationAdministratorRole(actor.role)
+  ) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
   const result = await transaction.query<SourceRow>(
     `select id, source_type, locator, license, enabled
        from bakery.skill_sources
@@ -170,8 +184,15 @@ async function ensureSkillIdentity(
   const existing = await transaction.query<{ id: string }>(
     `select id from bakery.skills
       where organization_id = $1 and source_id = $2 and source_path = $3
+        and scope = $4 and owner_principal_id is not distinct from $5::uuid
       for update`,
-    [checkpoint.organization_id, checkpoint.source_id, checkpoint.source_path],
+    [
+      checkpoint.organization_id,
+      checkpoint.source_id,
+      checkpoint.source_path,
+      checkpoint.scope,
+      checkpoint.owner_principal_id,
+    ],
   );
   let skillId = existing.rows[0]?.id;
   if (!skillId) {
@@ -184,8 +205,8 @@ async function ensureSkillIdentity(
     await transaction.query(
       `insert into bakery.skills (
          id, organization_id, source_id, source_path, slug, name,
-         active_version_id, enabled
-       ) values ($1, $2, $3, $4, $5, $6, null, true)`,
+         active_version_id, enabled, scope, owner_principal_id
+       ) values ($1, $2, $3, $4, $5, $6, null, true, $7, $8)`,
       [
         skillId,
         checkpoint.organization_id,
@@ -193,6 +214,8 @@ async function ensureSkillIdentity(
         checkpoint.source_path,
         `remote-${suffix}`,
         pathName.slice(0, 200),
+        checkpoint.scope,
+        checkpoint.owner_principal_id,
       ],
     );
   }
@@ -206,6 +229,51 @@ async function ensureSkillIdentity(
     skillId,
     ordinal: (latest.rows[0]?.revision ?? 0) + 1,
   });
+}
+
+type VersionTarget = Readonly<{
+  identity: SkillIdentity;
+  sourceRevision: string;
+  validated: Awaited<ReturnType<typeof validatePinnedSkillSource>>;
+}>;
+
+async function resolveVersionTarget(
+  database: PgDatabase,
+  checkpoint: SkillImportCheckpointRow,
+  proof: SkillSourceProof,
+  identity: SkillIdentity,
+): Promise<VersionTarget> {
+  const validate = (revision: number) =>
+    validatePinnedSkillSource({
+      proof,
+      skillId: identity.skillId,
+      revision,
+      registeredLicense: checkpoint.registered_license,
+    });
+  const next = await validate(identity.ordinal);
+  const existing = await withPgTransaction(
+    database,
+    (transaction) =>
+      transaction.query<{ revision: number; source_revision: string }>(
+        `select revision, source_revision from bakery.skill_versions
+          where organization_id = $1 and skill_id = $2 and digest = $3`,
+        [checkpoint.organization_id, identity.skillId, next.version.digest],
+      ),
+  );
+  const same = existing.rows[0];
+  if (!same) {
+    return { identity, sourceRevision: proof.sourceRevision, validated: next };
+  }
+  return {
+    identity: Object.freeze({
+      skillId: identity.skillId,
+      ordinal: same.revision,
+    }),
+    sourceRevision: same.source_revision,
+    validated: same.revision === identity.ordinal
+      ? next
+      : await validate(same.revision),
+  };
 }
 
 function reservationInventory(preparation: SkillVersionPublicationPreparation) {
@@ -341,6 +409,12 @@ export async function executeSkillImport(
 
   let proof = await fetchProof(execution);
   assertProof(execution, proof);
+  await validatePinnedSkillSource({
+    proof,
+    skillId: crypto.randomUUID(),
+    revision: 1,
+    registeredLicense: execution.registered_license,
+  });
   execution = await withPgTransaction(
     options.database,
     (transaction) =>
@@ -362,12 +436,12 @@ export async function executeSkillImport(
         execution.requested_by,
       ),
   );
-  let validated = await validatePinnedSkillSource({
+  const reserveTarget = await resolveVersionTarget(
+    options.database,
+    execution,
     proof,
-    skillId: identity.skillId,
-    revision: identity.ordinal,
-    registeredLicense: execution.registered_license,
-  });
+    identity,
+  );
   let preparation = await withPgTransaction(
     options.database,
     (transaction) =>
@@ -375,9 +449,9 @@ export async function executeSkillImport(
         transaction,
         execution,
         execution.requested_by,
-        validated.version,
-        proof.sourceRevision,
-        identity,
+        reserveTarget.validated.version,
+        reserveTarget.sourceRevision,
+        reserveTarget.identity,
       ),
   );
   execution = await withPgTransaction(
@@ -412,12 +486,16 @@ export async function executeSkillImport(
   if (execution.skill_id === null || execution.ordinal === null) {
     throw new StandardError({ code: "STATE_CONFLICT" });
   }
-  validated = await validatePinnedSkillSource({
+  const target = await resolveVersionTarget(
+    options.database,
+    execution,
     proof,
-    skillId: execution.skill_id,
-    revision: execution.ordinal,
-    registeredLicense: execution.registered_license,
-  });
+    {
+      skillId: execution.skill_id,
+      ordinal: execution.ordinal,
+    },
+  );
+  const validated = target.validated;
   preparation = await withPgTransaction(
     options.database,
     (transaction) =>
@@ -426,7 +504,7 @@ export async function executeSkillImport(
         execution,
         execution.requested_by,
         validated.version,
-        proof.sourceRevision,
+        target.sourceRevision,
       ),
   );
   const objectProof = await readStoredProof(
@@ -442,7 +520,7 @@ export async function executeSkillImport(
         current,
         current.requested_by,
         validated.version,
-        proof.sourceRevision,
+        target.sourceRevision,
       );
       const version = await finalizeSkillVersionPublication({
         transaction,

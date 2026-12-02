@@ -1,6 +1,7 @@
 {
   "name": "@bakery/integration-sdk",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "exports": {
@@ -15,6 +16,7 @@
   },
   "dependencies": {
     "@bakery/contracts": "workspace:*",
-    "zod": "4.5.4"
+    "@bakery/i18n": "workspace:*",
+    "zod": "4.6.7"
   }
 }

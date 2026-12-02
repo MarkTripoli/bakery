@@ -1,7 +1,9 @@
 import { StandardError } from "@bakery/contracts/http";
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
 import { releaseCoordinatorJobReservation } from "./coordinator-jobs.ts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
+import { hostMeetsJobRequirements } from "./job-platform.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { persistAssignmentRejectionBudgetEvidence } from "./budget-release.ts";
 import type { PgTransactionClient } from "./postgres.ts";
@@ -61,6 +63,14 @@ type WorkflowLifecycleContext = {
   repositoryId: string | null;
   conversationId: string;
   originalTraceId: string | null;
+  /**
+   * The W3C span context of the request that created the run, from the
+   * `run.requested` event. This is the trace a worker's claim should continue:
+   * the claim request itself comes from the worker and carries no context of
+   * its own, so without this every assignment starts a root trace and the
+   * originating request disappears at the process boundary.
+   */
+  originalTraceparent: string | null;
   runStatus: string;
   stepStatus: string;
   taskStatus: string;
@@ -81,6 +91,7 @@ async function loadWorkflowLifecycleContext(
             task.repository_id as "repositoryId",
             task.conversation_id as "conversationId",
             original_request.trace_id as "originalTraceId",
+            original_request.traceparent as "originalTraceparent",
             run.status as "runStatus", step.status as "stepStatus",
             task.status as "taskStatus", task.current_run_id as "taskCurrentRunId",
             job.status as "jobStatus", job.max_attempts as "maxAttempts"
@@ -95,7 +106,7 @@ async function loadWorkflowLifecycleContext(
          on task.organization_id = run.organization_id
         and task.id = run.task_id
        left join lateral (
-         select event.trace_id
+         select event.trace_id, event.traceparent
            from bakery.domain_events event
           where event.organization_id = run.organization_id
             and event.aggregate_id = run.id
@@ -243,7 +254,7 @@ export async function markJobAssignmentPayloadInvalid(
               finished_at = current_timestamp, updated_at = current_timestamp,
               version = version + 1
         where organization_id = $1 and id = $2
-          and status not in ('completed', 'failed', 'canceled', 'blocked')`,
+          and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
       [options.organizationId, context.runStepId, JSON.stringify(safeError)],
     );
     const run = await transaction.query<{ version: number }>(
@@ -252,7 +263,7 @@ export async function markJobAssignmentPayloadInvalid(
               engine_owner_token = null, engine_owner_lease_expires_at = null,
               updated_at = current_timestamp, version = version + 1
         where organization_id = $1 and id = $2
-          and status not in ('completed', 'failed', 'canceled', 'blocked')
+          and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
         returning version`,
       [options.organizationId, context.runId],
     );
@@ -333,7 +344,9 @@ export async function markJobAssignmentPayloadInvalid(
 }
 
 function protectedLifecycleStatus(status: string): boolean {
-  return ["completed", "failed", "canceled", "blocked"].includes(status);
+  return ["completed", "failed", "canceled", "blocked", "needs_human"].includes(
+    status,
+  );
 }
 
 async function attemptBudget(
@@ -417,7 +430,7 @@ async function finalizeWorkflowFailure(
             updated_at = current_timestamp,
             version = version + 1
       where organization_id = $1 and id = $2
-        and status not in ('completed', 'failed', 'canceled', 'blocked')`,
+        and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')`,
     [context.organizationId, context.runStepId],
   );
   const runUpdate = await transaction.query<{ version: number }>(
@@ -425,7 +438,7 @@ async function finalizeWorkflowFailure(
         set status = 'failed', finished_at = current_timestamp,
             updated_at = current_timestamp, version = version + 1
       where organization_id = $1 and id = $2
-        and status not in ('completed', 'failed', 'canceled', 'blocked')
+        and status not in ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
       returning version`,
     [context.organizationId, context.runId],
   );
@@ -907,6 +920,23 @@ export async function requeueRetryableAttemptFailure(
   return true;
 }
 
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
+}
+
+function claimedCapabilities(
+  storedValue: unknown,
+  claimValue: unknown,
+): readonly string[] {
+  const stored = stringList(storedValue);
+  const claimed = stringList(claimValue);
+  if (claimed.length === 0) return stored;
+  const allowed = hostAllowedCapabilities(stored, claimed);
+  return claimed.filter((capability) => allowed.includes(capability));
+}
+
 export async function rebindLiveClaimAttempt(
   transaction: PgTransactionClient,
   identity: WorkerIdentity,
@@ -915,21 +945,25 @@ export async function rebindLiveClaimAttempt(
 ): Promise<boolean> {
   if (attemptId) {
     const attempt = await transaction.query<
-      { job_id: string; run_step_id: string | null; action: string }
+      {
+        job_id: string;
+        run_step_id: string | null;
+        action: string;
+        claim_capabilities: unknown;
+      }
     >(
-      `select job.id as job_id, job.run_step_id, job.action
+      `select job.id as job_id, job.run_step_id, job.action,
+              attempt.claim_capabilities
          from bakery.job_attempts attempt
          join bakery.jobs job on job.organization_id = attempt.organization_id and job.id = attempt.job_id
         where attempt.organization_id = $1 and attempt.id = $2 and attempt.worker_host_id = $3`,
       [identity.host.organizationId, attemptId, identity.host.id],
     );
     const row = attempt.rows[0];
+    const capabilities = row === undefined
+      ? []
+      : claimedCapabilities(identity.host.capabilities, row.claim_capabilities);
     if (row?.action === COORDINATOR_TURN_ACTION && row.run_step_id === null) {
-      // Standalone job: no run admission. The host must still advertise the
-      // model capability the claim required.
-      const capabilities = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities
-        : [];
       if (!capabilities.includes("model")) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
@@ -939,15 +973,11 @@ export async function rebindLiveClaimAttempt(
         identity.host.organizationId,
         row.job_id,
       );
-      const capabilities = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities
-        : [];
       if (
-        requirements.capabilities.some((capability) =>
-          !capabilities.includes(capability)
-        ) ||
-        (requirements.platform !== undefined &&
-          requirements.platform !== identity.host.os)
+        !hostMeetsJobRequirements(requirements, {
+          os: identity.host.os,
+          capabilities,
+        })
       ) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }

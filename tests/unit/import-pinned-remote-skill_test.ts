@@ -96,6 +96,11 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
       if (args[0] === "init" || args.includes("fetch")) {
         return Promise.resolve(new Uint8Array());
       }
+      if (args.includes("ls-remote")) {
+        return Promise.resolve(
+          encoder.encode(`${resolvedCommit}\trefs/tags/v1.2.3\n`),
+        );
+      }
       if (args[0] === "rev-parse") {
         return Promise.resolve(encoder.encode(`${resolvedCommit}\n`));
       }
@@ -145,7 +150,7 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
   assertEquals(fetch.executable, "/usr/bin/git");
   assertEquals(fetch.clearEnv, true);
   assertEquals(fetch.env, SKILL_SOURCE_GIT_LOOPBACK_ENVIRONMENT);
-  assertEquals(fetch.stderr, "null");
+  assertEquals(fetch.stderr, "piped");
   assertEquals(fetch.args, [
     "-c",
     "credential.helper=",
@@ -155,10 +160,21 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
     "http.followRedirects=false",
     "-c",
     "protocol.version=2",
+    "-c",
+    "http.curloptResolve=127.0.0.1:43127:127.0.0.1",
     "fetch",
     "--no-tags",
     "--depth=1",
     "--filter=blob:none",
+    "--",
+    "http://127.0.0.1:43127/repository.git",
+    "v1.2.3",
+  ]);
+
+  const listing = invocations.find((invocation) =>
+    invocation.args.includes("ls-remote")
+  );
+  assertEquals(listing?.args.slice(-3), [
     "--",
     "http://127.0.0.1:43127/repository.git",
     "v1.2.3",
@@ -177,6 +193,10 @@ Deno.test("Git proof fixes argv and environment then retries the persisted commi
     invocation.args.includes("fetch")
   );
   assertEquals(retryFetch?.args.at(-1), commit);
+  assertEquals(
+    invocations.some((invocation) => invocation.args.includes("ls-remote")),
+    false,
+  );
 
   resolvedCommit = changedCommit;
   await assertRejects(
@@ -237,6 +257,7 @@ Deno.test("Run projection preserves workflow compatibility and import null owner
     inngest_run_id: null,
     status: "queued" as const,
     budget_limit_usd: "0",
+    environment: "live",
     started_at: null,
     finished_at: null,
     created_at: "2026-01-01T00:00:00.000Z",

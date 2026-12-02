@@ -16,9 +16,12 @@ import {
 } from "./installation-settings.ts";
 import { orgHeader } from "./account-settings.ts";
 import { authRequest, enrollTotp, sessionCookie } from "./auth.ts";
+import { signInDesktop } from "./desktop-sign-in.ts";
 import { connectClient, registerTestClient } from "./oauth-mcp.ts";
 import { createFakeGitHubApp } from "./fake-github-app.ts";
 import { seedRigIntegration } from "./external-effects.ts";
+import { seedFundedModelJob } from "./funded-model-job.ts";
+import { seedEligibleNonmodelJob } from "./worker-execution/nonmodel-job.ts";
 
 /** An exact grant body for the audit matrix (#20). */
 function integrationGrantBody(principalId: string) {
@@ -31,6 +34,18 @@ function integrationGrantBody(principalId: string) {
 }
 
 /** SCIM bearer secrets the matrix was issued; the no-secret test hunts for them. */
+/** A saved email setup with no password, so the matrix needs no secrets key. */
+function emailSettingsBody() {
+  return {
+    host: "smtp.example.com",
+    port: 587,
+    security: "starttls",
+    username: "audit-matrix",
+    fromAddress: "audit-matrix@example.com",
+    fromName: "Bakery",
+  };
+}
+
 export const matrixScimSecrets: string[] = [];
 
 /** Access-token secrets the matrix minted; no audit row may echo them or their digests. */
@@ -95,6 +110,9 @@ export async function matrixSecretsKey() {
     githubAppClient: matrixGitHub.client,
     /** No audit case reaches a storage provider: the probe answers verified. */
     skillStorageProbe: () => Promise.resolve("verified" as const),
+    /** Nor does one reach a backup bucket: the destination test answers verified. */
+    backupDestinationProbe: () =>
+      Promise.resolve({ outcome: "verified" as const, detail: null }),
     remove: () => Deno.remove(directory, { recursive: true }),
   };
 }
@@ -104,6 +122,142 @@ export async function matrixSecretsKey() {
  * request leaves no row for its operation, then a success request leaves
  * exactly one, attributed and scoped as declared. Returns every produced row.
  */
+/** A telemetry destination that needs no secret, so no secrets key is involved. */
+function telemetryDestinationBody() {
+  return {
+    kind: "otlp",
+    name: `Audit matrix ${crypto.randomUUID()}`,
+    measurements: ["results"],
+    values: { address: "https://collector.example.test" },
+  };
+}
+
+/** The body that binds the seeded agent version to the seeded tool (#436). */
+function capabilityBindingBody(state: Record<string, string>) {
+  return {
+    agentVersionId: state.bindingAgentVersion,
+    mcpConnectionId: state.bindingConnection,
+    allowedOperations: ["create_note"],
+    required: false,
+  };
+}
+
+/**
+ * What toolGatewayCalls.settle and capabilityBindings.create need (#436): an
+ * enabled MCP connection, an agent version, and a write the gateway sent from a
+ * live attempt whose outcome never came back, as the server records it.
+ */
+async function seedToolGatewayCall(f: InstallationFixture) {
+  const db = f.pgDatabase;
+  const org = f.organizationId;
+  await seedFundedModelJob(db, org, f.adminId!);
+  const agent = await db.query<{ id: string }>(
+    `select id from bakery.agent_versions where organization_id = $1
+      order by created_at desc limit 1`,
+    [org],
+  );
+  const seed = await seedEligibleNonmodelJob(db, org, f.adminId!);
+  const serverId = crypto.randomUUID();
+  const connectionId = crypto.randomUUID();
+  await db.query(
+    `insert into bakery.mcp_servers (id, organization_id, slug, name, transport, launch_spec, endpoint_template, config_schema, required_capabilities, source_revision, enabled, version)
+     values ($1, $2, $3, 'Audit docs', 'streamable_http', '{}'::jsonb, 'https://mcp.example.com/mcp', '{}'::jsonb, '[]'::jsonb, 'rev', true, 1)`,
+    [serverId, org, `audit-${serverId.slice(0, 8)}`],
+  );
+  await db.query(
+    `insert into bakery.mcp_connections (id, organization_id, server_id, label, config, enabled_capabilities, status, version)
+     values ($1, $2, $3, 'Audit docs', '{}'::jsonb, '["create_note"]'::jsonb, 'enabled', 1)`,
+    [connectionId, org, serverId],
+  );
+  await db.query(
+    `insert into bakery.mcp_capability_snapshots (id, organization_id, connection_id, observed_at, protocol_version, manifest, digest)
+     values ($1, $2, $3, now(), '2026-07-28', $4::jsonb, $5)`,
+    [
+      crypto.randomUUID(),
+      org,
+      connectionId,
+      JSON.stringify({
+        tools: [{
+          name: "create_note",
+          description: "create a note",
+          inputSchema: { type: "object" },
+        }],
+      }),
+      "c".repeat(64),
+    ],
+  );
+  const ids = {
+    workerPrincipalId: crypto.randomUUID(),
+    hostId: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
+    attemptId: crypto.randomUUID(),
+  };
+  await db.query(
+    `insert into bakery.principals (id, display_name, principal_type)
+     values ($1, 'Audit matrix worker', 'worker')`,
+    [ids.workerPrincipalId],
+  );
+  await db.query(
+    `insert into bakery.worker_hosts (id, organization_id, principal_id, principal_type, name,
+       os, architecture, capabilities, slots, credential_hash, worker_session_id,
+       worker_session_generation, adapter_capabilities)
+     values ($1, $2, $3, 'worker', 'Audit matrix host', 'linux', 'x64', '[]', 1, $4, $5, 0, '[]'::jsonb)`,
+    [
+      ids.hostId,
+      org,
+      ids.workerPrincipalId,
+      `audit-${ids.hostId}`,
+      ids.sessionId,
+    ],
+  );
+  await db.query(
+    `update bakery.jobs set status = 'running', current_fence = 1
+      where organization_id = $1 and id = $2`,
+    [org, seed.jobId],
+  );
+  await db.query(
+    `insert into bakery.job_attempts (id, organization_id, job_id, worker_host_id,
+       worker_session_id, worker_session_generation, attempt_no, fence, lease_token_hash,
+       lease_expires_at, status, started_at)
+     values ($1, $2, $3, $4, $5, 0, 1, 1, $6, clock_timestamp() + interval '30 minutes', 'running', clock_timestamp())`,
+    [
+      ids.attemptId,
+      org,
+      seed.jobId,
+      ids.hostId,
+      ids.sessionId,
+      `lease-${ids.attemptId}`,
+    ],
+  );
+  const call = await db.query<{ id: string }>(
+    `insert into bakery.tool_gateway_calls (organization_id, attempt_id, idempotency_key, mcp_connection_id, tool_name, snapshot_digest, arguments_digest, read_only, status)
+     values ($1, $2, $3, $4, 'create_note', $5, $6, false, 'sent')
+     returning id`,
+    [
+      org,
+      ids.attemptId,
+      crypto.randomUUID(),
+      connectionId,
+      "c".repeat(64),
+      "a".repeat(64),
+    ],
+  );
+  return {
+    connectionId,
+    agentVersionId: agent.rows[0]!.id,
+    callId: call.rows[0]!.id,
+  };
+}
+
+/** An alert channel pointed at a closed local port, so a test send reaches nothing. */
+function alertChannelBody() {
+  return {
+    kind: "webhook",
+    name: `Audit matrix ${crypto.randomUUID()}`,
+    values: { address: "http://127.0.0.1:1" },
+  };
+}
+
 export async function runAuditMatrix(
   f: InstallationFixture,
   matrixActions: readonly string[] = AUDIT_MATRIX_ACTIONS,
@@ -111,6 +265,8 @@ export async function runAuditMatrix(
   const produced: MatrixRow[] = [];
   const org = orgHeader(f.organizationId);
   const developer = f.developerCookie;
+  let telemetryDestination: { id: string; version: number } | undefined;
+  let alertChannel: { id: string; version: number } | undefined;
   const suffix = crypto.randomUUID().slice(0, 8);
   const state: Record<string, string> = {};
   const rowsFor = async (operation: string) =>
@@ -429,6 +585,86 @@ export async function runAuditMatrix(
       }),
     },
     {
+      operation: "browserSessions.revokeCurrent",
+      failure: () =>
+        f.app.fetch(
+          new Request(
+            `${
+              new URL(f.config.auth!.publicOrigin).origin
+            }/v1/me/sessions/revoke-current`,
+            {
+              method: "POST",
+              headers: { origin: f.config.auth!.publicOrigin },
+            },
+          ),
+        ),
+      success: async () => {
+        // A second sign-in of its own, so ending it leaves the matrix's admin session alone.
+        const second = await f.app.fetch(
+          authRequest("/api/auth/sign-in/email", {
+            email: f.adminEmail,
+            password: f.password,
+          }),
+        );
+        assertEquals(second.status, 200);
+        const sessions = await json(
+          await call(f, "GET", "/v1/me/sessions", sessionCookie(second), {
+            headers: org,
+          }),
+        );
+        const current = (sessions.items as { id: string; current: boolean }[])
+          .find((item) => item.current)!;
+        return {
+          response: await call(
+            f,
+            "POST",
+            "/v1/me/sessions/revoke-current",
+            sessionCookie(second),
+            { body: {}, headers: { ...org, "Idempotency-Key": key() } },
+          ),
+          organizationId: null,
+          resourceId: current.id,
+        };
+      },
+    },
+    {
+      operation: "desktopHandoffs.create",
+      // A browser cookie session may not ask for a code: refused, no row.
+      failure: () =>
+        call(f, "POST", "/v1/desktop-handoffs", f.adminCookie, {
+          body: { returnTo: "/projects" },
+          headers: org,
+        }),
+      success: async () => {
+        const desktop = await signInDesktop(f, f.adminCookie);
+        const response = await f.app.fetch(
+          new Request(
+            `${
+              new URL(f.config.auth!.publicOrigin).origin
+            }/v1/desktop-handoffs`,
+            {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${desktop.credential}`,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({ returnTo: "/projects" }),
+            },
+          ),
+        );
+        const row = await f.pgDatabase.query<{ id: string }>(
+          `select id from bakery.desktop_handoffs
+            where desktop_session_id = $1`,
+          [desktop.sessionId],
+        );
+        return {
+          response,
+          organizationId: null,
+          resourceId: row.rows[0]?.id,
+        };
+      },
+    },
+    {
       operation: "userPreferences.update",
       failure: () =>
         adminCall("PATCH", "/v1/user-preferences", {
@@ -560,6 +796,29 @@ export async function runAuditMatrix(
       }),
     },
     {
+      // Runs after the developer's installation administrator grant is
+      // revoked, so only installation authority can refuse the developer.
+      operation: "passwordResetLinks.create",
+      failure: () =>
+        call(f, "POST", "/v1/installation/password-resets", developer, {
+          body: { principalId: f.adminId },
+        }),
+      success: async () => {
+        const response = await call(
+          f,
+          "POST",
+          "/v1/installation/password-resets",
+          f.adminCookie,
+          { body: { principalId: f.developerId } },
+        );
+        return {
+          response,
+          organizationId: null,
+          resourceId: String((await response.clone().json()).id),
+        };
+      },
+    },
+    {
       // Needs the fixture's mounted secrets key; runs after the developer's
       // installation administrator grant is revoked.
       operation: "integrationAppRegistrations.begin",
@@ -619,6 +878,35 @@ export async function runAuditMatrix(
       },
     },
     {
+      // A client secret is write-only: the audit row records the provider and a
+      // revision, never the secret itself.
+      operation: "integrationClientCredentials.put",
+      failure: () =>
+        call(f, "PUT", "/v1/integration-client-credentials/linear", developer, {
+          body: {
+            clientId: "audit-matrix-client",
+            clientSecret: "audit-matrix-client-secret",
+          },
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "PUT",
+          "/v1/integration-client-credentials/linear",
+          f.adminCookie,
+          {
+            body: {
+              clientId: "audit-matrix-client",
+              clientSecret: "audit-matrix-client-secret",
+            },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
       // Saves first so the verification below probes the injected result.
       operation: "skillStorageSettings.put",
       failure: () =>
@@ -667,6 +955,541 @@ export async function runAuditMatrix(
           "/v1/installation/skill-storage/verification",
           f.adminCookie,
           { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "telemetryDestinations.create",
+      failure: () =>
+        call(f, "POST", "/v1/installation/telemetry-destinations", developer, {
+          body: telemetryDestinationBody(),
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => {
+        const response = await call(
+          f,
+          "POST",
+          "/v1/installation/telemetry-destinations",
+          f.adminCookie,
+          {
+            body: telemetryDestinationBody(),
+            headers: { "Idempotency-Key": key() },
+          },
+        );
+        if (response.status === 201) {
+          telemetryDestination = await response.clone().json() as {
+            id: string;
+            version: number;
+          };
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      operation: "telemetryDestinations.update",
+      failure: () =>
+        call(
+          f,
+          "PATCH",
+          `/v1/installation/telemetry-destinations/${
+            telemetryDestination?.id ?? crypto.randomUUID()
+          }`,
+          developer,
+          {
+            body: { enabled: false },
+            headers: { "Idempotency-Key": key(), "If-Match": '"1"' },
+          },
+        ),
+      success: async () => {
+        const response = await call(
+          f,
+          "PATCH",
+          `/v1/installation/telemetry-destinations/${telemetryDestination!.id}`,
+          f.adminCookie,
+          {
+            body: { enabled: false },
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${telemetryDestination!.version}"`,
+            },
+          },
+        );
+        if (response.status === 200) {
+          telemetryDestination = await response.clone().json() as {
+            id: string;
+            version: number;
+          };
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      // Points at a closed local port, so it answers not accepted and reaches nothing.
+      operation: "telemetryDestinations.test",
+      failure: () =>
+        call(
+          f,
+          "POST",
+          "/v1/installation/telemetry-destination-tests",
+          developer,
+          {
+            body: { kind: "otlp", values: { address: "http://127.0.0.1:1" } },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/telemetry-destination-tests",
+          f.adminCookie,
+          {
+            body: { kind: "otlp", values: { address: "http://127.0.0.1:1" } },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "telemetryDestinations.delete",
+      failure: () =>
+        call(
+          f,
+          "DELETE",
+          `/v1/installation/telemetry-destinations/${
+            telemetryDestination?.id ?? crypto.randomUUID()
+          }`,
+          developer,
+          { headers: { "Idempotency-Key": key(), "If-Match": '"1"' } },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "DELETE",
+          `/v1/installation/telemetry-destinations/${telemetryDestination!.id}`,
+          f.adminCookie,
+          {
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${telemetryDestination!.version}"`,
+            },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "backups.start",
+      failure: () =>
+        call(f, "POST", "/v1/installation/backups", developer, {
+          body: {},
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/backups",
+          f.adminCookie,
+          { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "backupRunnerCredential.issue",
+      failure: () =>
+        call(
+          f,
+          "POST",
+          "/v1/installation/backup-runner/credential",
+          developer,
+          { body: {} },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/backup-runner/credential",
+          f.adminCookie,
+          { body: {} },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "backupSchedule.put",
+      failure: () =>
+        call(f, "PUT", "/v1/installation/backup-schedule", developer, {
+          body: {
+            enabled: true,
+            interval: "daily",
+            timeOfDayUtc: "03:00",
+            daysToKeep: 30,
+          },
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "PUT",
+          "/v1/installation/backup-schedule",
+          f.adminCookie,
+          {
+            body: {
+              enabled: true,
+              interval: "daily",
+              timeOfDayUtc: "03:00",
+              daysToKeep: 30,
+            },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "backupPointInTime.put",
+      failure: () =>
+        call(f, "PUT", "/v1/installation/backup-point-in-time", developer, {
+          body: { enabled: true },
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "PUT",
+          "/v1/installation/backup-point-in-time",
+          f.adminCookie,
+          {
+            body: { enabled: true },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      // Saves first so the test below has a destination to send to.
+      operation: "backupOffsite.put",
+      failure: () =>
+        call(f, "PUT", "/v1/installation/backup-offsite", developer, {
+          body: {
+            endpoint: "http://127.0.0.1:9000",
+            region: "us-east-1",
+            bucket: "audit-matrix-bucket",
+            accessKeyId: "audit-matrix-access",
+            secretAccessKey: "audit-matrix-secret",
+          },
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "PUT",
+          "/v1/installation/backup-offsite",
+          f.adminCookie,
+          {
+            body: {
+              endpoint: "http://127.0.0.1:9000",
+              region: "us-east-1",
+              bucket: "audit-matrix-bucket",
+              accessKeyId: "audit-matrix-access",
+              secretAccessKey: "audit-matrix-secret",
+            },
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "backupOffsite.verify",
+      failure: () =>
+        call(
+          f,
+          "POST",
+          "/v1/installation/backup-offsite/verification",
+          developer,
+          { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/backup-offsite/verification",
+          f.adminCookie,
+          { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      // Runs while email is off, so it answers not_configured and sends nothing.
+      operation: "emailSettings.test",
+      failure: () =>
+        call(f, "POST", "/v1/installation/email/test", developer, {
+          body: {},
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/email/test",
+          f.adminCookie,
+          { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "alertChannels.create",
+      failure: () =>
+        call(f, "POST", "/v1/installation/alert-channels", developer, {
+          body: alertChannelBody(),
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => {
+        const response = await call(
+          f,
+          "POST",
+          "/v1/installation/alert-channels",
+          f.adminCookie,
+          {
+            body: alertChannelBody(),
+            headers: { "Idempotency-Key": key() },
+          },
+        );
+        if (response.status === 201) {
+          alertChannel = (await response.clone().json() as {
+            channel: { id: string; version: number };
+          }).channel;
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      operation: "alertChannels.update",
+      failure: () =>
+        call(
+          f,
+          "PATCH",
+          `/v1/installation/alert-channels/${
+            alertChannel?.id ?? crypto.randomUUID()
+          }`,
+          developer,
+          {
+            body: { enabled: false },
+            headers: { "Idempotency-Key": key(), "If-Match": '"1"' },
+          },
+        ),
+      success: async () => {
+        const response = await call(
+          f,
+          "PATCH",
+          `/v1/installation/alert-channels/${alertChannel!.id}`,
+          f.adminCookie,
+          {
+            body: { enabled: false },
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${alertChannel!.version}"`,
+            },
+          },
+        );
+        if (response.status === 200) {
+          alertChannel = await response.clone().json() as {
+            id: string;
+            version: number;
+          };
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      // Points at a closed local port, so it answers not accepted and reaches nothing.
+      operation: "alertChannels.test",
+      failure: () =>
+        call(
+          f,
+          "POST",
+          `/v1/installation/alert-channels/${
+            alertChannel?.id ?? crypto.randomUUID()
+          }/tests`,
+          developer,
+          { headers: { "Idempotency-Key": key() } },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          `/v1/installation/alert-channels/${alertChannel!.id}/tests`,
+          f.adminCookie,
+          { headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "alertRules.update",
+      failure: () =>
+        call(f, "PATCH", "/v1/installation/alert-rules", developer, {
+          body: { rule: "queue_age", enabled: true },
+          headers: { "Idempotency-Key": key(), "If-Match": '"1"' },
+        }),
+      success: async () => {
+        // Write the rule's own value back, so the matrix leaves it as it found it.
+        const read = await call(
+          f,
+          "GET",
+          "/v1/installation/alert-rules",
+          f.adminCookie,
+          {},
+        );
+        const rule = ((await read.json()) as {
+          rules: { rule: string; version: number; enabled: boolean }[];
+        }).rules.find((r) => r.rule === "queue_age")!;
+        return {
+          response: await call(
+            f,
+            "PATCH",
+            "/v1/installation/alert-rules",
+            f.adminCookie,
+            {
+              body: { rule: "queue_age", enabled: rule.enabled },
+              headers: {
+                "Idempotency-Key": key(),
+                "If-Match": `"${rule.version}"`,
+              },
+            },
+          ),
+          organizationId: null,
+        };
+      },
+    },
+    {
+      // With no channel to send to it reaches nothing, and is still recorded.
+      operation: "alerts.sendTest",
+      failure: () =>
+        call(f, "POST", "/v1/installation/alert-tests", developer, {
+          body: {},
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "POST",
+          "/v1/installation/alert-tests",
+          f.adminCookie,
+          { body: {}, headers: { "Idempotency-Key": key() } },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "alertChannels.rotateSecret",
+      failure: () =>
+        call(
+          f,
+          "POST",
+          `/v1/installation/alert-channels/${
+            alertChannel?.id ?? crypto.randomUUID()
+          }/secret-rotations`,
+          developer,
+          { headers: { "Idempotency-Key": key(), "If-Match": '"1"' } },
+        ),
+      success: async () => {
+        const response = await call(
+          f,
+          "POST",
+          `/v1/installation/alert-channels/${
+            alertChannel!.id
+          }/secret-rotations`,
+          f.adminCookie,
+          {
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${alertChannel!.version}"`,
+            },
+          },
+        );
+        if (response.status === 200) {
+          alertChannel = (await response.clone().json() as {
+            channel: { id: string; version: number };
+          }).channel;
+        }
+        return { response, organizationId: null };
+      },
+    },
+    {
+      operation: "alertChannels.delete",
+      failure: () =>
+        call(
+          f,
+          "DELETE",
+          `/v1/installation/alert-channels/${
+            alertChannel?.id ?? crypto.randomUUID()
+          }`,
+          developer,
+          { headers: { "Idempotency-Key": key(), "If-Match": '"1"' } },
+        ),
+      success: async () => ({
+        response: await call(
+          f,
+          "DELETE",
+          `/v1/installation/alert-channels/${alertChannel!.id}`,
+          f.adminCookie,
+          {
+            headers: {
+              "Idempotency-Key": key(),
+              "If-Match": `"${alertChannel!.version}"`,
+            },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "emailSettings.put",
+      failure: () =>
+        call(f, "PUT", "/v1/installation/email", developer, {
+          body: emailSettingsBody(),
+          headers: { "Idempotency-Key": key() },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "PUT",
+          "/v1/installation/email",
+          f.adminCookie,
+          {
+            body: emailSettingsBody(),
+            headers: { "Idempotency-Key": key() },
+          },
+        ),
+        organizationId: null,
+      }),
+    },
+    {
+      operation: "emailSettings.delete",
+      failure: () =>
+        call(f, "DELETE", "/v1/installation/email", developer, {
+          body: {},
+          headers: { "Idempotency-Key": key(), "If-Match": '"v1"' },
+        }),
+      success: async () => ({
+        response: await call(
+          f,
+          "DELETE",
+          "/v1/installation/email",
+          f.adminCookie,
+          {
+            body: {},
+            headers: { "Idempotency-Key": key(), "If-Match": '"v1"' },
+          },
         ),
         organizationId: null,
       }),
@@ -755,6 +1578,66 @@ export async function runAuditMatrix(
         ),
         organizationId: f.organizationId,
         resourceId: state.permissionGrant,
+      }),
+    },
+    {
+      // #436: an Admin binds an agent version to one exact MCP tool.
+      operation: "capabilityBindings.create",
+      failure: async () => {
+        const seeded = await seedToolGatewayCall(f);
+        state.bindingConnection = seeded.connectionId;
+        state.bindingAgentVersion = seeded.agentVersionId;
+        state.gatewayCall = seeded.callId;
+        return await developerCall("POST", "/v1/capability-bindings", {
+          body: capabilityBindingBody(state),
+        });
+      },
+      success: async () => {
+        const response = await adminCall("POST", "/v1/capability-bindings", {
+          body: capabilityBindingBody(state),
+        });
+        const created = await json(response.clone());
+        state.capabilityBinding = String(created.id);
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: state.capabilityBinding,
+        };
+      },
+    },
+    {
+      operation: "capabilityBindings.delete",
+      failure: () =>
+        developerCall(
+          "DELETE",
+          `/v1/capability-bindings/${state.capabilityBinding}`,
+        ),
+      success: async () => ({
+        response: await adminCall(
+          "DELETE",
+          `/v1/capability-bindings/${state.capabilityBinding}`,
+        ),
+        organizationId: f.organizationId,
+        resourceId: state.capabilityBinding,
+      }),
+    },
+    {
+      // #436: an Admin records the outcome of a write the gateway sent.
+      operation: "toolGatewayCalls.settle",
+      failure: () =>
+        developerCall(
+          "POST",
+          `/v1/tool-gateway-calls/${state.gatewayCall}/settlement`,
+          { body: { status: "completed" } },
+        ),
+      success: async () => ({
+        response: await adminCall(
+          "POST",
+          `/v1/tool-gateway-calls/${state.gatewayCall}/settlement`,
+          { body: { status: "completed" } },
+        ),
+        organizationId: f.organizationId,
+        resourceId: state.gatewayCall,
       }),
     },
     {
@@ -969,6 +1852,54 @@ export async function runAuditMatrix(
         ),
         organizationId: f.organizationId,
         resourceId: state.publishGrant,
+      }),
+    },
+    {
+      operation: "agentPowerGrants.create",
+      failure: async () => {
+        // A real workflow, so only authorization can refuse the developer.
+        const workflow = await adminCall("POST", "/v1/workflows", {
+          body: {
+            slug: `matrix-power-${suffix}`,
+            name: `Matrix power ${suffix}`,
+            description: "",
+          },
+        });
+        state.powerWorkflow = String((await json(workflow)).id);
+        return developerCall("POST", "/v1/agent-power-grants", {
+          body: { power: "decide", workflowId: state.powerWorkflow },
+        });
+      },
+      success: async () => {
+        const response = await adminCall("POST", "/v1/agent-power-grants", {
+          body: { power: "decide", workflowId: state.powerWorkflow },
+        });
+        const created = await json(response.clone());
+        state.powerGrant = String(created.id);
+        state.powerGrantVersion = String(created.version);
+        return {
+          response,
+          organizationId: f.organizationId,
+          resourceId: state.powerGrant,
+        };
+      },
+    },
+    {
+      operation: "agentPowerGrants.delete",
+      failure: () =>
+        developerCall(
+          "DELETE",
+          `/v1/agent-power-grants/${state.powerGrant}`,
+          { headers: { "If-Match": `"${state.powerGrantVersion}"` } },
+        ),
+      success: async () => ({
+        response: await adminCall(
+          "DELETE",
+          `/v1/agent-power-grants/${state.powerGrant}`,
+          { headers: { "If-Match": `"${state.powerGrantVersion}"` } },
+        ),
+        organizationId: f.organizationId,
+        resourceId: state.powerGrant,
       }),
     },
     {

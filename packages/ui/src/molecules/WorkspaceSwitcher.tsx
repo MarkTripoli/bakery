@@ -42,6 +42,9 @@ export function WorkspaceSwitcher(
     >
       <Popover
         label={label}
+        triggerLabel={typeof workspace === "string"
+          ? `${workspace}, ${label}`
+          : undefined}
         onOpenChange={setOpen}
         open={open}
         trigger={

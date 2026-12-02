@@ -8,6 +8,11 @@ import {
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
+  type AgentWait,
+  agentWaitFields,
+  readTurnsWaitingOnAgent,
+} from "../execution/worker-agents.ts";
+import {
   lockConversationScope,
   type MessageRow,
   toMessage,
@@ -36,7 +41,10 @@ function toIso(value: Date | string): string {
     : new Date(value).toISOString();
 }
 
-export function toTurn(row: TurnRow) {
+export function toTurn(
+  row: TurnRow,
+  agentWait?: AgentWait,
+) {
   return contractSchemas.ConversationTurn.parse({
     id: row.id,
     conversationId: row.conversation_id,
@@ -49,6 +57,7 @@ export function toTurn(row: TurnRow) {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     version: row.version,
+    ...agentWaitFields(agentWait),
   });
 }
 
@@ -177,8 +186,13 @@ export function createConversationQueryHandlers(secret: string) {
       );
       const visible = result.rows.slice(0, limit);
       const last = visible.at(-1);
+      const waiting = await readTurnsWaitingOnAgent(
+        transaction,
+        organizationId,
+        visible.map((turn) => turn.id),
+      );
       return {
-        items: visible.map(toTurn),
+        items: visible.map((turn) => toTurn(turn, waiting.get(turn.id))),
         nextCursor: result.rows.length > limit && last
           ? await encodeSequenceIdCursor(secret, cursorBinding, {
             sequence: last.trigger_sequence ?? "0",

@@ -16,11 +16,14 @@ import {
 import { useSingleFlightSubmit } from "../app/auth-form.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
+  type AppOwner,
   type CreateStatus,
   InstallationIntegrationsScreen,
+  type IntegrationsTab,
   type IntegrationsView,
   type ManifestHandoff,
   parseAppName,
+  parseOrganizationLogin,
   type RegisteredApp,
   type RegistrationOutcome,
 } from "../screens/InstallationIntegrationsScreen.tsx";
@@ -30,7 +33,9 @@ import {
   type ExistingAppValues,
   parseAppId,
 } from "../screens/ExistingGitHubAppForm.tsx";
+import { InstallationProviderCredentials } from "./InstallationProviderCredentials.tsx";
 import { InstallationSkillStorage } from "./InstallationSkillStorage.tsx";
+import { WEB_PROVIDERS } from "../integrations/registry.ts";
 import { ShellActiveNavigation } from "../shell/shell-slots.tsx";
 import { InstallationBreadcrumbs } from "../shell/SettingsShellSlots.tsx";
 
@@ -92,6 +97,7 @@ function registeredApp(
     ownerLogin,
     ownerType,
     registeredAt: registration.registeredAt,
+    public: registration.public,
     permissions: permissionEntries(registration.permissions),
     secrets: {
       clientSecret: registration.clientSecretRevision ?? null,
@@ -125,7 +131,10 @@ function withoutSecrets(values: ExistingAppValues): ExistingAppValues {
 }
 
 export function InstallationIntegrationsPage(
-  { outcome }: { readonly outcome: RegistrationOutcome | null },
+  { outcome, tab }: {
+    readonly outcome: RegistrationOutcome | null;
+    readonly tab: IntegrationsTab;
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -138,6 +147,9 @@ export function InstallationIntegrationsPage(
     defaultAppName(globalThis.location?.hostname ?? "")
   );
   const [handoff, setHandoff] = useState<ManifestHandoff | null>(null);
+  const [owner, setOwner] = useState<AppOwner>("account");
+  const [organizationLogin, setOrganizationLogin] = useState("");
+  const [anyAccount, setAnyAccount] = useState(true);
   const [forbidden, setForbidden] = useState(false);
   const [existing, setExisting] = useState<ExistingAppValues>(
     EMPTY_EXISTING_APP,
@@ -166,10 +178,18 @@ export function InstallationIntegrationsPage(
   const [, create] = useSingleFlightSubmit(async () => {
     const name = parseAppName(appName);
     if (name === null) return;
+    const organization = owner === "organization"
+      ? parseOrganizationLogin(organizationLogin)
+      : null;
+    if (owner === "organization" && organization === null) return;
     setCreateStatus("starting");
     const started = scope.sessionGeneration;
     const result = await api.integrationAppRegistrations.begin({
-      input: { name },
+      input: {
+        name,
+        public: anyAccount,
+        ...(organization === null ? {} : { organizationLogin: organization }),
+      },
     });
     if (started !== scope.sessionGeneration) return;
     if (result.ok) {
@@ -201,8 +221,17 @@ export function InstallationIntegrationsPage(
   const dismissOutcome = () => {
     void navigate({
       to: "/settings/installation/integrations",
-      search: {},
+      search: tab === "app" ? {} : { tab },
       replace: true,
+    });
+  };
+  const selectTab = (next: IntegrationsTab) => {
+    void navigate({
+      to: "/settings/installation/integrations",
+      search: {
+        ...(outcome ? { githubAppRegistration: outcome } : {}),
+        ...(next === "app" ? {} : { tab: next }),
+      },
     });
   };
   const startAgain = () => {
@@ -289,11 +318,36 @@ export function InstallationIntegrationsPage(
           handoff={handoff}
           appName={appName}
           onAppNameChange={setAppName}
+          ownerChoice={{
+            owner,
+            organizationLogin,
+            anyAccount,
+            onOwnerChange: setOwner,
+            onOrganizationLoginChange: setOrganizationLogin,
+            onAnyAccountChange: setAnyAccount,
+          }}
           onCreate={startAgain}
           onDismissOutcome={dismissOutcome}
           onReload={() => void registration.refetch()}
           outcome={outcome}
+          providerCredentials={WEB_PROVIDERS.filter((module) =>
+            module.manifest.appRegistration?.kind === "client-credentials"
+          ).map((module) => (
+            <InstallationProviderCredentials
+              connectAvailable={module.connectAvailable !== false}
+              guideUrl={module.registrationGuideUrl}
+              key={module.manifest.slug}
+              provider={module.manifest.slug}
+              signingSecret={module.manifest.appRegistration?.kind ===
+                  "client-credentials" &&
+                module.manifest.appRegistration.fields.some((field) =>
+                  field.id === "signing_secret"
+                )}
+            />
+          ))}
           storage={<InstallationSkillStorage />}
+          tab={tab}
+          onTab={selectTab}
           view={view}
           existingApp={{
             values: existingValues,

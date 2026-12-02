@@ -271,6 +271,7 @@ const approval = (n: number, extra: Record<string, unknown> = {}) => ({
   createdAt: stamp(10, 26),
   updatedAt: stamp(10, 26),
   version: 7,
+  mayDecide: true,
   ...extra,
 });
 
@@ -714,7 +715,6 @@ export function e06Fetch(world: FixtureWorld): typeof fetch {
       return json({
         principalId: PRIYA_ID,
         principalType: "human",
-        createdByPrincipalId: null,
         displayName: "Priya Raman",
         locale: "en",
         direction: "ltr",

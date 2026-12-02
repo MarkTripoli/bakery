@@ -5,6 +5,7 @@ import "../navigation.css";
 export type PageHeaderProps = {
   /** The page's single `h1`. */
   title: ReactNode;
+  titleTone?: "muted";
   /** Count or scope beside the title, e.g. "8 open tasks". */
   meta?: ReactNode;
   /** Route or view `Tabs` under the title row. */
@@ -27,6 +28,8 @@ export type PageHeaderProps = {
   description?: ReactNode;
   /** `split` only: right-aligned summary, such as a status and counts. */
   summary?: ReactNode;
+  actionsLayout?: "stack" | "row";
+  aside?: ReactNode;
   /**
    * `list` only: no inline inset, so the title, its line and anything under
    * them start at the same left edge as the section headings and field labels
@@ -40,6 +43,8 @@ export type PageHeaderProps = {
 export function PageHeader(
   {
     actions,
+    actionsLayout = "stack",
+    aside,
     description,
     flush,
     meta,
@@ -47,6 +52,7 @@ export function PageHeader(
     summary,
     tabs,
     title,
+    titleTone,
     variant = "titled",
   }: PageHeaderProps,
 ) {
@@ -55,12 +61,13 @@ export function PageHeader(
       <div
         className={`bakery-page-header bakery-page-header--${variant}`}
         data-state="default"
+        data-aside={variant === "list" && aside ? "true" : undefined}
         data-flush={variant === "list" && flush ? "true" : undefined}
         data-ui-component="pageHeader"
         data-variant={variant}
       >
         <div className="bakery-page-header__lead">
-          <Heading level="page">{title}</Heading>
+          <Heading level="page" tone={titleTone}>{title}</Heading>
           {description
             ? <p className="bakery-page-header__description">{description}</p>
             : null}
@@ -70,11 +77,21 @@ export function PageHeader(
               : <p className="bakery-page-header__subtitle">{subtitle}</p>
             : null}
         </div>
+        {variant === "list" && aside
+          ? <div className="bakery-page-header__aside">{aside}</div>
+          : null}
         {summary
           ? <div className="bakery-page-header__summary">{summary}</div>
           : null}
         {variant === "list" && actions
-          ? <div className="bakery-page-header__actions">{actions}</div>
+          ? (
+            <div
+              className="bakery-page-header__actions"
+              data-layout={actionsLayout}
+            >
+              {actions}
+            </div>
+          )
           : null}
       </div>
     );
@@ -87,7 +104,7 @@ export function PageHeader(
       data-variant={variant}
     >
       <div className="bakery-page-header__row">
-        <Heading level="page">{title}</Heading>
+        <Heading level="page" tone={titleTone}>{title}</Heading>
         {meta ? <p className="bakery-page-header__meta">{meta}</p> : null}
         {actions
           ? <div className="bakery-page-header__actions">{actions}</div>

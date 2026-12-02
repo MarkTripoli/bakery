@@ -25,7 +25,12 @@ import {
   removeAttempt,
   sweepAttempts,
 } from "./attempt-worktree.ts";
-import type { ArtifactRef, WorkerContextInput } from "./client.ts";
+import {
+  type ArtifactRef,
+  type AttemptContextSlice,
+  type AttemptProof,
+  attemptProofOf,
+} from "./client.ts";
 import {
   type ContextSeeding,
   describeSeedingFault,
@@ -191,7 +196,8 @@ export type CheckExecutorOptions = {
    */
   readonly readAttemptContext?: (
     attemptId: string,
-  ) => Promise<readonly WorkerContextInput[]>;
+    proof: AttemptProof,
+  ) => Promise<AttemptContextSlice>;
   /**
    * Test seam: the signal-a-group call itself. The real default is Deno.kill,
    * which the unit lane cannot be granted, so a test that asserts what happens
@@ -736,10 +742,21 @@ async function executeCheck(
         500,
       );
     }
+    const proof = attemptProofOf(assignment);
+    if (proof === null) {
+      return checkFault(
+        "CHECK_CONTEXT_READER_MISSING",
+        "The assignment pins context inputs but carries no lease proof to read them with; no process started.",
+        500,
+      );
+    }
     let seeding: ContextSeeding;
     try {
       const read = options.readAttemptContext;
-      const fetch = await fetcherForAttempt(() => read(assignment.attemptId));
+      const slice = await read(assignment.attemptId, proof);
+      const fetch = await fetcherForAttempt(() =>
+        Promise.resolve(slice.inputs)
+      );
       seeding = await seedContext(
         {
           // The assignment names a job and an attempt, never a run: a worker
@@ -750,6 +767,8 @@ async function executeCheck(
           stepKey: CHECK_CONTEXT_STEP_KEY,
           goal: CHECK_CONTEXT_GOAL,
           outputs: [],
+          facts: slice.facts?.facts ?? [],
+          factsOmitted: slice.facts?.omitted ?? 0,
           contextDir: layout.context,
           outputDir: layout.home,
         },

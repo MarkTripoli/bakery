@@ -7,27 +7,36 @@ import type { WorkerEnrollmentListResponse } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
   effectiveAccessQueryOptions,
-  workerEnrollmentQueryOptions,
   workerEnrollmentsListQueryOptions,
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
+import { useShellViewport } from "../app/responsive.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MACHINES_HOME, WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellActiveNavigation, ShellSlot } from "../shell/shell-slots.tsx";
 import { SetupInstructions } from "./SetupInstructions.tsx";
-import type { CodingAgent } from "./machine-state.ts";
 import {
-  agentOfCapabilities,
+  isUnprovenWithSteps,
+  UnprovenSystemNotice,
+} from "./UnprovenSystemNotice.tsx";
+import {
+  MachineArrived,
+  MachineStatusLine,
+  useMachineArrival,
+} from "./machine-arrival.tsx";
+import {
+  hasSetupSteps,
+  SYSTEM_ROWS,
+  type SystemRow,
+  systemRow,
+} from "./machine-systems.ts";
+import {
   type EnrollmentInput,
   enrollmentInput,
-  hasInstaller,
   initialAnswers,
   installState,
-  type MachineSystem,
   NAME_MAX,
-  PROCESSORS,
-  suggestedProcessor,
   systemProblems,
   WIZARD_STEPS,
   type WizardAnswers,
@@ -43,8 +52,162 @@ type IssuedCode = Readonly<{
   expiresAt: string;
 }>;
 
-const AGENTS: readonly CodingAgent[] = ["claude", "codex", "pi"];
-const SYSTEMS: readonly MachineSystem[] = ["linux", "macos"];
+/** The words of a row's processor: `arm64`, or `arm64 (Apple silicon)`. */
+function processorText(row: SystemRow, translate: Translator): string {
+  return row.processorNote === null
+    ? row.processor
+    : `${row.processor} (${
+      translate(`machines.wizard.processor.${row.processorNote}` as never)
+    })`;
+}
+
+/** The coding agents of a row as one line, or a dash when it has none. */
+function agentsText(row: SystemRow, translate: Translator): string {
+  return row.agents.length === 0
+    ? "—"
+    : row.agents.map((agent) => translate(`machines.agent.${agent}` as never))
+      .join(", ");
+}
+
+function installedAsText(row: SystemRow, translate: Translator): string {
+  return row.installedAs === null
+    ? "—"
+    : translate(`machines.wizard.installedAs.${row.installedAs}` as never);
+}
+
+/** A system as a person reads it: `Linux arm64`, `macOS arm64 (Apple silicon)`. */
+function systemName(row: SystemRow, translate: Translator): string {
+  return `${translate(`machines.os.${row.os}` as never)} ${
+    processorText(row, translate)
+  }`;
+}
+
+/** One line for a person who does not know their processor: drawn only when the choices differ in processor alone. */
+function SystemHelp({ translate }: { translate: Translator }) {
+  const supported = SYSTEM_ROWS.filter((row) => row.supported);
+  if (supported.length < 2) return null;
+  if (new Set(supported.map((row) => row.os)).size !== 1) return null;
+  return (
+    <UI.Text variant="muted" id="machine-wizard-system-help">
+      {translate("machines.wizard.systemCheck" as never, {
+        command: "uname -m",
+      })}
+    </UI.Text>
+  );
+}
+
+/** The one line naming the systems that cannot be chosen; not drawn when every system can. */
+function UnsupportedSystems({ translate }: { translate: Translator }) {
+  const unsupported = SYSTEM_ROWS.filter((row) => !row.supported);
+  if (unsupported.length === 0) return null;
+  return (
+    <UI.Text variant="muted" id="machine-wizard-unsupported-systems">
+      {translate("machines.wizard.systemFootnote" as never, {
+        systems: unsupported.map((row) => systemName(row, translate)).join(
+          ", ",
+        ),
+      })}
+    </UI.Text>
+  );
+}
+
+/** The systems Bakery lists: one table to choose from, cards on a phone. */
+function SystemChoice(
+  { answers, onChange, translate }: {
+    answers: WizardAnswers;
+    onChange: (next: WizardAnswers) => void;
+    translate: Translator;
+  },
+) {
+  const phone = useShellViewport() === "phone";
+  const chosen = systemRow(answers.os ?? "", answers.architecture)?.id ?? null;
+  // Only supported systems are drawn, so every row can be chosen; the agent follows only if the row has it.
+  const rows = SYSTEM_ROWS.filter((row) => row.supported);
+  const choose = (row: SystemRow) => {
+    onChange({
+      ...answers,
+      os: row.os,
+      architecture: row.architecture,
+    });
+  };
+  const osName = (row: SystemRow) =>
+    translate(`machines.os.${row.os}` as never);
+  const label = translate("machines.wizard.system" as never);
+  if (phone) {
+    return (
+      <UI.Stack gap="compact" role="radiogroup" aria-label={label}>
+        {rows.map((row) => (
+          <UI.PresetOption
+            key={row.id}
+            name="machine-wizard-system"
+            value={row.id}
+            checked={chosen === row.id}
+            onChange={() => choose(row)}
+            title={`${osName(row)} · ${processorText(row, translate)}`}
+            description={`${installedAsText(row, translate)} · ${
+              agentsText(row, translate)
+            }`}
+          />
+        ))}
+      </UI.Stack>
+    );
+  }
+  return (
+    <UI.DataTable<SystemRow>
+      caption={label}
+      captionHidden
+      variant="ruled"
+      inset="none"
+      rows={rows}
+      getRowKey={(row) => row.id}
+      getRowAttributes={(row) => ({
+        "data-system-id": row.id,
+        ...(chosen === row.id ? { "data-selected": "true" } : {}),
+      })}
+      columns={[
+        {
+          id: "choose",
+          width: "6%",
+          header: <UI.VisuallyHidden>{label}</UI.VisuallyHidden>,
+          cell: (row) => (
+            <UI.Radio
+              name="machine-wizard-system"
+              value={row.id}
+              checked={chosen === row.id}
+              aria-label={`${osName(row)} ${processorText(row, translate)}`}
+              onChange={() => choose(row)}
+            >
+              {null}
+            </UI.Radio>
+          ),
+        },
+        {
+          id: "system",
+          width: "14%",
+          header: translate("machines.wizard.column.system" as never),
+          cell: (row) => osName(row),
+        },
+        {
+          id: "processor",
+          width: "22%",
+          header: translate("machines.wizard.column.processor" as never),
+          cell: (row) => processorText(row, translate),
+        },
+        {
+          id: "installedAs",
+          width: "30%",
+          header: translate("machines.wizard.column.installedAs" as never),
+          cell: (row) => installedAsText(row, translate),
+        },
+        {
+          id: "agents",
+          header: translate("machines.wizard.column.agents" as never),
+          cell: (row) => agentsText(row, translate),
+        },
+      ]}
+    />
+  );
+}
 
 function SystemStep(
   { answers, onChange, showProblems, translate }: {
@@ -55,7 +218,9 @@ function SystemStep(
   },
 ) {
   const problems = showProblems ? systemProblems(answers) : [];
-  const nameProblem = problems.find((problem) => problem !== "slotsInvalid");
+  const nameProblem = problems.find((problem) =>
+    problem === "nameRequired" || problem === "nameTooLong"
+  );
   return (
     <UI.Stack gap="standard">
       <UI.Field
@@ -81,61 +246,29 @@ function SystemStep(
       </UI.Field>
       <UI.Stack gap="compact">
         <UI.Text variant="strong">
-          {translate("machines.wizard.os" as never)}
+          {translate("machines.wizard.system" as never)}
         </UI.Text>
-        <UI.SegmentedControl
-          aria-label={translate("machines.wizard.os" as never)}
-          name="machine-wizard-os"
-          variant="inline"
-          value={answers.os}
-          onChange={(value) => {
-            const os = value as MachineSystem;
-            // The processor follows the system until the person changes it.
-            const followed = answers.architecture ===
-              suggestedProcessor(answers.os);
-            onChange({
-              ...answers,
-              os,
-              architecture: followed
-                ? suggestedProcessor(os)
-                : answers.architecture,
-            });
-          }}
-          options={SYSTEMS.map((value) => ({
-            value,
-            label: translate(`machines.os.${value}` as never),
-          }))}
-        />
         <UI.Text variant="muted">
-          {translate("machines.wizard.osHint" as never)}
+          {translate("machines.wizard.systemHint" as never)}
         </UI.Text>
-        {!hasInstaller(answers.os)
+        <SystemChoice
+          answers={answers}
+          onChange={onChange}
+          translate={translate}
+        />
+        {problems.includes("systemRequired")
           ? (
-            <UI.AlertBanner
-              tone="information"
-              role="status"
-              id="machine-wizard-os-notice"
+            <UI.Text
+              variant="error"
+              role="alert"
+              id="machine-wizard-system-error"
             >
-              {translate("machines.wizard.macos" as never)}
-            </UI.AlertBanner>
+              {translate("machines.wizard.systemRequired" as never)}
+            </UI.Text>
           )
           : null}
-      </UI.Stack>
-      <UI.Stack gap="compact">
-        <UI.Text variant="strong">
-          {translate("machines.wizard.processor" as never)}
-        </UI.Text>
-        <UI.SegmentedControl
-          aria-label={translate("machines.wizard.processor" as never)}
-          name="machine-wizard-processor"
-          variant="inline"
-          value={answers.architecture}
-          onChange={(architecture) => onChange({ ...answers, architecture })}
-          options={PROCESSORS.map((value) => ({
-            value,
-            label: translate(`machines.wizard.processor.${value}` as never),
-          }))}
-        />
+        <SystemHelp translate={translate} />
+        <UnsupportedSystems translate={translate} />
       </UI.Stack>
       <UI.Field
         label={translate("machines.wizard.slots" as never)}
@@ -163,104 +296,41 @@ function SystemStep(
   );
 }
 
-function AgentStep(
-  { answers, onChange, showProblem, translate }: {
-    answers: WizardAnswers;
-    onChange: (next: WizardAnswers) => void;
-    showProblem: boolean;
-    translate: Translator;
-  },
-) {
-  const question = translate("machines.wizard.agent.question" as never);
-  return (
-    <UI.Stack gap="standard">
-      <UI.Heading level="section" rank={2}>
-        {question}
-      </UI.Heading>
-      <UI.Stack gap="compact" role="radiogroup" aria-label={question}>
-        {AGENTS.map((agent) => (
-          <UI.PresetOption
-            key={agent}
-            name="machine-wizard-agent"
-            value={agent}
-            checked={answers.agent === agent}
-            onChange={() => onChange({ ...answers, agent })}
-            title={translate(`machines.agent.${agent}` as never)}
-          />
-        ))}
-      </UI.Stack>
-      <UI.Text variant="muted">
-        {translate("machines.wizard.agent.help" as never)}
-      </UI.Text>
-      {showProblem && answers.agent === null
-        ? (
-          <UI.AlertBanner tone="error">
-            {translate("machines.wizard.agent.required" as never)}
-          </UI.AlertBanner>
-        )
-        : null}
-    </UI.Stack>
-  );
-}
-
-/** The install step: what to do on the machine, then waiting for it to connect. */
 function InstallStep(
   {
     input,
-    agent,
     issued,
     enrollmentId,
     translate,
     onNewSettings,
-    onDone,
+    onAnother,
     onToList,
   }: {
     input: EnrollmentInput;
-    agent: CodingAgent;
     issued: IssuedCode | null;
     enrollmentId: string | null;
     translate: Translator;
     onNewSettings: (version: number) => void;
-    onDone: (workerHostId: string, agent: CodingAgent) => void;
+    onAnother: () => void;
     onToList: () => void;
   },
 ) {
-  const api = useBakeryApi();
-  const scope = useProtectedScope();
-  const queryClient = useQueryClient();
   const [now, setNow] = useState(() => Date.now());
+  const [waitingSince] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15_000);
     return () => clearInterval(timer);
   }, []);
-  const status = useQuery({
-    ...workerEnrollmentQueryOptions(api, scope, enrollmentId ?? ""),
-    enabled: enrollmentId !== null && Boolean(scope.organizationId),
-  });
+  const arrival = useMachineArrival(enrollmentId, now, waitingSince);
+  const { status, progress } = arrival;
   const connected = status.data?.state === "consumed";
-  const hostId = status.data?.workerHostId ?? null;
+  const hostId = arrival.hostId;
   const refetchStatus = status.refetch;
-  // The enrollment can read consumed a moment before it names the machine
-  // (and polling stops at consumed): keep asking until it does, so Done never
-  // leads anywhere but the machine.
   useEffect(() => {
     if (!connected || hostId !== null) return;
     const timer = setInterval(() => void refetchStatus(), 2_000);
     return () => clearInterval(timer);
   }, [connected, hostId, refetchStatus]);
-  useEffect(() => {
-    if (!connected) return;
-    for (const family of ["workers.list", "workerEnrollments.list"]) {
-      void queryClient.invalidateQueries({
-        queryKey: [
-          "protected",
-          scope.sessionGeneration,
-          scope.organizationId ?? "none",
-          family,
-        ],
-      });
-    }
-  }, [connected, queryClient, scope.organizationId, scope.sessionGeneration]);
   const serverUrl = globalThis.location?.origin ?? "";
   const state = status.data
     ? installState(status.data, now)
@@ -268,50 +338,29 @@ function InstallStep(
     ? installState({ state: "pending", expiresAt: issued.expiresAt }, now)
     : "waiting";
 
-  // A setup for a system without an installer can only have come from before
-  // the wizard stopped offering it: say so, and offer nothing it cannot do.
-  if (!hasInstaller(input.os)) {
+  if (!hasSetupSteps(input.os)) {
     return (
       <UI.AlertBanner tone="information" role="status">
-        {translate("machines.wizard.macos" as never)}
+        {translate("machines.wizard.unsupported" as never)}
       </UI.AlertBanner>
     );
   }
   if (state === "connected") {
-    return (
-      <UI.Stack gap="standard">
-        <UI.AlertBanner tone="success" role="status">
-          {translate("machines.wizard.install.connectedSignIn" as never, {
-            name: input.name,
-            agent: translate(`machines.agent.${agent}` as never),
-          })}
-        </UI.AlertBanner>
-        <UI.Inline gap="compact">
-          <UI.Button
-            variant="primary"
-            disabled={hostId === null}
-            aria-describedby={hostId === null
-              ? "machine-wizard-opening"
-              : undefined}
-            onClick={() => {
-              if (hostId !== null) onDone(hostId, agent);
-            }}
-          >
-            {translate("machines.wizard.install.signInButton" as never, {
-              agent: translate(`machines.agent.${agent}` as never),
-            })}
-          </UI.Button>
-        </UI.Inline>
-        {/* A disabled button says why: the machine is not named yet. */}
-        {hostId === null
-          ? (
-            <UI.Text variant="muted" role="status" id="machine-wizard-opening">
-              {translate("machines.wizard.install.opening" as never)}
-            </UI.Text>
-          )
-          : null}
-      </UI.Stack>
-    );
+    return progress?.kind === "ready" || progress?.kind === "attention"
+      ? (
+        <MachineArrived
+          arrival={arrival}
+          name={arrival.worker.data?.name ?? input.name}
+          translate={translate}
+          onAnother={onAnother}
+        />
+      )
+      : (
+        <MachineStatusLine
+          progress={{ kind: "checking" }}
+          translate={translate}
+        />
+      );
   }
   if (state === "canceled") {
     return (
@@ -320,8 +369,6 @@ function InstallStep(
       </UI.AlertBanner>
     );
   }
-  // No code in this page's memory (it was shown once and the page was left or
-  // reloaded) or the code ran out: new settings are the only way on.
   if (issued === null || state === "expired") {
     return (
       <UI.Stack gap="standard">
@@ -349,15 +396,26 @@ function InstallStep(
   }
   return (
     <UI.Stack gap="standard">
+      {isUnprovenWithSteps(input.os, input.architecture)
+        ? (
+          <UnprovenSystemNotice
+            os={input.os}
+            architecture={input.architecture}
+            translate={translate}
+          />
+        )
+        : null}
       <SetupInstructions
         input={input}
-        agent={agent}
         code={issued.code}
         expiresAt={issued.expiresAt}
         now={now}
         serverUrl={serverUrl}
         translate={translate}
       />
+      <UI.AlertBanner tone="information" role="status" aria-live="polite">
+        {translate("machines.wizard.install.waiting" as never)}
+      </UI.AlertBanner>
       <UI.Text variant="muted">
         {translate("machines.wizard.install.leave" as never)}
       </UI.Text>
@@ -408,7 +466,11 @@ export function MachineWizardPage(
     ? finishing.data?.items.find((row) => row.enrollmentId === finishId)
     : undefined;
 
-  const finishInput: EnrollmentInput | null = finishRow
+  // A one-paste enrollment (#70) may leave the name and system to the
+  // machine; the by-hand steps cannot continue one of those.
+  const finishInput: EnrollmentInput | null = finishRow &&
+      finishRow.name !== null && finishRow.os !== null &&
+      finishRow.architecture !== null
     ? {
       name: finishRow.name,
       os: finishRow.os,
@@ -421,11 +483,7 @@ export function MachineWizardPage(
       slots: finishRow.slots,
     }
     : null;
-  const finishAgent = finishRow
-    ? agentOfCapabilities(finishRow.capabilities)
-    : null;
   const input = finishId ? finishInput : enrollmentInput(answers);
-  const agent = finishId ? finishAgent : answers.agent;
 
   const issue = (code: string, id: string, expiresAt: string) => {
     setIssued({ enrollmentId: id, code, expiresAt });
@@ -482,30 +540,37 @@ export function MachineWizardPage(
   const stepIndex = WIZARD_STEPS.indexOf(step);
   const toList = () => void navigate({ to: "/machines" });
   const next = () => {
-    if (step === "system") {
-      if (systemProblems(answers).length > 0) {
-        setShowProblems(true);
-        return;
+    const problems = systemProblems(answers);
+    if (problems.length > 0) {
+      setShowProblems(true);
+      if (problems[0] === "systemRequired") {
+        queueMicrotask(() =>
+          document.querySelector<HTMLInputElement>(
+            'input[name="machine-wizard-system"]',
+          )?.focus()
+        );
       }
-      setShowProblems(false);
-      setStep("agent");
       return;
     }
-    if (step === "agent") {
-      if (answers.agent === null) {
-        setShowProblems(true);
-        return;
-      }
-      setShowProblems(false);
-      setStep("install");
-      void createSettings();
-    }
+    setShowProblems(false);
+    setStep("install");
+    void createSettings();
   };
   const back = () => {
-    if (step === "agent") setStep("system");
-    else if (step === "install" && issued === null && !finishId) {
-      setStep("agent");
+    if (step === "install" && issued === null && !finishId) {
+      setStep("system");
     }
+  };
+  const another = () => {
+    setAnswers(initialAnswers());
+    setIssued(null);
+    setEnrollmentId(null);
+    createKey.current = null;
+    setStep("system");
+    void navigate({
+      to: "/machines/new/by-hand",
+      search: { finish: undefined },
+    });
   };
 
   const breadcrumbs = (
@@ -581,7 +646,7 @@ export function MachineWizardPage(
   }
 
   const stepName = translate(`machines.wizard.step.${step}` as never);
-  const installReady = step === "install" && input !== null && agent !== null;
+  const installReady = step === "install" && input !== null;
   return (
     <>
       <ShellActiveNavigation id="machines" />
@@ -607,31 +672,15 @@ export function MachineWizardPage(
             />
           )
           : null}
-        {step === "agent"
-          ? (
-            <AgentStep
-              answers={answers}
-              onChange={setAnswers}
-              showProblem={showProblems}
-              translate={translate}
-            />
-          )
-          : null}
         {installReady && (issued !== null || finishId)
           ? (
             <InstallStep
               input={input}
-              agent={agent}
               issued={issued}
               enrollmentId={enrollmentId}
               translate={translate}
               onNewSettings={(version) => void newSettings(version)}
-              onDone={(workerHostId, signInAgent) =>
-                void navigate({
-                  to: "/machines/$machineId",
-                  params: { machineId: workerHostId },
-                  search: { signIn: signInAgent },
-                })}
+              onAnother={another}
               onToList={toList}
             />
           )
@@ -658,8 +707,7 @@ export function MachineWizardPage(
               </UI.Button>
             )
             : null}
-          {step === "agent" || (step === "install" && issued === null &&
-              !finishId && failed)
+          {step === "install" && issued === null && !finishId && failed
             ? (
               <UI.Button variant="secondary" onClick={back}>
                 {translate("machines.wizard.back" as never)}
@@ -677,15 +725,11 @@ export function MachineWizardPage(
               </UI.Button>
             )
             : null}
-          {step === "system" || step === "agent"
+          {step === "system"
             ? (
               <UI.Button
                 variant="primary"
                 onClick={next}
-                disabled={step === "system" && !hasInstaller(answers.os)}
-                aria-describedby={step === "system" && !hasInstaller(answers.os)
-                  ? "machine-wizard-os-notice"
-                  : undefined}
               >
                 {translate("machines.wizard.continue" as never)}
               </UI.Button>

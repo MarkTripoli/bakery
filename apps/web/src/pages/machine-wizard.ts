@@ -1,4 +1,8 @@
-import { type CodingAgent, codingAgents } from "./machine-state.ts";
+import {
+  defaultSystemRow,
+  isSupportedSystem,
+  type MachineSystem,
+} from "./machine-systems.ts";
 
 /**
  * What the add-a-machine wizard asks and what it sends (#70). The wizard holds
@@ -6,41 +10,42 @@ import { type CodingAgent, codingAgents } from "./machine-state.ts";
  * that is never installed leaves nothing behind but a setup it can cancel.
  */
 
-export const WIZARD_STEPS = ["system", "agent", "install"] as const;
+export const WIZARD_STEPS = ["system", "install"] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
-
-export type MachineSystem = "linux" | "macos";
-
-export const PROCESSORS = ["x86_64", "arm64"] as const;
-export type Processor = (typeof PROCESSORS)[number];
 
 export type WizardAnswers = Readonly<{
   name: string;
-  os: MachineSystem;
+  /** Null until a system is chosen: with two or more supported rows none is chosen for the person. */
+  os: MachineSystem | null;
   architecture: string;
   slots: string;
-  agent: CodingAgent | null;
 }>;
 
-/** The processor a system most often has; the person can change it. */
-export function suggestedProcessor(os: MachineSystem): Processor {
-  return os === "macos" ? "arm64" : "x86_64";
-}
-
+/** The system chosen when the page opens: the only supported row, or none when there are several (see `machine-systems.ts`). */
 export function initialAnswers(): WizardAnswers {
+  const row = defaultSystemRow();
   return {
     name: "",
-    os: "linux",
-    architecture: suggestedProcessor("linux"),
+    os: row?.os ?? null,
+    architecture: row?.architecture ?? "",
     slots: "1",
-    agent: null,
   };
 }
 
 export const NAME_MAX = 200;
 export const SLOTS_MAX = 100;
 
-export type SystemProblem = "nameRequired" | "nameTooLong" | "slotsInvalid";
+export type SystemProblem =
+  | "nameRequired"
+  | "nameTooLong"
+  | "systemRequired"
+  | "slotsInvalid";
+
+/** Whether the answers name a system Bakery can set up. */
+export function systemChosen(answers: WizardAnswers): boolean {
+  return answers.os !== null &&
+    isSupportedSystem(answers.os, answers.architecture);
+}
 
 /** What is wrong with the first step's answers, in the order the fields are shown. */
 export function systemProblems(answers: WizardAnswers): SystemProblem[] {
@@ -48,6 +53,7 @@ export function systemProblems(answers: WizardAnswers): SystemProblem[] {
   const name = answers.name.trim();
   if (name.length === 0) problems.push("nameRequired");
   else if (name.length > NAME_MAX) problems.push("nameTooLong");
+  if (!systemChosen(answers)) problems.push("systemRequired");
   if (parsedSlots(answers.slots) === null) problems.push("slotsInvalid");
   return problems;
 }
@@ -59,12 +65,12 @@ export function parsedSlots(text: string): number | null {
   return value >= 1 && value <= SLOTS_MAX ? value : null;
 }
 
-/**
- * The capability ceiling of a machine that runs coding agents: what a coding
- * job asks of the machine (a working copy, a shell, the web and a model), and
- * the agent the person chose. The worker may later ask for any subset.
- */
-const CODING_CAPABILITIES = ["git", "shell", "web", "model"] as const;
+export const ENROLLMENT_CAPABILITIES = [
+  "git",
+  "shell",
+  "web",
+  "model",
+] as const;
 
 export type EnrollmentInput = Readonly<{
   name: string;
@@ -81,13 +87,14 @@ export function enrollmentInput(
   const slots = parsedSlots(answers.slots);
   if (
     systemProblems(answers).length > 0 || slots === null ||
-    answers.agent === null || answers.architecture.trim().length === 0
+    answers.os === null ||
+    !isSupportedSystem(answers.os, answers.architecture)
   ) return null;
   return {
     name: answers.name.trim(),
     os: answers.os,
     architecture: answers.architecture.trim(),
-    capabilities: [...CODING_CAPABILITIES, answers.agent],
+    capabilities: [...ENROLLMENT_CAPABILITIES],
     slots,
   };
 }
@@ -99,32 +106,9 @@ export const SETUP_CODE_FILE = `${WORKER_STATE_DIR}/enrollment-token`;
 export const WORKER_ENVIRONMENT_FILE = "/etc/bakery/worker.env";
 export const WORKER_SERVICE = "bakery-worker";
 
-/** The setting-name prefix and program name of each coding agent. */
-const HARNESS: Readonly<
-  Record<CodingAgent, { prefix: string; program: string }>
-> = {
-  claude: { prefix: "CLAUDE", program: "claude" },
-  codex: { prefix: "CODEX", program: "codex" },
-  pi: { prefix: "PI", program: "pi" },
-};
+export const AGENT_WORKSPACE = "/workspace/repository";
 
-/** The folder the coding agent works in unless the person changes it. */
-export const HARNESS_REPOSITORY = "/workspace/repository";
-
-/** The setting that names that folder, for the sentence that tells the person to change it. */
-export function harnessRepositorySetting(agent: CodingAgent): string {
-  return `BAKERY_${HARNESS[agent].prefix}_HARNESS_REPOSITORY`;
-}
-
-/**
- * Whether Bakery can run its worker on this system by the steps the wizard
- * shows. Only Linux can: its steps are the production layout
- * (`infra/production`). There is no installer, and no tested way to run the
- * worker, on macOS yet.
- */
-export function hasInstaller(os: MachineSystem): boolean {
-  return os === "linux";
-}
+export const AGENT_WORKSPACE_SETTING = "BAKERY_WORKER_AGENT_WORKSPACE";
 
 /**
  * One value of the worker's settings file (a systemd `EnvironmentFile`). A
@@ -139,27 +123,11 @@ export function environmentValue(value: string): string {
   return `"${single.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-/**
- * The settings the worker is started with: the exact values, in the order the
- * install step shows them. The setup code itself is never in them: the worker
- * reads it from the file the person saves it in. Only the chosen agent's
- * settings are present, because a worker refuses to start with two enabled.
- */
 export function workerEnvironment(options: {
   serverUrl: string;
   input: EnrollmentInput;
-  /** The coding agent, or null for a machine with none known: no agent settings then. */
-  agent: CodingAgent | null;
 }): string {
-  const { input, agent } = options;
-  const harness = agent === null ? [] : [
-    `BAKERY_${HARNESS[agent].prefix}_HARNESS=1`,
-    `${harnessRepositorySetting(agent)}=${HARNESS_REPOSITORY}`,
-    `BAKERY_${HARNESS[agent].prefix}_HARNESS_TIME_LIMIT_MS=120000`,
-    `BAKERY_${HARNESS[agent].prefix}_HARNESS_EXECUTABLE=${
-      HARNESS[agent].program
-    }`,
-  ];
+  const { input } = options;
   return [
     `BAKERY_SERVER_URL=${options.serverUrl}`,
     `BAKERY_WORKER_STATE_DIR=${WORKER_STATE_DIR}`,
@@ -167,7 +135,7 @@ export function workerEnvironment(options: {
     `BAKERY_WORKER_NAME=${environmentValue(input.name)}`,
     `BAKERY_WORKER_SLOTS=${input.slots}`,
     `BAKERY_WORKER_CAPABILITIES=${input.capabilities.join(",")}`,
-    ...harness,
+    `${AGENT_WORKSPACE_SETTING}=${AGENT_WORKSPACE}`,
   ].join("\n");
 }
 
@@ -189,11 +157,6 @@ export function startWorkerCommand(os: MachineSystem): string | null {
   return os === "linux"
     ? `sudo systemctl enable --now ${WORKER_SERVICE}`
     : null;
-}
-
-/** The coding agent an existing enrollment's capabilities name, if any. */
-export function agentOfCapabilities(capabilities: unknown): CodingAgent | null {
-  return codingAgents(capabilities as never)[0] ?? null;
 }
 
 /**

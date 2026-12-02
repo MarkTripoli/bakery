@@ -14,6 +14,11 @@ import { withWorkerFixture } from "../helpers/worker-execution/scenarios.ts";
 import type { SkillObjectStore } from "../../apps/server/src/modules/catalog/storage-port.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { lockUploadSessionForCompletion } from "../../apps/server/src/modules/knowledge/blobs.ts";
+import {
+  assertQuiesced,
+  holdInstallation,
+  letGoInstallation,
+} from "../helpers/installation-maintenance.ts";
 
 type Fixture = Parameters<Parameters<typeof withWorkerFixture>[0]>[0];
 
@@ -58,6 +63,15 @@ function memoryStore(): SkillObjectStore & {
       if (await sha256Bytes(found) !== expectedSha256) {
         throw new Error("SKILL_FILE_DIGEST_MISMATCH");
       }
+    },
+    stat(objectKey: string) {
+      const found = objects.get(objectKey);
+      return Promise.resolve(
+        found === undefined ? null : { sizeBytes: found.byteLength },
+      );
+    },
+    delete(objectKey) {
+      return Promise.resolve(objects.delete(objectKey));
     },
     async *list() {
       for (const [objectKey, content] of objects) {
@@ -173,6 +187,48 @@ Deno.test("a client uploads bytes as parts and completes into a blob", () =>
       [fixture.organizationId, session.id],
     );
     assertEquals(parts.rows[0].count, "0");
+  }));
+
+Deno.test("while the installation is held no upload starts, takes a part or completes, so a backup's file list stays true", () =>
+  withBlobFixture(async (fixture, store) => {
+    const whole = new TextEncoder().encode("held bytes");
+    const digest = await sha256Bytes(whole);
+    const start = () =>
+      call(fixture, "/v1/blobs/uploads", {
+        method: "POST",
+        body: {
+          sha256: digest,
+          sizeBytes: whole.byteLength,
+          mediaType: "text/plain",
+        },
+      });
+    const opened = await start();
+    assertEquals(opened.status, 201, await opened.clone().text());
+    const session = await opened.json();
+    const part = () =>
+      call(fixture, `/v1/blobs/uploads/${session.id}/parts/1`, {
+        method: "PUT",
+        body: { sha256: digest, content: base64(whole) },
+      });
+    const complete = () =>
+      call(fixture, `/v1/blobs/uploads/${session.id}/complete`, {
+        method: "POST",
+        body: {},
+      });
+
+    await holdInstallation(fixture.pgDatabase, { state: "quiesced" });
+    try {
+      await assertQuiesced(await start());
+      await assertQuiesced(await part());
+      await assertQuiesced(await complete());
+      assertEquals(store.objects.size, 0);
+    } finally {
+      await letGoInstallation(fixture.pgDatabase);
+    }
+
+    assertEquals((await part()).status, 200);
+    assertEquals((await complete()).status, 201);
+    assertEquals(store.objects.size, 1);
   }));
 
 Deno.test("a part whose bytes do not match its digest is refused", () =>

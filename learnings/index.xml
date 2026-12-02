@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <learnings version="1">
+  <entry file="client-schema-generator.xml" scope="project" />
+  <entry file="an-export-that-cannot-be-accepted.xml" scope="project" />
   <entry file="contract-migration-check-flag.xml" scope="project" />
   <entry file="cited-artifact-downstream-of-the-claim.xml" scope="project" />
   <entry file="css-rail-scans-comments.xml" scope="project" />
@@ -20,6 +22,7 @@
   <entry file="local-bootstrap-environment.xml" scope="project" />
   <entry file="client-interface-member-breaks-hand-built-doubles.xml" scope="project" />
   <entry file="compose-partial-service-environment.xml" scope="project" />
+  <entry file="approval-step-real-api-stack.xml" scope="project" />
   <entry file="persistent-preview-engine-ownership.xml" scope="project" />
   <entry file="local-temporary-storage-quota.xml" scope="project" />
   <entry file="native-artifact-formatting.xml" scope="project" />
@@ -110,6 +113,8 @@
   <entry file="stale-shallow-entry-survives-unshallow.xml" scope="project" />
   <entry file="evidence-lane-not-named-file.xml" scope="project" />
   <entry file="mise-wrapper-hangs-cli.xml" scope="project" />
+  <entry file="seat-home-rewrite-breaks-toolchain-lookups.xml" scope="project" />
+  <entry file="hard-link-copies-mutate-the-original.xml" scope="project" />
   <entry file="ci-rerun-reuses-the-event-payload.xml" scope="project" />
   <entry file="pr-ci-runs-the-gate-route-only.xml" scope="project" />
   <entry file="catalog-change-runs-both-generators.xml" scope="project" />
@@ -137,6 +142,7 @@
   <entry file="capture-mode-must-match-the-property.xml" scope="process" />
   <entry file="check-the-rails-before-ruling-on-db-shape.xml" scope="process" />
   <entry file="compare-the-region-not-the-image.xml" scope="project" />
+  <entry file="mutant-must-be-proven-applied.xml" scope="project" />
   <entry file="first-lawful-path-exercise-updates-its-expected-value.xml" scope="process" />
   <entry file="destructive-red-proof-pollutes-test-db.xml" scope="project" />
   <entry file="measure-the-right-tree-and-the-mutation.xml" scope="process" />
@@ -161,4 +167,8 @@
   <entry file="a-default-that-means-two-things.xml" scope="project" />
   <entry file="the-thing-exists-and-nothing-calls-it.xml" scope="project" />
   <entry file="wiring-needs-a-request.xml" scope="project" />
+  <entry file="never-dead-end-the-user.xml" scope="project" />
+  <entry file="busy-screens-say-each-thing-once.xml" scope="process" />
+  <entry file="references-are-links.xml" scope="process" />
+  <entry file="playwright-browsers-outside-seat-home.xml" scope="project" />
 </learnings>

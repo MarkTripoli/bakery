@@ -10,11 +10,14 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useBakeryApi } from "../api/context.tsx";
 import {
+  effectiveAccessQueryOptions,
   installationSettingsQueryOptions,
   organizationQueryOptions,
+  pluginPagesQueryOptions,
 } from "../api/query.ts";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
 import { OrganizationSwitchGuard } from "./OrganizationSwitchGuard.tsx";
+import { RouteSkeleton } from "./RouteSkeleton.tsx";
 import { StartupGate } from "./StartupGate.tsx";
 import {
   SETTINGS_HOME,
@@ -25,6 +28,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { NotificationBellControl } from "../notifications/NotificationBellControl.tsx";
+import { MarkAllReadToast } from "../notifications/MarkAllReadToast.tsx";
 import { SettingsNavigation } from "../fixtures/SettingsFixture.tsx";
 import {
   ProductionSettingsNavigation,
@@ -34,6 +38,8 @@ import {
   INSTALLATION_INTEGRATIONS_PATH,
   InstallationSettingsNavigation,
 } from "./InstallationSettingsNavigation.tsx";
+import { HeldBanner } from "./HeldBanner.tsx";
+import { UpdateNotices, UpdatingPage, useUpdateWatch } from "./UpdateWatch.tsx";
 import { OrganizationSettingsNavigation } from "./OrganizationSettingsNavigation.tsx";
 import { useShellViewport } from "../app/responsive.ts";
 import {
@@ -43,6 +49,8 @@ import {
   ORGANIZATIONS_PATH,
   SIGN_OUT_PATH,
 } from "../app/auth-required.tsx";
+import { ORGANIZATION_STORAGE_PATH } from "../app/auth-paths.ts";
+import { isEditing } from "../app/focus.ts";
 import { useThemePreference } from "../app/server-presentation.tsx";
 import { useSession } from "../app/session-context.tsx";
 import {
@@ -53,6 +61,7 @@ import {
   SHELL_FIXTURE_IDENTITY,
 } from "../fixtures/shell-identity.ts";
 import { ShellSlotsProvider, useShellSlotTargets } from "./shell-slots.tsx";
+import { ErrorStatus, NotFoundStatus, OfflineGate } from "./status-pages.tsx";
 
 type ShellNavigate = (
   event: MouseEvent<HTMLAnchorElement>,
@@ -100,6 +109,45 @@ function usePrimaryDestinations(
 ): readonly UI.ApplicationRailItem[] {
   const { translate } = useI18n();
   const workHref = useWorkHref();
+  const api = useBakeryApi();
+  const scope = useProtectedScope();
+  const session = useSession();
+  // Delivery is for whoever may read metrics. The rail asks the server what
+  // this person may do rather than guessing from a role name, so a custom role
+  // that grants metric:read sees it and one that does not never does.
+  const access = useQuery({
+    ...effectiveAccessQueryOptions(api, scope),
+    enabled: !fixture && session.status === "authenticated" &&
+      scope.organizationId !== null,
+  });
+  const canReadMetrics = access.data?.capabilities.includes("metric:read") ??
+    false;
+  // The pages of the plugins that are on: the first six, then a way to the rest.
+  const pluginPages = useQuery({
+    ...pluginPagesQueryOptions(api, scope),
+    enabled: !fixture && session.status === "authenticated" &&
+      scope.organizationId !== null,
+  });
+  const pluginEntries = pluginPages.data?.items ?? [];
+  const pluginItems: UI.ApplicationRailItem[] = [
+    ...pluginEntries.slice(0, 6).map((entry) => ({
+      group: translate("shell.navigation.pluginsGroup"),
+      id: `plugin-${entry.installId}-${entry.pageId}`,
+      label: entry.title,
+      href: `/plugins/${entry.installId}/${entry.pageId}`,
+      matchPath: `/plugins/${entry.installId}/${entry.pageId}`,
+      icon: <UI.IconGlyph name="integration" />,
+    })),
+    ...(pluginEntries.length > 6
+      ? [{
+        id: "plugins-more",
+        group: translate("shell.navigation.pluginsGroup"),
+        label: translate("shell.navigation.morePluginPages"),
+        href: "/settings/organization/plugins",
+        icon: <UI.IconGlyph name="integration" />,
+      }]
+      : []),
+  ];
   const soon = fixture ? undefined : translate("shell.navigation.comingSoon");
   const unshipped = (
     id: string,
@@ -220,6 +268,15 @@ function usePrimaryDestinations(
       matchPath: "/projects",
       icon: <UI.IconGlyph name="applications" />,
     },
+    ...(canReadMetrics
+      ? [{
+        id: "delivery",
+        label: translate("shell.navigation.delivery"),
+        href: "/delivery",
+        matchPath: "/delivery",
+        icon: <UI.IconGlyph name="clock" />,
+      }]
+      : []),
     unshipped(
       "sessions",
       translate("shell.navigation.sessionsArea"),
@@ -239,6 +296,13 @@ function usePrimaryDestinations(
       matchPath: "/library",
       icon: <UI.IconGlyph name="book" />,
     },
+    {
+      id: "files",
+      label: translate("shell.navigation.files"),
+      href: "/files",
+      matchPath: "/files",
+      icon: <UI.IconGlyph name="file" />,
+    },
     unshipped(
       "automations",
       translate("shell.navigation.automations"),
@@ -251,6 +315,7 @@ function usePrimaryDestinations(
       matchPath: "/settings",
       icon: <UI.IconGlyph name="settings-sun" />,
     },
+    ...pluginItems,
   ];
 }
 
@@ -285,6 +350,10 @@ function useAccountActions() {
         id: "organization-settings",
         label: translate("shell.navigation.organizationSettings"),
       },
+      {
+        id: "organization-storage",
+        label: translate("shell.navigation.organizationStorage"),
+      },
       ...(installation.isSuccess
         ? [{
           id: "installation-settings",
@@ -302,6 +371,8 @@ function useAccountActions() {
         void choose(nextTheme);
       } else if (id === "organization-settings") {
         void navigate({ to: ORGANIZATION_SETTINGS_PATH });
+      } else if (id === "organization-storage") {
+        void navigate({ to: ORGANIZATION_STORAGE_PATH });
       } else if (id === "installation-settings") {
         void navigate({ to: "/installation/settings" });
       } else if (id === "switch-organization") {
@@ -325,6 +396,7 @@ function InstallationAccountActions({ roleLabel }: {
       label={session.identity.displayName}
       name={session.identity.displayName}
       onSelect={account.onSelect}
+      placement="below"
       variant="compact"
     />
   );
@@ -402,7 +474,9 @@ function ShellSidebar(
         )
         : undefined}
       homeHref="/"
-      homeLabel={translate("shell.navigation.home")}
+      homeLabel={translate("shell.navigation.home", {
+        product: translate("shell.navigation.productName"),
+      })}
       navigation={
         <UI.ApplicationRail
           currentPath={currentPath}
@@ -433,7 +507,8 @@ function ShellSidebar(
           <UI.WorkspaceSwitcher
             items={account.items.filter((item) =>
               item.id === "switch-organization" ||
-              item.id === "organization-settings"
+              item.id === "organization-settings" ||
+              item.id === "organization-storage"
             )}
             label={translate("shell.navigation.switchOrganization")}
             onSelect={account.onSelect}
@@ -468,8 +543,14 @@ function usePageTitle(pathname: string): string | undefined {
   if (pathname === "/library" || pathname.startsWith("/library/")) {
     return translate("shell.navigation.library");
   }
+  if (pathname === "/files" || pathname.startsWith("/files/")) {
+    return translate("shell.navigation.files");
+  }
   if (pathname === "/projects" || pathname.startsWith("/projects/")) {
     return translate("shell.navigation.projects");
+  }
+  if (pathname === "/delivery") {
+    return translate("shell.navigation.delivery");
   }
   if (pathname === INSTALLATION_INTEGRATIONS_PATH) {
     return translate("shell.navigation.installation");
@@ -480,6 +561,9 @@ function usePageTitle(pathname: string): string | undefined {
   ) return translate("shell.states.settingsTitle");
   if (pathname === ORGANIZATION_SETTINGS_PATH) {
     return translate("shell.navigation.organizationSettings");
+  }
+  if (pathname === ORGANIZATION_STORAGE_PATH) {
+    return translate("shell.navigation.organizationStorage");
   }
   return undefined;
 }
@@ -537,6 +621,8 @@ function ShellFrame() {
   const pageTitle = usePageTitle(pathname);
   // The New task panel sits under Work, so the trail says so.
   const creatingTask = pathname === "/tasks/new" || pathname === "/tasks/new/";
+  // Says when Bakery is about to be, is being, or was updated (#59).
+  const update = useUpdateWatch();
   const onNavigate = (
     event: MouseEvent<HTMLAnchorElement>,
     item: { readonly href: string },
@@ -565,6 +651,9 @@ function ShellFrame() {
     const focusHeading = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // A notification's landing put focus on the part it opened: keep it.
+        if (document.activeElement?.hasAttribute("data-landing-focus")) return;
+        if (isEditing(document.activeElement)) return;
         const heading = document.querySelector<HTMLElement>("main h1");
         if (!heading || heading === focusedHeading) return;
         if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
@@ -613,6 +702,13 @@ function ShellFrame() {
     pathname.startsWith("/__fixtures__/settings/");
   const installationSettings = pathname === "/installation/settings" ||
     pathname === "/installation/audit" ||
+    (pathname === "/installation/monitoring" ||
+      pathname.startsWith("/installation/monitoring/")) ||
+    pathname === "/installation/usage" ||
+    pathname === "/installation/restore" ||
+    pathname === "/installation/updates" ||
+    pathname === "/installation/backups" ||
+    pathname === "/installation/backups/settings" ||
     pathname === INSTALLATION_INTEGRATIONS_PATH ||
     pathname === "/__fixtures__/installation/settings";
   const organizationSettings = ORGANIZATION_FIXTURE_PATHS.includes(pathname);
@@ -630,7 +726,10 @@ function ShellFrame() {
     onNavigate(event, item);
   };
   const productName = translate("shell.navigation.productName");
-  const title = pageTitle ?? productName;
+  const title = pageTitle ??
+    (pathname.startsWith("/tasks/")
+      ? translate("shell.navigation.work")
+      : productName);
   const destinations = primaryDestinations.filter((item) =>
     item.id === "work" || item.id === "applications" ||
     item.id === "projects" || item.id === "sessions"
@@ -686,42 +785,56 @@ function ShellFrame() {
       navigationLabel={translate("shell.navigation.menu")}
       navigationOpen={navigationOpen}
       onNavigationOpenChange={setNavigationOpen}
-      sectionNavigation={fixtureSettings
-        ? (
-          <SettingsNavigation
-            currentPath={pathname}
-            onNavigate={onNavigate}
-            viewport={viewport}
-          />
-        )
-        : installationSettings
-        ? (
-          <InstallationSettingsNavigation
-            currentPath={pathname === "/installation/audit" ||
-                pathname === INSTALLATION_INTEGRATIONS_PATH
-              ? pathname
-              : "/installation/settings"}
-            onNavigate={onNavigate}
-            viewport={viewport}
-          />
-        )
-        : organizationSettings
-        ? (
-          <OrganizationSettingsNavigation
-            currentPath={pathname}
-            onNavigate={onNavigate}
-            viewport={viewport}
-          />
-        )
-        : productionSettings
-        ? (
-          <ProductionSettingsNavigation
-            currentPath={pathname}
-            onNavigate={onNavigate}
-            viewport={viewport}
-          />
-        )
-        : undefined}
+      sectionNavigation={
+        /* The phone and tablet picker is not drawn while Bakery is being
+          updated; the desktop list is part of the frame and stays (#59). */
+        update.updating && viewport !== "desktop"
+          ? undefined
+          : fixtureSettings
+          ? (
+            <SettingsNavigation
+              currentPath={pathname}
+              onNavigate={onNavigate}
+              viewport={viewport}
+            />
+          )
+          : installationSettings
+          ? (
+            <InstallationSettingsNavigation
+              currentPath={pathname === "/installation/audit" ||
+                  (pathname === "/installation/monitoring" ||
+                    pathname.startsWith("/installation/monitoring/")) ||
+                  pathname === "/installation/usage" ||
+                  pathname === "/installation/restore" ||
+                  pathname === "/installation/updates" ||
+                  pathname === "/installation/backups" ||
+                  pathname === INSTALLATION_INTEGRATIONS_PATH
+                ? pathname
+                : pathname === "/installation/backups/settings"
+                ? "/installation/backups"
+                : "/installation/settings"}
+              onNavigate={onNavigate}
+              viewport={viewport}
+            />
+          )
+          : organizationSettings
+          ? (
+            <OrganizationSettingsNavigation
+              currentPath={pathname}
+              onNavigate={onNavigate}
+              viewport={viewport}
+            />
+          )
+          : productionSettings
+          ? (
+            <ProductionSettingsNavigation
+              currentPath={pathname}
+              onNavigate={onNavigate}
+              viewport={viewport}
+            />
+          )
+          : undefined
+      }
       sidebar={
         <ShellSidebar
           currentPath={navigationPath}
@@ -820,54 +933,52 @@ function ShellFrame() {
       )}
       variant={shellVariant}
     >
-      <StartupGate
-        enabled={needsOrganization}
-        failure={restore.failure}
-        onRetry={restore.retry}
-        onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
-        signOutHref={SIGN_OUT_PATH}
+      {update.updating
+        ? null
+        : <HeldBanner pathname={pathname} updatePaused={update.paused} />}
+      <UpdateNotices update={update} />
+      <MarkAllReadToast surface="bell" />
+      {update.updating ? <UpdatingPage update={update} /> : null}
+      {
+        /* Hidden, never unmounted, while Bakery is being updated (#59): what
+          was typed on the page is still there when Bakery is back. */
+      }
+      <div
+        data-update-cover=""
+        hidden={update.updating}
       >
-        <Outlet />
-      </StartupGate>
+        <OfflineGate>
+          <StartupGate
+            enabled={needsOrganization}
+            failure={restore.failure}
+            onRetry={restore.retry}
+            onSignOut={() => void navigate({ to: SIGN_OUT_PATH })}
+            signOutHref={SIGN_OUT_PATH}
+          >
+            <Outlet />
+          </StartupGate>
+        </OfflineGate>
+      </div>
       <OrganizationSwitchGuard onAsk={() => setNavigationOpen(false)} />
     </UI.AppShell>
   );
 }
 
 export function RoutePending() {
-  const { translate } = useI18n();
-  return (
-    <UI.Stack
-      aria-label={translate("shell.states.loadingTitle")}
-      gap="spacious"
-    >
-      <UI.Heading level="page" tabIndex={-1}>
-        {translate("shell.states.loadingTitle")}
-      </UI.Heading>
-      <UI.Skeleton shape="text" />
-      <UI.Skeleton shape="surface" />
-    </UI.Stack>
-  );
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  return <RouteSkeleton pathname={pathname} />;
 }
 
-export function RouteError(_props: ErrorComponentProps) {
+export function AppLoadingScreen() {
   const { translate } = useI18n();
-  return (
-    <UI.ErrorState
-      description={translate("shell.states.errorDescription")}
-      title={translate("shell.states.errorTitle")}
-      variant="page"
-    />
-  );
+  return <UI.LoadingScreen message={translate("shell.states.loadingApp")} />;
 }
 
+export function RouteError(props: ErrorComponentProps) {
+  return <ErrorStatus {...props} />;
+}
 export function RouteNotFound() {
-  const { translate } = useI18n();
-  return (
-    <UI.ErrorState
-      description={translate("shell.states.notFoundDescription")}
-      title={translate("shell.states.notFoundTitle")}
-      variant="page"
-    />
-  );
+  return <NotFoundStatus />;
 }

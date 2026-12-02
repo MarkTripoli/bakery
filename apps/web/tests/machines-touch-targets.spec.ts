@@ -88,7 +88,7 @@ test.describe("machines touch targets on a coarse phone", () => {
     await expect(page.getByTestId("machines-finishing-setup")).toBeVisible();
     await expect(
       page.getByRole("button", {
-        name: "Get new settings for touch-target-pending",
+        name: "Continue setup of touch-target-pending",
       }),
     ).toBeVisible();
     const toggle = page.getByRole("button", { name: "Open navigation" });
@@ -102,14 +102,20 @@ test.describe("machines touch targets on a coarse phone", () => {
   });
 
   test("every add-a-machine wizard target is at least 44 by 44, on each step", async ({ page }) => {
-    await page.goto("/machines/new");
-    await expect(page.getByText("Step 1 of 3 · Name and system")).toBeVisible();
+    await page.goto("/machines/new/by-hand");
+    await expect(page.getByText("Step 1 of 2 · Name and system")).toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);
     await page.getByLabel("Name").fill("touch-target-new");
+    // Nothing is chosen for the person: Continue says so, then a system is chosen.
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page.getByText("Step 2 of 3 · Coding agent")).toBeVisible();
+    await expect(
+      page.getByText("Choose the system of the computer you are adding."),
+    ).toBeVisible();
     expect(undersized(await measureTargets(page))).toEqual([]);
-    await page.getByRole("radio", { name: /Codex/ }).check({ force: true });
+    await page.getByRole("radio", { name: /Linux.*arm64/ }).check({
+      force: true,
+    });
+    expect(undersized(await measureTargets(page))).toEqual([]);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByText("touch-target-enrollment-token-0001"))
       .toBeVisible();
@@ -119,10 +125,20 @@ test.describe("machines touch targets on a coarse phone", () => {
   test("every /machines/$machineId target is at least 44 by 44", async ({ page }) => {
     await page.goto(`/machines/${MACHINE_ID}`);
     await expect(page.getByTestId("machine-detail-page")).toBeVisible();
-    await expect(page.getByText("No failed checks reported.")).toBeVisible();
+    await expect(page.getByTestId("machine-about")).toBeVisible();
     await expect(page.getByRole("button", { name: "Open navigation" }))
       .toBeVisible();
 
+    const targets = await measureTargets(page);
+    expect(targets.length).toBeGreaterThan(3);
+    expect(undersized(targets)).toEqual([]);
+  });
+
+  test("every /machines/$machineId/checks target is at least 44 by 44", async ({ page }) => {
+    await page.goto(`/machines/${MACHINE_ID}/checks`);
+    await expect(page.getByText("No failed checks reported.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open navigation" }))
+      .toBeVisible();
     const targets = await measureTargets(page);
     expect(targets.length).toBeGreaterThan(3);
     expect(undersized(targets)).toEqual([]);
@@ -136,8 +152,9 @@ test.describe("machines touch targets on a coarse phone", () => {
     // A retired machine has one action, in its banner.
     await expect(detail.getByRole("button", { name: "Set up again" }))
       .toBeVisible();
-    await expect(detail.getByRole("button", { name: "Try again" }).first())
-      .toBeVisible();
+    // A retired machine draws no Checks, so there is no blockers retry either.
+    await expect(detail.getByRole("button", { name: "Try again" }))
+      .toHaveCount(0);
 
     expect(undersized(await measureTargets(page))).toEqual([]);
   });

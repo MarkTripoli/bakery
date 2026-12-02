@@ -1,6 +1,8 @@
 import { StandardError } from "@bakery/contracts/http";
 import { retryAfterSeconds } from "../../platform/retry-after.ts";
 import {
+  graphqlBody,
+  graphqlBodyCarriesDocument,
   parsePathTemplate,
   type RequestTemplate,
 } from "@bakery/integration-sdk";
@@ -34,12 +36,43 @@ export type OpaqueCredential = string & { readonly [credentialBrand]: true };
 export const opaqueCredential = (value: string): OpaqueCredential =>
   value as OpaqueCredential;
 
+/**
+ * What a credential store needs to mint one credential.
+ *
+ * `subject` carries the invocation facts the broker already resolved - the
+ * install, the resource and its provider-side identifiers - because a credential
+ * store cannot derive them from ids alone without repeating the read (and the
+ * generation-capture ordering) that makes a stale-connection refusal reliable.
+ * It is advisory data, not authority: the broker has already authorized this
+ * invocation and re-checks it independently.
+ */
 export type CredentialRequest = Readonly<{
   organizationId: string;
   connectionId: string;
   resourceId: string;
   profileId: string;
   providerPermissions: Readonly<Record<string, "read" | "write">>;
+  /**
+   * The connection's invalidation generation as it stood BEFORE the authority
+   * snapshot was loaded.
+   *
+   * The snapshot decides everything a token is narrowed to - the resource, the
+   * grants, the repository id - and the broker's own read of the rows happens
+   * later. Capturing the generation at credential time would sign off on a
+   * snapshot that an edit landed after: the edit moves the generation, the
+   * broker compares it to the newer value and sees nothing wrong. Capturing it
+   * before the snapshot means any such edit moves the generation away from the
+   * value carried here, and the broker refuses.
+   */
+  generation: number;
+  /** Where the run behind the request may reach; `offline` is never brokered. */
+  runEnvironment?: "live" | "offline";
+  subject: Readonly<{
+    installId: string;
+    resourceKind: string;
+    applicationId?: string;
+    repositoryId?: string;
+  }>;
 }>;
 
 /** Resolves a short-lived credential for one connection and resource. Called only after authorization and validation. */
@@ -52,6 +85,12 @@ export type BrokerDeps = Readonly<{
   credentials: CredentialPort;
   fetch: typeof fetch;
   snapshotPort: AuthoritySnapshotPort;
+  /**
+   * The connection's invalidation generation, read before the authority
+   * snapshot. Without it the credential is resolved against a snapshot nothing
+   * pins, and an edit between the two is invisible.
+   */
+  generationOf?: (connectionId: string) => number;
   /** Wall-clock deadline for one provider request; default 15 seconds. */
   deadlineMs?: number;
   /** Default abort signal when the caller passes none. */
@@ -76,6 +115,27 @@ const TERMINAL_REJECTION_STATUSES: ReadonlySet<number> = new Set([
   410,
   422,
 ]);
+
+const PROVIDER_CODE = /^[a-zA-Z0-9_.:-]{1,100}$/;
+
+function bodyRefusal(
+  refusal: RequestTemplate["refusal"],
+  data: unknown,
+): { code: string; uncertain: boolean } | null {
+  if (refusal === undefined || typeof data !== "object" || data === null) {
+    return null;
+  }
+  const fields = data as Record<string, unknown>;
+  if (fields[refusal.okField] !== false) return null;
+  const raw = fields[refusal.codeField];
+  const code = typeof raw === "string" && PROVIDER_CODE.test(raw)
+    ? raw
+    : "unknown";
+  return {
+    code,
+    uncertain: refusal.uncertainCodes?.includes(code) ?? false,
+  };
+}
 
 /**
  * Classifies a non-2xx provider response. Only authoritative refusals get a
@@ -123,6 +183,36 @@ function encodeSegment(value: unknown): string {
     throw unprocessable("path value is not a safe segment");
   }
   return encodeURIComponent(text);
+}
+
+/** The longest free-text path value: a GitHub label name is at most 50 characters. */
+const FREE_TEXT_SEGMENT_MAX = 100;
+
+/**
+ * Encodes one validated free-text path segment (a label name). Unlike
+ * `encodeSegment` it accepts spaces and punctuation, because percent-encoding
+ * turns every one of them into part of a single segment: a slash, a question
+ * mark, a hash and a percent sign cannot change the path shape. What stays
+ * refused is what has no honest meaning as a name: nothing, a name of only
+ * dots, a control character, an unpaired surrogate and an overlong value.
+ */
+function encodeTextSegment(value: unknown): string {
+  if (typeof value !== "string") {
+    throw unprocessable("path value is not a safe segment");
+  }
+  if (
+    value.length === 0 || value.length > FREE_TEXT_SEGMENT_MAX ||
+    /^\.+$/.test(value) ||
+    [...value].some((char) => {
+      const code = char.codePointAt(0)!;
+      return code < 0x20 || code === 0x7f;
+    })
+  ) throw unprocessable("path value is not a safe segment");
+  try {
+    return encodeURIComponent(value);
+  } catch {
+    throw unprocessable("path value is not a safe segment");
+  }
 }
 
 function credentialVariants(credential: string): string[] {
@@ -210,7 +300,12 @@ export function createBrokerWithProfiles(
     allowed?: readonly Readonly<{ id: string; version: number }>[],
     callerSignal?: AbortSignal,
   ): Promise<unknown> {
-    // 1. Fresh snapshot; revocation, disablement or scope loss denies here.
+    // 1. The connection's generation BEFORE the snapshot is read. The snapshot
+    // authorizes the whole request, including the resource and the ids a token
+    // is narrowed to, so an edit that lands while it is loading must be visible
+    // as a generation change at credential time rather than invisible.
+    const generation = deps.generationOf?.(bound.connectionId) ?? null;
+    // 2. Fresh snapshot; revocation, disablement or scope loss denies here.
     const evaluation = await reauthorizeBound(
       deps.registry,
       deps.snapshotPort,
@@ -300,6 +395,7 @@ export function createBrokerWithProfiles(
       const source = template.pathParams[name];
       if (source === undefined) throw unprocessable("unmapped path value");
       if (source === "input") return encodeSegment(input[name]);
+      if (source === "input-text") return encodeTextSegment(input[name]);
       const attribute = source.slice("binding:".length);
       if (!Object.hasOwn(boundValues, attribute)) {
         throw new StandardError({
@@ -336,7 +432,30 @@ export function createBrokerWithProfiles(
       }
     }
     let body: string | undefined;
-    if (template.body) {
+    if (template.kind === "graphql") {
+      // The document comes from the template and the caller supplies variables
+      // only. Sending the caller's body through here would make `effect: read`
+      // a claim about a document nobody sends, so a template could post a
+      // mutation from a read and skip the write and approval gates.
+      // An absent document is refused rather than defaulted: sending "" would
+      // be a request the template never declared.
+      const document = template.graphqlQuery;
+      if (document === undefined) {
+        throw unprocessable("a graphql request needs a document");
+      }
+      if (!template.body) throw unprocessable("a graphql request needs a body");
+      const parsedBody = template.body.safeParse(bodyInput);
+      if (!parsedBody.success) throw unprocessable("invalid request body");
+      if (graphqlBodyCarriesDocument(parsedBody.data)) {
+        throw unprocessable("a graphql body may not carry a document");
+      }
+      body = JSON.stringify(
+        graphqlBody(document, parsedBody.data as Record<string, unknown>),
+      );
+      if (new TextEncoder().encode(body).byteLength > MAX_REQUEST_BODY_BYTES) {
+        throw unprocessable("request body too large");
+      }
+    } else if (template.body) {
       const parsedBody = template.body.safeParse(bodyInput);
       if (!parsedBody.success) throw unprocessable("invalid request body");
       body = JSON.stringify(parsedBody.data);
@@ -355,6 +474,23 @@ export function createBrokerWithProfiles(
       resourceId: bound.resource.id,
       profileId: profile.id,
       providerPermissions: template.providerPermissions,
+      // The generation captured before the snapshot, not one read now: a null
+      // means the broker was built without a generation source, and the
+      // credential port refuses rather than guessing.
+      generation: generation as number,
+      ...(bound.runEnvironment === undefined
+        ? {}
+        : { runEnvironment: bound.runEnvironment }),
+      subject: {
+        installId: bound.installId,
+        resourceKind: bound.resource.kind,
+        ...(bound.resource.applicationId === undefined
+          ? {}
+          : { applicationId: bound.resource.applicationId }),
+        ...(bound.resource.providerRepositoryId === undefined
+          ? {}
+          : { repositoryId: bound.resource.providerRepositoryId }),
+      },
     });
     if (
       typeof credential !== "string" ||
@@ -416,6 +552,18 @@ export function createBrokerWithProfiles(
         leaksCredential(JSON.stringify(parsedResponse.data ?? null), variants)
       ) {
         throw providerFailure();
+      }
+      const refusal = bodyRefusal(template.refusal, parsedResponse.data);
+      if (refusal?.uncertain) throw providerFailure();
+      if (refusal) {
+        throw markProviderFailure(
+          new StandardError({
+            code: "UNPROCESSABLE",
+            detail: "provider_refused",
+            params: { reason: "provider_refused", providerCode: refusal.code },
+          }),
+          { kind: "rejected", retryable: false },
+        );
       }
       return parsedResponse.data;
     } catch (error) {

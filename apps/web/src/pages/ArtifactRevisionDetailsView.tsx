@@ -7,6 +7,7 @@ import type {
   ArtifactVersionResponse,
 } from "../api/client.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { formatFileSize } from "./file-size.ts";
 import { isExtractableMediaType } from "./artifact-media.ts";
 
 function displayValue(
@@ -76,7 +77,7 @@ function LabelledCode({
 
 export type ArtifactRevisionDetailsProps = {
   readonly artifact: ArtifactResponse;
-  readonly organizationId: string | null;
+  readonly organizationName: string | null;
   readonly artifactCount?: number;
   readonly retrying: boolean;
   readonly selectedVersion: ArtifactVersionResponse | null;
@@ -99,7 +100,7 @@ export type ArtifactRevisionDetailsProps = {
 export function ArtifactRevisionDetailsView(
   {
     artifact,
-    organizationId,
+    organizationName,
     artifactCount,
     retrying,
     selectedVersion,
@@ -109,7 +110,15 @@ export function ArtifactRevisionDetailsView(
   }: ArtifactRevisionDetailsProps,
 ) {
   const { translate, locale, timeZone: dateTimeZone } = useI18n();
-  const taskId = artifact.taskId;
+  // The header must use the same formatter as the facts line under the preview:
+  // "317705 bytes" above "310.3 KB" is one file described two ways (#437). The
+  // translator's keys are a closed union, so the formatter takes the cast the
+  // Files panel already uses.
+  const t = (key: string, values?: Record<string, string | number>) =>
+    (translate as (id: string, v?: Record<string, string | number>) => string)(
+      key,
+      values,
+    );
   const metadata = selectedVersion === null
     ? null
     : JSON.stringify(selectedVersion.metadata, null, 2) ?? "null";
@@ -121,14 +130,24 @@ export function ArtifactRevisionDetailsView(
       <UI.Stack gap="compact">
         <UI.Text>{translate("artifact.retrieval.description")}</UI.Text>
         <UI.Inline gap="compact">
-          <UI.Text variant="caption">
-            {translate("artifact.retrieval.organization", {
-              organization: organizationId ?? "",
-            })}
-          </UI.Text>
-          <UI.Text variant="caption">
-            {translate("artifact.retrieval.task", { task: taskId })}
-          </UI.Text>
+          {organizationName
+            ? (
+              <UI.Text variant="caption">
+                {translate("artifact.retrieval.organization", {
+                  organization: organizationName,
+                })}
+              </UI.Text>
+            )
+            : null}
+          {artifact.taskTitle
+            ? (
+              <UI.Text variant="caption">
+                {translate("artifact.retrieval.task", {
+                  task: artifact.taskTitle,
+                })}
+              </UI.Text>
+            )
+            : null}
           {
             /* Only a complete first page is a total; a cursor means more
                     rows exist, so no count is asserted at all. */
@@ -216,13 +235,10 @@ export function ArtifactRevisionDetailsView(
                       : undefined}
                     aria-pressed={version.id === selectedVersion.id}
                     data-testid={`artifact-version-${version.revision}`}
-                    description={translate(
-                      "artifact.retrieval.versionSummary",
-                      {
-                        mediaType: version.mediaType,
-                        size: version.sizeBytes,
-                      },
-                    )}
+                    description={t("artifact.retrieval.versionSummary", {
+                      mediaType: version.mediaType,
+                      size: formatFileSize(version.sizeBytes, locale, t),
+                    })}
                     onSelect={() => onSelectVersion(version.id)}
                     title={translate("artifact.retrieval.versionLabel", {
                       revision: version.revision,
@@ -263,15 +279,14 @@ export function ArtifactRevisionDetailsView(
                   selectedVersion.runStepId,
                   translate("artifact.retrieval.notAvailable"),
                 )}
-                size={translate("artifact.retrieval.sizeValue", {
-                  size: selectedVersion.sizeBytes,
-                })}
+                size={formatFileSize(selectedVersion.sizeBytes, locale, t)}
                 version={String(selectedVersion.revision)}
               />
               <UI.DescriptionList>
                 <Detail
                   label={translate("artifact.retrieval.authorLabel")}
-                  value={selectedVersion.authorId}
+                  value={selectedVersion.authorName ??
+                    t("artifact.author.unknown")}
                 />
                 <Detail
                   label={translate("artifact.retrieval.subjectHeadLabel")}

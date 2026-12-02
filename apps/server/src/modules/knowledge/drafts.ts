@@ -42,6 +42,17 @@ export const DRAFT_LIMITS = Object.freeze({
   workerStartupMs: 5_000,
   workerKillMs: 100,
   staleAttempts: 3,
+  /**
+   * How long a committed mutation's receipt answers an exact retry (the same
+   * 24 hours as every other command replay). Compaction removes older ones.
+   */
+  receiptRetrySeconds: 86_400,
+  /** Newest checkpoints compaction keeps, so a recent source id still resolves. */
+  keptCheckpoints: 4,
+  /** Rows one compaction pass removes from each table: bounded, never a loop. */
+  compactionBatchRows: 500,
+  /** Retained state of one epoch above which a commit compacts first. */
+  compactionThresholdBytes: 8_388_608,
 });
 
 const encoder = new TextEncoder();
@@ -496,6 +507,42 @@ export async function importDraftUpdateCandidate(
     textDigest: await textDigest(committedText),
     updateDigest: await digest(normalized),
   };
+}
+
+export type StoredDraftProblem = "state" | "text" | "update";
+
+export async function storedDraftProblem(stored: {
+  readonly state: Uint8Array;
+  readonly text: string;
+  readonly textDigest: string;
+  readonly updates: readonly {
+    readonly bytes: Uint8Array;
+    readonly digest: string;
+  }[];
+}): Promise<StoredDraftProblem | null> {
+  let text: string;
+  try {
+    text = importDocument(stored.state).getText("body").toString();
+  } catch {
+    return "state";
+  }
+  if (text !== stored.text || await textDigest(text) !== stored.textDigest) {
+    return "text";
+  }
+  for (const update of stored.updates) {
+    if (await digest(update.bytes) !== update.digest) return "update";
+    if (update.bytes.byteLength === 0) continue;
+    try {
+      const replayed = await importDraftUpdateCandidate(
+        stored.state,
+        update.bytes,
+      );
+      if (replayed.text !== text) return "update";
+    } catch {
+      return "update";
+    }
+  }
+  return null;
 }
 
 export async function createDraftSliceCandidate(

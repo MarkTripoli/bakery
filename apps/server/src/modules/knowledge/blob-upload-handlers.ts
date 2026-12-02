@@ -17,6 +17,7 @@ import type { ActionContext } from "@bakery/contracts/action-registry";
 import type { PgTransactionClient } from "@bakery/persistence";
 import { StandardError } from "@bakery/contracts/http";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { assertNotQuiesced } from "../../platform/maintenance.ts";
 import {
   assembleVerifiedBytes,
   completeUploadSession,
@@ -32,6 +33,7 @@ import {
 } from "./blobs.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
 import { sha256Bytes } from "./bytes.ts";
+import { enqueueProbeSubject } from "./probe-runner.ts";
 
 export type StartInput = Readonly<{
   sha256: string;
@@ -88,6 +90,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async startUpload(context: ActionContext, input: StartInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const session = await startUploadSession(transaction, {
         organizationId,
         principalId,
@@ -109,6 +112,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async putPart(context: ActionContext, input: PartInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const partNumber = Number(input.partNumber);
       if (!Number.isInteger(partNumber)) {
         throw new StandardError({
@@ -153,6 +157,7 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
     async completeUpload(context: ActionContext, input: CompleteInput) {
       const { transaction, organizationId, principalId } =
         requireWorkTransaction(context);
+      await assertNotQuiesced(transaction, "intake");
       const session = await lockUploadSessionForCompletion(transaction, {
         organizationId,
         principalId,
@@ -209,11 +214,17 @@ export function createBlobUploadHandlers(blobStore?: OrganizationBlobStore) {
           sha256: session.sha256,
           sizeBytes: Number(session.sizeBytes),
           mediaType: session.mediaType,
-        });
+        }, blobStore);
         await completeUploadSession(transaction, {
           organizationId,
           principalId,
           sessionId: session.id,
+          blobId: recorded.id,
+        });
+        // The bytes exist and are digest-checked, so this is the moment the
+        // subject becomes askable: queue it in the same transaction as the blob.
+        await enqueueProbeSubject(transaction, {
+          organizationId,
           blobId: recorded.id,
         });
         // The object store is the home now; the parts are a second copy.

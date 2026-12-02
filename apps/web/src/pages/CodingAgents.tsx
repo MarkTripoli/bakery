@@ -8,7 +8,11 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import type { MessageArguments, MessageKey, Translator } from "@bakery/i18n";
-import type { BakeryApiClient } from "../api/client.ts";
+import {
+  ACCOUNT_NOT_YOURS_REASON,
+  type BakeryApiClient,
+  isAccountNotYours,
+} from "../api/client.ts";
 import { workerProviderAuthQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -16,18 +20,11 @@ import {
   attemptEnded,
   type AttemptFacts,
   dialogView,
-  paymentKind,
+  paidPerUse,
   PROVIDER_OF_AGENT,
+  SIGN_IN_WORDS,
 } from "./machine-agents.ts";
 import type { CodingAgent } from "./machine-state.ts";
-
-/**
- * The machine page's Coding agents (#70 C2b): one row per agent the machine
- * reported, the one banner for an agent that is not signed in, and the sign-in
- * dialog. Words such as "binding", "provider" and "billing route" never reach
- * the screen; each sentence that depends on server data (an address, a code, an
- * expiry, a command) is shown only when the server gives it.
- */
 
 function message(
   translate: Translator,
@@ -62,42 +59,48 @@ const agentName = (translate: Translator, agent: CodingAgent) =>
 
 type Session = Readonly<{
   row: AgentRow;
-  /** `check` runs quietly and opens the dialog only when the person is needed. */
-  mode: "check" | "signIn";
   bindingId: string | null;
   attemptId: string | null;
   created: AttemptFacts | null;
   /** Creating the setup or the attempt did not work. */
   failedToStart: boolean;
+  accountNotYours: boolean;
   dialogOpen: boolean;
+  before: boolean;
 }>;
 
 export type AgentSignIn = Readonly<{
-  /** Opens the dialog and starts a sign-in for the agent. */
   signIn: (row: AgentRow) => void;
-  /** Runs a check; the dialog opens only if the person is needed. */
-  check: (row: AgentRow) => void;
-  checking: CodingAgent | null;
-  checkFailed: ReadonlySet<CodingAgent>;
   dialog: ReactNode;
 }>;
+
+const SUPERSEDED_BY_ACCOUNT_OWNER_REASON = "superseded_by_account_owner";
+
+function resultReason(result: unknown): unknown {
+  return typeof result === "object" && result !== null
+    ? (result as { reason?: unknown }).reason
+    : undefined;
+}
+
+function refusedAsNotYours(result: unknown): boolean {
+  return resultReason(result) === ACCOUNT_NOT_YOURS_REASON;
+}
 
 export function useAgentSignIn(options: {
   api: BakeryApiClient;
   organizationId: string;
   machineId: string;
   machineName: string;
+  offline: boolean;
   translate: Translator;
   /** Called when a binding or a sign-in changed what the rows show. */
   onChanged: () => Promise<void> | void;
 }): AgentSignIn {
   const { api, organizationId, machineId, machineName, translate, onChanged } =
     options;
+  const { offline } = options;
   const scope = useProtectedScope();
   const [session, setSession] = useState<Session | null>(null);
-  const [checkFailed, setCheckFailed] = useState<ReadonlySet<CodingAgent>>(
-    new Set(),
-  );
   const settled = useRef<string | null>(null);
   // The sign-in being started: closing the dialog (or starting another) ends it, so a late answer knows nobody is waiting.
   const started = useRef(0);
@@ -123,13 +126,22 @@ export function useAgentSignIn(options: {
         : {}),
     }
     : null;
+  const completionRefusedNotYours = polled.data?.state === "failed" &&
+    refusedAsNotYours(polled.data.result);
+  const supersededByAnother = polled.data?.state === "canceled" &&
+    resultReason(polled.data.result) === SUPERSEDED_BY_ACCOUNT_OWNER_REASON;
 
   const refocus = useCallback((agent: CodingAgent) => {
-    // The row's own button takes focus back once the row has settled.
     setTimeout(() => {
-      document.querySelector<HTMLElement>(
-        `[data-agent-check="${agent}"], [data-agent-signin="${agent}"]`,
-      )?.focus();
+      const account = document.querySelector<HTMLElement>(
+        `[data-agent-account="${agent}"]`,
+      );
+      account?.setAttribute("tabindex", "-1");
+      (document.querySelector<HTMLElement>(
+        `[data-agent-signin="${agent}"]`,
+      ) ?? account ?? document.querySelector<HTMLElement>(
+        "[data-agents-check]",
+      ))?.focus();
     }, 50);
   }, []);
 
@@ -149,45 +161,42 @@ export function useAgentSignIn(options: {
   const start = useCallback(
     async (
       row: AgentRow,
-      mode: "check" | "signIn",
       knownBindingId: string | null = null,
     ) => {
       settled.current = null;
       const key = ++started.current;
       live.current = key;
       const mine = () => live.current === key;
-      setCheckFailed((previous) => {
-        const next = new Set(previous);
-        next.delete(row.agent);
-        return next;
-      });
       setSession({
         row,
-        mode,
         bindingId: knownBindingId ?? row.binding?.id ?? null,
         attemptId: null,
         created: null,
         failedToStart: false,
-        dialogOpen: mode === "signIn",
+        accountNotYours: false,
+        dialogOpen: true,
+        before: false,
       });
-      const failed = () => {
+      const failed = (accountNotYours = false) => {
         if (!mine()) return;
         setSession((current) =>
           current && current.row.agent === row.agent
-            ? { ...current, failedToStart: true }
+            ? { ...current, failedToStart: true, accountNotYours }
             : current
         );
       };
       let bindingId = knownBindingId ?? row.binding?.id ?? null;
       if (bindingId === null) {
-        if (row.componentKey === null) return failed();
+        if (row.componentKey === null || row.billingRoute === undefined) {
+          return failed();
+        }
         const made = await api.workerProviderBindings.create({
           organizationId,
           workerId: machineId,
           input: {
             componentKey: row.componentKey,
             provider: PROVIDER_OF_AGENT[row.agent],
-            billingRoute: "subscription",
+            billingRoute: row.billingRoute,
             authMode: "host_native",
             credentialLocation: "harness_host",
           },
@@ -212,7 +221,7 @@ export function useAgentSignIn(options: {
         bindingId,
         idempotencyKey: crypto.randomUUID(),
       });
-      if (!created.ok) return failed();
+      if (!created.ok) return failed(isAccountNotYours(created.error));
       if (!mine()) {
         // The dialog was closed (or another sign-in began) while this one was starting: nobody is waiting for it.
         if (!attemptEnded(created.data.state)) {
@@ -240,6 +249,21 @@ export function useAgentSignIn(options: {
     [api, cancelAttempt, machineId, onChanged, organizationId],
   );
 
+  const begin = useCallback((row: AgentRow) => {
+    settled.current = null;
+    live.current = null;
+    setSession({
+      row,
+      bindingId: row.binding?.id ?? null,
+      attemptId: null,
+      created: null,
+      failedToStart: false,
+      accountNotYours: false,
+      dialogOpen: true,
+      before: true,
+    });
+  }, []);
+
   const close = useCallback(
     (agent: CodingAgent, cancelOnClose: boolean) => {
       if (
@@ -265,7 +289,6 @@ export function useAgentSignIn(options: {
   // What the attempt has reached decides what happens next.
   const state = facts?.state ?? null;
   const agent = session?.row.agent ?? null;
-  const mode = session?.mode ?? null;
   const attemptId = session?.attemptId ?? null;
   useEffect(() => {
     if (agent === null || state === null || attemptId === null) return;
@@ -273,31 +296,28 @@ export function useAgentSignIn(options: {
     if (state === "completed") {
       settled.current = `${attemptId}:${state}`;
       void onChanged();
-      if (mode === "check") {
-        setSession(null);
-        refocus(agent);
-      }
       return;
     }
-    if (mode === "check") {
-      if (state === "challenge_issued" || state === "terminal") {
-        // The person is needed: the check becomes a sign-in.
-        settled.current = `${attemptId}:${state}`;
-        setSession((current) =>
-          current ? { ...current, dialogOpen: true } : current
-        );
-      } else if (attemptEnded(state)) {
-        settled.current = `${attemptId}:${state}`;
-        setCheckFailed((previous) => new Set(previous).add(agent));
-        setSession(null);
-        refocus(agent);
-      }
-    } else if (state === "canceled") {
+    if (state === "canceled" && supersededByAnother) {
+      settled.current = `${attemptId}:${state}`;
+      setSession((current) =>
+        current ? { ...current, dialogOpen: true } : current
+      );
+      return;
+    }
+    if (state === "canceled") {
       settled.current = `${attemptId}:${state}`;
       setSession(null);
       refocus(agent);
     }
-  }, [agent, attemptId, mode, onChanged, refocus, state]);
+  }, [
+    agent,
+    attemptId,
+    onChanged,
+    refocus,
+    state,
+    supersededByAnother,
+  ]);
   // A challenge the page cannot show safely ends this attempt: it is cancelled and the dialog says it did not start.
   const unusable = Boolean(
     session && !session.failedToStart && session.attemptId && facts &&
@@ -315,17 +335,69 @@ export function useAgentSignIn(options: {
         : current
     );
   }, [cancelAttempt, session, unusable]);
-  // A check that could not even start says so under the row.
-  useEffect(() => {
-    if (session?.mode === "check" && session.failedToStart) {
-      setCheckFailed((previous) => new Set(previous).add(session.row.agent));
-      setSession(null);
-      refocus(session.row.agent);
-    }
-  }, [refocus, session]);
 
   let dialog: ReactNode = null;
-  if (session?.dialogOpen) {
+  if (session?.dialogOpen && session.before) {
+    const words = SIGN_IN_WORDS[session.row.agent];
+    dialog = (
+      <UI.Dialog
+        open
+        onOpenChange={(open) => {
+          if (!open) close(session.row.agent, false);
+        }}
+        title={message(translate, "machines.signIn.title", {
+          agent: agentName(translate, session.row.agent),
+          machine: machineName,
+        })}
+        dismissLabel={message(translate, "machines.signIn.before.close")}
+        data-testid="agent-sign-in"
+      >
+        <UI.Stack gap="standard">
+          {offline
+            ? (
+              <UI.AlertBanner tone="warning" role="status">
+                {message(translate, "machines.offline.now")}
+              </UI.AlertBanner>
+            )
+            : null}
+          <UI.Stack gap="compact">
+            <UI.Text variant="strong">
+              {message(translate, "machines.signIn.before.whoTitle")}
+            </UI.Text>
+            <UI.Text>
+              {message(translate, "machines.signIn.before.whoUnknown")}
+            </UI.Text>
+          </UI.Stack>
+          <UI.Stack gap="compact">
+            <UI.Text variant="strong">
+              {message(translate, "machines.signIn.before.whyTitle")}
+            </UI.Text>
+            <UI.Text>
+              {message(translate, "machines.signIn.before.why", words)}
+            </UI.Text>
+            <UI.Text variant="muted">
+              {message(translate, "machines.signIn.before.onlyYours")}
+            </UI.Text>
+          </UI.Stack>
+          <UI.Inline gap="compact">
+            <UI.Button
+              variant="primary"
+              disabled={offline}
+              onClick={() => void start(session.row, session.bindingId)}
+            >
+              {message(translate, "machines.signIn.before.continue")}
+            </UI.Button>
+            <UI.Button
+              variant="secondary"
+              onClick={() => close(session.row.agent, false)}
+            >
+              {message(translate, "machines.signIn.before.cancel")}
+            </UI.Button>
+          </UI.Inline>
+        </UI.Stack>
+      </UI.Dialog>
+    );
+  } else if (session?.dialogOpen) {
     const raw = dialogView(facts, Date.now(), session.row.agent);
     const view = session.failedToStart || raw.kind === "unusable"
       ? ({ kind: "failed" } as const)
@@ -350,6 +422,22 @@ export function useAgentSignIn(options: {
         data-testid="agent-sign-in"
       >
         <UI.Stack gap="standard">
+          {offline
+            ? (
+              <UI.AlertBanner tone="warning" role="status">
+                {message(translate, "machines.offline.now")}
+              </UI.AlertBanner>
+            )
+            : null}
+          {paidPerUse(session.row)
+            ? (
+              <UI.Text>
+                {message(translate, "machines.agents.paidPerUse", {
+                  agent: name,
+                })}
+              </UI.Text>
+            )
+            : null}
           <div role="status" aria-live="polite">
             <UI.Stack gap="compact">
               {view.kind === "starting"
@@ -454,7 +542,19 @@ export function useAgentSignIn(options: {
               {view.kind === "failed"
                 ? (
                   <UI.Text>
-                    {message(translate, "machines.signIn.failed")}
+                    {message(
+                      translate,
+                      session.accountNotYours || completionRefusedNotYours
+                        ? "machines.signIn.accountNotYours"
+                        : "machines.signIn.failed",
+                    )}
+                  </UI.Text>
+                )
+                : null}
+              {view.kind === "canceled" && supersededByAnother
+                ? (
+                  <UI.Text>
+                    {message(translate, "machines.signIn.superseded")}
                   </UI.Text>
                 )
                 : null}
@@ -478,12 +578,13 @@ export function useAgentSignIn(options: {
                 </UI.Button>
               )
               : null}
-            {view.kind === "failed" || view.kind === "expired"
+            {view.kind === "failed" || view.kind === "expired" ||
+                view.kind === "canceled" && supersededByAnother
               ? (
                 <UI.Button
                   variant="primary"
-                  onClick={() =>
-                    void start(session.row, "signIn", session.bindingId)}
+                  disabled={offline}
+                  onClick={() => void start(session.row, session.bindingId)}
                 >
                   {message(
                     translate,
@@ -518,12 +619,7 @@ export function useAgentSignIn(options: {
   }
 
   return {
-    signIn: (row) => void start(row, "signIn"),
-    check: (row) => void start(row, "check"),
-    checking: session?.mode === "check" && !session.dialogOpen
-      ? session.row.agent
-      : null,
-    checkFailed,
+    signIn: begin,
     dialog,
   };
 }
@@ -569,152 +665,13 @@ function CopyBlock(
   );
 }
 
-const BADGE_TONE = {
-  ready: "success",
-  signedOut: "danger",
-  notChecked: "neutral",
-  notSignedIn: "neutral",
-} as const;
-
-/** What the section may offer the person: everything, nothing (a retired machine) or only a note (not an administrator). */
 export type AgentAccess = "full" | "readOnly" | "adminOnly";
 
-function AgentLine(
-  { row, translate, access }: {
-    row: AgentRow;
-    translate: Translator;
-    access: AgentAccess;
-  },
-) {
-  if (access === "adminOnly") {
-    return <>{message(translate, "machines.agents.adminOnly")}</>;
-  }
-  if (row.binding === null || row.state === "notSignedIn") {
-    return (
-      <>
-        {message(
-          translate,
-          row.componentKey === null && access === "full"
-            ? "machines.agents.notHeard"
-            : "machines.agents.notSignedIn",
-          { agent: agentName(translate, row.agent) },
-        )}
-      </>
-    );
-  }
-  const kind = paymentKind(row.binding);
-  // The line follows the state: it never says an agent uses a sign-in that has ended or was never checked.
-  const subscription = kind !== "apiKey" && kind !== "localModel";
-  return (
-    <>
-      {message(
-        translate,
-        kind === "apiKey"
-          ? "machines.agents.usesKey"
-          : kind === "localModel"
-          ? "machines.agents.usesLocal"
-          : subscription && row.state === "signedOut"
-          ? "machines.agents.lineSignedOut"
-          : subscription && row.state === "notChecked"
-          ? "machines.agents.lineNotChecked"
-          : "machines.agents.usesSubscription",
-      )}
-    </>
-  );
-}
-
-export function CodingAgentRow(
-  { row, translate, access, signIn }: {
-    row: AgentRow;
-    translate: Translator;
-    access: AgentAccess;
-    signIn: AgentSignIn;
-  },
-) {
-  const busy = signIn.checking === row.agent;
-  const canSignIn = row.binding !== null || row.componentKey !== null;
-  return (
-    <UI.DescriptionItem
-      data-testid={`coding-agent-${row.agent}`}
-      actionPlacement="below"
-      title={agentName(translate, row.agent)}
-      description={
-        <UI.Stack gap="compact">
-          <span>
-            <AgentLine row={row} translate={translate} access={access} />
-          </span>
-          {signIn.checkFailed.has(row.agent)
-            ? (
-              <span role="status">
-                {message(translate, "machines.agents.checkFailed")}
-              </span>
-            )
-            : null}
-        </UI.Stack>
-      }
-      action={access === "adminOnly" ? undefined : (
-        <UI.Inline gap="compact">
-          <UI.Badge tone={BADGE_TONE[row.state]}>
-            {message(translate, `machines.agents.badge.${row.state}`)}
-          </UI.Badge>
-          {access === "full"
-            ? (
-              <>
-                {row.state === "notSignedIn"
-                  ? (
-                    <UI.Button
-                      variant="primary"
-                      data-agent-signin={row.agent}
-                      disabled={!canSignIn}
-                      onClick={() => signIn.signIn(row)}
-                    >
-                      {message(translate, "machines.agents.signIn")}
-                    </UI.Button>
-                  )
-                  : null}
-                {row.state === "signedOut"
-                  ? (
-                    <UI.Button
-                      variant="primary"
-                      data-agent-signin={row.agent}
-                      onClick={() => signIn.signIn(row)}
-                    >
-                      {message(translate, "machines.agents.signInAgain")}
-                    </UI.Button>
-                  )
-                  : null}
-                {row.state !== "notSignedIn"
-                  ? (
-                    <UI.Button
-                      variant="secondary"
-                      data-agent-check={row.agent}
-                      loading={busy}
-                      onClick={() => signIn.check(row)}
-                    >
-                      {message(
-                        translate,
-                        busy
-                          ? "machines.agents.checking"
-                          : "machines.agents.check",
-                      )}
-                    </UI.Button>
-                  )
-                  : null}
-              </>
-            )
-            : null}
-        </UI.Inline>
-      )}
-    />
-  );
-}
-
-/** The one banner for an agent that is not signed in or is signed out. */
 export function CodingAgentBanner(
-  { row, translate, signIn, otherAgentReady }: {
+  { row, translate, onGoToAccounts, otherAgentReady }: {
     row: AgentRow;
     translate: Translator;
-    signIn: AgentSignIn;
+    onGoToAccounts: (() => void) | null;
     /** Another coding agent on the machine is Ready: only then does the banner say other work continues. */
     otherAgentReady: boolean;
   },
@@ -726,15 +683,10 @@ export function CodingAgentBanner(
     <UI.AlertBanner
       tone="warning"
       data-testid="agent-banner"
-      action={canSignIn
+      action={canSignIn && onGoToAccounts !== null
         ? (
-          <UI.Button variant="secondary" onClick={() => signIn.signIn(row)}>
-            {message(
-              translate,
-              kind === "signedOut"
-                ? "machines.agents.signInAgain"
-                : "machines.agents.signIn",
-            )}
+          <UI.Button variant="secondary" onClick={onGoToAccounts}>
+            {message(translate, "machines.agents.goToAccounts")}
           </UI.Button>
         )
         : undefined}
@@ -746,9 +698,16 @@ export function CodingAgentBanner(
           })}
         </UI.Text>
         <UI.Text>
-          {message(translate, `machines.agents.banner.${kind}.body`, {
-            agent: name,
-          })}
+          {message(
+            translate,
+            // An agent Bakery has not heard from cannot be signed in yet: the banner says when it can.
+            !canSignIn
+              ? "machines.agents.banner.notHeard.body"
+              : kind === "notSignedIn" && paidPerUse(row)
+              ? "machines.agents.banner.notSignedIn.bodyPerUse"
+              : `machines.agents.banner.${kind}.body`,
+            { agent: name },
+          )}
           {kind === "signedOut" && otherAgentReady
             ? ` ${message(translate, "machines.agents.banner.otherWork")}`
             : ""}

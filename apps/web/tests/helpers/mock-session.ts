@@ -141,8 +141,50 @@ export async function mockUserPreferences(
  * (written against the no-backend fixtures lane) don't expect.
  */
 export async function mockAuthenticatedSession(page: Page): Promise<void> {
+  await page.route(
+    (url) => /^\/v1\/runs\/[^/]+\/requests(\/mine)?$/.test(url.pathname),
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  // A run step's sessions: none by default, so the run section shows the step's
+  // raw output open with its one muted line. A spec about the thread registers
+  // its own route, which wins because the latest route matches first.
+  await page.route("**/v1/sessions?*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], nextCursor: null }),
+    }));
   await mockBootstrappedInstallation(page);
   await mockUserPreferences(page);
+  await page.route(
+    "**/v1/me/slack-link",
+    (route) =>
+      route.fulfill({
+        json: { connection: "none", state: "not_linked" },
+      }),
+  );
+  // The installation Integrations page asks for each provider's OAuth client
+  // credentials. Unregistered by default, so a spec about something else on that
+  // page sees no second error state; a spec about the credentials registers its own
+  // route, which wins because the latest route matches first.
+  await page.route(
+    "**/v1/integration-client-credentials/*",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          provider: "linear",
+          configured: false,
+          clientId: null,
+          clientSecretSavedAt: null,
+          signingSecretSavedAt: null,
+          callbackUrl:
+            "https://bakery.example/v1/integration-auth/linear/callback",
+          version: 0,
+        }),
+      }),
+  );
   await page.route("**/v1/me", (route) =>
     route.fulfill({
       status: 200,
@@ -150,7 +192,6 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
       body: JSON.stringify({
         principalId: MOCK_PRINCIPAL_ID,
         principalType: "human",
-        createdByPrincipalId: null,
         displayName: "Fixture Admin",
         locale: "en",
         timeZone: null,
@@ -213,6 +254,7 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
           ownerLogin: null,
           ownerId: null,
           ownerType: null,
+          public: null,
           htmlUrl: null,
           permissions: null,
           events: null,
@@ -272,6 +314,52 @@ export async function mockAuthenticatedSession(page: Page): Promise<void> {
         }],
         nextCursor: null,
       }),
+    });
+  });
+  // The shell bell and the security hub each read one more protected endpoint.
+  // Unstubbed they reach the real API with no cookie, answer 401 and retry,
+  // and the page (`/settings/security`) keeps an empty `<main>` for longer
+  // than the first-render budget (#559). A spec that drives either answer
+  // registers its own route after this helper and wins.
+  await page.route("**/v1/notifications/count", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ unread: 0, revision: 1 }),
+    });
+  });
+  // The task page asks for the issues a task is linked to (#69). Most specs
+  // are not about that, so it answers with none; one that is registers its own.
+  await page.route("**/v1/ticket-task-links*", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items: [], nextCursor: null }),
+    });
+  });
+  await page.route("**/v1/installation/settings", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        registrationMode: "invitation",
+        organizationCreationPolicy: "installation_admins",
+        updateFailurePolicy: "go_back",
+        version: 1,
+        updatedByPrincipalId: MOCK_PRINCIPAL_ID,
+        updatedAt: "2026-10-11T14:12:00.000Z",
+      }),
+    });
+  });
+  await page.route("**/api/auth/passkey/list-user-passkeys", (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "[]",
     });
   });
   // The shell rail names the organization from its own record (`GET

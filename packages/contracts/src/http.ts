@@ -29,70 +29,12 @@ import {
 import { contractSchemas, routeParameterNames } from "./contracts.ts";
 import { BakeryException } from "./exceptions.ts";
 import { unsafeRequestJson } from "./request-json.ts";
+import { FAULTS } from "./faults.ts";
+import { SOURCE_UNAVAILABLE_REASONS } from "./source-reasons.ts";
+import { SKILL_FILE_STORAGE_UNCONFIGURED } from "./skill-storage-reasons.ts";
+export { SKILL_FILE_STORAGE_UNCONFIGURED };
 
-export const FAULTS = {
-  AUTH_REQUIRED: [401, false, "auth-required"],
-  AUTH_FORBIDDEN: [403, false, "auth-forbidden"],
-  RESOURCE_NOT_FOUND: [404, false, "resource-not-found"],
-  ARTIFACT_CONTENT_EXPIRED: [410, false, "artifact-content-expired"],
-  // Declared in the transport schema and unused until now. A range the server
-  // will not serve for this object: the bytes exist and the range is valid, but
-  // serving it would cost more than the server is willing to spend. 416 is the
-  // status a client already understands for "not this range", and its fallback
-  // - fetch the whole object - is the right one here.
-  RANGE_NOT_SATISFIABLE: [416, false, "range-not-satisfiable"],
-  MALFORMED_REQUEST: [400, false, "malformed-request"],
-  VALIDATION_FAILED: [422, false, "validation-failed"],
-  UNPROCESSABLE: [422, false, "unprocessable"],
-  IDEMPOTENCY_PAYLOAD_MISMATCH: [422, false, "idempotency-payload-mismatch"],
-  IDEMPOTENCY_IN_FLIGHT: [409, true, "idempotency-in-flight"],
-  PRECONDITION_FAILED: [412, false, "precondition-failed"],
-  PRECONDITION_REQUIRED: [428, false, "precondition-required"],
-  STATE_CONFLICT: [409, false, "state-conflict"],
-  VERSION_CONFLICT: [409, false, "version-conflict"],
-  EXPECTED_SEQUENCE: [409, true, "expected-sequence"],
-  LEASE_EXPIRED: [409, true, "lease-expired"],
-  LEASE_FENCED: [409, false, "lease-fenced"],
-  CANCEL_REQUESTED: [409, false, "cancel-requested"],
-  ALREADY_TERMINAL: [409, false, "already-terminal"],
-  SCOPE_REQUIRED: [403, false, "scope-required"],
-  INSUFFICIENT_SCOPE: [403, false, "insufficient-scope"],
-  SESSION_REQUIRED: [403, false, "session-required"],
-  PROVIDER_QUOTA_EXCEEDED: [429, true, "provider-quota-exceeded"],
-  BUDGET_CAP_EXCEEDED: [429, false, "budget-cap-exceeded"],
-  EXTERNAL_EFFECT_UNCERTAIN: [409, false, "external-effect-uncertain"],
-  DEPENDENCY_UNAVAILABLE: [503, true, "dependency-unavailable"],
-  DEPENDENCY_TIMEOUT: [504, true, "dependency-timeout"],
-  REVIEWER_UNAVAILABLE: [503, true, "reviewer-unavailable"],
-  WORKER_UNAVAILABLE: [503, true, "worker-unavailable"],
-  SNAPSHOT_SCOPE_TOO_LARGE: [413, false, "snapshot-scope-too-large"],
-  AUTH_INVALID: [401, false, "auth-invalid"],
-  AUTH_EXPIRED: [401, false, "auth-expired"],
-  AUTH_FACTOR_REQUIRED: [401, false, "auth-factor-required"],
-  MALFORMED_JSON: [400, false, "malformed-json"],
-  INVALID_CURSOR: [400, false, "invalid-cursor"],
-  BODY_TOO_LARGE: [413, false, "body-too-large"],
-  UNSUPPORTED_MEDIA_TYPE: [415, false, "unsupported-media-type"],
-  WORKER_PROTOCOL_UNSUPPORTED: [426, false, "worker-protocol-unsupported"],
-  METHOD_NOT_ALLOWED: [405, false, "method-not-allowed"],
-  RATE_LIMITED: [429, true, "rate-limited"],
-  INTERNAL: [500, false, "internal"],
-  WORKER_ACTION_CAPABILITIES_INVALID: [
-    500,
-    false,
-    "worker-action-capabilities-invalid",
-  ],
-  WORKER_ACTION_CONTRACT_DRIFT: [
-    500,
-    false,
-    "worker-action-contract-drift",
-  ],
-  SKILL_CONTENT_INTEGRITY_FAILED: [
-    409,
-    false,
-    "skill-content-integrity-failed",
-  ],
-} as const;
+export { FAULTS };
 const ISSUE_PATH_MAX = 200;
 const ISSUE_MESSAGE_MAX = 200;
 const ISSUE_CODE_MAX = 64;
@@ -140,6 +82,8 @@ export type Problem = {
   reason?: string;
   /** Minimal access-token scope bundles that would allow the refused action. */
   requiredScopes?: readonly string[];
+  /** Whole seconds to wait before asking again, for the codes that say so. */
+  retryAfterSeconds?: number;
 };
 
 export class StandardError extends BakeryException {
@@ -238,6 +182,18 @@ function sanitizeIssues(value: unknown): readonly unknown[] | undefined {
     };
   });
 }
+const CORRELATION_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$/i;
+
+export function suppliedCorrelationId(
+  value: string | null | undefined,
+): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed !== undefined && CORRELATION_ID.test(trimmed)
+    ? trimmed
+    : undefined;
+}
+
 export function getTraceId(request: Request): string {
   const value = request.headers.get("traceparent") ?? "";
   return /^[\da-f]{2}-([\da-f]{32})-[\da-f]{16}-[\da-f]{2}$/i.exec(value)
@@ -279,25 +235,27 @@ function safeConflictReason(value: unknown): string | undefined {
     ? value
     : undefined;
 }
-/**
- * The only reasons a DEPENDENCY_UNAVAILABLE may name: a busy draft worker pool
- * or the caller's own organization share of it (#297). An exact allowlist,
- * so a 503 never carries free text or anything about another tenant.
- */
 const UNAVAILABLE_REASONS: ReadonlySet<string> = new Set([
   "draft_worker_pool_busy",
   "draft_worker_organization_share_used",
+  "plugin_authoring_unavailable",
+  SKILL_FILE_STORAGE_UNCONFIGURED,
+  ...SOURCE_UNAVAILABLE_REASONS,
 ]);
 function safeUnavailableReason(value: unknown): string | undefined {
   return typeof value === "string" && UNAVAILABLE_REASONS.has(value)
     ? value
     : undefined;
 }
+export const ACCOUNT_NOT_YOURS = "account_not_yours";
+
 /**
  * The only reasons a refused draft edit may name (#71): a 412
  * PRECONDITION_FAILED says the anchored text changed or the draft moved on; a
  * 403 AUTH_FORBIDDEN says an agent must suggest instead of editing a shared
- * draft, or that suggestion decisions belong to people. An exact allowlist.
+ * draft, or that suggestion decisions belong to people. Non-draft refusals
+ * that tell a person why an act was refused share it (#420, #649). An exact
+ * allowlist.
  */
 export const DRAFT_EDIT_REFUSAL_REASONS = Object.freeze(
   {
@@ -314,13 +272,62 @@ export const DRAFT_EDIT_REFUSAL_REASONS = Object.freeze(
       "target_ambiguous",
       // A send-to-agent thread whose root changed since it was read (#28).
       "thread_version_changed",
+      // A ticket operation whose source policy revision, or whose requirements
+      // digest, moved past what the caller last saw (#649).
+      "source_policy_changed",
+      "requirements_changed",
     ]),
     AUTH_FORBIDDEN: new Set([
       "agent_edit_requires_suggestion",
       "suggestion_decision_requires_person",
+      // Closing a draft epoch decides what becomes of unsaved edits (#38).
+      "rollover_requires_person",
       // Coordinator proposals and save as workflow are a person's acts (#420).
       "definition_proposal_decision_requires_person",
       "workflow_listing_requires_person",
+      // An agent acting without a grant, or on its own work or lineage (#414).
+      "agent_power_requires_grant",
+      "agent_target_own_work",
+      // A grant past its expiry, and an agent asking outside its ask grant or
+      // off its own run (#414).
+      "agent_power_grant_expired",
+      "agent_ask_audience_not_granted",
+      "agent_ask_own_run_only",
+      "agent_ask_not_involved",
+      "agent_ask_power_not_held",
+      // An agent starting a run or creating a task without the run_start power
+      // along its spawn chain (#413).
+      "spawn_requires_grant",
+      // An agent steering without the steer power, its own run, or a reviewer
+      // (#413).
+      "steer_requires_grant",
+      "steer_own_run",
+      "steer_reviewer_unavailable",
+      // A skill that comes with Bakery is read-only; its draft is a person's
+      // act (#74).
+      "global_skill_is_read_only",
+      "skill_draft_requires_person",
+      // An agent's file write refused by its grant, the area, or the person it
+      // acts for; and a file grant only a person may make (#448).
+      "agent_file_grant_missing",
+      "agent_file_grant_read_only",
+      "agent_file_grant_expired",
+      "agent_file_grant_revoked",
+      "agent_file_library_area",
+      "agent_file_personal_area",
+      "agent_file_trash_area",
+      "agent_file_system_area",
+      "agent_file_record_area",
+      "agent_file_principal_cannot_read",
+      "agent_file_principal_cannot_write",
+      "agent_file_grant_requires_person",
+      "agent_file_area_not_declared",
+      "agent_file_connection_not_bound",
+      "agent_file_reviewer_outputs_only",
+      // A session asked for an operation only a person may call (O51): it is
+      // registered, never offered to a session (#448).
+      "session_operation_people_only",
+      ACCOUNT_NOT_YOURS,
     ]),
   } as const,
 );
@@ -340,7 +347,7 @@ function safeRefusalReason(
  * `existingResourceId`, and only as a UUID.
  */
 export const EXISTING_RESOURCE_CONFLICT_REASONS: ReadonlySet<string> = new Set(
-  ["workflow_copy_exists"],
+  ["workflow_copy_exists", "workflow_locked", "inspection_in_flight"],
 );
 function safeExistingResourceId(
   reason: string | undefined,
@@ -385,7 +392,84 @@ function resolveProblemMessage(
     return catalogs[locale][key] ?? englishCatalog[key] ?? fallback;
   }
 }
+/**
+ * A step write limit refusal names the limit it hit (#448): the bytes in the
+ * Files size format ("2 GB", 1,024 to the step) or the file count grouped
+ * ("2,000"). Undefined for any other fault, or when the reason or limit is
+ * missing, so the generic description is used.
+ */
+export function stepWriteLimitDetail(
+  locale: SupportedLocale,
+  translate: Translator,
+  code: string,
+  reason: string | undefined,
+  limit: number | undefined,
+): string | undefined {
+  if (code !== "STEP_WRITE_LIMIT_EXCEEDED" || limit === undefined) {
+    return undefined;
+  }
+  const number = (value: number, digits: number) =>
+    new Intl.NumberFormat(locale, { maximumFractionDigits: digits })
+      .format(value);
+  try {
+    if (reason === "files") {
+      return translate("problems.STEP_WRITE_LIMIT_EXCEEDED.files", {
+        count: number(limit, 0),
+      });
+    }
+    if (reason === "bytes") {
+      const [value, unit] = limit < 1024
+        ? [limit, "bytes"]
+        : limit < 1024 ** 2
+        ? [limit / 1024, "kilobytes"]
+        : limit < 1024 ** 3
+        ? [limit / 1024 ** 2, "megabytes"]
+        : [limit / 1024 ** 3, "gigabytes"];
+      const size = translate(`files.size.${unit}` as MessageKey, {
+        value: number(value, unit === "bytes" ? 0 : 1),
+      });
+      return translate("problems.STEP_WRITE_LIMIT_EXCEEDED.bytes", {
+        limit: size,
+      });
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
 let problemErrorReporter: ((error: unknown) => void) | undefined;
+
+function reportServerProblemSafely(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  try {
+    logServerProblem(error, code, status, options);
+    problemErrorReporter?.(error);
+  } catch {
+    return;
+  }
+}
+
+function logServerProblem(
+  error: unknown,
+  code: string,
+  status: number,
+  options: { requestId: string; traceId: string },
+): void {
+  console.error(JSON.stringify({
+    event: "http.problem",
+    status,
+    code,
+    requestId: options.requestId,
+    traceId: options.traceId,
+    error: error instanceof Error
+      ? `${error.name}: ${error.message}`.slice(0, 500)
+      : typeof error,
+  }));
+}
 
 export function installProblemErrorReporter(
   reporter: (error: unknown) => void,
@@ -451,7 +535,9 @@ export function toProblem(
       ? (params as Record<string, unknown>).issues
       : undefined,
   );
-  const limit = standard?.code === "BODY_TOO_LARGE" && rawParams &&
+  const limit = (standard?.code === "BODY_TOO_LARGE" ||
+      standard?.code === "STEP_WRITE_LIMIT_EXCEEDED") &&
+      rawParams &&
       typeof rawParams === "object" && typeof rawParams.limit === "number" &&
       Number.isSafeInteger(rawParams.limit) && rawParams.limit >= 0
     ? rawParams.limit
@@ -463,7 +549,11 @@ export function toProblem(
   const resetMetadata = standard?.code === "STATE_CONFLICT"
     ? safeResetMetadata(rawParams)
     : undefined;
-  const reason = standard?.code === "STATE_CONFLICT"
+  const reason = standard?.code === "STATE_CONFLICT" ||
+      standard?.code === "RESOURCE_NOT_FOUND" ||
+      standard?.code === "STORAGE_AREA_REFUSED" ||
+      standard?.code === "STORAGE_QUOTA_EXCEEDED" ||
+      standard?.code === "STEP_WRITE_LIMIT_EXCEEDED"
     ? safeConflictReason(rawParams?.reason)
     : standard?.code === "DEPENDENCY_UNAVAILABLE"
     ? safeUnavailableReason(rawParams?.reason)
@@ -486,11 +576,7 @@ export function toProblem(
     ? status
     : defaultStatus;
   if (safeStatus >= 500) {
-    try {
-      problemErrorReporter?.(error);
-    } catch {
-      // Telemetry failure must preserve the original safe HTTP response.
-    }
+    reportServerProblemSafely(error, code, safeStatus, options);
   }
   return {
     type: `${options.publicBaseUrl.replace(/\/$/, "")}/problems/${slug}`,
@@ -501,12 +587,13 @@ export function toProblem(
       slug,
     ),
     status: safeStatus,
-    detail: resolveProblemMessage(
-      locale,
-      translate,
-      problemKey(code, "description"),
-      slug,
-    ),
+    detail: stepWriteLimitDetail(locale, translate, code, reason, limit) ??
+      resolveProblemMessage(
+        locale,
+        translate,
+        problemKey(code, "description"),
+        slug,
+      ),
     instance: `urn:bakery:request:${options.requestId}`,
     code,
     requestId: options.requestId,
@@ -520,7 +607,8 @@ export function toProblem(
     ...(existingResourceId === undefined ? {} : { existingResourceId }),
     ...(requiredScopes === undefined ? {} : { requiredScopes }),
     ...((code === "DEPENDENCY_UNAVAILABLE" ||
-        code === "PROVIDER_QUOTA_EXCEEDED") &&
+        code === "INSTALLATION_QUIESCED" ||
+        code === "PROVIDER_QUOTA_EXCEEDED" || code === "RATE_LIMITED") &&
         typeof rawParams?.retryAfterSeconds === "number" &&
         Number.isInteger(rawParams.retryAfterSeconds) &&
         rawParams.retryAfterSeconds >= 1 && rawParams.retryAfterSeconds <= 3600
@@ -539,7 +627,8 @@ export function problemResponse(
     locale?: SupportedLocale;
   },
 ): Response {
-  const requestId = options.requestId ?? context.req.header("x-request-id") ??
+  const requestId = options.requestId ??
+    suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
   const locale = options.locale ??
     resolveLocale(parseAcceptLanguage(context.req.header("accept-language")));
@@ -559,6 +648,12 @@ export function problemResponse(
     Vary: "Accept-Language",
   });
   if (options.allow) headers.set("Allow", options.allow);
+  // The wait the problem body already carries is also the header every client
+  // and proxy understands for a 503 (INSTALLATION_QUIESCED, #64).
+  if (
+    problem.code === "INSTALLATION_QUIESCED" &&
+    typeof problem.retryAfterSeconds === "number"
+  ) headers.set("Retry-After", String(problem.retryAfterSeconds));
   if (problem.code === "INSUFFICIENT_SCOPE") {
     headers.set(
       "WWW-Authenticate",
@@ -747,9 +842,17 @@ export function createNormalizedCommandMetadata(
   // parsed when sent and the handler decides whether it was required.
   const conditionalPutActions: ReadonlySet<ActionDefinition["name"]> = new Set(
     [
+      "backupOffsite.put",
+      "backupPointInTime.put",
+      "backupSchedule.put",
+      "emailSettings.put",
       "integrationAppRegistrations.put",
+      "integrationClientCredentials.put",
+      "mcpToolClassifications.put",
       "scopeProfiles.put",
       "skillStorageSettings.put",
+      "storageFiles.put",
+      "storageSettings.put",
     ],
   );
   const patchNeedsIfMatch = (method === "PATCH" &&
@@ -798,7 +901,10 @@ function emitSuccess(
   ) {
     return emitEncodedSuccess(result);
   }
-  if (action.output === contractSchemas.NoContent) {
+  if (
+    action.output === contractSchemas.NoContent ||
+    (result === null && action.noContentWhenNull)
+  ) {
     return context.body(null, 204);
   }
   const etag = action.responseEtag?.(result);
@@ -811,7 +917,12 @@ function emitSuccess(
 
 export type ActionContextSeed = Pick<
   ActionContext,
-  "principal" | "locale" | "sessionId" | "accessToken" | "transport"
+  | "principal"
+  | "locale"
+  | "sessionId"
+  | "accessToken"
+  | "transport"
+  | "clientAddress"
 >;
 function requestContext(
   context: Context,
@@ -847,8 +958,9 @@ export function createApiRouter(
     const handler = async (context: Context) => {
       const controller = new AbortController();
       const request = context.req.raw;
-      const requestId = context.req.header("x-request-id") ??
-        crypto.randomUUID();
+      const requestId =
+        suppliedCorrelationId(context.req.header("x-request-id")) ??
+          crypto.randomUUID();
       const traceId = getTraceId(request);
       const abort = () => controller.abort(request.signal.reason);
       if (request.signal.aborted) abort();
@@ -870,7 +982,7 @@ export function createApiRouter(
           ? inputShape()
           : inputShape;
         const inputPathNames = pathNames.filter((name) => name in fields);
-        const pathOnly = pathNames.length > 0 &&
+        const pathOnly = (pathNames.length > 0 || action.method === "DELETE") &&
           action.input instanceof z.ZodObject &&
           Object.keys(fields).every((name) => pathNames.includes(name));
         const contentType = context.req.header("content-type") ?? "";

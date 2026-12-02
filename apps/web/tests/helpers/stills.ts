@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { canvasSettled } from "./canvas-settled.ts";
 
 /**
  * Evidence stills for a pull request: when BAKERY_STILLS_DIR is set, the page
@@ -29,6 +30,30 @@ export async function still(
   if (!phone) {
     await page.setViewportSize({ width, height: target ? 3200 : 1500 });
   }
+  // The shell is as tall as the window and scrolls inside: grow the window by
+  // what its scrolling panes hide, so the sidebar and the page end together.
+  if (target === undefined && options.scrollTo === undefined) {
+    const hidden = await page.evaluate(() => {
+      // A page that scrolls as a whole hides what is below the window too.
+      let extra = document.documentElement.scrollHeight -
+        document.documentElement.clientHeight;
+      for (const element of document.querySelectorAll("*")) {
+        const overflow = getComputedStyle(element).overflowY;
+        if (overflow !== "auto" && overflow !== "scroll") continue;
+        extra = Math.max(extra, element.scrollHeight - element.clientHeight);
+      }
+      return extra;
+    });
+    if (hidden > 0) {
+      const size = page.viewportSize();
+      if (size !== null) {
+        await page.setViewportSize({
+          width: size.width,
+          height: Math.min(size.height + hidden, 6000),
+        });
+      }
+    }
+  }
   if (options.scrollTo === undefined) {
     await page.evaluate(() => {
       for (const element of document.querySelectorAll("*")) {
@@ -41,8 +66,21 @@ export async function still(
     // the window is not scrolled as a whole, the app shell is.
     await options.scrollTo.scrollIntoViewIfNeeded();
   }
+  await canvasSettled(page);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
+    // The logo picks its art after a theme change (observer, render, image
+    // load); a shot taken before then shows the other theme's art.
+    await page.waitForFunction(
+      (expected) =>
+        Array.from(document.querySelectorAll("img[data-logo-variant]")).every(
+          (image) =>
+            image instanceof HTMLImageElement && image.complete &&
+            image.dataset.logoVariant?.endsWith(expected),
+        ),
+      scheme,
+    );
+    await canvasSettled(page);
     const path = `${directory}/${name}-${
       phone ? "phone" : "desktop"
     }-${scheme}.png`;
@@ -53,5 +91,29 @@ export async function still(
         path,
       });
     }
+  }
+}
+
+export async function windowStill(page: Page, name: string): Promise<void> {
+  const directory = process.env.BAKERY_EVIDENCE_DIR ??
+    process.env.BAKERY_STILLS_DIR;
+  if (directory === undefined || directory === "") return;
+  const phone = (page.viewportSize()?.width ?? 1280) <= 743;
+  await canvasSettled(page);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForFunction(
+      (expected) =>
+        Array.from(document.querySelectorAll("img[data-logo-variant]")).every(
+          (image) =>
+            image instanceof HTMLImageElement && image.complete &&
+            image.dataset.logoVariant?.endsWith(expected),
+        ),
+      scheme,
+    );
+    await canvasSettled(page);
+    await page.screenshot({
+      path: `${directory}/${name}-${phone ? "phone" : "desktop"}-${scheme}.png`,
+    });
   }
 }

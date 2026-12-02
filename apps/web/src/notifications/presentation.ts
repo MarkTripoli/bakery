@@ -71,6 +71,11 @@ export const NOTIFICATION_COPY: Readonly<
   },
 });
 
+export function versionOfAnchor(anchor: string | null): string | null {
+  const match = anchor === null ? null : /^version:(\d+)$/.exec(anchor);
+  return match === null ? null : match[1];
+}
+
 /** Whether the row belongs in the Mentions view. */
 export function isMentionKind(kind: NotificationKind): boolean {
   return kind === "mention" || kind === "comment_mention";
@@ -177,6 +182,17 @@ export function bellStatusOf(
   return count > 0 ? { state: "unread", count } : { state: "none" };
 }
 
+export const BELL_BADGE_CAP = 99;
+
+export function bellUnreadName(count: number, translate: Translator): string {
+  return count > BELL_BADGE_CAP
+    ? translate("notifications.bell.unreadCapped", {
+      count,
+      cap: BELL_BADGE_CAP,
+    })
+    : translate("notifications.bell.unread", { count });
+}
+
 /**
  * The bell's accessible name for a status.
  *
@@ -192,10 +208,10 @@ export function bellAccessibleName(
 ): string {
   switch (status.state) {
     case "unread":
-      return translate("notifications.bell.unread", { count: status.count });
+      return bellUnreadName(status.count, translate);
     case "unknown":
       return translate("notifications.bell.unknown");
     default:
-      return translate("notifications.bell.label");
+      return translate("notifications.bell.noneUnread");
   }
 }

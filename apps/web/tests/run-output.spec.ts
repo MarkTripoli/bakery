@@ -21,6 +21,8 @@ const run = {
   workspaceBaseSha: null,
   requestedBy: "00000000-0000-4000-8000-000000000001",
   inngestRunId: null,
+  // Required since #921: the run's pinned environment.
+  environment: "live",
   status: "completed",
   budgetLimitUsd: "10.00",
   startedAt: "2026-01-01T00:00:01.000Z",
@@ -57,6 +59,7 @@ const step = {
   createdAt: "2026-01-01T00:00:02.000Z",
   updatedAt: "2026-01-01T00:00:03.000Z",
   version: 1,
+  handoffManifest: null,
 };
 const task = {
   id,
@@ -162,6 +165,22 @@ const attempt = {
     usage: null,
   },
 };
+/**
+ * Opens the task page and then the step's Raw output. A step with no agent
+ * session keeps its output under that link, closed until someone opens it.
+ */
+async function gotoRun(page: Page) {
+  await page.goto(`/tasks/${id}`);
+  const summary = page.locator("details > summary", { hasText: "Raw output" })
+    .first();
+  const shown = await summary.waitFor({ state: "visible", timeout: 10_000 })
+    .then(() => true, () => false);
+  if (shown) {
+    const details = summary.locator("..");
+    if ((await details.getAttribute("open")) === null) await summary.click();
+  }
+}
+
 async function prepare(page: Page) {
   await mockAuthenticatedSession(page);
   await page.route(`**/v1/jobs/${stream.jobId}/attempts?*`, (route) => {
@@ -275,31 +294,18 @@ test(
         }
       });
     });
-    await page.goto(`/tasks/${id}`);
+    await gotoRun(page);
     await expect(page.getByText("Saved through sequence 3", { exact: true }))
       .toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to task inbox" }))
+    await expect(page.getByRole("link", { name: "Back to Work" }))
       .toBeVisible();
     await expect(page.getByText("Persisted description", { exact: true }))
       .toBeVisible();
-    const outputBox = await page.locator('[data-ui-component="runOutputView"]')
-      .boundingBox();
-    const inspectorBox = await page.locator(
-      '[data-ui-component="artifactPane"]',
-    ).boundingBox();
-    expect(outputBox).not.toBeNull();
-    expect(inspectorBox).not.toBeNull();
-    if (outputBox && inspectorBox) {
-      if ((page.viewportSize()?.width ?? 0) >= 1280) {
-        expect(inspectorBox.x).toBeGreaterThanOrEqual(
-          outputBox.x + outputBox.width,
-        );
-      } else {
-        expect(inspectorBox.y).toBeGreaterThanOrEqual(
-          outputBox.y + outputBox.height,
-        );
-      }
-    }
+    // No artifact yet: the output view is the page and no pane sits beside it.
+    await expect(page.locator('[data-ui-component="runOutputView"]'))
+      .toBeVisible();
+    await expect(page.locator('[data-ui-component="artifactPane"]'))
+      .toHaveCount(0);
     expect(subscriptions[0]?.after).toBeNull();
     expect(subscriptions[1]?.after).toBe("opaque-through-1");
     await expect(page.getByText("second durable line", { exact: true }))
@@ -314,8 +320,8 @@ test(
     await expect(
       page.getByText("first durable line [REDACTED]", { exact: true }),
     ).toBeVisible();
-    // With no commit and no change count known the card is that one sentence:
-    // no "Unknown" badges and no line about badges that are not there.
+    // With no commit and no change count known there is no card at all: no
+    // "Unknown" badges and no sentence about changes that are not there.
     await expect(
       page.getByText(
         "Observed repository state. No review or merge decision recorded.",
@@ -323,7 +329,7 @@ test(
     ).toHaveCount(0);
     await expect(
       page.getByText("Bakery has not recorded any changes for this run yet."),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "Changes" }).locator(
         ".ui-run-card__badge",
@@ -360,7 +366,7 @@ test("manual output reconnect retains the cursor and displayed lines", async ({ 
       }
     });
   });
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect.poll(() => subscriptions.length).toBe(2);
   await expect(page.getByText("retained before retry", { exact: true }))
     .toBeVisible();
@@ -396,7 +402,7 @@ test("expired output remains truthful and never silently resumes a retained tail
         );
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(
     page.getByRole("heading", { name: "History expired", exact: true }),
   )
@@ -488,7 +494,7 @@ test("expired output downloads exact archived segments and reports byte expiry",
         }));
       }),
   );
-  await page.goto("/tasks/" + id);
+  await gotoRun(page);
   const archive = page.getByRole("button", {
     name: "Download transcript 1 · sequences 1–8",
     exact: true,
@@ -531,7 +537,7 @@ test("capture truncation marker survives and output controls work on phones", as
         );
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.locator('[data-ui-component="runOutputPanel"]'))
     .toHaveAttribute("data-state", "truncated");
   await expect(page.getByText("Truncated · sequence 1", { exact: true }))
@@ -558,7 +564,7 @@ test("revoked output authority clears previously visible text", async ({ page })
         revoke = () => socket.close({ code: 1008, reason: "revoked" });
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("previously authorized output", { exact: true }))
     .toBeVisible();
   revoke?.();
@@ -569,6 +575,7 @@ test("revoked output authority clears previously visible text", async ({ page })
 });
 
 test("revision preview verifies the exact immutable version bytes", async ({ page }) => {
+  test.slow();
   await prepare(page);
   const artifactId = "00000000-0000-4000-8000-000000000050";
   const versionId = "00000000-0000-4000-8000-000000000051";
@@ -630,8 +637,74 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     });
   });
   await page.routeWebSocket("**/v1/events?*", () => {});
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: run }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: { items: [step], nextCursor: null } }),
+  );
   await page.goto(`/tasks/${id}`);
-  await page.getByRole("button", { name: "View diff", exact: true }).click();
+  await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open the changes" }))
+    .toBeVisible();
+  await still(page, "run-finished-changes");
+  const second = "00000000-0000-4000-8000-000000000053";
+  let secondReads = 0;
+  const secondFrom = (stepOfRun: string) =>
+    page.route(
+      `**/v1/artifacts/${second}/versions*`,
+      (route) => (secondReads += 1,
+        route.fulfill({
+          json: {
+            items: [{
+              id: "00000000-0000-4000-8000-000000000054",
+              artifactId: second,
+              revision: 1,
+              runStepId: stepOfRun,
+              authorId: task.createdBy,
+              mediaType: "text/x-diff",
+              sizeBytes: Buffer.byteLength(patch),
+              sha256: digest,
+              subjectHeadSha: "d".repeat(40),
+              subjectBaseSha: "c".repeat(40),
+              metadata: {},
+              createdAt: task.createdAt,
+              updatedAt: task.updatedAt,
+              version: 1,
+            }],
+            nextCursor: null,
+          },
+        })),
+    );
+  await page.route("**/v1/artifacts?*", (route) =>
+    route.fulfill({
+      json: {
+        items: [artifact, { ...artifact, id: second, name: "second.patch" }],
+        nextCursor: null,
+      },
+    }));
+  await secondFrom("00000000-0000-4000-8000-000000000099");
+  await page.reload();
+  await expect(page.getByText(/in 59 s · 1 file changed$/)).toBeVisible();
+  const settled = secondReads;
+  await page.waitForTimeout(6000);
+  expect(secondReads).toBe(settled);
+  await secondFrom(stepId);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Open the changes" }))
+    .toBeVisible();
+  await expect(page.getByText("1 step in 59 s", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByText(/files? changed/)).toHaveCount(0);
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: { items: [artifact], nextCursor: null } }),
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Open the changes", exact: true })
+    .click();
   // The version is a plain "Version 3"; its SHA-256 sits behind a fingerprint
   // row (first 12 characters and Copy), not in the main line.
   // The revision card says "Version 3"; the artifact version picker also has
@@ -651,16 +724,22 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
     "run-revision",
     page.getByRole("region", { name: "Changes" }),
   );
-  await expect(page.getByText("Patch: 1 files · +1 −1", { exact: true }))
+  await expect(page.getByText("Patch: 1 file · +1 −1")).toHaveCount(0);
+  await expect(page.getByText("1 file, +1 −1", { exact: true }))
     .toBeVisible();
-  await expect(page.getByText("1 files · +1 −1", { exact: true }))
-    .toBeVisible();
-  await expect(page.locator('[data-ui-component="codeBlock"]')).toContainText(
-    "+<script>unsafe()</script>",
+  const viewer = page.getByRole("region", { name: "Changes" }).locator(
+    '[data-ui-component="artifactViewer"]',
   );
-  await expect(
-    page.getByText(`${"c".repeat(40)} → ${"b".repeat(40)}`, { exact: true }),
-  ).toBeVisible();
+  await expect(viewer).toContainText("+<script>unsafe()</script>");
+  await expect(viewer).toHaveCSS("border-top-width", "0px");
+  const range = page.getByRole("region", { name: "Changes" });
+  await expect(range).toContainText(
+    `From ${"c".repeat(7)} to ${"b".repeat(7)}`,
+  );
+  const commits = range.locator("[data-ui-component='reference']");
+  await expect(commits).toHaveCount(2);
+  await expect(commits.first()).toHaveText("c".repeat(7));
+  await expect(commits.last()).toHaveText("b".repeat(7));
   await expect(
     page.getByText(
       "Observed repository state. No review or merge decision recorded.",
@@ -695,8 +774,12 @@ test("revision preview verifies the exact immutable version bytes", async ({ pag
   await expect(
     page.getByText("The changes could not be loaded.", { exact: true }),
   ).toBeVisible();
-  await expect(page.locator('[data-ui-component="codeBlock"]')).toHaveCount(0);
-  await expect(page.getByText("1 files · +1 −1", { exact: true })).toHaveCount(
+  await expect(
+    page.getByRole("region", { name: "Changes" }).locator(
+      '[data-ui-component="artifactViewer"]',
+    ),
+  ).toHaveCount(0);
+  await expect(page.getByText("1 file, +1 −1", { exact: true })).toHaveCount(
     0,
   );
 });
@@ -798,7 +881,7 @@ for (
           }
         }),
     );
-    await page.goto(`/tasks/${id}`);
+    await gotoRun(page);
     await expect(
       page.getByRole("heading", { name: scenario.title, exact: true }),
     ).toBeVisible();
@@ -820,12 +903,12 @@ for (
       await expect(page.getByText(scenario.says, { exact: true }))
         .toBeVisible();
     }
-    await expect(page.getByText("Provider usage: unknown", { exact: true }))
-      .toBeVisible();
-    // Nothing is known of the changes: the card says so in its one sentence.
+    // Usage that is not known is not drawn.
+    await expect(page.getByText(/^Provider usage/)).toHaveCount(0);
+    // Nothing is known of the changes: no card, and no sentence saying so.
     await expect(
       page.getByText("Bakery has not recorded any changes for this run yet."),
-    ).toBeVisible();
+    ).toHaveCount(0);
   });
 }
 
@@ -846,7 +929,7 @@ for (
         }),
     );
     await page.routeWebSocket("**/v1/events?*", () => {});
-    await page.goto(`/tasks/${id}`);
+    await gotoRun(page);
     const badge = page.getByText(says, { exact: true });
     await expect(badge).toBeVisible();
     // Only an expired lease is a warning here; active and unknown are not.
@@ -864,7 +947,7 @@ test("with no try to name, the identity block says Bakery cannot tell which mach
     (route) => route.fulfill({ json: { items: [], nextCursor: null } }),
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(
     page.getByText("Bakery cannot tell which machine ran this.", {
       exact: true,
@@ -900,7 +983,7 @@ test("three timed-out attempts end on the timeout heading with the history kept"
       }),
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(
     page.getByRole("heading", { name: "Run timed out", exact: true }),
   ).toBeVisible();
@@ -940,7 +1023,7 @@ test("printed output cannot invent quota or replace trusted worker identity", as
         }
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("atlas-01", { exact: true }).first())
     .toBeVisible();
   await expect(
@@ -1215,7 +1298,7 @@ test("aside previews this run's patch, not a newer log or a prior run's patch", 
   await expect(pane.getByText("prior-run.patch")).toHaveCount(0);
   await expect(pane.getByText("transcript.log")).toHaveCount(0);
   // A patch is text: its verified bytes show as the preview.
-  await expect(pane.getByRole("region", { name: "Artifact text preview" }))
+  await expect(pane.getByRole("region", { name: "Preview" }))
     .toContainText("+this-run.patch");
   await expect(pane.getByText("Preview unavailable for this media type."))
     .toHaveCount(0);
@@ -1262,15 +1345,15 @@ test("aside is empty when only a prior run published a patch", async ({ page }) 
     },
   ]);
   await page.goto(`/tasks/${id}`);
-  const pane = page.getByRole("complementary", {
+  // Nothing of this run to show, so the pane is not drawn at all.
+  await expect(page.getByRole("heading", { name: "Current run" }))
+    .toBeVisible();
+  await expect(page.getByRole("complementary", {
     name: "Artifact",
     exact: true,
-  });
-  await expect(pane).toBeVisible();
-  await expect(pane.getByText("This run has published no artifact yet."))
-    .toBeVisible();
-  await expect(pane.getByText("prior-run.patch")).toHaveCount(0);
-  await expect(pane.getByText("transcript.log")).toHaveCount(0);
+  })).toHaveCount(0);
+  await expect(page.getByText("This run has published no artifact yet."))
+    .toHaveCount(0);
 });
 
 test("current attempt selection returns from historical pages", async ({ page }) => {
@@ -1295,7 +1378,7 @@ test("current attempt selection returns from historical pages", async ({ page })
     });
   });
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("atlas-01", { exact: true }).first())
     .toBeVisible();
   const identity = page.getByRole("region", { name: "Where this ran" });
@@ -1343,6 +1426,8 @@ test("verified provider receipt renders known usage without guessing missing val
   );
   await page.routeWebSocket("**/v1/events?*", () => {});
   await page.goto(`/tasks/${id}`);
+  // Usage that is known sits under the run's Details.
+  await page.locator("#run-details > summary").click();
   await expect(
     page.getByText(
       "Provider usage: 128 input tokens · 64 output tokens · USD 0.012",
@@ -1383,7 +1468,9 @@ test("output step defaults to the running step, not an empty earlier step", asyn
     });
   });
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByLabel("Output step")).toHaveValue(stepId);
+  await expect(page.getByRole("combobox", { name: "Step" })).toHaveValue(
+    stepId,
+  );
   expect(requested.every((value) => value === stepId)).toBe(true);
 });
 
@@ -1401,7 +1488,7 @@ test("a failed step with no output stream still shows its outcome", async ({ pag
       json: { items: [], nextCursor: null, encodedBytes: 32 },
     }));
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   const empty = page.getByText("No output stream recorded for this step.");
   await expect(empty).toBeVisible();
   // Scope to the output panel's notice; the timeline also renders "Failed".
@@ -1429,7 +1516,7 @@ test("a quota-failed step with no stream shows the quota heading", async ({ page
       json: { items: [], nextCursor: null, encodedBytes: 32 },
     }));
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText(/Provider quota exceeded/).first()).toBeVisible();
   await expect(page.getByText("sk-secret-free-text")).toHaveCount(0);
 });
@@ -1454,15 +1541,14 @@ test("a run without an admission pin shows the workspace base it started from", 
       json: { items: [], nextCursor: null, encodedBytes: 32 },
     }));
   await page.routeWebSocket("**/v1/events?*", () => {});
-  await page.goto(`/tasks/${id}`);
-  const revision = page.locator('[data-ui-component="revisionSummary"]').filter(
-    {
-      hasText: "Changes",
-    },
-  );
-  await expect(revision).toContainText("ddddddd");
+  await gotoRun(page);
+  // No change is recorded, so there is no Changes card; the commit the run
+  // started from is a line of the run's Details, in its short form.
+  await page.getByText("Run details", { exact: true }).first().click();
+  const started = page.getByText(/^Started from commit /);
+  await expect(started).toHaveText("Started from commit ddddddd");
   // Short form only: the full 40-character commit is not the label.
-  await expect(revision).not.toContainText("d".repeat(40));
+  await expect(page.getByText("d".repeat(40))).toHaveCount(0);
 });
 
 const retriedProducers = [
@@ -1510,7 +1596,7 @@ test("a retried job's output names the attempt that wrote each line", async ({ p
         );
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("second attempt line", { exact: true }))
     .toBeVisible();
   const rows = await logRows(page);
@@ -1548,7 +1634,7 @@ test("a stream written by one attempt shows no attempt marker", async ({ page })
         sendBatch(socket, frame.requestId, "2", "only line two");
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("only line two", { exact: true })).toBeVisible();
   expect(await logRows(page)).toHaveLength(2);
   await expect(page.getByText("Output from this try starts here."))
@@ -1600,7 +1686,7 @@ test("a retry that began after the list loaded reloads the list once and names i
         );
       }),
   );
-  await page.goto(`/tasks/${id}`);
+  await gotoRun(page);
   await expect(page.getByText("line from attempt three", { exact: true }))
     .toBeVisible();
   await expect.poll(async () => (await logRows(page)).join("|"))

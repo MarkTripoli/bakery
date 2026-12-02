@@ -21,7 +21,29 @@ export type CheckResult =
   | "unavailable"
   | "canceled";
 
+/** Why a check ended as it did: the server's word, as the design's table reads it. */
+export type CheckReason =
+  | "verified"
+  | "exit_nonzero"
+  | "signal"
+  | "deadline"
+  | "output_limit"
+  | "rule_violation"
+  | "description_placeholder"
+  | "tool_missing"
+  | "unsupported_checker"
+  | "revision_unavailable"
+  | "skipped"
+  | "metadata_missing"
+  | "metadata_too_large"
+  | "rule_unbound"
+  | "rule_binding_ambiguous"
+  | "policy_missing"
+  | "awaiting_result"
+  | "canceled";
+
 export type DeliveryCheck = Readonly<{
+  /** The check run's id, named when a merge is queued on its result. */
   id: string;
   checkId: string;
   checkName: string;
@@ -30,6 +52,12 @@ export type DeliveryCheck = Readonly<{
   exitCode: number | null;
   durationMs: number | null;
   createdAt: string;
+  /** Why it ended as it did; absent when the server did not say. */
+  reason?: CheckReason;
+  /** `command` for a command, else the repository rule kind it checks. */
+  kind?: string;
+  /** The file version that holds the check's output, when one was kept. */
+  evidenceVersionId?: string | null;
 }>;
 
 export type ReviewStatus =
@@ -39,13 +67,22 @@ export type ReviewStatus =
   | "failed";
 
 export type DeliveryReview = Readonly<{
+  /** The review cycle's id, named when a merge is queued on its approval. */
   id: string;
   ordinal: number;
   headSha: string;
+  /** The repository rules the review judged the candidate under. */
+  policyDigest: string;
   status: ReviewStatus;
   findingCount: number;
   blockingCount: number;
   createdAt: string;
+  /** Set once a person accepted the review anyway; the server's record. */
+  acceptedBy?: string | null;
+  /** The accepter's display name, resolved by the server; null when none. */
+  acceptedByName?: string | null;
+  acceptedAt?: string | null;
+  acceptReason?: string | null;
 }>;
 
 export type FindingSeverity = "blocker" | "major" | "minor" | "note";
@@ -77,7 +114,9 @@ export type DeliveryDecision = Readonly<{
   reason: string;
   headSha: string;
   blockingFingerprints: readonly string[];
-  limits: Readonly<{ maxRepairCycles: number }>;
+  /** The checks a repair was asked to fix, as the decision recorded them. */
+  failedChecks?: readonly Readonly<{ checkId: string }>[];
+  limits: Readonly<{ maxRepairCycles: number; maxLoopDurationMs?: number }>;
   createdAt: string;
 }>;
 
@@ -102,6 +141,140 @@ export type DeliveryPullRequest = Readonly<{
   status: PullRequestStatus;
   mergedSha: string | null;
   createdAt: string;
+  /** The repository the pull request belongs to. */
+  repositoryId: string;
+  /** The pull request's current head on GitHub, as Bakery last read it. */
+  headSha: string;
+  /** The branch it merges into, as Bakery last read it. */
+  baseSha: string;
+  /** The branch this pull request merges into, named in the page's copy. */
+  targetBranch: string;
+  /** Whether the caller holds the permission to merge it (the server says). */
+  mayMerge: boolean;
+  /** The merge method Bakery uses; the page sends it and never chooses one. */
+  mergeMethod: MergeMethod;
+}>;
+
+/** How GitHub combines the commits; the server serves the one to use. */
+export type MergeMethod = "merge" | "squash" | "rebase";
+
+/** One merge attempt as the delivery section reads it, newest first. */
+export type DeliveryMergeAttempt = Readonly<{
+  id: string;
+  state: "merged" | "refused" | "unknown";
+  /** The head the attempt asked GitHub to merge. */
+  expectedHeadSha: string;
+  createdAt: string;
+  settledAt: string | null;
+}>;
+
+/** Where a queued merge stands. Only `blocked` carries a reason. */
+export type MergeEntryStatus =
+  | "queued"
+  | "validating"
+  | "merging"
+  | "merged"
+  | "blocked"
+  | "canceled";
+
+/**
+ * One queued merge as the delivery section reads it. `blockedReason` is the
+ * server's word and may be a reason this page does not know, or null.
+ */
+export type DeliveryMergeEntry = Readonly<{
+  id: string;
+  status: MergeEntryStatus;
+  blockedReason: string | null;
+  /** The head the entry was queued to merge. */
+  expectedHeadSha: string;
+  createdAt: string;
+  /** When the entry last changed: for a stopped merge, when it stopped. */
+  updatedAt: string;
+}>;
+
+/**
+ * Why Bakery stopped a merge that this page has words for. `already_merged`
+ * and any reason the page does not know read as no reason at all.
+ */
+export type MergeBlockedReason =
+  | "not_open"
+  | "head_moved"
+  | "base_moved"
+  | "checks_not_passed"
+  | "not_permitted"
+  | "evidence_changed"
+  | "github_refused"
+  | "not_merged"
+  | "unavailable";
+
+const BLOCKED_REASONS: ReadonlySet<string> = new Set<MergeBlockedReason>([
+  "not_open",
+  "head_moved",
+  "base_moved",
+  "checks_not_passed",
+  "not_permitted",
+  "evidence_changed",
+  "github_refused",
+  "not_merged",
+  "unavailable",
+]);
+
+/**
+ * What a queued merge names about the candidate: the repository, the base it
+ * was checked on, and the run, rules, review and checks that vouch for it. The
+ * head and method come from the pull request.
+ */
+export type MergeRequest = Readonly<{
+  repositoryId: string;
+  targetBranch: string;
+  expectedBaseSha: string;
+  runId: string;
+  policyDigest: string;
+  reviewCycleId: string;
+  checkRunIds: readonly string[];
+}>;
+
+/**
+ * What the person may do about merging, derived only from what the server
+ * reported: the pull request, the approval and the newest merge attempt.
+ * `unknown` outranks everything: while an attempt's outcome is not known, no
+ * merge is offered.
+ */
+export type MergeView = Readonly<{
+  state:
+    | "ready"
+    | "noPermission"
+    | "unknown"
+    | "refused"
+    | "moved"
+    | "working"
+    | "blocked"
+    | "noChecks";
+  pullRequestId: string;
+  providerNumber: number;
+  url: string;
+  /** The branch the pull request merges into. */
+  targetBranch: string;
+  /** For `working`: where the queued merge stands. */
+  stage: "queued" | "validating" | "merging" | null;
+  /** For `blocked`: why, when the page knows, else null. */
+  blockedReason: MergeBlockedReason | null;
+  /** GitHub did not merge it and the merge can be asked for again. */
+  afterNotMerged: boolean;
+  /** The queued merge was canceled, so the merge can be asked for again. */
+  canceled: boolean;
+  /** What a new merge names; null when the evidence behind it is missing. */
+  request: MergeRequest | null;
+  /** A new merge may be started from here, by this person. */
+  startable: boolean;
+  /** The pull request's head now. */
+  headSha: string;
+  /** For `moved`: the commit the checks, review and approval were for. */
+  approvedSha: string | null;
+  /** For `unknown` and `refused`: the head the attempt asked to merge. */
+  attemptedSha: string | null;
+  method: MergeMethod;
+  mayMerge: boolean;
 }>;
 
 /** The three statuses `PullRequest.status` carries; there are no others. */
@@ -136,7 +309,12 @@ export type AfterApproval = Readonly<{
  * commit is recorded, `notMerged` when it was closed, else `approved`.
  */
 export type AfterApprovalBadge =
+  | "readyToMerge"
+  | "mergeUnknown"
   | "waitingForMerge"
+  | "merging"
+  | "mergeBlocked"
+  | "changedAfterApproval"
   | "merged"
   | "notMerged"
   | "approved";
@@ -215,11 +393,28 @@ export type DeliveryInput = Readonly<{
   revisionHeadSha: string | null;
   /** The run's base sha (`workspaceBaseSha`, else `baseSha`). */
   baseSha: string | null;
+  limitStop?:
+    | Readonly<
+      { iterations: number; allowed: number; max: number }
+    >
+    | null;
   /**
    * The task's pull requests, as `pullRequests.list` returns them (oldest
    * first). Choosing this run's one is the model's job, not the read's.
    */
   pullRequests: readonly DeliveryPullRequest[];
+  /** The chosen pull request's merge attempts, newest first. */
+  mergeAttempts: readonly DeliveryMergeAttempt[];
+  /** The chosen pull request's queued merges, in any order. */
+  mergeEntries: readonly DeliveryMergeEntry[];
+  /**
+   * The chosen pull request is open but its merge attempts or queued merges
+   * could not be read. An unknown outcome or a merge under way might be hidden
+   * there, so no merge is offered.
+   */
+  mergeUnavailable: boolean;
+  deployments?: readonly DeliveryDeployment[];
+  mayDeploy?: boolean;
   paused: boolean;
 }>;
 
@@ -227,6 +422,12 @@ export type CheckRow = Readonly<{
   id: string;
   name: string;
   result: CheckResult;
+  /** Why it ended as it did, or null when the server did not say. */
+  reason: CheckReason | null;
+  /** A repository rule rather than a command: it has no run time. */
+  rule: boolean;
+  /** The file version holding the output, else null. */
+  evidenceVersionId: string | null;
   exitCode: number | null;
   durationMs: number | null;
   /** The short sha of the older commit this result belongs to, else null. */
@@ -242,6 +443,41 @@ export type FindingRow = Readonly<{
   body: string;
 }>;
 
+export type DeploymentStatus =
+  | "queued"
+  | "deploying"
+  | "verifying"
+  | "healthy"
+  | "degraded"
+  | "failed"
+  | "unknown"
+  | "rolling_back"
+  | "rolled_back";
+
+export type DeliveryDeployment = Readonly<{
+  id: string;
+  environment: string;
+  commitSha: string;
+  status: DeploymentStatus;
+  previousCommitSha: string | null;
+  rollbackFailed: boolean;
+  createdAt: string;
+}>;
+
+export type ReleaseEnvironment = "staging" | "production" | "preview";
+
+export type GoBack = "offer" | "viewer" | "none";
+
+export type ReleaseView = Readonly<{
+  id: string;
+  environment: ReleaseEnvironment;
+  status: DeploymentStatus;
+  commitSha: string;
+  previousCommitSha: string | null;
+  rollbackFailed: boolean;
+  goBack: GoBack;
+}>;
+
 export type NowCard =
   | Readonly<{ kind: "checking" }>
   | Readonly<{ kind: "fixing"; attempt: number; max: number }>
@@ -250,8 +486,43 @@ export type NowCard =
   | Readonly<{ kind: "approval" }>
   | Readonly<{ kind: "approvalUnknown" }>
   | Readonly<{ kind: "approved" }>
+  | Readonly<
+    { kind: "mergeReady"; head: string; number: number; branch: string }
+  >
+  | Readonly<{ kind: "mergeNoPermission" }>
+  | Readonly<{ kind: "mergeUnknown"; head: string }>
+  | Readonly<{ kind: "mergeWorking" }>
+  /** Approved, but the reviewed commit has no check results to merge on. */
+  | Readonly<{ kind: "mergeNoChecks"; head: string }>
+  | Readonly<
+    {
+      kind: "mergeBlocked";
+      /** Null when Bakery was not told why, or the page does not know. */
+      reason:
+        | Exclude<MergeBlockedReason, "github_refused" | "not_merged">
+        | null;
+      head: string;
+      branch: string;
+      mayMerge: boolean;
+    }
+  >
+  | Readonly<{ kind: "mergeRefused"; head: string; mayMerge: boolean }>
+  | Readonly<
+    { kind: "mergeMoved"; approved: string; current: string; tried: boolean }
+  >
+  | Readonly<
+    {
+      kind: "release";
+      status: DeploymentStatus;
+      environment: ReleaseEnvironment;
+      previousCommitSha: string | null;
+      rollbackFailed: boolean;
+      goBack: GoBack;
+    }
+  >
   | Readonly<{ kind: "changesRequested" }>
   | Readonly<{ kind: "rejected" }>
+  /** `failed` counts every check that did not pass: failed, could not run or canceled. */
   | Readonly<{ kind: "checksFailed"; failed: number }>
   | Readonly<
     {
@@ -261,8 +532,19 @@ export type NowCard =
       blocking: number;
       unavailableChecks: number;
       findingTitle: string | null;
+      /** A merge attempt on this pull request merged, so "Nothing was merged." would be false. */
+      merged: boolean;
     }
-  >;
+  >
+  | Readonly<{
+    kind: "limit";
+    tried: number;
+    allowed: number;
+    max: number;
+    room: number;
+    blocking: number;
+    merged: boolean;
+  }>;
 
 /**
  * Where the person's approval stands. `closed` is an approval that ended
@@ -281,12 +563,26 @@ export type ApprovalView = Readonly<{
   state: ApprovalState;
 }>;
 
+/** One repair try, as the decision that started it recorded it. */
+export type Try = Readonly<{
+  n: number;
+  running: boolean;
+  /** The checks it was asked to fix, by name, in the order recorded. */
+  checkNames: readonly string[];
+  /** Blocking findings it was asked to fix. */
+  blocking: number;
+  sha: string;
+}>;
+
 export type DeliveryModel = Readonly<{
   /** False until there are changes to show, so the section is not drawn. */
   visible: boolean;
+  repositoryId: string | null;
   headSha: string | null;
   baseSha: string | null;
   outOfDate: boolean;
+  /** The results are older only because the pull request now ends elsewhere: nothing is re-running. */
+  pullRequestMoved: boolean;
   checks: Readonly<{
     rows: readonly CheckRow[];
     total: number;
@@ -303,6 +599,10 @@ export type DeliveryModel = Readonly<{
       blocking: number;
       others: number;
       findings: readonly FindingRow[];
+      /** A person accepted this review anyway, else null. */
+      accepted:
+        | Readonly<{ at: string; reason: string; by: string | null }>
+        | null;
     } | null
   >;
   fixing: Readonly<
@@ -314,13 +614,22 @@ export type DeliveryModel = Readonly<{
       stopped: boolean;
       /** Blocking findings still open, from the stop decision when stopped. */
       blocking: number;
+      /** Every repair try, newest first. */
+      tries: readonly Try[];
+      /** What bounds the loop; the duration is null when the server did not say. */
+      limits: Readonly<{ max: number; durationMs: number | null }>;
     } | null
   >;
   /** The approval asked about the latest decision, else null. */
   approval: ApprovalView | null;
   /** The pull request and merge the trace ends at (the design's group). */
   afterApproval: AfterApproval;
+  /** What the person may do about merging, else null. */
+  merge: MergeView | null;
   now: NowCard;
+  release: ReleaseView | null;
+  /** Every whole commit id the section may name, so a sentence that shows a short one can draw it as a reference. */
+  commits: readonly string[];
 }>;
 
 const STOP_REASONS: ReadonlySet<string> = new Set<StopReason>([
@@ -341,6 +650,14 @@ const SEVERITY_ORDER: Readonly<Record<FindingSeverity, number>> = {
   minor: 2,
   note: 3,
 };
+
+/** The stops that are about findings a person can accept anyway. */
+const FINDING_STOPS: ReadonlySet<string> = new Set<StopReason>([
+  "repeated_blocker",
+  "repair_cycles_exhausted",
+  "repair_time_exhausted",
+  "repair_budget_exhausted",
+]);
 
 const DEFAULT_MAX_REPAIRS = 2;
 
@@ -364,13 +681,21 @@ export function findingTitle(body: string): string {
  * pull requests of the task are counted, never listed, and nothing is derived
  * that the read did not report.
  */
+export function choosePullRequest(
+  pullRequests: readonly DeliveryPullRequest[],
+  runId: string,
+): DeliveryPullRequest | undefined {
+  const ordered = [...pullRequests].sort(byCreatedAt);
+  return ordered.filter((entry) => entry.runId === runId).at(-1) ??
+    ordered.at(-1);
+}
+
 export function afterApproval(
   pullRequests: readonly DeliveryPullRequest[],
   runId: string,
 ): AfterApproval {
   const ordered = [...pullRequests].sort(byCreatedAt);
-  const chosen = ordered.filter((entry) => entry.runId === runId).at(-1) ??
-    ordered.at(-1);
+  const chosen = choosePullRequest(pullRequests, runId);
   if (chosen === undefined) {
     return { pullRequest: null, others: [], badge: "approved" };
   }
@@ -403,6 +728,171 @@ export function afterApproval(
   };
 }
 
+/**
+ * What the person may do about merging the chosen pull request. Nothing is
+ * worked out that the server did not report.
+ *
+ * - An attempt whose outcome is unknown outranks everything, except a merge
+ *   still being queued or checked: no merge is offered until it is settled, so
+ *   the page can never merge twice or say "merged" for a merge Bakery does not
+ *   know.
+ * - A merge Bakery is working on (queued, checking, merging) is shown as that,
+ *   and nothing is offered.
+ * - Otherwise a merge needs an explicit approval, results that are current, a
+ *   pull request that still ends at the commit that was reviewed, and the
+ *   evidence a queued merge names.
+ * - The newest stopped or canceled merge shows only while the pull request
+ *   still ends at the head it was for and no attempt is newer than it.
+ */
+export function mergeView(
+  {
+    pullRequest,
+    attempts,
+    entries,
+    approval,
+    outOfDate,
+    headSha,
+    request,
+    unavailable,
+  }: Readonly<{
+    unavailable: boolean;
+    pullRequest: DeliveryPullRequest | undefined;
+    attempts: readonly DeliveryMergeAttempt[];
+    entries: readonly DeliveryMergeEntry[];
+    approval: ApprovalView | null;
+    outOfDate: boolean;
+    headSha: string | null;
+    request: MergeRequest | null;
+  }>,
+): MergeView | null {
+  if (pullRequest === undefined || pullRequest.status !== "open") return null;
+  if (unavailable) return null;
+  const newest = attempts[0];
+  const entry =
+    [...entries].sort((a, b) =>
+      a.createdAt === b.createdAt
+        ? (a.id < b.id ? 1 : -1)
+        : a.createdAt < b.createdAt
+        ? 1
+        : -1
+    )[0];
+  const base = {
+    pullRequestId: pullRequest.id,
+    providerNumber: pullRequest.providerNumber,
+    url: pullRequest.url,
+    targetBranch: pullRequest.targetBranch,
+    headSha: pullRequest.headSha,
+    method: pullRequest.mergeMethod,
+    mayMerge: pullRequest.mayMerge,
+    stage: null,
+    blockedReason: null,
+    afterNotMerged: false,
+    canceled: false,
+    request,
+    startable: false,
+  } as const;
+  const queuedOrChecking = entry?.status === "queued" ||
+    entry?.status === "validating";
+  if (newest?.state === "unknown" && !queuedOrChecking) {
+    return {
+      ...base,
+      state: "unknown",
+      approvedSha: null,
+      attemptedSha: newest.expectedHeadSha,
+    };
+  }
+  if (
+    queuedOrChecking || entry?.status === "merging" ||
+    // The queue merged it and the pull request read has not caught up yet.
+    entry?.status === "merged"
+  ) {
+    return {
+      ...base,
+      state: "working",
+      stage: entry.status === "queued" || entry.status === "validating"
+        ? entry.status
+        : "merging",
+      approvedSha: null,
+      attemptedSha: entry.expectedHeadSha,
+    };
+  }
+  if (approval?.state !== "approved" || outOfDate || headSha === null) {
+    return null;
+  }
+  if (pullRequest.headSha !== headSha) {
+    return {
+      ...base,
+      state: "moved",
+      approvedSha: headSha,
+      attemptedSha: newest?.expectedHeadSha ?? entry?.expectedHeadSha ?? null,
+    };
+  }
+  // A merge cannot be queued without the evidence it names (the review and the
+  // check results of this commit): say so instead of offering nothing.
+  if (request === null) {
+    return {
+      ...base,
+      state: "noChecks",
+      approvedSha: null,
+      attemptedSha: null,
+    };
+  }
+  const mayStart = pullRequest.mayMerge;
+  const ready = {
+    ...base,
+    state: mayStart ? "ready" : "noPermission",
+    approvedSha: null,
+    attemptedSha: null,
+    startable: mayStart,
+  } as const;
+  const stopped = entry !== undefined &&
+      (entry.status === "blocked" || entry.status === "canceled") &&
+      entry.expectedHeadSha === pullRequest.headSha &&
+      (newest === undefined || newest.createdAt <= entry.updatedAt)
+    ? entry
+    : undefined;
+  if (stopped?.status === "canceled") return { ...ready, canceled: true };
+  if (stopped !== undefined) {
+    const reason: MergeBlockedReason | null = stopped.blockedReason !== null &&
+        BLOCKED_REASONS.has(stopped.blockedReason)
+      ? stopped.blockedReason as MergeBlockedReason
+      : null;
+    if (reason === "not_merged") return { ...ready, afterNotMerged: true };
+    if (reason === "github_refused") {
+      return {
+        ...base,
+        state: "refused",
+        approvedSha: null,
+        attemptedSha: stopped.expectedHeadSha,
+        blockedReason: reason,
+        startable: mayStart,
+      };
+    }
+    return {
+      ...base,
+      state: "blocked",
+      approvedSha: null,
+      attemptedSha: stopped.expectedHeadSha,
+      blockedReason: reason,
+      startable: mayStart &&
+        (reason === "not_permitted" || reason === "unavailable"),
+    };
+  }
+  if (
+    newest?.state === "refused" &&
+    (entry === undefined || newest.createdAt >= entry.createdAt)
+  ) {
+    return {
+      ...base,
+      state: "refused",
+      approvedSha: null,
+      attemptedSha: newest.expectedHeadSha,
+      startable: mayStart,
+    };
+  }
+  return ready;
+}
+
 function approvalState(approval: DeliveryApproval): ApprovalState {
   if (approval.status === "open") return "waiting";
   if (approval.status === "answered" || approval.status === "consumed") {
@@ -421,7 +911,7 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   const newestCheck = [...input.checks].sort(byCreatedAt).at(-1);
   const newestReview = [...input.reviews].sort((a, b) => a.ordinal - b.ordinal)
     .at(-1);
-  const headSha = input.revisionHeadSha ??
+  const evidenceHeadSha = input.revisionHeadSha ??
     [newestCheck, newestReview].filter((row) => row !== undefined)
       .sort(byCreatedAt).at(-1)?.headSha ??
     null;
@@ -442,6 +932,22 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
   };
   const maxRepairs = latestDecision?.limits.maxRepairCycles ??
     DEFAULT_MAX_REPAIRS;
+  // The results were current for the commit that was approved. When the pull
+  // request now ends somewhere else, that commit is the older one: the
+  // results, review and approval are marked as being for an older commit.
+  const evidenceOutOfDate = evidenceHeadSha !== null && (
+    input.checks.some((check) => check.headSha !== evidenceHeadSha) ||
+    input.reviews.some((entry) => entry.headSha !== evidenceHeadSha) ||
+    latestDecision?.reason === "stale_evidence"
+  );
+  const chosenPullRequest = choosePullRequest(input.pullRequests, input.runId);
+  const pullRequestMoved = approval?.state === "approved" &&
+    !evidenceOutOfDate && evidenceHeadSha !== null &&
+    chosenPullRequest?.status === "open" &&
+    chosenPullRequest.headSha !== evidenceHeadSha;
+  const headSha = pullRequestMoved && chosenPullRequest !== undefined
+    ? chosenPullRequest.headSha
+    : evidenceHeadSha;
   const repairs = input.decisions.filter((entry) => entry.decision === "repair")
     .length;
 
@@ -455,6 +961,9 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     id: check.id,
     name: check.checkName,
     result: check.result,
+    reason: check.reason ?? null,
+    rule: check.kind !== undefined && check.kind !== "command",
+    evidenceVersionId: check.evidenceVersionId ?? null,
     exitCode: check.exitCode,
     durationMs: check.durationMs,
     olderSha: headSha !== null && check.headSha !== headSha
@@ -495,6 +1004,14 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     blocking: newestReview.blockingCount,
     others: Math.max(0, newestReview.findingCount - newestReview.blockingCount),
     findings: open,
+    accepted:
+      newestReview.acceptedAt != null && newestReview.acceptReason != null
+        ? {
+          at: newestReview.acceptedAt,
+          reason: newestReview.acceptReason,
+          by: newestReview.acceptedByName ?? null,
+        }
+        : null,
   } as const;
 
   const outOfDate = headSha !== null && (
@@ -507,6 +1024,23 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     latestDecision.reason !== "stale_evidence" &&
     STOP_REASONS.has(latestDecision.reason);
   const openBlocking = open.filter((finding) => finding.blocking).length;
+  const nameOf = new Map(
+    [...input.checks].sort(byCreatedAt).map((
+      check,
+    ) => [check.checkId, check.checkName] as const),
+  );
+  const repairDecisions = input.decisions.filter((entry) =>
+    entry.decision === "repair"
+  ).sort((a, b) => a.ordinal - b.ordinal);
+  const tries: Try[] = repairDecisions.map((entry, index) => ({
+    n: index + 1,
+    running: entry.id === latestDecision?.id,
+    checkNames: (entry.failedChecks ?? []).map((failed) =>
+      nameOf.get(failed.checkId) ?? failed.checkId
+    ),
+    blocking: entry.blockingFingerprints.length,
+    sha: shortSha(entry.headSha),
+  })).reverse();
   const fixing = repairs === 0 ? null : {
     attempt: repairs,
     max: maxRepairs,
@@ -515,32 +1049,230 @@ export function deliveryModel(input: DeliveryInput): DeliveryModel {
     blocking: stopped
       ? latestDecision.blockingFingerprints.length || openBlocking
       : openBlocking,
+    tries,
+    limits: {
+      max: maxRepairs,
+      durationMs: latestDecision?.limits.maxLoopDurationMs ?? null,
+    },
   };
 
+  const mergePullRequest = choosePullRequest(input.pullRequests, input.runId);
+  // What a queued merge names: the newest review that judged this exact commit
+  // and the newest result of every check on it.
+  const mergeReview = newestReview !== undefined &&
+      newestReview.headSha === evidenceHeadSha
+    ? newestReview
+    : undefined;
+  const mergeChecks = [...newestByCheck.values()].filter((entry) =>
+    entry.headSha === evidenceHeadSha
+  );
+  const request: MergeRequest | null = mergePullRequest === undefined ||
+      mergeReview === undefined || mergeChecks.length === 0
+    ? null
+    : {
+      repositoryId: mergePullRequest.repositoryId,
+      targetBranch: mergePullRequest.targetBranch,
+      expectedBaseSha: mergePullRequest.baseSha,
+      runId: input.runId,
+      policyDigest: mergeReview.policyDigest,
+      reviewCycleId: mergeReview.id,
+      checkRunIds: mergeChecks.map((entry) => entry.id),
+    };
+  const merge = mergeView({
+    pullRequest: mergePullRequest,
+    attempts: input.mergeAttempts,
+    entries: input.mergeEntries,
+    request,
+    approval,
+    outOfDate: evidenceOutOfDate,
+    headSha: evidenceHeadSha,
+    unavailable: input.mergeUnavailable,
+  });
+  const after = afterApproval(input.pullRequests, input.runId);
+  const release = releaseView(
+    input.deployments ?? [],
+    chosenPullRequest?.status === "merged" &&
+      chosenPullRequest.mergedSha !== null,
+    input.mayDeploy ?? false,
+  );
+  const commits = [
+    ...new Set(
+      [
+        headSha,
+        input.baseSha,
+        evidenceHeadSha,
+        ...input.checks.map((entry) => entry.headSha),
+        ...input.reviews.map((entry) => entry.headSha),
+        ...input.decisions.map((entry) => entry.headSha),
+        merge?.headSha,
+        merge?.approvedSha,
+        merge?.attemptedSha,
+        after.pullRequest?.mergedSha,
+        release?.commitSha,
+        release?.previousCommitSha,
+      ].filter((sha): sha is string => typeof sha === "string" && sha !== ""),
+    ),
+  ];
   return {
+    commits,
+    repositoryId: mergePullRequest?.repositoryId ?? null,
     visible: headSha !== null || input.checks.length > 0 ||
-      input.reviews.length > 0,
+      input.reviews.length > 0 || stoppedAtLimit(input.limitStop),
     headSha,
     baseSha: input.baseSha,
     outOfDate,
+    pullRequestMoved,
     checks,
     review,
     fixing,
     approval,
-    afterApproval: afterApproval(input.pullRequests, input.runId),
-    now: nowCard({
-      input,
-      latestDecision,
-      repairs,
-      maxRepairs,
-      checks,
-      review,
-      open,
-      approval,
-      outOfDate,
-    }),
+    afterApproval: mergeBadge(after, merge),
+    merge,
+    now: release === null
+      ? mergeNow(
+        nowCard({
+          input,
+          latestDecision,
+          repairs,
+          maxRepairs,
+          checks,
+          review,
+          open,
+          approval,
+          outOfDate,
+        }),
+        merge,
+        input.paused,
+      )
+      : {
+        kind: "release",
+        status: release.status,
+        environment: release.environment,
+        previousCommitSha: release.previousCommitSha,
+        rollbackFailed: release.rollbackFailed,
+        goBack: release.goBack,
+      },
+    release,
   };
 }
+
+const ENVIRONMENTS: readonly ReleaseEnvironment[] = [
+  "staging",
+  "production",
+  "preview",
+];
+
+export function releaseView(
+  deployments: readonly DeliveryDeployment[],
+  merged: boolean,
+  mayDeploy: boolean,
+): ReleaseView | null {
+  if (!merged) return null;
+  const newest = [...deployments].sort(byCreatedAt).at(-1);
+  if (newest === undefined) return null;
+  const environment = ENVIRONMENTS.find((name) => name === newest.environment);
+  if (environment === undefined) return null;
+  const canRollBack = newest.status === "healthy" ||
+    newest.status === "degraded" || newest.status === "failed";
+  return {
+    id: newest.id,
+    environment,
+    status: newest.status,
+    commitSha: newest.commitSha,
+    previousCommitSha: newest.previousCommitSha,
+    rollbackFailed: newest.rollbackFailed,
+    goBack: canRollBack && newest.previousCommitSha !== null
+      ? mayDeploy ? "offer" : "viewer"
+      : "none",
+  };
+}
+
+/** The section badge follows the merge state when there is one to act on. */
+function mergeBadge(
+  after: AfterApproval,
+  merge: MergeView | null,
+): AfterApproval {
+  if (merge === null) return after;
+  if (merge.state === "unknown") return { ...after, badge: "mergeUnknown" };
+  if (merge.state === "working") return { ...after, badge: "merging" };
+  if (merge.state === "noChecks") return { ...after, badge: "approved" };
+  // A refused merge is a merge that did not happen, whether it was reached
+  // through a stopped queue entry or only through its attempt (an attempt newer
+  // than the entry that made it reads the same): both say "Not merged".
+  if (merge.state === "blocked" || merge.state === "refused") {
+    return { ...after, badge: "mergeBlocked" };
+  }
+  if (merge.state === "moved") {
+    return { ...after, badge: "changedAfterApproval" };
+  }
+  if (merge.state === "ready" || merge.state === "noPermission") {
+    return { ...after, badge: "readyToMerge" };
+  }
+  return after;
+}
+
+/**
+ * The Now card, once merging has something to say. An unknown outcome always
+ * wins (unless the run is paused, which the card already says). Every other
+ * merge state only replaces the plain "approved" card: it never hides a stop,
+ * a repair, a failed check or a waiting approval.
+ */
+function mergeNow(
+  base: NowCard,
+  merge: MergeView | null,
+  paused: boolean,
+): NowCard {
+  if (merge === null || paused) return base;
+  if (merge.state === "unknown") {
+    return {
+      kind: "mergeUnknown",
+      head: shortSha(merge.attemptedSha ?? merge.headSha),
+    };
+  }
+  // Bakery is merging: that is the card, whatever else the run says.
+  if (merge.state === "working") return { kind: "mergeWorking" };
+  if (base.kind !== "approved") return base;
+  switch (merge.state) {
+    case "ready":
+      return {
+        kind: "mergeReady",
+        head: shortSha(merge.headSha),
+        number: merge.providerNumber,
+        branch: merge.targetBranch,
+      };
+    case "noPermission":
+      return { kind: "mergeNoPermission" };
+    case "noChecks":
+      return { kind: "mergeNoChecks", head: shortSha(merge.headSha) };
+    case "refused":
+      return {
+        kind: "mergeRefused",
+        head: shortSha(merge.attemptedSha ?? merge.headSha),
+        mayMerge: merge.mayMerge,
+      };
+    case "moved":
+      return {
+        kind: "mergeMoved",
+        approved: shortSha(merge.approvedSha ?? merge.headSha),
+        current: shortSha(merge.headSha),
+        tried: merge.attemptedSha !== null,
+      };
+    case "blocked":
+      return {
+        kind: "mergeBlocked",
+        reason: merge.blockedReason === "github_refused" ||
+            merge.blockedReason === "not_merged"
+          ? null
+          : merge.blockedReason,
+        head: shortSha(merge.attemptedSha ?? merge.headSha),
+        branch: merge.targetBranch,
+        mayMerge: merge.startable,
+      };
+  }
+}
+
+export const stoppedAtLimit = (stop: DeliveryInput["limitStop"]): boolean =>
+  !!stop && stop.allowed < stop.max;
 
 function nowCard(
   {
@@ -568,11 +1300,31 @@ function nowCard(
   >,
 ): NowCard {
   if (input.paused) return { kind: "paused" };
-  const blocking = open.filter((finding) => finding.blocking);
+  // A person accepted the review anyway: its blocking findings are accepted,
+  // so none of them remains, and a stop for them no longer applies.
+  const accepted = review?.accepted != null;
+  const blocking = accepted ? [] : open.filter((finding) => finding.blocking);
+  const merged = input.mergeAttempts.some((attempt) =>
+    attempt.state === "merged"
+  );
+  if (input.limitStop && stoppedAtLimit(input.limitStop)) {
+    return {
+      kind: "limit",
+      tried: input.limitStop.iterations,
+      allowed: input.limitStop.allowed,
+      max: input.limitStop.max,
+      room: input.limitStop.max - input.limitStop.allowed,
+      blocking: blocking.length,
+      merged,
+    };
+  }
   if (latestDecision?.decision === "stop") {
-    // Stale evidence is the out-of-date notice's job; the card says checking.
+    // Stale evidence is not a stop: the card says the results are being checked.
     if (latestDecision.reason === "stale_evidence") return { kind: "checking" };
-    if (STOP_REASONS.has(latestDecision.reason)) {
+    if (
+      STOP_REASONS.has(latestDecision.reason) &&
+      !(accepted && FINDING_STOPS.has(latestDecision.reason))
+    ) {
       return {
         kind: "stopped",
         reason: latestDecision.reason as StopReason,
@@ -581,18 +1333,20 @@ function nowCard(
           blocking.length,
         unavailableChecks: checks.unavailable,
         findingTitle: blocking[0] ? findingTitle(blocking[0].body) : null,
+        merged,
       };
     }
   }
-  if (latestDecision?.decision === "repair") {
+  if (latestDecision?.decision === "repair" && !accepted) {
     return { kind: "fixing", attempt: repairs, max: maxRepairs };
   }
   if (checks.running > 0 || review === null || review.status === "running") {
     return { kind: "checking" };
   }
-  if (review.status === "approved") {
-    if (checks.failed > 0) {
-      return { kind: "checksFailed", failed: checks.failed };
+  if (review.status === "approved" || accepted) {
+    const notPassed = checks.failed + checks.unavailable + checks.canceled;
+    if (notPassed > 0) {
+      return { kind: "checksFailed", failed: notPassed };
     }
     // Results for an older commit cannot be approved: the notice says so and
     // the card keeps saying the results are being checked.

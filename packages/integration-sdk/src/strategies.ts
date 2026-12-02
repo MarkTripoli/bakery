@@ -64,13 +64,51 @@ export type OAuth2Profile = {
   authorizeUrl: URL;
   tokenUrl: URL;
   scopes: readonly string[];
+  scopeDelimiter: " " | ",";
+  apiBaseUrl: URL;
+  webBaseUrl: URL;
   /** Validates the token endpoint's response, because its shape is the provider's. */
   tokenResponse: unknown;
   /** Reads the connected account out of the provider's API. */
   identify(ctx: DriverContext): Promise<
     { externalAccountId: string; accountLabel: string }
   >;
+  connectedResource?(input: ConnectedResourceInput): ConnectedResource;
+  refusal?(tokenResponse: unknown): ConnectRefusal | null;
+  refusedGrantRevokeUrl?: URL;
+  oneAccountPerOrganization?: boolean;
 };
+
+export type ConnectRefusal = "enterprise_install";
+
+export type ConnectedResourceInput = Readonly<{
+  tokenResponse: unknown;
+  externalAccountId: string;
+  accountLabel: string;
+}>;
+
+export type ConnectedResourceGrant = Readonly<{
+  capability: string;
+  actionVersion: number;
+}>;
+
+export type SignedEventSource = Readonly<{
+  appId: string;
+  workspaceId: string;
+  enterpriseId?: string;
+  botUserId: string;
+}>;
+
+export type ConnectedResource = Readonly<{
+  kind: string;
+  externalId: string;
+  displayName: string;
+  binding: Readonly<Record<string, string>>;
+  servicePrincipalName: string;
+  servicePurpose: string;
+  serviceGrants: readonly ConnectedResourceGrant[];
+  signedEventSource?: SignedEventSource;
+}>;
 
 /**
  * `connect.kind: "api-token"` - core stores and encrypts; the provider only proves it.
@@ -103,7 +141,7 @@ export type CredentialStrategy = {
     ctx: DriverContext;
   }): Promise<{
     token: string;
-    expiresAt: Date;
+    expiresAt: Date | null;
     /**
      * Where the credential goes on the wire. Closed, because each placement is a
      * different header and the host owns the request.
@@ -140,8 +178,42 @@ export type WebhookIngress = {
     /** Candidate secrets, so a rotation window can accept the old one briefly. */
     secrets: readonly Uint8Array[];
     now: Date;
+    /**
+     * Whether `secret` signs `body` to `signature`, compared in constant time.
+     *
+     * Supplied by the host because HMAC is cryptography, and the rule that keeps
+     * providers from implementing any is the same rule that keeps the arithmetic in
+     * a maintained library: `node:crypto` is banned in a provider package (rail
+     * B1f), and a hand-written SHA-256 here would be a second implementation of a
+     * primitive to get right. It stays synchronous on purpose - the body must not
+     * be held open across an `await` between the signature check and the parse -
+     * which Web Crypto cannot offer and `createHmac` can.
+     *
+     * Optional so a provider that does not sign ignores it, and absent means "the
+     * host supplied no verifier": a provider must then refuse rather than accept,
+     * because an unverifiable delivery is indistinguishable from a forged one.
+     */
+    signatureMatches?: (input: {
+      secret: Uint8Array;
+      body: Uint8Array;
+      signature: Uint8Array;
+    }) => boolean;
   }):
-    | { ok: true; delivery: unknown }
+    | {
+      ok: true;
+      delivery: unknown;
+      /**
+       * The provider's own id for this delivery, when it sends one. It is the
+       * key the host's receipt deduplicates on, so a redelivered id is
+       * acknowledged rather than applied twice.
+       *
+       * It is not a freshness signal: a provider can replay an old delivery
+       * under its original id, which is exactly the case the receipt refuses.
+       * A provider that sends no id omits this, and the host falls back to the
+       * body digest.
+       */
+      deliveryId?: string;
+    }
     | { ok: false; reason: "signature" | "stale" | "malformed" };
   classify(delivery: unknown):
     | { kind: "ignored" }

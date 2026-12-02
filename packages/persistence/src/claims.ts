@@ -1,16 +1,23 @@
+import {
+  hostAllowedCapabilities,
+  isHarnessCapability,
+} from "@bakery/contracts/workflow-action-registry";
 import type { PgTransactionClient } from "./postgres.ts";
 import { StandardError } from "@bakery/contracts/http";
 import { jobAssignmentPayloadSchema } from "@bakery/contracts/contracts";
 import { admitRepositoryExecutionJob } from "./repository-admission.ts";
+import { hostMeetsJobRequirements } from "./job-platform.ts";
 import {
   admitCoordinatorTurnJob,
   hasHeldCoordinatorTurnReservation,
 } from "./coordinator-jobs.ts";
 import { COORDINATOR_TURN_ACTION } from "@bakery/contracts/coordinator-turn";
+import { hostSatisfiedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import {
   connectivityState,
   type DispatchGate,
   dispatchGate,
+  openMutatingMaintenance,
 } from "./machine-readiness.ts";
 import { appendAudit, appendDomainEvent } from "./event-audit.ts";
 import { executionActionCapabilities } from "./action-admission.ts";
@@ -38,6 +45,33 @@ import {
   rebindPreparedIdentityOperation as rebindPreparedIdentityOperationInternal,
 } from "./secret-identity.ts";
 import type { SealedCredentialOperation } from "@bakery/contracts/secret-identity";
+import {
+  coveringModelKey,
+  hostHoldsModelKey,
+  permittedAccountPlacement,
+  readJobKeyScope,
+} from "./model-key-coverage.ts";
+
+/**
+ * The agent session a claim hands an attempt of a job (the `agentSessionId`
+ * of its assignment), as a scalar subquery over the job row aliased
+ * `jobAlias`. Run admission creates exactly one session per step (the insert
+ * is guarded by "not exists" under a per-step advisory lock), and the
+ * application role cannot change a session afterwards, so the step's first
+ * session is the one every attempt of the step was told to run under and the
+ * one its worker results must name. A later session on the same step (a
+ * coordinator or continuation session) is never the attempt's. Callers that
+ * record which session an attempt acted in use this so they agree with the
+ * claim.
+ */
+export function assignedAgentSessionSql(jobAlias: string): string {
+  return `(select assigned_session.id
+     from bakery.agent_sessions assigned_session
+    where assigned_session.organization_id = ${jobAlias}.organization_id
+      and assigned_session.run_step_id = ${jobAlias}.run_step_id
+    order by assigned_session.created_at asc, assigned_session.id asc
+    limit 1)`;
+}
 export {
   DEFAULT_LEASE_SECONDS,
   IDEMPOTENCY_REPLAY_TTL_SECONDS,
@@ -83,11 +117,39 @@ export type ClaimableJob = {
   currentCheckpoints: unknown;
   agentConfig: unknown;
   skillRefs: unknown;
+  /** Input slots pinned when the job was admitted; `[]` for a step with none. */
+  contextInputs: unknown;
   agentVersionId: string | null;
   billing: unknown;
   installationReservationId: string | null;
   /** Oldest server-created harness session for the job's run step, if any. */
   agentSessionId: string | null;
+  /**
+   * The person this work is done for: the run's `requested_by`.
+   *
+   * The session credential's `actsForPrincipalId` comes from here, never from
+   * the worker's own identity. A worker acts for the person who started the
+   * run, and O50 requires the audit to name that person rather than the host
+   * that happened to pick the job up. Null when the job has no run - a
+   * coordinator turn or an onboarding job - and the caller decides then.
+   */
+  actsForPrincipalId: string | null;
+  /**
+   * The type of that principal, from `bakery.principals`.
+   *
+   * Carried because a session call runs the called action's own authority
+   * guard as the person the run is for, and that guard needs a typed subject -
+   * a principal id alone cannot tell it whether it is looking at a human.
+   */
+  actsForPrincipalType: string | null;
+  /**
+   * The W3C context of the request that created the run, from its
+   * `run.requested` event, or null when there is none (a coordinator turn or an
+   * onboarding job starts no run). The claim request comes from the worker and
+   * carries no trace of its own, so this is the only way the originating
+   * request's trace survives into the worker's envelope.
+   */
+  originalTraceparent: string | null;
   currentFence: string | number;
 };
 
@@ -115,6 +177,7 @@ export type ClaimLease =
 export type ClaimsRepository = {
   acquireClaimLock(workerHostId: string, claimKey: string): Promise<void>;
   readinessGate(): Promise<DispatchGate>;
+  holdsModelKey(): Promise<boolean>;
   loadReplay(
     workerHostId: string,
     claimKey: string,
@@ -136,6 +199,7 @@ export type ClaimsRepository = {
     supportedActions: readonly string[] | undefined;
     metadata: RequestMetadata;
     principalId: string | null;
+    meteredModelOnly?: boolean;
   }): Promise<ClaimableJob | null>;
   nextAttemptNumber(jobId: string): Promise<number | undefined>;
   createLeasedAttempt(options: {
@@ -147,6 +211,7 @@ export type ClaimsRepository = {
     attemptNo: number;
     fence: bigint;
     leaseToken: string;
+    claimCapabilities: readonly string[];
     metadata: RequestMetadata;
   }): Promise<ClaimLease>;
   prepareIdentityOperation(
@@ -163,6 +228,8 @@ export type ClaimsRepository = {
     principalId: string | null;
     requestId: string;
     traceId: string;
+    /** The attempt's W3C span context, kept so later events can join its trace. */
+    traceparent: string;
     fence: bigint;
     encryptReplay: () => Promise<string>;
   }): Promise<void>;
@@ -201,6 +268,15 @@ function claimHostFromRow(host: WorkerIdentity["host"]): ClaimHost {
   };
 }
 
+function requiresModel(requirements: unknown): boolean {
+  const capabilities = Array.isArray(requirements)
+    ? requirements
+    : requirements !== null && typeof requirements === "object"
+    ? (requirements as { capabilities?: unknown }).capabilities
+    : [];
+  return Array.isArray(capabilities) && capabilities.includes("model");
+}
+
 export function createClaimsRepository(
   transaction: PgTransactionClient,
   identity: WorkerIdentity,
@@ -229,7 +305,7 @@ export function createClaimsRepository(
          order by check_id asc, id asc`,
         [identity.host.id],
       );
-      return dispatchGate({
+      const gate = dispatchGate({
         now,
         connectivity: connectivityState(identity.host.lastHeartbeatAt, now),
         status: identity.host.status,
@@ -246,6 +322,25 @@ export function createClaimsRepository(
           expiresAt: row.expires_at,
         })),
       });
+      // An unfinished mutating maintenance operation closes the claim gate
+      // (issue #25). The host row is already locked FOR UPDATE by
+      // loadWorkerIdentity, the same lock the Admin create path takes.
+      // needs_attention reopens claims: a busy host waits, it is never bricked.
+      if (
+        await openMutatingMaintenance(transaction, identity.host.id, {
+          forClaims: true,
+        })
+      ) {
+        return { ...gate, allBlocked: true };
+      }
+      return gate;
+    },
+    async holdsModelKey() {
+      return await hostHoldsModelKey(
+        transaction,
+        identity.host.organizationId,
+        identity.host.id,
+      );
     },
     async acquireClaimLock(workerHostId, claimKey) {
       await transaction.query(
@@ -321,30 +416,64 @@ export function createClaimsRepository(
       supportedActions,
       metadata,
       principalId,
+      meteredModelOnly,
     }) {
-      const enrolled = Array.isArray(identity.host.capabilities)
-        ? identity.host.capabilities.filter((value): value is string =>
-          typeof value === "string"
-        )
-        : [];
+      const enrolled = hostAllowedCapabilities(
+        Array.isArray(identity.host.capabilities)
+          ? identity.host.capabilities.filter((value): value is string =>
+            typeof value === "string"
+          )
+          : [],
+        requestedCapabilities,
+      );
       const authenticatedCapabilities = requestedCapabilities.filter((
         capability,
       ) => enrolled.includes(capability));
+      const advertisedHarnesses = authenticatedCapabilities.filter(
+        isHarnessCapability,
+      );
       // A forward-only cursor keeps one finite queue snapshot. Each row gets
       // its own savepoint so a durable rejection is never batch-rolled back.
       await transaction.query(
         `declare claim_candidates no scroll cursor for
        select id, action, requirements, input,
-          current_checkpoints, agent_config, skill_refs, agent_version_id,
-          billing, installation_reservation_id, current_fence,
+          current_checkpoints, agent_config, skill_refs, context_inputs,
+          agent_version_id, billing, installation_reservation_id, current_fence,
+          ${assignedAgentSessionSql("jobs")} as agent_session_id,
           (
-            select session.id
-              from bakery.agent_sessions session
-             where session.organization_id = jobs.organization_id
-               and session.run_step_id = jobs.run_step_id
-             order by session.created_at asc, session.id asc
+            select candidate_run.requested_by
+              from bakery.run_steps claim_step
+              join bakery.workflow_runs candidate_run
+                on candidate_run.organization_id = claim_step.organization_id
+               and candidate_run.id = claim_step.run_id
+             where claim_step.organization_id = jobs.organization_id
+               and claim_step.id = jobs.run_step_id
              limit 1
-          ) as agent_session_id
+          ) as acts_for_principal_id,
+          (
+            select candidate_principal.principal_type
+              from bakery.run_steps claim_step
+              join bakery.workflow_runs candidate_run
+                on candidate_run.organization_id = claim_step.organization_id
+               and candidate_run.id = claim_step.run_id
+              join bakery.principals candidate_principal
+                on candidate_principal.id = candidate_run.requested_by
+             where claim_step.organization_id = jobs.organization_id
+               and claim_step.id = jobs.run_step_id
+             limit 1
+          ) as acts_for_principal_type,
+          (
+            select event.traceparent
+              from bakery.run_steps claim_step
+              join bakery.domain_events event
+                on event.organization_id = claim_step.organization_id
+               and event.aggregate_id = claim_step.run_id
+               and event.event_type = 'run.requested'
+             where claim_step.organization_id = jobs.organization_id
+               and claim_step.id = jobs.run_step_id
+             order by event.organization_sequence asc
+             limit 1
+          ) as original_traceparent
        from bakery.jobs as jobs
        where organization_id = $1 and status = 'queued'
          and available_at <= clock_timestamp()
@@ -401,9 +530,9 @@ export function createClaimsRepository(
               where candidate_step.organization_id = jobs.organization_id
                 and candidate_step.id = jobs.run_step_id
                 and candidate_run.status not in
-                  ('completed', 'failed', 'canceled', 'blocked')
+                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
                 and candidate_step.status not in
-                  ('completed', 'failed', 'canceled', 'blocked')
+                  ('completed', 'failed', 'canceled', 'blocked', 'needs_human')
                 and candidate_task.status not in ('completed', 'failed', 'canceled')
                 and candidate_task.current_run_id = candidate_run.id
            )
@@ -418,13 +547,57 @@ export function createClaimsRepository(
            end
          ) <@ $2::jsonb
          and (requirements->>'platform' is null or requirements->>'platform' = $4::text)
+         and (
+           cardinality($5::text[]) = 0
+           or jsonb_typeof(agent_config) is distinct from 'object'
+           or agent_config->>'harness' is null
+           or ('harness:' || (agent_config->>'harness')) = any($5::text[])
+         )
+         and not exists (
+           select 1
+             from bakery.worker_agent_settings turned_off_agent
+            where turned_off_agent.organization_id = jobs.organization_id
+              and turned_off_agent.worker_host_id = $6::uuid
+              and turned_off_agent.enabled = false
+              and jsonb_typeof(jobs.agent_config) = 'object'
+              and turned_off_agent.agent_key = jobs.agent_config->>'harness'
+         )
+         and (
+           not exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+                and host_agent.agent_key not like 'acp:%'
+           )
+           or exists (
+             select 1
+               from bakery.worker_agent_settings host_agent
+               join bakery.worker_components installed
+                 on installed.organization_id = host_agent.organization_id
+                and installed.worker_host_id = host_agent.worker_host_id
+                and installed.agent_key = host_agent.agent_key
+              where host_agent.organization_id = jobs.organization_id
+                and host_agent.worker_host_id = $6::uuid
+                and host_agent.agent_key not like 'acp:%'
+                and host_agent.enabled
+           )
+         )
        order by priority desc, available_at asc, id asc
        for update skip locked`,
         [
           organizationId,
-          JSON.stringify(authenticatedCapabilities),
+          // The SQL subset test sees the same capabilities the recheck below
+          // does: a substitute (tool-gateway) meets what it stands for (paper).
+          JSON.stringify(hostSatisfiedCapabilities(authenticatedCapabilities)),
           supportedActions,
           identity.host.os,
+          advertisedHarnesses,
+          identity.host.id,
         ],
       );
       // Bound durable writes and retained locks without starving valid work
@@ -440,17 +613,46 @@ export function createClaimsRepository(
           current_checkpoints: unknown;
           agent_config: unknown;
           skill_refs: unknown;
+          context_inputs: unknown;
           agent_version_id: string | null;
           billing: unknown;
           installation_reservation_id: string | null;
           current_fence: string | number;
           agent_session_id: string | null;
+          acts_for_principal_id: string | null;
+          acts_for_principal_type: string | null;
+          original_traceparent: string | null;
         }>("fetch forward 1 from claim_candidates");
         const row = jobs.rows[0];
         if (!row) {
           await transaction.query("rollback to savepoint claim_candidate");
           await transaction.query("release savepoint claim_candidate");
           break;
+        }
+        const keyScope = requiresModel(row.requirements)
+          ? await readJobKeyScope(transaction, organizationId, row.id)
+          : undefined;
+        if (
+          keyScope !== undefined &&
+          (
+            (meteredModelOnly &&
+              !(await coveringModelKey(
+                transaction,
+                organizationId,
+                identity.host.id,
+                keyScope,
+              )).ok) ||
+            !(await permittedAccountPlacement(
+              transaction,
+              organizationId,
+              identity.host.id,
+              keyScope,
+            )).ok
+          )
+        ) {
+          await transaction.query("rollback to savepoint claim_candidate");
+          await transaction.query("release savepoint claim_candidate");
+          continue;
         }
         if (row.action !== "repository.inspect") {
           try {
@@ -466,12 +668,10 @@ export function createClaimsRepository(
                 row.id,
               );
             if (
-              requirements.capabilities.some((capability) =>
-                !authenticatedCapabilities.includes(capability)
-              ) ||
-              ("platform" in requirements &&
-                requirements.platform !== undefined &&
-                requirements.platform !== identity.host.os)
+              !hostMeetsJobRequirements(requirements, {
+                os: identity.host.os,
+                capabilities: authenticatedCapabilities,
+              })
             ) {
               await transaction.query("rollback to savepoint claim_candidate");
               await transaction.query("release savepoint claim_candidate");
@@ -574,10 +774,14 @@ export function createClaimsRepository(
           currentCheckpoints: row.current_checkpoints,
           agentConfig: row.agent_config,
           skillRefs: row.skill_refs,
+          contextInputs: row.context_inputs,
           agentVersionId: row.agent_version_id,
           billing: row.billing,
           installationReservationId: row.installation_reservation_id,
           agentSessionId: row.agent_session_id,
+          actsForPrincipalId: row.acts_for_principal_id,
+          actsForPrincipalType: row.acts_for_principal_type,
+          originalTraceparent: row.original_traceparent,
           currentFence: row.current_fence,
         };
       }
@@ -638,8 +842,9 @@ export function createClaimsRepository(
         `insert into bakery.job_attempts (
          organization_id, job_id, worker_host_id,
          worker_session_id, worker_session_generation,
-         attempt_no, fence, lease_token_hash, lease_expires_at, status
-       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased')
+         attempt_no, fence, lease_token_hash, lease_expires_at, status,
+         claim_capabilities
+       ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'leased', $10::jsonb)
        returning id`,
         [
           options.organizationId,
@@ -651,6 +856,7 @@ export function createClaimsRepository(
           options.fence.toString(),
           await sha256Hex(options.leaseToken),
           timingRow.expires_at,
+          JSON.stringify(options.claimCapabilities),
         ],
       );
       const jobUpdate = await transaction.query<{ version: number }>(
@@ -707,6 +913,11 @@ export function createClaimsRepository(
       return await prepareIdentityOperationInternal(transaction, input);
     },
     async recordAssignment(options) {
+      await transaction.query(
+        `update bakery.job_attempts set traceparent = $3
+          where organization_id = $1 and id = $2`,
+        [options.organizationId, options.attemptId, options.traceparent],
+      );
       const scope = await transaction.query<{
         applicationId: string;
         repositoryId: string | null;

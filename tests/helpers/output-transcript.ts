@@ -640,7 +640,11 @@ export function transcriptIntegrationTests(
         [fixture.organizationId, segment.versionId, "0".repeat(64)],
       );
       const corruptRead = await readVersion(fixture, segment.versionId);
-      assertEquals(corruptRead.response.status, 500);
+      assertEquals(corruptRead.response.status, 409);
+      assertEquals(
+        JSON.parse(new TextDecoder().decode(corruptRead.bytes)).code,
+        "ARTIFACT_CONTENT_MISMATCH",
+      );
       assertEquals(
         (await statusResponse(fixture, own.binding.sessionId)).status,
         412,
@@ -1479,7 +1483,7 @@ export function transcriptRecoveryTests(): void {
         providerCallId: `${own.job.runId}-transcript-call`,
         provider: "openai",
         billingAccountId: "budget-test-account",
-        model: "gpt-5.6-luna",
+        model: "gpt-6-luna",
         billingRoute: "api",
         pricingMetadataSnapshot: "budget-test-price-v1",
         inputTokens: "11",

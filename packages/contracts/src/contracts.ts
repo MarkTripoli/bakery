@@ -1,3 +1,5 @@
+import { FAULTS, isFaultCode } from "./faults.ts";
+import { RunnableAgentKeySchema } from "./coding-agents.ts";
 import {
   CoordinatorTurnJobInputSchema,
   CoordinatorTurnJobOutputSchema,
@@ -209,6 +211,7 @@ export type CatalogAction = {
   organizationContext?: OrganizationContextPolicy;
   organizationHeaderOptional?: boolean;
   organizationIdParam?: string;
+  organizationIdQuery?: string;
 };
 
 function validCatalogAccess(value: unknown): value is string {
@@ -278,6 +281,20 @@ for (const [index, action] of loadedCatalogActions.entries()) {
   ) {
     throw new ContractQualityError(
       `inventory action ${index} ${action.action}: organizationIdParam must name a route parameter of a required authenticated context action`,
+    );
+  }
+  const organizationIdQuery = "organizationIdQuery" in action
+    ? action.organizationIdQuery
+    : undefined;
+  if (
+    organizationIdQuery !== undefined &&
+    (typeof organizationIdQuery !== "string" ||
+      action.method !== "GET" ||
+      organizationContext !==
+        OrganizationContextPolicy.RequiredAuthenticatedContext)
+  ) {
+    throw new ContractQualityError(
+      `inventory action ${index} ${action.action}: organizationIdQuery requires a GET required authenticated context action`,
     );
   }
 }
@@ -519,8 +536,8 @@ const AgentAllowedCapabilitiesSchema = z.array(AgentCapabilitySchema).max(100)
   );
 
 export const AgentVersionCreateConfigSchema = z.object({
-  harness: z.enum(["pi", "claude_code", "codex", "mastra"]).describe(
-    "Execution harness selected for this agent version.",
+  harness: RunnableAgentKeySchema.describe(
+    "Execution harness selected for this agent version: a built-in agent; acp:<slug> keys are refused until ACP agents can run jobs.",
   ),
   billing: BillingConfigSchema.optional().describe(
     "Optional model billing policy for this agent version.",
@@ -562,6 +579,106 @@ function byteLength(value: unknown, serializedJson = false): number {
   return new TextEncoder().encode(encoded ?? "").length;
 }
 
+/**
+ * A constraint sentence on top of whatever the field already said.
+ *
+ * Describing a bounded field with only the constraint dropped the field's own
+ * meaning from the published contract (`CheckRun.checkName` published as
+ * "must contain at most 100 characters" and nothing else). A reader needs both:
+ * what the field is, and what it accepts.
+ */
+function constrained<T extends Schema>(schema: T, sentence: string): T {
+  const existing = (schema as unknown as Node).description;
+  return described(
+    schema,
+    text(existing) ? `${existing} ${sentence}` : sentence,
+  );
+}
+
+const KNOWN_BOUND_KEYS = new Set([
+  "default",
+  "max",
+  "maxBytes",
+  "maxDepth",
+  "maxItems",
+  "maxLength",
+  "maximum",
+  "min",
+  "minBytes",
+  "minItems",
+  "minLength",
+  "minimum",
+  "pattern",
+  "uniqueItems",
+]);
+
+const NUMERIC_BOUND_KEYS = new Set([
+  "max",
+  "maxBytes",
+  "maxDepth",
+  "maxItems",
+  "maxLength",
+  "maximum",
+  "min",
+  "minBytes",
+  "minItems",
+  "minLength",
+  "minimum",
+]);
+const STRING_ONLY_BOUND_KEYS = new Set(["maxLength", "minLength", "pattern"]);
+const ARRAY_ONLY_BOUND_KEYS = new Set(["maxItems", "minItems", "uniqueItems"]);
+const NUMBER_BOUND_KEYS = new Set(["max", "maximum", "min", "minimum"]);
+
+export function assertKnownBounds(
+  bounds: JsonObject,
+  path: string,
+  kind?: string,
+): void {
+  for (const [key, value] of Object.entries(bounds)) {
+    if (!KNOWN_BOUND_KEYS.has(key)) {
+      throw new Error(`${path} names an unknown bound: ${key}`);
+    }
+    const usable = NUMERIC_BOUND_KEYS.has(key)
+      ? typeof value === "number" && Number.isFinite(value)
+      : key === "pattern"
+      ? typeof value === "string"
+      : key === "uniqueItems"
+      ? typeof value === "boolean"
+      : true;
+    if (!usable) {
+      throw new Error(`${path} bound ${key} has an unusable value`);
+    }
+    if (kind === undefined) continue;
+    const fits = STRING_ONLY_BOUND_KEYS.has(key)
+      ? kind === "string"
+      : ARRAY_ONLY_BOUND_KEYS.has(key)
+      ? kind === "array"
+      : NUMBER_BOUND_KEYS.has(key)
+      ? kind === "number"
+      : key === "maxDepth"
+      ? kind !== "number" && kind !== "string" && kind !== "boolean"
+      : true;
+    if (!fits) {
+      throw new Error(`${path} bound ${key} does not apply to a ${kind}`);
+    }
+  }
+}
+
+function withoutNumberBounds(bounds: JsonObject): JsonObject {
+  return Object.fromEntries(
+    Object.entries(bounds).filter(([key]) => !NUMBER_BOUND_KEYS.has(key)),
+  );
+}
+
+function numericBound(
+  bounds: JsonObject,
+  short: "min" | "max",
+  long: "minimum" | "maximum",
+): number | undefined {
+  const value = bounds[short] ?? bounds[long];
+  return typeof value === "number" ? value : undefined;
+}
+
 function bounded<T extends Schema>(
   schema: T,
   bounds: JsonObject,
@@ -569,6 +686,7 @@ function bounded<T extends Schema>(
 ): T {
   let result: Schema = schema;
   const kind = (result as unknown as Node)._def?.type;
+  assertKnownBounds(bounds, path);
   if (kind === "nullable" || kind === "optional") {
     const inner = (result as unknown as Node)._def?.innerType as Schema;
     const boundedInner = bounded(inner, bounds, path);
@@ -579,14 +697,19 @@ function bounded<T extends Schema>(
   const boundedKind = kind === "nullable" || kind === "optional"
     ? ((result as unknown as Node)._def?.innerType as Node)?._def?.type
     : kind;
+  assertKnownBounds(
+    bounds,
+    path,
+    typeof boundedKind === "string" ? boundedKind : undefined,
+  );
   if (boundedKind === "string" && typeof bounds.minLength === "number") {
-    result = described(
+    result = constrained(
       (result as z.ZodString).min(bounds.minLength),
       `${path} must contain at least ${bounds.minLength} characters.`,
     );
   }
   if (boundedKind === "string" && typeof bounds.maxLength === "number") {
-    result = described(
+    result = constrained(
       (result as z.ZodString).max(bounds.maxLength),
       `${path} must contain at most ${bounds.maxLength} characters.`,
     );
@@ -594,10 +717,12 @@ function bounded<T extends Schema>(
   // A declared pattern is a constraint, not a note. Until this applied it, a
   // descriptor could promise a shape (0172 moved `taskType` from a closed set
   // to a kebab-case token here) and the only enforcement was min/max length.
+  // Unicode mode, as the client checks it, so a pattern can name code points
+  // past U+FFFF and the server and client agree on every string.
   if (boundedKind === "string" && typeof bounds.pattern === "string") {
-    result = described(
+    result = constrained(
       (result as z.ZodString).regex(
-        new RegExp(bounds.pattern),
+        new RegExp(bounds.pattern, "u"),
         `${path} must match the pattern ${bounds.pattern}.`,
       ),
       `${path} must match the pattern ${bounds.pattern}.`,
@@ -626,7 +751,7 @@ function bounded<T extends Schema>(
       ...(lowerBytes === undefined ? {} : { "x-utf8-min-bytes": lowerBytes }),
       ...(upperBytes === undefined ? {} : { "x-utf8-max-bytes": upperBytes }),
     });
-    result = described(
+    result = constrained(
       refined,
       lowerBytes !== undefined && upperBytes !== undefined
         ? `${path} must contain between ${lowerBytes} and ${upperBytes} UTF-8 bytes.`
@@ -636,13 +761,13 @@ function bounded<T extends Schema>(
     );
   }
   if (boundedKind === "array" && typeof bounds.minItems === "number") {
-    result = described(
+    result = constrained(
       (result as z.ZodArray).min(bounds.minItems),
       `${path} must contain at least ${bounds.minItems} items.`,
     );
   }
   if (boundedKind === "array" && typeof bounds.maxItems === "number") {
-    result = described(
+    result = constrained(
       (result as z.ZodArray).max(bounds.maxItems),
       `${path} must contain at most ${bounds.maxItems} items.`,
     );
@@ -651,7 +776,7 @@ function bounded<T extends Schema>(
     boundedKind === "array" &&
     bounds.uniqueItems === true
   ) {
-    result = described(
+    result = constrained(
       (result as z.ZodArray).refine(
         (items) => new Set(items).size === items.length,
         `${path} must contain unique items.`,
@@ -659,28 +784,26 @@ function bounded<T extends Schema>(
       `${path} must contain unique items.`,
     );
   }
-  if (
-    boundedKind === "number" &&
-    typeof bounds.min === "number"
-  ) {
-    result = described(
-      (result as z.ZodNumber).min(bounds.min),
-      `${path} must be at least ${bounds.min}.`,
+  const lower = numericBound(bounds, "min", "minimum");
+  if (boundedKind === "number" && lower !== undefined) {
+    result = constrained(
+      (result as z.ZodNumber).min(lower),
+      `${path} must be at least ${lower}.`,
     );
   }
-  if (
-    boundedKind === "number" &&
-    typeof bounds.max === "number"
-  ) {
-    result = described(
-      (result as z.ZodNumber).max(bounds.max),
-      `${path} must be at most ${bounds.max}.`,
+  const upper = numericBound(bounds, "max", "maximum");
+  if (boundedKind === "number" && upper !== undefined) {
+    result = constrained(
+      (result as z.ZodNumber).max(upper),
+      `${path} must be at most ${upper}.`,
     );
   }
   return result as T;
 }
 
 export const MEDIA_TYPE_MAX_LENGTH = 255;
+export const AUDIT_EXPORT_MAX_BYTES = 8 * 1024 * 1024;
+export const AUDIT_EXPORT_MAX_ROWS = 10_000;
 export const MEDIA_TYPE_PATTERN =
   /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+\/[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:[ \t]*;[ \t]*[!#$%&'*+\-.^_`|~0-9A-Za-z]+(?:[ \t]*=[ \t]*(?:"(?:[\t\x20-\x21\x23-\x5b\x5d-\x7e]|\\[\t\x20-\x7e])*"|[!#$%&'*+\-.^_`|~0-9A-Za-z]+))?)*$/;
 
@@ -709,6 +832,11 @@ function namedFormat(base: string): Schema | undefined {
       return described(
         z.string().max(65536),
         "UTF-8 text value bounded for transport safety.",
+      );
+    case "auditExportContent":
+      return described(
+        z.string().max(AUDIT_EXPORT_MAX_BYTES),
+        "JSON Lines text of one audit export, bounded by the export byte limit the server cuts at.",
       );
     case "nonBlankString":
       return described(
@@ -750,8 +878,8 @@ function namedFormat(base: string): Schema | undefined {
         "Git commit identifier.",
       );
     case "secretAction":
-      return z.literal("identity.read").describe(
-        "Only supported GitHub credential-use operation; not a metadata action grant.",
+      return z.enum(["identity.read", "model.inference"]).describe(
+        "A credential-use operation the secret allows: identity.read for a GitHub token, model.inference for a coding agent's model API key; not a metadata action grant.",
       );
     case "secretName":
       return z.string().min(1).max(200).regex(
@@ -777,6 +905,21 @@ function namedFormat(base: string): Schema | undefined {
         "Invalid credential format.",
       ).describe(
         "Write-only credential, no control characters or whitespace; at most 4096 UTF-8 bytes.",
+      );
+    case "traceparent":
+      // The W3C version-00 layout and nothing looser. A worker that receives a
+      // malformed context would either drop it or, worse, join an unrelated
+      // trace, so the wire type refuses it here rather than at the far end.
+      //
+      // W3C also makes an all-zero trace id or parent id invalid: a zero id is
+      // what a writer emits when it has no context, so accepting one would mean
+      // joining a trace that does not exist. Refusing it here keeps the wire
+      // type and parseTraceparent agreeing on what a context is.
+      return z.string().regex(
+        /^(?!00-0{32}-|00-[0-9a-f]{32}-0{16}-)00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/,
+        "Invalid trace context.",
+      ).describe(
+        "W3C trace context (version 00) as trace-id, parent-id and sampled flag.",
       );
     case "secretString":
       return described(
@@ -1054,10 +1197,22 @@ function primitive(
   ) {
     schema = resolveNamed(base, source, stack.concat(base));
   } else schema = namedFormat(base);
+  // The worker action enum applies to every field named `action` EXCEPT the
+  // integration action id, which names a registered integration action
+  // (`github.issue.comment.create`) of which there are hundreds.
+  //
+  // The rule used to be `path.endsWith(".action")`, which rewrote the
+  // integration id to the six-value worker enum and made every real id a
+  // MALFORMED_REQUEST at the transport boundary. Deleting the branch outright
+  // fixed that and broke the other direction: `Job.action`, `Jobs`,
+  // `Page<Job>` items and `JobAssignment.action` all lost their enum and became
+  // unconstrained 64 KiB strings. The exemption is one path, not the rule.
+  const workerActionField = path.endsWith(".action") &&
+    !path.endsWith("IntegrationAction.action");
   if (path === "JobAssignment.action" && record(source.workerActions)) {
     schema = z.enum(Object.keys(source.workerActions) as [string, ...string[]]);
   } else if (
-    path.endsWith(".action") && !Array.isArray(field.enum) &&
+    workerActionField && !Array.isArray(field.enum) &&
     base !== "enum" && !base.startsWith("enum(")
   ) {
     schema = z.enum([
@@ -1195,17 +1350,21 @@ function primitive(
     );
   }
   if (path === "AgentVersionCreate.config") opaqueChildren.add(schema);
-  schema = bounded(schema, {
-    ...embedded,
-    ...(record(field.bounds) ? field.bounds : {}),
-  }, path);
+  schema = bounded(
+    schema,
+    base === "decimalString" || base === "decimal"
+      ? withoutNumberBounds({
+        ...embedded,
+        ...(record(field.bounds) ? field.bounds : {}),
+      })
+      : { ...embedded, ...(record(field.bounds) ? field.bounds : {}) },
+    path,
+  );
   if (base === "decimalString" && record(field.bounds)) {
-    const lower = typeof field.bounds.min === "number"
-      ? BigInt(field.bounds.min)
-      : undefined;
-    const upper = typeof field.bounds.max === "number"
-      ? BigInt(field.bounds.max)
-      : undefined;
+    const lowest = numericBound(field.bounds, "min", "minimum");
+    const highest = numericBound(field.bounds, "max", "maximum");
+    const lower = lowest === undefined ? undefined : BigInt(lowest);
+    const upper = highest === undefined ? undefined : BigInt(highest);
     if (lower !== undefined || upper !== undefined) {
       const refined = schema.refine((value) => {
         try {
@@ -1221,6 +1380,21 @@ function primitive(
         ...(upper === undefined ? {} : { "x-bigint-maximum": String(upper) }),
       });
       schema = described(refined, `${path} is a bounded decimal string.`);
+    }
+  }
+  if (base === "decimal" && record(field.bounds)) {
+    const lower = numericBound(field.bounds, "min", "minimum");
+    const upper = numericBound(field.bounds, "max", "maximum");
+    if (lower !== undefined || upper !== undefined) {
+      const range = lower !== undefined && upper !== undefined
+        ? `${path} is checked by its handler to be between ${lower} and ${upper}.`
+        : lower !== undefined
+        ? `${path} is checked by its handler to be at least ${lower}.`
+        : `${path} is checked by its handler to be at most ${upper}.`;
+      schema = described(
+        schema,
+        [schema.description, range].filter(Boolean).join(" "),
+      );
     }
   }
   if (exclusiveMin && typeof embedded.min === "number") {
@@ -1288,16 +1462,67 @@ function fieldList(definition: Definition, name: string): Field[] {
   });
 }
 
+const FIELD_BOUND_SUFFIXES: Readonly<Record<string, string>> = {
+  MaxBytes: "maxBytes",
+  MinBytes: "minBytes",
+  MaxItems: "maxItems",
+  MinItems: "minItems",
+  MaxLength: "maxLength",
+  MinLength: "minLength",
+  Max: "max",
+  Min: "min",
+};
+
+function capitalized(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+function boundKeyFor(key: string, field: string): string | undefined {
+  for (const [suffix, bound] of Object.entries(FIELD_BOUND_SUFFIXES)) {
+    if (key === `${field}${suffix}`) return bound;
+  }
+  const name = capitalized(field);
+  if (key === `max${name}Length`) return "maxLength";
+  if (key === `min${name}Length`) return "minLength";
+  return undefined;
+}
+
 function definitionBounds(definition: Definition, field: string): JsonObject {
-  const bounds: JsonObject = {};
   const source = record(definition.bounds) ? definition.bounds : {};
+  const bounds: JsonObject = record(source[field]) ? { ...source[field] } : {};
   for (const [key, value] of Object.entries(source)) {
-    if (key === `${field}MaxBytes`) bounds.maxBytes = value;
-    if (key === `${field}MinBytes`) bounds.minBytes = value;
-    if (key === `${field}MaxItems`) bounds.maxItems = value;
-    if (key === `${field}MinItems`) bounds.minItems = value;
+    const bound = boundKeyFor(key, field);
+    if (bound !== undefined) bounds[bound] = value;
   }
   return bounds;
+}
+
+const OBJECT_BOUND_KEYS = new Set(["maxBytes"]);
+
+function assertDefinitionBoundsUsed(
+  definition: Definition,
+  name: string,
+  fields: readonly string[],
+): void {
+  if (!record(definition.bounds)) return;
+  for (const key of Object.keys(definition.bounds)) {
+    const used = OBJECT_BOUND_KEYS.has(key) ||
+      fields.some((field) =>
+        key === field || boundKeyFor(key, field) !== undefined
+      );
+    if (!used) throw new Error(`${name} names an unknown bound: ${key}`);
+  }
+}
+
+function objectBounded(
+  schema: Schema,
+  definition: Definition,
+  name: string,
+): Schema {
+  if (!record(definition.bounds)) return schema;
+  const maxBytes = definition.bounds.maxBytes;
+  if (maxBytes === undefined) return schema;
+  return bounded(schema, { maxBytes }, name);
 }
 
 function withRepositoryContext(input: Schema): Schema {
@@ -1437,7 +1662,13 @@ function fieldsSchema(
   stack: string[],
 ): Schema {
   const shape: Record<string, Schema> = {};
-  for (const field of fieldList(definition, name)) {
+  const fields = fieldList(definition, name);
+  assertDefinitionBoundsUsed(
+    definition,
+    name,
+    fields.map((field) => field.name as string),
+  );
+  for (const field of fields) {
     const fieldName = field.name as string;
     const bounds = definitionBounds(definition, fieldName);
     let schema = primitive(
@@ -1475,7 +1706,7 @@ function fieldsSchema(
     }
     shape[fieldName] = schema;
   }
-  let result: Schema = strictObject(shape);
+  let result: Schema = objectBounded(strictObject(shape), definition, name);
   if (name === "JobAssignment") {
     result = refineJobAssignment(result, source);
   }
@@ -1624,6 +1855,33 @@ const actionSpecs: Record<
         "Immutable artifact holding the evidence the observation is based on.",
     },
   },
+  // The plan-facing shape of the identity read. The worker's result is the
+  // strict union `SecretIdentityToolResult` (checked when it is reported); a
+  // plan can only read a flat object, so this names every field a later step
+  // may read and marks the ones an outcome leaves out as optional.
+  SecretIdentityOutput: {
+    fields: {
+      status: "enum(completed|denied|uncertain)",
+      accountId: "string?",
+      login: "string?",
+      code: "string?",
+    },
+    bounds: {
+      accountId: { minLength: 1, maxLength: 16 },
+      login: { minLength: 1, maxLength: 39 },
+      code: { minLength: 1, maxLength: 64 },
+    },
+    meanings: {
+      status:
+        "How the one fixed identity read ended: completed, denied before the provider was asked, or uncertain.",
+      accountId:
+        "Provider account number of the identity; present only when status is completed.",
+      login:
+        "Provider login of the identity; present only when status is completed.",
+      code:
+        "Safe reason code; present only when status is denied or uncertain.",
+    },
+  },
   MemoryOutput: {
     fields: { memoryId: "uuid", status: "literal(promoted)" },
     meanings: {
@@ -1643,6 +1901,39 @@ const actionSpecs: Record<
       status: "Whether the sampled evaluation finished or failed.",
       measured:
         "Whether the run was actually measured; false when the sample rate selected nothing to evaluate.",
+    },
+  },
+  EvaluationCheckOutput: {
+    fields: {
+      state: "enum(passed|failed|error)",
+      score: "number|null",
+      reason: "string|null",
+    },
+    meanings: {
+      state:
+        "Verdict of the deterministic check: passed or failed when the output was measured, error when the check itself could not run.",
+      score:
+        "Measured score from 0 to 1, present exactly when state is passed or failed; null for error.",
+      reason:
+        "Why the output failed or the check errored, in plain language; null for a pass.",
+    },
+  },
+  EvaluationScoreOutput: {
+    fields: {
+      state: "enum(passed|failed|unscored|error)",
+      score: "number|null",
+      reason: "string|null",
+      judgeOutput: "json|null",
+    },
+    meanings: {
+      state:
+        "Verdict of the model judge: passed or failed when it measured the output, unscored when no valid measurement exists, error when scoring crashed.",
+      score:
+        "Measured score from 0 to 1, present exactly when state is passed or failed; null otherwise.",
+      reason:
+        "Why the output was not measured or failed, in plain language; null for a pass.",
+      judgeOutput:
+        "The judge's structured answer, validated by the server against the input's output schema; null when the judge gave none.",
     },
   },
   HarnessOutput: {
@@ -1760,6 +2051,42 @@ const actionSpecs: Record<
         "The approval record the decision was made on, referenced by the decisions ledger and the inbox.",
     },
   },
+  SplitOutput: {
+    fields: {
+      planId: "uuid",
+      status: "string",
+      lanes: "integer",
+      completedLanes: "integer",
+    },
+    bounds: {
+      status: { maxLength: 32 },
+      lanes: { min: 1, max: 32 },
+      completedLanes: { min: 0, max: 32 },
+    },
+    meanings: {
+      planId:
+        "The coordination plan the step created: one child work item per lane, joined by typed artifacts.",
+      status:
+        "The plan's terminal projection when the step completed: completed. A plan that ends any other way fails the step.",
+      lanes: "How many lanes the plan has.",
+      completedLanes: "How many of them completed.",
+    },
+  },
+  PeopleTagOutput: {
+    fields: {
+      outcome: "enum(sent|responded|expired)",
+      asked: "integer",
+      respondedBy: "uuid?",
+    },
+    bounds: { asked: { min: 1, max: 50 } },
+    meanings: {
+      outcome:
+        "How the step ended: sent when it carried on once the tag was sent, responded when someone tagged responded, expired when every request expired or was withdrawn with no response.",
+      asked: "How many people the tag asked, one request each.",
+      respondedBy:
+        "The person whose response completed a waiting step; absent unless the outcome is responded.",
+    },
+  },
   WorkflowStopOutput: {
     fields: {
       outcome: "string",
@@ -1780,12 +2107,12 @@ const actionSpecs: Record<
 const actionOutputTypes = new Set(Object.keys(actionSpecs));
 /**
  * Action output names that are another contract under the action's own name:
- * doc 06 defines `IntegrationActionOutput = ActionResult (read or confirmed
- * write)`, so the action resolves to the one result shape the connection
- * routes already return instead of a second copy that could drift.
+ * doc 06 defines `ToolCallOutput = ActionResult (read or confirmed write)`, so
+ * the action resolves to the one result shape the connection routes already
+ * return instead of a second copy that could drift.
  */
 const actionOutputAliases: Readonly<Record<string, string>> = {
-  IntegrationActionOutput: "ActionResult",
+  ToolCallOutput: "ActionResult",
 };
 
 function actionOutput(name: string): Schema {
@@ -1911,10 +2238,14 @@ export function registeredWorkerActionInputSchema(action: string): z.ZodType {
   if (record(definition.inputFields)) {
     const shape: Record<string, Schema> = {};
     for (const [field, type] of Object.entries(definition.inputFields)) {
-      shape[field] = eventPrimitive(
-        String(type),
+      // A trailing `?` marks a field the caller may leave out, as in
+      // `versionId: "uuid?"` on plugin.job.
+      const optional = String(type).endsWith("?");
+      const primitive = eventPrimitive(
+        optional ? String(type).slice(0, -1) : String(type),
         `workerActions.${action}.input.${field}`,
       );
+      shape[field] = optional ? primitive.optional() : primitive;
     }
     return described(
       strictObject(shape),
@@ -2287,6 +2618,35 @@ function oneOfSchema(
   );
 }
 
+function entriesOf(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return record(value) ? Object.values(value) : [];
+}
+
+function assertBoundsAreRead(definition: Definition, name: string): void {
+  const read = definition.union !== undefined ||
+    definition.pageOf !== undefined ||
+    (Array.isArray(definition.fields) && definition.oneOf === undefined &&
+      definition.variants === undefined);
+  if (record(definition.bounds) && !read) {
+    throw new Error(
+      `${name} declares bounds its kind of definition never reads`,
+    );
+  }
+  for (
+    const entry of [
+      ...entriesOf(definition.oneOf),
+      ...entriesOf(definition.variants),
+    ]
+  ) {
+    if (record(entry) && entry.bounds !== undefined) {
+      throw new Error(
+        `${name} declares bounds on a variant, which are never read`,
+      );
+    }
+  }
+}
+
 function buildInput(
   name: string,
   definition: unknown,
@@ -2296,6 +2656,7 @@ function buildInput(
   if (!record(definition)) {
     throw new Error(`malformed input definition: ${name}`);
   }
+  assertBoundsAreRead(definition, name);
   if (name === "RepositoryInspectionInput") {
     return RepositoryInspectionJobInputSchema;
   }
@@ -2368,6 +2729,11 @@ function projection(
     !record(definition.fieldTypes)
   ) throw new Error(`malformed projection: ${name}`);
   const shape: Record<string, Schema> = {};
+  assertDefinitionBoundsUsed(
+    definition,
+    name,
+    definition.fields.filter(text),
+  );
   for (const field of definition.fields) {
     if (!text(field) || denied.has(field)) {
       throw new Error(
@@ -2414,7 +2780,7 @@ function projection(
     shape[field] = schema;
   }
   return described(
-    strictObject(shape),
+    objectBounded(strictObject(shape), definition, name),
     schemaDescription(definition.description, name, "safe projection"),
   );
 }
@@ -2428,6 +2794,12 @@ function pageSchema(
   if (!text(definition.pageOf)) throw new Error(`malformed page: ${name}`);
   const item = definition.pageOf;
   const envelope = record(source.pageEnvelope) ? source.pageEnvelope : {};
+  assertDefinitionBoundsUsed(definition, name, ["items", "nextCursor"]);
+  assertDefinitionBoundsUsed(
+    envelope,
+    "pageEnvelope",
+    fieldList(envelope, "pageEnvelope").map((field) => field.name as string),
+  );
   const shape: Record<string, Schema> = {
     items: bounded(
       described(
@@ -2474,6 +2846,7 @@ function buildOutput(
   if (!record(definition)) {
     throw new Error(`unsupported output definition: ${name}`);
   }
+  assertBoundsAreRead(definition, name);
   if (name === "RepositoryProfileObservationPayload") {
     return RepositoryProfileObservationPayloadSchema;
   }
@@ -2623,6 +2996,18 @@ function unionSchema(
   if (!Array.isArray(definition.union) || !record(definition.fieldTypes)) {
     throw new Error(`malformed union: ${name}`);
   }
+  assertDefinitionBoundsUsed(
+    definition,
+    name,
+    [
+      ...Object.keys(definition.fieldTypes),
+      ...definition.union.flatMap((entry) =>
+        record(entry) && Array.isArray(entry.fields)
+          ? entry.fields.filter(text)
+          : []
+      ),
+    ],
+  );
   const variants = definition.union.map((entry) => {
     if (!record(entry) || !text(entry.type)) {
       throw new Error(`malformed union variant: ${name}`);
@@ -3012,6 +3397,7 @@ export type InventoryAction = {
   idempotencyKeyOptional?: boolean;
   errors: string[];
   organizationIdParam?: string;
+  organizationIdQuery?: string;
   implemented: boolean;
 };
 export type GeneratedContracts = {
@@ -3044,6 +3430,7 @@ type InventoryFieldType<
     | "mediaType"
     | "gitSha"
     | "secretString"
+    | "auditExportContent"
     | "decimalString"
     | "decimal"
     | "timestamp"
@@ -3212,6 +3599,7 @@ type VariantValue<Field, Type extends string> = Type extends
       | "mediaType"
       | "gitSha"
       | "secretString"
+      | "auditExportContent"
       | "decimalString"
       | "decimal"
       | "timestamp"
@@ -4277,6 +4665,9 @@ export function generateContracts(
     ...(action.organizationIdParam === undefined
       ? {}
       : { organizationIdParam: action.organizationIdParam }),
+    ...(action.organizationIdQuery === undefined
+      ? {}
+      : { organizationIdQuery: action.organizationIdQuery }),
     implemented: implemented[action.action] === true,
   }));
   const jsonSchemas = Object.fromEntries(
@@ -4365,66 +4756,9 @@ export function generateContracts(
         ]
         : openApiParameters(action, schemas, input),
       responses: {
+        ...documentedErrorResponses(action.errors),
+        // A success variant such as 416 for a byte range keeps its own text.
         ...responses,
-        "400": { description: "Malformed request." },
-        "401": { description: "Authentication required." },
-        "403": { description: "Forbidden." },
-        ...(importAction && action.errors.includes("RESOURCE_NOT_FOUND")
-          ? {
-            "404": {
-              description: "Resource not found (RESOURCE_NOT_FOUND).",
-            },
-          }
-          : {}),
-        ...(importAction && action.errors.includes("IDEMPOTENCY_IN_FLIGHT")
-          ? {
-            "409": {
-              description:
-                "Idempotency request still in flight (IDEMPOTENCY_IN_FLIGHT).",
-            },
-          }
-          : {}),
-        ...(importAction && action.errors.includes("PRECONDITION_FAILED")
-          ? {
-            "412": {
-              description:
-                "Parent version precondition failed (PRECONDITION_FAILED).",
-            },
-          }
-          : {}),
-        ...(importAction &&
-            action.errors.includes("UNPROCESSABLE") &&
-            action.errors.includes("IDEMPOTENCY_PAYLOAD_MISMATCH")
-          ? {
-            "422": {
-              description:
-                "Unprocessable import (UNPROCESSABLE) or nonretryable idempotency payload mismatch (IDEMPOTENCY_PAYLOAD_MISMATCH).",
-            },
-          }
-          : {}),
-        ...(importAction && action.errors.includes("PRECONDITION_REQUIRED")
-          ? {
-            "428": {
-              description: "Precondition required (PRECONDITION_REQUIRED).",
-            },
-          }
-          : {}),
-        "500": { description: "Internal server error." },
-        ...(importAction &&
-            action.errors.includes("DEPENDENCY_UNAVAILABLE")
-          ? {
-            "503": {
-              description: "Dependency unavailable (DEPENDENCY_UNAVAILABLE).",
-            },
-          }
-          : {}),
-        ...(importAction && action.errors.includes("DEPENDENCY_TIMEOUT")
-          ? {
-            "504": {
-              description: "Dependency timeout (DEPENDENCY_TIMEOUT).",
-            },
-          }
-          : {}),
       },
     };
     if (
@@ -4464,4 +4798,58 @@ export function generateContracts(
   };
   if (previous) assertCompatible(previous, generated);
   return generated;
+}
+
+const errorStatusTitles: Readonly<Record<number, string>> = {
+  400: "Malformed request",
+  401: "Authentication required",
+  403: "Forbidden",
+  404: "Resource not found",
+  405: "Method not allowed",
+  409: "Conflict",
+  410: "Gone",
+  412: "Precondition failed",
+  413: "Content too large",
+  415: "Unsupported media type",
+  416: "Range not satisfiable",
+  422: "Unprocessable request",
+  426: "Upgrade required",
+  428: "Precondition required",
+  429: "Too many requests",
+  500: "Internal server error",
+  503: "Service unavailable",
+  504: "Gateway timeout",
+};
+
+/**
+ * OpenAPI error responses for an action: 400, 401, 403 and 500 always, plus
+ * the status of every code its catalog entry lists, each description naming
+ * the listed codes. Statuses come from FAULTS, the table the server answers
+ * with.
+ */
+export function documentedErrorResponses(
+  errors: readonly string[],
+): Record<string, { description: string }> {
+  const byStatus = new Map<number, string[]>(
+    [400, 401, 403, 500].map((status) => [status, []]),
+  );
+  for (const code of errors) {
+    if (!isFaultCode(code)) {
+      throw new ContractQualityError(`unknown catalog error code ${code}`);
+    }
+    const status = FAULTS[code][0];
+    byStatus.set(status, [...(byStatus.get(status) ?? []), code]);
+  }
+  return Object.fromEntries(
+    [...byStatus.entries()].sort(([left], [right]) => left - right).map((
+      [status, codes],
+    ) => {
+      const title = errorStatusTitles[status] ?? `HTTP ${status}`;
+      return [String(status), {
+        description: codes.length
+          ? `${title} (${codes.join(", ")}).`
+          : `${title}.`,
+      }];
+    }),
+  );
 }

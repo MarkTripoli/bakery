@@ -22,6 +22,7 @@ import {
   WORKFLOW_COMPILER_LIMITS,
   WORKFLOW_COMPILER_MESSAGES,
   WorkflowCompilerInvariantError,
+  WorkflowExecutionPlanSchema,
   WorkflowSemanticDocumentSchema,
 } from "../../packages/contracts/src/workflow-compiler/mod.ts";
 import {
@@ -193,6 +194,7 @@ Deno.test("decoder rejects duplicate members at the container", () => {
     path: "/steps/0",
     code: "definition_duplicate_key",
     message: WORKFLOW_COMPILER_MESSAGES.definition_duplicate_key,
+    fix: "Keep one and delete the other.",
   }]);
   const root = decodeWorkflowJson('{"a":1,"a":2}');
   assert(!root.ok);
@@ -723,6 +725,8 @@ function repeatNode(extra: Def = {}, body: Def = {}): Def {
   };
 }
 
+const READ_ONLY_FILES = { read: ["inputs"], write: ["outputs"] };
+
 function parallelNode(extra: Def = {}, body: Def = {}): Def {
   return {
     id: "fan",
@@ -732,7 +736,11 @@ function parallelNode(extra: Def = {}, body: Def = {}): Def {
       failurePolicy: "stop-dependent",
       branches: [
         { id: "lane_a", repository: "main", steps: [noop("work_a")] },
-        { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+        {
+          id: "lane_b",
+          repository: "main",
+          steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
+        },
       ],
       ...body,
     },
@@ -942,7 +950,11 @@ Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and 
         parallelNode({}, {
           branches: [
             { id: "lane_a", repository: "main", steps: [noop("work_a")] },
-            { id: "lane_a", repository: "main", steps: [noop("work_b")] },
+            {
+              id: "lane_a",
+              repository: "main",
+              steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
+            },
           ],
         }),
       ]),
@@ -976,7 +988,11 @@ Deno.test("identifier diagnostics cover invalid, duplicate, reserved, depth and 
     parallelNode({}, {
       branches: [
         { id: "lane_a", repository: "main", steps: [noop("work")] },
-        { id: "lane_b", repository: "main", steps: [noop("work")] },
+        {
+          id: "lane_b",
+          repository: "main",
+          steps: [{ ...noop("work"), files: READ_ONLY_FILES }],
+        },
       ],
     }),
   ]));
@@ -1619,8 +1635,49 @@ Deno.test("repeat: seed forms, outputs and max", async () => {
       workflow([repeatNode({}, { forever: true })]),
       [{ path: "/steps/0/repeat", code: "field_unknown" }],
     ],
+    [
+      "min zero",
+      workflow([repeatNode({}, { min: 0 })]),
+      [{ path: "/steps/0/repeat/min", code: "repeat_min_invalid" }],
+    ],
+    [
+      "min above max",
+      workflow([repeatNode({}, { max: 3, min: 4 })]),
+      [{ path: "/steps/0/repeat/min", code: "repeat_min_invalid" }],
+    ],
+    [
+      "min fractional",
+      workflow([repeatNode({}, { min: 1.5 })]),
+      [{ path: "/steps/0/repeat/min", code: "repeat_min_invalid" }],
+    ],
+    [
+      "allow above max",
+      workflow([repeatNode({}, { max: 3, allow: 4 })]),
+      [{ path: "/steps/0/repeat/allow", code: "repeat_allow_invalid" }],
+    ],
+    [
+      "allow below min",
+      workflow([repeatNode({}, { max: 5, min: 3, allow: 2 })]),
+      [{ path: "/steps/0/repeat/allow", code: "repeat_allow_invalid" }],
+    ],
+    [
+      "allow zero",
+      workflow([repeatNode({}, { allow: 0 })]),
+      [{ path: "/steps/0/repeat/allow", code: "repeat_allow_invalid" }],
+    ],
   ];
   await runCases(seedCases);
+  const bounded = await accepted(
+    workflow([repeatNode({}, { max: 5, min: 2, allow: 3 })]),
+  );
+  const boundedNode = bounded.document.steps[0] as {
+    min?: number;
+    allow?: number;
+  };
+  assertEquals([boundedNode.min, boundedNode.allow], [2, 3]);
+  const plain = await accepted(workflow([repeatNode()]));
+  assert(!("min" in (plain.document.steps[0] as object)));
+  assert(!("allow" in (plain.document.steps[0] as object)));
   const mapping = await accepted(workflow([repeatNode()]));
   const sequence = await accepted(workflow([
     repeatNode({}, {
@@ -1705,7 +1762,11 @@ Deno.test("branch outputs and export-name conflicts", async () => {
         parallelNode({}, {
           branches: [
             { id: "lane_a", repository: "main", steps: [noop("result")] },
-            { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+            {
+              id: "lane_b",
+              repository: "main",
+              steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
+            },
           ],
           outputs: { lane_a: { result: "$step.fan.lane_a.result.x" } },
         }),
@@ -1794,6 +1855,13 @@ Deno.test("wait and parallel shapes", async () => {
       [{ path: "/steps/0/wait", code: "wait_timeout_required" }],
     ],
     [
+      "explicit human.approval wait",
+      workflow([
+        waitNode({ event: "human.approval.decided", timeout: "1h" }),
+      ]),
+      [{ path: "/steps/0/wait/event", code: "approval_wait_use_step" }],
+    ],
+    [
       "event name invalid",
       workflow([waitNode({ event: "Bad Event!", timeout: "1h" })]),
       [{ path: "/steps/0/wait/event", code: "wait_shape_invalid" }],
@@ -1858,7 +1926,6 @@ Deno.test("wait and parallel shapes", async () => {
       "parallel with nine lanes",
       workflow([
         parallelNode({}, {
-          maxConcurrency: 1,
           branches: Array.from(
             { length: 9 },
             (_, index) => lane(`lane_${index}`),
@@ -1973,7 +2040,11 @@ Deno.test("presentation keys are stripped only at the root, node and lane levels
             steps: [{ ...noop("work_a"), ...presentation }],
             ...presentation,
           },
-          { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+          {
+            id: "lane_b",
+            repository: "main",
+            steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
+          },
         ],
       }),
     ]),
@@ -2098,7 +2169,7 @@ Deno.test("JSON Schema subset converts to value types", () => {
   });
   assertEquals(
     convert(
-      (designSchemas["IntegrationActionInput"] as {
+      (designSchemas["ToolCallInput"] as {
         properties: Record<string, unknown>;
       }).properties["arguments"],
     ),
@@ -2785,10 +2856,11 @@ Deno.test("reference resolution: inputs, steps, task and typed fields", async ()
       workflow([
         {
           id: "call",
-          uses: "integration.action",
+          uses: "tool.call",
           with: {
-            actionId: "ping",
-            actionVersion: 1,
+            connectionId: "00000000-0000-4000-8000-000000000001",
+            tool: "ping",
+            toolVersion: 1,
             resourceId: "$input.repositoryId",
             arguments: { any: 1 },
           },
@@ -3204,7 +3276,9 @@ Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
           repository: "main",
           needs: ["lane_a"],
           steps: [
-            rev("b_check", { revision: "$step.fan.lane_a.sha" }),
+            rev("b_check", { revision: "$step.fan.lane_a.sha" }, {
+              files: READ_ONLY_FILES,
+            }),
           ],
           ...laneB,
         },
@@ -3214,7 +3288,9 @@ Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
   });
   const laneBSteps = (withExtra: Def): Def => ({
     steps: [
-      rev("b_check", { evidence: "$step.verify.checkRunIds", ...withExtra }),
+      rev("b_check", { evidence: "$step.verify.checkRunIds", ...withExtra }, {
+        files: READ_ONLY_FILES,
+      }),
     ],
   });
   // Exports are read after the group; a prerequisite lane's exports are readable.
@@ -3280,7 +3356,9 @@ Deno.test("parallel exports, lane scope and prerequisite lanes", async () => {
         chk("verify"),
         group({
           steps: [
-            rev("b_check", { revision: "$step.fan.lane_b.sha" }),
+            rev("b_check", { revision: "$step.fan.lane_b.sha" }, {
+              files: READ_ONLY_FILES,
+            }),
           ],
         }),
       ]),
@@ -3367,8 +3445,18 @@ Deno.test("needs: unknown, forward, self and lane cycles", async () => {
       failurePolicy: "stop-dependent",
       branches: [
         { id: "lane_a", repository: "main", needs: a, steps: [noop("work_a")] },
-        { id: "lane_b", repository: "main", needs: b, steps: [noop("work_b")] },
-        { id: "lane_c", repository: "main", needs: c, steps: [noop("work_c")] },
+        {
+          id: "lane_b",
+          repository: "main",
+          needs: b,
+          steps: [{ ...noop("work_b"), files: READ_ONLY_FILES }],
+        },
+        {
+          id: "lane_c",
+          repository: "main",
+          needs: c,
+          steps: [{ ...noop("work_c"), files: READ_ONLY_FILES }],
+        },
       ],
     },
   });
@@ -3548,10 +3636,11 @@ Deno.test("with values are type checked without coercion", async () => {
     rev("second", { evidence: ["$input.repositoryId"] }),
     {
       id: "call",
-      uses: "integration.action",
+      uses: "tool.call",
       with: {
-        actionId: "ping",
-        actionVersion: 1,
+        connectionId: "00000000-0000-4000-8000-000000000001",
+        tool: "ping",
+        toolVersion: 1,
         resourceId: "$input.repositoryId",
         arguments: { sha: "$step.verify.headSha", nested: ["$input.target"] },
       },
@@ -3843,7 +3932,10 @@ Deno.test("worst case follows the documented formulas", async () => {
         {
           id: "lane_b",
           repository: "main",
-          steps: [fast("work_b"), fast("work_c")],
+          steps: [
+            fast("work_b", { files: READ_ONLY_FILES }),
+            fast("work_c", { files: READ_ONLY_FILES }),
+          ],
         },
       ],
     })]),
@@ -3960,6 +4052,14 @@ Deno.test("nested repeat, parallel and repeat steps get unique round-trip keys",
     },
     steps: [fast("work")],
   });
+  const readOnlyInner = repeatNode({ id: "inner" }, {
+    max: 3,
+    seed: {
+      steps: [fast("prep", { files: READ_ONLY_FILES })],
+      outputs: { currentCandidate: { done: false } },
+    },
+    steps: [fast("work", { files: READ_ONLY_FILES })],
+  });
   const outer = repeatNode({ id: "outer" }, {
     max: 8,
     seed: {
@@ -3969,10 +4069,10 @@ Deno.test("nested repeat, parallel and repeat steps get unique round-trip keys",
     steps: [
       parallelNode({ id: "fan" }, {
         maxConcurrency: 3,
-        branches: ["lane_a", "lane_b", "lane_c"].map((id) => ({
+        branches: ["lane_a", "lane_b", "lane_c"].map((id, index) => ({
           id,
           repository: "main",
-          steps: [{ ...inner, id: "inner" }],
+          steps: [{ ...(index === 0 ? inner : readOnlyInner), id: "inner" }],
         })),
       }),
     ],
@@ -4053,10 +4153,13 @@ Deno.test("expandStepKeys refuses to exceed the step limit", async () => {
   const result = await accepted(workflow([repeatNode({}, { max: 2 })]));
   const [step] = result.plan.steps;
   assert(step);
+  // A repeat's loop entry says it is a repeat (#417).
+  assertEquals(step.loops.map((loop) => loop.kind), ["repeat"]);
   const big = {
     steps: [{
       ...step,
       loops: Array.from({ length: 4 }, () => ({
+        kind: "repeat" as const,
         repeat: "fix",
         max: 8,
         seed: false,
@@ -4086,7 +4189,13 @@ Deno.test("decoder reports forbidden keys and excessive depth", () => {
 
 Deno.test("the YAML decoder reaches each of its own codes (full cases: ship-locked-workflows suite)", () => {
   const expected: Record<string, string> = {
-    "a: [1, 2\n": "yaml_syntax_invalid",
+    "- a\nb: 1\n": "yaml_syntax_invalid",
+    "a: [1, 2\n": "yaml_bracket_unclosed",
+    "a:\n\t- tab\n": "yaml_tab_indent",
+    "a:\n  b: 1\n c: 2\n": "yaml_indent_mismatch",
+    "a: Run it: then stop\n": "yaml_colon_in_value",
+    "name:notes\ndescription: Does things.\n": "yaml_colon_space_missing",
+    "a: 'unterminated\n": "yaml_quote_unclosed",
     "a: 1\n---\nb: 2\n": "yaml_multiple_documents",
     "a: &x 1\nb: *x\n": "yaml_alias_forbidden",
     "a: !custom x\n": "yaml_tag_forbidden",
@@ -4111,12 +4220,552 @@ Deno.test("step skills, roles and slots each report their own code", async () =>
       { ...noop("aa"), outputs: [{ name: "../escape" }] },
       "action_slots_invalid",
     ],
+    // #448 adds the files section: a malformed one, and a write area that
+    // only a person's grant can open.
+    [{ ...noop("aa"), files: { read: ["nowhere"] } }, "action_files_invalid"],
+    [
+      { ...noop("aa"), files: { write: ["shared"] } },
+      "action_files_write_needs_grant",
+    ],
+    // S7: sealed is sugar for an inputs-only, outputs-only files section; a
+    // non-boolean or a contradicting files section is refused by name.
+    [{ ...noop("aa"), sealed: "yes" }, "action_sealed_invalid"],
+    [
+      { ...noop("aa"), sealed: true, files: { read: ["inputs", "shared"] } },
+      "action_sealed_conflicts_files",
+    ],
+    // #436: a step's tools must reference the workflow tools section.
+    [{ ...noop("aa"), tools: ["docs"] }, "action_tools_invalid"],
   ];
   for (const [step, code] of cases) {
     const result = await compileWorkflowDocument(workflow([step]));
     assert(!result.ok, code);
     assertEquals(result.diagnostics[0]?.code, code);
   }
+  // #436: the tools section itself is a map of named connections.
+  const badSection = await compileWorkflowDocument({
+    ...workflow([noop("aa")]),
+    tools: { docs: { connectionId: "not-a-uuid", allow: ["search"] } },
+  });
+  assert(!badSection.ok);
+  assertEquals(badSection.diagnostics[0]?.code, "workflow_tools_invalid");
+});
+
+Deno.test("a block that repairs must review its own result, and nothing merges before a review", async () => {
+  const repair: Def = { id: "repair", uses: "harness.repair" };
+  const review: Def = { id: "review", uses: "review.independent" };
+  const project: Def = { id: "project", uses: "delivery.candidate_evidence" };
+  const merge: Def = { id: "merge", uses: "delivery.merge" };
+  const block = (...steps: Def[]) => repeatNode({}, { steps });
+  await runCases([
+    [
+      "a repair block with no review",
+      workflow([block(repair, noop("after"))]),
+      [{ path: "/steps/0/repeat", code: "fix_loop_review_missing" }],
+    ],
+    [
+      "a review that is not the last step",
+      workflow([block(repair, review, noop("after"))]),
+      [{
+        path: "/steps/0/repeat/steps/1",
+        code: "fix_loop_review_not_last",
+      }],
+    ],
+    [
+      "a merge before the review",
+      workflow([merge, block(repair, review)]),
+      [{ path: "/steps/0", code: "merge_without_review" }],
+    ],
+    [
+      "a merge inside the block, before its review",
+      workflow([block(repair, merge, review)]),
+      [{
+        path: "/steps/0/repeat/steps/1",
+        code: "merge_without_review",
+      }],
+    ],
+  ]);
+  // The engine's own projection may follow the review; a merge after it is fine.
+  await accepted(workflow([block(repair, review, project), merge]));
+  await accepted(workflow([block(repair, review), merge]));
+  // Nothing changes for a workflow with no repair block.
+  await accepted(workflow([merge]));
+  await accepted(
+    workflow([repeatNode({}, { steps: [noop("try_one")] }), merge]),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// #417: forEach, a bounded sequential loop over a list (interpreter revision 3).
+// ---------------------------------------------------------------------------
+
+function forEachNode(extra: Def = {}, body: Def = {}): Def {
+  return {
+    id: "cases",
+    forEach: {
+      items: "$step.prepare.cases",
+      max: 3,
+      as: "case",
+      steps: [{ ...noop("run_case"), with: { item: "$each.case" } }],
+      ...body,
+    },
+    ...extra,
+  };
+}
+
+const BUILD = {
+  id: "build",
+  uses: "harness.implement",
+  with: { repositoryId: "$input.repositoryId", planArtifact: ARTIFACT },
+};
+
+Deno.test("a forEach normalizes to a bounded loop whose steps run max times at worst", async () => {
+  const result = await accepted(workflow([
+    noop("prepare"),
+    forEachNode(),
+    { ...noop("after"), with: { ran: "$step.cases.iterations" } },
+  ]));
+  const loop = result.document.steps[1];
+  assert(loop?.kind === "forEach");
+  assertEquals(loop.items, {
+    kind: "ref",
+    root: "step",
+    path: ["prepare", "cases"],
+  });
+  assertEquals(loop.max, 3);
+  assertEquals(loop.as, "case");
+  assertEquals(loop.maxConcurrency, 1);
+  assertEquals(loop.collect, {});
+  assertEquals(loop.steps[0]?.kind, "action");
+  const runCase = result.plan.steps.find((step) =>
+    step.qualifiedId === "cases.run_case"
+  );
+  assertEquals(runCase?.keyTemplate, "cases@n.run_case");
+  assertEquals(runCase?.loops, [{
+    kind: "forEach",
+    repeat: "cases",
+    max: 3,
+    seed: false,
+  }]);
+  assertEquals(result.plan.worstCase.steps, 1 + 3 + 1);
+  // A literal list is a list too.
+  await accepted(workflow([forEachNode({}, { items: ["a", "b"] })]));
+  // A loop up to the ceiling of 12 items is accepted, and its plan parses
+  // under the published plan schema (loops[].max allows forEachMax).
+  const twelve = await accepted(
+    workflow([noop("prepare"), forEachNode({}, { max: 12 })]),
+  );
+  assertEquals(
+    twelve.plan.steps.find((step) => step.qualifiedId === "cases.run_case")
+      ?.loops[0]?.max,
+    WORKFLOW_COMPILER_LIMITS.forEachMax,
+  );
+  const parsed = WorkflowExecutionPlanSchema.safeParse(twelve.plan);
+  assert(parsed.success, parsed.success ? "" : parsed.error.message);
+});
+
+Deno.test("every forEach shape and scope code reports its exact path", async () => {
+  const loopAt = "/steps/1/forEach";
+  await runCases([
+    [
+      "max below one",
+      workflow([noop("prepare"), forEachNode({}, { max: 0 })]),
+      [{ path: `${loopAt}/max`, code: "for_each_max_invalid" }],
+    ],
+    [
+      "max above the ceiling",
+      workflow([noop("prepare"), forEachNode({}, { max: 13 })]),
+      [{ path: `${loopAt}/max`, code: "for_each_max_invalid" }],
+    ],
+    [
+      "max that is not a number",
+      workflow([noop("prepare"), forEachNode({}, { max: "3" })]),
+      [{ path: `${loopAt}/max`, code: "for_each_max_invalid" }],
+    ],
+    [
+      "item name with a capital first letter",
+      workflow([noop("prepare"), forEachNode({}, { as: "Case" })]),
+      [{ path: `${loopAt}/as`, code: "for_each_as_invalid" }],
+    ],
+    [
+      "item name that is not a string",
+      workflow([noop("prepare"), forEachNode({}, { as: 5 })]),
+      [{ path: `${loopAt}/as`, code: "for_each_as_invalid" }],
+    ],
+    [
+      "an inner loop reusing the outer loop's item name",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, {
+          steps: [{
+            id: "inner",
+            forEach: {
+              items: "$each.case.parts",
+              max: 2,
+              as: "case",
+              steps: [noop("work")],
+            },
+          }],
+        }),
+      ]),
+      [{
+        path: `${loopAt}/steps/0/forEach/as`,
+        code: "for_each_as_invalid",
+      }],
+    ],
+    [
+      "missing items, max, as and steps",
+      workflow([{ id: "cases", forEach: {} }]),
+      [
+        { path: "/steps/0/forEach/items", code: "field_missing" },
+        { path: "/steps/0/forEach/max", code: "field_missing" },
+        { path: "/steps/0/forEach/as", code: "field_missing" },
+        { path: "/steps/0/forEach/steps", code: "field_missing" },
+      ],
+    ],
+    [
+      "collect must be a value map",
+      workflow([noop("prepare"), forEachNode({}, { collect: true })]),
+      [{ path: `${loopAt}/collect`, code: "field_invalid" }],
+    ],
+    [
+      "concurrency cannot be zero",
+      workflow([noop("prepare"), forEachNode({}, { maxConcurrency: 0 })]),
+      [{
+        path: `${loopAt}/maxConcurrency`,
+        code: "parallel_concurrency_invalid",
+      }],
+    ],
+    [
+      "concurrency cannot exceed max",
+      workflow([noop("prepare"), forEachNode({}, { maxConcurrency: 4 })]),
+      [{
+        path: `${loopAt}/maxConcurrency`,
+        code: "parallel_concurrency_invalid",
+      }],
+    ],
+    [
+      "a loop with no steps",
+      workflow([noop("prepare"), forEachNode({}, { steps: [] })]),
+      [{ path: `${loopAt}/steps`, code: "field_invalid" }],
+    ],
+    [
+      "a loop body that is not an object",
+      workflow([{ id: "cases", forEach: [] }]),
+      [{ path: "/steps/0/forEach", code: "field_invalid" }],
+    ],
+    [
+      "a node that is both a loop and an action",
+      workflow([{ ...forEachNode(), uses: "workflow.noop" }]),
+      [{ path: "/steps/0", code: "node_kind_invalid" }],
+    ],
+    [
+      "a step named like the loop's own results",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, { steps: [noop("iterations")] }),
+      ]),
+      [{ path: `${loopAt}/steps/0/id`, code: "node_id_reserved" }],
+    ],
+    [
+      "a collect name cannot collide with a loop step",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, {
+          steps: [noop("work")],
+          collect: { work: true },
+        }),
+      ]),
+      [{
+        path: `${loopAt}/collect/work`,
+        code: "output_name_conflict",
+      }],
+    ],
+    [
+      "a collect name cannot replace a loop result",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, { collect: { outcome: true } }),
+      ]),
+      [{
+        path: `${loopAt}/collect/outcome`,
+        code: "output_name_conflict",
+      }],
+    ],
+    [
+      "a secret-like collect name cannot be read",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, { collect: { password: true } }),
+        { ...noop("after"), with: { value: "$step.cases.password" } },
+      ]),
+      [{ path: "/steps/2/with", code: "reference_secret_forbidden" }],
+    ],
+    [
+      "$each outside every loop",
+      workflow([{ ...noop("alone"), with: { item: "$each.case" } }]),
+      [{ path: "/steps/0/with", code: "reference_each_scope" }],
+    ],
+    [
+      "$each naming a loop that does not enclose the reader",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, {
+          steps: [{ ...noop("run_case"), with: { item: "$each.other" } }],
+        }),
+      ]),
+      [{ path: `${loopAt}/steps/0/with`, code: "reference_each_scope" }],
+    ],
+    [
+      "a loop's items reading its own item",
+      workflow([forEachNode({}, { items: "$each.case" })]),
+      [{ path: "/steps/0/forEach/items", code: "reference_each_scope" }],
+    ],
+    [
+      "a step inside the loop read from after it",
+      workflow([
+        noop("prepare"),
+        forEachNode(),
+        { ...noop("after"), with: { last: "$step.cases.run_case" } },
+      ]),
+      [{ path: "/steps/2/with", code: "reference_each_scope" }],
+    ],
+    [
+      "the loop's results read from inside it",
+      workflow([
+        noop("prepare"),
+        forEachNode({}, {
+          steps: [{
+            ...noop("run_case"),
+            with: { n: "$step.cases.iterations" },
+          }],
+        }),
+      ]),
+      [{ path: `${loopAt}/steps/0/with`, code: "reference_future" }],
+    ],
+    [
+      "text that mentions $each mid-string",
+      workflow([{ ...noop("alone"), with: { note: "see $each.case" } }]),
+      [{ path: "/steps/0/with", code: "value_reference_ambiguous" }],
+    ],
+  ]);
+});
+
+Deno.test("a parallel forEach refuses workspace writes", async () => {
+  const result = await compileWorkflowDocument(
+    plain(workflow([
+      BUILD,
+      forEachNode({}, {
+        items: "$step.build.artifacts",
+        maxConcurrency: 2,
+        steps: [noop("work")],
+      }),
+    ])),
+    { catalog: createDesignCatalog() },
+  );
+  assert(!result.ok);
+  assertEquals(
+    result.diagnostics.map(({ path, code }) => ({ path, code })),
+    [{
+      path: "/steps/1/forEach/steps/0/files",
+      code: "for_each_parallel_workspace_write",
+    }],
+  );
+});
+
+Deno.test("a forEach is typed: its items must be a list and $each has the item's type", async () => {
+  const catalog = createDesignCatalog();
+  // A list of artifact references feeds a step that takes one.
+  await flowAccepted(
+    workflow([
+      BUILD,
+      {
+        id: "publish_each",
+        forEach: {
+          items: "$step.build.artifacts",
+          max: 4,
+          as: "artifact",
+          steps: [{
+            id: "publish",
+            uses: "artifact.publish",
+            with: { artifact: "$each.artifact" },
+          }],
+        },
+      },
+      {
+        id: "after",
+        uses: "workflow.noop",
+        if: '$step.publish_each.outcome == "completed"',
+      },
+    ]),
+    catalog,
+  );
+  await flowCases([
+    [
+      "items that are a string",
+      workflow([{
+        id: "cases",
+        forEach: {
+          items: "$input.target",
+          max: 2,
+          as: "case",
+          steps: [noop("work")],
+        },
+      }]),
+      [{ path: "/steps/0/forEach/items", code: "for_each_items_invalid" }],
+    ],
+    [
+      "an item field of the wrong type",
+      workflow([
+        BUILD,
+        {
+          id: "publish_each",
+          forEach: {
+            items: "$step.build.artifacts",
+            max: 4,
+            as: "artifact",
+            steps: [{
+              id: "publish",
+              uses: "artifact.publish",
+              with: { artifact: "$each.artifact.sha256" },
+            }],
+          },
+        },
+      ]),
+      [{
+        path: "/steps/1/forEach/steps/0/with/artifact",
+        code: "type_mismatch",
+      }],
+    ],
+    [
+      "an item field the item does not have",
+      workflow([
+        BUILD,
+        {
+          id: "publish_each",
+          forEach: {
+            items: "$step.build.artifacts",
+            max: 4,
+            as: "artifact",
+            steps: [{
+              id: "publish",
+              uses: "artifact.publish",
+              with: { artifact: "$each.artifact.missing" },
+            }],
+          },
+        },
+      ]),
+      [{
+        path: "/steps/1/forEach/steps/0/with/artifact",
+        code: "reference_field_unknown",
+      }],
+    ],
+    [
+      "an outcome the loop never records",
+      workflow([
+        BUILD,
+        {
+          id: "publish_each",
+          forEach: {
+            items: "$step.build.artifacts",
+            max: 4,
+            as: "artifact",
+            steps: [noop("work")],
+          },
+        },
+        {
+          ...noop("after"),
+          if: '$step.publish_each.outcome == "exhausted"',
+        },
+      ]),
+      [{ path: "/steps/2/if", code: "expression_operand_invalid" }],
+    ],
+  ], catalog);
+});
+
+Deno.test("a forEach's worst case is max times its body and counts against the limits", async () => {
+  assertEquals(
+    await worstOf([
+      noop("prepare"),
+      forEachNode({}, {
+        max: 4,
+        steps: [fast("one"), fast("two")],
+      }),
+    ]),
+    {
+      steps: 1 + 4 * 2,
+      attempts: 1 + 4 * 2,
+      timeMs: 1_800_000 + 4 * (10_000 + 10_000),
+      costUsd: 0,
+    },
+  );
+  assertEquals(
+    await diagnose(workflow([
+      noop("prepare"),
+      forEachNode({}, { max: 12, steps: [fast("one")] }),
+    ], { limits: { maxAttempts: 12 } })),
+    [{ path: "/limits", code: "expansion_attempts_exceeded" }],
+  );
+});
+
+Deno.test("two parallel lanes that can run at once cannot both write the workspace (#430)", async () => {
+  await runCases([
+    [
+      "a step with no files section writes the workspace",
+      workflow([parallelNode({}, {
+        branches: [
+          { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+          { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+        ],
+      })]),
+      [{
+        path: "/steps/0/parallel/branches/1/steps/0/files",
+        code: "parallel_lanes_workspace_write",
+      }],
+    ],
+    [
+      "a writer nested in a branch of the later lane",
+      workflow([parallelNode({}, {
+        branches: [
+          { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+          {
+            id: "lane_b",
+            repository: "main",
+            steps: [branchNode({}, { then: [noop("nested")], else: [] })],
+          },
+        ],
+      })]),
+      [{
+        path: "/steps/0/parallel/branches/1/steps/0/branch/then/0/files",
+        code: "parallel_lanes_workspace_write",
+      }],
+    ],
+  ]);
+  await accepted(workflow([parallelNode()]));
+  await accepted(workflow([parallelNode({}, {
+    branches: [
+      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+      { id: "lane_b", repository: "other", steps: [noop("work_b")] },
+    ],
+  })]));
+  await accepted(workflow([parallelNode({}, {
+    branches: [
+      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+      {
+        id: "lane_b",
+        repository: "main",
+        needs: ["lane_a"],
+        steps: [noop("work_b")],
+      },
+    ],
+  })]));
+  await accepted(workflow([parallelNode({}, {
+    maxConcurrency: 1,
+    branches: [
+      { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+      { id: "lane_b", repository: "main", steps: [noop("work_b")] },
+    ],
+  })]));
 });
 
 Deno.test("every closed diagnostic code is exercised by this suite", () => {
@@ -4125,6 +4774,27 @@ Deno.test("every closed diagnostic code is exercised by this suite", () => {
   collector.add("/a", "field_invalid");
   collector.add("/b", "field_unknown");
   for (const diagnostic of collector.list()) {
+    exercisedCodes.add(diagnostic.code);
+  }
+  // The call codes need published child versions to trigger, which this
+  // suite's helpers do not offer; compile-a-workflow-call_test.ts exercises
+  // each of them through the compiler.
+  const callCodes = createDiagnosticCollector(16);
+  for (
+    const code of [
+      "call_shape_invalid",
+      "call_version_unavailable",
+      "call_child_invalid",
+      "call_input_unknown",
+      "call_input_missing",
+      "call_input_unusable",
+      "call_depth_exceeded",
+      "call_action_unsupported",
+      "call_output_unknown",
+      "workflow_outputs_invalid",
+    ] as const
+  ) callCodes.add("/call", code);
+  for (const diagnostic of callCodes.list()) {
     exercisedCodes.add(diagnostic.code);
   }
   assertEquals(

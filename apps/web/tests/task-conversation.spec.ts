@@ -1,3 +1,4 @@
+import { presetRead } from "./helpers/preset-read.ts";
 import {
   expect,
   type Locator,
@@ -171,6 +172,7 @@ const approval = (
   createdAt: stamp(12),
   updatedAt: stamp(12),
   version: 7,
+  mayDecide: true,
   ...extra,
 });
 const question = (extra: Record<string, unknown> = {}) => ({
@@ -200,7 +202,12 @@ const question = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-const problem = (status: number, code: string, retryable = false) => ({
+const problem = (
+  status: number,
+  code: string,
+  retryable = false,
+  reason?: string,
+) => ({
   type: "about:blank",
   title: code,
   status,
@@ -209,20 +216,50 @@ const problem = (status: number, code: string, retryable = false) => ({
   requestId: "00000000-0000-4000-8000-000000000110",
   traceId: "00000000-0000-4000-8000-000000000111",
   retryable,
+  ...(reason === undefined ? {} : { reason }),
 });
 
 const teammate = {
   principalId: otherPrincipalId,
   principalType: "human",
-  createdByPrincipalId: null,
   displayName: "Dana Teammate",
 };
 const me = {
   principalId,
   principalType: "human",
-  createdByPrincipalId: null,
   displayName: "Alex Builder",
 };
+
+const proposalId = "00000000-0000-4000-8000-000000000031";
+const proposedSteps = [
+  { id: "brief", uses: "agent.work", name: "Write the brief" },
+  { id: "build", uses: "agent.work", name: "Build the change" },
+  { id: "review", uses: "review.independent", name: "Review it" },
+];
+
+const proposal = (extra: Record<string, unknown> = {}) => ({
+  id: proposalId,
+  conversationId,
+  turnId: "00000000-0000-4000-8000-000000000032",
+  messageId: message(2, "assistant", "").id,
+  workflowId: null,
+  baseDraftVersion: null,
+  stepChanges: null as unknown[] | null,
+  targetManaged: false,
+  targetCopyWorkflowId: null as string | null,
+  name: "Release checklist",
+  definition: { steps: proposedSteps },
+  digest: "sha256:0001",
+  state: "waiting",
+  decidedBy: null,
+  decidedByName: null,
+  decidedAt: null,
+  supersededByVersionId: null,
+  createdAt: stamp(5),
+  updatedAt: stamp(5),
+  version: 1,
+  ...extra,
+});
 
 type World = {
   participants: Record<string, unknown>[];
@@ -253,6 +290,42 @@ type World = {
   answerReply?: (route: Route) => Promise<void> | void;
   sendReply?: (route: Route, attempt: number) => Promise<void> | void;
   capabilities: { action: string; canRequest: boolean; reason: string }[];
+  /** The people the mention picker offers, as the server reads them. */
+  candidates: {
+    principalId: string;
+    displayName: string;
+    hasAccess: boolean;
+    gainsAccessOnSend: boolean;
+  }[];
+  /** Reading the candidates answers this status. */
+  candidatesStatus: number;
+  /** The reader may share the conversation (the People added link). */
+  canShare: boolean;
+  canWrite: boolean;
+  taskPatchStatus: number;
+  /** People a mention opened the conversation to. */
+  grants: Record<string, unknown>[];
+  /** Taking a grant back answers this status (412 is the version conflict). */
+  revokeStatus: number;
+  revokes: { principalId: string; ifMatch: string | undefined }[];
+  /** Who can give access to the conversation, for a writer who may not (up to three). */
+  sharers: { principalId: string; displayName: string }[];
+  /** Reading the sharers answers this status. */
+  sharersStatus: number;
+  /** The search texts the picker asked for. */
+  searches: string[];
+  proposals: ReturnType<typeof proposal>[];
+  proposalsStatus: number;
+  canManageWorkflows: boolean;
+  role: string;
+  proposalChecks: { path: string; code: string; message: string }[];
+  proposalDecisions: {
+    id: string;
+    key: string | undefined;
+    ifMatch: string | undefined;
+    body: Record<string, unknown>;
+  }[];
+  proposalReply?: (route: Route, attempt: number) => Promise<void> | void;
 };
 
 function world(overrides: Partial<World> = {}): World {
@@ -290,6 +363,51 @@ function world(overrides: Partial<World> = {}): World {
       canRequest: action === "cancel",
       reason: action === "cancel" ? "allowed" : "unsupported",
     })),
+    candidates: [
+      {
+        principalId: "00000000-0000-4000-8000-0000000000a1",
+        displayName: "Ana Ruiz",
+        hasAccess: true,
+        gainsAccessOnSend: false,
+      },
+      {
+        principalId: "00000000-0000-4000-8000-0000000000a2",
+        displayName: "Sam Patel",
+        hasAccess: false,
+        gainsAccessOnSend: true,
+      },
+      {
+        principalId: "00000000-0000-4000-8000-0000000000a3",
+        displayName: "Samir Okafor",
+        hasAccess: false,
+        gainsAccessOnSend: false,
+      },
+    ],
+    candidatesStatus: 200,
+    canShare: false,
+    canWrite: false,
+    taskPatchStatus: 200,
+    grants: [],
+    revokeStatus: 200,
+    revokes: [],
+    sharers: [
+      {
+        principalId: "00000000-0000-4000-8000-0000000000e1",
+        displayName: "Dana Lee",
+      },
+      {
+        principalId: "00000000-0000-4000-8000-0000000000e2",
+        displayName: "Omar Haddad",
+      },
+    ],
+    sharersStatus: 200,
+    searches: [],
+    proposals: [],
+    proposalsStatus: 200,
+    canManageWorkflows: true,
+    role: "developer",
+    proposalChecks: [],
+    proposalDecisions: [],
     ...overrides,
   };
 }
@@ -297,6 +415,95 @@ function world(overrides: Partial<World> = {}): World {
 const page_ = <T>(items: T[]) => ({ items, nextCursor: null });
 
 async function mockWorld(page: Page, state: World) {
+  await page.route(
+    `**/v1/organizations/${organizationId}/effective-access`,
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId,
+          role: state.role,
+          capabilities: [
+            ...state.canShare ? ["conversation:share"] : [],
+            ...state.canWrite ? ["task:write"] : [],
+            ...state.canManageWorkflows ? ["workflow:manage"] : [],
+          ],
+        },
+      }),
+  );
+  await page.route(
+    (url) =>
+      url.pathname === `/v1/conversations/${conversationId}/mention-candidates`,
+    (route) => {
+      const url = new URL(route.request().url());
+      const text = (url.searchParams.get("query") ?? "").toLowerCase();
+      state.searches.push(text);
+      if (state.candidatesStatus !== 200) {
+        return route.fulfill({
+          status: state.candidatesStatus,
+          contentType: "application/problem+json",
+          json: problem(state.candidatesStatus, "UNAVAILABLE", true),
+        });
+      }
+      const found = state.candidates.filter((entry) =>
+        entry.displayName.toLowerCase().includes(text)
+      );
+      const limit = Number(url.searchParams.get("limit") ?? 10);
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const next = from + limit;
+      return route.fulfill({
+        json: {
+          items: found.slice(from, next),
+          nextCursor: next < found.length ? String(next) : null,
+        },
+      });
+    },
+  );
+  await page.route(
+    (url) =>
+      url.pathname === `/v1/conversations/${conversationId}/access/sharers`,
+    (route) =>
+      state.sharersStatus === 200
+        ? route.fulfill({ json: { items: state.sharers } })
+        : route.fulfill({
+          status: state.sharersStatus,
+          contentType: "application/problem+json",
+          json: problem(state.sharersStatus, "UNAVAILABLE", false),
+        }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/conversations/${conversationId}/access`,
+    (route) => route.fulfill({ json: page_(state.grants) }),
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/conversations\/[^/]+\/access\/[^/]+\/revoke$/.test(url.pathname),
+    (route) => {
+      const request = route.request();
+      const principal = new URL(request.url()).pathname.split("/")[5];
+      state.revokes.push({
+        principalId: principal,
+        ifMatch: request.headers()["if-match"],
+      });
+      if (state.revokeStatus !== 200) {
+        return route.fulfill({
+          status: state.revokeStatus,
+          contentType: "application/problem+json",
+          json: problem(
+            state.revokeStatus,
+            state.revokeStatus === 412 ? "PRECONDITION_FAILED" : "UNAVAILABLE",
+            false,
+          ),
+        });
+      }
+      const grant = state.grants.find((entry) =>
+        entry.principalId === principal
+      );
+      state.grants = state.grants.filter((entry) =>
+        entry.principalId !== principal
+      );
+      return route.fulfill({ json: { ...grant, revokedAt: stamp(59) } });
+    },
+  );
   await page.route(`**/v1/tasks/${taskId}`, (route) => {
     const request = route.request();
     if (request.method() === "PATCH") {
@@ -304,6 +511,16 @@ async function mockWorld(page: Page, state: World) {
         ifMatch: request.headers()["if-match"],
         body: request.postDataJSON(),
       });
+      if (state.taskPatchStatus !== 200) {
+        return route.fulfill({
+          status: state.taskPatchStatus,
+          contentType: "application/problem+json",
+          json: problem(
+            state.taskPatchStatus,
+            state.taskPatchStatus === 412 ? "PRECONDITION_FAILED" : "INTERNAL",
+          ),
+        });
+      }
       state.task = {
         ...state.task,
         ...request.postDataJSON(),
@@ -416,6 +633,11 @@ async function mockWorld(page: Page, state: World) {
     state.approvals = state.approvals.map((item) =>
       item.id === id ? decided : item
     );
+    if (body.decision === "approve") {
+      state.revisions = state.revisions.map((item) =>
+        item.id === found.subjectId ? { ...item, status: "approved" } : item
+      );
+    }
     return route.fulfill({ json: decided });
   });
   await page.route(
@@ -460,6 +682,55 @@ async function mockWorld(page: Page, state: World) {
   await page.route(
     "**/v1/workflow-presets*",
     (route) => route.fulfill({ json: page_([]) }),
+  );
+  await page.route(
+    `**/v1/conversations/${conversationId}/workflow-definition-proposals*`,
+    (route) =>
+      state.proposalsStatus === 200
+        ? route.fulfill({ json: page_(state.proposals) })
+        : route.fulfill({
+          status: state.proposalsStatus,
+          contentType: "application/problem+json",
+          json: problem(state.proposalsStatus, "INTERNAL"),
+        }),
+  );
+  await page.route("**/v1/workflow-validations", (route) =>
+    route.fulfill({
+      json: {
+        valid: state.proposalChecks.length === 0,
+        errors: state.proposalChecks,
+        warnings: [],
+        normalizedDigest: null,
+      },
+    }));
+  await page.route(
+    "**/v1/workflow-definition-proposals/*/decisions",
+    (route) => {
+      const request = route.request();
+      const id = request.url().split("/workflow-definition-proposals/")[1]
+        .split("/")[0];
+      const body = request.postDataJSON() as { decision: string };
+      state.proposalDecisions.push({
+        id,
+        key: request.headers()["idempotency-key"],
+        ifMatch: request.headers()["if-match"],
+        body,
+      });
+      if (state.proposalReply) {
+        return state.proposalReply(route, state.proposalDecisions.length);
+      }
+      const accepted = body.decision === "accept";
+      const decided = proposal({
+        state: accepted ? "accepted" : "rejected",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Alex Builder",
+        decidedAt: stamp(9),
+        workflowId: accepted ? "00000000-0000-4000-8000-000000000040" : null,
+        version: 2,
+      });
+      state.proposals = [decided];
+      return route.fulfill({ json: decided });
+    },
   );
   await page.route("**/v1/sync*", (route) =>
     route.fulfill({
@@ -589,12 +860,27 @@ test("renders the transcript with attribution, plan, question and stage strip", 
     "step",
   );
   await expect(strip.locator('[data-stage="plan"]')).toContainText(
-    "Waits for your approval",
+    "Human approval",
   );
   await expect(strip.locator('[data-stage="implement"]')).toContainText(
     "Automatic",
   );
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("the task page shows the short task id and copies the whole one", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page);
+  await showPlan(page);
+  const row = page.getByTestId("task-id-row");
+  await expect(row).toContainText("Task ID");
+  await expect(row).toContainText(taskId.slice(0, 8));
+  await expect(row).not.toContainText(taskId.slice(0, 9));
+  await row.getByRole("button", { name: "Copy" }).click();
+  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    taskId,
+  );
 });
 
 test("the brief is not a synthetic transcript message", async ({ page }) => {
@@ -605,6 +891,317 @@ test("the brief is not a synthetic transcript message", async ({ page }) => {
   await expect(
     page.getByRole("log").locator("article", { hasText: "Task brief" }),
   ).toHaveCount(0);
+});
+
+const brief = (page: Page) => page.locator('[data-ui-region="task-brief"]');
+const editBrief = (page: Page) =>
+  page.getByRole("button", { name: "Edit title and brief" });
+const saveBrief = (page: Page) =>
+  brief(page).getByRole("button", { name: "Save", exact: true });
+
+test("a writer renames a draft task and rewrites its brief", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const title = brief(page).getByLabel("Title");
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Add repository onboarding");
+  await expect(brief(page)).toContainText(
+    "What you want done. The agent reads this when a run starts.",
+  );
+  await expect(brief(page).getByText("Task brief")).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await still(page, "task-brief-editing");
+  await title.fill("  Repository onboarding  ");
+  await brief(page).getByLabel("Brief").fill("Show every missing check.");
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(brief(page)).toContainText("Show every missing check.");
+  await expect(
+    conversation(page).getByRole("heading", { level: 1 }),
+  ).toHaveText("Repository onboarding");
+  expect(state.patches).toEqual([{
+    ifMatch: '"v3"',
+    body: {
+      title: "Repository onboarding",
+      description: "Show every missing check.",
+    },
+  }]);
+});
+
+test("a long brief counts its characters from 18,000 and stops at 20,000", async ({ page }) => {
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const field = brief(page).getByLabel("Brief");
+  await field.fill("b".repeat(17_999));
+  await expect(brief(page).getByText(/characters$/)).toHaveCount(0);
+  await field.fill("b".repeat(18_000));
+  await expect(brief(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await field.fill("b".repeat(20_001));
+  await expect(brief(page).getByText("20,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-brief-counter");
+});
+
+test("on a short window pressing Edit shows the whole form, Save included", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  const box = await saveBrief(page).boundingBox();
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  expect(
+    await saveBrief(page).evaluate((save) => {
+      const at = save.getBoundingClientRect();
+      return save.contains(
+        document.elementFromPoint(at.x + at.width / 2, at.bottom - 4),
+      );
+    }),
+    JSON.stringify(box),
+  ).toBe(true);
+});
+
+test("on a short window a refused save keeps its reason and Save in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(
+    brief(page).getByText("Someone changed this task", { exact: false }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+});
+
+test("an empty title is said under Title and nothing is sent", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("   ");
+  await saveBrief(page).click();
+  await expect(brief(page).getByText("Enter a title.")).toBeVisible();
+  expect(state.patches).toHaveLength(0);
+  await brief(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(brief(page)).toContainText(
+    "Choose a repository and check the worker toolchain.",
+  );
+});
+
+test("a draft with no brief offers to write one", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, description: "" } }),
+  );
+  await expect(brief(page)).toContainText("No brief yet.");
+  await editBrief(page).click();
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("");
+});
+
+async function startRunElsewhere(page: Page, state: World) {
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) => route.fulfill({ json: { requests: [] } }),
+  );
+  for (const read of ["checks", "reviews", "delivery-decisions"]) {
+    await page.route(
+      `**/v1/runs/${runId}/${read}*`,
+      (route) => route.fulfill({ json: page_([]) }),
+    );
+  }
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  state.task = { ...state.task, status: "active", currentRunId: runId };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+}
+
+test("a run starting while editing keeps the typed brief and can move it to the message box", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const state = await open(page, world({ canWrite: true }));
+  const message = page.getByRole("textbox", { name: "Message this task" });
+  await message.fill("Already here.");
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("Retry twice.");
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toContainText(
+    "A run started, so the title and brief can't change now. This run uses the saved brief.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("Retry twice.");
+  await expect(brief(page).getByLabel("Brief")).not.toBeEditable();
+  await expect(brief(page).getByLabel("Title")).not.toBeEditable();
+  await expect(saveBrief(page)).toHaveCount(0);
+  await expect(brief(page).getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-run-started");
+  await brief(page).getByRole("button", { name: "Move to message box" })
+    .click();
+  await expect(message).toHaveValue("Already here.\n\nRetry twice.");
+  await expect(message).toBeFocused();
+  await expect(page.getByLabel("Ask agent", { exact: true })).toBeChecked();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+  expect(state.sent).toHaveLength(0);
+});
+
+test("a run starting under an untouched brief offers only Discard", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await startRunElsewhere(page, state);
+  await expect(brief(page).getByRole("alert")).toBeVisible();
+  await expect(
+    brief(page).getByRole("button", { name: "Move to message box" }),
+  ).toHaveCount(0);
+  await brief(page).getByRole("button", { name: "Discard" }).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("on a short window a missing title takes focus and Save stays in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Title").fill("");
+  await brief(page).getByLabel("Brief").focus();
+  await saveBrief(page).click();
+  await expect(brief(page).getByLabel("Title")).toBeFocused();
+  await expect(brief(page).getByText("Enter a title.")).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(brief(page).getByLabel("Title")).toBeInViewport({ ratio: 1 });
+  await expect(saveBrief(page)).toBeInViewport({ ratio: 1 });
+  await still(page, "task-brief-title-required");
+});
+
+test("editing goes once a run starts, and for a reader", async ({ page }) => {
+  await open(
+    page,
+    world({ canWrite: true, task: { ...baseTask, status: "active" } }),
+  );
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("a reader is offered no edit", async ({ page }) => {
+  await open(page);
+  await expect(brief(page)).toContainText("Choose a repository");
+  await expect(editBrief(page)).toHaveCount(0);
+});
+
+test("someone else's change keeps your text and asks before replacing", async ({ page }) => {
+  const state = await open(page, world({ canWrite: true }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  state.task = { ...state.task, description: "Their words.", version: 4 };
+  state.taskPatchStatus = 412;
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Someone changed this task while you were editing. Your text is still here. Save to replace their version, or Cancel to see it.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+  state.taskPatchStatus = 200;
+  await saveBrief(page).click();
+  await expect(brief(page).getByRole("textbox")).toHaveCount(0);
+  expect(state.patches.at(-1)?.ifMatch).toBe('"v4"');
+  await expect(brief(page)).toContainText("My words.");
+});
+
+test("a failed save says so and keeps the form", async ({ page }) => {
+  await open(page, world({ canWrite: true, taskPatchStatus: 500 }));
+  await editBrief(page).click();
+  await brief(page).getByLabel("Brief").fill("My words.");
+  await saveBrief(page).click();
+  await expect(brief(page)).toContainText(
+    "Bakery could not save your changes. Try again.",
+  );
+  await expect(brief(page).getByLabel("Brief")).toHaveValue("My words.");
+});
+
+test("a phone shows the whole title and one line of where it lives", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title =
+    "Add repository onboarding for every team that imports a repository from GitHub";
+  const repositoryName = "onboarding-web-application";
+  const repositoryOwner = "example-organization-with-a-long-name";
+  const applicationName = "Storefront and checkout services";
+  const dates = {
+    archivedAt: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    version: 1,
+  };
+  await page.route(
+    `**/v1/applications/${applicationId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: applicationId,
+          slug: "storefront",
+          name: applicationName,
+          description: "",
+        },
+      }),
+  );
+  await page.route(
+    `**/v1/repositories/${repositoryId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...dates,
+          id: repositoryId,
+          applicationId,
+          slug: "web",
+          integrationConnectionId: "00000000-0000-4000-8000-000000000007",
+          providerRepoId: "1",
+          owner: repositoryOwner,
+          name: repositoryName,
+          defaultBranch: "main",
+          activeProfileId: profileId,
+        },
+      }),
+  );
+  await open(page, world({ task: { ...baseTask, title } }));
+  const heading = page.locator(".ui-task-detail__main > header h1");
+  await expect(heading).toHaveText(title);
+  expect(
+    await heading.evaluate((element) =>
+      element.scrollWidth <= element.clientWidth + 1 &&
+      element.scrollHeight <= element.clientHeight + 1 &&
+      element.getBoundingClientRect().bottom <=
+        element.closest("header")!.getBoundingClientRect().bottom + 1
+    ),
+  ).toBe(true);
+  const where = page.locator(".ui-task-detail__subtitle");
+  const context = where.locator("span");
+  await expect(context).toHaveAttribute(
+    "title",
+    `${applicationName} · ${repositoryOwner}/${repositoryName}`,
+  );
+  expect(
+    await context.evaluate((element, name) => {
+      const text = element.firstChild as Text;
+      const start = text.data.indexOf(name);
+      if (start < 0) return false;
+      const range = document.createRange();
+      range.setStart(text, start);
+      range.setEnd(text, start + name.length);
+      const repository = range.getBoundingClientRect();
+      const subtitle = element.getBoundingClientRect();
+      return repository.left >= subtitle.left &&
+        repository.right <= subtitle.right &&
+        element.scrollHeight <= element.clientHeight + 1;
+    }, repositoryName),
+  ).toBe(true);
+  await still(page, "task-header-phone");
 });
 
 test("the draft persists across reload and is never sent until Send", async ({ page }) => {
@@ -749,7 +1346,7 @@ test("Start run right after approving still carries the approval id", async ({ p
           status: "ready",
           reasons: [],
         },
-      }]),
+      }].map((preset) => presetRead(preset))),
     }));
   const runs: Record<string, unknown>[] = [];
   await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
@@ -773,6 +1370,9 @@ test("Start run right after approving still carries the approval id", async ({ p
   }
   const start = page.getByRole("button", { name: "Start run", exact: true });
   await expect(start).toBeEnabled();
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
   await start.click();
   await expect.poll(() => runs.length).toBe(1);
   expect(runs[0]).toMatchObject({ approvalId: approval(3).id });
@@ -835,10 +1435,19 @@ test("an accepted change request closes the form and the next revision is decida
     .toHaveCount(0);
 });
 
-test("reject records the decision and removes the controls", async ({ page }) => {
+const rejectDialog = (page: Page) => page.getByRole("alertdialog");
+
+test("reject asks first; cancelling records nothing, confirming records the decision", async ({ page }) => {
   const state = await open(page);
   await showPlan(page);
   await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(rejectDialog(page)).toContainText("Reject this plan?");
+  await rejectDialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(rejectDialog(page)).toHaveCount(0);
+  expect(state.decisions).toHaveLength(0);
+  await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await rejectDialog(page).getByRole("button", { name: "Reject", exact: true })
+    .click();
   await expect.poll(() => state.decisions.length).toBe(1);
   expect(state.decisions[0].body).toEqual({
     decision: "reject",
@@ -874,6 +1483,159 @@ test("approving an obsolete revision is refused with a conflict and the new revi
   expect(state.decisions[1].id).toBe(approval(4).id);
   expect(state.decisions[1].body).toMatchObject({ expectedVersion: 2 });
 });
+
+test("an expired approval says so, and Approve again decides it", async ({ page }) => {
+  const state = world();
+  state.approvals = [
+    approval(3, {
+      status: "expired",
+      decision: "approve",
+      decidedBy: principalId,
+      decidedAt: stamp(13),
+      expiresAt: new Date(Date.parse(stamp(12)) + 7 * 86_400_000).toISOString(),
+    }),
+  ];
+  await open(page, state);
+  await showPlan(page);
+  await expect(plan(page)).toContainText("Approval expired");
+  await expect(plan(page)).toContainText("You approved version 3 on");
+  await expect(plan(page)).toContainText(
+    "An approval lasts 7 days, and no run started in that time.",
+  );
+  await expect(approve(page, 3)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reject", exact: true }))
+    .toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request changes" }))
+    .toHaveCount(0);
+  await page.getByRole("button", { name: "Approve again" }).click();
+  await expect.poll(() => state.decisions.length).toBe(1);
+  expect(state.decisions[0].id).toBe(approval(3).id);
+  expect(state.decisions[0].body).toEqual({
+    decision: "approve",
+    expectedVersion: 7,
+  });
+  await expect(page.getByText("You approved plan, version 3")).toBeVisible();
+});
+
+test("an expired request nobody decided says so and offers Approve again", async ({ page }) => {
+  const state = world();
+  state.approvals = [
+    approval(3, {
+      status: "expired",
+      expiresAt: new Date(Date.parse(stamp(12)) + 7 * 86_400_000).toISOString(),
+    }),
+  ];
+  await open(page, state);
+  await showPlan(page);
+  await expect(plan(page)).toContainText(
+    "Nobody decided version 3 in time. An approval request lasts 7 days.",
+  );
+  await expect(page.getByRole("button", { name: "Approve again" }))
+    .toBeEnabled();
+});
+
+test("a person who may not decide sees no decision buttons and why", async ({ page }) => {
+  const state = world();
+  state.approvals = [approval(3, { mayDecide: false })];
+  await open(page, state);
+  await showPlan(page);
+  await expect(plan(page)).toContainText(
+    "Waiting for a developer on this task.",
+  );
+  await expect(approve(page, 3)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Request changes" }))
+    .toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reject", exact: true }))
+    .toHaveCount(0);
+});
+
+const refusals: readonly {
+  readonly name: string;
+  readonly status: number;
+  readonly code: string;
+  readonly reason?: string;
+  readonly after: (state: World) => void;
+  readonly text: string;
+}[] = [
+  {
+    name: "already decided",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason: "approval_decided",
+    after: (state) => {
+      state.approvals = [
+        approval(3, {
+          status: "answered",
+          decision: "approve",
+          decidedBy: otherPrincipalId,
+          version: 8,
+        }),
+      ];
+    },
+    text: "already decided this: Approved.",
+  },
+  {
+    name: "a newer version",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason: "approval_superseded",
+    after: (state) => {
+      state.revisions = [revision(3, "superseded"), revision(4)];
+      state.approvals = [
+        approval(3, { status: "superseded", version: 8 }),
+        approval(4, { version: 2 }),
+      ];
+    },
+    text: "There is a newer version. It is shown now.",
+  },
+  {
+    name: "withdrawn",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason: "approval_revoked",
+    after: (state) => {
+      state.approvals = [approval(3, { status: "revoked", version: 8 })];
+    },
+    text: "This request was withdrawn. Nothing waits for a decision.",
+  },
+  {
+    name: "closed while deciding",
+    status: 409,
+    code: "STATE_CONFLICT",
+    reason: "approval_unavailable",
+    after: () => {},
+    text:
+      "This request closed while you were deciding. The current state is shown.",
+  },
+  {
+    name: "outside the audience",
+    status: 404,
+    code: "RESOURCE_NOT_FOUND",
+    after: () => {},
+    text: "This decision is for the people on this task. Ask one of them.",
+  },
+];
+
+for (const refusal of refusals) {
+  test(`a refused decision says one plain sentence: ${refusal.name}`, async ({ page }) => {
+    const state = world();
+    state.decideReply = (route) => {
+      refusal.after(state);
+      return route.fulfill({
+        status: refusal.status,
+        contentType: "application/problem+json",
+        json: problem(refusal.status, refusal.code, false, refusal.reason),
+      });
+    };
+    await open(page, state);
+    await showPlan(page);
+    await approve(page, 3).click();
+    await expect(plan(page)).toContainText(refusal.text);
+    await expect(plan(page)).not.toContainText(
+      "This plan changed before your decision was recorded",
+    );
+  });
+}
 
 test("an unknown decision outcome retries the same key", async ({ page }) => {
   const state = world();
@@ -925,6 +1687,8 @@ test("an unknown outcome on revision 3 never leaks into revision 4", async ({ pa
   ];
   await expect(approve(page, 4)).toBeEnabled({ timeout: 15_000 });
   await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await rejectDialog(page).getByRole("button", { name: "Reject", exact: true })
+    .click();
   await expect.poll(() => state.decisions.length).toBe(2);
   expect(state.decisions[0].id).toBe(approval(3).id);
   expect(state.decisions[1].id).toBe(approval(4).id);
@@ -1095,6 +1859,8 @@ test("unsupported steering is explicit in the run controls while a run is active
     workspaceBaseSha: null,
     requestedBy: principalId,
     inngestRunId: null,
+    // Required since #921: the run's pinned environment.
+    environment: "live",
     status: "running",
     budgetLimitUsd: "10.00",
     startedAt: "2026-01-01T00:00:01.000Z",
@@ -1131,10 +1897,10 @@ test("unsupported steering is explicit in the run controls while a run is active
   await expect(page.getByText("A run is in progress.")).toBeVisible();
   await expect(page.locator('[data-ui-region="steering-unsupported"]'))
     .toContainText("You cannot redirect this run while it works");
-  await expect(
-    page.getByText("This machine cannot pause a run.")
-      .first(),
-  ).toBeVisible();
+  // The menu leaves out what the machine cannot do; the notice says why, once.
+  await expect(page.getByText("This machine cannot pause a run.")).toHaveCount(
+    0,
+  );
   // Questions to the agent are still accepted and saved to the conversation.
   await page.getByRole("textbox", { name: "Message this task" }).fill(
     "How is it going?",
@@ -1144,7 +1910,7 @@ test("unsupported steering is explicit in the run controls while a run is active
 });
 
 test(
-  "the artifact section of a run with no artifact is an inset pane section",
+  "a run with no artifact draws no artifact section in the inspector",
   async ({ page }, testInfo) => {
     // The inspector is a sheet on a phone; the inline pane is the desktop surface.
     test.skip(testInfo.project.name === "mobile", "desktop inspector only");
@@ -1161,6 +1927,8 @@ test(
       workspaceBaseSha: null,
       requestedBy: principalId,
       inngestRunId: null,
+      // Required since #921: the run's pinned environment.
+      environment: "live",
       status: "running",
       budgetLimitUsd: "10.00",
       startedAt: "2026-01-01T00:00:01.000Z",
@@ -1202,29 +1970,16 @@ test(
     );
     await page.goto(`/tasks/${taskId}`);
     const inspector = page.getByRole("complementary", { name: "Plan" });
-    const artifact = inspector.getByRole("complementary", { name: "Artifact" });
-    const notice = artifact.getByText(
-      "This run has published no artifact yet.",
-    );
-    await expect(notice).toBeVisible();
+    await expect(inspector).toBeVisible();
+    // The section appears with the run's first artifact: an empty one has no
+    // heading and no "published no artifact yet" sentence.
+    await expect(inspector.getByRole("complementary", { name: "Artifact" }))
+      .toHaveCount(0);
+    await expect(page.getByText("This run has published no artifact yet."))
+      .toHaveCount(0);
     // No stray brief heading: the brief is the first transcript entry.
     await expect(inspector.getByRole("heading", { name: "Task brief" }))
       .toHaveCount(0);
-    // The pane body and the notice both sit at least 16px inside the inspector.
-    const box = await inspector.boundingBox();
-    expect(box).not.toBeNull();
-    for (
-      const target of [
-        artifact.locator('[data-ui-component="artifactPane"]'),
-        notice,
-      ]
-    ) {
-      const inner = await target.boundingBox();
-      expect(inner).not.toBeNull();
-      expect(inner!.x - box!.x).toBeGreaterThanOrEqual(16);
-      expect(box!.x + box!.width - (inner!.x + inner!.width))
-        .toBeGreaterThanOrEqual(16);
-    }
     // Heading levels never skip: every inspector heading is an h2.
     const levels = await inspector.getByRole("heading").evaluateAll((nodes) =>
       nodes.map((node) => Number(node.tagName.slice(1)))
@@ -1298,7 +2053,36 @@ test.describe("route states", () => {
       },
     );
     await page.goto(`/tasks/${taskId}`);
-    await expect(page.getByText("Loading the conversation")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toBeVisible();
+    await expect(page.getByTestId("conversation-loading")).toHaveCount(0);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+  });
+
+  test("the plan waits on its own while the conversation shows", async ({ page }) => {
+    const state = world();
+    await mockWorld(page, state);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/plan-revisions*", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(`/tasks/${taskId}`);
+    await expect(page.getByText("Let's make onboarding")).toBeVisible();
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
+      .toBeVisible();
+    await expect(plan(page)).toHaveCount(0);
+    await still(page, "task-plan-loading");
+    release();
+    await expect(plan(page)).toHaveCount(1);
+    await expect(
+      page.locator('[data-ui-region="sections-loading"]:visible').first(),
+    )
+      .toHaveCount(0);
   });
 
   test("error with retry", async ({ page }) => {
@@ -1395,8 +2179,16 @@ test.describe("route states", () => {
       });
     await open(page, state);
     await showPlan(page);
+    // Wait on state, not time: the plan is loaded when Approve is enabled, the
+    // server answered when the mock has seen the decision, and only then is the
+    // notice expected. A loaded host slows each step but cannot reorder them.
+    await expect(approve(page, 3)).toBeEnabled({ timeout: 15_000 });
     await approve(page, 3).click();
-    await expect(page.getByText("Nothing was decided")).toBeVisible();
+    await expect.poll(() => state.decisions.length, { timeout: 15_000 })
+      .toBe(1);
+    await expect(page.getByText("Nothing was decided")).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("long copy wraps without horizontal scroll", async ({ page }) => {
@@ -1422,6 +2214,32 @@ test.describe("route states", () => {
       ),
     ).toBe(true);
   });
+});
+
+test("the phone header carries the notifications bell", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await expect(
+    page.locator('[data-ui-region="task-conversation"]').getByRole("button", {
+      name: /^Notifications/,
+    }),
+  ).toBeVisible();
+  await page.mouse.move(200, 800);
+  await still(page, "phone-header-bell-conversation");
+});
+
+test("the wide header keeps the bell in the shell bar only", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await expect(page.getByRole("button", { name: /^Notifications/ }))
+    .toHaveCount(
+      1,
+    );
+  await expect(
+    page.locator('[data-ui-region="task-conversation"]').getByRole("button", {
+      name: /^Notifications/,
+    }),
+  ).toHaveCount(0);
 });
 
 for (const locale of ["en-XA", "ar-XB"]) {
@@ -1510,9 +2328,23 @@ test(
       approve(page, 3),
       page.getByRole("button", { name: "Request changes", exact: true }),
       page.getByRole("button", { name: "Reject", exact: true }),
-      page.getByRole("switch", { name: "Planning only" }),
       page.getByRole("button", { name: "Send answer" }),
     ]);
+    // The switch's touch target is its label (Switch.tsx makes the label the
+    // frame), not the 16px input inside it: measure the label, and prove it by
+    // tapping its edge.
+    const planning = page.getByRole("switch", { name: "Planning only" });
+    const frame = planning.locator("xpath=ancestor::label[1]");
+    await frame.scrollIntoViewIfNeeded();
+    const frameBox = await frame.boundingBox();
+    expect(frameBox, "the switch's label has a box").not.toBeNull();
+    expect(frameBox!.height).toBeGreaterThanOrEqual(44);
+    expect(frameBox!.width).toBeGreaterThanOrEqual(44);
+    const before = await planning.isChecked();
+    await frame.click({
+      position: { x: frameBox!.width - 2, y: frameBox!.height / 2 },
+    });
+    await expect(planning).toBeChecked({ checked: !before });
   },
 );
 
@@ -1857,16 +2689,48 @@ test("Plan first creates the task with a human-approved plan stage and starts no
   await expect(conversation(page)).toBeVisible();
 });
 
+type Subscribe = {
+  connection: number;
+  scopes: { type: string; id: string }[];
+};
+
 /** A scripted /v1/events server: hello, then a cursor for every subscribe. */
 type Stream = {
-  subscribes: Record<string, unknown>[];
+  connections: WebSocketRoute[];
+  subscribes: Subscribe[];
   push: () => void;
   drop: () => void;
 };
-async function mockStream(page: Page): Promise<Stream> {
+
+const scopesByConnection = (stream: Stream) => {
+  const byConnection = new Map<number, string[]>();
+  for (const subscribe of stream.subscribes) {
+    const scopes = byConnection.get(subscribe.connection) ?? [];
+    for (const scope of subscribe.scopes) {
+      const named = `${scope.type}:${scope.id}`;
+      expect(scopes).not.toContain(named);
+      scopes.push(named);
+    }
+    byConnection.set(subscribe.connection, scopes);
+  }
+  return [...byConnection.values()].map((scopes) => scopes.sort());
+};
+
+const shellAndConversationScopes = () =>
+  [
+    `conversation:${conversationId}`,
+    `inbox:${principalId}`,
+    `task:${taskId}`,
+  ].sort();
+async function mockStream(page: Page, openAfterMs = 0): Promise<Stream> {
   const connections: WebSocketRoute[] = [];
   const requests = new Map<WebSocketRoute, string>();
-  const stream: Stream = { subscribes: [], push: () => {}, drop: () => {} };
+  const stream: Stream = {
+    connections,
+    subscribes: [],
+    push: () => {},
+    drop: () => {},
+  };
   let sequence = 1;
   const cursor = (socket: WebSocketRoute) => {
     sequence += 1;
@@ -1877,7 +2741,8 @@ async function mockStream(page: Page): Promise<Stream> {
       highwater: String(sequence),
     }));
   };
-  await page.routeWebSocket(/\/v1\/events/, (socket) => {
+  await page.routeWebSocket(/\/v1\/events/, async (socket) => {
+    await new Promise((done) => setTimeout(done, openAfterMs));
     connections.push(socket);
     socket.send(JSON.stringify({
       type: "hello",
@@ -1889,7 +2754,10 @@ async function mockStream(page: Page): Promise<Stream> {
     socket.onMessage((message) => {
       const frame = JSON.parse(String(message)) as Record<string, unknown>;
       if (frame.type !== "subscribe") return;
-      stream.subscribes.push(frame);
+      stream.subscribes.push({
+        connection: connections.length,
+        scopes: frame.scopes as { type: string; id: string }[],
+      });
       requests.set(socket, String(frame.requestId));
       cursor(socket);
     });
@@ -1946,10 +2814,9 @@ test.describe("participants and live updates", () => {
     const stream = await mockStream(page);
     await open(page, state);
     await showPlan(page);
-    await expect.poll(() => stream.subscribes.length).toBe(1);
-    expect(stream.subscribes[0].scopes).toEqual([
-      { type: "task", id: taskId },
-      { type: "conversation", id: conversationId },
+    await expect.poll(() => stream.connections.length).toBe(1);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
     ]);
     await expect(approve(page, 3)).toBeVisible();
     state.messages.push(
@@ -1977,12 +2844,25 @@ test.describe("participants and live updates", () => {
       .toBeChecked();
   });
 
+  test("scopes learnt while the live socket is still connecting are all subscribed", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const stream = await mockStream(page, 2500);
+    await open(page, world({ participants: [teammate, me] }));
+    await expect.poll(() => scopesByConnection(stream), { timeout: 10_000 })
+      .toEqual([shellAndConversationScopes()]);
+    expect(errors).toEqual([]);
+  });
+
   test("a second participant's planning-only change shows live and survives a reconnect", async ({ page }) => {
     const state = world({ participants: [teammate, me] });
     const stream = await mockStream(page);
     await open(page, state);
     await showPlan(page);
-    await expect.poll(() => stream.subscribes.length).toBe(1);
+    await expect.poll(() => stream.connections.length).toBe(1);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
+    ]);
     const toggle = page.getByRole("switch", { name: "Planning only" });
     await expect(toggle).not.toBeChecked();
     // The teammate turns planning-only on: delivered by the live event.
@@ -1994,8 +2874,12 @@ test.describe("participants and live updates", () => {
     stream.drop();
     await expect(page.locator('[data-ui-region="live-lost"]')).toBeVisible();
     state.task = { ...state.task, planningOnly: false, version: 5 };
-    await expect.poll(() => stream.subscribes.length, { timeout: 15_000 })
+    await expect.poll(() => stream.connections.length, { timeout: 15_000 })
       .toBe(2);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
+      shellAndConversationScopes(),
+    ]);
     await expect(toggle).not.toBeChecked();
     await expect(page.locator('[data-ui-region="live-lost"]')).toHaveCount(0);
     // Reading never wrote: this participant sent no task update.
@@ -2006,14 +2890,21 @@ test.describe("participants and live updates", () => {
     const state = world({ participants: [teammate, me] });
     const stream = await mockStream(page);
     await open(page, state);
-    await expect.poll(() => stream.subscribes.length).toBe(1);
+    await expect.poll(() => stream.connections.length).toBe(1);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
+    ]);
     stream.drop();
     await expect(page.locator('[data-ui-region="live-lost"]')).toBeVisible();
     state.messages.push(
       message(5, "user", "While you were away.", otherPrincipalId),
     );
-    await expect.poll(() => stream.subscribes.length, { timeout: 15_000 })
+    await expect.poll(() => stream.connections.length, { timeout: 15_000 })
       .toBe(2);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
+      shellAndConversationScopes(),
+    ]);
     await expect(page.getByRole("log").getByText("While you were away."))
       .toBeVisible();
     await expect(page.locator('[data-ui-region="live-lost"]')).toHaveCount(0);
@@ -2051,7 +2942,10 @@ test.describe("participants and live updates", () => {
     const state = world({ participants: [teammate, me] });
     const stream = await mockStream(page);
     await open(page, state);
-    await expect.poll(() => stream.subscribes.length).toBe(1);
+    await expect.poll(() => stream.connections.length).toBe(1);
+    await expect.poll(() => scopesByConnection(stream)).toEqual([
+      shellAndConversationScopes(),
+    ]);
     const box = page.getByRole("textbox", { name: "Message this task" });
     await box.fill("Not yet");
     state.messages.push(message(6, "user", "From Dana.", otherPrincipalId));
@@ -2104,6 +2998,8 @@ const runFixture = (status: string) => ({
   workspaceBaseSha: null,
   requestedBy: principalId,
   inngestRunId: null,
+  // Required since #921: the run's pinned environment.
+  environment: "live",
   status,
   budgetLimitUsd: "10.00",
   startedAt: "2026-01-01T00:00:01.000Z",
@@ -2142,6 +3038,7 @@ const stepFixture = {
   createdAt: "2026-01-01T00:00:02.000Z",
   updatedAt: "2026-01-01T00:02:00.000Z",
   version: 1,
+  handoffManifest: null,
 };
 const patchArtifact = {
   id: "00000000-0000-4000-8000-000000000050",
@@ -2283,6 +3180,10 @@ for (
       "A run is in progress. Your message is saved and the agent reads it at its next step.",
     ],
     [
+      "paused",
+      "This run is paused. Your message is saved and the agent reads it when the run is resumed.",
+    ],
+    [
       "blocked",
       "This run is blocked. Your message is saved and the agent reads it when the run continues.",
     ],
@@ -2297,8 +3198,15 @@ for (
     if (notice === null) {
       await expect(composer.getByText("A run is in progress.")).toHaveCount(0);
       await expect(composer.getByText(/^This run is blocked\./)).toHaveCount(0);
+      await expect(composer.getByText(/^This run is paused\./)).toHaveCount(0);
     } else {
       await expect(composer.getByText(notice, { exact: true })).toBeVisible();
+      // A paused run does not say a run is in progress: nothing runs until it resumes.
+      if (status === "paused") {
+        await expect(composer.getByText("A run is in progress.")).toHaveCount(
+          0,
+        );
+      }
     }
   });
 }
@@ -2333,7 +3241,7 @@ test("Current run has one status badge, and the run id sits under Details", asyn
   // The id is not on the page until Details is opened, and then it is short.
   const row = page.getByTestId("run-id-row");
   await expect(row).toBeHidden();
-  await page.getByText("Details", { exact: true }).first().click();
+  await page.getByText("Run details", { exact: true }).first().click();
   await expect(row).toBeVisible();
   await expect(row).toContainText("Run ID");
   await expect(row).toContainText(runId.slice(0, 8));
@@ -2360,9 +3268,41 @@ test("the Planning only hint is visible under the switch", async ({ page }) => {
     await shot(page, "task-plan-sheet-planning-only", [], { only: "mobile" });
   }
   await expect(
-    page.getByText("Stop after the plan. No run starts from this task."),
+    page.getByText("Turn on to stop after the plan, so no run starts."),
   ).toBeVisible();
 });
+
+test("the Planning only hint says no run starts once the switch is on", async ({ page }) => {
+  await open(page, world({ task: { ...baseTask, planningOnly: true } }));
+  await showPlan(page);
+  await expect(
+    page.getByRole("switch", { name: "Planning only" }),
+  ).toHaveAccessibleDescription(
+    "This task stops after the plan. No run starts from it.",
+  );
+});
+
+for (
+  const [planningOnly, hint] of [
+    [false, "Turn on so no new run starts after the current one."],
+    [true, "The current run finishes. No new run starts after it."],
+  ] as const
+) {
+  test(`with a run current and Planning only ${planningOnly ? "on" : "off"} the hint speaks of that run`, async ({ page }) => {
+    await openRun(page, "running", {
+      task: {
+        ...baseTask,
+        status: "active",
+        currentRunId: runId,
+        planningOnly,
+      },
+    });
+    await showPlan(page);
+    await expect(
+      page.getByRole("switch", { name: "Planning only" }),
+    ).toHaveAccessibleDescription(hint);
+  });
+}
 
 test("the Planning only switch never points at a description that is not there", async ({ page }) => {
   await open(page);
@@ -2375,7 +3315,7 @@ test("the Planning only switch never points at a description that is not there",
   expect(id).toBeTruthy();
   await expect(page.locator(`[id="${id}"]`)).toHaveCount(1);
   await expect(toggle).toHaveAccessibleDescription(
-    "Stop after the plan. No run starts from this task.",
+    "Turn on to stop after the plan, so no run starts.",
   );
 });
 
@@ -2556,7 +3496,7 @@ test("still: the two load failures together", async ({ page }) => {
 test("still: the Current run line with Details open", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await openRun(page, "running");
-  await page.getByText("Details", { exact: true }).first().click();
+  await page.getByText("Run details", { exact: true }).first().click();
   await expect(page.getByTestId("run-id-row")).toBeVisible();
   await still(page, "task-page-run-details");
 });
@@ -2578,53 +3518,355 @@ test("still: the people with an unnamed teammate, and a disabled Send answer", a
   await still(page, "task-page-people-and-answer");
 });
 
+async function openStartRun(
+  page: Page,
+  availability: { status: string; reasons: string[] },
+  overrides: Partial<World> = {},
+): Promise<Locator> {
+  const state = world(overrides);
+  await mockWorld(page, state);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([{
+        id: "fixed-coding",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.fixedCoding.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        defaultBudgetLimitUsd: "5.00",
+        availability: { minimumBudgetLimitUsd: null, ...availability },
+      }].map((preset) => presetRead(preset))),
+    }));
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await showPlan(page);
+  await approve(page, 3).click();
+  await expect(page.getByText("You approved plan, version 3")).toBeVisible();
+  const sheet = page.locator('[data-ui-region="plan-sheet"]');
+  if (await sheet.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
+  const start = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(start).toBeVisible();
+  return start;
+}
+
 for (
   const [name, availability] of [
     ["enabled", { status: "ready", reasons: [] }],
     [
-      "disabled",
+      "not-ready",
       { status: "setup_required", reasons: ["coding_agent_unbound"] },
     ],
   ] as const
 ) {
   test(`still: Start run ${name}`, async ({ page }) => {
     test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
-    const state = world();
-    await mockWorld(page, state);
-    await page.route("**/v1/workflow-presets*", (route) =>
-      route.fulfill({
-        json: page_([{
-          id: "fixed-coding",
-          revision: 1,
-          digest: "a".repeat(64),
-          nameKey: "workflowPresets.fixedCoding.name",
-          steps: [{ id: "implement", uses: "harness.implement" }],
-          defaultBudgetLimitUsd: "5.00",
-          availability: { minimumBudgetLimitUsd: null, ...availability },
-        }]),
-      }));
-    await firstRender(
-      () => page.goto(`/tasks/${taskId}`),
-      (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
-    );
-    await showPlan(page);
-    await approve(page, 3).click();
-    await expect(page.getByText("You approved plan, version 3")).toBeVisible();
-    const sheet = page.locator('[data-ui-region="plan-sheet"]');
-    if (await sheet.isVisible()) {
-      await page.keyboard.press("Escape");
-      await expect(sheet).toBeHidden();
-    }
-    const start = page.getByRole("button", { name: "Start run", exact: true });
-    await expect(start).toBeVisible();
-    await expect(start)[name === "enabled" ? "toBeEnabled" : "toBeDisabled"]();
-    await expect(start).toHaveAttribute(
-      "data-variant",
-      name === "enabled" ? "primary" : "outline",
-    );
+    const start = await openStartRun(page, {
+      status: availability.status,
+      reasons: [...availability.reasons],
+    });
+    await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+      label: "Fixed coding",
+    });
+    await expect(start).toBeEnabled();
+    await expect(start).toHaveAttribute("data-variant", "primary");
     await still(page, `task-page-start-run-${name}`);
   });
 }
+
+test("still: Start run with no workflow chosen", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await expect(page.getByRole("combobox", { name: /^Workflow/ })).toHaveValue(
+    "",
+  );
+  await expect(start).toBeEnabled();
+  await still(page, "task-page-start-run-none");
+});
+
+test("still: Start run with a workflow chosen", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await still(page, "task-page-start-run-chosen");
+});
+
+test("still: Start run pressed with no workflow chosen", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await start.click();
+  await expect(page.getByText("Choose a workflow first.")).toBeVisible();
+  await still(page, "task-page-start-run-pressed");
+});
+
+const startRunNotice = (page: Page) =>
+  page.locator('[data-ui-region="start-run"]').locator(
+    "[data-ui-component='inlineNotice'][tabindex='-1']",
+    { hasText: "This workflow cannot start here yet" },
+  );
+
+test("a press with a requirement missing sends nothing and focuses the reasons", async ({ page }) => {
+  const start = await openStartRun(page, {
+    status: "setup_required",
+    reasons: ["coding_agent_unbound"],
+  });
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await expect(start).toHaveAttribute("data-variant", "primary");
+  await expect(start).toHaveAccessibleDescription(
+    /This workflow cannot start here yet/,
+  );
+  await start.click();
+  await expect(startRunNotice(page)).toBeFocused();
+  await expect(startRunNotice(page)).toHaveCSS("outline-style", "solid");
+  await expect(startRunNotice(page)).toHaveCSS("outline-width", "2px");
+  expect(runs).toHaveLength(0);
+});
+
+test("a press with a budget that is not an amount shows the error on the field and sends nothing", async ({ page }) => {
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  const budget = page.getByRole("textbox", { name: /^Budget limit/ });
+  await budget.fill("abc");
+  await expect(page.getByText("Enter an amount from 0 to 200.")).toBeHidden();
+  await start.click();
+  await expect(page.getByText("Enter an amount from 0 to 200.")).toBeVisible();
+  await expect(budget).toBeFocused();
+  expect(runs).toHaveLength(0);
+  await budget.fill("4");
+  await expect(page.getByText("Enter an amount from 0 to 200.")).toBeHidden();
+});
+
+test("a press on a task with no repository profile focuses the notice and sends nothing", async ({ page }) => {
+  const state = world();
+  const start = await openStartRun(
+    page,
+    { status: "ready", reasons: [] },
+    { task: { ...state.task, repositoryProfileId: null } },
+  );
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: problem(409, "STATE_CONFLICT") });
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(
+    page.locator('[data-ui-region="start-run"]').locator(
+      "[data-ui-component='inlineNotice'][tabindex='-1']",
+      {
+        hasText: "This task has no repository profile, so a run cannot start.",
+      },
+    ),
+  ).toBeFocused();
+  expect(runs).toHaveLength(0);
+});
+
+test("an expired approval hides Start a run, and Approve again brings it back", async ({ page }) => {
+  const state = world({
+    approvals: [
+      approval(3, {
+        status: "expired",
+        decision: "approve",
+        decidedBy: principalId,
+        decidedAt: stamp(13),
+        expiresAt: new Date(Date.parse(stamp(12)) + 7 * 86_400_000)
+          .toISOString(),
+      }),
+    ],
+  });
+  await mockWorld(page, state);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([{
+        id: "fixed-coding",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.fixedCoding.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        defaultBudgetLimitUsd: "5.00",
+        availability: {
+          minimumBudgetLimitUsd: null,
+          status: "ready",
+          reasons: [],
+        },
+      }].map((preset) => presetRead(preset))),
+    }));
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await expect(page.locator('[data-ui-region="start-run"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toHaveCount(0);
+  await showPlan(page);
+  await expect(plan(page)).toContainText("Approval expired");
+  await page.getByRole("button", { name: "Approve again" }).click();
+  await expect(page.locator('[data-ui-region="start-run"]')).toBeVisible();
+  await still(page, "task-plan-approved-again");
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toBeVisible();
+});
+
+test("still: an expired approval on a task already under way", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const state = world({
+    task: { ...baseTask, status: "active" },
+    approvals: [
+      approval(3, {
+        status: "expired",
+        decision: "approve",
+        decidedBy: principalId,
+        decidedAt: stamp(13),
+        expiresAt: new Date(Date.parse(stamp(12)) + 7 * 86_400_000)
+          .toISOString(),
+      }),
+    ],
+  });
+  await mockWorld(page, state);
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await showPlan(page);
+  await expect(plan(page)).toContainText("Approval expired");
+  await still(page, "task-plan-approval-expired");
+  await page.getByRole("button", { name: "Approve again" }).click();
+  await expect(page.getByText("You approved plan, version 3.")).toBeVisible();
+  await expect(page.getByText(/Start the run when you are ready/)).toHaveCount(
+    0,
+  );
+  await still(page, "task-plan-approved-again-underway");
+});
+
+test("a Start run press that beats the expiry says the approval expired", async ({ page }) => {
+  const state = world();
+  await mockWorld(page, state);
+  await page.route("**/v1/workflow-presets*", (route) =>
+    route.fulfill({
+      json: page_([{
+        id: "fixed-coding",
+        revision: 1,
+        digest: "a".repeat(64),
+        nameKey: "workflowPresets.fixedCoding.name",
+        steps: [{ id: "implement", uses: "harness.implement" }],
+        defaultBudgetLimitUsd: "5.00",
+        availability: {
+          minimumBudgetLimitUsd: null,
+          status: "ready",
+          reasons: [],
+        },
+      }].map((preset) => presetRead(preset))),
+    }));
+  const runs: unknown[] = [];
+  await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    runs.push(route.request().postDataJSON());
+    state.approvals = [
+      approval(3, {
+        status: "expired",
+        decision: "approve",
+        decidedBy: principalId,
+        decidedAt: stamp(13),
+        expiresAt: new Date(Date.parse(stamp(12)) + 7 * 86_400_000)
+          .toISOString(),
+      }),
+    ];
+    return route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      json: problem(409, "STATE_CONFLICT", false, "approval_expired"),
+    });
+  });
+  await firstRender(
+    () => page.goto(`/tasks/${taskId}`),
+    (timeout) => expect(conversation(page)).toBeVisible({ timeout }),
+  );
+  await showPlan(page);
+  await approve(page, 3).click();
+  await expect(page.getByText("You approved plan, version 3")).toBeVisible();
+  const sheet = page.locator('[data-ui-region="plan-sheet"]');
+  if (await sheet.isVisible()) {
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("button", { name: "Start run", exact: true }).click();
+  await expect(
+    page.getByText(
+      "This approval expired, so the run did not start. Approve the plan again, then start the run.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/Check the setup below/)).toHaveCount(0);
+  expect(runs).toHaveLength(1);
+  await page.reload();
+  await expect(
+    page.getByText(
+      "This approval expired, so the run did not start. Approve the plan again, then start the run.",
+    ),
+  ).toBeVisible();
+  await expect(page.locator('[data-ui-region="start-run"]')).toContainText(
+    "This approval expired",
+  );
+  await expect(page.getByRole("button", { name: "Start run", exact: true }))
+    .toHaveCount(0);
+  await still(page, "task-start-run-approval-expired");
+});
+
+test("still: Start run pressed with a requirement missing", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const start = await openStartRun(page, {
+    status: "setup_required",
+    reasons: ["coding_agent_unbound"],
+  });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await start.click();
+  await expect(startRunNotice(page)).toBeFocused();
+  await still(page, "task-page-start-run-not-ready-pressed");
+});
+
+test("still: Start run pressed with an invalid budget", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  const start = await openStartRun(page, { status: "ready", reasons: [] });
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
+  await page.getByRole("textbox", { name: /^Budget limit/ }).fill("abc");
+  await start.click();
+  await expect(page.getByText("Enter an amount from 0 to 200.")).toBeVisible();
+  await still(page, "task-page-start-run-budget-invalid");
+});
 
 // ---- what a blocked run says (design-ux, #57 item 13): the reason and the
 // tasks the server sends, said plainly, and unknown said as unknown.
@@ -2696,4 +3938,2062 @@ test("a blocked run whose reason the page does not know says it does not know", 
   await expect(
     page.getByText("This run is waiting for another task to finish."),
   ).toHaveCount(0);
+});
+
+/** Mentions in the task composer and the people they added (#73, UX revision 2). */
+const ANA = "00000000-0000-4000-8000-0000000000a1";
+const SAM = "00000000-0000-4000-8000-0000000000a2";
+const messageBox = (page: Page) =>
+  page.getByRole("textbox", { name: "Message this task" });
+const refusal = (issues: { index: number; code: string }[]) => ({
+  ...problem(422, "UNPROCESSABLE"),
+  issues: issues.map(({ index, code }) => ({
+    path: `/mentions/${index}`,
+    code,
+    message: code.replaceAll("_", " "),
+  })),
+});
+
+test("typing @ opens the people you can mention: quiet rows, and one badge for anyone without access", async ({ page }) => {
+  const state = await open(page);
+  await messageBox(page).fill("@");
+  const list = page.getByRole("listbox", { name: "People you can mention" });
+  await expect(list).toBeVisible();
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
+    .toBeVisible();
+  await expect(
+    list.getByRole("option", { name: "Sam Patel, no access yet" }),
+  ).toBeVisible();
+  // Sam (the writer may share) and Samir (someone else has to) both wear it.
+  await expect(list.getByText("No access yet")).toHaveCount(2);
+  // Anyone without access can be chosen, whether or not the writer may share.
+  const asks = list.getByRole("option", {
+    name: "Samir Okafor, no access yet",
+  });
+  await expect(asks).toBeVisible();
+  await expect(asks).not.toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByText(
+      "You can give access when you send.",
+    ),
+  ).toBeVisible();
+  // The field's focus ring stays clear of the toolbar and its Send under it.
+  const field = await messageBox(page).boundingBox();
+  const send = await page.getByRole("button", { name: "Send", exact: true })
+    .boundingBox();
+  if (field === null || send === null) throw new Error("no boxes");
+  expect(send.y - (field.y + field.height)).toBeGreaterThanOrEqual(4);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-picker");
+  await messageBox(page).fill("Hi @sa");
+  await expect.poll(() => state.searches).toContain("sa");
+  await expect(list.getByRole("option", { name: "AR Ana Ruiz", exact: true }))
+    .toHaveCount(0);
+});
+
+test("choosing a person writes @Name, shows who will be notified and what Send gives, and sends mentions", async ({ page }) => {
+  const state = await open(page);
+  await messageBox(page).fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" })
+    .click();
+  await expect(messageBox(page)).toHaveValue("Hi @Sam Patel ");
+  await expect(page.getByText("Sam Patel · no access yet")).toBeVisible();
+  await expect(
+    page.getByText("Sam Patel can't see this conversation. Give them access?"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "They will be able to read and reply in this conversation. Nothing else in the task is shared. This is the only access a mention can give here.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Don't mention Sam Patel" }),
+  ).toBeVisible();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-ready");
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  expect(state.sent[0].body).toMatchObject({
+    body: "Hi @Sam Patel",
+    mentions: [SAM],
+  });
+});
+
+test("the keys: arrows move, Enter chooses, Escape closes and keeps the text", async ({ page }) => {
+  await open(page);
+  const box = messageBox(page);
+  await box.fill("@");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(box).toHaveValue("@Sam Patel ");
+  await box.press("End");
+  await box.pressSequentially("@");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await box.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(box).toHaveValue("@Sam Patel @");
+  // The third row has no access and the writer may not share: it is chosen too.
+  await box.fill("@");
+  await box.press("ArrowDown");
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(box).toHaveValue("@Samir Okafor ");
+});
+
+test("the message field owns the picker: a textbox with the listbox as its active-descendant while it shows", async ({ page }) => {
+  await open(page);
+  const box = messageBox(page);
+  await expect(box).toHaveAttribute("aria-autocomplete", "list");
+  await expect(box).not.toHaveAttribute("aria-controls", /.+/);
+  await expect(box).not.toHaveAttribute("aria-activedescendant", /.+/);
+  await box.fill("@");
+  const listbox = page.getByRole("listbox");
+  await expect(listbox).toBeVisible();
+  await expect(box).toHaveAttribute(
+    "aria-controls",
+    await listbox.getAttribute("id"),
+  );
+  const active = await box.getAttribute("aria-activedescendant");
+  expect(active).not.toBeNull();
+  await expect(page.locator(`[id="${active}"]`)).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await box.press("Escape");
+  await expect(box).not.toHaveAttribute("aria-controls", /.+/);
+  await expect(box).not.toHaveAttribute("aria-activedescendant", /.+/);
+});
+
+test("editing the inserted name drops its chip; the chip's button takes the @ name off; a typed @name mentions nobody", async ({ page }) => {
+  const state = await open(page);
+  const box = messageBox(page);
+  await box.fill("Hi @an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
+  ).toBeVisible();
+  await box.fill("Hi @Ana Rui");
+  await expect(
+    page.getByRole("button", { name: "Remove mention of Ana Ruiz" }),
+  ).toHaveCount(0);
+  await box.fill("Hi @an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await page.getByRole("button", { name: "Remove mention of Ana Ruiz" })
+    .click();
+  await expect(box).toHaveValue("Hi Ana Ruiz ");
+  await box.fill("Thanks @Ana Ruiz");
+  await expect(page.getByText("Will be notified")).toHaveCount(0);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  expect(state.sent[0].body).not.toHaveProperty("mentions");
+});
+
+test("a refused mention writes nothing: the draft stays, the name turns red, Send waits until it is removed", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([{ index: 0, code: "mention_not_member" }]),
+    });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" })
+    .click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  const alert = page.getByRole("alert").filter({ hasText: "Not sent." });
+  await expect(alert).toHaveText(
+    "Not sent. Sam Patel is no longer a member of Fixture Org. Remove the mention.",
+  );
+  await expect(box).toHaveValue("Hi @Sam Patel ");
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeDisabled();
+  // A refused person gains nothing: the chip is the name only and no line
+  // says Send gives them access.
+  await expect(page.getByText("Sam Patel · no access yet")).toHaveCount(0);
+  await expect(page.getByText(/Give them access\?/)).toHaveCount(0);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-refused");
+  await page.getByRole("button", { name: "Remove mention of Sam Patel" })
+    .click();
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeEnabled();
+});
+
+test("when the server says the writer may not share after all, nothing is sent and the block asks someone who can", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([{ index: 0, code: "mention_share_forbidden" }]),
+    });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" })
+    .click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Not sent. Sam Patel can't see this conversation, and you can no longer give access to it.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Dana Lee or Omar Haddad can. Ask one of them here, or send without the mention.",
+    ),
+  ).toBeVisible();
+  // Nothing is red: the draft stays and the block says what to do.
+  await expect(page.getByRole("alert").filter({ hasText: "Not sent." }))
+    .toHaveCount(0);
+  await expect(box).toHaveValue("Hi @Sam Patel ");
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeDisabled();
+  await expect(
+    page.getByText(
+      "Ask Dana Lee or Omar Haddad, or remove the mention to send.",
+    ),
+  )
+    .toBeVisible();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-share-lost");
+  await page.getByRole("button", { name: "Remove mention of Sam Patel" })
+    .click();
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeEnabled();
+});
+
+test("a refusal that says the person has no access after all brings the offer back, starting Not sent", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route, attempt) =>
+    attempt === 1
+      ? route.fulfill({
+        status: 422,
+        contentType: "application/problem+json",
+        json: refusal([{ index: 0, code: "mention_no_thread_access" }]),
+      })
+      : route.fulfill({ status: 201, json: message(41, "user", "Hi") });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    page.getByText(
+      "Not sent. Ana Ruiz can't see this conversation. Give them access?",
+    ),
+  ).toBeVisible();
+  // Not the document's sentence, and not a red refusal with no way forward.
+  await expect(page.getByText(/can't see this document/)).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "Not sent." }))
+    .toHaveCount(0);
+  await expect(page.getByText("Ana Ruiz · no access yet")).toBeVisible();
+  await expect(box).toHaveValue("Hi @Ana Ruiz ");
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-not-sent-offer");
+  // The same button gives the access and sends.
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect.poll(() => state.sent.length).toBe(2);
+  expect(state.sent[1].body).toMatchObject({ mentions: [ANA] });
+});
+
+test("the Not sent wording goes when the refused person is swapped for someone else", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([{ index: 0, code: "mention_no_thread_access" }]),
+    });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    page.getByText(
+      "Not sent. Ana Ruiz can't see this conversation. Give them access?",
+    ),
+  ).toBeVisible();
+  // Swap her for Sam, who also needs access: no send involving Sam has failed.
+  await page.getByRole("button", { name: "Remove mention of Ana Ruiz" })
+    .click();
+  await box.press("End");
+  await box.pressSequentially("@sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await expect(
+    page.getByText("Sam Patel can't see this conversation. Give them access?", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByText(/^Not sent\./)).toHaveCount(0);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-swapped-offer");
+});
+
+test("the Not sent wording of the cannot-share block goes the same way", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([{ index: 0, code: "mention_share_forbidden" }]),
+    });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Not sent. Sam Patel can't see this conversation, and you can no longer give access to it.",
+    ),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove mention of Sam Patel" })
+    .click();
+  await box.press("End");
+  await box.pressSequentially("@sam");
+  await page.getByRole("option", { name: "Samir Okafor, no access yet" })
+    .click();
+  await expect(
+    page.getByText(
+      "Samir Okafor can't see this conversation, and you can't give access to it.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/^Not sent\./)).toHaveCount(0);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-swapped-block");
+});
+
+test("the other refusals use their own sentence, and several are counted", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([{ index: 0, code: "mention_not_member" }]),
+    });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("@sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" })
+    .click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not sent." }))
+    .toHaveText(
+      "Not sent. Sam Patel is no longer a member of Fixture Org. Remove the mention.",
+    );
+  state.sendReply = (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/problem+json",
+      json: refusal([
+        { index: 0, code: "mention_not_member" },
+        { index: 1, code: "mention_not_member" },
+      ]),
+    });
+  await box.press("End");
+  await box.pressSequentially("@an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await page.getByRole("button", { name: "Remove mention of Sam Patel" })
+    .click();
+  await box.press("End");
+  await box.pressSequentially("@sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" })
+    .click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not sent." }))
+    .toHaveText(
+      "Not sent. 2 people can't be mentioned. Remove the red names to send.",
+    );
+});
+
+test("no one found, a failed read with Try again, and the limit of 20 people", async ({ page }) => {
+  const state = await open(page);
+  const box = messageBox(page);
+  await box.fill("@zzz");
+  await expect(page.getByText("No one found in Fixture Org.")).toBeVisible();
+  state.candidatesStatus = 503;
+  await box.fill("@sa");
+  await expect(page.getByText("People could not be loaded.")).toBeVisible();
+  state.candidatesStatus = 200;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("option", { name: /Sam Patel/ })).toBeVisible();
+  // Twenty people in one message is the most there can be.
+  state.candidates = Array.from({ length: 22 }, (_, index) => ({
+    principalId: `00000000-0000-4000-8000-00000000b${
+      String(index).padStart(3, "0")
+    }`,
+    displayName: `Person ${String(index + 1).padStart(2, "0")}`,
+    hasAccess: true,
+    gainsAccessOnSend: false,
+  }));
+  await box.fill("@");
+  for (let index = 0; index < 20; index += 1) {
+    await expect(page.getByRole("listbox")).toBeVisible();
+    await box.press("Enter");
+    await box.press("End");
+    await box.pressSequentially("@");
+  }
+  await expect(
+    page.getByText("You can mention up to 20 people in one message."),
+  ).toBeVisible();
+});
+
+const NO_ACCESS = [
+  "Ana Ruiz",
+  "Sam Patel",
+  "Lee Wu",
+  "Kim Oh",
+  "Dana Lee",
+  "Omar Haddad",
+];
+const noAccessWorld = () =>
+  world({
+    candidates: NO_ACCESS.map((displayName, index) => ({
+      principalId: `00000000-0000-4000-8000-0000000000d${index}`,
+      displayName,
+      hasAccess: false,
+      gainsAccessOnSend: true,
+    })),
+  });
+
+for (const count of [3, 6]) {
+  test(`${count} people without access: one question that counts them, the chips are the only list`, async ({ page }) => {
+    await open(page, noAccessWorld());
+    const box = messageBox(page);
+    for (const name of NO_ACCESS.slice(0, count)) {
+      await box.press("End");
+      await box.pressSequentially(`@${name.slice(0, 3)}`);
+      await page.getByRole("option", { name: `${name}, no access yet` })
+        .click();
+    }
+    await expect(
+      page.getByText(
+        `${count} people can't see this conversation. Give them access?`,
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("To leave someone out, remove their name above."),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {
+        name: `Give access to ${count} people and send`,
+        exact: true,
+      }),
+    ).toBeVisible();
+    // The chips name everyone; the offer lists no one a second time.
+    await expect(page.getByRole("button", { name: /^Remove mention of / }))
+      .toHaveCount(count);
+    const offer = page.getByRole("status").filter({
+      hasText: "Give them access?",
+    });
+    await expect(offer.getByRole("button")).toHaveCount(0);
+    // The draft field grows with its text: nothing of it is cut off.
+    const clipped = await box.evaluate((el) =>
+      el.scrollHeight - el.clientHeight
+    );
+    expect(clipped, "the draft field clips its text").toBeLessThanOrEqual(1);
+    await page.mouse.move(700, 100);
+    await still(page, `mentions-several${count}`);
+  });
+}
+
+test("while the access is being given and the message sent, the offer cannot be changed", async ({ page }) => {
+  const state = world();
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  state.sendReply = async (route) => {
+    await gate;
+    await route.fulfill({ status: 201, json: message(41, "user", "Hi") });
+  };
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  // The block is read-only: "Don't mention" would rewrite a draft already sent.
+  await expect(page.getByRole("button", { name: "Don't mention Sam Patel" }))
+    .toBeDisabled();
+  release();
+  await expect.poll(() => state.sent.length).toBe(1);
+});
+
+test("not mentioning someone keeps the name as words and drops the chip and the offer", async ({ page }) => {
+  await open(page);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await expect(box).toHaveValue("Hi @Sam Patel ");
+  await page.getByRole("button", { name: "Don't mention Sam Patel" }).click();
+  await expect(box).toHaveValue("Hi Sam Patel ");
+  await expect(page.getByText("Sam Patel · no access yet")).toHaveCount(0);
+  await expect(page.getByText(/Give them access\?/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeVisible();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-declined");
+});
+
+const DANA = "00000000-0000-4000-8000-0000000000e1";
+const askWorld = (overrides: Partial<World> = {}) =>
+  world({
+    candidates: [
+      {
+        principalId: ANA,
+        displayName: "Ana Ruiz",
+        hasAccess: true,
+        gainsAccessOnSend: false,
+      },
+      {
+        principalId: "00000000-0000-4000-8000-0000000000a3",
+        displayName: "Samir Okafor",
+        hasAccess: false,
+        gainsAccessOnSend: false,
+      },
+    ],
+    ...overrides,
+  });
+const SAM_GRANT = {
+  id: "00000000-0000-4000-8000-0000000000c1",
+  conversationId,
+  principalId: SAM,
+  displayName: "Sam Patel",
+  grantedById: ANA,
+  grantedByName: "Ana Ruiz",
+  sourceMessageId: "00000000-0000-4000-8000-000000000101",
+  grantedAt: stamp(5),
+  revokedAt: null,
+  version: 4,
+};
+
+test("a person the writer may not give access to can be chosen: the block names who can be asked, and Ask swaps the mention", async ({ page }) => {
+  const state = await open(page, askWorld());
+  const box = messageBox(page);
+  await box.fill("Hi @sam");
+  await expect(
+    page.getByText("Someone else has to give access. You will see who."),
+  ).toBeVisible();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-picker-ask");
+  await page.getByRole("option", { name: "Samir Okafor, no access yet" })
+    .click();
+  await expect(box).toHaveValue("Hi @Samir Okafor ");
+  await expect(page.getByText("Samir Okafor · no access yet")).toBeVisible();
+  await expect(
+    page.getByText(
+      "Samir Okafor can't see this conversation, and you can't give access to it.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "Dana Lee or Omar Haddad can. Ask one of them here, or send without the mention.",
+    ),
+  ).toBeVisible();
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeDisabled();
+  const reason = page.getByText(
+    "Ask Dana Lee or Omar Haddad, or remove the mention to send.",
+  );
+  await expect(reason).toBeVisible();
+  // The reason is a line of its own: the footnote text after it starts below it.
+  const below = await reason.evaluate((element) => {
+    let node: Node | null = element.nextSibling;
+    while (
+      node !== null &&
+      !(node.nodeType === Node.TEXT_NODE &&
+        (node.textContent ?? "").trim() !== "")
+    ) node = node.nextSibling;
+    if (node === null) throw new Error("no footnote text after the reason");
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return range.getClientRects()[0].top -
+      element.getBoundingClientRect().bottom;
+  });
+  expect(below).toBeGreaterThanOrEqual(-1);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-cannot-share");
+  await page.getByRole("button", { name: "Ask Dana Lee" }).click();
+  const line = "@Dana Lee can you give Samir Okafor access to this?";
+  await expect(box).toHaveValue(`Hi Samir Okafor \n${line}`);
+  // The new line is selected, so typing replaces it.
+  await expect.poll(() =>
+    box.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart, el.selectionEnd)
+    )
+  ).toBe(line);
+  await expect(page.getByText("Samir Okafor · no access yet")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove mention of Dana Lee" }))
+    .toBeVisible();
+  await expect(page.getByText(/you can't give access to it/)).toHaveCount(0);
+  await expect(send).toBeEnabled();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-asked");
+  await send.click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  expect(state.sent[0].body).toMatchObject({ mentions: [DANA] });
+});
+
+test("when no one can be asked, the block says so and Send stays off", async ({ page }) => {
+  await open(page, askWorld({ sharers: [] }));
+  await messageBox(page).fill("@sam");
+  await page.getByRole("option", { name: "Samir Okafor, no access yet" })
+    .click();
+  await expect(
+    page.getByText(
+      "No one in Fixture Org can give access to this conversation. Remove the mention to send.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("Remove the mention to send.", { exact: true }))
+    .toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ask / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeDisabled();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-nobody");
+});
+
+test("when the read of who can be asked fails, the block says so, can read again, and Send stays off", async ({ page }) => {
+  const state = askWorld({ sharersStatus: 503 });
+  await open(page, state);
+  await messageBox(page).fill("@sam");
+  await page.getByRole("option", { name: "Samir Okafor, no access yet" })
+    .click();
+  await expect(
+    page.getByText(
+      "We could not find who can give access. Try again, or remove the mention to send.",
+    ),
+  ).toBeVisible();
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeDisabled();
+  // The reason under Send stays while the read has failed.
+  await expect(page.getByText("Remove the mention to send.", { exact: true }))
+    .toBeVisible();
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-sharers-failed");
+  // It is not a dead end: Try again reads once more.
+  state.sharersStatus = 200;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByText(
+      "Dana Lee or Omar Haddad can. Ask one of them here, or send without the mention.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask Dana Lee" }))
+    .toBeVisible();
+  await expect(send).toBeDisabled();
+});
+
+test("the way out of the block: Don't mention keeps the name as words; several people say how to leave someone out", async ({ page }) => {
+  await open(page, askWorld());
+  const box = messageBox(page);
+  await box.fill("Hi @sam");
+  await page.getByRole("option", { name: "Samir Okafor, no access yet" })
+    .click();
+  // After the Ask buttons, as in the offer.
+  const ask = await page.getByRole("button", { name: "Ask Omar Haddad" })
+    .boundingBox();
+  const decline = page.getByRole("button", {
+    name: "Don't mention Samir Okafor",
+  });
+  const declineBox = await decline.boundingBox();
+  if (ask === null || declineBox === null) throw new Error("no boxes");
+  // Its touch frame may overlap the buttons by a pixel or two; its middle is below them.
+  expect(declineBox.y + declineBox.height / 2).toBeGreaterThanOrEqual(
+    ask.y + ask.height,
+  );
+  await decline.click();
+  await expect(box).toHaveValue("Hi Samir Okafor ");
+  await expect(page.getByText("Samir Okafor · no access yet")).toHaveCount(0);
+  await expect(page.getByText(/you can't give access to it/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Send", exact: true }))
+    .toBeEnabled();
+});
+
+test("several people the writer may not share with: one caption, no second Don't mention", async ({ page }) => {
+  const second = {
+    principalId: "00000000-0000-4000-8000-0000000000a4",
+    displayName: "Lee Wu",
+    hasAccess: false,
+    gainsAccessOnSend: false,
+  };
+  const state = askWorld();
+  state.candidates.push(second);
+  await open(page, state);
+  const box = messageBox(page);
+  for (const name of ["Samir Okafor", "Lee Wu"]) {
+    await box.press("End");
+    await box.pressSequentially(`@${name.slice(0, 3)}`);
+    await page.getByRole("option", { name: `${name}, no access yet` })
+      .click();
+  }
+  await expect(
+    page.getByText(
+      "2 people can't see this conversation, and you can't give access to them.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText("To leave someone out, remove their name above."),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Don't mention / }))
+    .toHaveCount(0);
+});
+
+test("after a send that gave access: the line, Undo access, and what happened", async ({ page }) => {
+  const state = world({ grants: [SAM_GRANT] });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  const line = page.getByText(
+    "Sent. Sam Patel can now read and reply in this conversation.",
+  );
+  await expect(line).toBeVisible();
+  // Good news is not warning-coloured.
+  const block = page.locator('[data-ui-component="accessOffer"]');
+  await expect(block).toHaveAttribute("data-tone", "success");
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-sent");
+  // The undo fails first: the line stays, with what happened.
+  state.revokeStatus = 503;
+  await page.getByRole("button", { name: "Undo access" }).click();
+  await expect(
+    page.getByText("Access was not removed. Nothing changed. Try again."),
+  ).toBeVisible();
+  await expect(line).toBeVisible();
+  // A failed undo keeps the warning colour.
+  await expect(block).toHaveAttribute("data-tone", "warning");
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-undo-failed");
+  state.revokeStatus = 200;
+  await page.getByRole("button", { name: "Undo access" }).click();
+  const undone = page.getByText(
+    "Access removed. Sam Patel can no longer open this conversation. Your message stays.",
+  );
+  await expect(undone).toBeVisible();
+  await expect(block).toHaveAttribute("data-tone", "success");
+  expect(state.revokes.at(-1)).toEqual({ principalId: SAM, ifMatch: '"v4"' });
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-undone");
+  // Typing again ends the block.
+  await box.fill("Next");
+  await expect(undone).toHaveCount(0);
+});
+
+test("a send that gave no access to anyone has no Undo, and typing ends the line", async ({ page }) => {
+  const state = await open(page);
+  const box = messageBox(page);
+  await box.fill("Hi @an");
+  await page.getByRole("option", { name: "AR Ana Ruiz", exact: true }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => state.sent.length).toBe(1);
+  await expect(page.getByRole("button", { name: "Undo access" }))
+    .toHaveCount(0);
+  await expect(page.getByText(/^Sent\. /)).toHaveCount(0);
+});
+
+test("when the server fails while giving access, nothing is lost and the button tries again", async ({ page }) => {
+  const state = world();
+  state.sendReply = (route, attempt) =>
+    attempt === 1
+      ? route.fulfill({
+        status: 400,
+        contentType: "application/problem+json",
+        json: problem(400, "VALIDATION_FAILED", false),
+      })
+      : route.fulfill({ status: 201, json: message(41, "user", "Hi") });
+  await open(page, state);
+  const box = messageBox(page);
+  await box.fill("Hi @sa");
+  await page.getByRole("option", { name: "Sam Patel, no access yet" }).click();
+  await page.getByRole("button", { name: "Give access and send", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "Not sent, and no access was given. Something went wrong on our side. Your message is still here. Sam Patel still can't see this conversation.",
+    ),
+  ).toBeVisible();
+  await expect(box).toHaveValue("Hi @Sam Patel ");
+  if ((page.viewportSize()?.width ?? 1440) >= 744) {
+    // The long retry button does not squeeze the help: it keeps two lines and
+    // the button drops to its own line, as on the phone.
+    const hint = page.locator(".ui-message-composer__hint");
+    const lines = await hint.evaluate((element) =>
+      element.getBoundingClientRect().height /
+      parseFloat(getComputedStyle(element).lineHeight)
+    );
+    expect(lines).toBeLessThanOrEqual(2.1);
+    const hintBox = await hint.boundingBox();
+    const retry = await page.getByRole("button", {
+      name: "Try again: give access and send",
+    }).boundingBox();
+    if (hintBox === null || retry === null) throw new Error("no boxes");
+    expect(retry.y).toBeGreaterThanOrEqual(hintBox.y + hintBox.height - 1);
+  }
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-failed");
+  await page.getByRole("button", {
+    name: "Try again: give access and send",
+    exact: true,
+  }).click();
+  await expect.poll(() => state.sent.length).toBe(2);
+});
+
+test("people a mention added: the link, the list, and taking access back after asking", async ({ page }) => {
+  const state = world({
+    canShare: true,
+    grants: [{
+      id: "00000000-0000-4000-8000-0000000000c1",
+      conversationId,
+      principalId: SAM,
+      displayName: "Sam Patel",
+      grantedById: ANA,
+      grantedByName: "Ana Ruiz",
+      sourceMessageId: "00000000-0000-4000-8000-000000000101",
+      grantedAt: stamp(5),
+      revokedAt: null,
+      version: 4,
+    }],
+  });
+  await open(page, state);
+  await page.getByRole("button", { name: "1 person was added by a mention" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "People added to this conversation",
+  });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "They were mentioned here. They can read and reply in this conversation only.",
+    ),
+  ).toBeVisible();
+  await expect(dialog.getByText("Sam Patel", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Mentioned by Ana Ruiz on /)).toBeVisible();
+  // On a phone the buttons sit under the text, not beside it.
+  const phone = (page.viewportSize()?.width ?? 1440) < 744;
+  const text = await dialog.getByText(/Mentioned by Ana Ruiz on /)
+    .boundingBox();
+  const remove = await dialog.getByRole("button", {
+    name: "Remove access for Sam Patel",
+  }).boundingBox();
+  if (text === null || remove === null) throw new Error("no boxes");
+  if (phone) expect(remove.y).toBeGreaterThanOrEqual(text.y + text.height - 1);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-added");
+  await dialog.getByRole("button", { name: "Remove access for Sam Patel" })
+    .click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(
+    confirm.getByText("Remove Sam Patel's access to this conversation?"),
+  )
+    .toBeVisible();
+  await expect(
+    confirm.getByText(
+      "Sam Patel will no longer be able to read or reply here. Their messages stay.",
+    ),
+  ).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Remove access" }).click();
+  await expect.poll(() => state.revokes.length).toBe(1);
+  expect(state.revokes[0]).toEqual({ principalId: SAM, ifMatch: '"v4"' });
+  await expect(page.getByText("Removed Sam Patel's access.")).toBeVisible();
+  await expect(dialog.getByText("No one was added by a mention."))
+    .toBeVisible();
+});
+
+test("Show message for a message that is not loaded says how to load it", async ({ page }) => {
+  const state = world({
+    canShare: true,
+    grants: [{
+      id: "00000000-0000-4000-8000-0000000000c1",
+      conversationId,
+      principalId: SAM,
+      displayName: "Sam Patel",
+      grantedById: ANA,
+      grantedByName: "Ana Ruiz",
+      // An older message the page has not loaded.
+      sourceMessageId: "00000000-0000-4000-8000-000000000999",
+      grantedAt: stamp(5),
+      revokedAt: null,
+      version: 4,
+    }],
+  });
+  await open(page, state);
+  await page.getByRole("button", { name: "1 person was added by a mention" })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "People added to this conversation",
+  });
+  await dialog.getByRole("button", { name: "Show message" }).click();
+  await expect(
+    dialog.getByText(
+      "That message is not loaded yet. Use Load earlier messages at the top of the conversation, then try again.",
+    ),
+  ).toBeVisible();
+  // A conversation has no threads to open.
+  await expect(dialog.getByText(/thread/)).toHaveCount(0);
+  await page.mouse.move(700, 100);
+  await still(page, "mentions-added-not-shown");
+});
+
+test("a change to someone's access is said plainly, and the link is for people who may share", async ({ page }) => {
+  const grant = {
+    id: "00000000-0000-4000-8000-0000000000c1",
+    conversationId,
+    principalId: SAM,
+    displayName: "Sam Patel",
+    grantedById: ANA,
+    grantedByName: "Ana Ruiz",
+    sourceMessageId: null,
+    grantedAt: stamp(5),
+    revokedAt: null,
+    version: 4,
+  };
+  const state = world({ canShare: true, grants: [grant], revokeStatus: 412 });
+  await open(page, state);
+  await page.getByRole("button", { name: "1 person was added by a mention" })
+    .click();
+  await page.getByRole("button", { name: "Remove access for Sam Patel" })
+    .click();
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Remove access",
+  }).click();
+  await expect(
+    page.getByText(
+      "Sam Patel's access changed just now. The list is up to date.",
+    ),
+  ).toBeVisible();
+  const reader = await page.context().newPage();
+  await mockAuthenticatedSession(reader);
+  await mockWorld(reader, world({ canShare: false, grants: [grant] }));
+  await reader.goto(`/tasks/${taskId}`);
+  await expect(conversation(reader)).toBeVisible();
+  await expect(reader.getByRole("button", { name: /added by a mention/ }))
+    .toHaveCount(0);
+  await reader.close();
+});
+
+const requestFixture = (extra: Record<string, unknown> = {}) => ({
+  id: "00000000-0000-4000-8000-000000000701",
+  runId,
+  stepKey: "build.review",
+  questionId: null,
+  artifactVersionId: null,
+  intent: "fyi",
+  recipient: { principalId, displayName: "Alex Builder" },
+  askedBy: { principalId: otherPrincipalId, displayName: "Dana Teammate" },
+  askedByKind: "person",
+  note: null,
+  neededBy: null,
+  status: "open",
+  expiresAt: "2026-02-08T10:00:00.000Z",
+  ownerFallback: false,
+  fallbackForName: null,
+  audience: null,
+  createdAt: stamp(20),
+  updatedAt: stamp(20),
+  version: 1,
+  nextAsk: null,
+  passedOn: false,
+  ...extra,
+});
+
+const OLDER_RUN = "00000000-0000-4000-8000-000000000077";
+
+async function openRequests(
+  page: Page,
+  requests: Record<string, unknown>[],
+  overrides: Partial<World> = {},
+  setup: {
+    readonly runListStatus?: number;
+    readonly olderRun?: Record<string, unknown>;
+  } = {},
+) {
+  const restarts: unknown[] = [];
+  const reads = { current: 0, older: 0 };
+  const state = world({
+    task: { ...baseTask, status: "active", currentRunId: runId },
+    revisions: [],
+    approvals: [],
+    questions: [],
+    ...overrides,
+  });
+  await mockWorld(page, state);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: runFixture("running") }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps*`,
+    (route) => route.fulfill({ json: page_([stepFixture]) }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) =>
+      setup.runListStatus === undefined
+        ? route.fulfill({
+          json: setup.olderRun === undefined
+            ? page_([runFixture("running")])
+            : new URL(route.request().url()).searchParams.has("cursor")
+            ? page_([{ ...runFixture("completed"), id: OLDER_RUN }])
+            : { items: [runFixture("running")], nextCursor: "older" },
+        })
+        : route.fulfill({
+          status: setup.runListStatus,
+          contentType: "application/problem+json",
+          json: problem(setup.runListStatus, "AUTH_FORBIDDEN"),
+        }),
+  );
+  await page.route(
+    `**/v1/runs/${OLDER_RUN}/requests/mine`,
+    (route) => {
+      reads.older += 1;
+      return route.fulfill({
+        json: { requests: setup.olderRun ? [setup.olderRun] : [] },
+      });
+    },
+  );
+  await page.route(
+    `**/v1/runs/${runId}/requests/mine`,
+    (route) => {
+      reads.current += 1;
+      return route.fulfill({ json: { requests } });
+    },
+  );
+  await page.route(
+    "**/v1/artifacts?*",
+    (route) => route.fulfill({ json: page_([patchArtifact]) }),
+  );
+  await page.route(
+    `**/v1/artifacts/${patchArtifact.id}/versions*`,
+    (route) =>
+      route.fulfill({
+        json: page_([
+          versionFixture(
+            patchArtifact,
+            patchArtifact.currentVersionId,
+            2,
+            "text/x-diff",
+            40,
+          ),
+        ]),
+      }),
+  );
+  await page.route(
+    `**/v1/runs/${runId}/steps/build.review/takeover`,
+    (route) => {
+      restarts.push(route.request().postDataJSON());
+      return route.fulfill({ json: stepFixture });
+    },
+  );
+  await page.goto(`/tasks/${taskId}`);
+  const asked = page.locator('[data-ui-region="requests-for-you"]');
+  await expect(asked).toBeVisible();
+  return { asked, restarts, reads };
+}
+
+test.describe("what someone was asked, on the task page", () => {
+  test("a review request opens the version it asks about", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({
+        intent: "review",
+        artifactVersionId: patchArtifact.currentVersionId,
+        note: "Please check the retry path.",
+      }),
+    ]);
+    await expect(asked).toContainText("Dana Teammate asked you to review");
+    await expect(asked).toContainText("Please check the retry path.");
+    await expect(asked.getByRole("link", { name: "Open the document" }))
+      .toHaveAttribute(
+        "href",
+        new RegExp(
+          `/tasks/${taskId}/artifacts/${patchArtifact.id}\\?version=${patchArtifact.currentVersionId}`,
+        ),
+      );
+    await still(page, "request-review");
+  });
+
+  test("a request an agent made says it is the agent's action", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({ intent: "fyi", askedByKind: "agent" }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000899",
+        intent: "fyi",
+      }),
+    ]);
+    const items = asked.locator("[data-request-id]");
+    await expect(items.first()).toContainText("Agent's action");
+    await expect(items.nth(1)).not.toContainText("Agent's action");
+    await still(page, "request-agent-action", asked);
+  });
+
+  test("an answer request goes to the question", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({ intent: "answer", questionId: question().id }),
+    ], { questions: [question()] });
+    await asked.getByRole("button", { name: "Go to the question" }).click();
+    await expect(page.locator(`[data-question-id="${question().id}"]`).first())
+      .toBeFocused();
+  });
+
+  test("a take over request starts the step again with the note", async ({ page }) => {
+    const { asked, restarts } = await openRequests(page, [
+      requestFixture({ intent: "take_over" }),
+    ]);
+    await asked.getByRole("textbox", { name: /Note for the step/ })
+      .fill("Use the new key.");
+    await asked.getByRole("button", { name: "Start the step again" }).click();
+    await expect.poll(() => restarts).toEqual([
+      { mode: "restart", note: "Use the new key." },
+    ]);
+  });
+
+  test("someone who cannot list runs still sees what they were asked", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      runListStatus: 403,
+    });
+    await expect(asked).toContainText("Dana Teammate wants you to see this");
+    await expect(page.getByText("What you were asked did not load."))
+      .toHaveCount(0);
+  });
+
+  test("answering closes the request without a reload", async ({ page }) => {
+    const request = requestFixture({
+      intent: "answer",
+      questionId: question().id,
+    });
+    const { asked } = await openRequests(page, [request], {
+      questions: [question()],
+    });
+    await asked.getByRole("button", { name: "Go to the question" }).click();
+    const card = page.locator(
+      `[data-ui-component="questionCard"][data-question-id="${question().id}"]`,
+    );
+    await card.getByRole("radio", { name: "Bakery only" }).check();
+    request.status = "answered";
+    await card.getByRole("button", { name: "Send answer" }).click();
+    await hidePlan(page);
+    await expect(asked).toContainText("You answered this.");
+    await expect(asked.getByRole("button", { name: "Go to the question" }))
+      .toHaveCount(0);
+  });
+
+  test("approving closes the request without a reload", async ({ page }) => {
+    const request = requestFixture({
+      intent: "approve",
+      questionId: approval(1).id,
+    });
+    const { asked } = await openRequests(page, [request], {
+      approvals: [
+        approval(1, {
+          subjectType: "run_step",
+          subjectId: runId,
+          runId,
+          scope: { stage: "step" },
+        }),
+      ],
+    });
+    await asked.getByRole("button", { name: "Review and decide" }).click();
+    const pane = page.locator('[data-ui-region="step-approval"]');
+    await expect(pane).toBeVisible();
+    request.status = "answered";
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    await expect(asked).toContainText("You answered this.");
+  });
+
+  test("a request on an older run is still shown", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      olderRun: requestFixture({
+        id: "00000000-0000-4000-8000-000000000709",
+        runId: OLDER_RUN,
+        intent: "review",
+        artifactVersionId: patchArtifact.currentVersionId,
+        note: "From last week.",
+      }),
+    });
+    await expect(asked).toContainText("From last week.");
+  });
+
+  test("information only asks nothing, so it names no deadline", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()]);
+    await expect(asked).toContainText("Nothing to do.");
+    await expect(asked).not.toContainText("Silence is never approval.");
+  });
+
+  test("a run list that fails is said, with a way to try again", async ({ page }) => {
+    const { asked } = await openRequests(page, [requestFixture()], {}, {
+      runListStatus: 500,
+    });
+    await expect(asked).toContainText("Dana Teammate wants you to see this");
+    await expect(page.getByText("What you were asked did not load."))
+      .toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" }).first())
+      .toBeVisible();
+  });
+
+  test("a chat message re-reads only runs that can have changed", async ({ page }) => {
+    const { asked, reads } = await openRequests(page, [requestFixture()], {}, {
+      olderRun: requestFixture({
+        id: "00000000-0000-4000-8000-000000000709",
+        runId: OLDER_RUN,
+        status: "handled",
+        note: "Done last week.",
+      }),
+    });
+    await expect(asked).toContainText("Done last week.");
+    const before = { ...reads };
+    await page.getByRole("textbox", { name: "Message this task" })
+      .fill("Any news?");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await expect.poll(() => reads.current).toBeGreaterThan(before.current);
+    expect(reads.older).toBe(before.older);
+  });
+
+  test("an FYI and the closed states say where things stand", async ({ page }) => {
+    const { asked } = await openRequests(page, [
+      requestFixture({
+        audience: { roleKey: null, groupId: null, name: "Design reviewers" },
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000702",
+        intent: "approve",
+        status: "expired",
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000703",
+        intent: "review",
+        status: "withdrawn",
+      }),
+      requestFixture({
+        id: "00000000-0000-4000-8000-000000000704",
+        intent: "answer",
+        status: "handled",
+      }),
+    ]);
+    await expect(asked).toContainText(
+      "Dana Teammate wants Design reviewers to see this",
+    );
+    await expect(asked).toContainText("Nothing to do.");
+    await expect(asked).toContainText(
+      "Expired: nobody answered by Feb 8, 2026.",
+    );
+    await expect(asked).toContainText("Dana Teammate withdrew this request.");
+    await expect(asked).toContainText("This has been handled.");
+    await expect(asked.getByRole("button")).toHaveCount(0);
+    await still(page, "request-closed");
+  });
+});
+
+const waitingRequest = (extra: Record<string, unknown> = {}) => ({
+  id: "00000000-0000-4000-8000-000000000801",
+  runId,
+  stepKey: "build.ask",
+  questionId: null,
+  artifactVersionId: null,
+  intent: "review",
+  recipient: { principalId: otherPrincipalId, displayName: "Dana Teammate" },
+  askedBy: null,
+  askedByKind: "workflow",
+  note: null,
+  neededBy: null,
+  status: "open",
+  expiresAt: "2026-02-08T10:00:00.000Z",
+  ownerFallback: false,
+  fallbackForName: null,
+  audience: null,
+  createdAt: stamp(20),
+  updatedAt: stamp(20),
+  version: 1,
+  nextAsk: null,
+  passedOn: false,
+  ...extra,
+});
+
+async function openWaiting(page: Page, requests: unknown[], status = 200) {
+  await page.route(
+    `**/v1/runs/${runId}/requests`,
+    (route) =>
+      status === 200 ? route.fulfill({ json: { requests } }) : route.fulfill({
+        status,
+        contentType: "application/problem+json",
+        json: problem(status, "INTERNAL_ERROR"),
+      }),
+  );
+  await page.route(
+    (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+    (route) => route.fulfill({ json: page_([runFixture("running")]) }),
+  );
+  await openRun(page, "running");
+  return page.locator('[data-ui-region="waiting-for"]');
+}
+
+test.describe("who a run is waiting for", () => {
+  test("the run says who is asked, who is next and when it expires", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({
+        nextAsk: {
+          dueAt: "2026-02-02T12:00:00.000Z",
+          askedAt: null,
+          who: "Administrators",
+        },
+      }),
+    ]);
+    await expect(waiting).toContainText("Waiting for Dana Teammate.");
+    await expect(waiting).toContainText("Administrators will be asked.");
+    await expect(waiting).toContainText("Expires Feb 8, 2026.");
+    await still(page, "run-waiting-next");
+    const help = waiting.getByRole("button", { name: "About expiry" });
+    await help.scrollIntoViewIfNeeded();
+    await page.evaluate(() =>
+      new Promise((settled) =>
+        requestAnimationFrame(() => requestAnimationFrame(settled))
+      )
+    );
+    await help.click();
+    await expect(
+      page.getByText("Bakery never treats silence as approval."),
+    ).toBeVisible();
+  });
+
+  test("a passed on request and a missing name are both said", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({
+        nextAsk: {
+          dueAt: "2026-02-02T12:00:00.000Z",
+          askedAt: "2026-02-02T12:01:00.000Z",
+          who: "Lee Reviewer",
+        },
+      }),
+      waitingRequest({
+        id: "00000000-0000-4000-8000-000000000802",
+        recipient: {
+          principalId: principalId,
+          displayName: "Lee Reviewer",
+        },
+        passedOn: true,
+        createdAt: "2026-02-02T12:01:00.000Z",
+        fallbackForName: "Design reviewers",
+      }),
+    ]);
+    await expect(waiting).toContainText("Dana Teammate did not answer.");
+    await expect(waiting).toContainText("The request went to Lee Reviewer at");
+    await expect(waiting).toContainText(
+      "Design reviewers could not be found, so the workflow owner, Lee Reviewer, was asked instead.",
+    );
+    await still(page, "run-waiting-passed");
+  });
+
+  test("an expired request says the run needs a person", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({ status: "expired" }),
+    ]);
+    await expect(waiting).toContainText(
+      /Expired: nobody answered by Feb 8, 2026\./,
+    );
+    await still(page, "run-waiting-expired");
+  });
+
+  test("a run nobody answered in time ends needing a person", async ({ page }) => {
+    await page.route(
+      `**/v1/runs/${runId}/requests`,
+      (route) =>
+        route.fulfill({
+          json: { requests: [waitingRequest({ status: "expired" })] },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === `/v1/tasks/${taskId}/runs`,
+      (route) => route.fulfill({ json: page_([runFixture("needs_human")]) }),
+    );
+    for (
+      const pattern of [
+        "**/v1/runs/*/delivery-decisions*",
+        "**/v1/runs/*/reviews*",
+        "**/v1/runs/*/checks*",
+        "**/v1/approvals?*",
+        "**/v1/pull-requests?*",
+      ]
+    ) {
+      await page.route(pattern, (route) => route.fulfill({ json: page_([]) }));
+    }
+    await openRun(page, "needs_human", {
+      capabilities: ["pause", "resume", "cancel", "interrupt"].map((
+        action,
+      ) => ({
+        action,
+        canRequest: false,
+        reason: "already_terminal",
+      })),
+    }, [{
+      ...stepFixture,
+      stepKey: "build.ask",
+      iteration: 0,
+      status: "needs_human",
+      output: { outcome: "expired", asked: 1 },
+    }], { finishedAt: "2026-02-08T10:00:00.000Z" });
+    await expect(page.getByText("Needs input", { exact: true }).first())
+      .toBeVisible();
+    await expect(page.locator('[data-ui-region="waiting-for"]')).toContainText(
+      "Expired: nobody answered by Feb 8, 2026. This run needs a person.",
+    );
+    await expect(page.locator('[data-ui-region="steering-unsupported"]'))
+      .toHaveCount(0);
+    await expect(page.getByText("A run is in progress.")).toHaveCount(0);
+    await still(page, "run-needs-human");
+  });
+
+  for (const status of [403, 404]) {
+    test(`a reader refused with ${status} sees nothing and no error`, async ({ page }) => {
+      const refused = page.waitForResponse((response) =>
+        response.url().endsWith(`/v1/runs/${runId}/requests`)
+      );
+      const waiting = await openWaiting(page, [], status);
+      expect((await refused).status()).toBe(status);
+      await expect(page.getByRole("heading", { name: "Current run" }))
+        .toBeVisible();
+      await expect(waiting).toHaveCount(0);
+      await expect(page.getByText("Who this run is waiting for did not load."))
+        .toHaveCount(0);
+    });
+  }
+
+  test("two waiting steps are captioned like the step list", async ({ page }) => {
+    const waiting = await openWaiting(page, [
+      waitingRequest({ stepKey: "plan.ask" }),
+      waitingRequest({
+        id: "00000000-0000-4000-8000-000000000803",
+        stepKey: "implement",
+      }),
+    ]);
+    await expect(waiting).toContainText("Plan ask");
+    await expect(waiting).toContainText("Implement");
+  });
+
+  test("a failed read is said with its own way to load it again", async ({ page }) => {
+    await openWaiting(page, [], 500);
+    await expect(
+      page.getByText("Who this run is waiting for did not load."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Load it again" }))
+      .toBeVisible();
+  });
+});
+
+test.describe("workflow proposals", () => {
+  const card = (page: Page) =>
+    page.locator(`[data-proposal-id="${proposalId}"]`);
+  const accept = (page: Page) =>
+    card(page).getByRole("button", { name: "Accept as a draft" });
+  const reject = (page: Page) =>
+    card(page).getByRole("button", { name: "Reject", exact: true });
+
+  async function openProposal(
+    page: Page,
+    overrides: Partial<World> & { change?: Record<string, unknown> } = {},
+  ) {
+    const { change, ...rest } = overrides;
+    const state = world({
+      proposals: [proposal(change)],
+      ...rest,
+    });
+    await open(page, state);
+    await expect(card(page)).toBeVisible();
+    return state;
+  }
+
+  test("a waiting proposal shows what it would save and what each button does", async ({ page }) => {
+    await openProposal(page);
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed workflow: Release checklist",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).toContainText("Waiting for you");
+    await expect(card(page)).toContainText(
+      "3 steps. It starts with “Write the brief”.",
+    );
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toContainText("Review it");
+    await expect(card(page)).toContainText(
+      "Accepting saves it as a draft. Nothing runs and nothing is published.",
+    );
+    await expect(accept(page)).toBeEnabled();
+    await expect(reject(page)).toBeEnabled();
+    await still(page, "proposal-waiting");
+  });
+
+  test("a proposal that changes a draft says so and replaces on accept", async ({ page }) => {
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+      },
+    });
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed change to “Release checklist”",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).toContainText(
+      "Accepting replaces what the draft holds now.",
+    );
+    await expect(
+      card(page).getByRole("button", { name: "Accept the change" }),
+    ).toBeEnabled();
+  });
+
+  test("a change to a draft lists the steps it touches and says what stays", async ({ page }) => {
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+        stepChanges: [
+          {
+            stepId: "review",
+            change: "added",
+            before: null,
+            after: proposedSteps[2],
+            previousStepId: "build",
+          },
+          {
+            stepId: "build",
+            change: "changed",
+            before: { id: "build", uses: "agent.work", name: "Build it" },
+            after: proposedSteps[1],
+            previousStepId: "brief",
+          },
+          {
+            stepId: "polish",
+            change: "removed",
+            before: { id: "polish", uses: "agent.work", name: "Polish" },
+            after: null,
+            previousStepId: "review",
+          },
+        ],
+      },
+    });
+    await expect(card(page)).toContainText("3 changes to the draft.");
+    await expect(card(page)).toContainText("The other 1 step stays as it is.");
+    const list = card(page).getByRole("list", { name: "Proposed changes" });
+    await expect(list).toContainText("Review it");
+    await expect(list).toContainText("After “Build the change”");
+    await expect(list).toContainText("Build it → Build the change");
+    await expect(list).toContainText("Polish");
+    await expect(list.getByText("+", { exact: true })).toBeVisible();
+    await expect(list.getByText("~", { exact: true })).toBeVisible();
+    await expect(list.getByText("−", { exact: true })).toBeVisible();
+    await expect(list.getByText("Added")).toBeVisible();
+    await expect(list.getByText("Changed")).toBeVisible();
+    await expect(list.getByText("Removed")).toBeVisible();
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toHaveCount(0);
+    await still(page, "proposal-diff");
+    await card(page).getByRole("button", { name: "Show the whole workflow" })
+      .click();
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toContainText("Write the brief");
+    await expect(card(page).getByRole("list", { name: "Proposed changes" }))
+      .toHaveCount(0);
+  });
+
+  test("a proposal sits under the message that made it", async ({ page }) => {
+    await openProposal(page);
+    const owner = await page.getByText("I reviewed the repository profile")
+      .boundingBox();
+    const next = await page.getByText("Please show missing checks together.")
+      .boundingBox();
+    const placed = await card(page).boundingBox();
+    expect(placed?.y).toBeGreaterThan(owner?.y ?? Infinity);
+    expect(placed?.y).toBeLessThan(next?.y ?? -Infinity);
+  });
+
+  test("a proposal for a Bakery-managed workflow offers a copy instead of accepting", async ({ page }) => {
+    const copies: unknown[] = [];
+    const stepChanges = [{
+      stepId: "review",
+      change: "added",
+      before: null,
+      after: proposedSteps[2],
+      previousStepId: "build",
+    }];
+    const state = world({
+      role: "admin",
+      proposals: [proposal({
+        workflowId: "00000000-0000-4000-8000-000000000050",
+        baseDraftVersion: null,
+        targetManaged: true,
+        stepChanges,
+      })],
+    });
+    await page.route(
+      (url) =>
+        url.pathname === "/v1/workflows/00000000-0000-4000-8000-000000000050",
+      (route) =>
+        route.fulfill({
+          json: {
+            id: "00000000-0000-4000-8000-000000000050",
+            slug: "release-train",
+            name: "Release train",
+            description: "Ships a release.",
+            activeVersionId: "00000000-0000-4000-8000-000000000052",
+            enabled: true,
+            createdAt: stamp(1),
+            updatedAt: stamp(1),
+            version: 1,
+            origin: {
+              kind: "catalog",
+              catalogKey: "release-train",
+              catalogVersion: 1,
+              sourceWorkflowId: null,
+              sourceVersionId: null,
+              sourceDigest: null,
+            },
+          },
+        }),
+    );
+    await page.route(
+      (url) =>
+        url.pathname ===
+          "/v1/workflows/00000000-0000-4000-8000-000000000050/versions",
+      (route) =>
+        route.fulfill({
+          json: page_([{
+            id: "00000000-0000-4000-8000-000000000052",
+            workflowId: "00000000-0000-4000-8000-000000000050",
+            revision: 3,
+            sourceYaml: "",
+            normalizedSpec: { kind: "fixed", steps: proposedSteps.slice(0, 2) },
+            originKind: "person",
+            originProposalId: null,
+            originConversationId: null,
+            digest: "03".repeat(32),
+            status: "published",
+            createdBy: principalId,
+            createdAt: stamp(1),
+            updatedAt: stamp(1),
+            version: 1,
+            starts: [],
+          }]),
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === "/v1/workflows",
+      (route) => {
+        if (route.request().method() === "POST") {
+          const input = route.request().postDataJSON() as { name: string };
+          copies.push(input);
+          return route.fulfill({
+            status: 201,
+            json: {
+              id: "00000000-0000-4000-8000-000000000051",
+              slug: "release-train-copy",
+              name: input.name,
+              description: "Ships a release.",
+              activeVersionId: null,
+              enabled: true,
+              createdAt: stamp(6),
+              updatedAt: stamp(6),
+              version: 1,
+              origin: {
+                kind: "authored",
+                catalogKey: null,
+                catalogVersion: null,
+                sourceWorkflowId: null,
+                sourceVersionId: null,
+                sourceDigest: null,
+              },
+            },
+          });
+        }
+        return route.fulfill({ json: page_([]) });
+      },
+    );
+    await page.route(
+      (url) =>
+        url.pathname ===
+          "/v1/workflows/00000000-0000-4000-8000-000000000051/versions",
+      (route) => {
+        state.proposals = [proposal({
+          workflowId: "00000000-0000-4000-8000-000000000050",
+          targetManaged: true,
+          targetCopyWorkflowId: "00000000-0000-4000-8000-000000000051",
+          stepChanges,
+        })];
+        return route.fulfill({
+          status: 201,
+          json: {
+            id: "00000000-0000-4000-8000-000000000053",
+            workflowId: "00000000-0000-4000-8000-000000000051",
+            revision: 1,
+            sourceYaml: "",
+            normalizedSpec: { kind: "fixed", steps: proposedSteps.slice(0, 2) },
+            originKind: "person",
+            originProposalId: null,
+            originConversationId: null,
+            digest: "01".repeat(32),
+            status: "draft",
+            createdBy: principalId,
+            createdAt: stamp(6),
+            updatedAt: stamp(6),
+            version: 1,
+            starts: [],
+          },
+        });
+      },
+    );
+    await page.route(
+      (url) =>
+        url.pathname === "/v1/workflows/00000000-0000-4000-8000-000000000051",
+      (route) =>
+        route.fulfill({
+          json: {
+            id: "00000000-0000-4000-8000-000000000051",
+            slug: "release-train-copy",
+            name: "Release train (copy)",
+            description: "Ships a release.",
+            activeVersionId: null,
+            enabled: true,
+            createdAt: stamp(6),
+            updatedAt: stamp(6),
+            version: 1,
+            origin: {
+              kind: "authored",
+              catalogKey: null,
+              catalogVersion: null,
+              sourceWorkflowId: null,
+              sourceVersionId: null,
+              sourceDigest: null,
+            },
+          },
+        }),
+    );
+    await open(page, state);
+    await expect(card(page)).toBeVisible();
+    await expect(card(page)).toContainText(
+      "Bakery maintains “Release train”, so this change can’t be made to it.",
+    );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version. The other 2 steps are the same.",
+    );
+    await expect(card(page)).not.toContainText("to the draft");
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await still(page, "proposal-managed");
+    await card(page).getByRole("button", { name: "Make a copy" }).click();
+    const dialog = page.getByRole("dialog", { name: "Make a copy" });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Make a copy" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(copies).toHaveLength(1);
+    await expect(card(page)).toContainText("already has a copy");
+    await expect(card(page)).toContainText("Release train (copy)");
+    await expect(card(page).getByRole("link", { name: "Open the copy" }))
+      .toHaveAttribute(
+        "href",
+        "/library/workflows/00000000-0000-4000-8000-000000000051",
+      );
+    await still(page, "proposal-has-copy");
+  });
+
+  test("a member who cannot copy is told to ask an admin", async ({ page }) => {
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000050",
+        targetManaged: true,
+        stepChanges: [{
+          stepId: "review",
+          change: "added",
+          before: null,
+          after: proposedSteps[2],
+          previousStepId: "build",
+        }],
+      },
+    });
+    await expect(card(page)).toContainText(
+      "Built-in workflows cannot be changed. An organization administrator can make a copy to edit.",
+    );
+    await expect(card(page)).toContainText(
+      "1 change compared with the published version.",
+    );
+    await expect(card(page).getByRole("button", { name: "Make a copy" }))
+      .toHaveCount(0);
+    await expect(accept(page)).toHaveCount(0);
+    await still(page, "proposal-member");
+  });
+
+  test("more than eight changes show eight, then all", async ({ page }) => {
+    const added = Array.from({ length: 10 }, (_, index) => ({
+      stepId: `extra${index}`,
+      change: "added",
+      before: null,
+      after: {
+        id: `extra${index}`,
+        uses: "agent.work",
+        name: `Extra step ${index + 1}`,
+      },
+      previousStepId: index === 0 ? "build" : `extra${index - 1}`,
+    }));
+    await openProposal(page, {
+      change: {
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        baseDraftVersion: 2,
+        stepChanges: added,
+      },
+    });
+    const list = card(page).getByRole("list", { name: "Proposed changes" });
+    await expect(list.getByText("Extra step 8")).toBeVisible();
+    await expect(list.getByText("Extra step 9")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show all 10 changes" })
+      .click();
+    await expect(list.getByText("Extra step 10")).toBeVisible();
+    await expect(
+      card(page).getByRole("button", { name: "Show all 10 changes" }),
+    ).toHaveCount(0);
+  });
+
+  test("a long proposal shows eight steps first, then all", async ({ page }) => {
+    const many = Array.from({ length: 11 }, (_, index) => ({
+      id: `step${index}`,
+      uses: "agent.work",
+      name: `Step number ${index + 1}`,
+    }));
+    await openProposal(page, { change: { definition: { steps: many } } });
+    await expect(card(page).getByText("Step number 8")).toBeVisible();
+    await expect(card(page).getByText("Step number 9")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show all 11 steps" }).click();
+    await expect(card(page).getByText("Step number 11")).toBeVisible();
+  });
+
+  test("accepting sends the version and one key, then the card shows who and where to go", async ({ page }) => {
+    const state = await openProposal(page);
+    await accept(page).click();
+    await expect(card(page)).toContainText("Accepted by Alex Builder");
+    await expect(card(page)).toContainText(
+      "Saved as a draft. Nothing ran and nothing was published.",
+    );
+    await expect(
+      card(page).getByRole("heading", {
+        name: "Proposed workflow: Release checklist",
+      }),
+    ).toBeVisible();
+    await expect(card(page)).not.toContainText("Accepting replaces");
+    await expect(
+      card(page).getByRole("link", { name: "Open in the editor" }),
+    ).toHaveAttribute(
+      "href",
+      "/library/workflows/00000000-0000-4000-8000-000000000040/edit",
+    );
+    expect(state.proposalDecisions).toHaveLength(1);
+    expect(state.proposalDecisions[0]).toMatchObject({
+      id: proposalId,
+      ifMatch: '"v1"',
+      body: { decision: "accept" },
+    });
+    expect(state.proposalDecisions[0].key).toBeTruthy();
+    await expect(accept(page)).toHaveCount(0);
+    await still(page, "proposal-accepted");
+  });
+
+  test("rejecting saves nothing and can show what was proposed", async ({ page }) => {
+    const state = await openProposal(page);
+    await reject(page).click();
+    await expect(card(page)).toContainText("Rejected by Alex Builder");
+    await expect(card(page)).toContainText("Nothing was saved.");
+    expect(state.proposalDecisions[0].body).toEqual({ decision: "reject" });
+    await expect(card(page).getByText("Build the change")).toHaveCount(0);
+    await card(page).getByRole("button", { name: "Show what was proposed" })
+      .click();
+    await expect(card(page).getByText("Build the change")).toBeVisible();
+    await still(page, "proposal-rejected");
+  });
+
+  test("a proposal made for a published draft no longer applies", async ({ page }) => {
+    await openProposal(page, { change: { state: "superseded" } });
+    await expect(card(page)).toContainText("No longer applies");
+    await expect(card(page)).toContainText(
+      "This was made for a draft that has since been published",
+    );
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await expect(card(page).getByRole("list", { name: "Proposed steps" }))
+      .toHaveCount(0);
+    await still(page, "proposal-superseded");
+  });
+
+  test("a draft edited after the proposal says it cannot be applied and keeps the buttons", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) =>
+      route.fulfill({
+        status: 412,
+        contentType: "application/problem+json",
+        json: problem(412, "PRECONDITION_FAILED"),
+      });
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "The draft was edited after Bakery proposed this, so it cannot be applied.",
+    );
+    await expect(accept(page)).toBeEnabled();
+    await still(page, "proposal-stale");
+  });
+
+  test("a decision someone else made first is said and the card shows their choice", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) => {
+      state.proposals = [proposal({
+        state: "rejected",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Dana Teammate",
+        decidedAt: stamp(8),
+        version: 2,
+      })];
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: problem(409, "CONFLICT"),
+      });
+    };
+    await accept(page).click();
+    await expect(card(page)).toContainText("Rejected by Dana Teammate");
+    await expect(card(page).getByRole("status")).toContainText(
+      "Someone decided this first.",
+    );
+  });
+
+  test("a reader who may not manage workflows sees the proposal and no buttons", async ({ page }) => {
+    await openProposal(page, { canManageWorkflows: false });
+    await expect(card(page)).toContainText(
+      "You are not allowed to accept this. Someone who can edit workflows can.",
+    );
+    await expect(accept(page)).toHaveCount(0);
+    await expect(reject(page)).toHaveCount(0);
+    await still(page, "proposal-forbidden");
+  });
+
+  test("a refusal at the server says the same and sends nothing twice", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        json: problem(403, "AUTH_FORBIDDEN"),
+      });
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "You are not allowed to accept this.",
+    );
+    expect(state.proposalDecisions).toHaveLength(1);
+  });
+
+  test("an unclear answer keeps the buttons locked and Try again reuses the key", async ({ page }) => {
+    const state = await openProposal(page);
+    state.proposalReply = (route, attempt) => {
+      if (attempt === 1) {
+        return route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: problem(503, "UNAVAILABLE", true),
+        });
+      }
+      const decided = proposal({
+        state: "accepted",
+        decidedBy: otherPrincipalId,
+        decidedByName: "Alex Builder",
+        decidedAt: stamp(9),
+        workflowId: "00000000-0000-4000-8000-000000000040",
+        version: 2,
+      });
+      state.proposals = [decided];
+      return route.fulfill({ json: decided });
+    };
+    await accept(page).click();
+    await expect(card(page).getByRole("status")).toContainText(
+      "We could not tell whether this was saved.",
+    );
+    await expect(accept(page)).toBeDisabled();
+    await still(page, "proposal-unknown");
+    await card(page).getByRole("button", { name: "Try again" }).click();
+    await expect(card(page)).toContainText("Accepted by Alex Builder");
+    expect(state.proposalDecisions).toHaveLength(2);
+    expect(state.proposalDecisions[1].key).toBe(state.proposalDecisions[0].key);
+  });
+
+  test("steps that need setup are said before accepting", async ({ page }) => {
+    await openProposal(page, {
+      proposalChecks: [{
+        path: "/steps/1/input",
+        code: "input_field_missing",
+        message: "A required input is missing.",
+      }],
+    });
+    await expect(card(page)).toContainText(
+      "1 thing needs setup before it can be published.",
+    );
+    await expect(card(page)).toContainText(
+      "You can fix it in the editor after accepting.",
+    );
+    await expect(accept(page)).toBeEnabled();
+  });
+
+  test("offline disables both buttons and says why", async ({ page, context }) => {
+    await openProposal(page);
+    await context.setOffline(true);
+    await page.evaluate(() => globalThis.dispatchEvent(new Event("offline")));
+    await expect(accept(page)).toBeDisabled();
+    await expect(reject(page)).toBeDisabled();
+    await context.setOffline(false);
+    await page.evaluate(() => globalThis.dispatchEvent(new Event("online")));
+    await expect(accept(page)).toBeEnabled();
+  });
+
+  test("a proposal list that fails to load can be loaded again", async ({ page }) => {
+    const state = world({ proposalsStatus: 500 });
+    await open(page, state);
+    await showPlan(page);
+    await expect(page.getByText("This proposal could not be loaded."))
+      .toBeVisible();
+    state.proposalsStatus = 200;
+    state.proposals = [proposal()];
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(card(page)).toBeVisible();
+  });
+
+  test("a conversation with no proposals shows no card", async ({ page }) => {
+    await open(page);
+    await expect(page.locator("[data-proposal-id]")).toHaveCount(0);
+  });
+
+  test("on a phone the card fits and its buttons stack at full width", async ({ page }) => {
+    test.skip(
+      (page.viewportSize()?.width ?? 1280) >= 744,
+      "phone layout only",
+    );
+    await openProposal(page);
+    const frame = (await card(page).boundingBox())!;
+    expect(frame.x).toBeGreaterThanOrEqual(0);
+    expect(frame.x + frame.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
+    const first = (await accept(page).boundingBox())!;
+    const second = (await reject(page).boundingBox())!;
+    expect(Math.abs(first.width - second.width)).toBeLessThan(2);
+    expect(second.y).toBeGreaterThan(first.y);
+    await still(page, "proposal-phone");
+  });
 });

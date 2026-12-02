@@ -39,10 +39,24 @@ export const Contract: StoryObj = {
         <Text>Heading block</Text>
         <Button variant="secondary">Add</Button>
       </Inline>
+      <Inline variant="trailing">
+        <Text>A row that keeps its action at the end</Text>
+        <Button variant="secondary">Update</Button>
+      </Inline>
       <Inline variant="thirds">
         <Text>One</Text>
         <Text>Two</Text>
         <Text>Three</Text>
+      </Inline>
+      <Inline variant="quarters">
+        <Text>One</Text>
+        <Text>Two</Text>
+        <Text>Three</Text>
+        <Text>Four</Text>
+      </Inline>
+      <Inline variant="aside">
+        <Text>Pick list</Text>
+        <Text>What it picks</Text>
       </Inline>
       <Inline variant="actions">
         <Button variant="secondary">Cancel</Button>

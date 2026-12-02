@@ -85,6 +85,7 @@
   margin: var(--space-2) 0;
 }
 .ui-breadcrumbs ol {
+  align-items: center;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -352,6 +353,9 @@
   overflow: hidden;
   position: absolute;
 }
+.ui-data-table tbody th {
+  font: inherit;
+}
 .ui-data-table th,
 .ui-data-table td {
   border-block-end: var(--border-default) solid var(--color-border);
@@ -363,6 +367,11 @@
    sat at the top of it: centre every header of such a row on one line. */
 .ui-data-table thead tr:has(.ui-help-tip) th {
   vertical-align: middle;
+}
+/* A help button stays beside its header text; a long header wraps its words,
+   not the button. */
+.ui-data-table thead .ui-inline:has(.ui-help-tip) {
+  flex-wrap: nowrap;
 }
 .ui-code-block {
   background: var(--color-syntax-surface);
@@ -384,6 +393,80 @@
   padding: var(--space-4);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.ui-code-block--command[data-state="overflowing"] {
+  overflow-wrap: normal;
+  white-space: pre;
+}
+.ui-code-diff__file {
+  display: block;
+}
+.ui-code-diff__file + .ui-code-diff__file {
+  margin-block-start: var(--space-3);
+}
+.ui-code-diff__path {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-end: var(--space-1);
+}
+.ui-code-diff__name {
+  overflow-wrap: anywhere;
+}
+.ui-code-diff__count[data-change="added"],
+.ui-code-block__line[data-change="added"] .ui-code-diff__sign {
+  color: var(--color-status-success);
+}
+.ui-code-diff__count[data-change="removed"],
+.ui-code-block__line[data-change="removed"] .ui-code-diff__sign {
+  color: var(--color-destructive);
+}
+[data-theme="dark"] .ui-code-diff__count[data-change="added"],
+[data-theme="dark"] .ui-code-block__line[data-change="added"] .ui-code-diff__sign,
+.ui-code-block .ui-code-diff__count[data-change="added"],
+.ui-code-block .ui-code-block__line[data-change="added"] .ui-code-diff__sign {
+  color: var(--color-syntax-success);
+}
+[data-theme="dark"] .ui-code-diff__count[data-change="removed"],
+[data-theme="dark"] .ui-code-block__line[data-change="removed"] .ui-code-diff__sign,
+.ui-code-block .ui-code-diff__count[data-change="removed"],
+.ui-code-block .ui-code-block__line[data-change="removed"] .ui-code-diff__sign {
+  color: var(--color-syntax-danger);
+}
+.ui-code-diff__line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-2);
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-code-diff__line[data-change="added"]::before,
+.ui-code-diff__line[data-change="removed"]::before {
+  content: "";
+  inset: 0;
+  opacity: 0.16;
+  pointer-events: none;
+  position: absolute;
+}
+.ui-code-diff__line[data-change="added"]::before {
+  background: var(--color-status-success);
+}
+.ui-code-diff__line[data-change="removed"]::before {
+  background: var(--color-destructive);
+}
+[data-theme="dark"] .ui-code-diff__line[data-change="added"]::before,
+.ui-code-block .ui-code-diff__line[data-change="added"]::before {
+  background: var(--color-syntax-success);
+}
+[data-theme="dark"] .ui-code-diff__line[data-change="removed"]::before,
+.ui-code-block .ui-code-diff__line[data-change="removed"]::before {
+  background: var(--color-syntax-danger);
+}
+.ui-code-diff__line[data-change="hunk"],
+.ui-code-diff__line[data-change="note"] {
+  opacity: 0.7;
 }
 .ui-code-block__copied {
   color: var(--color-syntax-success);
@@ -500,6 +583,15 @@
 .ui-description-item__title {
   color: var(--color-fg);
   font: var(--type-heading-subsection);
+  overflow-wrap: anywhere;
+}
+/* A name with a help tip keeps the tip beside its text, however far the text wraps.
+   When the name and its tip cannot share the line (a long name in a narrow row),
+   the tip drops under the name, never over the value beside it. */
+.ui-description-item__title:has(.ui-help-tip) {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
 }
 /* Opt-in (`labels="quiet"`): each row's title in the body weight, not the heavy subsection weight. */
 .ui-description-list[data-labels="quiet"] .ui-description-item__title {
@@ -508,6 +600,7 @@
 .ui-description-item__description {
   color: var(--color-fg-muted);
   font: var(--type-auth-hint); /* auth.css:8 .hint 13px on the root's 1.5 */
+  overflow-wrap: anywhere;
 }
 .ui-description-item__action {
   flex: none;
@@ -522,6 +615,11 @@
   }
   .ui-description-item[data-action-placement="below"] .ui-description-item__action {
     flex: 1 0 100%;
+  }
+  /* The text takes the room beside the icon (a zero basis), so only the
+     action wraps to its own line, never the icon from its name. */
+  .ui-description-item[data-action-placement="below"] .ui-description-item__body {
+    flex: 1 1 0;
   }
   .ui-description-item[data-action-placement="below"] .ui-description-item__action .ui-inline {
     flex-wrap: wrap;
@@ -574,6 +672,13 @@
 }
 .ui-description-item--selectable .ui-description-item__title {
   font: var(--type-item-title); /* auth.css:8 .item.selectable strong */
+}
+/* A row with its own action beside selectable rows: the same title weight and tight body. */
+.ui-description-item[data-title-style="item"] .ui-description-item__body {
+  gap: var(--space-0);
+}
+.ui-description-item[data-title-style="item"] .ui-description-item__title {
+  font: var(--type-item-title);
 }
 .ui-description-item--selectable .ui-description-item__action {
   display: flex;
@@ -633,6 +738,10 @@
   overflow-wrap: anywhere;
   padding: var(--space-3); /* auth.css:10 .code 12px */
   user-select: all; /* auth.css:22 .setup-key */
+}
+
+.ui-setup-key[data-variant="pairing"] {
+  font: var(--type-otp);
 }
 .ui-backup-code-list {
   background: var(--color-surface-subtle); /* auth.css:23 .backup-code-list */
@@ -870,6 +979,11 @@
 }
 .ui-task-queue--list .ui-task-queue__application {
   color: var(--color-fg-muted);
+}
+/* A total row: the line a table adds up to, marked by the row rather than by
+   the table, so a table with no total is unchanged. */
+.ui-data-table tbody tr[data-total="true"] td {
+  font-weight: var(--weight-semibold);
 }
 /* Toolbar filter (Paper 5J-0 "Status"): a 36px secondary frame drawn by
    ::before, while the native select keeps the 44px task-surface hit area by
@@ -1229,10 +1343,18 @@
   color: var(--color-selection);
   font: var(--type-control);
 }
-/* The field combobox draws its own chevron only where a page asks for the
-   mock's select (`preferences` settings pages). */
-.ui-combobox--field > .ui-icon {
+.ui-combobox--field {
+  position: relative;
+}
+.ui-combobox--field[data-state="empty"] > .ui-icon {
   display: none;
+}
+.ui-combobox--field > .ui-icon {
+  display: block;
+  inset-block-end: var(--space-3);
+  inset-inline-end: var(--space-3);
+  pointer-events: none;
+  position: absolute;
 }
 .ui-appearance-preview__row .ui-status-badge {
   align-items: center;
@@ -1356,6 +1478,13 @@
 .ui-data-table--ruled td {
   padding: var(--space-3-5) var(--space-2);
 }
+/* A row with a choice in it (a radio) is as tall as the radio's touch target,
+   which is more than a line of text: centre its cells on one line and let the
+   target, not extra padding, set the height. */
+.ui-data-table--ruled tbody tr:has(.ui-radio) td {
+  padding-block: var(--space-1);
+  vertical-align: middle;
+}
 .ui-data-table--ruled th:first-child,
 .ui-data-table--ruled td:first-child {
   padding-inline-start: var(--space-3);
@@ -1382,6 +1511,12 @@
   block-size: var(--space-1-5);
   inline-size: var(--space-1-5);
 }
+[role="tab"] .ui-status-dot {
+  background: transparent;
+  gap: var(--space-0);
+  margin-inline-start: var(--space-1-5);
+  padding: var(--space-0);
+}
 .ui-status-dot--strong {
   font: var(--type-label);
   gap: var(--space-1-5);
@@ -1394,6 +1529,64 @@
 .ui-data-table--ruled .ui-link {
   min-block-size: var(--space-0);
   min-inline-size: var(--space-0);
+}
+/* What a row is called is its strongest text: a name link reads in the body
+   colour at medium weight, not the muted colour of a quiet link. */
+.ui-link--quiet[data-name="true"],
+.ui-link--quiet[data-name="true"][data-state="visited"] {
+  color: var(--color-fg);
+  font-weight: var(--weight-medium);
+}
+/* On a phone the name is the row's title: the title size, not the hint size. */
+.ui-stacked-row .ui-link--quiet[data-name="true"] {
+  font: var(--type-control);
+  font-weight: var(--weight-medium);
+}
+/* Filter menus carry a label above them: a button beside them lines up with
+   the menus' bottom edge, not the middle of label plus menu. */
+.ui-inline[data-controls="filters"] {
+  align-items: flex-end;
+}
+.ui-inline[data-controls="person"] {
+  flex-wrap: nowrap;
+  max-inline-size: 100%;
+}
+.ui-inline[data-controls="person"] > button {
+  flex: none;
+}
+.ui-inline[data-controls="person"] > [data-ui-component="badge"] {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-inline[data-controls="file-row"] {
+  align-items: center;
+  border-block-start: var(--border-default) solid var(--color-border);
+  flex-wrap: nowrap;
+}
+.ui-inline[data-controls="file-row"] > .ui-list-row {
+  border-block: var(--border-none);
+  flex: 1;
+  min-inline-size: 0;
+}
+.ui-inline[data-controls="figures"] > .ui-stat-tile {
+  flex: 0 0 auto;
+}
+/* A header with a long path wraps the path under the name and keeps its action
+   at the end of the line, never dropped beneath the text. */
+@media (min-width: 744px) {
+  .ui-inline--between[data-header="named"] {
+    flex-wrap: nowrap;
+  }
+  .ui-inline--between[data-header="named"] > .ui-stack {
+    flex: 1 1 0%;
+    overflow-wrap: anywhere;
+  }
+  .ui-inline--between[data-header="named"] > .ui-button {
+    flex: none;
+  }
 }
 .ui-data-table--ruled td .ui-status-dot {
   vertical-align: top;
@@ -1464,6 +1657,20 @@
   margin-block: calc((var(--space-5) - var(--target-coarse)) / 2);
   min-block-size: var(--target-coarse);
 }
+/* A title that may wrap: no touch frame with negative margins, which would pull the next line up under it. */
+.ui-stacked-row[data-title-lines="wrap"] .ui-link,
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
+  margin-block: var(--space-0);
+  min-block-size: var(--space-0);
+}
+.ui-stacked-row[data-title-lines="clamp"] .ui-link {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  display: -webkit-box;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .ui-stacked-row .ui-link,
 .ui-data-table--ruled .ui-link {
   text-decoration: none;
@@ -1530,6 +1737,19 @@
    help button is no taller than one without. */
 .ui-detail-row[data-label-width="wide"] {
   min-block-size: var(--target-min);
+}
+@media (max-width: 743px) {
+  .ui-detail-row[data-stack="phone"] {
+    align-items: start;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .ui-detail-row[data-stack="phone"] .ui-detail-row__label {
+    flex: none;
+  }
+  .ui-detail-row[data-stack="phone"] + .ui-detail-row[data-stack="phone"] {
+    margin-block-start: var(--space-3);
+  }
 }
 .ui-detail-row__value {
   color: var(--color-fg);
@@ -1612,6 +1832,9 @@
 .ui-list-row:last-child {
   border-block-end: var(--border-default) solid var(--color-border);
 }
+.ui-stack--none[role="list"] > [role="listitem"]:not(:last-child) > .ui-list-row:last-child {
+  border-block-end: var(--border-none);
+}
 .ui-list-row[data-selected="true"] {
   background: var(--color-surface-subtle);
 }
@@ -1665,18 +1888,63 @@
   color: var(--color-fg);
   font: var(--type-control);
 }
+.ui-list-row__title[data-middle="true"] {
+  display: flex;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  white-space: pre;
+}
+.ui-list-row__title-start {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ui-list-row__title-end {
+  flex: 0 0 auto;
+}
 .ui-list-row__detail {
   color: var(--color-fg-muted);
   font: var(--type-caption);
 }
-/* A clamped text keeps its first lines and ends in an ellipsis; the whole text
-   is the element's title. */
+.ui-text[data-lines="6"] {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  display: -webkit-box;
+  overflow: hidden;
+}
+.ui-text[data-lines="3"] {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
+  overflow: hidden;
+}
 .ui-text[data-lines="2"],
 .ui-list-row__detail[data-lines="2"] {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   display: -webkit-box;
   overflow: hidden;
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  font: var(--type-control);
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__headline > .ui-icon {
+  block-size: 1lh;
+  flex: none;
+}
+.ui-list-row:not([data-tone="default"]) .ui-list-row__title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.ui-list-row[data-tone="danger"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="danger"] .ui-list-row__title {
+  color: var(--color-destructive);
+}
+.ui-list-row[data-tone="warning"] .ui-list-row__headline > .ui-icon,
+.ui-list-row[data-tone="warning"] .ui-list-row__title {
+  color: var(--color-status-warning);
 }
 .ui-list-row__detail[data-tone="warning"] {
   color: var(--color-status-warning);
@@ -1692,6 +1960,9 @@
 .ui-data-table--ruled[data-inset="edge"] td:last-child {
   padding-inline-end: var(--space-6);
 }
+/* The row itself is tinted too, so on a phone, where the cells stack inside
+   the row's inset, the highlight spans the row as wide as its rule. */
+.ui-data-table--ruled tr[data-selected="true"],
 .ui-data-table--ruled tr[data-selected="true"] td {
   background: var(--color-surface-subtle);
 }
@@ -1711,6 +1982,9 @@
 .ui-data-table--ruled[data-inset="edge"][data-rows="double"] td {
   block-size: calc(var(--space-12) + var(--space-3) - var(--border-default));
 }
+.ui-data-table--ruled[data-inset="edge"][data-rows="auto"] td {
+  padding-block: var(--space-3);
+}
 .ui-data-table button.ui-data-table__select {
   background: transparent;
   border: var(--border-none);
@@ -1725,8 +1999,18 @@
   padding: var(--space-0);
   text-align: start;
 }
+/* A ruled table whose first cell is the row's button: that button is a tall tap
+   target with its text centred, so the other cells centre too and a row's four
+   cells share one text line. */
+.ui-data-table--ruled:has(.ui-data-table__select) td {
+  vertical-align: middle;
+}
 .ui-data-table__select > * {
   display: block;
+}
+/* A mark beside a name inside the row control stays a row. */
+.ui-data-table__select > .ui-inline {
+  display: flex;
 }
 
 @media (max-width: 743px) {
@@ -1778,15 +2062,20 @@
   padding: var(--space-0);
 }
 
-/* A combobox that is a form field looks like the text fields beside it: the
-   same height, border, type and width. */
 .ui-combobox--field select {
+  appearance: none;
   box-sizing: border-box;
   color: var(--color-fg);
   font: var(--type-field);
   inline-size: 100%;
   min-block-size: max(var(--size-control), var(--target-coarse));
-  padding: var(--space-2) var(--space-3);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3) var(--space-8);
+  text-overflow: ellipsis;
+}
+/* A combobox that failed validation has the same destructive border as a text field. */
+.ui-combobox select[aria-invalid="true"] {
+  border-color: var(--color-destructive);
 }
 /* Column headings kept for assistive technology and hidden visually, for a
    table whose rows explain themselves. */
@@ -1806,6 +2095,9 @@
 }
 .ui-stacked-row[data-inset="none"] {
   padding-inline: var(--space-0);
+}
+.ui-stacked-row[data-selected="true"] {
+  background: var(--color-surface-subtle);
 }
 
 /* Notification row: fixed lanes for the unread dot, the actor, the time and
@@ -1976,6 +2268,9 @@
   gap: var(--space-2);
   padding-block: var(--space-3);
 }
+.ui-notification-popover__message--action {
+  align-items: flex-start;
+}
 .ui-notification-popover__footer {
   border-block-start: var(--border-default) solid var(--color-border);
   margin-block-start: var(--space-2);
@@ -2056,4 +2351,471 @@
       (var(--target-coarse) - var(--space-5) - 2 * var(--border-default)) / 2
     );
   }
+}
+
+/*
+ * One figure with its label (Usage page). A row on a wide screen, stacked on a
+ * phone: `flex-wrap` plus a min width means three tiles read across a desktop
+ * and as three lines on 390px without a separate phone rule.
+ */
+.ui-stat-tile {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.ui-stat-tile__label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-fg-muted);
+  font: var(--type-row-title);
+}
+
+.ui-stat-tile__value {
+  /* Section heading, not hero: the figure is one of three, and a page heading
+     size would make an unknown count look like the point of the page. */
+  font: var(--type-heading-section);
+  font-variant-numeric: tabular-nums;
+  /* Long sums wrap rather than overflow: the figure is the content, so it may
+     break; every figure is money or a count, both of which wrap at a space. */
+  overflow-wrap: anywhere;
+}
+
+.ui-stat-tile__detail {
+  color: var(--color-fg-muted);
+  font: var(--type-caption);
+}
+
+/* A figure that opens its records: the number is the button, with a visible
+   focus ring and a coarse-pointer target, and the chosen one is marked by a
+   border rather than a colour alone. */
+.ui-stat-tile__action {
+  appearance: none;
+  background: transparent;
+  border: var(--border-default) solid transparent;
+  border-radius: var(--radius-control);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  margin-inline-start: calc(-1 * var(--space-1));
+  min-block-size: var(--target-min);
+  padding-block: 0;
+  padding-inline: var(--space-1);
+  text-align: start;
+}
+.ui-stat-tile__action:hover {
+  background: var(--color-surface-subtle);
+}
+.ui-stat-tile__action:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+/* The chosen figure marks the whole tile (label, number and line), not the
+   number alone. */
+.ui-stat-tile[data-selected="true"] {
+  border-radius: var(--radius-control);
+  /* A ring just outside the tile: it marks it without changing its size or its
+     place, and leaves the text clear of the line. */
+  outline: var(--border-emphasis) solid var(--color-selection);
+  outline-offset: var(--space-1);
+}
+@media (pointer: coarse) {
+  .ui-stat-tile__action {
+    min-block-size: var(--target-coarse);
+  }
+}
+
+/* One bar split into parts, with a key in words. The greys are mixed from the
+   foreground token so they follow light and dark; the "not recorded" part is
+   hatched, so it reads as absent evidence and not as one more category. */
+.ui-segmented-bar {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.ui-segmented-bar__bar {
+  background: var(--color-surface-subtle);
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-control);
+  display: flex;
+  min-block-size: var(--space-4);
+  overflow: hidden;
+}
+.ui-segmented-bar__part {
+  /* A page-coloured hairline between parts, so neighbouring greys stay apart. */
+  border-inline-end: var(--border-default) solid var(--color-surface);
+  flex-basis: 0;
+  min-inline-size: 2px;
+}
+/* The greys are the foreground role at four strengths, so they follow light and
+   dark; opacity sets the strength, as the rail allows no mixed colours. */
+.ui-segmented-bar__part[data-tone="first"],
+.ui-segmented-bar__swatch[data-tone="first"] {
+  background-color: var(--color-fg);
+  opacity: 0.9;
+}
+.ui-segmented-bar__part[data-tone="second"],
+.ui-segmented-bar__swatch[data-tone="second"] {
+  background-color: var(--color-fg);
+  opacity: 0.75;
+}
+.ui-segmented-bar__part[data-tone="third"],
+.ui-segmented-bar__swatch[data-tone="third"] {
+  background-color: var(--color-fg);
+  opacity: 0.62;
+}
+.ui-segmented-bar__part[data-tone="fourth"],
+.ui-segmented-bar__swatch[data-tone="fourth"] {
+  background-color: var(--color-fg);
+  opacity: 0.5;
+}
+.ui-segmented-bar__part[data-tone="unknown"],
+.ui-segmented-bar__swatch[data-tone="unknown"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-surface) 0 3px,
+    var(--color-fg) 3px 5px
+  );
+  opacity: 0.45;
+}
+.ui-segmented-bar__key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ui-segmented-bar__item {
+  align-items: baseline;
+  display: flex;
+  gap: var(--space-1);
+}
+.ui-segmented-bar__swatch {
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-control);
+  flex: none;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  align-self: center;
+}
+.ui-segmented-bar__name {
+  font: var(--type-row-title);
+}
+.ui-segmented-bar__detail {
+  color: var(--color-fg-muted);
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-line-chart {
+  color: var(--color-fg);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.ui-line-chart__plot {
+  display: block;
+  inline-size: 100%;
+}
+.ui-line-chart__band {
+  fill: currentColor;
+  fill-opacity: 0.12;
+}
+.ui-line-chart__band-label,
+.ui-line-chart__tick {
+  fill: currentColor;
+  font: var(--type-caption);
+}
+.ui-line-chart__point {
+  fill: currentColor;
+}
+.ui-line-chart__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--border-emphasis);
+}
+.ui-line-chart__ends {
+  color: var(--color-fg-muted);
+  display: flex;
+  font: var(--type-caption);
+  justify-content: space-between;
+}
+.ui-line-chart__description {
+  color: var(--color-fg-muted);
+  font: var(--type-body);
+}
+
+/* A combobox with a help tip: the tip sits one small gap after the label's word,
+   centred on its line, and the control below it is as wide as any other in its
+   stack. The label stays the control's label; it only lets its children join
+   the wrapper's grid. */
+.ui-combobox-help {
+  align-items: center;
+  column-gap: var(--space-1);
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  position: relative;
+  row-gap: var(--space-1);
+}
+.ui-combobox-help > .ui-combobox {
+  display: contents;
+}
+.ui-combobox-help .ui-combobox__label-text {
+  grid-column: 1;
+  grid-row: 1;
+}
+.ui-combobox__help {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  /* The tip is a touch target taller than the label's line; the negative
+   margin keeps it centred on the word without making the row taller. */
+  margin-block: calc(-1 * var(--target-coarse));
+}
+.ui-combobox-help select {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+/* A destination's page: the form takes up to 620px and a side column holds its
+   status and the test. Below the rail width there is one column and the
+   side column comes first, so a failing destination's test is the first thing
+   seen. */
+.ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--split {
+  align-items: start;
+  grid-template-columns: minmax(0, var(--layout-message))
+    var(--layout-inspector);
+}
+@media (max-width: 1279px) {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--split > :last-child {
+    order: -1;
+  }
+}
+/* The list: every cell of a row sits on one line, and the switch and the
+   button take the same width in every row, so nothing shifts between rows. */
+.ui-settings-content[data-page="installation-monitoring"] .ui-data-table--ruled td {
+  vertical-align: middle;
+}
+.ui-settings-content[data-page="installation-monitoring"] .ui-data-table--ruled td .ui-button {
+  min-inline-size: calc(var(--space-6) * 3);
+}
+/* On a phone the search takes the whole line, and the State filter and the count
+   sit under it. */
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="installation-monitoring"] .ui-search-field {
+    flex: 1 1 100%;
+    inline-size: 100%;
+  }
+}
+/* The chooser: each row is one link, a provider's mark, its name and its
+   sentence, with a chevron at the end. The sentence wraps inside its own
+   column, never under the mark, and the rules run the whole width. */
+.ui-settings-content[data-page="installation-monitoring-chooser"] [role="listitem"] > .ui-link {
+  align-items: center;
+  border-block-end: var(--border-default) solid var(--color-border);
+  color: var(--color-fg);
+  display: flex;
+  gap: var(--space-4);
+  padding-block: var(--space-3);
+  text-decoration: none;
+}
+.ui-settings-content[data-page="installation-monitoring-chooser"] [role="listitem"] > .ui-link .ui-stack {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+}
+.ui-settings-content[data-page="installation-monitoring-chooser"] [role="listitem"] > .ui-link:hover,
+.ui-settings-content[data-page="installation-monitoring-chooser"] [role="listitem"] > .ui-link:focus-visible {
+  background: var(--color-surface-subtle);
+}
+/* A phone row: the detail line takes the width and the switch sits at the end
+   of it, on the same line. */
+.ui-settings-content[data-page="installation-monitoring"] .ui-stacked-row .ui-inline {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.ui-settings-content[data-page="installation-monitoring"] .ui-stacked-row .ui-inline > .ui-text {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+}
+/* A destination's header: its name and what it is on the left, the Sending
+   switch on the right, level with the name. */
+.ui-settings-content[data-page="installation-monitoring-destination"] .bakery-page-header--split {
+  align-items: flex-start;
+  padding: var(--space-0);
+}
+.ui-settings-content[data-page="installation-monitoring-destination"] .bakery-page-header__summary {
+  flex-direction: row;
+}
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header--split,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header--split {
+  align-items: flex-start;
+  padding: var(--space-0);
+}
+.ui-settings-content[data-page="installation-alert-rule"] .bakery-page-header__summary,
+.ui-settings-content[data-page="installation-alert-channel"] .bakery-page-header__summary {
+  flex-direction: row;
+}
+/* A measurement: its box lines up with the label, and the help sits under the
+   label on the label's own left edge. The touch target is the whole label. */
+.ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox {
+  align-items: center;
+  flex-wrap: nowrap;
+  min-block-size: calc(var(--space-6));
+}
+.ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox input {
+  flex: none;
+  min-block-size: var(--space-0);
+  min-inline-size: var(--space-0);
+}
+.ui-settings-content[data-page="installation-monitoring-destination"] .ui-checkbox + .ui-text {
+  padding-inline-start: calc(var(--size-checkbox) + var(--space-2));
+}
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline--end[data-form-actions],
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--end[data-form-actions] {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+  .ui-settings-content[data-page="installation-monitoring-destination"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-channel"] .ui-inline > .ui-button,
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline > .ui-button {
+    inline-size: 100%;
+  }
+  .ui-settings-content[data-page="installation-alert-rule"] .ui-inline--split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ui-settings-content[data-page="installation-monitoring"] .ui-tabs__list,
+  .ui-settings-content[data-page="installation-alerts"] .ui-tabs__list {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+.ui-settings-content[data-page="installation-alerts"] .ui-data-table td {
+  vertical-align: middle;
+}
+
+.ui-settings-content[data-page="plugin-authoring"] fieldset[data-group="plain"] {
+  border: var(--border-none);
+  margin: var(--space-0);
+  min-inline-size: 0;
+  padding: var(--space-0);
+}
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="plugin-authoring"] form [role="group"] .ui-button,
+  .ui-settings-content[data-page="plugin-authoring"] [data-form-actions] .ui-button {
+    inline-size: 100%;
+  }
+  .ui-settings-content[data-page="plugin-authoring"] form [role="group"] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ui-settings-content[data-page="plugin-authoring"] [data-form-actions] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Usage's two filters share the title's row: the description beside the title
+   yields, and the filters keep their one line. */
+.ui-settings-content[data-page="installation-usage"] .ui-access-settings__actions {
+  flex-shrink: 0;
+}
+
+/* On a phone the empty state's action sits inside the dashed box, as it does on
+   a desktop: the box is the panel, not the copy alone. */
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="installation-usage"] .ui-access-settings__actions > .ui-stack {
+    flex: 1 1 100%;
+  }
+  .ui-settings-content[data-page="installation-usage"] .ui-access-settings__panel[data-tone="empty"] {
+    border: var(--border-default) dashed var(--color-control-border);
+    border-radius: var(--radius-overlay);
+    padding: var(--space-5);
+  }
+  .ui-settings-content[data-page="installation-usage"] .ui-access-settings__panel[data-tone="empty"] .ui-access-settings__panel-copy {
+    border: var(--border-none);
+    padding: var(--space-0);
+  }
+}
+
+/* How much of a limit is used: a bar, a fill that changes tone with the state,
+   and ticks where the state changes. The fill is plain, then warning, then
+   destructive; the page also writes the state, so colour is not the only cue.
+   The ticks are dark lines taller than the bar, so they show on an empty track
+   in both themes. */
+.ui-usage-meter {
+  display: grid;
+  margin: 0;
+}
+.ui-usage-meter__track {
+  padding-block: var(--space-1);
+  position: relative;
+}
+.ui-usage-meter__bar {
+  background: var(--color-surface-subtle);
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-control);
+  block-size: var(--space-3);
+  overflow: hidden;
+  position: relative;
+}
+.ui-usage-meter__fill {
+  background: var(--color-fg);
+  block-size: 100%;
+  display: block;
+  inset-block-start: 0;
+  position: absolute;
+}
+.ui-usage-meter[data-state="warning"] .ui-usage-meter__fill {
+  background: var(--color-status-warning);
+}
+.ui-usage-meter[data-state="paused"] .ui-usage-meter__fill {
+  background: var(--color-destructive);
+}
+.ui-usage-meter__mark {
+  background: var(--color-fg);
+  inline-size: var(--border-emphasis);
+  inset-block: 0;
+  position: absolute;
+  /* Centred on its position, whichever way the line runs. */
+  translate: -50% 0;
+}
+
+/* Storage settings: the description takes the content width, and on a phone
+   Save and Reset fill the line, Save first. */
+.ui-settings-content[data-page="organization-storage"]:has(> .ui-form-content) > .ui-auth-heading {
+  max-inline-size: none;
+}
+.ui-settings-content[data-page="organization-storage"] .ui-field .ui-inline {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.ui-settings-content[data-page="organization-storage"] .ui-field .ui-inline > :first-child {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.ui-settings-content[data-page="organization-storage"] .ui-field .ui-inline > :last-child {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 743px) {
+  .ui-settings-content[data-page="organization-storage"] [data-form-actions] {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ui-settings-content[data-page="organization-storage"] [data-form-actions] .ui-button {
+    inline-size: 100%;
+    min-block-size: var(--target-coarse);
+  }
+}
+.ui-menu button[data-tone="danger"] {
+  color: var(--color-destructive);
 }

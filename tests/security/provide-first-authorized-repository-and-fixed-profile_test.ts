@@ -43,6 +43,7 @@ import { integrationsBakeryMigrationSource } from "../../apps/server/src/modules
 import { deliveryBakeryMigrationSource } from "../../apps/server/src/modules/delivery/migrations.ts";
 import { mcpBakeryMigrationSource } from "../../apps/server/src/modules/mcp/migrations.ts";
 import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/knowledge/migrations.ts";
+import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
 import { projectsBakeryMigrationSource } from "../../apps/server/src/modules/projects/migrations.ts";
 import { migrateData } from "../../apps/server/src/platform/data-migrate.ts";
 import {
@@ -453,6 +454,7 @@ Deno.test(
         ...await loadMigrations(deliveryBakeryMigrationSource),
         ...await loadMigrations(mcpBakeryMigrationSource),
         ...await loadMigrations(knowledgeBakeryMigrationSource),
+        ...await loadMigrations(catalogBakeryMigrationSource),
       ]);
       await migrateData(owner, bakeryDataMigrations);
 
@@ -568,7 +570,7 @@ Deno.test(
         }),
       );
 
-      const FIXED_REQUEST_ID = "phase4-fixed-request-id";
+      const FIXED_REQUEST_ID = "00000000-0000-4000-8000-0000000000f4";
       const FIXED_TRACEPARENT =
         "00-33333333333333333333333333333333-4444444444444444-01";
 

@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode, Ref } from "react";
 import { IconGlyph, type IconGlyphName } from "../atoms/IconGlyph.tsx";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../feedback.css";
@@ -7,6 +7,11 @@ export type InlineNoticeProps =
   & SemanticNativeProps<HTMLAttributes<HTMLDivElement>>
   & {
     action?: ReactNode;
+    /**
+     * Opt-in: `below` lets the notice wrap on a phone so `action` takes its
+     * own full-width row under the text. Wider screens are unchanged.
+     */
+    actionLayout?: "end" | "below";
     children: ReactNode;
     /** Glyph that replaces the tone glyph, for example a clock for a wait. */
     icon?: IconGlyphName;
@@ -15,6 +20,7 @@ export type InlineNoticeProps =
     /** `page` insets a bar by the 32px page inset (p-18-0 coordination). */
     inset?: "none" | "page";
     onDismiss?: () => void;
+    ref?: Ref<HTMLDivElement>;
     state?: "default" | "dismissed";
     tone?: "neutral" | "information" | "success" | "warning" | "error";
   };
@@ -31,6 +37,7 @@ const TONE_GLYPH = {
 export function InlineNotice(
   {
     action,
+    actionLayout = "end",
     children,
     icon,
     inset = "none",
@@ -65,6 +72,7 @@ export function InlineNotice(
       ].filter(Boolean).join(" ")}
       role={tone === "error" ? "alert" : "status"}
       {...props}
+      data-action-layout={actionLayout === "below" ? "below" : undefined}
       data-inset={inset === "page" ? "page" : undefined}
       data-state={state}
       data-ui-component="inlineNotice"

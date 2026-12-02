@@ -6,6 +6,7 @@ import {
   uuid,
   type VersionRow,
 } from "./helpers/library-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 
@@ -100,6 +101,17 @@ for (
       await shot(page, "library-built-in-rows");
     });
 
+    test("Escape on Make a copy closes it and returns focus to the row's button", async ({ page }) => {
+      await open(page, WORLD, "/library");
+      const button = builtIn(page).locator("[data-library-id=fixed-coding]")
+        .getByRole("button", { name: "Make a copy of Fixed coding" });
+      await button.click();
+      await expect(dialog(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(button).toBeFocused();
+    });
+
     test("a member sees the built-in rows without Make a copy", async ({ page }) => {
       await open(page, { ...WORLD, role: "developer" }, "/library");
       await expect(builtIn(page).getByRole("link", { name: "Fixed coding" }))
@@ -124,7 +136,8 @@ for (
         "Built-in workflows cannot be changed. Make a copy to edit it.",
       );
       await expect(root).toContainText("Steps in version 3");
-      const steps = root.locator("[data-step-id]");
+      // The diagram draws "How it starts" first, then one card per step.
+      const steps = root.locator("[data-card]:not([data-card=start])");
       await expect(steps).toHaveCount(3);
       await expect(steps.nth(0)).toContainText("Write the task brief");
       await expect(steps.nth(1)).toContainText("Implement");
@@ -158,6 +171,7 @@ for (
       );
       await page.getByRole("button", { name: "Back to the library" }).click();
       await expect(page).toHaveURL("/library");
+      await expectBackSkipsDeadEnd(page, /\/library\/built-in\/nope/);
     });
 
     test("Make a copy from the page asks for a name, says it starts as a draft, creates the workflow and its steps, and opens it", async ({ page }) => {
@@ -187,6 +201,9 @@ for (
       }]);
       expect(seen.versionsCreated).toHaveLength(1);
       expect(seen.versionsCreated[0]?.definition).toEqual({
+        apiVersion: "bakery.dev/v1",
+        kind: "workflow",
+        name: "fixed-coding-reviewed",
         steps: [
           { id: "brief", uses: "task.brief" },
           { id: "implement", uses: "harness.implement" },
@@ -198,7 +215,7 @@ for (
         "Our release flow",
       );
       await expect(page.getByTestId("workflow-page")).toContainText(
-        "Not used yet",
+        "To use this workflow, publish a version in the editor.",
       );
     });
 

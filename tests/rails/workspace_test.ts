@@ -50,6 +50,25 @@ Deno.test("workspace declares the server, worker, contracts, and config packages
   }
 });
 
+Deno.test("the integration lane may read network interfaces for the DNS helper", async () => {
+  const runner = await read("scripts/run-tests.ts");
+  assert(
+    runner.includes(
+      'lane === "integration"\n    ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]',
+    ),
+  );
+  assert(
+    !/lane === "unit"[^\n]*\n\s+\? \["--allow-sys=[^"]*networkInterfaces/.test(
+      runner,
+    ),
+  );
+});
+
+Deno.test("packageManager pins the exact pnpm an older pnpm switches to", async () => {
+  const rootPackage = JSON.parse(await read("package.json"));
+  assertEquals(rootPackage.packageManager, "pnpm@12.23.0");
+});
+
 Deno.test("lint gate names every workspace package directory", async () => {
   const rootPackage = JSON.parse(await read("package.json"));
   const directories: string[] = [];
@@ -230,7 +249,7 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
   assert(workerOverridePair.includes("mode: 0400"));
   assertEquals(
     JSON.parse(await read("package.json")).packageManager,
-    "pnpm@10.33.0",
+    "pnpm@12.23.0",
   );
   const rootPackage = JSON.parse(await read("package.json"));
   const serverPackage = JSON.parse(await read("apps/server/package.json"));
@@ -267,8 +286,8 @@ Deno.test("startup, migration, and dispatch tasks are explicitly uncached", asyn
     rootPackage.scripts["test:browser"],
     "playwright test --config tests/browser/playwright.config.ts",
   );
-  assertEquals(rootPackage.devDependencies["@playwright/test"], "1.63.0");
-  assertEquals(rootPackage.devDependencies["@axe-core/playwright"], "4.13.0");
+  assertEquals(rootPackage.devDependencies["@playwright/test"], "1.65.1");
+  assertEquals(rootPackage.devDependencies["@axe-core/playwright"], "4.14.1");
   const migrationSources = [
     "src/platform/migrations",
     "src/modules/auth/migrations",
@@ -684,7 +703,7 @@ Deno.test("generated contract inventory is fresh and projects runtime capabiliti
     [...implementedActions].sort(),
   );
   assertEquals(generated.implementedActions, [...implementedActions]);
-  assertEquals(generated.compatibilityDigest, source.compatibilityDigest);
+  assertEquals(generated.compatibilityDigest, undefined);
   assertEquals(generated.actions, source.actions);
   assertEquals(generated.openapi, source.openapi);
   for (const [name, schema] of Object.entries(source.schemas)) {
@@ -986,9 +1005,9 @@ Deno.test("a scheduled red run records itself as a tracking issue", async () => 
     job.get("if"),
     "${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly_signal)) }}",
   );
-  // It runs after the aggregate and cannot gate it: a signal bug must never
-  // turn a green nightly red.
-  assertEquals(job.toJSON().needs, ["aggregate"]);
+  // It runs after the aggregate and the nightly load job (not in aggregate)
+  // and cannot gate them: a signal bug must never turn a green nightly red.
+  assertEquals(job.toJSON().needs, ["aggregate", "load"]);
   const permissions = job.toJSON().permissions;
   assertEquals(permissions.issues, "write");
   assertEquals(permissions.contents, "read");

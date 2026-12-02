@@ -4,9 +4,11 @@ import type {
   WorkflowReferenceNode,
   WorkflowSemanticDocument,
 } from "../schema.ts";
+import { documentOutputSlot } from "../document-slots.ts";
 import { isSecretName } from "../secrets.ts";
 import type { ObjectField, ValueType } from "../types.ts";
 import {
+  eachContext,
   type FlowIndex,
   type FlowNode,
   guardsOf,
@@ -52,9 +54,25 @@ const REPEAT_OUTCOMES: readonly string[] = Object.freeze([
   "timed_out",
 ]);
 
+const FOR_EACH_OUTCOMES: readonly string[] = Object.freeze([
+  "completed",
+  "canceled",
+  "failed",
+  "timed_out",
+]);
+
 function field(type: ValueType, required = true): ObjectField {
   return { type, required, sensitive: false };
 }
+
+const ARTIFACT_REFERENCE: ValueType = {
+  kind: "object",
+  fields: new Map<string, ObjectField>([
+    ["artifactId", field({ kind: "string", format: "uuid" } as ValueType)],
+    ["versionId", field({ kind: "string", format: "uuid" } as ValueType)],
+    ["sha256", field({ kind: "string" } as ValueType)],
+  ]),
+};
 
 /** Type of `$step.<wait>`: its outcome and, for event waits, the payload. */
 export function waitOutputType(
@@ -308,6 +326,13 @@ function resolveStep(
         ) {
           return untypedResolution(path.slice(position + 1));
         }
+        if (authored.kind === "action" && segment === "outputs") {
+          const slot = documentOutputSlot(authored.action, authored.outputs);
+          if (slot === undefined || path[position + 1] !== slot) {
+            return fieldUnknown;
+          }
+          return finishWalk(ARTIFACT_REFERENCE, path.slice(position + 2));
+        }
         const output = authored.kind === "wait"
           ? waitOutputType(authored, env.catalog)
           : env.catalog.resolveAction(authored.action)?.output;
@@ -377,6 +402,41 @@ function resolveStep(
         position += 1;
         continue;
       }
+      case "forEach": {
+        if (segment === undefined) return fieldUnknown;
+        if (segment === "iterations" || segment === "outcome") {
+          const failure = flowCheck(reader, flow, undefined);
+          if (failure) return { ok: false, code: failure };
+          return finishWalk(
+            segment === "iterations"
+              ? { kind: "number", integer: true }
+              : { kind: "string", enum: FOR_EACH_OUTCOMES },
+            path.slice(position + 1),
+          );
+        }
+        if (Object.hasOwn(authored.collect ?? {}, segment)) {
+          if (isSecretName(segment)) {
+            return { ok: false, code: "reference_secret_forbidden" };
+          }
+          const failure = flowCheck(reader, flow, undefined);
+          if (failure) return { ok: false, code: failure };
+          return finishWalk(
+            {
+              kind: "list",
+              item: flow.forEachExports.get(segment) ?? { kind: "json" },
+            },
+            path.slice(position + 1),
+          );
+        }
+        const scope = flow.bodyScope!;
+        if (!scope.byId.has(segment)) return fieldUnknown;
+        if (!insideScope(reader, scope)) {
+          return { ok: false, code: "reference_each_scope" };
+        }
+        node = scope.byId.get(segment)!;
+        position += 1;
+        continue;
+      }
       case "parallel": {
         if (segment === undefined) return fieldUnknown;
         const lane = flow.lanes.get(segment);
@@ -411,6 +471,7 @@ function resolveStep(
  * Resolves one typed reference at a reader position. `$input.*` names a
  * declared workflow input; `$task.*` walks the catalog task type;
  * `$repeat.currentCandidate.*` reads the enclosing repeat's candidate;
+ * `$each.<as>.*` reads the current item of the enclosing forEach named `as`;
  * `$step.*` walks absolute node paths from the workflow root, descending into
  * containers by the scope rules and stopping at an action output or a
  * container export. A failure carries only a code: nothing submitted is
@@ -455,6 +516,11 @@ export function resolveReference(
         return { ok: false, code: "reference_field_unknown" };
       }
       return finishWalk(reader.repeat.candidate, path.slice(1));
+    }
+    case "each": {
+      const loop = eachContext(reader.scope, path[0]!);
+      if (!loop) return { ok: false, code: "reference_each_scope" };
+      return finishWalk(loop.eachItem, path.slice(1));
     }
     case "step":
       return resolveStep(env, reader, path);

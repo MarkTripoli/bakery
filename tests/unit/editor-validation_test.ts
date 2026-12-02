@@ -1,10 +1,14 @@
 import { assertEquals } from "@std/assert";
 import {
+  nodeIdAt,
+  problemSentence,
   problemsOf,
-  stepIndexOf,
+  SKILL_PROBLEM_SENTENCE,
   stepProblemLine,
   stepProblemLines,
+  unboundActionsOf,
   type ValidationProblem,
+  withoutUnboundAgent,
 } from "../../apps/web/src/pages/library/editor-validation.ts";
 
 const problem = (
@@ -12,32 +16,51 @@ const problem = (
   message = "That is not right.",
 ): ValidationProblem => ({ path, code: "rejected", message });
 
-Deno.test("a pointer names the step it points into", () => {
-  assertEquals(stepIndexOf("/steps/2/uses"), 2);
-  assertEquals(stepIndexOf("/steps/0"), 0);
-  assertEquals(stepIndexOf("/steps/12/agentVersionId"), 12);
+const GROUPED = {
+  steps: [
+    {
+      id: "flow",
+      steps: [{ id: "brief" }, { id: "check", with: { items: [{ id: "x" }] } }],
+    },
+    { id: "repair", repeat: { max: 2, steps: [{ id: "repair_check" }] } },
+  ],
+};
+
+Deno.test("a pointer names the deepest node it points into", () => {
+  assertEquals(nodeIdAt("/steps/0/steps/1/with", GROUPED), "check");
+  assertEquals(nodeIdAt("/steps/0/steps/1/with/items/0/id", GROUPED), "check");
+  assertEquals(nodeIdAt("/steps/0", GROUPED), "flow");
+  assertEquals(
+    nodeIdAt("/steps/1/repeat/steps/0/uses", GROUPED),
+    "repair_check",
+  );
 });
 
-Deno.test("a pointer that names no single step names the workflow", () => {
-  assertEquals(stepIndexOf(""), null);
-  assertEquals(stepIndexOf("/steps"), null);
-  assertEquals(stepIndexOf("/name"), null);
-  assertEquals(stepIndexOf("/steps/uses"), null);
-  assertEquals(stepIndexOf("/steps/-1"), null);
-  assertEquals(stepIndexOf("/steps/01"), null);
-  assertEquals(stepIndexOf("/steps/1/uses/2"), 1);
+Deno.test("a pointer that names no node names none", () => {
+  for (
+    const path of [
+      "",
+      "/steps",
+      "/name",
+      "/steps/uses",
+      "/steps/-1",
+      "/steps/01",
+    ]
+  ) assertEquals(nodeIdAt(path, GROUPED), null, path);
 });
 
-Deno.test("problems sort into their step and into the workflow", () => {
+Deno.test("problems sort into their node, the workflow and the undrawn", () => {
   const sorted = problemsOf([
-    problem("/steps/1/uses"),
+    problem("/steps/0/steps/1/uses"),
     problem(""),
-    problem("/steps/1/agentVersionId", "Two messages or the same step."),
+    problem("/steps/0/steps/1/with", "Two messages on the same step."),
     problem("/name"),
-  ]);
+    problem("/steps/9/uses"),
+  ], GROUPED);
   assertEquals(sorted.workflow.length, 2);
-  assertEquals(sorted.byStep.get(1)?.length, 2);
-  assertEquals(sorted.byStep.has(0), false);
+  assertEquals(sorted.byStep.get("check")?.length, 2);
+  assertEquals(sorted.byStep.has("brief"), false);
+  assertEquals(sorted.unmapped.length, 1);
 });
 
 Deno.test("a step's line is its first sentence, with no count", () => {
@@ -52,12 +75,11 @@ Deno.test("a step's line is its first sentence, with no count", () => {
   assertEquals(
     stepProblemLine([{
       path: "/steps/0",
-      code: "model_agent_unbound",
+      code: "action_not_executable",
       message: "validator text",
     }]),
-    "This step has no agent to run it, and agents cannot be chosen on this " +
-      "page yet. Delete the step, or ask an administrator to set the " +
-      "workflow's agents.",
+    "This kind of step cannot run yet. Delete it or put another step in its " +
+      "place.",
   );
   // The card and the list show one sentence; how many more there are is the
   // problems chip's job, not a "(+1)" glued to the end of a sentence (#67 UX
@@ -78,4 +100,42 @@ Deno.test("a step's line is its first sentence, with no count", () => {
     ]).length,
     2,
   );
+});
+
+Deno.test("the three reasons a skill needs a choice read as one sentence, and it is not the fallback", () => {
+  for (
+    const code of [
+      "step_skill_slot_open",
+      "step_skill_stopped",
+      "step_skill_unavailable",
+    ]
+  ) {
+    assertEquals(problemSentence(code), SKILL_PROBLEM_SENTENCE);
+  }
+  assertEquals(SKILL_PROBLEM_SENTENCE, "A skill on this step needs a choice.");
+  // A step with a skill code and a step setting problem keeps both lines, in report order.
+  assertEquals(
+    stepProblemLines([
+      { path: "/steps/1/skills", code: "step_skill_slot_open", message: "x" },
+      { path: "/steps/1/uses", code: "step_skill_stopped", message: "x" },
+    ]).length,
+    2,
+  );
+});
+
+Deno.test("an unbound agent is advice: it leaves the problems and names its actions", () => {
+  const warning = {
+    path: "/steps/1/steps/0/uses",
+    code: "model_agent_unbound",
+    message: "x",
+  };
+  const real = problem("/steps/0");
+  assertEquals(withoutUnboundAgent([warning, real]), [real]);
+  const definition = {
+    steps: [{ uses: "task.brief" }, { steps: [{ uses: "agent.freeform" }] }],
+  };
+  assertEquals([...unboundActionsOf([warning, real], definition)], [
+    "agent.freeform",
+  ]);
+  assertEquals(unboundActionsOf([real], definition).size, 0);
 });

@@ -1,3 +1,4 @@
+import { boundedPostgresMutation } from "../../platform/bounded-mutation.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import {
   requireCommandMetadata,
@@ -21,10 +22,6 @@ import {
   encodeCursor,
 } from "../../platform/cursor.ts";
 import { nextOrganizationSequence } from "../../platform/event-clock.ts";
-import {
-  POSTGRES_UNIQUE_VIOLATION,
-  postgresErrorCode,
-} from "../../platform/postgres-errors.ts";
 import { accessScopeClause } from "../auth/application/bindings.ts";
 import {
   encodedByteLength,
@@ -294,27 +291,14 @@ async function readActiveBranchLock(
   return parsed.data.branches;
 }
 
-async function boundedMutation<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof StandardError) throw error;
-    const code = postgresErrorCode(error);
-    if (code === POSTGRES_UNIQUE_VIOLATION) {
-      // #65: name which uniqueness rule refused, so a client can say whether
-      // the short name is taken or the repository was already added.
+function boundedMutation<T>(work: () => Promise<T>): Promise<T> {
+  return boundedPostgresMutation(work, {
+    checkViolationIsUnprocessable: true,
+    conflictParams: (error) => {
       const reason = UNIQUE_CONFLICT_REASONS[constraintOf(error) ?? ""];
-      throw new StandardError({
-        code: "STATE_CONFLICT",
-        cause: error,
-        ...(reason ? { params: { reason } } : {}),
-      });
-    }
-    if (["22001", "22P02", "23502", "23503", "23514"].includes(code ?? "")) {
-      throw new StandardError({ code: "UNPROCESSABLE", cause: error });
-    }
-    throw error;
-  }
+      return reason ? { reason } : undefined;
+    },
+  });
 }
 
 /**
@@ -771,9 +755,80 @@ export async function getRepository(context: ActionContext) {
       where organization_id = $1 and repository_id = $2`,
     [organizationId, repositoryId],
   );
+  const checks = await transaction.query<{
+    latest_readiness: string | null;
+    latest_observed_at: Date | null;
+    latest_revision: number | null;
+    latest_check_id: string | null;
+    passed_observed_at: Date | null;
+    passed_revision: number | null;
+  }>(
+    `select latest.readiness as latest_readiness,
+            latest.observed_at as latest_observed_at,
+            latest.profile_revision as latest_revision,
+            latest.check_id as latest_check_id,
+            passed.observed_at as passed_observed_at,
+            passed.profile_revision as passed_revision
+       from (select 1) as anchor
+       left join lateral (
+         select readiness, observed_at, profile_revision,
+                payload->>'inspectionId' as check_id
+           from bakery.repository_profile_observations
+          where organization_id = $1 and application_id = $2
+            and repository_id = $3
+          order by observed_at desc, id desc
+          limit 1
+       ) latest on true
+       left join lateral (
+         select observed_at, profile_revision
+           from bakery.repository_profile_observations
+          where organization_id = $1 and application_id = $2
+            and repository_id = $3 and readiness = 'eligible'
+          order by observed_at desc, id desc
+          limit 1
+       ) passed on true`,
+    [organizationId, row.application_id, repositoryId],
+  );
+  const check = checks.rows[0];
   return {
     ...toRepository(row),
     nextProfileRevision: Number(next.rows[0]?.next ?? 1),
+    ...checkHistoryOf(check),
+  };
+}
+
+type CheckResult = "passed" | "failed";
+
+function checkHistoryOf(
+  check:
+    | {
+      latest_readiness: string | null;
+      latest_observed_at: Date | null;
+      latest_revision: number | null;
+      latest_check_id: string | null;
+      passed_observed_at: Date | null;
+      passed_revision: number | null;
+    }
+    | undefined,
+) {
+  const finished = check?.latest_observed_at ?? null;
+  const passed = check?.passed_observed_at ?? null;
+  return {
+    latestCheckResult:
+      (finished === null
+        ? null
+        : check?.latest_readiness === "eligible"
+        ? "passed"
+        : "failed") as CheckResult | null,
+    latestCheckFinishedAt: finished === null ? null : toIso(finished),
+    latestCheckProfileRevision: finished === null
+      ? null
+      : Number(check?.latest_revision),
+    latestCheckId: finished === null ? null : check?.latest_check_id ?? null,
+    lastPassedAt: passed === null ? null : toIso(passed),
+    lastPassedProfileRevision: passed === null
+      ? null
+      : Number(check?.passed_revision),
   };
 }
 

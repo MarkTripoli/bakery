@@ -3,6 +3,7 @@ import type { ActionContext } from "../../packages/contracts/src/action-registry
 import { StandardError } from "../../packages/contracts/src/http.ts";
 import type { PgTransactionClient } from "../../apps/server/src/platform/database.ts";
 import {
+  capBudgetAtWorkflowCeiling,
   resolveDependencyReadiness,
   toRun,
   validateBudgetLimitUsd,
@@ -86,6 +87,69 @@ Deno.test("fixed workflow repository requirements use declarative markers", () =
       steps: [{
         id: "maintenance",
         repository: "$input.repositoryId",
+      }],
+    }),
+    true,
+  );
+  assertEquals(
+    workflowRequiresRepository({
+      ...WORKFLOW,
+      steps: [{
+        id: "cases",
+        forEach: {
+          items: "$step.prepare.cases",
+          max: 2,
+          as: "case",
+          steps: [{ id: "nested", requires: ["git"] }],
+        },
+      }],
+    }),
+    true,
+  );
+  assertEquals(
+    workflowRequiresRepository({
+      ...WORKFLOW,
+      steps: [{
+        id: "cases",
+        forEach: {
+          items: "$step.prepare.cases",
+          max: 2,
+          as: "case",
+          steps: [{
+            id: "nested",
+            with: { target: "$each.case.repositoryId" },
+          }],
+        },
+      }],
+    }),
+    true,
+  );
+  assertEquals(
+    workflowRequiresRepository({
+      ...WORKFLOW,
+      steps: [{
+        id: "cases",
+        forEach: {
+          items: "$step.prepare.cases",
+          max: 2,
+          as: "case",
+          steps: [{ id: "nested", with: { note: "$each.case.name" } }],
+        },
+      }],
+    }),
+    false,
+  );
+  assertEquals(
+    workflowRequiresRepository({
+      ...WORKFLOW,
+      steps: [{
+        id: "cases",
+        forEach: {
+          items: "$step.prepare.repositoryId",
+          max: 2,
+          as: "case",
+          steps: [{ id: "nested", with: { note: "$each.case.name" } }],
+        },
       }],
     }),
     true,
@@ -478,6 +542,7 @@ Deno.test("run projection marks admission budget accounting as unknown", () => {
     inngest_run_id: null,
     status: "queued",
     budget_limit_usd: "0.005000",
+    environment: "live",
     started_at: null,
     finished_at: null,
     created_at: "2026-09-19T00:00:00.000Z",
@@ -508,6 +573,18 @@ Deno.test("dependency readiness distinguishes completed and incomplete prerequis
     resolveDependencyReadiness([{ taskId: "task-1", status: "active" }]),
     { status: "blocked", reason: "dependency_incomplete" },
   );
+});
+
+Deno.test("a run's budget is the requester's limit capped by the workflow ceiling", () => {
+  assertEquals(capBudgetAtWorkflowCeiling("12", 5), "5");
+  assertEquals(capBudgetAtWorkflowCeiling("5", 5), "5");
+  assertEquals(capBudgetAtWorkflowCeiling("2.50", 5), "2.50");
+  assertEquals(capBudgetAtWorkflowCeiling(undefined, 5), "5");
+  assertEquals(capBudgetAtWorkflowCeiling(undefined, 500), "200");
+  assertEquals(capBudgetAtWorkflowCeiling("0", 5), "0");
+  assertEquals(capBudgetAtWorkflowCeiling("0.00", 5), "0.00");
+  assertEquals(capBudgetAtWorkflowCeiling(undefined, undefined), "0");
+  assertEquals(capBudgetAtWorkflowCeiling("12", undefined), "12");
 });
 
 Deno.test("run admission enforces the USD cap and UTF-8 input bounds", () => {

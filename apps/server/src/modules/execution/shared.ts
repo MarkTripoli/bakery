@@ -1,13 +1,23 @@
 import type { ExecutionTelemetry } from "./telemetry.ts";
+import type { PluginBroker } from "../catalog/plugin-broker.ts";
+import type { ScopedOrganizationBlobStore } from "../catalog/blob-store.ts";
 import { type Context, type MiddlewareHandler } from "hono";
-import type { BudgetRuntimeConfig, SecretsKeyConfig } from "@bakery/config";
+import type {
+  AgentSpawnConfig,
+  BudgetRuntimeConfig,
+  SecretsKeyConfig,
+} from "@bakery/config";
 import { z } from "zod";
 import {
   contractSchemas,
   type OrganizationId,
   organizationId,
 } from "@bakery/contracts/contracts";
-import { parseIdempotencyKey, StandardError } from "@bakery/contracts/http";
+import {
+  parseIdempotencyKey,
+  StandardError,
+  suppliedCorrelationId,
+} from "@bakery/contracts/http";
 import type { AuthVariables } from "../auth/middleware.ts";
 import {
   resolveOrganizationActor,
@@ -18,6 +28,8 @@ import type { PgDatabase, PgTransactionClient } from "@bakery/persistence";
 import { loadWorkerIdentity, withPgTransaction } from "@bakery/persistence";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { reconcileFailedLifecycleTasks } from "../work/coordination-projection.ts";
+import type { SessionToolRegistry } from "./session-registry.ts";
+import type { McpInvokeDeps } from "../mcp/invoke.ts";
 
 const ENROLLMENT_TTL_MS = 10 * 60 * 1000;
 
@@ -125,11 +137,38 @@ type ExecutionRouteOptions = {
   telemetry?: ExecutionTelemetry;
   database: PgDatabase;
   browserSession: MiddlewareHandler<{ Variables: AuthVariables }>;
+  /** The session middleware that also accepts access tokens, for file reads only; see the artifact resource routes. */
+  tokenSession?: MiddlewareHandler<{ Variables: AuthVariables }>;
   publicBaseUrl: string;
   secret: string;
   budget?: BudgetRuntimeConfig;
+  /** Bounds on what an agent may spawn and steer (#413); defaults when absent. */
+  agentSpawn?: AgentSpawnConfig;
   secretsKey?: SecretsKeyConfig;
   secretsFetch?: typeof fetch;
+  /**
+   * The operations a worker session may call through the tool gateway (#401).
+   * Absent leaves the gateway unmounted rather than serving routes that would
+   * refuse every call.
+   */
+  sessionTools?: SessionToolRegistry;
+  /**
+   * The install-scoped broker plugin jobs reach through their worker (#29).
+   * Absent leaves the relay route answering "not found".
+   */
+  pluginBroker?: PluginBroker;
+  /**
+   * Where plugin version bundles live, for the route that hands a contained job
+   * its code. Absent when no object store is configured; the route then fails
+   * closed.
+   */
+  pluginBundles?: Pick<ScopedOrganizationBlobStore, "stat" | "read">;
+  /**
+   * The pinned-tool door the worker tool gateway sends MCP calls through
+   * (#436). Absent leaves `worker.invokeTool` and the effective-tools listing
+   * unmounted.
+   */
+  toolGateway?: McpInvokeDeps;
 };
 
 type HostRow = {
@@ -609,9 +648,10 @@ type RequestMetadata = {
 };
 
 function requestMetadata(context: Context): RequestMetadata {
-  const requestId = context.req.header("x-request-id")?.trim() ||
+  const requestId = suppliedCorrelationId(context.req.header("x-request-id")) ??
     crypto.randomUUID();
-  const traceId = context.req.header("x-trace-id")?.trim() || requestId;
+  const traceId = suppliedCorrelationId(context.req.header("x-trace-id")) ??
+    requestId;
   return { requestId, traceId };
 }
 type ExecutionEventScope = {

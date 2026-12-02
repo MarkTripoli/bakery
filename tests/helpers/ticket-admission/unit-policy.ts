@@ -3,11 +3,14 @@ import { StandardError } from "../../../packages/contracts/src/http.ts";
 import { defaultTicketSourcePolicy } from "../../../packages/contracts/src/ticket-admission.ts";
 import {
   automaticAdmissionAllowed,
+  chosenWorkflowId,
   intentFromLabels,
   labelsCoverIntent,
   parseOffsetInstant,
   parseTicketSourcePolicy,
   requestedIntentFromLabels,
+  storedTicketSourcePolicy,
+  workflowRequired,
 } from "../../../apps/server/src/modules/work/ticket-policy.ts";
 
 /**
@@ -25,10 +28,10 @@ function policyDocument(): Record<string, unknown> {
   >;
 }
 
-function withDelegation(githubActorIds: unknown): Record<string, unknown> {
+function withDelegation(externalActorIds: unknown): Record<string, unknown> {
   return {
     ...policyDocument(),
-    delegation: { principalId: crypto.randomUUID(), githubActorIds },
+    delegation: { principalId: crypto.randomUUID(), externalActorIds },
   };
 }
 
@@ -47,12 +50,12 @@ Deno.test("issue 82 unit policy: the default and a delegated policy parse to the
   const principalId = crypto.randomUUID();
   const delegated = parseTicketSourcePolicy({
     ...policyDocument(),
-    delegation: { principalId, githubActorIds: ["1001", "1002"] },
+    delegation: { principalId, externalActorIds: ["1001", "1002"] },
     automatic: { enabled: true, since: SINCE },
   });
   assertEquals(delegated.delegation, {
     principalId,
-    githubActorIds: ["1001", "1002"],
+    externalActorIds: ["1001", "1002"],
   });
   assertEquals(delegated.automatic, { enabled: true, since: SINCE });
 });
@@ -74,7 +77,7 @@ Deno.test("issue 82 unit policy: unknown keys are refused at every level", () =>
     ...policyDocument(),
     delegation: {
       principalId: crypto.randomUUID(),
-      githubActorIds: ["1"],
+      externalActorIds: ["1"],
       x: 1,
     },
   });
@@ -82,21 +85,32 @@ Deno.test("issue 82 unit policy: unknown keys are refused at every level", () =>
   refused({ ...policyDocument(), version: 2 });
 });
 
-Deno.test("issue 82 unit policy: delegation holds 1 to 25 unique numeric GitHub ids", () => {
+Deno.test("issue 82 unit policy: delegation holds 1 to 25 unique opaque actor ids", () => {
   const ids = (count: number) =>
     Array.from({ length: count }, (_, index) => String(5000 + index));
   parseTicketSourcePolicy(withDelegation(ids(1)));
   parseTicketSourcePolicy(withDelegation(ids(25)));
   refused(withDelegation(ids(26)));
   refused(withDelegation([]));
-  refused(withDelegation(["octocat"]));
-  refused(withDelegation(["12a"]));
-  refused(withDelegation(["012"]));
+
+  // Actor ids are opaque now. GitHub numbers its users, but Linear uses UUIDs
+  // and Jira uses account ids, so "numeric" is no longer a property admission
+  // may rely on: a login, a UUID and a leading-zero key are all acceptable.
+  parseTicketSourcePolicy(withDelegation(["octocat"]));
+  parseTicketSourcePolicy(withDelegation(["12a"]));
+  parseTicketSourcePolicy(withDelegation(["012"]));
+  parseTicketSourcePolicy(withDelegation([
+    "8f2b0e1c-1a2b-4c3d-9e8f-0a1b2c3d4e5f",
+  ]));
+  // What is still refused: a non-string, an empty id, an over-long id, and a
+  // duplicate.
   refused(withDelegation([12]));
+  refused(withDelegation([""]));
+  refused(withDelegation(["a".repeat(201)]));
   refused(withDelegation(["12", "12"]));
   refused({
     ...policyDocument(),
-    delegation: { principalId: "not-a-uuid", githubActorIds: ["1"] },
+    delegation: { principalId: "not-a-uuid", externalActorIds: ["1"] },
   });
 });
 
@@ -225,6 +239,58 @@ Deno.test("issue 82 unit policy: a renamed label is read by its new name only", 
   );
 });
 
+Deno.test("a label pinned by its stable id keeps its meaning after a rename on the provider (#407)", () => {
+  const pinned = parseTicketSourcePolicy({
+    ...policyDocument(),
+    labels: {
+      execute: EXECUTE,
+      planOnly: PLAN_ONLY,
+      hold: "bakery:hold",
+      ids: { execute: "L_exec", planOnly: null, hold: "L_hold" },
+    },
+  });
+  const renamed = { names: ["agent go"], ids: ["L_exec"] };
+  assertEquals(intentFromLabels(renamed, pinned), {
+    intent: "start",
+    hold: false,
+  });
+  assertEquals(
+    intentFromLabels({ names: [EXECUTE], ids: ["L_other"] }, pinned),
+    { intent: null, hold: false },
+    "the old name on another label asks for nothing",
+  );
+  assertEquals(
+    intentFromLabels({
+      names: ["agent go", "paused"],
+      ids: ["L_exec", "L_hold"],
+    }, pinned),
+    { intent: null, hold: true },
+  );
+  assertEquals(
+    intentFromLabels({ names: [PLAN_ONLY], ids: ["L_any"] }, pinned),
+    { intent: "plan", hold: false },
+    "a label without an id is still read by its name",
+  );
+  assertEquals(
+    intentFromLabels([EXECUTE], pinned),
+    { intent: "start", hold: false },
+    "a read that names no ids falls back to names",
+  );
+  assertThrows(
+    () =>
+      parseTicketSourcePolicy({
+        ...policyDocument(),
+        labels: {
+          execute: EXECUTE,
+          planOnly: null,
+          hold: "bakery:hold",
+          ids: { execute: "L_same", planOnly: null, hold: "L_same" },
+        },
+      }),
+    StandardError,
+  );
+});
+
 Deno.test("issue 82 unit policy: label coverage ignores hold and execute covers both intents", () => {
   assertEquals(labelsCoverIntent([EXECUTE], POLICY, "start"), true);
   assertEquals(labelsCoverIntent([EXECUTE], POLICY, "plan"), true);
@@ -304,7 +370,10 @@ Deno.test("issue 82 unit policy: automatic admission needs enabled, a since, and
 Deno.test("issue 82 unit policy: a label time without an explicit offset never admits, whatever the process time zone", () => {
   const enabled = parseTicketSourcePolicy({
     ...policyDocument(),
-    delegation: { principalId: crypto.randomUUID(), githubActorIds: ["1001"] },
+    delegation: {
+      principalId: crypto.randomUUID(),
+      externalActorIds: ["1001"],
+    },
     automatic: { enabled: true, since: SINCE },
   });
   // Each of these would parse (as local time, or as a rolled-over date) with
@@ -352,7 +421,10 @@ Deno.test("issue 82 unit policy: a label time without an explicit offset never a
 Deno.test("issue 82 unit policy: offset timestamps are compared by instant down to the nanosecond", () => {
   const enabled = parseTicketSourcePolicy({
     ...policyDocument(),
-    delegation: { principalId: crypto.randomUUID(), githubActorIds: ["1001"] },
+    delegation: {
+      principalId: crypto.randomUUID(),
+      externalActorIds: ["1001"],
+    },
     automatic: { enabled: true, since: SINCE },
   });
   const cases: [string, boolean][] = [
@@ -387,5 +459,64 @@ Deno.test("issue 82 unit policy: offset timestamps are compared by instant down 
     parseOffsetInstant("1970-01-01T00:00:01.5Z"),
     1_500_000_000n,
     "a fraction of a second",
+  );
+});
+
+Deno.test("issue 407 unit policy: a new source has no workflow and automatic admission cannot be saved on without one", () => {
+  const now = new Date("2026-11-23T12:00:00.000Z");
+  const unset = defaultTicketSourcePolicy();
+  assertEquals(unset.preset, undefined);
+  assertEquals(
+    storedTicketSourcePolicy(policyDocument(), null, now).preset,
+    undefined,
+  );
+  const error = assertThrows(() =>
+    storedTicketSourcePolicy(
+      { ...policyDocument(), automatic: { enabled: true } },
+      null,
+      now,
+    )
+  );
+  if (!(error instanceof StandardError)) {
+    throw new Error("a refused policy raises a StandardError");
+  }
+  assertEquals(error.code, "UNPROCESSABLE");
+  const withWorkflow = storedTicketSourcePolicy(
+    {
+      ...policyDocument(),
+      preset: "fixed-coding",
+      automatic: { enabled: true },
+    },
+    null,
+    now,
+  );
+  assertEquals(withWorkflow.automatic, {
+    enabled: true,
+    since: now.toISOString(),
+  });
+});
+
+Deno.test("issue 407 unit policy: no workflow is none, a refused start is a 422, and a pinned, chosen or source workflow is used in that order", () => {
+  assertEquals(chosenWorkflowId(undefined, null, undefined), null);
+  const error = workflowRequired();
+  if (!(error instanceof StandardError)) {
+    throw new Error("a refused start raises a StandardError");
+  }
+  assertEquals(error.code, "UNPROCESSABLE");
+  assertEquals(
+    chosenWorkflowId(undefined, "fixed-coding-reviewed", undefined),
+    "fixed-coding-reviewed",
+  );
+  assertEquals(
+    chosenWorkflowId(undefined, null, "fixed-coding"),
+    "fixed-coding",
+  );
+  assertEquals(
+    chosenWorkflowId(undefined, "fixed-coding-reviewed", "fixed-coding"),
+    "fixed-coding-reviewed",
+  );
+  assertEquals(
+    chosenWorkflowId("fixed-coding", "fixed-coding-reviewed", undefined),
+    "fixed-coding",
   );
 });

@@ -32,6 +32,10 @@ export function OrganizationSettingsNavigation(
           : "/settings/organization/access",
         label: translate("shell.navigation.members"),
       }, {
+        id: "organization-agent-sign-ins",
+        href: "/settings/agent-sign-ins",
+        label: translate("shell.navigation.agentSignIns"),
+      }, {
         id: "organization-service-accounts",
         href: "/settings/organization/service-accounts",
         label: translate("shell.navigation.serviceAccounts"),
@@ -39,6 +43,10 @@ export function OrganizationSettingsNavigation(
         id: "organization-roles",
         href: "/settings/organization/roles",
         label: translate("shell.navigation.customRoles"),
+      }, {
+        id: "organization-plugins",
+        href: "/settings/organization/plugins",
+        label: translate("shell.navigation.plugins"),
       }, {
         id: "organization-repository-rules",
         href: "/settings/organization/repository-rules",

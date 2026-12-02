@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { StandardError } from "@bakery/contracts/http";
 import type { PgTransactionClient } from "../../platform/database.ts";
+import { recordPullRequestLifecycle } from "./pull-request-lifecycle.ts";
 import type { FactWriteResult } from "./remote-facts.ts";
 
 /**
@@ -29,6 +30,7 @@ const PULL_REQUEST_COLUMNS = `id, organization_id as "organizationId",
   task_id as "taskId", repository_id as "repositoryId",
   provider_number as "providerNumber", url, head_sha as "headSha",
   base_sha as "baseSha", status, merged_sha as "mergedSha",
+  additions, deletions, changed_files as "changedFiles",
   provider_updated_at as "providerUpdatedAt",
   observed_started_at as "observedStartedAt",
   last_observed_at as "lastObservedAt", run_id as "runId",
@@ -68,6 +70,15 @@ export const PullRequestRecordSchema = z.object({
   ]).describe("open, closed (not merged) or merged."),
   mergedSha: z.string().regex(FULL_SHA).nullable().describe(
     "Commit that merged the pull request; null unless it is merged.",
+  ),
+  additions: z.number().int().nonnegative().nullable().describe(
+    "Provider total of added diff lines; null until an observation supplies it.",
+  ),
+  deletions: z.number().int().nonnegative().nullable().describe(
+    "Provider total of deleted diff lines; null until an observation supplies it.",
+  ),
+  changedFiles: z.number().int().nonnegative().nullable().describe(
+    "Provider count of changed files; null until an observation supplies it.",
   ),
   providerUpdatedAt: z.date().nullable().describe(
     "Provider time of the last stored observation; null until the first read.",
@@ -233,6 +244,12 @@ export async function registerPullRequest(
       params: { reason: "pull_request_registered_for_another_task" },
     });
   }
+  if (pullRequest.runId !== (registration.runId ?? null)) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "pull_request_registered_for_another_run" },
+    });
+  }
   return { created: false, pullRequest };
 }
 
@@ -321,6 +338,23 @@ export const PullRequestObservationSchema = z.object({
   observedStartedAt: z.date().describe(
     "Time Bakery began the read, taken before the request was sent.",
   ),
+  openedAt: z.date().nullable().default(null).describe(
+    "Provider created_at of the pull request; null when the read did not carry it.",
+  ),
+  closedAt: z.date().nullable().default(null).describe(
+    "Provider closed_at of the pull request; null while open or when unread.",
+  ),
+  mergedAt: z.date().nullable().default(null).describe(
+    "Provider merged_at; null unless the read reports the pull request merged.",
+  ),
+  additions: z.number().int().nonnegative().nullable().default(null).describe(
+    "Provider total of added lines in the diff; null is unknown.",
+  ),
+  deletions: z.number().int().nonnegative().nullable().default(null).describe(
+    "Provider total of deleted lines in the diff; null is unknown.",
+  ),
+  changedFiles: z.number().int().nonnegative().nullable().default(null)
+    .describe("Provider count of changed files; null is unknown."),
 }).strict().refine(
   (observation) => !observation.merged || observation.state === "closed",
   { message: "a merged pull request must read closed" },
@@ -378,20 +412,26 @@ export async function observePullRequest(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   const stored = PullRequestRecordSchema.parse(locked.rows[0]);
+  const additions = observation.additions ?? stored.additions;
+  const deletions = observation.deletions ?? stored.deletions;
+  const changedFiles = observation.changedFiles ?? stored.changedFiles;
   const written = await transaction.query(
     `update bakery.pull_requests
         set url = $4, head_sha = $5, base_sha = $6, status = $7,
             merged_sha = $8, provider_updated_at = $9,
-            observed_started_at = $10, last_observed_at = now(),
+            observed_started_at = $10, additions = $11, deletions = $12,
+            changed_files = $13, last_observed_at = now(),
             updated_at = now(), version = version + 1
       where organization_id = $1 and repository_id = $2
         and provider_number = $3
         and (provider_updated_at is null
           or (provider_updated_at, observed_started_at)
             < ($9::timestamptz, $10::timestamptz))
-        and (provider_updated_at, url, head_sha, base_sha, status, merged_sha)
+        and (provider_updated_at, url, head_sha, base_sha, status, merged_sha,
+             additions, deletions, changed_files)
           is distinct from
-          ($9::timestamptz, $4::text, $5::text, $6::text, $7::text, $8::text)
+          ($9::timestamptz, $4::text, $5::text, $6::text, $7::text, $8::text,
+           $11::integer, $12::integer, $13::integer)
       returning version`,
     [
       observation.organizationId,
@@ -404,9 +444,20 @@ export async function observePullRequest(
       mergedSha,
       observation.providerUpdatedAt,
       observation.observedStartedAt,
+      additions,
+      deletions,
+      changedFiles,
     ],
   );
-  if (written.rowCount === 1) return "written";
+  if (written.rowCount === 1) {
+    await recordPullRequestLifecycle(transaction, {
+      organizationId: observation.organizationId,
+      pullRequestId: stored.id,
+      previousStatus: stored.status,
+      read: observation,
+    });
+    return "written";
+  }
   // Not written: the same state is stored, or a newer one is. A read of the
   // stored state that began later confirms it; only the read clock moves.
   const confirmed = await transaction.query(
@@ -414,9 +465,11 @@ export async function observePullRequest(
         set observed_started_at = $10, last_observed_at = now()
       where organization_id = $1 and repository_id = $2
         and provider_number = $3
-        and (provider_updated_at, url, head_sha, base_sha, status, merged_sha)
+        and (provider_updated_at, url, head_sha, base_sha, status, merged_sha,
+             additions, deletions, changed_files)
           is not distinct from
-          ($9::timestamptz, $4::text, $5::text, $6::text, $7::text, $8::text)
+          ($9::timestamptz, $4::text, $5::text, $6::text, $7::text, $8::text,
+           $11::integer, $12::integer, $13::integer)
         and observed_started_at < $10::timestamptz
       returning version`,
     [
@@ -430,15 +483,29 @@ export async function observePullRequest(
       mergedSha,
       observation.providerUpdatedAt,
       observation.observedStartedAt,
+      additions,
+      deletions,
+      changedFiles,
     ],
   );
-  if (confirmed.rowCount === 1) return "unchanged";
+  if (confirmed.rowCount === 1) {
+    await recordPullRequestLifecycle(transaction, {
+      organizationId: observation.organizationId,
+      pullRequestId: stored.id,
+      previousStatus: stored.status,
+      read: observation,
+    });
+    return "unchanged";
+  }
   // Neither statement matched, and the lock held since the first select means
   // the stored row is still the one that select returned.
   const same = stored.providerUpdatedAt?.getTime() ===
       observation.providerUpdatedAt.getTime() &&
     stored.url === observation.url && stored.headSha === observation.headSha &&
     stored.baseSha === observation.baseSha && stored.status === status &&
-    stored.mergedSha === mergedSha;
+    stored.mergedSha === mergedSha &&
+    stored.additions === additions &&
+    stored.deletions === deletions &&
+    stored.changedFiles === changedFiles;
   return same ? "unchanged" : "stale";
 }

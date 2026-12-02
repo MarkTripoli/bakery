@@ -31,6 +31,15 @@ export const INNGEST_EVENT_DEFINITIONS = {
       ),
     }).strict().describe("Version 1 conversation turn invalidation payload."),
   },
+  "evaluation.batch.run_requested": {
+    schemaVersion: 1,
+    name: "bakery/evaluation.batch.run_requested.v1",
+    payload: z.object({
+      batchId: payloadUuid(
+        "UUID of the evaluation batch whose offline run scores its pending results.",
+      ),
+    }).strict().describe("Version 1 evaluation batch run request payload."),
+  },
   "deployment.queued": {
     schemaVersion: 1,
     name: "bakery/deployment.queued.v1",
@@ -61,6 +70,24 @@ export const INNGEST_EVENT_DEFINITIONS = {
       inboundEventId: payloadUuid("UUID of the persisted inbound event."),
     }).strict().describe("Version 1 intake receipt payload."),
   },
+  "slack.interaction_received": {
+    schemaVersion: 1,
+    name: "bakery/slack.interaction_received.v1",
+    payload: z.object({
+      receiptId: payloadUuid(
+        "UUID of the committed Slack interaction receipt.",
+      ),
+    }).strict().describe("Version 1 Slack interaction receipt payload."),
+  },
+  "slack.outbound_queued": {
+    schemaVersion: 1,
+    name: "bakery/slack.outbound_queued.v1",
+    payload: z.object({
+      outboundId: payloadUuid(
+        "UUID of the committed Slack thread message waiting to be sent.",
+      ),
+    }).strict().describe("Version 1 Slack thread outbound message payload."),
+  },
   "integration.action_requested": {
     schemaVersion: 1,
     name: "bakery/integration.action.requested.v1",
@@ -84,7 +111,9 @@ export const INNGEST_EVENT_DEFINITIONS = {
       runId: payloadUuid("UUID of the run owning the completed job."),
       stepId: payloadUuid("UUID of the run step owning the completed job."),
       jobId: payloadUuid("UUID of the completed job."),
-      attemptId: payloadUuid("UUID of the terminal job attempt."),
+      attemptId: payloadUuid(
+        "UUID of the terminal job attempt, or null when a person completed the step while its job had never been claimed.",
+      ).nullable(),
       status: z.enum(["completed", "failed", "canceled"]).describe(
         "Terminal outcome reported for the job attempt.",
       ),
@@ -137,6 +166,15 @@ export const INNGEST_EVENT_DEFINITIONS = {
         "UUID of the prerequisite task whose blocked dependant runs are released.",
       ),
     }).strict().describe("Version 1 dependency release request payload."),
+  },
+  "coordination.lanes_dispatch_requested": {
+    schemaVersion: 1,
+    name: "bakery/coordination.lanes_dispatch_requested.v1",
+    payload: z.object({
+      planId: payloadUuid(
+        "UUID of the coordination plan whose ready lanes the engine should start.",
+      ),
+    }).strict().describe("Version 1 lane dispatch request payload."),
   },
   "tasks.created": {
     schemaVersion: 1,

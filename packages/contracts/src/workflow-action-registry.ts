@@ -9,9 +9,11 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "harness.repair",
     "quality.check",
     "review.independent",
-    "integration.action",
+    "tool.call",
+    "coordination.split",
     "delivery.candidate_evidence",
     "delivery.prepare",
+    "delivery.openPullRequest",
     "delivery.merge",
     "delivery.deploy",
     "delivery.health",
@@ -19,10 +21,14 @@ export const WORKFLOW_ACTION_NAMES = Object.freeze(
     "workflow.noop",
     "workflow.stop",
     "human.approval",
+    "people.tag",
     "artifact.publish",
     "memory.promote",
     "evaluation.sample",
+    "evaluation.check",
+    "evaluation.score",
     "task.brief",
+    "secret.identity.read",
   ] as const,
 );
 
@@ -34,6 +40,7 @@ export type WorkflowActionCapability =
   | "git"
   | "shell"
   | "browser"
+  | "secret.identity"
   | "reviewer"
   | "integration"
   | "delivery"
@@ -103,6 +110,10 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
     "rpi.design": metadata({
       input: "DesignInput",
       output: "ArtifactOutput",
+      // A design step needs its design tool. A host has it when it advertises
+      // `paper`, or when it advertises `tool-gateway` (the Claude harness
+      // serves each session its bound tools, a Paper connection among them:
+      // #436, 25-one-engine.md 15.7 slice B). See HOST_CAPABILITY_SUBSTITUTES.
       capabilities: ["model", "paper"],
       cancel: "cooperative",
       retry: { maxAttempts: 2, backoff: "30s", faults: ["DEPENDENCY_TIMEOUT"] },
@@ -156,9 +167,11 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       },
       effectPolicy: "review_evidence",
     }),
-    "integration.action": metadata({
-      input: "IntegrationActionInput",
-      output: "IntegrationActionOutput",
+    "tool.call": metadata({
+      input: "ToolCallInput",
+      output: "ToolCallOutput",
+      // The server settles the call itself, as the person who started the run, so
+      // no worker host runs it; like the delivery steps it names what it needs.
       capabilities: ["integration"],
       cancel: "cooperative_fenced",
       retry: {
@@ -167,6 +180,20 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
         faults: ["DEPENDENCY_UNAVAILABLE"],
       },
       effectPolicy: "external_effect_keyed_reconcile",
+    }),
+    // The parent run's own step owns a plan of child work items: it creates the
+    // plan and waits for the plan's terminal projection (chapter 25 section 5).
+    "coordination.split": metadata({
+      input: "SplitInput",
+      output: "SplitOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: [],
+      },
+      effectPolicy: "none",
     }),
     "delivery.candidate_evidence": metadata({
       input: "CandidateEvidence",
@@ -187,6 +214,18 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
         faults: ["DEPENDENCY_UNAVAILABLE"],
       },
       effectPolicy: "external_prepare",
+    }),
+    "delivery.openPullRequest": metadata({
+      input: "OpenPullRequestInput",
+      output: "PullRequest",
+      capabilities: ["delivery"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "external_effect_keyed",
     }),
     "delivery.merge": metadata({
       input: "MergeInput",
@@ -260,6 +299,14 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       retry: { maxAttempts: 1, backoff: "0s", faults: [] },
       effectPolicy: "none",
     }),
+    "people.tag": metadata({
+      input: "PeopleTagInput",
+      output: "PeopleTagOutput",
+      capabilities: [],
+      cancel: "cooperative",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "none",
+    }),
     "artifact.publish": metadata({
       input: "ArtifactPublishInput",
       output: "ArtifactOutput",
@@ -296,6 +343,34 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       },
       effectPolicy: "evaluation_write",
     }),
+    // Deterministic scorer: reads one pinned output artifact version and runs
+    // a code-owned check over its bytes. No model, so no budget reservation.
+    "evaluation.check": metadata({
+      input: "EvaluationCheckInput",
+      output: "EvaluationCheckOutput",
+      capabilities: ["storage"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 2,
+        backoff: "30s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "evaluation_write",
+    }),
+    // Model scorer (judge): the judge's answer is validated against the
+    // caller's output schema on the server before it counts as a measurement.
+    "evaluation.score": metadata({
+      input: "EvaluationScoreInput",
+      output: "EvaluationScoreOutput",
+      capabilities: ["model", "storage"],
+      cancel: "cooperative",
+      retry: {
+        maxAttempts: 1,
+        backoff: "0s",
+        faults: ["DEPENDENCY_UNAVAILABLE"],
+      },
+      effectPolicy: "evaluation_write",
+    }),
     "task.brief": metadata({
       input: "TaskBriefInput",
       output: "ArtifactOutput",
@@ -307,6 +382,18 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
         faults: ["DEPENDENCY_UNAVAILABLE"],
       },
       effectPolicy: "artifact_only",
+    }),
+    // The server prepares one sealed operation per claimed attempt and the
+    // worker's daemon performs it, so a retry would be a second read of the
+    // provider identity: the attempt budget is one, and a lost worker fails
+    // the run.
+    "secret.identity.read": metadata({
+      input: "SecretIdentityReadInput",
+      output: "SecretIdentityOutput",
+      capabilities: ["secret.identity"],
+      cancel: "cooperative_fenced",
+      retry: { maxAttempts: 1, backoff: "0s", faults: [] },
+      effectPolicy: "evidence_only",
     }),
   } satisfies Record<WorkflowActionName, WorkflowActionMetadata>,
 );
@@ -365,6 +452,78 @@ export class WorkflowActionRegistryError extends Error {
  * server's problem, never the caller's, so it is reported as one; the
  * discriminant is what a consumer switches on, never the message.
  */
+/**
+ * Host capabilities that stand in for an action capability. A host whose
+ * capabilities include a substitute meets the action capability it stands for:
+ * `tool-gateway` (a worker running the Claude harness, which serves each
+ * session its bound tools through a local MCP gateway) meets `paper`, because
+ * a design step on that host reaches its design tool as a capability binding.
+ * A Pi or Codex host has no gateway, so it still needs `paper` itself.
+ */
+export const HOST_CAPABILITY_SUBSTITUTES: Readonly<
+  Partial<Record<WorkflowActionCapability, readonly string[]>>
+> = Object.freeze({ paper: Object.freeze(["tool-gateway"]) });
+
+/** The worker host capability a Claude harness worker advertises (#436). */
+export const TOOL_GATEWAY_CAPABILITY = "tool-gateway" as const;
+
+export const HARNESS_CAPABILITY_PREFIX = "harness:" as const;
+
+export function harnessCapability(harness: string): string {
+  return `${HARNESS_CAPABILITY_PREFIX}${harness}`;
+}
+
+export const HARNESS_CAPABILITIES: ReadonlySet<string> = new Set([
+  harnessCapability("claude_code"),
+  harnessCapability("pi"),
+  harnessCapability("codex"),
+]);
+
+export function isHarnessCapability(capability: string): boolean {
+  return HARNESS_CAPABILITIES.has(capability);
+}
+
+const CLAUDE_HOST_CAPABILITIES: ReadonlySet<string> = new Set([
+  "claude",
+  "claude-code",
+]);
+
+export function hostAllowedCapabilities(
+  ceiling: readonly string[],
+  advertised: readonly string[],
+): readonly string[] {
+  const allowed = new Set([
+    ...ceiling,
+    ...advertised.filter(isHarnessCapability),
+  ]);
+  const runsClaude =
+    ceiling.some((capability) => CLAUDE_HOST_CAPABILITIES.has(capability)) ||
+    advertised.includes(harnessCapability("claude_code"));
+  if (runsClaude) allowed.add(TOOL_GATEWAY_CAPABILITY);
+  return [...allowed];
+}
+
+/**
+ * A host's capabilities with every action capability its substitutes meet
+ * added, so the one subset rule (job requirements within host capabilities)
+ * also answers "paper or a tool gateway".
+ */
+export function hostSatisfiedCapabilities(
+  capabilities: readonly string[],
+): string[] {
+  const satisfied = new Set(capabilities);
+  for (
+    const [capability, substitutes] of Object.entries(
+      HOST_CAPABILITY_SUBSTITUTES,
+    )
+  ) {
+    if (substitutes?.some((substitute) => satisfied.has(substitute))) {
+      satisfied.add(capability);
+    }
+  }
+  return [...satisfied];
+}
+
 export type WorkerActionDefect = "capabilities_invalid" | "contract_drift";
 
 /**

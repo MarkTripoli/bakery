@@ -280,11 +280,16 @@ export function AccessSettings(
               )
               : null}
           </div>
-          {section.before}
+          {section.before
+            ? (
+              <div className="ui-access-settings__before">
+                {section.before}
+              </div>
+            )
+            : null}
           {section.columnHeaders && section.rows && section.rows.length > 0
             ? (
               <div
-                aria-hidden="true"
                 className="ui-access-settings__row ui-access-settings__row--head"
                 data-columns={section.columns ?? "role"}
                 data-testid={section.testId

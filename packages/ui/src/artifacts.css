@@ -2,7 +2,7 @@
 .ui-artifact-layout__identity,
 .ui-artifact-layout__content,
 .ui-artifact-viewer,
-.ui-artifact-viewer__markdown,
+.ui-markdown,
 .ui-comment-rail,
 .ui-artifact-discussion,
 .ui-artifact-discussion__reply,
@@ -63,6 +63,26 @@
   gap: var(--space-6);
   align-items: start;
 }
+/* The rail holds an aside above the comments; the aside stays in view. */
+.ui-artifact-layout__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.ui-artifact-layout__aside:has(> :empty) {
+  display: none;
+}
+.ui-artifact-layout__aside {
+  /* Room for the chosen card's outline, which would be cut at the edge. */
+  align-self: stretch;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+  max-block-size: calc(100dvb - var(--space-8));
+  overflow-y: auto;
+  position: sticky;
+  top: var(--space-4);
+}
 .ui-artifact-layout__columns:not(:has(> aside)) {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -77,6 +97,11 @@
   border: var(--border-default) solid var(--color-border);
   border-radius: var(--radius-surface);
   background: var(--color-surface);
+}
+.ui-artifact-viewer[data-frame="bare"] {
+  padding: var(--space-0);
+  border: var(--border-none);
+  background: transparent;
 }
 .ui-artifact-unavailable {
   padding: var(--space-6);
@@ -146,7 +171,7 @@
   font: var(--type-meta);
   font-weight: var(--weight-medium);
 }
-.ui-artifact-viewer pre,
+.ui-artifact-viewer > pre,
 .ui-artifact-evidence > pre {
   margin: 0;
   padding: var(--space-4);
@@ -160,20 +185,133 @@
   line-height: var(--space-6);
 }
 .ui-artifact-viewer code,
+.ui-markdown code,
 .ui-artifact-evidence > pre > code,
 .ui-send-to-agent-dialog pre > code {
   font-family: var(--font-mono);
 }
-.ui-artifact-viewer__markdown ul {
+.ui-markdown ul,
+.ui-markdown ol {
   margin: 0;
   padding-inline-start: var(--space-5);
   line-height: var(--target-fine);
 }
-.ui-artifact-viewer__markdown a {
+.ui-markdown a {
   color: var(--color-selection);
 }
+.ui-markdown hr {
+  inline-size: 100%;
+  margin: 0;
+  border-width: var(--space-0);
+  border-block-start: var(--border-default) solid var(--color-border);
+}
+.ui-markdown blockquote {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-emphasis) solid var(--color-border);
+  color: var(--color-fg-muted);
+}
+.ui-markdown li > :not(span:first-child) {
+  margin-block-start: var(--space-2);
+}
+.ui-markdown li > span {
+  display: block;
+}
+.ui-markdown pre {
+  box-sizing: border-box;
+  inline-size: var(--space-0);
+  min-inline-size: 100%;
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  background: var(--color-canvas);
+  color: var(--color-fg);
+  border-radius: var(--radius-control);
+  font: var(--type-caption);
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  line-height: var(--space-6);
+}
+.ui-markdown__code-frame {
+  inline-size: var(--space-0);
+  min-inline-size: 100%;
+  border-radius: var(--radius-control);
+}
+.ui-markdown__code-frame:has(> :focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+.ui-markdown__html {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2);
+  border: var(--border-default) dashed var(--color-border);
+  border-radius: var(--radius-control);
+}
+.ui-markdown__html figcaption,
+.ui-markdown__image {
+  color: var(--color-fg-muted);
+  font: var(--type-meta);
+}
+.ui-markdown__fields {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  font: var(--type-caption);
+}
+.ui-markdown__fields > div {
+  display: contents;
+}
+@media (max-width: 360px) {
+  .ui-markdown__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ui-markdown :is(h2, h3, h4, h5, h6) {
+  line-height: var(--space-6);
+}
+.ui-markdown__fields dt {
+  color: var(--color-fg-muted);
+}
+.ui-markdown__fields dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-markdown__fields [data-field="name"] dd {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+.ui-markdown__table {
+  inline-size: var(--space-0);
+  min-inline-size: 100%;
+  overflow-x: auto;
+}
+.ui-markdown table {
+  border-collapse: collapse;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.ui-markdown th,
+.ui-markdown td {
+  border: var(--border-default) solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+  vertical-align: top;
+}
 @media (pointer: coarse) {
-  .ui-artifact-viewer__markdown a {
+  .ui-markdown a {
     display: inline-flex;
     align-items: center;
     min-inline-size: var(--target-coarse);
@@ -194,6 +332,40 @@
   inline-size: 100%;
   block-size: 100%;
   object-fit: contain;
+}
+/* Opened full size: the picture and the player take the room they are given. */
+.ui-artifact-viewer[data-size="full"] .ui-artifact-viewer__image {
+  block-size: auto;
+}
+.ui-artifact-viewer[data-size="full"] .ui-artifact-viewer__image img {
+  block-size: auto;
+  inline-size: auto;
+  max-inline-size: 100%;
+}
+.ui-artifact-viewer[data-size="full"] .ui-artifact-viewer__media video {
+  max-block-size: none;
+}
+/* A video or audio player: the browser's own controls, the width of the panel,
+   and a target tall enough to touch on a phone. */
+.ui-artifact-viewer__media {
+  display: grid;
+  place-items: center;
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-2);
+}
+.ui-artifact-viewer__media video {
+  max-block-size: calc(var(--space-12) * 5);
+  inline-size: 100%;
+}
+.ui-artifact-viewer__media audio {
+  inline-size: 100%;
+  min-block-size: var(--target-min);
+}
+@media (pointer: coarse) {
+  .ui-artifact-viewer__media audio {
+    min-block-size: var(--target-coarse);
+  }
 }
 .ui-version-picker {
   display: flex;
@@ -299,11 +471,11 @@
   overflow: hidden;
   white-space: nowrap;
 }
-.ui-artifact-viewer__markdown p:has(> em:only-child) {
+.ui-markdown p:has(> em:only-child) {
   color: var(--color-fg-muted);
   font: var(--type-meta);
 }
-.ui-artifact-viewer__markdown p > em:only-child {
+.ui-markdown p > em:only-child {
   font-style: normal;
 }
 .ui-artifact-layout .ui-badge {
@@ -320,7 +492,22 @@
   flex-direction: column;
   gap: var(--space-4);
 }
+.ui-comment-rail textarea,
+.ui-comment-sheet textarea {
+  field-sizing: content;
+  max-block-size: calc(var(--space-6) * 6);
+  overflow-y: auto;
+  resize: none;
+}
+@supports not (field-sizing: content) {
+  .ui-comment-rail textarea,
+  .ui-comment-sheet textarea {
+    min-block-size: calc(var(--space-6) * 3);
+  }
+}
 .ui-artifact-discussion textarea,
+.ui-comment-rail textarea,
+.ui-comment-sheet textarea,
 .ui-send-to-agent-dialog textarea {
   border: var(--border-default) solid var(--color-control-border);
   border-radius: var(--radius-control);
@@ -367,4 +554,24 @@
 }
 .ui-artifact-layout--unavailable .ui-artifact-layout__description {
   font: var(--type-meta);
+}
+
+/*
+ * A cut preview in a side panel: the first 320px (5 x 64px), then a fade. The fade is
+ * a mask rather than an overlay so it works over any surface colour, and the cut
+ * is a max height rather than `line-clamp` so it holds for markdown blocks as well
+ * as plain text.
+ */
+.ui-markdown[data-cut="panel"] :is(pre, .ui-markdown__table) {
+  overflow: clip;
+}
+.ui-markdown[data-cut="panel"],
+.ui-artifact-viewer > pre[data-cut="panel"] {
+  max-block-size: calc(var(--space-16) * 5);
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to bottom,
+    var(--color-fg) calc(100% - var(--space-12)),
+    transparent
+  );
 }

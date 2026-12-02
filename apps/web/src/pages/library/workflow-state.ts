@@ -1,8 +1,10 @@
+import type { MessageKey } from "@bakery/i18n";
 import type {
   AgentDefinitionResponse,
   AgentVersionResponse,
   WorkflowVersionResponse,
 } from "../../api/client.ts";
+import type { TreeStep } from "./workflow-tree.ts";
 
 const record = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -10,21 +12,22 @@ const record = (value: unknown): Record<string, unknown> =>
     : {};
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
-/** What a version of a workflow is, for the Versions card. */
-export type VersionState = "draft" | "inUse" | "published" | "retired";
+export type VersionState =
+  | "draft"
+  | "inUse"
+  | "paused"
+  | "published"
+  | "retired";
 
-/**
- * Draft and retired are the version's own status; of the published ones, the
- * one the workflow points at is in use. Anything the server adds later is
- * shown as published rather than guessed at.
- */
 export function versionState(
   version: Pick<WorkflowVersionResponse, "id" | "status">,
   activeVersionId: string | null,
+  workflowOn: boolean,
 ): VersionState {
   if (version.status === "draft") return "draft";
   if (version.status === "retired") return "retired";
-  return version.id === activeVersionId ? "inUse" : "published";
+  if (version.id !== activeVersionId) return "published";
+  return workflowOn ? "inUse" : "paused";
 }
 
 /** The versions newest first (highest revision), so the one just made leads. */
@@ -52,7 +55,7 @@ export function canUse(
   version: Pick<WorkflowVersionResponse, "id" | "status">,
   activeVersionId: string | null,
 ): boolean {
-  return versionState(version, activeVersionId) === "published";
+  return versionState(version, activeVersionId, true) === "published";
 }
 
 /** One step of a version, as the stored specification says it. */
@@ -115,11 +118,6 @@ export function exportFileName(slug: string, revision: number): string {
   return `${safe === "" ? "workflow" : safe}-v${revision}.yaml`;
 }
 
-/**
- * The step types the editor's "Add a step" list offers, in the order the
- * design lists them (design-ux, #67). A type Bakery knows but this list does
- * not offer is drawn as a card marked "Edited in code".
- */
 export const PICKER_STEPS: readonly string[] = [
   "rpi.research",
   "rpi.design",
@@ -128,7 +126,10 @@ export const PICKER_STEPS: readonly string[] = [
   "harness.repair",
   "quality.check",
   "review.independent",
+  "agent.freeform",
   "delivery.merge",
+  "human.approval",
+  "people.tag",
 ];
 
 /**
@@ -136,7 +137,7 @@ export const PICKER_STEPS: readonly string[] = [
  * Library and the editor say the same thing (design-ux, #432). An action with
  * no name here keeps showing its own identifier.
  */
-export const ACTION_TITLES: Readonly<Record<string, string>> = {
+export const ACTION_TITLES: Readonly<Record<string, MessageKey>> = {
   "task.brief": "library.workflow.action.taskBrief",
   "rpi.research": "library.workflow.action.rpiResearch",
   "rpi.design": "library.workflow.action.rpiDesign",
@@ -146,6 +147,9 @@ export const ACTION_TITLES: Readonly<Record<string, string>> = {
   "agent.review": "library.workflow.action.agentReview",
   "review.independent": "library.workflow.action.reviewIndependent",
   "agent.freeform": "library.workflow.action.agentFreeform",
+  "human.approval": "library.workflow.action.humanApproval",
+  "people.tag": "library.workflow.action.peopleTag",
+  "workflow.stop": "library.workflow.action.workflowStop",
   "quality.check": "library.workflow.action.qualityCheck",
   "delivery.merge": "library.workflow.action.deliveryMerge",
   "delivery.prepare": "library.workflow.action.deliveryPrepare",
@@ -157,7 +161,7 @@ export const ACTION_TITLES: Readonly<Record<string, string>> = {
 /** The spec's sentence under a step's name; the actions it has none for show only their name. */
 /** The glyph each step type carries in the editor's diagram (design-ux, #67). */
 export const ACTION_ICONS: Readonly<Record<string, string>> = {
-  "task.brief": "lightning",
+  "task.brief": "document",
   "rpi.research": "search",
   "rpi.design": "document",
   "rpi.plan": "plan",
@@ -167,6 +171,10 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "agent.review": "shield",
   "review.independent": "shield",
   "delivery.merge": "integration",
+  "agent.freeform": "document",
+  "human.approval": "person",
+  "people.tag": "person",
+  "workflow.stop": "close",
 };
 
 export const ACTION_LINES: Readonly<Record<string, string>> = {
@@ -179,6 +187,41 @@ export const ACTION_LINES: Readonly<Record<string, string>> = {
   "agent.review": "library.workflow.actionLine.agentReview",
   "review.independent": "library.workflow.actionLine.reviewIndependent",
   "agent.freeform": "library.workflow.actionLine.agentFreeform",
+  "human.approval": "library.workflow.actionLine.humanApproval",
+  "people.tag": "library.workflow.actionLine.peopleTag",
+  "workflow.stop": "library.workflow.actionLine.workflowStop",
   "quality.check": "library.workflow.actionLine.qualityCheck",
   "delivery.merge": "library.workflow.actionLine.deliveryMerge",
 };
+
+/** The name a card carries, for a problem row that names it. */
+export function stepName(
+  step: TreeStep,
+  translate: (key: never, values?: Record<string, string>) => string,
+): string {
+  if (step.problem === "unknown") {
+    return translate("library.editor.card.unknown" as never);
+  }
+  if (step.problem === "unreadable") {
+    return translate("library.editor.card.unreadable" as never);
+  }
+  if (step.name !== undefined) return step.name;
+  const key = ACTION_TITLES[step.uses];
+  return key === undefined ? step.uses : translate(key as never);
+}
+
+export function stepLine(
+  step: TreeStep,
+  translate: (key: never, values?: Record<string, string>) => string,
+): string | undefined {
+  if (step.description !== undefined) return step.description;
+  const key = ACTION_LINES[step.uses];
+  return key === undefined ? undefined : translate(key as never);
+}
+
+export function stepGlyph(step: TreeStep): string | undefined {
+  if (step.uses === "agent.freeform" && step.role === "reviewer") {
+    return "shield";
+  }
+  return ACTION_ICONS[step.uses];
+}

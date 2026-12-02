@@ -21,12 +21,14 @@ import type { PgDatabase } from "../../platform/database.ts";
 import { PostgresAuthorityRunner } from "../auth/adapters/authority-postgres.ts";
 import {
   createTicketOperationRunner,
+  createTicketSourceLabelsHandler,
   lookupTicketSourcePerson,
   readsProvider,
   type TicketOperationDependencies,
 } from "./ticket-operation-runner.ts";
 import {
   authorizeTicketAdmission,
+  cancelTicketRequest,
   createTicketReadinessHandler,
   createTicketRequestHandler,
   createTicketTaskLink,
@@ -34,26 +36,51 @@ import {
 import {
   createExternalTicketsListHandler,
   createTicketSourcesListHandler,
+  createTicketTaskLinksListHandler,
   getExternalTicket,
   getTicketSource,
 } from "./ticket-query.ts";
 import {
+  createTicketRequestsListHandler,
+  getTicketRequest,
+} from "./ticket-request-query.ts";
+import {
+  authorizeRemoteTicketCreate,
+  createRemoteTicketRunner,
+  recordRemoteTicketCreate,
+  type RemoteTicketCreator,
+  UNAVAILABLE_TICKET_CREATOR,
+} from "./ticket-create.ts";
+import {
+  createTicketNoteRunner,
+  recordTicketNoteSync,
+  type TicketNoteWriter,
+  UNAVAILABLE_NOTE_WRITER,
+} from "./ticket-notes.ts";
+import {
   createTicketSource,
   createTicketSourcePreviewHandler,
   createTicketSourceSyncHandler,
+  getTicketRoutingRules,
+  replaceTicketRoutingRules,
   updateTicketSource,
 } from "./ticket-source-command.ts";
 
 export type TicketActionDependencies = TicketOperationDependencies & {
   /** Signs list cursors. */
   cursorSecret: string;
+  /** Posts Bakery's status note on a ticket (#69); none wired refuses every write as failed. */
+  noteWriter?: TicketNoteWriter;
+  /** Creates a ticket in the tracker (#32); none wired answers every creation as unavailable. */
+  ticketCreator?: RemoteTicketCreator;
 };
 
 /**
  * Ticket operations. The four that read GitHub run through the probe, read,
- * execute wrapper, so no registry transaction is open during a provider call;
- * the rest go straight to the authority runner. Remote ticket creation
- * (`externalTickets.create`) is not registered.
+ * execute wrapper, and the status note resync through claim, write, record,
+ * so no registry transaction is open during a provider call, and so does
+ * remote ticket creation (claim, send, answer); the rest go straight to the
+ * authority runner.
  */
 export function createTicketActionRegistry(
   database: PgDatabase,
@@ -61,10 +88,20 @@ export function createTicketActionRegistry(
 ): ActionRegistry {
   const base = new PostgresAuthorityRunner(database);
   const reading = createTicketOperationRunner(base, dependencies);
+  const noting = createTicketNoteRunner(
+    base,
+    dependencies.noteWriter ?? UNAVAILABLE_NOTE_WRITER,
+  );
+  const creator = dependencies.ticketCreator ?? UNAVAILABLE_TICKET_CREATOR;
+  const creating = createRemoteTicketRunner(base, creator);
   const authority: ActionAuthorityRunner = {
     run: (action, context, input, next) =>
       readsProvider(action.name)
         ? reading(action, context, input, next)
+        : action.name === TicketImplementedAction.TicketTaskLinksResyncNote
+        ? noting(action, context, input, next)
+        : action.name === TicketImplementedAction.ExternalTicketsCreate
+        ? creating(action, context, input, next)
         : base.run(action, context, input, next),
   };
   const registry = new ActionRegistry(authority, createPostgresCommandRunner());
@@ -87,6 +124,23 @@ export function createTicketActionRegistry(
   } as const;
 
   registry.register({
+    name: TicketImplementedAction.ExternalTicketsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/ticket-sources/:id/tickets",
+    input: contractSchemas.RemoteTicketCreate,
+    output: contractSchemas.IntegrationActionReceipt,
+    policy: {
+      type: ActionKind.Command,
+      access: ActionAccess.DeveloperAndExactExternalActionGrant,
+      organizationContext,
+      authorize: authorizeRemoteTicketCreate(creator),
+    },
+    // The effect is written to the ledger and may not have reached the
+    // provider: the receipt is 202 and never claims the issue exists.
+    explicitIdempotency: "key",
+    successStatus: 202,
+    handler: recordRemoteTicketCreate,
+  }).register({
     name: TicketImplementedAction.TicketSourcesList,
     method: HttpMethod.Get,
     path: "/v1/ticket-sources",
@@ -124,7 +178,7 @@ export function createTicketActionRegistry(
     method: HttpMethod.Post,
     path: "/v1/ticket-sources/:id/previews",
     input: contractSchemas.TicketPreviewCreate,
-    output: contractSchemas.TicketOperationReceipt,
+    output: contractSchemas.TicketPreviewResult,
     policy: admin,
     handler: createTicketSourcePreviewHandler(dependencies),
   }).register({
@@ -140,6 +194,14 @@ export function createTicketActionRegistry(
     },
     handler: lookupTicketSourcePerson,
   }).register({
+    name: TicketImplementedAction.TicketSourcesLabels,
+    method: HttpMethod.Get,
+    path: "/v1/ticket-sources/:id/labels",
+    input: contractSchemas.TicketSourceLabelQuery,
+    output: contractSchemas["Page<TicketSourceLabel>"],
+    policy: query,
+    handler: createTicketSourceLabelsHandler(dependencies.cursorSecret),
+  }).register({
     name: TicketImplementedAction.TicketSourcesSync,
     method: HttpMethod.Post,
     path: "/v1/ticket-sources/:id/syncs",
@@ -147,6 +209,24 @@ export function createTicketActionRegistry(
     output: contractSchemas.TicketOperationReceipt,
     policy: admin,
     handler: createTicketSourceSyncHandler(dependencies),
+  }).register({
+    name: TicketImplementedAction.TicketRoutingRulesGet,
+    method: HttpMethod.Get,
+    path: "/v1/ticket-sources/:id/routing-rules",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.TicketRoutingRuleSet,
+    policy: query,
+    handler: getTicketRoutingRules,
+  }).register({
+    name: TicketImplementedAction.TicketRoutingRulesReplace,
+    method: HttpMethod.Put,
+    path: "/v1/ticket-sources/:id/routing-rules",
+    input: contractSchemas.TicketRoutingRulesReplace,
+    output: contractSchemas.TicketRoutingRuleSet,
+    policy: admin,
+    // A whole-set replace: the source version is always the precondition.
+    explicitIdempotency: "key-and-if-match",
+    handler: replaceTicketRoutingRules,
   }).register({
     name: TicketImplementedAction.ExternalTicketsList,
     method: HttpMethod.Get,
@@ -181,6 +261,25 @@ export function createTicketActionRegistry(
     policy: developer,
     handler: createTicketTaskLink,
   }).register({
+    name: TicketImplementedAction.TicketTaskLinksList,
+    method: HttpMethod.Get,
+    path: "/v1/ticket-task-links",
+    input: contractSchemas.TicketTaskLinkQuery,
+    output: contractSchemas["Page<TicketTaskLink>"],
+    policy: query,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: createTicketTaskLinksListHandler(dependencies.cursorSecret),
+  }).register({
+    name: TicketImplementedAction.TicketTaskLinksResyncNote,
+    method: HttpMethod.Post,
+    path: "/v1/ticket-task-links/:id/note-syncs",
+    input: contractSchemas.TicketTaskLinkNoteSync,
+    output: contractSchemas.TicketTaskLink,
+    policy: developer,
+    // The link version is the precondition; the claim checks it.
+    explicitIdempotency: "key-and-if-match",
+    handler: recordTicketNoteSync,
+  }).register({
     name: TicketImplementedAction.TicketRequestsCreate,
     method: HttpMethod.Post,
     path: "/v1/external-tickets/:id/requests",
@@ -194,6 +293,38 @@ export function createTicketActionRegistry(
       authorize: authorizeTicketAdmission,
     },
     handler: createTicketRequestHandler(dependencies),
+  }).register({
+    name: TicketImplementedAction.TicketRequestsList,
+    method: HttpMethod.Get,
+    path: "/v1/ticket-requests",
+    input: contractSchemas.TicketRequestQuery,
+    output: contractSchemas["Page<TicketRequestView>"],
+    policy: query,
+    transactionIsolation: TransactionIsolation.RepeatableRead,
+    handler: createTicketRequestsListHandler(dependencies.cursorSecret),
+  }).register({
+    name: TicketImplementedAction.TicketRequestsGet,
+    method: HttpMethod.Get,
+    path: "/v1/ticket-requests/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.TicketRequestView,
+    policy: query,
+    handler: getTicketRequest,
+  }).register({
+    name: TicketImplementedAction.TicketRequestsCancel,
+    method: HttpMethod.Post,
+    path: "/v1/ticket-requests/:id/cancellations",
+    input: contractSchemas.TicketRequestCancel,
+    output: contractSchemas.TicketRequestView,
+    // Stopping work is held to starting it: task:write and run:write now.
+    policy: {
+      ...developer,
+      access: ActionAccess.DeveloperAndAdmissionAuthority,
+      authorize: authorizeTicketAdmission,
+    },
+    // The request version is the precondition; the handler checks it.
+    explicitIdempotency: "key-and-if-match",
+    handler: cancelTicketRequest,
   });
 
   assertRegisteredActions(registry);

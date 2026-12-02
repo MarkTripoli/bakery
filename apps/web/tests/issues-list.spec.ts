@@ -1,5 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  chooseFilter,
   issuesFixture,
   OPEN,
   ready,
@@ -8,6 +9,7 @@ import {
 } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -28,6 +30,15 @@ for (
     const row = (page: Page, number: number) =>
       page.locator(`[data-issue-id="${uuid(number)}"]`);
 
+    test("an address that names a repository opens on it, still on Can start", async ({ page }) => {
+      await issuesFixture(page, { secondSource: true });
+      await page.goto(`/issues?repository=${uuid(903)}`);
+      await expect(page.getByLabel("Repository").locator("option:checked"))
+        .toHaveText("acme/web");
+      await expect(page.getByRole("radio", { name: "Can start" }))
+        .toBeChecked();
+    });
+
     test("shows only what can start by default, and everything open under All open, each row with one status and one reason", async ({ page }) => {
       await issuesFixture(page);
       await page.goto("/issues");
@@ -43,9 +54,7 @@ for (
       // The age of the saved copy.
       await expect(page.getByText("Updated from GitHub 5 minutes ago"))
         .toBeVisible();
-      await page.getByRole("radio", { name: "All open" }).click({
-        force: true,
-      });
+      await chooseFilter(page, "All open");
       await expect(row(page, 202)).toContainText("Waiting");
       await expect(row(page, 202)).toContainText(
         "acme/web · Depends on #201, which is still open.",
@@ -116,16 +125,58 @@ for (
     test("In progress shows what Bakery is working on, and Closed asks for closed issues", async ({ page }) => {
       const seen = await issuesFixture(page);
       await page.goto("/issues");
-      await page.getByRole("radio", { name: "In progress" }).click({
-        force: true,
-      });
+      await chooseFilter(page, "In progress");
       await expect(row(page, 204)).toContainText("In progress");
       await expect(row(page, 201)).toHaveCount(0);
-      await page.getByRole("radio", { name: "Closed" }).click();
+      await chooseFilter(page, "Closed");
       await expect(row(page, 190)).toContainText("Closed");
       await expect(row(page, 190)).toContainText("Closed on GitHub.");
       expect(seen.lists.some((query) => query.includes("state=closed")))
         .toBe(true);
+    });
+
+    test("work under way whose task has an open question reads Needs an answer, and stays under In progress", async ({ page }) => {
+      await issuesFixture(page, {
+        open: [
+          OPEN[0]!,
+          {
+            ...OPEN[3]!,
+            title: "Fix rounding on order totals",
+            openQuestions: 2,
+          },
+          {
+            number: 206,
+            title: "Tidy the invoice footer",
+            verdict: "ready",
+            checks: ready,
+            request: { disposition: "active" },
+          },
+        ],
+      });
+      await page.goto("/issues");
+      await chooseFilter(page, "In progress");
+      // The question's badge replaces In progress; an issue with no question keeps it.
+      await expect(row(page, 204)).toContainText("Needs an answer");
+      await expect(row(page, 204)).not.toContainText("In progress");
+      // The line under its title says why, not that Bakery is working on it.
+      await expect(row(page, 204)).toContainText(
+        "acme/web · Work is paused until someone answers.",
+      );
+      await expect(row(page, 204)).not.toContainText(
+        "Bakery is working on this.",
+      );
+      await expect(row(page, 206)).toContainText(
+        "acme/web · Bakery is working on this.",
+      );
+      await expect(row(page, 206)).toContainText("In progress");
+      await expect(row(page, 206)).not.toContainText("Needs an answer");
+      await expect(row(page, 201)).toHaveCount(0);
+      // The row's accessible name carries the same word.
+      await expect(
+        row(page, 204).getByRole("link", { name: /Needs an answer/ }),
+      ).toBeVisible();
+      await page.mouse.move(700, 700);
+      await still(page, "issues-list-needs-answer");
     });
 
     test("nothing ready says why and offers All open", async ({ page }) => {
@@ -216,7 +267,11 @@ for (
         }],
       });
       await page.goto("/issues");
-      await expect(row(page, 2000)).toContainText("Can start");
+      // Several pages are read one after another, which a busy runner takes
+      // longer than the default five seconds to finish.
+      await expect(row(page, 2000)).toContainText("Can start", {
+        timeout: 20_000,
+      });
       await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
     });
 
@@ -230,11 +285,15 @@ for (
           request: { disposition: "active" },
         }],
       });
+      const firstPage = page.waitForResponse((response) =>
+        new URL(response.url()).pathname === "/v1/external-tickets"
+      );
       await page.goto("/issues");
-      await page.getByRole("radio", { name: "In progress" }).click({
-        force: true,
+      await firstPage;
+      await chooseFilter(page, "In progress");
+      await expect(row(page, 2001)).toContainText("In progress", {
+        timeout: 20_000,
       });
-      await expect(row(page, 2001)).toContainText("In progress");
     });
 
     test("when the search gives up at 200 issues, it says how far it looked and offers Load more", async ({ page }) => {

@@ -52,7 +52,7 @@ for (
       await expect(page.getByRole("heading", { name: "Library", level: 1 }))
         .toBeVisible();
       await expect(page.getByText(
-        "The workflows and agents Bakery uses to do work.",
+        "The workflows, agents, skills and remembered facts Bakery uses to do work.",
       )).toBeVisible();
       const builtIn = section(page, "library-built-in");
       await expect(builtIn).toContainText("Built in");
@@ -138,6 +138,21 @@ for (
       await expect(section(page, "library-built-in")).toBeVisible();
     });
 
+    test("an agent with a blank name reads Unnamed agent and still opens", async ({ page }) => {
+      await open(
+        page,
+        { agents: [definition(22, "   ")] },
+        "/library?tab=agents",
+      );
+      const name = page.getByRole("tabpanel").getByText("Unnamed agent");
+      await expect(name).toBeVisible();
+      await expect(name).toHaveClass(/ui-text--muted/);
+      await shot(page, "library-agents-unnamed");
+      await expect(
+        page.getByRole("button", { name: "Open Unnamed agent" }),
+      ).toBeVisible();
+    });
+
     test("a deep link to ?tab=agents opens the Agents tab, and an empty list says so", async ({ page }) => {
       await open(page, { agents: [] }, "/library?tab=agents");
       await expect(page.getByRole("tab", { name: "Agents", selected: true }))
@@ -147,9 +162,15 @@ for (
 
     test("a failed read is an error with Try again, and Try again recovers", async ({ page }) => {
       const seen = await open(page, { ...WORLD, failing: "workflows" });
-      await expect(page.getByText("The library could not be loaded."))
-        .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(section(page, "library-organization")).toContainText(
+        "The library could not be loaded.",
+      );
+      await expect(
+        section(page, "library-organization").locator("[data-library-id]"),
+      ).toHaveCount(0);
+      await expect(
+        section(page, "library-built-in").locator("[data-library-id]").first(),
+      ).toBeVisible();
       await page.mouse.move(700, 700);
       await shot(page, "library-error");
       seen.failing = null;
@@ -165,30 +186,40 @@ for (
       const seen = await libraryFixture(page, { ...WORLD, hold: true });
       await page.goto("/library");
       await expect(
-        page.getByRole("status").filter({
-          hasText: "Loading the library.",
+        section(page, "library-organization").getByRole("status", {
+          name: "Loading the library.",
         }),
       ).toBeVisible();
-      await expect(page.locator("[data-ui-component=skeleton]").first())
-        .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(
+        section(page, "library-organization").locator(
+          "[data-ui-component=skeleton]",
+        ).first(),
+      ).toBeVisible();
+      await expect(
+        section(page, "library-organization").locator("[data-library-id]"),
+      ).toHaveCount(0);
+      await expect(
+        section(page, "library-built-in").locator("[data-library-id]").first(),
+      ).toBeVisible();
       seen.release();
       await expect(section(page, "library-organization")).toContainText(
         "Release train",
       );
-      await expect(page.getByText("Loading the library.")).toHaveCount(0);
+      await expect(page.getByRole("status", { name: "Loading the library." }))
+        .toHaveCount(0);
     });
 
     test("an unreachable read says the device is offline, with Try again and no rows", async ({ page }) => {
       await libraryFixture(page, { ...WORLD, offline: true });
       await page.goto("/library");
-      await expect(page.getByText("You are offline")).toBeVisible();
-      await expect(page.getByText(
+      const region = section(page, "library-organization");
+      await expect(region).toContainText("You are offline");
+      await expect(region).toContainText(
         "Bakery will load the library when you are back online.",
-      )).toBeVisible();
-      await expect(page.getByRole("button", { name: "Try again" }))
+      );
+      await expect(region.getByRole("button", { name: "Try again" }))
         .toBeVisible();
-      await expect(page.locator("[data-library-id]")).toHaveCount(0);
+      await expect(region.locator("[data-library-id]")).toHaveCount(0);
     });
 
     test("a list longer than five pages says it was cut short; one that ends early does not", async ({ page }) => {

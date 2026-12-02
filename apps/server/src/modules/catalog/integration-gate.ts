@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { catalogActions, contractSchemas } from "@bakery/contracts/contracts";
+import type { ProviderManifest } from "@bakery/integration-sdk/provider";
 import { StandardError } from "@bakery/contracts/http";
 import {
   INTEGRATION_SCOPE_OPERATIONS,
@@ -23,7 +24,7 @@ import {
 } from "@bakery/integration-sdk";
 import {
   assertHostProfile,
-  getHostProfile,
+  HOST_AUTH_PROFILES,
   type HostAuthProfile,
 } from "./integration-gate-profiles.ts";
 import { markProviderFailure } from "./integration-provider-outcome.ts";
@@ -79,6 +80,20 @@ export type ActiveIntegrationRegistry = Readonly<{
     actionId: string,
     version: number,
   ): ActiveAction | undefined;
+  /**
+   * The provider packages this build deploys, by slug and by gate id.
+   *
+   * A second tier rather than a second registry: a provider package has a manifest
+   * and ports, and no actions, so it cannot be represented as an
+   * `ActiveIntegration` without inventing a version, a manifest digest and a host
+   * profile it does not declare. Keeping both here means "which providers exist"
+   * still has one answer, while each tier keeps the shape it actually has.
+   */
+  providers: readonly ProviderManifest[];
+  getProvider(slug: string): ProviderManifest | undefined;
+  getProviderByIntegrationId(
+    integrationId: string,
+  ): ProviderManifest | undefined;
 }>;
 
 const activeRegistries = new WeakSet<object>();
@@ -145,8 +160,62 @@ const refKey = (id: string, version: number) => `${id}@${version}`;
 export function activateDeployedIntegrations(
   list: readonly unknown[],
   catalog: readonly { readonly action: string }[] = catalogActions,
+  /**
+   * The provider packages the gate deploys.
+   *
+   * Passed in rather than imported, because this module is the gate and the registry
+   * is the registry: a package that imports its own consumer is a cycle, and the
+   * imports would also have to be exercised in a test that only wants the gate.
+   */
+  providerManifests: readonly ProviderManifest[] = [],
+  providerGates: readonly unknown[] = [],
+  profiles: Readonly<Record<string, HostAuthProfile>> = HOST_AUTH_PROFILES,
 ): ActiveIntegrationRegistry {
   const defects: IntegrationDefect[] = [];
+  const providerGateIds = new Set<string>();
+  const gateProfiles = new Set<string>();
+  for (const [index, gate] of providerGates.entries()) {
+    const owner = isDefinedIntegration(gate)
+      ? providerManifests.find((manifest) =>
+        manifest.integrationId === gate.manifest.id
+      )
+      : undefined;
+    if (owner === undefined) {
+      defects.push({
+        code: "provider-gate-unowned",
+        path: `providerGates[${index}]`,
+        message:
+          "Gate actions must belong to a deployed provider package with the same gate id.",
+      });
+      continue;
+    }
+    providerGateIds.add(owner.integrationId);
+    const gateProfile =
+      (gate as { manifest: { authenticationProfile: string } })
+        .manifest.authenticationProfile;
+    if (gateProfiles.has(gateProfile)) {
+      defects.push({
+        code: "provider-gate-profile-shared",
+        path: `providerGates[${index}]`,
+        message:
+          `Two provider gates broker through ${gateProfile}; a credential would be minted by the wrong provider.`,
+      });
+    }
+    gateProfiles.add(gateProfile);
+  }
+  for (const [index, definition] of list.entries()) {
+    if (
+      isDefinedIntegration(definition) &&
+      gateProfiles.has(definition.manifest.authenticationProfile)
+    ) {
+      defects.push({
+        code: "provider-gate-profile-shared",
+        path: `deployed[${index}]`,
+        message:
+          `${definition.manifest.id} brokers through ${definition.manifest.authenticationProfile}, which a provider gate also uses; one of them would mint with the other's credential.`,
+      });
+    }
+  }
   const add = (code: string, path: string, message: string) =>
     defects.push({ code, path, message });
   const knownOperations = new Set(catalog.map((entry) => entry.action));
@@ -154,7 +223,7 @@ export function activateDeployedIntegrations(
   const providerIds = new Set<string>();
   const actionRefs = new Set<string>();
 
-  for (const [index, candidate] of list.entries()) {
+  for (const [index, candidate] of [...list, ...providerGates].entries()) {
     const at = `deployed[${index}]`;
     if (!isDefinedIntegration(candidate)) {
       add("integration-unbranded", at, "not created by defineIntegration");
@@ -178,7 +247,9 @@ export function activateDeployedIntegrations(
     }
     providerIds.add(manifest.id);
 
-    const profile = getHostProfile(manifest.authenticationProfile);
+    const profile = Object.hasOwn(profiles, manifest.authenticationProfile)
+      ? profiles[manifest.authenticationProfile]
+      : undefined;
     if (!profile) {
       add(
         "unknown-profile",
@@ -307,9 +378,37 @@ export function activateDeployedIntegrations(
   }
   if (defects.length) throw new IntegrationActivationError(defects);
 
+  // A gate id claimed by both tiers would route to whichever this file happened to
+  // read first, which is the silent shadow the provider registry already refuses.
+  const integrationIds = new Set(integrations.map((i) => i.providerId));
+  for (const manifest of providerManifests) {
+    if (
+      integrationIds.has(manifest.integrationId) &&
+      !providerGateIds.has(manifest.integrationId)
+    ) {
+      defects.push({
+        code: "integration-duplicate-provider",
+        path: `providers.${manifest.slug}`,
+        message:
+          `Both a definition and the provider package ${manifest.slug} answer ${manifest.integrationId}; the gate would route to only one of them.`,
+      });
+    }
+  }
+  if (defects.length) throw new IntegrationActivationError(defects);
+
   const byId = new Map(integrations.map((i) => [i.providerId, i]));
+  const providerBySlug = new Map(
+    providerManifests.map((manifest) => [manifest.slug, manifest]),
+  );
+  const providerById = new Map(
+    providerManifests.map((manifest) => [manifest.integrationId, manifest]),
+  );
   const registry: ActiveIntegrationRegistry = Object.freeze({
     integrations: Object.freeze(integrations),
+    providers: Object.freeze([...providerManifests]),
+    getProvider: (slug: string) => providerBySlug.get(slug),
+    getProviderByIntegrationId: (integrationId: string) =>
+      providerById.get(integrationId),
     get: (providerId: string) => byId.get(providerId),
     // A caller holding a slug - a URL segment, a connection row, a webhook path -
     // has no way in through `get`, which keys on the provider id. This resolves
@@ -425,7 +524,17 @@ export type AuthoritySnapshot = Readonly<{
     available: boolean;
     binding: Readonly<Record<string, unknown>>;
     applicationId?: string;
+    /**
+     * The Bakery repository record id. This is what an `into_bakery` grant's
+     * `repositoryId` names, so grant matching compares it against that.
+     */
     repositoryId?: string;
+    /**
+     * The provider's own numeric repository id, which is what a token for this
+     * resource is narrowed to. A different id from `repositoryId` above, and
+     * never a substitute for it.
+     */
+    providerRepositoryId?: string;
   }>;
   grants: readonly IntegrationGrantRecord[];
   policyRevision: number;
@@ -803,13 +912,21 @@ export type BoundInvocation = Readonly<{
     kind: string;
     binding: Readonly<Record<string, unknown>>;
     applicationId?: string;
+    /** The Bakery repository record id an inbound grant targets. */
     repositoryId?: string;
+    /** The provider's numeric id a token is narrowed to. */
+    providerRepositoryId?: string;
   }>;
   grantId: string;
   policyRevision: number;
   manifestDigest: string;
   actionRef: Readonly<{ id: string; version: number }>;
   effectId: string;
+  /**
+   * Where the run behind the effect may reach. `offline` denies every provider
+   * request and every brokered credential; absent means no run (live).
+   */
+  runEnvironment?: "live" | "offline";
 }>;
 
 export type Evaluation = Readonly<{
@@ -987,6 +1104,9 @@ export async function authorizeInvocation(
       ...(resource.repositoryId === undefined
         ? {}
         : { repositoryId: resource.repositoryId }),
+      ...(resource.providerRepositoryId === undefined
+        ? {}
+        : { providerRepositoryId: resource.providerRepositoryId }),
     },
     grantId: grant.grantId,
     policyRevision: snapshot.policyRevision,
@@ -1052,6 +1172,18 @@ export const denyAllProviderRequests: ProviderRequestPort = Object.freeze({
       markProviderFailure(forbidden(), { kind: "not_sent", retryable: false }),
     ),
 });
+
+/**
+ * The provider port a run may use: an offline run gets
+ * {@link denyAllProviderRequests}, so nothing it does reaches a provider; a live
+ * run, or work with no run, keeps the port it was given.
+ */
+export function providerRequestsForEnvironment(
+  environment: "live" | "offline" | undefined,
+  port: ProviderRequestPort,
+): ProviderRequestPort {
+  return environment === "offline" ? denyAllProviderRequests : port;
+}
 
 export type ContextDeps = Readonly<{
   registry: ActiveIntegrationRegistry;

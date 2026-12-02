@@ -40,6 +40,14 @@ export type CheckView =
   | { readonly kind: "loading" }
   | { readonly kind: "result"; readonly outcome: CheckOutcome };
 
+export type SkipReason =
+  Payload["source"]["skipped"]["entries"][number]["reason"];
+
+export type CheckFiles = Readonly<{
+  paths: readonly string[];
+  count: number;
+}>;
+
 export type CheckOutcome = {
   /** Every required check passed. */
   readonly ready: boolean;
@@ -47,6 +55,8 @@ export type CheckOutcome = {
   /** Required checks that did not pass. */
   readonly blocking: number;
   readonly checks: readonly CheckResult[];
+  readonly files: ReadonlyMap<string, CheckFiles>;
+  readonly skipped: ReadonlyMap<string, SkipReason>;
   readonly host: CheckHost;
   readonly observedAt: string;
 };
@@ -67,6 +77,17 @@ export function outcomeOf(
     required: required.length,
     blocking,
     checks: observation.payload.checks,
+    files: new Map(
+      (observation.payload.checkFiles ?? []).map((entry) => [
+        entry.id,
+        { paths: entry.paths, count: entry.count ?? entry.paths.length },
+      ]),
+    ),
+    skipped: new Map(
+      observation.payload.source.skipped.entries.map((
+        entry,
+      ) => [entry.path, entry.reason]),
+    ),
     host: observation.payload.host,
     observedAt: observation.payload.observedAt,
   };
@@ -114,6 +135,18 @@ export function missingTools(host: CheckHost): string[] {
   return host.tools.filter((tool) => tool.status === "missing").map((tool) =>
     tool.tool
   );
+}
+
+export const GROUPED_CHECK = {
+  overflow: "manifest.overflow",
+  unreadable: "manifest.unreadable",
+  scripts: "manifest.unsupported",
+  skippedScripts: "manifest.skipped",
+} as const;
+
+export function resultOrder(check: CheckResult): number {
+  if (check.id === GROUPED_CHECK.overflow) return 0;
+  return isBlocking(check) ? 1 : 2;
 }
 
 /** Whether a check ended in a way a person can act on by checking again or fixing the machine. */

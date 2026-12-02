@@ -160,7 +160,7 @@ test("scene ids, dimensions and alt equal scenes.json", () => {
   assert.throws(() => selectScene("nope", { theme: "light" }), /unknown id/);
 });
 
-test("slim tables match the full contracts (rebuild brand/scripts if not)", () => {
+test("slim tables match the full contracts", () => {
   const logoTable = JSON.parse(
     readFileSync(
       new URL("../src/brand/logo-table.json", import.meta.url),

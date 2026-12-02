@@ -1,5 +1,5 @@
 {
-  "revision": "3077a7599499857bfaa739bca806368d8fd4901ab7d74d589c733075cad32563",
+  "revision": "83a9adfa741fd21c32d1d154aa78b265c3e68be67e1cb90c314cda9570ac714c",
   "schemaVersion": 1,
   "owner": "Mark Tripoli",
   "rules": [
@@ -305,7 +305,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27QE-0",
-          "name": "A exact \u00b7 ui.text \u00b7 1440\u00d7960"
+          "name": "A exact · ui.text · 1440×960"
         }
       ],
       "a11y": {
@@ -452,7 +452,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27RA-0",
-          "name": "A exact \u00b7 ui.heading \u00b7 1440\u00d7960"
+          "name": "A exact · ui.heading · 1440×960"
         }
       ],
       "a11y": {
@@ -461,8 +461,10 @@
         "keyboard": []
       },
       "tokens": [
+        "--color-destructive",
         "--color-fg",
         "--space-0",
+        "--space-2",
         "--tracking-heading-page",
         "--tracking-heading-section",
         "--tracking-normal",
@@ -596,7 +598,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27S6-0",
-          "name": "A exact \u00b7 ui.label \u00b7 1440\u00d7960"
+          "name": "A exact · ui.label · 1440×960"
         }
       ],
       "a11y": {
@@ -730,7 +732,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27T0-0",
-          "name": "A exact \u00b7 ui.dataText \u00b7 1440\u00d7960"
+          "name": "A exact · ui.dataText · 1440×960"
         }
       ],
       "a11y": {
@@ -861,7 +863,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27U5-0",
-          "name": "A exact \u00b7 ui.stack \u00b7 1440\u00d7960"
+          "name": "A exact · ui.stack · 1440×960"
         }
       ],
       "a11y": {
@@ -989,7 +991,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27US-0",
-          "name": "A exact \u00b7 ui.inline \u00b7 1440\u00d7960"
+          "name": "A exact · ui.inline · 1440×960"
         }
       ],
       "a11y": {
@@ -1130,7 +1132,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27VO-0",
-          "name": "A exact \u00b7 ui.divider \u00b7 1440\u00d7960"
+          "name": "A exact · ui.divider · 1440×960"
         }
       ],
       "a11y": {
@@ -1250,7 +1252,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27W6-0",
-          "name": "A exact \u00b7 ui.spacer \u00b7 1440\u00d7960"
+          "name": "A exact · ui.spacer · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -1373,7 +1375,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27WO-0",
-          "name": "A exact \u00b7 ui.icon \u00b7 390\u00d7844"
+          "name": "A exact · ui.icon · 390×844"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -1541,7 +1543,8 @@
         "book",
         "plus",
         "chevron-right",
-        "close"
+        "close",
+        "error"
       ],
       "states": [
         "default"
@@ -1603,7 +1606,8 @@
             "book",
             "plus",
             "chevron-right",
-            "close"
+            "close",
+            "error"
           ],
           "states": [
             "default"
@@ -1679,7 +1683,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27XK-0",
-          "name": "A exact \u00b7 ui.logoMark \u00b7 1440\u00d7960"
+          "name": "A exact · ui.logoMark · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -1782,6 +1786,130 @@
       }
     },
     {
+      "id": "ui.providerMark",
+      "name": "ProviderMark",
+      "description": "A provider's own mark in a fixed square slot, or a letter tile when it has none.",
+      "level": "atom",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Atoms/ProviderMark",
+      "usage": {
+        "whenToUse": "Show which provider a destination or an integration belongs to, beside the provider's name.",
+        "whenNotToUse": "Do not link it, enlarge it past Bakery's own mark, recolour it, or use it where the provider has not agreed: such a provider gets the letter tile.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "atom",
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "img",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "Beside the provider's name the mark is hidden from assistive technology; where it stands alone, its accessible name is the provider's name."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-fg",
+        "--color-surface-subtle",
+        "--radius-control",
+        "--space-0-5",
+        "--space-5",
+        "--space-6",
+        "--space-8",
+        "--type-label"
+      ],
+      "variants": [
+        "row",
+        "header"
+      ],
+      "states": [
+        "mark",
+        "tile"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A provider's mark in a row and a header slot, light and dark, and the letter tile.",
+          "variants": [
+            "row",
+            "header"
+          ],
+          "states": [
+            "mark",
+            "tile"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.providerMark.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.providerMark.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.providerMark.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 739 (revision 4), not in Paper; the Paper manifests have no provider marks."
+    },
+    {
       "id": "ui.themeProvider",
       "name": "ThemeProvider",
       "description": "Resolves theme, locale, direction, density, and pointer context before shared UI renders.",
@@ -1813,7 +1941,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27Y8-0",
-          "name": "A exact \u00b7 ui.themeProvider \u00b7 1440\u00d7960"
+          "name": "A exact · ui.themeProvider · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -1946,7 +2074,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "27Z4-0",
-          "name": "A exact \u00b7 ui.button \u00b7 1440\u00d7960"
+          "name": "A exact · ui.button · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2121,7 +2249,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "281K-0",
-          "name": "A exact \u00b7 ui.iconButton \u00b7 1440\u00d7960"
+          "name": "A exact · ui.iconButton · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2406,7 +2534,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "283G-0",
-          "name": "A exact \u00b7 ui.link \u00b7 1440\u00d7960"
+          "name": "A exact · ui.link · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2547,7 +2675,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "284U-0",
-          "name": "A exact \u00b7 ui.menu \u00b7 1440\u00d7960"
+          "name": "A exact · ui.menu · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2693,7 +2821,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "285U-0",
-          "name": "A exact \u00b7 ui.command \u00b7 1440\u00d7960"
+          "name": "A exact · ui.command · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2841,7 +2969,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "2870-0",
-          "name": "A exact \u00b7 ui.field \u00b7 1440\u00d7960"
+          "name": "A exact · ui.field · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -2853,7 +2981,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "HJE-0",
-          "name": "Profile \u00b7 inline field rows \u00b7 1440\u00d7900"
+          "name": "Profile · inline field rows · 1440×900"
         }
       ],
       "a11y": {
@@ -2990,7 +3118,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "288N-0",
-          "name": "A exact \u00b7 ui.searchField \u00b7 1440\u00d7960"
+          "name": "A exact · ui.searchField · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -3139,7 +3267,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "14-0",
           "frameId": "289T-0",
-          "name": "A exact \u00b7 ui.combobox \u00b7 1440\u00d7960"
+          "name": "A exact · ui.combobox · 1440×960"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
@@ -3293,7 +3421,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DN-0",
-          "name": "B exact \u00b7 ui.checkbox \u00b7 1440\u00d7960"
+          "name": "B exact · ui.checkbox · 1440×960"
         }
       ],
       "a11y": {
@@ -3430,7 +3558,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DO-0",
-          "name": "B exact \u00b7 ui.radio \u00b7 1440\u00d7960"
+          "name": "B exact · ui.radio · 1440×960"
         }
       ],
       "a11y": {
@@ -3570,7 +3698,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DP-0",
-          "name": "B exact \u00b7 ui.switch \u00b7 1440\u00d7960"
+          "name": "B exact · ui.switch · 1440×960"
         }
       ],
       "a11y": {
@@ -3705,7 +3833,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DQ-0",
-          "name": "B exact \u00b7 ui.resourcePicker \u00b7 1440\u00d7960"
+          "name": "B exact · ui.resourcePicker · 1440×960"
         }
       ],
       "a11y": {
@@ -3849,7 +3977,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DR-0",
-          "name": "B exact \u00b7 ui.applicationRail \u00b7 1440\u00d7960"
+          "name": "B exact · ui.applicationRail · 1440×960"
         }
       ],
       "a11y": {
@@ -3993,13 +4121,13 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DS-0",
-          "name": "B exact \u00b7 ui.sectionNavigation \u00b7 390\u00d7844"
+          "name": "B exact · ui.sectionNavigation · 390×844"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "2C15-0",
-          "name": "B exact \u00b7 ui.sectionNavigationWide \u00b7 1440\u00d7960",
+          "name": "B exact · ui.sectionNavigationWide · 1440×960",
           "variant": "wide"
         }
       ],
@@ -4151,7 +4279,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DT-0",
-          "name": "B exact \u00b7 ui.breadcrumbs \u00b7 1440\u00d7960"
+          "name": "B exact · ui.breadcrumbs · 1440×960"
         }
       ],
       "a11y": {
@@ -4275,7 +4403,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DU-0",
-          "name": "B exact \u00b7 ui.notificationBell \u00b7 1440\u00d7960"
+          "name": "B exact · ui.notificationBell · 1440×960"
         }
       ],
       "a11y": {
@@ -4417,7 +4545,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DV-0",
-          "name": "B exact \u00b7 ui.tabs \u00b7 1440\u00d7960"
+          "name": "B exact · ui.tabs · 1440×960"
         }
       ],
       "a11y": {
@@ -4555,7 +4683,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DW-0",
-          "name": "B exact \u00b7 ui.segmentedControl \u00b7 1440\u00d7960"
+          "name": "B exact · ui.segmentedControl · 1440×960"
         }
       ],
       "a11y": {
@@ -4690,7 +4818,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DX-0",
-          "name": "B exact \u00b7 ui.cursorControls \u00b7 1440\u00d7960"
+          "name": "B exact · ui.cursorControls · 1440×960"
         }
       ],
       "a11y": {
@@ -4823,7 +4951,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DY-0",
-          "name": "B exact \u00b7 ui.objectRow \u00b7 1440\u00d7960"
+          "name": "B exact · ui.objectRow · 1440×960"
         }
       ],
       "a11y": {
@@ -4957,7 +5085,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28DZ-0",
-          "name": "B exact \u00b7 ui.dataTable \u00b7 1440\u00d7960"
+          "name": "B exact · ui.dataTable · 1440×960"
         }
       ],
       "a11y": {
@@ -5102,7 +5230,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E0-0",
-          "name": "B exact \u00b7 ui.statusBadge \u00b7 1440\u00d7960"
+          "name": "B exact · ui.statusBadge · 1440×960"
         }
       ],
       "a11y": {
@@ -5249,7 +5377,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E1-0",
-          "name": "B exact \u00b7 ui.statusLabel \u00b7 1440\u00d7960"
+          "name": "B exact · ui.statusLabel · 1440×960"
         }
       ],
       "a11y": {
@@ -5526,7 +5654,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E2-0",
-          "name": "B exact \u00b7 ui.codeBlock \u00b7 1440\u00d7960"
+          "name": "B exact · ui.codeBlock · 1440×960"
         }
       ],
       "a11y": {
@@ -5666,7 +5794,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E3-0",
-          "name": "B exact \u00b7 ui.logViewer \u00b7 1440\u00d7960"
+          "name": "B exact · ui.logViewer · 1440×960"
         }
       ],
       "a11y": {
@@ -5803,7 +5931,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E4-0",
-          "name": "B exact \u00b7 ui.avatar \u00b7 390\u00d7844"
+          "name": "B exact · ui.avatar · 390×844"
         }
       ],
       "a11y": {
@@ -5929,7 +6057,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "15-0",
           "frameId": "28E5-0",
-          "name": "B exact \u00b7 ui.identity \u00b7 1440\u00d7960"
+          "name": "B exact · ui.identity · 1440×960"
         }
       ],
       "a11y": {
@@ -6066,7 +6194,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26PO-0",
-          "name": "ui.inlineNotice \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.inlineNotice · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -6181,6 +6309,120 @@
       }
     },
     {
+      "id": "ui.taskSetupNotice",
+      "name": "TaskSetupNotice",
+      "description": "Explains why a workflow cannot start using one shared, focusable warning in the task composer and task page.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/TaskSetupNotice",
+      "usage": {
+        "whenToUse": "Display the server's setup reasons beside a blocked workflow start; pass the composer-only No workflow guidance as nextStep.",
+        "whenNotToUse": "Use InlineNotice for unrelated warnings or AlertBanner for page-level conditions.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "The approved #67 design addendum specifies this shared warning without a separate Paper frame.",
+      "a11y": {
+        "role": "none",
+        "accessibleName": "none",
+        "keyboard": [
+          "Blocked Start moves focus to the warning"
+        ],
+        "notes": "The inner InlineNotice receives focus and the existing focus ring. One reason is a sentence; several reasons retain server order in a list."
+      },
+      "tokens": [
+        "--color-fg",
+        "--space-0",
+        "--space-2",
+        "--space-5"
+      ],
+      "variants": [
+        "warning"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Shows one reason as a sentence and several in server order with optional composer guidance.",
+          "variants": [
+            "warning"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.taskSetupNotice.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.taskSetupNotice.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.taskSetupNotice.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {
+          "pointer:coarse": "The notice has no pointer-only action; blocked Start stays a native button."
+        },
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      }
+    },
+    {
       "id": "ui.alertBanner",
       "name": "AlertBanner",
       "description": "Announces a persistent page-level condition with a clear recovery action.",
@@ -6216,7 +6458,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26QE-0",
-          "name": "ui.alertBanner \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.alertBanner · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -6497,7 +6739,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26RD-0",
-          "name": "ui.toast \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.toast · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -6649,7 +6891,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26SL-0",
-          "name": "ui.skeleton \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.skeleton · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -6744,6 +6986,486 @@
       }
     },
     {
+      "id": "ui.statusPage",
+      "name": "StatusPage",
+      "description": "Fills the content area with a scene, one heading, one sentence and one next step when a page cannot be shown: not found, a server error, no access, offline, reconnecting or maintenance.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/StatusPage",
+      "usage": {
+        "whenToUse": "Explain why a whole page cannot show and give one way forward: a missing page, a failed route, no access or a lost connection.",
+        "whenNotToUse": "Do not use it for a failure inside one region of a drawn page (use ErrorState) or while waiting (use PageSkeleton or LoadingScreen).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "region",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "The heading takes focus when the page appears. The scene is decorative."
+      },
+      "tokens": [
+        "--color-fg",
+        "--color-fg-muted",
+        "--layout-field-label",
+        "--layout-inspector",
+        "--space-0",
+        "--space-10",
+        "--space-2",
+        "--space-4",
+        "--space-6",
+        "--type-body",
+        "--type-heading-page"
+      ],
+      "variants": [
+        "not-found",
+        "server-error",
+        "forbidden",
+        "offline",
+        "reconnecting",
+        "maintenance"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws the status page with its scene, heading, sentence and button.",
+          "variants": [
+            "not-found",
+            "server-error",
+            "forbidden",
+            "offline",
+            "reconnecting",
+            "maintenance"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.statusPage.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component StatusPage; no Paper frame names it."
+    },
+    {
+      "id": "ui.pageSkeleton",
+      "name": "PageSkeleton",
+      "description": "Draws the shape of a page while its data loads, in four layouts, under the page's own title when it is known, so nothing moves when the content arrives.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/PageSkeleton",
+      "usage": {
+        "whenToUse": "Hold a page's place for a short wait inside the app shell: a list, a detail page, settings or a task.",
+        "whenNotToUse": "Do not use it for the whole-app wait before the shell can draw (use LoadingScreen) or after an error is known.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "Announced once as a busy status with its label; the shapes are hidden from assistive tech."
+      },
+      "tokens": [
+        "--layout-field-label",
+        "--layout-inspector",
+        "--space-0",
+        "--space-3",
+        "--space-6"
+      ],
+      "variants": [
+        "table",
+        "detail",
+        "settings",
+        "task"
+      ],
+      "states": [
+        "loading"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws each page layout: table, detail, settings and task.",
+          "variants": [
+            "table",
+            "detail",
+            "settings",
+            "task"
+          ],
+          "states": [
+            "loading"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.pageSkeleton.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component PageSkeleton; no Paper frame names it."
+    },
+    {
+      "id": "ui.loadingScreen",
+      "name": "LoadingScreen",
+      "description": "Fills the window with the loading scene and one line while the app cannot draw its shell yet.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/LoadingScreen",
+      "usage": {
+        "whenToUse": "Cover the wait before the app shell can draw: the first load, the session check and the organization load.",
+        "whenNotToUse": "Do not use it inside the app shell or together with a page skeleton: a wait there shows PageSkeleton.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [],
+        "notes": "Announced once as a busy status with its line; the scene is decorative. The line stops pulsing when the person asks for reduced motion."
+      },
+      "tokens": [
+        "--color-fg-muted",
+        "--color-surface",
+        "--duration-disclosure",
+        "--ease-standard",
+        "--layout-inspector",
+        "--space-0",
+        "--space-10",
+        "--space-4",
+        "--space-6",
+        "--type-body"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "loading"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Draws the loading scene in the active theme with its line.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "loading"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.loadingScreen.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1213 UX design comment, component LoadingScreen; no Paper frame names it."
+    },
+    {
+      "id": "ui.spinner",
+      "name": "Spinner",
+      "description": "A small turning ring beside a line that says what is being waited for; it stays still under reduced motion and is hidden from screen readers.",
+      "level": "atom",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Atoms/Spinner",
+      "usage": {
+        "whenToUse": "Mark a wait with no known end beside a line of text that says what is awaited.",
+        "whenNotToUse": "Do not use it alone, for a wait with a known length, or to reserve the layout of content that is loading (use Skeleton).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The wait reserves layout for content to come",
+            "use": "ui.skeleton"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "atom",
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "none",
+        "keyboard": []
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-fg-muted",
+        "--duration-transition",
+        "--space-3-5"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "loading"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented Spinner states across required contexts.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "loading"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.spinner.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.spinner.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.spinner.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {
+          "pointer:coarse": "Spinner renders no interactive target, so coarse-pointer hit-area behavior does not apply."
+        },
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #70 UX design revision 2 (comment 7087868212); no Paper frame names it."
+    },
+    {
       "id": "ui.emptyState",
       "name": "EmptyState",
       "description": "Names why a bounded collection is empty and offers an appropriate next action.",
@@ -6779,7 +7501,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26T5-0",
-          "name": "ui.emptyState \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.emptyState · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -6909,7 +7631,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26TM-0",
-          "name": "ui.errorState \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.errorState · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -7042,7 +7764,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26U6-0",
-          "name": "ui.tooltip \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.tooltip · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -7425,6 +8147,542 @@
       "paperAbsentReason": "Designed in the issue 203 UX design comment; no Paper frame names it."
     },
     {
+      "id": "ui.presenceRow",
+      "name": "PresenceRow",
+      "description": "Shows who is editing a shared document, what they are doing, and where this person's own changes stand, as avatars, one text line and the save state in words.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/PresenceRow",
+      "usage": {
+        "whenToUse": "Head a shared document with the people here and the save state of this person's changes.",
+        "whenNotToUse": "Do not use it to track attention or prove someone read something; presence is a hint that expires.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "group",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Not focusable; the row is read on demand"
+        ],
+        "targetSize": "No interactive target",
+        "notes": "The save state is a polite live region, announced once when it changes. A person's ring colour matches their caret in the editor; colour is never the only carrier: names and the save state are always in words."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-destructive",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-presence-1",
+        "--color-presence-2",
+        "--color-presence-3",
+        "--color-presence-4",
+        "--color-presence-5",
+        "--color-presence-6",
+        "--focus-width",
+        "--space-1",
+        "--space-2",
+        "--space-3",
+        "--type-hint"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "saved",
+        "sending",
+        "offline",
+        "catching-up",
+        "refused"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises every save state, a crowd that is counted past five avatars, and a long name.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "saved",
+            "sending",
+            "offline",
+            "catching-up",
+            "refused"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.presenceRow.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.presenceRow.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.presenceRow.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #71 UX design comment (2026-11-13); no Paper frame names it."
+    },
+    {
+      "id": "ui.documentEditor",
+      "name": "DocumentEditor",
+      "description": "A plain-text editor for long shared documents, on CodeMirror: one multi-line text field that shows a placeholder while empty and can be read-only; the shared-document binding is passed in by the page.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/DocumentEditor",
+      "usage": {
+        "whenToUse": "Edit a long document as plain text, alone or together with others, where the page supplies the sharing as extensions.",
+        "whenNotToUse": "Do not use it for a short single-line value (use a text field) or for comments (use the comment editor); it does not decide what is saved or shared.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "textbox",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves focus into and out of the editor",
+          "Standard text-editing keys; Mod-Z undoes and Mod-Shift-Z redoes"
+        ],
+        "targetSize": "The whole editing surface is the target",
+        "notes": "One multi-line text field named by aria-label. Read-only keeps the text selectable and reports aria-readonly. Other people's carets are never the only carrier of who is here; the presence row names them."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-selection",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--focus-offset",
+        "--focus-width",
+        "--layout-content",
+        "--radius-surface",
+        "--space-3",
+        "--space-4",
+        "--type-field"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "editable",
+        "readOnly"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an empty editor with its placeholder, one with text, a read-only one, one bound to a shared document, and one whose first edit arrives right after mount.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "editable",
+            "readOnly"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.documentEditor.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.documentEditor.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.documentEditor.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #71 UX design comment (2026-11-13), section A \"Editor\"; no Paper frame names it."
+    },
+    {
+      "id": "ui.codeEditor",
+      "name": "CodeEditor",
+      "description": "Shows or edits code and files with line numbers and syntax colour, on CodeMirror; read-only it is the viewer.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/CodeEditor",
+      "usage": {
+        "whenToUse": "Shows or edits code and files with line numbers and syntax colour, on CodeMirror; read-only it is the viewer.",
+        "whenNotToUse": "Do not use it for prose that people write together (use DocumentEditor) or for a single value (use a text field).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "textbox",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab adds two spaces; Shift+Tab removes them",
+          "Escape, then Tab, leaves the editor",
+          "Read-only, Tab moves focus on",
+          "Mod-Z undoes and Mod-Shift-Z redoes"
+        ],
+        "targetSize": "The whole editing surface is the target",
+        "notes": "One multi-line text field named by aria-label. Read-only keeps the text selectable and reports aria-readonly."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-surface",
+        "--color-syntax-comment",
+        "--color-syntax-key",
+        "--color-syntax-literal",
+        "--color-syntax-string",
+        "--focus-offset",
+        "--focus-width",
+        "--font-mono",
+        "--radius-surface",
+        "--space-0",
+        "--space-16",
+        "--space-3",
+        "--space-5",
+        "--type-caption",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "editable",
+        "readOnly"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an editable YAML file, a Markdown file with front matter and a read-only shell script.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "editable",
+            "readOnly"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.codeEditor.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1146, not in Paper."
+    },
+    {
+      "id": "ui.suggestionCard",
+      "name": "SuggestionCard",
+      "description": "One suggestion from an agent beside the text it would change, with Accept and Reject; it says plainly when it no longer fits or when its outcome is not known.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/SuggestionCard",
+      "usage": {
+        "whenToUse": "Offer an agent's edit for a person to accept or reject; the agent never changes shared text itself.",
+        "whenNotToUse": "Do not show an unknown outcome as accepted, and do not apply a suggestion without a person pressing Accept.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "article",
+        "accessibleName": "aria-labelledby",
+        "keyboard": [
+          "Tab reaches the card, then Accept, Check again and Reject; Enter or Space on the card chooses it, on a button presses it"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "The card states what it adds and removes in words; colour and strike-through never carry it alone."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-focus",
+        "--focus-offset",
+        "--focus-width",
+        "--color-border",
+        "--color-fg-muted",
+        "--color-surface-raised",
+        "--radius-surface",
+        "--space-0",
+        "--space-2",
+        "--space-3",
+        "--type-body",
+        "--type-hint",
+        "--type-label"
+      ],
+      "variants": [
+        "default",
+        "selected"
+      ],
+      "states": [
+        "default",
+        "outdated",
+        "unknown",
+        "working"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises every documented SuggestionCard state (acceptable, no longer fitting the text, outcome unknown, in flight) and the card the person chose.",
+          "variants": [
+            "default",
+            "selected"
+          ],
+          "states": [
+            "default",
+            "outdated",
+            "unknown",
+            "working"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.suggestionCard.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.suggestionCard.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.suggestionCard.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #71 UX design comment (2026-11-13, section C); no Paper frame names it."
+    },
+    {
       "id": "ui.disclosure",
       "name": "Disclosure",
       "description": "Shows or hides secondary facts in place: a text control with a chevron, closed by default, and the facts beneath it when open.",
@@ -7484,7 +8742,8 @@
         "--type-control"
       ],
       "variants": [
-        "default"
+        "default",
+        "row"
       ],
       "states": [
         "closed",
@@ -7515,7 +8774,8 @@
           "id": "contract",
           "description": "Exercises the documented Disclosure states across required contexts: closed and open.",
           "variants": [
-            "default"
+            "default",
+            "row"
           ],
           "states": [
             "closed",
@@ -7590,7 +8850,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26UW-0",
-          "name": "ui.popover \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.popover · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -7737,7 +8997,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26VM-0",
-          "name": "ui.dialog \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.dialog · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -7884,7 +9144,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26WI-0",
-          "name": "ui.alertDialog \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.alertDialog · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -8025,7 +9285,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26XE-0",
-          "name": "ui.sheet \u00b7 sheet coarse \u00b7 390\u00d7844",
+          "name": "ui.sheet · sheet coarse · 390×844",
           "variant": "sheet coarse"
         }
       ],
@@ -8173,7 +9433,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26YD-0",
-          "name": "ui.conversationMessage \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.conversationMessage · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -8281,6 +9541,472 @@
       }
     },
     {
+      "id": "ui.activityLine",
+      "name": "ActivityLine",
+      "description": "One event in a session or a run: an icon, a sentence and a time on one line, with an optional detail the line opens. Status is never colour alone: the icon shape differs per tone and the sentence says what happened.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/ActivityLine",
+      "usage": {
+        "whenToUse": "Show one event of a session thread or a run as a single quiet line, with detail the reader can open.",
+        "whenNotToUse": "Do not use it for a message a person wrote, or for a table row of fields; do not use colour as the only sign of a failure.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "A person or an agent wrote the text",
+            "use": "ui.conversationMessage"
+          },
+          {
+            "when": "The events are a timeline of run milestones",
+            "use": "ui.runTimeline"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "listitem",
+        "accessibleName": "content",
+        "keyboard": [
+          "Tab reaches the line when it opens detail; Enter or Space shows or hides the detail",
+          "Focus stays on the line after a press; it carries aria-expanded"
+        ],
+        "targetSize": "min 28px (fine pointer), 44px (coarse pointer)",
+        "notes": "A failure uses a different icon shape and full-colour text, so it is never red alone. The time is tabular and shares one right-hand edge."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-destructive",
+        "--color-focus",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-fg-tertiary",
+        "--color-status-success",
+        "--color-surface-subtle",
+        "--duration-disclosure",
+        "--duration-reduced",
+        "--ease-standard",
+        "--focus-offset-inset",
+        "--focus-width",
+        "--radius-control",
+        "--space-1",
+        "--space-12",
+        "--space-2",
+        "--space-6",
+        "--target-coarse",
+        "--type-hint",
+        "--type-meta"
+      ],
+      "variants": [
+        "neutral",
+        "danger",
+        "success"
+      ],
+      "states": [
+        "collapsed",
+        "expanded"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented ActivityLine tones and states across required contexts: a sentence-only line, a neutral line, a failure with its own icon, and a line that opens detail.",
+          "variants": [
+            "neutral",
+            "danger",
+            "success"
+          ],
+          "states": [
+            "collapsed",
+            "expanded"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.activityLine.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.activityLine.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.activityLine.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #405 UX design comment (agent thread, Direction B); no Paper frame names it."
+    },
+    {
+      "id": "ui.sessionNowLine",
+      "name": "SessionNowLine",
+      "description": "One quiet line above the composer that says what a session is doing now. It is the thread's only polite live region, and its shimmer stops under reduced motion.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/SessionNowLine",
+      "usage": {
+        "whenToUse": "Say what a running session is doing, or why it stopped, in one line that screen readers announce as it changes.",
+        "whenNotToUse": "Do not use it for a list of events or for an error that needs its own recovery screen.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The message is about a form or a page rather than a session",
+            "use": "ui.inlineNotice"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [
+          "A line about another step is a button: Tab reaches it, Enter or Space switches to that step"
+        ],
+        "targetSize": "min 28px (fine pointer), 44px (coarse pointer)",
+        "notes": "The elapsed time at the edge is hidden from assistive technology so it never re-announces. Status is never colour alone: a failure and a lost connection each have their own icon."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-destructive",
+        "--color-focus",
+        "--color-fg",
+        "--color-fg-disabled",
+        "--color-fg-muted",
+        "--color-fg-tertiary",
+        "--color-status-success",
+        "--color-status-warning",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--duration-disclosure",
+        "--duration-reduced",
+        "--duration-transition",
+        "--ease-standard",
+        "--focus-offset-inset",
+        "--focus-width",
+        "--radius-circle",
+        "--radius-control",
+        "--radius-surface",
+        "--space-1",
+        "--space-12",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--space-6",
+        "--space-16",
+        "--target-coarse",
+        "--type-data",
+        "--type-hint",
+        "--type-label",
+        "--type-meta"
+      ],
+      "variants": [
+        "active",
+        "idle",
+        "danger",
+        "warning"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented SessionNowLine tones across required contexts: working with elapsed time, waiting, failed with a wrapped reason, and connection lost with Try now.",
+          "variants": [
+            "active",
+            "idle",
+            "danger",
+            "warning"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.sessionNowLine.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.sessionNowLine.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.sessionNowLine.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #405 UX design comment (agent thread, Direction B); no Paper frame names it."
+    },
+    {
+      "id": "ui.sessionThread",
+      "name": "SessionThread",
+      "description": "A session as one column of messages, each owning the work it caused: the person's message is the only boxed thing, the agent speaks in plain text, and the steps behind each message fold under a counts-only summary. J and K move between messages, Enter folds a message's work and End jumps to the latest.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/SessionThread",
+      "usage": {
+        "whenToUse": "Show what an agent did in a session, in order, with detail folded until the reader opens it.",
+        "whenNotToUse": "Do not use it for a chat with no work behind each message, or for a log of raw output.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The text is a single message",
+            "use": "ui.conversationMessage"
+          },
+          {
+            "when": "The events are a short timeline of run milestones",
+            "use": "ui.runTimeline"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "list",
+        "accessibleName": "content",
+        "keyboard": [
+          "Tab reaches each fold control and each line that opens output",
+          "J and K move focus between messages; Enter opens or folds the focused message's work; End jumps to the latest",
+          "Focus stays where it was when new items arrive; nothing scrolls while the reader is scrolled up"
+        ],
+        "targetSize": "min 28px (fine pointer), 44px (coarse pointer)",
+        "notes": "Not a live region: the line that says what is happening now is the only announcement. A failure is never colour alone."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-destructive",
+        "--color-focus",
+        "--color-fg",
+        "--color-fg-disabled",
+        "--color-fg-muted",
+        "--color-fg-tertiary",
+        "--color-status-success",
+        "--color-status-warning",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--duration-disclosure",
+        "--duration-reduced",
+        "--duration-transition",
+        "--ease-standard",
+        "--focus-offset-inset",
+        "--focus-width",
+        "--radius-circle",
+        "--radius-control",
+        "--radius-surface",
+        "--space-1",
+        "--space-12",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--space-6",
+        "--space-16",
+        "--target-coarse",
+        "--type-data",
+        "--type-hint",
+        "--type-label",
+        "--type-meta"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "running",
+        "failed",
+        "finished",
+        "empty"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented SessionThread states across required contexts: a running session with a failed step open, a finished session folded to one line per message, a session that ended in failure, and one with a long turn.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "running",
+            "failed",
+            "finished",
+            "empty"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.auth"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.sessionThread.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.sessionThread.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.sessionThread.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #405 UX design comment (agent thread, Direction B); no Paper frame names it."
+    },
+    {
       "id": "ui.questionCard",
       "name": "QuestionCard",
       "description": "Collects one durable answer with explicit expiry and competing-answer conflict behavior.",
@@ -8310,7 +10036,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "26ZL-0",
-          "name": "ui.questionCard \u00b7 sheet coarse \u00b7 390\u00d7844",
+          "name": "ui.questionCard · sheet coarse · 390×844",
           "variant": "sheet coarse"
         }
       ],
@@ -8448,7 +10174,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "270T-0",
-          "name": "ui.artifactComment \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.artifactComment · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -8583,7 +10309,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "271J-0",
-          "name": "ui.runTimeline \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.runTimeline · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -8743,7 +10469,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "272R-0",
-          "name": "ui.modelResolution \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "ui.modelResolution · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -8894,7 +10620,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "HJD-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "001 · Sign in · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9047,7 +10773,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "HJD-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "001 · Sign in · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9202,7 +10928,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "1AQA-0",
-          "name": "119 \u00b7 Enter an authentication code \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "119 · Enter an authentication code · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9477,7 +11203,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "HJD-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "001 · Sign in · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9607,7 +11333,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "JZ9-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "010 · Accept an invitation · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9752,7 +11478,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "JZ9-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "010 · Accept an invitation · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9871,7 +11597,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "19AU-0",
-          "name": "107 \u00b7 Set up an authenticator \u00b7 Scan \u00b7 Desktop \u00b7 Light",
+          "name": "107 · Set up an authenticator · Scan · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -9998,7 +11724,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "19AU-0",
-          "name": "107 \u00b7 Set up an authenticator \u00b7 Scan \u00b7 Desktop \u00b7 Light",
+          "name": "107 · Set up an authenticator · Scan · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -10124,7 +11850,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "19AU-0",
-          "name": "107 \u00b7 Set up an authenticator \u00b7 Scan \u00b7 Desktop \u00b7 Light",
+          "name": "107 · Set up an authenticator · Scan · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -10250,7 +11976,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "19R8-0",
-          "name": "111 \u00b7 Save backup codes \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "111 · Save backup codes · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -10760,7 +12486,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "273N-0",
-          "name": "template.appShell \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "template.appShell · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -10908,7 +12634,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "274M-0",
-          "name": "template.taskDetail \u00b7 rail fine \u00b7 1440\u00d7960",
+          "name": "template.taskDetail · rail fine · 1440×960",
           "variant": "rail fine"
         }
       ],
@@ -11051,14 +12777,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "HJD-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "001 · Sign in · Default · Desktop · Light",
           "variant": "desktop light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "JZ9-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "010 · Accept an invitation · Default · Desktop · Light",
           "variant": "desktop light"
         }
       ],
@@ -11548,6 +13274,118 @@
       "paperAbsentReason": "Confirmation flows on page O-0 (12, 13) are route goldens, not template specimens."
     },
     {
+      "id": "template.formWithSummary",
+      "name": "FormWithSummary",
+      "description": "Places a form beside a plain summary of what it will do, with optional buttons under the form, and stacks them on a narrow screen.",
+      "level": "template",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Templates/FormWithSummary",
+      "usage": {
+        "whenToUse": "Lay out a form page that has a summary or notes to read beside it, such as starting a batch of issues.",
+        "whenNotToUse": "Do not use it for a settings form inside SettingsContent (use FormContent), or when there is nothing to put beside the form.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The content is a full-width settings section",
+            "use": "template.settingsSection"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "accessibleName": "none",
+        "keyboard": [],
+        "notes": "A form column and a 300px summary column from 1280px; below that the summary sits between the form and its buttons, and on a phone the buttons stack with the main step first. The summary is a complementary region. Without buttons there is no buttons row and no rule under the form."
+      },
+      "tokens": [
+        "--space-6"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises the documented FormWithSummary variants and observable states across required contexts.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.frontend"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:template.formWithSummary.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:template.formWithSummary.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:template.formWithSummary.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #58 UX design comment (revision 2) for the batch start page; no Paper frame names it."
+    },
+    {
       "id": "page.authSignIn",
       "name": "AuthSignIn",
       "description": "Identifies the selected sign-in composition as design evidence without claiming a runtime page implementation.",
@@ -11575,28 +13413,28 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "HJD-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "001 · Sign in · Default · Desktop · Light",
           "variant": "desktop light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "JHK-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Phone \u00b7 Light",
+          "name": "001 · Sign in · Default · Phone · Light",
           "variant": "phone light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "KEN-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Desktop \u00b7 Dark",
+          "name": "001 · Sign in · Default · Desktop · Dark",
           "variant": "desktop dark"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "X1V-0",
-          "name": "001 \u00b7 Sign in \u00b7 Default \u00b7 Phone \u00b7 Dark",
+          "name": "001 · Sign in · Default · Phone · Dark",
           "variant": "phone dark"
         }
       ],
@@ -11712,28 +13550,28 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "JZ9-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "010 · Accept an invitation · Default · Desktop · Light",
           "variant": "desktop light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "K1D-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Phone \u00b7 Light",
+          "name": "010 · Accept an invitation · Default · Phone · Light",
           "variant": "phone light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "XUN-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Desktop \u00b7 Dark",
+          "name": "010 · Accept an invitation · Default · Desktop · Dark",
           "variant": "desktop dark"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "Y8I-0",
-          "name": "010 \u00b7 Accept an invitation \u00b7 Default \u00b7 Phone \u00b7 Dark",
+          "name": "010 · Accept an invitation · Default · Phone · Dark",
           "variant": "phone dark"
         }
       ],
@@ -11849,8 +13687,8 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "16-0",
           "frameId": "27I7-0",
-          "name": "page.workQueue \u00b7 reviewedDesktop \u00b7 rail fine \u00b7 1440\u00d7960",
-          "variant": "reviewedDesktop \u00b7 rail fine"
+          "name": "page.workQueue · reviewedDesktop · rail fine · 1440×960",
+          "variant": "reviewedDesktop · rail fine"
         }
       ],
       "a11y": {
@@ -11967,42 +13805,42 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "9VJ-0",
-          "name": "02b \u00b7 Onboarding \u00b7 Start listening \u00b7 Desktop",
+          "name": "02b · Onboarding · Start listening · Desktop",
           "variant": "start desktop"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "9ZB-0",
-          "name": "02b \u00b7 Onboarding \u00b7 Start listening \u00b7 Mobile",
+          "name": "02b · Onboarding · Start listening · Mobile",
           "variant": "start phone"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "AMY-0",
-          "name": "02c \u00b7 Onboarding \u00b7 Listening \u00b7 Desktop",
+          "name": "02c · Onboarding · Listening · Desktop",
           "variant": "listening desktop"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "AR1-0",
-          "name": "02c \u00b7 Onboarding \u00b7 Listening \u00b7 Mobile",
+          "name": "02c · Onboarding · Listening · Mobile",
           "variant": "listening phone"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "ATN-0",
-          "name": "02d \u00b7 Onboarding \u00b7 Connected \u00b7 Desktop",
+          "name": "02d · Onboarding · Connected · Desktop",
           "variant": "connected desktop"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "AXQ-0",
-          "name": "02d \u00b7 Onboarding \u00b7 Connected \u00b7 Mobile",
+          "name": "02d · Onboarding · Connected · Mobile",
           "variant": "connected phone"
         }
       ],
@@ -12659,28 +14497,28 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "8SD-0",
-          "name": "01 \u00b7 Machines \u00b7 Desktop \u00b7 Light",
+          "name": "01 · Machines · Desktop · Light",
           "variant": "desktop light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "8SE-0",
-          "name": "01 \u00b7 Machines \u00b7 Mobile \u00b7 Light",
+          "name": "01 · Machines · Mobile · Light",
           "variant": "phone light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "A8Y-0",
-          "name": "01 \u00b7 Machines \u00b7 Desktop \u00b7 Dark",
+          "name": "01 · Machines · Desktop · Dark",
           "variant": "desktop dark"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "AD7-0",
-          "name": "01 \u00b7 Machines \u00b7 Mobile \u00b7 Dark",
+          "name": "01 · Machines · Mobile · Dark",
           "variant": "phone dark"
         }
       ],
@@ -13306,14 +15144,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "8Y2-0",
-          "name": "03 \u00b7 Harnesses \u00b7 Desktop \u00b7 Light",
+          "name": "03 · Harnesses · Desktop · Light",
           "variant": "desktop light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "K-0",
           "frameId": "90D-0",
-          "name": "03 \u00b7 Harnesses \u00b7 Mobile \u00b7 Light",
+          "name": "03 · Harnesses · Mobile · Light",
           "variant": "phone light"
         }
       ],
@@ -13938,7 +15776,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -14082,14 +15920,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue \u00b7 Phone 390",
+          "name": "Work queue · Phone 390",
           "variant": "sheet coarse"
         }
       ],
@@ -14211,7 +16049,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -14334,7 +16172,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -14461,7 +16299,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue \u00b7 Phone 390",
+          "name": "Work queue · Phone 390",
           "variant": "sheet coarse"
         }
       ],
@@ -14601,7 +16439,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -14729,7 +16567,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -14860,7 +16698,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue \u00b7 Desktop 1440",
+          "name": "Work queue · Desktop 1440",
           "variant": "rail fine"
         }
       ],
@@ -15186,14 +17024,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue desktop \u00b7 1440\u00d7900",
+          "name": "Work queue desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue phone \u00b7 390\u00d7844",
+          "name": "Work queue phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -15334,7 +17172,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "HU-0",
-          "name": "Shared session and plan desktop \u00b7 1440\u00d7900",
+          "name": "Shared session and plan desktop · 1440×900",
           "variant": "rail"
         }
       ],
@@ -15471,21 +17309,21 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue desktop \u00b7 1440\u00d7900",
+          "name": "Work queue desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue phone \u00b7 390\u00d7844",
+          "name": "Work queue phone · 390×844",
           "variant": "sheet"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "HU-0",
-          "name": "Shared session and plan desktop \u00b7 1440\u00d7900",
+          "name": "Shared session and plan desktop · 1440×900",
           "variant": "rail"
         }
       ],
@@ -15621,14 +17459,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "HU-0",
-          "name": "Shared session and plan desktop \u00b7 1440\u00d7900",
+          "name": "Shared session and plan desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "P6-0",
-          "name": "Shared session and plan phone \u00b7 390\u00d7844",
+          "name": "Shared session and plan phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -15770,14 +17608,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue desktop \u00b7 1440\u00d7900",
+          "name": "Work queue desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue phone \u00b7 390\u00d7844",
+          "name": "Work queue phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -15930,7 +17768,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue desktop \u00b7 1440\u00d7900",
+          "name": "Work queue desktop · 1440×900",
           "variant": "rail"
         }
       ],
@@ -16072,14 +17910,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "HU-0",
-          "name": "Shared session and plan desktop \u00b7 1440\u00d7900",
+          "name": "Shared session and plan desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "P6-0",
-          "name": "Shared session and plan phone \u00b7 390\u00d7844",
+          "name": "Shared session and plan phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -16228,28 +18066,28 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "N1T-0",
-          "name": "05 \u00b7 Appearance \u00b7 Desktop \u00b7 Light",
+          "name": "05 · Appearance · Desktop · Light",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "N6E-0",
-          "name": "05 \u00b7 Appearance \u00b7 Phone \u00b7 Light",
+          "name": "05 · Appearance · Phone · Light",
           "variant": "sheet"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "SGB-0",
-          "name": "05 \u00b7 Appearance \u00b7 Desktop \u00b7 Dark",
+          "name": "05 · Appearance · Desktop · Dark",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "SLW-0",
-          "name": "05 \u00b7 Appearance \u00b7 Phone \u00b7 Dark",
+          "name": "05 · Appearance · Phone · Dark",
           "variant": "sheet"
         }
       ],
@@ -16392,13 +18230,13 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "N1T-0",
-          "name": "05 \u00b7 Appearance \u00b7 Desktop \u00b7 Light"
+          "name": "05 · Appearance · Desktop · Light"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "SGB-0",
-          "name": "05 \u00b7 Appearance \u00b7 Desktop \u00b7 Dark"
+          "name": "05 · Appearance · Desktop · Dark"
         }
       ],
       "a11y": {
@@ -16532,13 +18370,13 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "KHJ-0",
-          "name": "Your access \u00b7 Developer \u00b7 Desktop \u00b7 Dark"
+          "name": "Your access · Developer · Desktop · Dark"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "MZJ-0",
-          "name": "Your access \u00b7 Developer \u00b7 Phone \u00b7 Dark"
+          "name": "Your access · Developer · Phone · Dark"
         }
       ],
       "a11y": {
@@ -16674,28 +18512,28 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "TWJ-0",
-          "name": "Authorize an MCP client \u00b7 Default \u00b7 Desktop \u00b7 Light",
+          "name": "Authorize an MCP client · Default · Desktop · Light",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
           "frameId": "TYY-0",
-          "name": "Authorize an MCP client \u00b7 Default \u00b7 Phone \u00b7 Light",
+          "name": "Authorize an MCP client · Default · Phone · Light",
           "variant": "sheet"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "KHJ-0",
-          "name": "06 \u00b7 Your access \u00b7 Developer \u00b7 Desktop",
+          "name": "06 · Your access · Developer · Desktop",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "MZJ-0",
-          "name": "06 \u00b7 Your access \u00b7 Developer \u00b7 Phone",
+          "name": "06 · Your access · Developer · Phone",
           "variant": "sheet"
         }
       ],
@@ -16830,7 +18668,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "O-0",
           "frameId": "QM9-0",
-          "name": "09 \u00b7 Settings \u00b7 Section index \u00b7 Phone",
+          "name": "09 · Settings · Section index · Phone",
           "variant": "sheet"
         }
       ],
@@ -16895,14 +18733,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "5J-0",
-          "name": "Work queue desktop \u00b7 1440\u00d7900",
+          "name": "Work queue desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "E8-0",
-          "name": "Work queue phone \u00b7 390\u00d7844",
+          "name": "Work queue phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -17261,14 +19099,14 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "HU-0",
-          "name": "Shared session and plan desktop \u00b7 1440\u00d7900",
+          "name": "Shared session and plan desktop · 1440×900",
           "variant": "rail"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E-0",
           "frameId": "P6-0",
-          "name": "Shared session and plan phone \u00b7 390\u00d7844",
+          "name": "Shared session and plan phone · 390×844",
           "variant": "sheet"
         }
       ],
@@ -17434,7 +19272,7 @@
           "fileId": "bakery-repo-e05",
           "pageId": "E05-artifacts",
           "frameId": "E05-task-run--default--light--desktop",
-          "name": "Task run default \u00b7 RunIdentity"
+          "name": "Task run default · RunIdentity"
         }
       ],
       "a11y": {
@@ -17574,7 +19412,7 @@
           "fileId": "bakery-repo-e05",
           "pageId": "E05-artifacts",
           "frameId": "E05-task-run--default--light--desktop",
-          "name": "Task run default \u00b7 RevisionSummary"
+          "name": "Task run default · RevisionSummary"
         }
       ],
       "a11y": {
@@ -17714,7 +19552,7 @@
           "fileId": "bakery-repo-e05",
           "pageId": "E05-artifacts",
           "frameId": "E05-task-run--default--light--desktop",
-          "name": "Task run default \u00b7 RunOutputPanel"
+          "name": "Task run default · RunOutputPanel"
         }
       ],
       "a11y": {
@@ -17867,7 +19705,7 @@
           "fileId": "bakery-repo-e05",
           "pageId": "E05-artifacts",
           "frameId": "E05-task-run--default--light--desktop",
-          "name": "Task run default \u00b7 RunOutputView"
+          "name": "Task run default · RunOutputView"
         }
       ],
       "a11y": {
@@ -18149,7 +19987,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--default--light--desktop",
-          "name": "Artifact default \u00b7 light \u00b7 desktop"
+          "name": "Artifact default · light · desktop"
         }
       ],
       "a11y": {
@@ -18274,7 +20112,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--default--light--desktop",
-          "name": "Artifact default \u00b7 light \u00b7 desktop"
+          "name": "Artifact default · light · desktop"
         }
       ],
       "a11y": {
@@ -18411,7 +20249,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--comments--light--desktop",
-          "name": "Artifact comments \u00b7 light \u00b7 desktop"
+          "name": "Artifact comments · light · desktop"
         }
       ],
       "a11y": {
@@ -18540,7 +20378,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--reply--light--desktop",
-          "name": "Artifact reply \u00b7 light \u00b7 desktop"
+          "name": "Artifact reply · light · desktop"
         }
       ],
       "a11y": {
@@ -18669,7 +20507,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--comments--light--phone",
-          "name": "Artifact comments \u00b7 light \u00b7 phone"
+          "name": "Artifact comments · light · phone"
         }
       ],
       "a11y": {
@@ -18797,7 +20635,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--expired--light--desktop",
-          "name": "Artifact expired \u00b7 light \u00b7 desktop"
+          "name": "Artifact expired · light · desktop"
         }
       ],
       "a11y": {
@@ -18924,7 +20762,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--capacity-paused--light--desktop",
-          "name": "Artifact capacity-paused \u00b7 light \u00b7 desktop"
+          "name": "Artifact capacity-paused · light · desktop"
         }
       ],
       "a11y": {
@@ -19020,6 +20858,744 @@
       }
     },
     {
+      "id": "ui.usageMeter",
+      "name": "UsageMeter",
+      "description": "A bar that shows how much of a limit is used, with ticks where the state changes.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/UsageMeter",
+      "usage": {
+        "whenToUse": "A bar that shows how much of a limit is used, with ticks where the state changes.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "meter",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "The caller names the meter and gives the reading in words as its value; the ticks are decoration and the page explains them in text."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-destructive",
+        "--color-fg",
+        "--color-status-warning",
+        "--color-surface-subtle",
+        "--radius-control",
+        "--space-1",
+        "--space-3"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "ok",
+        "warning",
+        "paused"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A bar that shows how much of a limit is used, with ticks where the state changes.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "ok",
+            "warning",
+            "paused"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.usageMeter.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.usageMeter.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.usageMeter.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 447, not in Paper; the Paper manifests have no usage meter."
+    },
+    {
+      "id": "ui.segmentedBar",
+      "name": "SegmentedBar",
+      "description": "One bar split into the parts of a whole, with a key that says each part in words.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/SegmentedBar",
+      "usage": {
+        "whenToUse": "One bar split into the parts of a whole, with a key that says each part in words.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "img",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "The bar is a picture named by the caller; the key under it is the content, so no part is told by colour alone."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--radius-control",
+        "--space-1",
+        "--space-2",
+        "--space-3",
+        "--space-4",
+        "--type-caption",
+        "--type-row-title"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "One bar split into the parts of a whole, with a key that says each part in words.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.segmentedBar.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.segmentedBar.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.segmentedBar.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no segmented or stacked bar."
+    },
+    {
+      "id": "ui.lineChart",
+      "name": "LineChart",
+      "description": "A line over time with named gaps where nothing was measured, so a gap is never drawn as zero.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/LineChart",
+      "usage": {
+        "whenToUse": "A single measure over time where missing stretches must stay visible as named gaps.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "img",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "The chart is a picture named by the caller; its description and the table the caller offers are the content."
+      },
+      "tokens": [
+        "--border-emphasis",
+        "--color-fg",
+        "--color-fg-muted",
+        "--space-2",
+        "--type-body",
+        "--type-caption"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A line over time with named gaps where nothing was measured, so a gap is never drawn as zero.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.lineChart.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.lineChart.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.lineChart.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no segmented or stacked bar."
+    },
+    {
+      "id": "ui.problemList",
+      "name": "ProblemList",
+      "description": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/ProblemList",
+      "usage": {
+        "whenToUse": "Says what is wrong with a file in one status line, then lists each problem with where it is, a jump to it and a fix when there is one.",
+        "whenNotToUse": "Do not use it for one condition about nearby content (use InlineNotice) or for form field errors (use Field).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "content",
+        "keyboard": [
+          "Enter on a row jumps to the problem",
+          "Enter on the toggle shows or hides the list"
+        ],
+        "targetSize": "Rows and buttons are at least the coarse target height",
+        "notes": "The status line is a polite live region and can take focus. Rows that jump are buttons named by where and what."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-destructive",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-status-success",
+        "--color-status-warning",
+        "--focus-offset",
+        "--focus-width",
+        "--space-0",
+        "--space-16",
+        "--space-2",
+        "--space-3",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-control",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "open",
+        "closed"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises an open list with errors, a fix and warnings, and a closed ready line.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "open",
+            "closed"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.problemList.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the #1146 UX design comment, component ProblemList; no Paper frame names it."
+    },
+    {
+      "id": "ui.markdownPreview",
+      "name": "MarkdownPreview",
+      "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/MarkdownPreview",
+      "usage": {
+        "whenToUse": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "group",
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "notes": "A code box or table that scrolls sideways takes focus and a name; the caller supplies translated labels."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--color-border",
+        "--color-canvas",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-selection",
+        "--color-surface-subtle",
+        "--font-mono",
+        "--radius-control",
+        "--space-2",
+        "--space-4",
+        "--type-caption",
+        "--type-meta"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Renders Markdown with numbered and nested lists, quotes, tables and code, showing HTML as text so nothing in a file runs.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.markdownPreview.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 1146, not in Paper."
+    },
+    {
+      "id": "ui.statTile",
+      "name": "StatTile",
+      "description": "One figure with its label, a line of detail and an optional help tip; it can be chosen when it carries an action.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/StatTile",
+      "usage": {
+        "whenToUse": "One figure with its label, a line of detail and an optional help tip; it can be chosen when it carries an action.",
+        "whenNotToUse": "Keep content verification, authorization, and mutation orchestration in the caller.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "none",
+        "accessibleName": "content",
+        "keyboard": [
+          "Enter",
+          "Space"
+        ],
+        "notes": "A tile with an action is one button whose name is its label, figure and detail; a tile without one is plain text."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-selection",
+        "--color-surface-subtle",
+        "--focus-offset",
+        "--focus-width",
+        "--radius-control",
+        "--space-1",
+        "--target-coarse",
+        "--target-min",
+        "--type-caption",
+        "--type-heading-section",
+        "--type-row-title"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "One figure with its label, a line of detail and an optional help tip; it can be chosen when it carries an action.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.statTile.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.statTile.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.statTile.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 75, not in Paper; the Paper manifests have no figure tile."
+    },
+    {
       "id": "ui.sendToAgentDialog",
       "name": "SendToAgentDialog",
       "description": "Confirms sending a discussion and immutable revision to an agent.",
@@ -19049,7 +21625,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--send-to-agent--light--desktop",
-          "name": "Artifact send-to-agent \u00b7 light \u00b7 desktop"
+          "name": "Artifact send-to-agent · light · desktop"
         }
       ],
       "a11y": {
@@ -19179,7 +21755,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "E05-artifacts",
           "frameId": "E05-artifact--default--light--desktop",
-          "name": "Artifact default \u00b7 light \u00b7 desktop"
+          "name": "Artifact default · light · desktop"
         }
       ],
       "a11y": {
@@ -19305,7 +21881,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2IBL-0-0",
-          "name": "Task conversation default \u00b7 stage strip"
+          "name": "Task conversation default · stage strip"
         }
       ],
       "a11y": {
@@ -19476,7 +22052,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2IBL-0-0",
-          "name": "Task conversation default \u00b7 composer"
+          "name": "Task conversation default · composer"
         }
       ],
       "a11y": {
@@ -19619,6 +22195,456 @@
       }
     },
     {
+      "id": "ui.accessOffer",
+      "name": "AccessOffer",
+      "description": "The block under a message or comment that offers access to a mentioned person who has none: the question, what they would get and the way out; the chips above it are the only list of names.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/AccessOffer",
+      "usage": {
+        "whenToUse": "Ask whether to give a mentioned person access, in the place the writer is already typing, so a missing access never stops the mention.",
+        "whenNotToUse": "Do not use for a refusal the writer cannot fix here, for a confirmation of a destructive action (AlertDialog), or as a notice with no choice in it (InlineNotice).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy",
+          "ui.intentional-overflow"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "status",
+        "accessibleName": "none",
+        "keyboard": [
+          "Every button in the block is reached by Tab in reading order; the draft keeps its caret."
+        ],
+        "notes": "The block is a status region, so it is read once when it opens and the draft does not lose focus."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-canvas",
+        "--color-control-border",
+        "--color-destructive",
+        "--color-destructive-surface",
+        "--color-fg",
+        "--color-fg-disabled",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-selection",
+        "--color-selection-surface",
+        "--color-status-neutral",
+        "--color-status-success",
+        "--color-status-success-surface",
+        "--color-status-warning",
+        "--color-status-warning-surface",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--focus-offset",
+        "--focus-width",
+        "--icon-stroke-compact",
+        "--radius-control",
+        "--radius-overlay",
+        "--radius-surface",
+        "--space-0",
+        "--space-0-5",
+        "--space-1",
+        "--space-1-5",
+        "--space-2",
+        "--space-2-5",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--space-6",
+        "--space-8",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-control",
+        "--type-heading-subsection",
+        "--type-hint",
+        "--type-label",
+        "--type-meta",
+        "--type-notice",
+        "--type-time",
+        "--weight-medium",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default",
+        "busy"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises AccessOffer for one person, for several people with the line on how to leave someone out, while sending, for a writer who may not share (who can be asked, or could not be read), and after the send with its Undo, in good-news and warning tones.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default",
+            "busy"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.accessOffer.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.accessOffer.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.accessOffer.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine",
+          "desktop-dark-fine",
+          "system-dark",
+          "phone-light-coarse",
+          "phone-dark-coarse",
+          "rtl"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 73 (revision 3), not in Paper; the Paper manifests have no access offer."
+    },
+    {
+      "id": "ui.mentionPicker",
+      "name": "MentionPicker",
+      "description": "A listbox of the people a writer may mention, hung above a text field: quiet rows, a badge only for the exception, and its loading, empty and failed states.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/MentionPicker",
+      "usage": {
+        "whenToUse": "Offer the people a writer may mention while they type an @ in a message or comment field.",
+        "whenNotToUse": "Do not use for choosing one value from a short fixed list (Combobox) or for commands (Command).",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy",
+          "ui.intentional-overflow"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "listbox",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "The text field keeps focus and owns the list: Up and Down move the highlight, Enter or Tab chooses, Escape closes and keeps the typed text."
+        ],
+        "notes": "Each option's accessible name includes its state (\"Ana Ruiz, no access yet\"). The caller wires aria-controls and aria-activedescendant on the field."
+      },
+      "tokens": [
+        "--border-default",
+        "--border-none",
+        "--color-border",
+        "--color-canvas",
+        "--color-control-border",
+        "--color-destructive",
+        "--color-destructive-surface",
+        "--color-fg",
+        "--color-fg-disabled",
+        "--color-fg-muted",
+        "--color-focus",
+        "--color-selection",
+        "--color-selection-surface",
+        "--color-status-neutral",
+        "--color-status-success",
+        "--color-status-success-surface",
+        "--color-status-warning",
+        "--color-status-warning-surface",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--focus-offset",
+        "--focus-width",
+        "--icon-stroke-compact",
+        "--radius-control",
+        "--radius-overlay",
+        "--radius-surface",
+        "--space-0",
+        "--space-0-5",
+        "--space-1",
+        "--space-1-5",
+        "--space-2",
+        "--space-2-5",
+        "--space-3",
+        "--space-4",
+        "--space-5",
+        "--space-6",
+        "--space-8",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-control",
+        "--type-heading-subsection",
+        "--type-hint",
+        "--type-label",
+        "--type-meta",
+        "--type-notice",
+        "--type-time",
+        "--weight-medium",
+        "--weight-semibold"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default",
+        "loading",
+        "empty",
+        "error"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises MentionPicker in its rows, loading, empty and failed states.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default",
+            "loading",
+            "empty",
+            "error"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.mentionPicker.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.mentionPicker.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.mentionPicker.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine",
+          "desktop-dark-fine",
+          "system-dark",
+          "phone-light-coarse",
+          "phone-dark-coarse",
+          "rtl"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 73 (revision 2), not in Paper; the Paper manifests have no mention picker."
+    },
+    {
+      "id": "ui.sealedFrame",
+      "name": "SealedFrame",
+      "description": "The frame a plugin's own page runs in: scripts may run and nothing else is granted; it fills its parent and scrolls inside.",
+      "level": "organism",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Organisms/SealedFrame",
+      "usage": {
+        "whenToUse": "Show a page that a plugin made, under Bakery's own strip that says who made it.",
+        "whenNotToUse": "Do not show a page that Bakery made, a page from an address the plugin names, or anything that needs the person's sign-in or storage: the frame has none.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "allowedLevels": [
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "a11y": {
+        "role": "none",
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Tab moves into the page and out of it in order."
+        ],
+        "notes": "The frame's accessible name is supplied by the caller (as its title), such as the page title and the plugin that provided it; the page inside cannot change it."
+      },
+      "tokens": [
+        "--border-none",
+        "--color-canvas"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "default"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "A sealed frame showing a page of its own, at the size it fills.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "default"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.sealedFrame.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.sealedFrame.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.sealedFrame.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "paperAbsentReason": "Designed in the UX design comment on issue 76 (revision 5), not in Paper; the Paper manifests have no plugin page frame."
+    },
+    {
       "id": "ui.paneSection",
       "name": "PaneSection",
       "description": "A padded, optionally titled and ruled block of a side pane.",
@@ -19650,7 +22676,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2IBL-0-0",
-          "name": "Task conversation default \u00b7 inspector"
+          "name": "Task conversation default · inspector"
         }
       ],
       "a11y": {
@@ -20348,6 +23374,504 @@
       ]
     },
     {
+      "a11y": {
+        "accessibleName": "none",
+        "keyboard": []
+      },
+      "coverage": {
+        "automated": {
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.canvasFrame.contract.desktop-light-fine"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "pointer:fine": [
+            "runtime:ui.canvasFrame.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "theme:light": [
+            "runtime:ui.canvasFrame.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {
+          "pointer:coarse": "CanvasFrame renders no interactive target, so coarse-pointer hit-area behavior does not apply."
+        },
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "description": "The bordered surface a workflow diagram is drawn on: it gives the drawing a box with a definite height, as tall as the diagram on a page or filling the window below it in the editor, and while the diagram loads it shows three card-sized skeletons.",
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "id": "ui.canvasFrame",
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "level": "molecule",
+      "name": "CanvasFrame",
+      "owner": "Mark Tripoli",
+      "paper": [],
+      "paperAbsentReason": "Designed in design-ux's #67 canvas design (2026-11-22, with the ruling of 2026-11-23); no Paper frame names it.",
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requiredCases": [
+        {
+          "baselineIds": [],
+          "description": "Shows a page frame with a set height, a fill frame, and a loading frame with its three card-sized skeletons, each holding plain text in place of the diagram unless loading.",
+          "id": "contract",
+          "states": [
+            "default",
+            "loading"
+          ],
+          "variants": [
+            "page",
+            "fill"
+          ]
+        }
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "states": [
+        "default",
+        "loading"
+      ],
+      "status": "implemented",
+      "storyTitle": "Bakery/Molecules/CanvasFrame",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-canvas",
+        "--radius-surface"
+      ],
+      "usage": {
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "whenNotToUse": "Not for any other framed content and not for text; it only gives a canvas a height.",
+        "whenToUse": "The box a workflow's diagram is drawn in."
+      },
+      "variants": [
+        "page",
+        "fill"
+      ]
+    },
+    {
+      "a11y": {
+        "accessibleName": "aria-label",
+        "keyboard": [
+          "Enter or Space selects the box and opens its panel"
+        ],
+        "notes": "The header is one button when the box can be selected, plain text otherwise. The expansion is announced with aria-expanded and aria-controls naming the panel while it is open; the code mark sits outside the button, so it adds no tab stop.",
+        "role": "group",
+        "targetSize": "min 44px (coarse pointer)"
+      },
+      "coverage": {
+        "automated": {
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.stepGroup.contract.desktop-light-fine"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ],
+          "pointer:fine": [
+            "runtime:ui.stepGroup.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "theme:light": [
+            "runtime:ui.stepGroup.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "description": "A box in the workflow diagram around steps that belong together (For each, Repeat, Fix until it passes, At the same time, and the If holding its arms): the frame and a header with icon, label and limit, or one arm of an If as a caption.",
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "id": "ui.stepGroup",
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "level": "molecule",
+      "name": "StepGroup",
+      "owner": "Mark Tripoli",
+      "paper": [],
+      "paperAbsentReason": "Designed in design-ux's #67 canvas design (2026-11-22, with the ruling of 2026-11-23); no Paper frame names it.",
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requiredCases": [
+        {
+          "baselineIds": [],
+          "description": "Exercises a box with a limit, a selected box, an empty box, a box written in code and the arm of an If.",
+          "id": "contract",
+          "states": [
+            "default",
+            "selected"
+          ],
+          "variants": [
+            "box",
+            "arm"
+          ]
+        }
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "states": [
+        "default",
+        "selected"
+      ],
+      "status": "implemented",
+      "storyTitle": "Bakery/Molecules/StepGroup",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--border-none",
+        "--color-border-strong",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-selection",
+        "--color-surface",
+        "--radius-overlay",
+        "--size-control",
+        "--space-0",
+        "--space-0-5",
+        "--space-1",
+        "--space-2",
+        "--space-3",
+        "--type-caption",
+        "--type-hint",
+        "--type-label"
+      ],
+      "usage": {
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "whenNotToUse": "Not for a single step (use ui.stepCard) and not for grouping unrelated page content.",
+        "whenToUse": "A group of steps in a workflow's diagram: a loop, a parallel set or an If."
+      },
+      "variants": [
+        "box",
+        "arm"
+      ]
+    },
+    {
+      "a11y": {
+        "accessibleName": "aria-label",
+        "keyboard": [],
+        "role": "list"
+      },
+      "coverage": {
+        "automated": {
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.outlineList.contract.desktop-light-fine"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "pointer:fine": [
+            "runtime:ui.outlineList.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "theme:light": [
+            "runtime:ui.outlineList.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {
+          "pointer:coarse": "OutlineList renders no interactive target, so coarse-pointer hit-area behavior does not apply."
+        },
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "description": "A workflow as a nested list: one row per step or box, a box holding its steps as a nested list. It is what a phone shows and what the diagram falls back to.",
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "id": "ui.outlineList",
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "level": "molecule",
+      "name": "OutlineList",
+      "owner": "Mark Tripoli",
+      "paper": [],
+      "paperAbsentReason": "Designed in design-ux's #67 canvas design (2026-11-22, with the ruling of 2026-11-23); no Paper frame names it.",
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requiredCases": [
+        {
+          "baselineIds": [],
+          "description": "Shows a flat row and a box row that holds a nested list.",
+          "id": "contract",
+          "states": [
+            "default"
+          ],
+          "variants": [
+            "default"
+          ]
+        }
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "states": [
+        "default"
+      ],
+      "status": "implemented",
+      "storyTitle": "Bakery/Molecules/OutlineList",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-border-strong",
+        "--color-fg-muted",
+        "--space-0",
+        "--space-5"
+      ],
+      "usage": {
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "whenNotToUse": "Not for a plain list of steps with no boxes (use ui.stepList).",
+        "whenToUse": "The steps of a workflow as a list, where the diagram does not fit or is not wanted."
+      },
+      "variants": [
+        "default"
+      ]
+    },
+    {
+      "a11y": {
+        "accessibleName": "content",
+        "keyboard": [
+          "Enter or Space selects the row and opens its panel"
+        ],
+        "notes": "The row is a list item holding one button. The expansion is announced with aria-expanded and aria-controls naming the panel while it is open. A step that needs setup says so in words as well as the red outline.",
+        "role": "listitem",
+        "targetSize": "min 44px (coarse pointer)"
+      },
+      "coverage": {
+        "automated": {
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.outlineRow.contract.desktop-light-fine"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ],
+          "pointer:fine": [
+            "runtime:ui.outlineRow.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "theme:light": [
+            "runtime:ui.outlineRow.contract.desktop-light-fine"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      },
+      "description": "One row of the workflow outline: the step type's icon, the step's name and one muted line, with the words \"Needs setup\" for a step the editor cannot read, a code mark, nested rows for a box, and a caption form that heads one arm of an If.",
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "id": "ui.outlineRow",
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "level": "molecule",
+      "name": "OutlineRow",
+      "owner": "Mark Tripoli",
+      "paper": [],
+      "paperAbsentReason": "Designed in design-ux's #67 canvas design (2026-11-22, with the ruling of 2026-11-23); no Paper frame names it.",
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requiredCases": [
+        {
+          "baselineIds": [],
+          "description": "Exercises an ordinary row, a selected one, one the editor cannot read, one written in code and an arm caption.",
+          "id": "contract",
+          "states": [
+            "default",
+            "selected",
+            "needs-setup"
+          ],
+          "variants": [
+            "row",
+            "caption"
+          ]
+        }
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "states": [
+        "default",
+        "selected",
+        "needs-setup"
+      ],
+      "status": "implemented",
+      "storyTitle": "Bakery/Molecules/OutlineRow",
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "tokens": [
+        "--border-default",
+        "--border-emphasis",
+        "--color-border",
+        "--color-destructive",
+        "--color-fg",
+        "--color-fg-muted",
+        "--color-selection",
+        "--color-surface",
+        "--color-surface-subtle",
+        "--radius-control",
+        "--radius-surface",
+        "--size-control",
+        "--space-0-5",
+        "--space-1",
+        "--space-2",
+        "--target-coarse",
+        "--type-body",
+        "--type-caption",
+        "--type-hint"
+      ],
+      "usage": {
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ],
+        "alternatives": [],
+        "replacesElements": [],
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "whenNotToUse": "Not outside an outline list and not for a step card in the diagram (use ui.stepCard).",
+        "whenToUse": "One step or box in the workflow outline."
+      },
+      "variants": [
+        "row",
+        "caption"
+      ]
+    },
+    {
       "id": "ui.planRevisionSummary",
       "name": "PlanRevisionSummary",
       "description": "One plan revision with its title, revision and status line and numbered steps.",
@@ -20379,7 +23903,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2IK1-0-0",
-          "name": "Task conversation plan review \u00b7 plan revision"
+          "name": "Task conversation plan review · plan revision"
         }
       ],
       "a11y": {
@@ -20551,7 +24075,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2J3V-0-0",
-          "name": "Task conversation phone \u00b7 plan card"
+          "name": "Task conversation phone · plan card"
         }
       ],
       "a11y": {
@@ -20694,7 +24218,7 @@
     {
       "id": "ui.stackedRow",
       "name": "StackedRow",
-      "description": "One ruled row of a narrow list: title and status over short detail lines.",
+      "description": "One ruled row of a narrow list: title and status over short detail lines; the row whose detail is open can be marked selected.",
       "level": "molecule",
       "owner": "Mark Tripoli",
       "storyTitle": "Bakery/Molecules/StackedRow",
@@ -20723,7 +24247,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2JQJ-0-0",
-          "name": "Task coordination phone \u00b7 lane row"
+          "name": "Task coordination phone · lane row"
         }
       ],
       "a11y": {
@@ -20893,13 +24417,13 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2JSH-0",
-          "name": "Projects onboarding desktop \u00b7 list section"
+          "name": "Projects onboarding desktop · list section"
         },
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2K4U-0",
-          "name": "Projects onboarding phone \u00b7 list section"
+          "name": "Projects onboarding phone · list section"
         }
       ],
       "a11y": {
@@ -21035,7 +24559,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2K4U-0",
-          "name": "Projects onboarding phone \u00b7 list row"
+          "name": "Projects onboarding phone · list row"
         }
       ],
       "a11y": {
@@ -21048,6 +24572,7 @@
         "--border-default",
         "--border-none",
         "--color-border",
+        "--color-destructive",
         "--color-fg",
         "--color-fg-muted",
         "--color-status-warning",
@@ -21174,7 +24699,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2JSH-0",
-          "name": "Projects onboarding desktop \u00b7 detail row"
+          "name": "Projects onboarding desktop · detail row"
         }
       ],
       "a11y": {
@@ -21305,7 +24830,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2JSH-0",
-          "name": "Projects onboarding desktop \u00b7 revision row"
+          "name": "Projects onboarding desktop · revision row"
         }
       ],
       "a11y": {
@@ -21440,7 +24965,7 @@
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "p-18-0",
           "frameId": "2JSH-0",
-          "name": "Projects onboarding desktop \u00b7 table cell"
+          "name": "Projects onboarding desktop · table cell"
         }
       ],
       "a11y": {
@@ -22632,6 +26157,141 @@
           "desktop-light-fine"
         ]
       }
+    },
+    {
+      "id": "ui.reference",
+      "name": "Reference",
+      "description": "An id, number or name that points at something: a link when it has a page, plain text when it does not, and a card with the whole value and Copy when the short form hides part of it.",
+      "level": "molecule",
+      "owner": "Mark Tripoli",
+      "storyTitle": "Bakery/Molecules/Reference",
+      "usage": {
+        "whenToUse": "Show any id that points at a commit, release, pull request, issue, task, run, machine or person, in a sentence or a row.",
+        "whenNotToUse": "Do not trim an id by hand, and do not show an id with no way to open or copy it.",
+        "ruleIds": [
+          "ui.semantic-import",
+          "ui.layout-containment",
+          "ui.accessible-control",
+          "ui.translated-copy"
+        ],
+        "alternatives": [
+          {
+            "when": "The value is code or a command, not an id",
+            "use": "ui.dataText"
+          }
+        ],
+        "replacesElements": [],
+        "allowedLevels": [
+          "molecule",
+          "organism",
+          "template",
+          "page",
+          "app"
+        ]
+      },
+      "paper": [],
+      "paperAbsentReason": "Designed in the #59 UX design comment on the shared reference link (comment 7085237524); no Paper frame names it.",
+      "a11y": {
+        "role": "link",
+        "accessibleName": "content",
+        "keyboard": [
+          "Tab reaches the reference and opens its card; the next Tab is Copy",
+          "Escape closes the card"
+        ],
+        "targetSize": "min 44px (coarse pointer)",
+        "notes": "A reference with a destination is a native link; an outside one says it opens in a new tab. One without a destination is plain text that takes focus only when it has a card. Copy announces Copied."
+      },
+      "tokens": [
+        "--border-default",
+        "--color-border",
+        "--color-fg",
+        "--color-surface-raised",
+        "--layer-tooltip",
+        "--layout-menu",
+        "--radius-overlay",
+        "--shadow-subtle",
+        "--space-0-5",
+        "--space-2",
+        "--space-3"
+      ],
+      "variants": [
+        "default"
+      ],
+      "states": [
+        "linked",
+        "external",
+        "plain",
+        "card-open"
+      ],
+      "themes": [
+        "light",
+        "dark"
+      ],
+      "layoutProfiles": [
+        "sheet",
+        "pane",
+        "rail"
+      ],
+      "pointerProfiles": [
+        "coarse",
+        "fine"
+      ],
+      "requirementIds": [
+        "theme.paired",
+        "layout.reflow",
+        "pointer.independent",
+        "a11y.semantic-focus",
+        "i18n.translated-logical"
+      ],
+      "requiredCases": [
+        {
+          "id": "contract",
+          "description": "Exercises a commit that links outside Bakery, a task that links inside it, a release with no page, a pull request and a task shown by their own label, a machine and a person as plain names, and the card open with the whole value and Copy.",
+          "variants": [
+            "default"
+          ],
+          "states": [
+            "linked",
+            "external",
+            "plain",
+            "card-open"
+          ],
+          "baselineIds": []
+        }
+      ],
+      "evidenceRefs": [
+        "design.components"
+      ],
+      "status": "implemented",
+      "coverage": {
+        "automated": {
+          "theme:light": [
+            "runtime:ui.reference.contract.desktop-light-fine"
+          ],
+          "theme:dark": [
+            "suite:storybook.canonical-dark-axe"
+          ],
+          "layout:sheet": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:pane": [
+            "suite:storybook.canonical-reflow"
+          ],
+          "layout:rail": [
+            "runtime:ui.reference.contract.desktop-light-fine"
+          ],
+          "pointer:fine": [
+            "runtime:ui.reference.contract.desktop-light-fine"
+          ],
+          "pointer:coarse": [
+            "suite:storybook.coarse-targets"
+          ]
+        },
+        "notApplicable": {},
+        "visualContexts": [
+          "desktop-light-fine"
+        ]
+      }
     }
   ],
   "compositions": [
@@ -22722,9 +26382,9 @@
       "id": "settings",
       "description": "Settings and organization screen: SettingsContent frames the column; the shell owns section navigation, so no SectionNavigation is rendered inside the screen. Applies to the screen modules under apps/web/src/screens that render SettingsContent.",
       "appliesTo": [
-        "apps/web/src/screens/AccountSettingsScreen.tsx",
         "apps/web/src/screens/BackupCodesScreen.tsx",
         "apps/web/src/screens/RevokeSessionsScreen.tsx",
+        "apps/web/src/screens/SecurityHubScreen.tsx",
         "apps/web/src/screens/SessionsSettingsScreen.tsx",
         "apps/web/src/screens/TotpDisableScreen.tsx",
         "apps/web/src/screens/TotpSetupScreen.tsx",

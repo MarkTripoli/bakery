@@ -36,7 +36,8 @@ CI runs on self-hosted runners, which never execute code from forks. A
 maintainer reviews fork pull requests and runs CI by pushing the change to a
 branch in this repository. Expect that step before merge.
 
-## Licence
+## License
 
-By contributing you agree that your contribution is licensed under the
-[Apache License 2.0](LICENSE).
+Bakery is [dual-licensed](README.md#license): AGPL-3.0-only or commercial, with
+the SDKs and CLI under Apache-2.0. Before we can merge your first pull request,
+accept the [Contributor License Agreement](CLA.md) as it describes.

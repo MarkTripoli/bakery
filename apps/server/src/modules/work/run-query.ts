@@ -18,6 +18,13 @@ import {
 import { readRunBudgetSummary } from "./budget.ts";
 import { isTaskStatus, toIso } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
+import { readRunsWaitingOnModel } from "../execution/route-continuations.ts";
+import {
+  agentWaitFields,
+  readRunsWaitingOnAgent,
+} from "../execution/worker-agents.ts";
+import { readRunReleaseStep } from "../workflow-adapter/release-step.ts";
+import { readLimitStop } from "../workflow-adapter/limit-stop.ts";
 
 const RUN_ORDERING = "createdAt:desc,id:desc";
 const RUN_STEP_ORDERING = "position:asc,iteration:asc,id:asc";
@@ -26,13 +33,30 @@ const RUN_COLUMNS =
   "id, kind, task_id, workflow_version_id, skill_source_id, repository_profile_id, " +
   "repository_profile_revision, repository_profile_digest, observation_id, " +
   "observation_digest, base_sha, requested_by, " +
-  "inngest_run_id, status, budget_limit_usd, started_at, finished_at, " +
+  "inngest_run_id, status, budget_limit_usd, environment, started_at, " +
+  "finished_at, " +
   "created_at, updated_at, version, " +
   runWorkspaceBaseShaColumn("workflow_runs");
 
-const RUN_STEP_COLUMNS =
+/**
+ * The newest handoff manifest an attempt of the step saved, as one JSON
+ * object or null. Correlated on the unaliased `run_steps` row, so it works in
+ * a plain select, a `for update` select and an update's `returning`; the
+ * (organization_id, run_step_id, created_at desc, id) index serves it.
+ */
+const RUN_STEP_HANDOFF_MANIFEST_COLUMN =
+  "(select json_build_object('id', manifest.id, 'status', manifest.status, " +
+  "'savedAt', manifest.created_at) " +
+  "from bakery.handoff_manifests manifest " +
+  "where manifest.organization_id = run_steps.organization_id " +
+  "and manifest.run_step_id = run_steps.id " +
+  "order by manifest.created_at desc, manifest.id desc limit 1) " +
+  "as handoff_manifest";
+
+export const RUN_STEP_COLUMNS =
   "id, run_id, step_key, position, iteration, status, input, output, error, " +
-  "started_at, finished_at, created_at, updated_at, version";
+  "started_at, finished_at, created_at, updated_at, version, " +
+  RUN_STEP_HANDOFF_MANIFEST_COLUMN;
 
 type CursorQuery = z.output<typeof contractSchemas.CursorQuery>;
 type RunOutput = z.output<typeof contractSchemas.Run>;
@@ -44,6 +68,7 @@ const runStepStatuses: Record<RunStepOutput["status"], true> = {
   completed: true,
   failed: true,
   skipped: true,
+  needs_human: true,
   canceled: true,
 };
 const terminalRunStatuses: Record<RunOutput["status"], boolean> = {
@@ -57,6 +82,7 @@ const terminalRunStatuses: Record<RunOutput["status"], boolean> = {
   completed: true,
   failed: true,
   blocked: false,
+  needs_human: true,
 };
 const terminalRunStepStatuses: Record<RunStepOutput["status"], boolean> = {
   pending: false,
@@ -66,13 +92,14 @@ const terminalRunStepStatuses: Record<RunStepOutput["status"], boolean> = {
   completed: true,
   failed: true,
   skipped: true,
+  needs_human: true,
 };
 
 function isRunStepStatus(value: string): value is RunStepOutput["status"] {
   return Object.hasOwn(runStepStatuses, value);
 }
 
-type RunStepRow = {
+export type RunStepRow = {
   id: string;
   run_id: string;
   step_key: string;
@@ -87,6 +114,7 @@ type RunStepRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  handoff_manifest: { id: string; status: string; savedAt: string } | null;
 };
 
 type KeysetRunRow = RunRow & { cursor_created_at: string };
@@ -132,7 +160,7 @@ function cloneJson(value: unknown, code: string): JsonValue {
   }
 }
 
-function toRunStep(row: RunStepRow): RunStepOutput {
+export function toRunStep(row: RunStepRow): RunStepOutput {
   if (
     !Number.isInteger(row.position) ||
     !Number.isInteger(row.iteration) ||
@@ -159,6 +187,28 @@ function toRunStep(row: RunStepRow): RunStepOutput {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     version: Number(row.version),
+    handoffManifest: toStepHandoffManifest(row.handoff_manifest),
+  };
+}
+
+const handoffManifestStatuses: Record<
+  NonNullable<RunStepOutput["handoffManifest"]>["status"],
+  true
+> = { pending: true, continued: true, blocked: true };
+
+function toStepHandoffManifest(
+  value: RunStepRow["handoff_manifest"],
+): RunStepOutput["handoffManifest"] {
+  if (value === null || value === undefined) return null;
+  if (!Object.hasOwn(handoffManifestStatuses, value.status)) {
+    throw new Error("WORK_READ_RUN_STEP_HANDOFF_MANIFEST_INVALID");
+  }
+  return {
+    id: value.id,
+    status: value.status as NonNullable<
+      RunStepOutput["handoffManifest"]
+    >["status"],
+    savedAt: toIso(value.savedAt),
   };
 }
 
@@ -284,6 +334,16 @@ export function createRunQueryHandlers(secret: string) {
         ],
       );
       const visible = result.rows.slice(0, limit);
+      const waiting = await readRunsWaitingOnModel(
+        transaction,
+        organizationId,
+        visible.map((row) => row.id),
+      );
+      const waitingOnAgent = await readRunsWaitingOnAgent(
+        transaction,
+        organizationId,
+        visible.map((row) => row.id),
+      );
       const items: RunOutput[] = [];
       for (const row of visible) {
         items.push({
@@ -296,6 +356,8 @@ export function createRunQueryHandlers(secret: string) {
             }),
           ),
           ...await readRunBlocking(transaction, organizationId, row),
+          waitingOnModel: waiting.has(row.id),
+          ...agentWaitFields(waitingOnAgent.get(row.id)),
         });
       }
       const last = visible.at(-1);
@@ -315,6 +377,12 @@ export function createRunQueryHandlers(secret: string) {
       const runId = context.params.id;
       if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       const run = await assertRunVisible(transaction, organizationId, runId);
+      if (run.kind === "evaluation") {
+        throw new StandardError({
+          code: "STATE_CONFLICT",
+          params: { reason: "run_kind_unsupported" },
+        });
+      }
       return {
         ...toRun(
           run,
@@ -325,6 +393,22 @@ export function createRunQueryHandlers(secret: string) {
           }),
         ),
         ...await readRunBlocking(transaction, organizationId, run),
+        waitingOnModel: (await readRunsWaitingOnModel(
+          transaction,
+          organizationId,
+          [run.id],
+        )).has(run.id),
+        ...agentWaitFields(
+          (await readRunsWaitingOnAgent(transaction, organizationId, [run.id]))
+            .get(run.id),
+        ),
+        releaseStep: await readRunReleaseStep(transaction, {
+          organizationId,
+          runId: run.id,
+        }),
+        limitStop: run.status === "failed"
+          ? await readLimitStop(transaction, organizationId, run.id) ?? null
+          : null,
       };
     },
 

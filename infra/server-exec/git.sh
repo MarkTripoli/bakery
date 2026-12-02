@@ -51,6 +51,51 @@ local_git() {
     "$@"
 }
 
+max_fetch_blobs=257
+remote_deadline_seconds=120
+snapshot_blob_bytes=1048577
+snapshot_pack_bytes=268435456
+file_limit=unlimited:unlimited
+
+check_url() {
+  case "$1" in *[[:space:][:cntrl:]]*) exit 64 ;; esac
+  case "$1" in
+    https://[A-Za-z0-9]* | https://\[[0-9A-Fa-f:.]*\]/*) protocols=https ;;
+    http://127.0.0.1:[0-9]*/*) protocols=https:http ;;
+    *) exit 64 ;;
+  esac
+}
+
+check_pin() {
+  authority=${1#*://}
+  authority=${authority%%/*}
+  case "$authority" in *[!]A-Za-z0-9._:[-]*) exit 64 ;; esac
+  case "$authority" in
+    *\]) authority="$authority:443" ;;
+    \[*\]:* | [!\[]*:*) ;;
+    \[*) exit 64 ;;
+    *) authority="$authority:443" ;;
+  esac
+  case "$2" in "$authority":*) ;; *) exit 64 ;; esac
+  address=${2#"$authority":}
+  case "$address" in "" | *[!0-9A-Fa-f.:\[\]]*) exit 64 ;; esac
+  pin=$2
+}
+
+remote_git() {
+  set_environment "$protocols"
+  # shellcheck disable=SC2086 # ENVIRONMENT is a fixed list of NAME=value words.
+  exec /usr/bin/env -i $ENVIRONMENT \
+    /usr/bin/timeout --kill-after=5 "$remote_deadline_seconds" \
+    /usr/bin/prlimit --fsize="$file_limit" -- \
+    /usr/bin/git --git-dir="$dir" \
+    -c core.hooksPath=/dev/null -c core.fsmonitor=false \
+    -c credential.helper= -c core.askPass= -c http.followRedirects=false \
+    -c protocol.version=2 -c maintenance.auto=false -c gc.auto=0 \
+    -c "http.curloptResolve=$pin" \
+    "$@"
+}
+
 case "$op" in
   cat-file-type)
     [ "$#" -eq 1 ] && is_oid "$1" || exit 64
@@ -95,26 +140,45 @@ case "$op" in
     local_git ls-tree -r -z --full-tree FETCH_HEAD --
     ;;
   fetch)
-    [ "$#" -eq 2 ] || exit 64
+    [ "$#" -eq 3 ] || exit 64
     url=$1
-    revision=$2
-    case "$url" in *[[:space:][:cntrl:]]*) exit 64 ;; esac
-    case "$url" in
-      https://[A-Za-z0-9]*) protocols=https ;;
-      # Loopback HTTP exists only for injected test sources; the server
-      # refuses such a locator itself unless that mode is on.
-      http://127.0.0.1:[0-9]*/*) protocols=https:http ;;
-      *) exit 64 ;;
-    esac
+    revision=$3
+    check_url "$url"
+    check_pin "$url" "$2"
     case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
-    set_environment "$protocols"
-    # shellcheck disable=SC2086 # ENVIRONMENT is a fixed list of NAME=value words.
-    exec /usr/bin/env -i $ENVIRONMENT \
-      /usr/bin/git --git-dir="$dir" \
-      -c core.hooksPath=/dev/null -c core.fsmonitor=false \
-      -c credential.helper= -c core.askPass= -c http.followRedirects=false \
-      -c protocol.version=2 \
-      fetch --no-tags --depth=1 --filter=blob:none -- "$url" "$revision"
+    remote_git fetch --no-tags --depth=1 --filter=blob:none -- "$url" "$revision"
+    ;;
+  fetch-snapshot)
+    [ "$#" -eq 3 ] || exit 64
+    url=$1
+    revision=$3
+    check_url "$url"
+    check_pin "$url" "$2"
+    case "$revision" in refs/heads/*) ;; *) exit 64 ;; esac
+    case "$revision" in *[!A-Za-z0-9._/-]* | *..* | */ | *//*) exit 64 ;; esac
+    file_limit="$snapshot_pack_bytes:$snapshot_pack_bytes"
+    remote_git fetch --no-tags --depth=1 --filter=blob:limit="$snapshot_blob_bytes" -- "$url" "$revision"
+    ;;
+  ls-remote)
+    [ "$#" -eq 3 ] || exit 64
+    url=$1
+    revision=$3
+    check_url "$url"
+    check_pin "$url" "$2"
+    case "$revision" in "" | -* | *[!A-Za-z0-9._/-]* | *..*) exit 64 ;; esac
+    remote_git ls-remote -- "$url" "$revision"
+    ;;
+  fetch-blobs)
+    [ "$#" -ge 3 ] && [ "$#" -le $((max_fetch_blobs + 2)) ] || exit 64
+    url=$1
+    check_url "$url"
+    check_pin "$url" "$2"
+    shift 2
+    for object in "$@"; do
+      is_oid "$object" || exit 64
+    done
+    remote_git -c fetch.negotiationAlgorithm=noop \
+      fetch --no-tags --no-write-fetch-head --filter=blob:none -- "$url" "$@"
     ;;
   *)
     exit 64

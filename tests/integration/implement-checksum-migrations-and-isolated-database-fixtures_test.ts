@@ -32,6 +32,7 @@ import { integrationsBakeryMigrationSource } from "../../apps/server/src/modules
 import { deliveryBakeryMigrationSource } from "../../apps/server/src/modules/delivery/migrations.ts";
 import { mcpBakeryMigrationSource } from "../../apps/server/src/modules/mcp/migrations.ts";
 import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/knowledge/migrations.ts";
+import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { readUsageSummary } from "../../apps/server/src/modules/work/usage.ts";
 import {
@@ -86,6 +87,7 @@ Deno.test("checksum migrations and tenant context use real Postgres", async () =
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ];
     assertEquals(
       (await loadMigrations(authBakeryMigrationSource)).map(({ version }) =>
@@ -112,6 +114,20 @@ Deno.test("checksum migrations and tenant context use real Postgres", async () =
         "0100_organization_roles",
         "0105_organization_sso_settings",
         "0146_drop_installation_license",
+        "0150_principal_creator",
+        "0240_password_reset_links",
+        "0260_desktop_sign_in_requests",
+        "0277_backups",
+        "0293_backup_settings",
+        "0294_installation_maintenance",
+        "0295_backup_cutoffs",
+        "0301_backup_drills",
+        "0302_installation_restores",
+        "0305_installation_restore_steps",
+        "0306_desktop_handoffs",
+        "0308_backup_point_in_time",
+        "0319_installation_update_policy",
+        "0334_audit_events_resource_index",
       ],
     );
     await migrateProvider(authDb, providerMigrations);
@@ -461,6 +477,7 @@ Deno.test("canonical lifecycle preserves populated upgrades and rolls back mappi
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ].sort((left, right) => left.version.localeCompare(right.version));
     await resetTestDatabase(db, {
       targetUrl: url,
@@ -796,6 +813,7 @@ Deno.test("provider migration preserves pending inviter state for canonical cuto
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ].sort((left, right) => left.version.localeCompare(right.version));
     await resetTestDatabase(db, {
       targetUrl: url,
@@ -912,6 +930,7 @@ Deno.test("confirmed reset removes provider and Bakery state", async () => {
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ];
     const delayedProviderMigrations = [...providerMigrations];
     const delayedFirstSql = `select pg_sleep(0.2);\n${
@@ -977,6 +996,7 @@ Deno.test("budget provenance upgrade preserves legacy measurements and their res
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ];
     await resetTestDatabase(db, {
       targetUrl: url,

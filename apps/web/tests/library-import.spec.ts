@@ -7,6 +7,7 @@ import {
 } from "./helpers/library-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -64,10 +65,9 @@ for (
     });
 
     test("the dialog says what it takes and that importing runs nothing, and imports nothing until the text is valid", async ({ page }) => {
-      await open(page);
+      const seen = await open(page);
       await importButton(page).click();
       const form = dialog(page);
-      // Disabled with its reason beside it, until something is given.
       await expect(form.getByTestId("import-reason")).toHaveText(
         "Choose a file or paste a definition first.",
       );
@@ -78,9 +78,12 @@ for (
         "Importing creates a draft. Nothing runs.",
       );
       await expect(form.getByRole("button", { name: "Import as draft" }))
-        .toBeDisabled();
+        .toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-dialog", [], { windowOnly: true });
+      await form.getByRole("button", { name: "Import as draft" }).click();
+      await expect(form.getByTestId("import-reason")).toBeFocused();
+      expect(seen.created).toHaveLength(0);
     });
 
     test("valid text is checked, says what it found, and imports as a draft that nothing runs", async ({ page }) => {
@@ -157,11 +160,13 @@ for (
       );
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
-      expect(seen.created).toHaveLength(0);
+      ).toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-invalid", [], { windowOnly: true });
+      await dialog(page).getByRole("button", { name: "Import as draft" })
+        .click();
+      await expect(state(page)).toBeFocused();
+      expect(seen.created).toHaveLength(0);
     });
 
     test("a missing field is named, in a step and at the top of the definition", async ({ page }) => {
@@ -194,8 +199,7 @@ for (
       await expect(state(page)).not.toContainText("invalid shape");
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       await page.mouse.move(700, 700);
       await shot(page, "import-invalid-named", [], { windowOnly: true });
     });
@@ -203,30 +207,62 @@ for (
     test("text that is not a definition is refused here, with where and why, without asking the server", async ({ page }) => {
       const seen = await open(page);
       await paste(page, "steps: [");
-      await checked(state(page)).toContainText(
-        "The definition is not valid YAML 1.2.",
-      );
+      await checked(state(page)).toContainText(/Line \d+, column \d+:/);
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       expect(seen.validations).toHaveLength(0);
       // Fixing the text checks it again.
       await dialog(page).getByLabel("Or paste the definition").fill(GOOD);
       await checked(state(page)).toContainText("Looks good: 2 steps.");
     });
 
-    test("a warning is shown and does not block the import", async ({ page }) => {
+    test("a tab in the indent says its line, column and fix, and the editor marks that line", async ({ page }) => {
+      const seen = await open(page);
+      await paste(page, "name: Release\nsteps:\n\t- id: brief\n");
+      await checked(state(page)).toContainText("Line 3, column 1:");
+      await expect(state(page)).toContainText(
+        "This line starts with a tab. YAML only allows spaces for indenting. Replace the tabs with spaces.",
+      );
+      await expect(
+        dialog(page).getByTestId("workflow-import-text").locator(
+          ".ui-code-editor__glyph",
+        ).last(),
+      ).toBeVisible();
+      expect(seen.validations).toHaveLength(0);
+      await still(page, "import-yaml-error");
+    });
+
+    test("a warning asks to be checked in the editor's words and does not block the import", async ({ page }) => {
       await open(page, { ...WORLD, validation: "warnings" });
       await paste(page, GOOD);
-      await checked(state(page)).toContainText("Looks good: 2 steps.");
       await checked(state(page)).toContainText(
-        "Step 1, uses: The step runs a model but no agent is bound.",
+        "You can import this: 2 steps. Check these first.",
       );
+      await checked(state(page)).toContainText(
+        "Step 1: This kind of step cannot run yet. Delete it or put another step in its place.",
+      );
+      await expect(state(page)).not.toContainText(
+        "The step's action cannot run yet.",
+      );
+      await expect(state(page)).not.toContainText("Looks good");
+      await expect(state(page).locator('[data-ui-component="inlineNotice"]'))
+        .toHaveAttribute("data-variant", "warning");
+      await shot(page, "import-warning", [], { windowOnly: true });
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
       )
         .toBeEnabled();
+    });
+
+    test("a step that takes the repository's agent is not a warning", async ({ page }) => {
+      await open(page, { ...WORLD, validation: "unbound" });
+      await paste(page, GOOD);
+      await checked(state(page)).toContainText("Looks good: 2 steps.");
+      await expect(state(page)).not.toContainText("agent");
+      await expect(state(page).getByRole("listitem")).toHaveCount(0);
+      await expect(state(page).locator('[data-ui-component="inlineNotice"]'))
+        .toHaveAttribute("data-variant", "success");
     });
 
     test("when the checker cannot answer, the dialog says so and imports nothing", async ({ page }) => {
@@ -237,8 +273,7 @@ for (
       );
       await expect(
         dialog(page).getByRole("button", { name: "Import as draft" }),
-      )
-        .toBeDisabled();
+      ).toBeEnabled();
       expect(seen.created).toHaveLength(0);
     });
 

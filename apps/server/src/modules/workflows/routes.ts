@@ -5,6 +5,7 @@ import { type AuthVariables, createActionContext } from "../auth/middleware.ts";
 import { createWorkflowActionRuntime } from "./action-runtime.ts";
 import { createWorkflowsActionRegistry } from "./actions.ts";
 import { createWorkflowsHandlers } from "./postgres.ts";
+import type { SkillFileStoreOperations } from "../catalog/storage.ts";
 
 export function createWorkflowsRoutes(options: {
   database: PgDatabase;
@@ -17,6 +18,8 @@ export function createWorkflowsRoutes(options: {
   tokenSession?: MiddlewareHandler<{ Variables: AuthVariables }>;
   publicBaseUrl: string;
   cursorSecret: string;
+  /** Where skill files live; needed to carry skills in a package. */
+  skillFileStore?: SkillFileStoreOperations;
 }) {
   // Startup proof that the workflow action runtime matches the registry.
   createWorkflowActionRuntime();
@@ -25,18 +28,24 @@ export function createWorkflowsRoutes(options: {
   app.use("/v1/workflows", authoring);
   app.use("/v1/workflows/*", authoring);
   app.use("/v1/workflow-validations", authoring);
+  app.use("/v1/library-packages/*", authoring);
   app.use("/v1/definition-publish-grants", options.browserSession);
   app.use("/v1/definition-publish-grants/*", options.browserSession);
+  app.use("/v1/agent-power-grants", options.browserSession);
+  app.use("/v1/agent-power-grants/*", options.browserSession);
   app.use(
     "/v1/workflow-definition-proposals/*",
     options.tokenSession ?? options.browserSession,
   );
+  app.use("/v1/workflow-edit-proposals/*", authoring);
   app.route(
     "/",
     createApiRouter({
       registry: createWorkflowsActionRegistry(
         options.database,
-        createWorkflowsHandlers(options.cursorSecret),
+        createWorkflowsHandlers(options.cursorSecret, {
+          skillFileStore: options.skillFileStore,
+        }),
       ),
       publicBaseUrl: options.publicBaseUrl,
       createContext: createActionContext,

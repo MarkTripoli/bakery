@@ -804,11 +804,23 @@ export async function runHeartbeatLoop(
             }
           }
           callbacks.markSessionReady();
+          if (result.result.acpRegistryAgents !== undefined) {
+            state.agentDetection?.setRegistryAgents?.(
+              result.result.acpRegistryAgents,
+            );
+          }
           if (state.healthy) {
             await refreshReadiness(state, {
               inventoryRevision: result.result.inventoryRevision,
               replayed: result.replayed,
             }, signal);
+            // Maintenance runs beside the heartbeat loop, never inside it,
+            // so a long update cannot starve the host's liveness.
+            if (state.maintenance) {
+              void state.maintenance.accept(
+                result.result.maintenanceAssignments ?? [],
+              ).catch(() => undefined);
+            }
           }
         }
         return result;

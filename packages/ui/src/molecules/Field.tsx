@@ -7,11 +7,24 @@ export type FieldProps = {
   hint?: ReactNode;
   htmlFor?: string;
   label: ReactNode;
+  /**
+   * A link or short action shown at the end of the label row, such as
+   * "Forgot password?"; stacked layout only. It follows the control in tab and
+   * reading order, so tabbing from the field before reaches the control first.
+   */
+  labelEnd?: ReactNode;
+  counter?: {
+    readonly text: ReactNode;
+    readonly over?: boolean;
+    readonly announce?: boolean;
+  };
   /** Quiet line under an inline label, e.g. "Optional". */
   note?: ReactNode;
   /** `inline` puts the label in a left column beside the control (collapses to stacked on narrow screens). */
   layout?: "stacked" | "inline";
   required?: boolean;
+  /** `short` keeps a field that holds a short value (a name, a code) to 320px instead of the whole column. */
+  width?: "default" | "short";
   state?: "default" | "focus" | "invalid" | "disabled" | "readonly";
   variant?: "input" | "textarea" | "select";
 };
@@ -19,20 +32,38 @@ export type FieldProps = {
 export function Field(
   {
     children,
+    counter,
     error,
     hint,
     htmlFor,
     label,
+    labelEnd,
     layout = "stacked",
     note,
     required = false,
+    width = "default",
     state = "default",
     variant = "input",
   }: FieldProps,
 ) {
+  const counterLine = counter === undefined ? null : (
+    <div
+      className="ui-field__counter"
+      data-over={counter.over ? "" : undefined}
+      aria-live={counter.announce ? "polite" : "off"}
+    >
+      {counter.text}
+    </div>
+  );
   return (
     <div
-      className={`ui-field ui-field--${variant} ui-field--${layout}`}
+      className={[
+        "ui-field",
+        `ui-field--${variant}`,
+        `ui-field--${layout}`,
+        labelEnd && layout === "stacked" ? "ui-field--label-end" : "",
+        width === "short" ? "ui-field--short" : "",
+      ].filter(Boolean).join(" ")}
       data-ui-component="field"
       data-variant={layout === "inline" ? "inline" : variant}
       data-has-hint={hint && !error ? "" : undefined}
@@ -64,6 +95,7 @@ export function Field(
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>
               : null}
+            {counterLine}
           </div>
         )
         : (
@@ -74,6 +106,10 @@ export function Field(
               : null}
             {!error && hint
               ? <div className="ui-field__hint">{hint}</div>
+              : null}
+            {counterLine}
+            {labelEnd && layout === "stacked"
+              ? <div className="ui-field__label-end">{labelEnd}</div>
               : null}
           </>
         )}

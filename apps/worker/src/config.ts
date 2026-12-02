@@ -1,5 +1,12 @@
 import { join } from "node:path";
+import {
+  harnessCapability,
+  TOOL_GATEWAY_CAPABILITY,
+} from "@bakery/contracts/workflow-action-registry";
+import { jobHarnessOf } from "./harness-dispatch.ts";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
+import { parseStdioAllowlist } from "./stdio-mcp.ts";
+import { DF_EXECUTABLE } from "./machine-checks.ts";
 import { assertAbsolutePath } from "./storage.ts";
 import { WORKER_SPOOL_MIN_BYTES, WORKER_SPOOL_MIN_RECORDS } from "./types.ts";
 import {
@@ -7,6 +14,8 @@ import {
   SENTRY_WORKER_ENVIRONMENT_NAMES,
   type SentryConfig,
 } from "@bakery/config/sentry";
+
+export const AGENTS_CHANGED_EXIT_CODE = 75;
 
 export type CodingHarnessConfig = {
   /** Stable adapter identifier selected by the enabled environment prefix. */
@@ -52,12 +61,21 @@ const WORKER_ENVIRONMENTS: Record<WorkerConfig["environment"], true> = {
 
 export type WorkerConfig = {
   sentry?: SentryConfig;
+  agentInstallation?: AgentInstallation;
   environment: "development" | "test" | "production";
   serverUrl: string;
   version: string;
   name: string;
   os: "linux" | "macos";
   architecture: string;
+  /**
+   * The worker's own Bakery-managed release for remote maintenance
+   * (`BAKERY_WORKER_RELEASE_ROOT`): release folders and the `current` link.
+   * Staging reads only from the fixed local `BAKERY_WORKER_RELEASE_SOURCE_DIR`
+   * the operator or installer fills; there is no download. Unset means the
+   * host has no managed components.
+   */
+  maintenanceRelease?: { root: string; sourceDir: string };
   /**
    * Capabilities this host enrolls (`BAKERY_WORKER_CAPABILITIES`). A host
    * claims a job only when every capability the job requires is in this list.
@@ -86,11 +104,12 @@ export type WorkerConfig = {
   spoolMaxRecords: number;
   spoolMaxBytes: number;
   outputRedactionSecrets?: string[];
+  mcpStdioAllowlist?: string[];
   shutdownReceiptLaunchId?: string;
   /** Test-only directory the scripted harness uses for its start and release files. */
   scriptedHarnessDir?: string;
-  /** The single coding harness enabled for this worker, when configured. */
   codingHarness?: CodingHarnessConfig;
+  codingHarnesses?: readonly CodingHarnessConfig[];
   /**
    * Directory holding the Claude Code credentials, for the claude harness only:
    * `BAKERY_CLAUDE_AUTH_SOURCE_DIR`, else `$HOME/.claude`. Feeds both the
@@ -128,7 +147,7 @@ function enabledHarnessPrefixes(
   return Object.entries(env).flatMap(([name, value]) => {
     const match = /^BAKERY_([A-Z][A-Z0-9_]*)_HARNESS$/.exec(name);
     return match && value?.trim() === "1" ? [match[1]] : [];
-  });
+  }).sort();
 }
 
 function readHarnessSettings(
@@ -189,26 +208,137 @@ function rejectUnenabledHarnessRepositories(
   }
 }
 
-function readCodingHarness(
+const INSTALLABLE_AGENTS = [
+  { prefix: "CLAUDE", program: "claude" },
+  { prefix: "CODEX", program: "codex" },
+  { prefix: "PI", program: "pi" },
+] as const;
+
+const DETECTED_AGENT_TIME_LIMIT_MS = "120000";
+
+function isRunnableFile(path: string): boolean {
+  try {
+    const info = Deno.statSync(path);
+    return info.isFile && (info.mode === null || (info.mode & 0o111) !== 0);
+  } catch {
+    return false;
+  }
+}
+
+function programCandidates(
+  searchPath: string | undefined,
+  program: string,
+): string[] {
+  return (searchPath ?? "").split(":")
+    .filter((directory) =>
+      directory.startsWith("/") && !directory.includes(",")
+    )
+    .map((directory) => join(directory, program));
+}
+
+export function installedPath(
+  searchPath: string | undefined,
+  program: string,
+): string | undefined {
+  return programCandidates(searchPath, program).find(isRunnableFile);
+}
+
+function autodetectableAgents(env: Record<string, string | undefined>) {
+  if (!env.BAKERY_WORKER_AGENT_WORKSPACE?.trim()) return [];
+  return INSTALLABLE_AGENTS.filter((agent) =>
+    env[`BAKERY_${agent.prefix}_HARNESS`] === undefined
+  );
+}
+
+function installedAgents(env: Record<string, string | undefined>) {
+  return autodetectableAgents(env).filter((agent) =>
+    installedPath(env.PATH, agent.program) !== undefined
+  );
+}
+
+export type AgentInstallation = Readonly<{
+  searchPath: string | undefined;
+  programs: readonly string[];
+  found: string;
+}>;
+
+export function installationOf(
+  searchPath: string | undefined,
+  programs: readonly string[],
+): string {
+  return programs
+    .map((program) => installedPath(searchPath, program) ?? "")
+    .join("\n");
+}
+
+function agentInstallation(
   env: Record<string, string | undefined>,
+): AgentInstallation | undefined {
+  const programs = autodetectableAgents(env).map((agent) => agent.program);
+  if (programs.length === 0) return undefined;
+  return {
+    searchPath: env.PATH,
+    programs,
+    found: installationOf(env.PATH, programs),
+  };
+}
+
+function withInstalledAgents(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const workspace = env.BAKERY_WORKER_AGENT_WORKSPACE?.trim();
+  if (!workspace) return env;
+  const detected = installedAgents(env).flatMap((agent) => [
+    [`BAKERY_${agent.prefix}_HARNESS`, "1"],
+    [`BAKERY_${agent.prefix}_HARNESS_REPOSITORY`, workspace],
+    [
+      `BAKERY_${agent.prefix}_HARNESS_TIME_LIMIT_MS`,
+      DETECTED_AGENT_TIME_LIMIT_MS,
+    ],
+    [`BAKERY_${agent.prefix}_HARNESS_EXECUTABLE`, agent.program],
+  ]);
+  const merged = { ...env };
+  for (const [name, value] of detected) merged[name] ??= value;
+  return merged;
+}
+
+function readCodingHarness(
+  configuredEnv: Record<string, string | undefined>,
 ): {
   codingHarness?: CodingHarnessConfig;
+  codingHarnesses: readonly CodingHarnessConfig[];
   codexHarness?: HarnessSettings;
 } {
+  const env = withInstalledAgents(configuredEnv);
   const enabled = enabledHarnessPrefixes(env);
-  if (enabled.length > 1) {
-    throw new Error(`BAKERY_CODING_HARNESS_CONFLICT:${enabled.join(",")}`);
-  }
-  if (enabled.length === 0) {
-    rejectUnenabledHarnessRepositories(env);
-    return {};
-  }
-  const prefix = enabled[0]!;
-  const settings = readHarnessSettings(env, prefix);
-  const codingHarness = { name: harnessName(prefix), ...settings };
-  return prefix === "CODEX"
-    ? { codingHarness, codexHarness: settings }
-    : { codingHarness };
+  rejectUnenabledHarnessRepositories(env);
+  const codingHarnesses = enabled.map((prefix) => ({
+    name: harnessName(prefix),
+    ...readHarnessSettings(env, prefix),
+  }));
+  const codex = codingHarnesses.find((harness) => harness.name === "codex");
+  return {
+    codingHarnesses,
+    ...(codingHarnesses[0] ? { codingHarness: codingHarnesses[0] } : {}),
+    ...(codex
+      ? {
+        codexHarness: {
+          executable: codex.executable,
+          timeLimitMs: codex.timeLimitMs,
+          repository: codex.repository,
+          ...(codex.model === undefined ? {} : { model: codex.model }),
+          ...(codex.effort === undefined ? {} : { effort: codex.effort }),
+        },
+      }
+      : {}),
+  };
+}
+
+function enablesHarness(
+  codingHarnesses: readonly CodingHarnessConfig[],
+  name: string,
+): boolean {
+  return codingHarnesses.some((harness) => harness.name === name);
 }
 
 /**
@@ -429,6 +559,8 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "CODEX_HOME",
   "TMPDIR",
   "BAKERY_ENV",
+  "BAKERY_WORKER_RELEASE_ROOT",
+  "BAKERY_WORKER_RELEASE_SOURCE_DIR",
   "BAKERY_SERVER_URL",
   "BAKERY_VERSION",
   "BAKERY_WORKER_STARTUP_MARKER",
@@ -438,6 +570,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FILE",
   "BAKERY_WORKER_ENROLLMENT_TOKEN_FD",
   "BAKERY_WORKER_STATE_DIR",
+  "BAKERY_WORKER_AGENT_WORKSPACE",
   "BAKERY_WORKER_NAME",
   "BAKERY_WORKER_CAPABILITIES",
   "BAKERY_WORKER_ADAPTER_CAPABILITIES",
@@ -451,6 +584,7 @@ export const WORKER_RUNTIME_ENVIRONMENT_NAMES = [
   "BAKERY_WORKER_SPOOL_RECORDS",
   "BAKERY_WORKER_SPOOL_BYTES",
   "BAKERY_WORKER_OUTPUT_REDACTION_SECRETS",
+  "BAKERY_WORKER_MCP_STDIO_ALLOWLIST",
   "BAKERY_WORKER_LAUNCH_ID",
   "BAKERY_WORKER_SCRIPTED_HARNESS_DIR",
   "BAKERY_CLAUDE_AUTH_SOURCE_DIR",
@@ -469,20 +603,22 @@ export type WorkerLaunchPermissions = {
 };
 
 /**
- * Launch run grants. Base set is Deno, bwrap and ldd; setsid, git and the
- * harness executable are granted only when a coding harness is configured.
+ * Launch run grants. Base set is Deno, bwrap, ldd, kill and df (the free-disk
+ * machine check); setsid, git and the harness executable are granted only when
+ * a coding harness is configured.
  */
 export function workerRunExecutables(
   denoPath: string,
-  harnessExecutable?: string,
+  ...harnessExecutables: string[]
 ): readonly string[] {
   return [
     denoPath,
     "/usr/bin/bwrap",
     "/usr/bin/ldd",
     "/usr/bin/kill",
-    ...(harnessExecutable
-      ? ["/usr/bin/setsid", GIT_EXECUTABLE, harnessExecutable]
+    DF_EXECUTABLE,
+    ...(harnessExecutables.length > 0
+      ? [...new Set(["/usr/bin/setsid", GIT_EXECUTABLE, ...harnessExecutables])]
       : []),
   ];
 }
@@ -505,6 +641,7 @@ export function workerRuntimeReadPaths(
     "/usr/bin/true",
     "/usr/bin/ldd",
     "/usr/bin/kill",
+    DF_EXECUTABLE,
     ...(options.codingHarness ? ["/usr/bin/setsid"] : []),
     // ldd reports the loader and libraries by their merged-usr symlink
     // paths; Deno checks the path as given, so grant those spellings too.
@@ -533,9 +670,9 @@ function launchPath(value: string, field: string): string {
 
 function piAgentSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "pi") return undefined;
+  if (!enablesHarness(codingHarnesses, "pi")) return undefined;
   const configured = env.PI_CODING_AGENT_DIR?.trim();
   if (configured) return launchPath(configured, "PI_CODING_AGENT_DIR");
   const home = env.HOME?.trim();
@@ -545,9 +682,9 @@ function piAgentSourcePath(
 
 function claudeAuthSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "claude") return undefined;
+  if (!enablesHarness(codingHarnesses, "claude")) return undefined;
   const configured = env.BAKERY_CLAUDE_AUTH_SOURCE_DIR?.trim();
   if (configured) {
     return launchPath(configured, "BAKERY_CLAUDE_AUTH_SOURCE_DIR");
@@ -559,9 +696,9 @@ function claudeAuthSourcePath(
 
 function codexAuthSourcePath(
   env: Record<string, string | undefined>,
-  codingHarness: CodingHarnessConfig | undefined,
+  codingHarnesses: readonly CodingHarnessConfig[],
 ): string | undefined {
-  if (codingHarness?.name !== "codex") return undefined;
+  if (!enablesHarness(codingHarnesses, "codex")) return undefined;
   const configured = env.BAKERY_CODEX_AUTH_SOURCE_DIR?.trim();
   if (configured) {
     return launchPath(configured, "BAKERY_CODEX_AUTH_SOURCE_DIR");
@@ -615,18 +752,18 @@ export function readWorkerLaunchPermissions(
     : undefined;
   const tokenInput = enrollmentInputPath(env);
   const scriptedHarnessDir = readScriptedHarnessDir(env, environment);
-  const codingHarness = readCodingHarness(env).codingHarness;
-  const claudeAuthSource = claudeAuthSourcePath(env, codingHarness);
-  const piAgentSource = piAgentSourcePath(env, codingHarness);
-  const codexAuthSource = codexAuthSourcePath(env, codingHarness);
-
-  const harnessPrefix = codingHarness?.name.toUpperCase().replaceAll("-", "_");
-  const harnessRepository = codingHarness
-    ? launchPath(
-      codingHarness.repository,
-      `BAKERY_${harnessPrefix}_HARNESS_REPOSITORY`,
+  const codingHarnesses = readCodingHarness(env).codingHarnesses;
+  const claudeAuthSource = claudeAuthSourcePath(env, codingHarnesses);
+  const piAgentSource = piAgentSourcePath(env, codingHarnesses);
+  const codexAuthSource = codexAuthSourcePath(env, codingHarnesses);
+  const harnessRepositories = codingHarnesses.map((harness) =>
+    launchPath(
+      harness.repository,
+      `BAKERY_${
+        harness.name.toUpperCase().replaceAll("-", "_")
+      }_HARNESS_REPOSITORY`,
     )
-    : undefined;
+  );
   const readPaths = new Set([
     pathUnder(root, "apps/worker"),
     pathUnder(root, "packages/config"),
@@ -636,10 +773,13 @@ export function readWorkerLaunchPermissions(
     pathUnder(root, "deno.lock"),
     pathUnder(root, "node_modules/zod"),
     ...workerRuntimeReadPaths(Deno.execPath(), {
-      codingHarness: codingHarness !== undefined,
+      codingHarness: codingHarnesses.length > 0,
     }),
     stateDir,
-    ...(harnessRepository ? [harnessRepository] : []),
+    ...harnessRepositories,
+    ...autodetectableAgents(env).flatMap((agent) =>
+      programCandidates(env.PATH, agent.program)
+    ),
     ...(claudeAuthSource ? [claudeAuthSource] : []),
     ...(piAgentSource ? [piAgentSource] : []),
     ...(codexAuthSource ? [codexAuthSource] : []),
@@ -663,7 +803,7 @@ export function readWorkerLaunchPermissions(
     read: [...readPaths],
     write: [
       stateDir,
-      ...(harnessRepository ? [harnessRepository] : []),
+      ...harnessRepositories,
       ...(nativeCgroupRoot ? [nativeCgroupRoot] : []),
       ...(scriptedHarnessDir
         ? [launchPath(scriptedHarnessDir, "BAKERY_WORKER_SCRIPTED_HARNESS_DIR")]
@@ -677,7 +817,7 @@ export function readWorkerLaunchPermissions(
     ],
     run: workerRunExecutables(
       Deno.execPath(),
-      codingHarness?.executable,
+      ...codingHarnesses.map((harness) => harness.executable),
     ),
     sys: ["uid"],
   };
@@ -711,6 +851,24 @@ export function readWorkerEnvironment(): Record<
     environment[name] = Deno.env.get(name);
   }
   return environment;
+}
+
+/** Both release paths, or neither; one without the other is a config error. */
+export function readMaintenanceRelease(
+  env: Record<string, string | undefined>,
+): { root: string; sourceDir: string } | undefined {
+  const root = env.BAKERY_WORKER_RELEASE_ROOT?.trim();
+  const sourceDir = env.BAKERY_WORKER_RELEASE_SOURCE_DIR?.trim();
+  if (!root && !sourceDir) return undefined;
+  if (!root) throw new Error("BAKERY_WORKER_RELEASE_ROOT_REQUIRED");
+  if (!sourceDir) throw new Error("BAKERY_WORKER_RELEASE_SOURCE_DIR_REQUIRED");
+  return {
+    root: assertAbsolutePath(root, "BAKERY_WORKER_RELEASE_ROOT"),
+    sourceDir: assertAbsolutePath(
+      sourceDir,
+      "BAKERY_WORKER_RELEASE_SOURCE_DIR",
+    ),
+  };
 }
 
 export function readWorkerConfig(
@@ -799,14 +957,19 @@ export function readWorkerConfig(
   ) throw new Error("BAKERY_WORKER_LAUNCH_ID_INVALID");
   const scriptedHarnessDir = readScriptedHarnessDir(env, environment);
   const harnessConfiguration = readCodingHarness(env);
-  const claudeAuthSourceDir = claudeAuthSourcePath(
-    env,
-    harnessConfiguration.codingHarness,
-  );
-  const codexAuthSourceDir = codexAuthSourcePath(
-    env,
-    harnessConfiguration.codingHarness,
-  );
+  const { codingHarnesses } = harnessConfiguration;
+  const claudeAuthSourceDir = claudeAuthSourcePath(env, codingHarnesses);
+  const codexAuthSourceDir = codexAuthSourcePath(env, codingHarnesses);
+  if (
+    enablesHarness(codingHarnesses, "claude") &&
+    !capabilities.includes(TOOL_GATEWAY_CAPABILITY)
+  ) capabilities.push(TOOL_GATEWAY_CAPABILITY);
+  for (const harness of codingHarnesses) {
+    const jobHarness = jobHarnessOf(harness.name);
+    if (jobHarness === undefined) continue;
+    const advertised = harnessCapability(jobHarness);
+    if (!capabilities.includes(advertised)) capabilities.push(advertised);
+  }
   const coordinatorEffort = env.BAKERY_CLAUDE_COORDINATOR_EFFORT?.trim();
   if (coordinatorEffort && !/^[a-z]{1,20}$/.test(coordinatorEffort)) {
     throw new Error("BAKERY_CLAUDE_COORDINATOR_EFFORT_INVALID");
@@ -821,7 +984,11 @@ export function readWorkerConfig(
       3_600_000,
     )
     : undefined;
+  const maintenanceRelease = readMaintenanceRelease(env);
+  const installation = agentInstallation(env);
   return {
+    ...(maintenanceRelease ? { maintenanceRelease } : {}),
+    ...(installation ? { agentInstallation: installation } : {}),
     sentry: readSentryConfig(env, "worker", environment),
     environment,
     serverUrl,
@@ -863,10 +1030,16 @@ export function readWorkerConfig(
     outputRedactionSecrets: parseOutputRedactionSecrets(
       env.BAKERY_WORKER_OUTPUT_REDACTION_SECRETS,
     ),
+    mcpStdioAllowlist: parseStdioAllowlist(
+      env.BAKERY_WORKER_MCP_STDIO_ALLOWLIST,
+    ),
     ...(shutdownReceiptLaunchId ? { shutdownReceiptLaunchId } : {}),
     ...(scriptedHarnessDir ? { scriptedHarnessDir } : {}),
     ...(harnessConfiguration.codingHarness
-      ? { codingHarness: harnessConfiguration.codingHarness }
+      ? {
+        codingHarness: harnessConfiguration.codingHarness,
+        codingHarnesses,
+      }
       : {}),
     ...(claudeAuthSourceDir ? { claudeAuthSourceDir } : {}),
     ...(codexAuthSourceDir ? { codexAuthSourceDir } : {}),

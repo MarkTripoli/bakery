@@ -12,9 +12,60 @@ import {
   type PgTransactionClient,
 } from "@bakery/persistence";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { allocateConversationFeedSequence } from "./feed-sequence.ts";
+import type { AuthorizedActionContext } from "../auth/application/authority.ts";
+import {
+  commitMessageMentions,
+  resolveMentions,
+  sameMentions,
+  storedMessageMentions,
+} from "./mentions.ts";
 
-const MAX_MESSAGE_BODY_BYTES = 32 * 1024;
+export const MAX_MESSAGE_BODY_BYTES = 32 * 1024;
 const MAX_QUEUED_TURNS = 50;
+
+export function assertMessageBodySize(body: string): void {
+  if (new TextEncoder().encode(body).byteLength <= MAX_MESSAGE_BODY_BYTES) {
+    return;
+  }
+  throw new StandardError({
+    code: "BODY_TOO_LARGE",
+    params: { limit: MAX_MESSAGE_BODY_BYTES },
+  });
+}
+
+export async function appendMessageCreateAudit(
+  transaction: PgTransactionClient,
+  facts: {
+    readonly organizationId: string;
+    readonly principalId: string;
+    readonly conversationId: string;
+    readonly messageId: string;
+    readonly requestId: string;
+    readonly traceId: string;
+    readonly intent: string;
+    readonly sequence: string;
+    readonly mentioned?: readonly string[];
+    readonly granted?: readonly string[];
+  },
+): Promise<void> {
+  await appendAudit(transaction, {
+    organizationId: facts.organizationId,
+    principalId: facts.principalId,
+    operation: "messages.create",
+    resourceType: "message",
+    resourceId: facts.messageId,
+    requestId: facts.requestId,
+    traceId: facts.traceId,
+    details: {
+      conversationId: facts.conversationId,
+      intent: facts.intent,
+      sequence: facts.sequence,
+      mentioned: facts.mentioned ?? [],
+      granted: facts.granted ?? [],
+    },
+  });
+}
 
 type ConversationScope = {
   id: string;
@@ -186,6 +237,59 @@ export async function resolveCoordinatorAgentVersion(
   return result.rows[0]?.active_version_id ?? null;
 }
 
+export async function admitQueuedTurn(
+  transaction: PgTransactionClient,
+  facts: {
+    organizationId: string;
+    scope: ConversationScope;
+    triggerMessageId: string;
+    contextThroughSequence: string;
+    agentVersionId: string | null;
+    retryOfTurnId: string | null;
+    traceId: string;
+  },
+): Promise<string> {
+  const { organizationId, scope } = facts;
+  const conversationId = scope.id;
+  const turn = await transaction.query<{ id: string }>(
+    `insert into bakery.conversation_turns (
+       organization_id, conversation_id, trigger_message_id, status,
+       context_through_sequence, agent_version_id, retry_of_turn_id
+     ) values ($1, $2, $3, 'queued', $4, $5, $6)
+     returning id`,
+    [
+      organizationId,
+      conversationId,
+      facts.triggerMessageId,
+      facts.contextThroughSequence,
+      facts.agentVersionId,
+      facts.retryOfTurnId,
+    ],
+  );
+  const turnId = turn.rows[0]?.id;
+  if (!turnId) throw new Error("CONVERSATION_TURN_INSERT_FAILED");
+  await appendDomainEvent(transaction, {
+    organizationId,
+    applicationId: scope.applicationId,
+    repositoryId: scope.repositoryId,
+    conversationId,
+    eventType: "conversation.turn_changed",
+    aggregateId: turnId,
+    aggregateVersion: 1,
+    payload: {
+      resourceId: turnId,
+      resourceVersion: 1,
+      conversationId,
+      triggerMessageId: facts.triggerMessageId,
+      status: "queued",
+    },
+    traceId: facts.traceId,
+    outboxDeliveryKey:
+      `conversation:${conversationId}:turn:${turnId}:version:1`,
+  });
+  return turnId;
+}
+
 function sameCanonicalInput(
   row: MessageRow,
   input: MessageCreateInput,
@@ -213,14 +317,7 @@ export async function createMessage(
     "update",
   );
 
-  if (
-    new TextEncoder().encode(input.body).byteLength > MAX_MESSAGE_BODY_BYTES
-  ) {
-    throw new StandardError({
-      code: "BODY_TOO_LARGE",
-      params: { limit: MAX_MESSAGE_BODY_BYTES },
-    });
-  }
+  assertMessageBodySize(input.body);
 
   const replay = await transaction.query<MessageRow>(
     `select id, conversation_id, author_id, agent_session_id, message_type,
@@ -233,10 +330,27 @@ export async function createMessage(
   );
   const existing = replay.rows[0];
   if (existing) {
-    if (!sameCanonicalInput(existing, input)) {
+    if (
+      !sameCanonicalInput(existing, input) ||
+      !sameMentions(
+        await storedMessageMentions(transaction, organizationId, existing.id),
+        input.mentions,
+      )
+    ) {
       throw new StandardError({ code: "IDEMPOTENCY_PAYLOAD_MISMATCH" });
     }
     return toMessage(existing);
+  }
+
+  // Someone here only through a mention grant may read and reply; asking the
+  // agent to act is execution, which a grant never carries.
+  const authority = (context as Partial<AuthorizedActionContext>).authority;
+  if (
+    authority && "conversationGrant" in authority &&
+    authority.conversationGrant !== undefined &&
+    input.intent !== "discussion"
+  ) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
   }
 
   if (
@@ -263,14 +377,18 @@ export async function createMessage(
     !await hasQueuedTurnCapacity(transaction, organizationId, conversationId)
   ) stateConflict("conversation_queue_full");
 
-  const next = await transaction.query<{ sequence: string }>(
-    `select (coalesce(max(sequence), 0) + 1)::text as sequence
-       from bakery.messages
-      where organization_id = $1 and conversation_id = $2`,
-    [organizationId, conversationId],
+  // Every mention is checked against current state before anything is
+  // written; one refusal rejects the whole send with the draft intact.
+  const mentions = await resolveMentions(context, transaction, {
+    kind: "conversation",
+    conversationId,
+  }, input.mentions);
+
+  const sequence = await allocateConversationFeedSequence(
+    transaction,
+    organizationId,
+    conversationId,
   );
-  const sequence = next.rows[0]?.sequence;
-  if (!sequence) throw new Error("MESSAGE_SEQUENCE_UNAVAILABLE");
 
   const inserted = await transaction.query<MessageRow>(
     `insert into bakery.messages (
@@ -295,7 +413,7 @@ export async function createMessage(
   const message = inserted.rows[0];
   if (!message) throw new Error("MESSAGE_INSERT_FAILED");
 
-  await appendDomainEvent(transaction, {
+  const messageEventId = await appendDomainEvent(transaction, {
     organizationId,
     applicationId: scope.applicationId,
     repositoryId: scope.repositoryId,
@@ -313,57 +431,44 @@ export async function createMessage(
     traceId: context.traceId,
   });
 
+  await commitMessageMentions(context, transaction, {
+    organizationId,
+    conversationId,
+    applicationId: scope.applicationId,
+    repositoryId: scope.repositoryId,
+    messageId: message.id,
+    messageSequence: sequence,
+    sourceEventId: messageEventId,
+    resolved: mentions,
+  });
+
   if (input.intent === "agent_request") {
     const agentVersionId = await resolveCoordinatorAgentVersion(
       transaction,
       organizationId,
     );
-    const turn = await transaction.query<{ id: string }>(
-      `insert into bakery.conversation_turns (
-         organization_id, conversation_id, trigger_message_id, status,
-         context_through_sequence, agent_version_id
-       ) values ($1, $2, $3, 'queued', $4, $5)
-       returning id`,
-      [
-        organizationId,
-        conversationId,
-        message.id,
-        sequence,
-        agentVersionId,
-      ],
-    );
-    const turnId = turn.rows[0]?.id;
-    if (!turnId) throw new Error("CONVERSATION_TURN_INSERT_FAILED");
-    await appendDomainEvent(transaction, {
+    await admitQueuedTurn(transaction, {
       organizationId,
-      applicationId: scope.applicationId,
-      repositoryId: scope.repositoryId,
-      conversationId,
-      eventType: "conversation.turn_changed",
-      aggregateId: turnId,
-      aggregateVersion: 1,
-      payload: {
-        resourceId: turnId,
-        resourceVersion: 1,
-        conversationId,
-        triggerMessageId: message.id,
-        status: "queued",
-      },
+      scope,
+      triggerMessageId: message.id,
+      contextThroughSequence: sequence,
+      agentVersionId,
+      retryOfTurnId: null,
       traceId: context.traceId,
-      outboxDeliveryKey:
-        `conversation:${conversationId}:turn:${turnId}:version:1`,
     });
   }
 
-  await appendAudit(transaction, {
+  await appendMessageCreateAudit(transaction, {
     organizationId,
     principalId,
-    operation: "messages.create",
-    resourceType: "message",
-    resourceId: message.id,
+    conversationId,
+    messageId: message.id,
     requestId: context.requestId,
     traceId: context.traceId,
-    details: { conversationId, intent: input.intent, sequence },
+    intent: input.intent,
+    sequence,
+    mentioned: mentions.people.map((person) => person.principalId),
+    granted: mentions.toGrant,
   });
   return toMessage(message);
 }

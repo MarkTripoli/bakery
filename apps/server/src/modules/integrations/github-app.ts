@@ -593,13 +593,33 @@ function boundedLabelNames(
   );
 }
 
+/**
+ * The ids of the kept labels as decimal strings, or null when GitHub sent any
+ * kept label as a bare name (no id to route by).
+ */
+function boundedLabelIds(
+  labels: readonly (string | { id?: number; name: string })[],
+): string[] | null {
+  const ids: string[] = [];
+  for (const label of labels.slice(0, GITHUB_MAX_LABELS)) {
+    if (typeof label === "string" || label.id === undefined) return null;
+    ids.push(String(label.id));
+  }
+  return ids;
+}
+
 /** The labels of an issue list item or issue read, as names or label objects. */
 const GitHubIssueLabelsSchema = z.array(
   z.union([
     z.string().describe("A label name sent as a bare string."),
     z.object({
+      id: z.number().int().positive().optional().describe(
+        "Numeric GitHub id of the label; stable across renames.",
+      ),
       name: z.string().describe("Name of the label."),
-    }).describe("A label object; every field except its name is dropped."),
+    }).describe(
+      "A label object; every field except its id and name is dropped.",
+    ),
   ]).describe("One label of the issue, as a name or an object."),
 ).describe("Labels on the issue; reduced to bounded names.");
 
@@ -682,6 +702,49 @@ export type GitHubMergeOutcome =
   | { kind: "refused"; status: number }
   | { kind: "unknown" };
 
+export type GitHubOpenOutcome =
+  | { kind: "opened"; number: number }
+  | { kind: "refused"; status: number }
+  | { kind: "unknown" };
+
+const GitHubOpenedPullRequestSchema = z.object({
+  number: z.number().int().positive().describe(
+    "Number GitHub assigned to the pull request it opened.",
+  ),
+}).describe("The part of POST /repos/{owner}/{repo}/pulls Bakery reads.");
+
+const GitHubOpenPullRequestListSchema = z.array(
+  GitHubOpenedPullRequestSchema,
+).max(1).describe(
+  "At most one open pull request of GET /repos/{owner}/{repo}/pulls for one head and base.",
+);
+
+const GIT_REF_FORBIDDEN = new Set(["~", "^", ":", "?", "*", "[", "\\"]);
+
+function hasForbiddenRefCharacter(name: string): boolean {
+  for (const character of name) {
+    const code = character.codePointAt(0)!;
+    if (code <= 0x20 || code === 0x7f || GIT_REF_FORBIDDEN.has(character)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isGitBranchName(name: string): boolean {
+  if (name.length === 0 || name.length > 250 || name === "@") return false;
+  if (hasForbiddenRefCharacter(name)) return false;
+  if (name.includes("..") || name.includes("@{") || name.includes("//")) {
+    return false;
+  }
+  if (name.startsWith("/") || name.endsWith("/") || name.endsWith(".")) {
+    return false;
+  }
+  return name.split("/").every((part) =>
+    !part.startsWith(".") && !part.endsWith(".lock")
+  );
+}
+
 /** The merge methods GitHub supports; anything else is refused unseen. */
 export type GitHubMergeMethod = "merge" | "squash" | "rebase";
 
@@ -716,6 +779,24 @@ const GitHubPullRequestSchema = z.object({
   updated_at: GitHubTimestampSchema.describe(
     "Time GitHub last updated the pull request.",
   ),
+  created_at: GitHubTimestampSchema.nullable().optional().describe(
+    "Time the pull request was opened.",
+  ),
+  closed_at: GitHubTimestampSchema.nullable().optional().describe(
+    "Time the pull request was last closed; null while open.",
+  ),
+  merged_at: GitHubTimestampSchema.nullable().optional().describe(
+    "Time the pull request was merged; null when it was not.",
+  ),
+  additions: z.number().int().nonnegative().optional().describe(
+    "Lines added across the pull request's diff, as GitHub totals them.",
+  ),
+  deletions: z.number().int().nonnegative().optional().describe(
+    "Lines deleted across the pull request's diff, as GitHub totals them.",
+  ),
+  changed_files: z.number().int().nonnegative().optional().describe(
+    "Files the pull request's diff changes.",
+  ),
   html_url: z.string().url().max(2048).describe(
     "Web page of the pull request on GitHub.",
   ),
@@ -737,8 +818,14 @@ const GitHubPullRequestSchema = z.object({
   mergedSha: wire.merged ? wire.merge_commit_sha ?? null : null,
   updatedAt: wire.updated_at,
   url: wire.html_url,
+  openedAt: wire.created_at ?? null,
+  closedAt: wire.closed_at ?? null,
+  mergedAt: wire.merged ? wire.merged_at ?? null : null,
+  additions: wire.additions ?? null,
+  deletions: wire.deletions ?? null,
+  changedFiles: wire.changed_files ?? null,
 })).describe(
-  "Pull request number, state, head, base and merge commit SHAs, update time and web URL.",
+  "Pull request number, state, head, base and merge commit SHAs, lifecycle times, diff totals, update time and web URL.",
 );
 export type GitHubPullRequest = z.output<typeof GitHubPullRequestSchema>;
 
@@ -973,6 +1060,7 @@ const GitHubIssueDetailSchema = z.object({
     body: bodyTooLarge ? "" : body,
     bodyTooLarge,
     labels: boundedLabelNames(wire.labels),
+    labelIds: boundedLabelIds(wire.labels),
     labelsTruncated: wire.labels.length > GITHUB_MAX_LABELS,
     locked: wire.locked,
     updatedAt: wire.updated_at,
@@ -1172,6 +1260,67 @@ const GitHubCommitPullRequestPageSchema = z.array(
 ).max(GITHUB_LIST_PAGE_SIZE).describe(
   "One page of GET /repos/{owner}/{repo}/commits/{sha}/pulls.",
 );
+
+/** One file of GET /repos/{owner}/{repo}/pulls/{number}/files; the patch text is dropped. */
+const GitHubPullRequestFileSchema = z.object({
+  filename: z.string().min(1).max(4096).describe(
+    "Path of the file in the head commit, relative to the repository root.",
+  ),
+  status: z.string().min(1).max(32).describe(
+    "GitHub's change status: added, removed, modified, renamed, copied, changed or unchanged.",
+  ),
+  additions: z.number().int().min(0).describe("Lines the change adds."),
+  deletions: z.number().int().min(0).describe("Lines the change deletes."),
+  changes: z.number().int().min(0).describe(
+    "Additions plus deletions as GitHub reports them.",
+  ),
+  patch: z.string().optional().describe(
+    "Unified diff of the file; GitHub leaves it out for a binary file and for a very large diff. Only its presence is kept.",
+  ),
+}).describe(
+  "Selected fields of one file of a pull request's diff; the patch text itself is never kept.",
+).transform((wire) => ({
+  filename: wire.filename,
+  status: wire.status,
+  additions: wire.additions,
+  deletions: wire.deletions,
+  changes: wire.changes,
+  hasPatch: wire.patch !== undefined,
+})).describe(
+  "A changed file's path, status, line totals and whether a patch was sent.",
+);
+/** One file of a pull request's diff, without its patch text. */
+export type GitHubPullRequestFile = z.output<
+  typeof GitHubPullRequestFileSchema
+>;
+
+const GitHubPullRequestFilePageSchema = z.array(
+  GitHubPullRequestFileSchema,
+).max(GITHUB_LIST_PAGE_SIZE).describe(
+  "One page of GET /repos/{owner}/{repo}/pulls/{number}/files.",
+);
+
+/** One label of GET /repos/{owner}/{repo}/labels; every other field is dropped. */
+const GitHubRepositoryLabelSchema = z.object({
+  id: PositiveIdSchema.describe(
+    "Numeric GitHub id of the label; stable across renames.",
+  ),
+  name: z.string().min(1).max(GITHUB_MAX_LABEL_LENGTH * 2).describe(
+    "Name of the label as GitHub reports it.",
+  ),
+  color: z.string().regex(/^[0-9a-fA-F]{6}$/).nullable().optional().describe(
+    "Colour of the label as six hex digits without a leading #.",
+  ),
+}).transform((wire) => ({
+  id: String(wire.id),
+  name: wire.name,
+  color: wire.color?.toLowerCase() ?? null,
+})).describe(
+  "Selected fields of one repository label, reduced to its id as a string, its name and its lowercase colour.",
+);
+
+const GitHubRepositoryLabelPageSchema = z.array(GitHubRepositoryLabelSchema)
+  .max(100).describe("One page of GET /repos/{owner}/{repo}/labels.");
 
 const GitHubCollaboratorPermissionSchema = z.object({
   permission: z.enum(["admin", "write", "read", "none"]).describe(
@@ -1446,6 +1595,21 @@ export type GitHubAppClient = {
     },
     signal: AbortSignal,
   ): Promise<GitHubMergeOutcome>;
+  openPullRequest(
+    request: {
+      token: string;
+      fullName: string;
+      head: string;
+      base: string;
+      title: string;
+      body: string;
+    },
+    signal: AbortSignal,
+  ): Promise<GitHubOpenOutcome>;
+  findOpenPullRequest(
+    request: { token: string; fullName: string; head: string; base: string },
+    signal: AbortSignal,
+  ): Promise<number | null>;
   /**
    * One page of 50 check runs on a commit
    * (`GET /repos/{owner}/{repo}/commits/{sha}/check-runs`). `headSha` is a
@@ -1527,6 +1691,19 @@ export type GitHubAppClient = {
     signal: AbortSignal,
   ): Promise<{ items: GitHubCommitPullRequest[]; hasNext: boolean }>;
   /**
+   * One page of 100 files of a pull request's diff
+   * (`GET /repos/{owner}/{repo}/pulls/{number}/files`), with line totals and
+   * whether GitHub sent a patch; the patch text is dropped. GitHub lists at
+   * most 3,000 files across pages. 301 or 308 is `moved`, 404 or 410 is
+   * `gone`, with the same meaning as `readPullRequest`.
+   */
+  listPullRequestFiles(
+    request: { token: string; fullName: string; number: number; page: number },
+    signal: AbortSignal,
+  ): Promise<
+    { items: GitHubPullRequestFile[]; hasNext: boolean } | GitHubReadAbsent
+  >;
+  /**
    * A user's calculated permission on a repository
    * (`GET /repos/{owner}/{repo}/collaborators/{login}/permission`). `login`
    * must match `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$`, refused before any
@@ -1537,6 +1714,22 @@ export type GitHubAppClient = {
     request: { token: string; fullName: string; login: string },
     signal: AbortSignal,
   ): Promise<GitHubCollaboratorPermission | GitHubReadAbsent>;
+  /**
+   * One page of the repository's labels (`GET /repos/{owner}/{repo}/labels`),
+   * `GITHUB_READ_PAGE_SIZE` per page, with the label's numeric id as a string,
+   * its name and colour. A 404, 410 or redirect is `gone` or `moved`.
+   */
+  listRepositoryLabels(
+    request: { token: string; fullName: string; page: number },
+    signal: AbortSignal,
+  ): Promise<
+    | {
+      kind: "present";
+      items: { id: string; name: string; color: string | null }[];
+      hasNext: boolean;
+    }
+    | GitHubReadAbsent
+  >;
 };
 
 /**
@@ -2294,6 +2487,82 @@ export function createFetchGitHubAppClient(
         hasNext: hasNextPage(link),
       };
     },
+    async openPullRequest(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      if (!isGitBranchName(request.head) || !isGitBranchName(request.base)) {
+        throw refused();
+      }
+      let status: number;
+      let body: unknown;
+      try {
+        const answer = await readJson(
+          transport,
+          `${GITHUB_API_ORIGIN}${path}/pulls`,
+          {
+            method: "POST",
+            expectedStatus: 201,
+            absentStatuses: [403, 404, 422],
+            classify: "token",
+            authorization,
+            body: {
+              head: request.head,
+              base: request.base,
+              title: request.title,
+              body: request.body,
+            },
+            maxBytes: MAX_SINGLE_READ_BYTES,
+          },
+          signal,
+        );
+        status = answer.status;
+        body = answer.body;
+      } catch (error) {
+        if (
+          error instanceof GitHubReadFailure && error.kind === "timeout"
+        ) {
+          return { kind: "unknown" };
+        }
+        if (
+          error instanceof StandardError &&
+          error.code === "DEPENDENCY_UNAVAILABLE"
+        ) {
+          return { kind: "unknown" };
+        }
+        throw error;
+      }
+      if (status !== 201) return { kind: "refused", status };
+      const opened = GitHubOpenedPullRequestSchema.safeParse(body);
+      return opened.success
+        ? { kind: "opened", number: opened.data.number }
+        : { kind: "unknown" };
+    },
+    async findOpenPullRequest(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      if (!isGitBranchName(request.head) || !isGitBranchName(request.base)) {
+        throw refused();
+      }
+      const owner = request.fullName.split("/")[0]!;
+      const url = new URL(`${GITHUB_API_ORIGIN}${path}/pulls`);
+      url.searchParams.set("state", "open");
+      url.searchParams.set("head", `${owner}:${request.head}`);
+      url.searchParams.set("base", request.base);
+      url.searchParams.set("per_page", "1");
+      const { body } = await readJson(
+        transport,
+        url.href,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          classify: "token",
+          authorization,
+          maxBytes: MAX_SINGLE_READ_BYTES,
+        },
+        signal,
+      );
+      return parsed(GitHubOpenPullRequestListSchema, body)[0]?.number ?? null;
+    },
     async listCommitPullRequests(request, signal) {
       const authorization = bearer(request.token);
       const path = repositoryPath(request.fullName);
@@ -2326,6 +2595,33 @@ export function createFetchGitHubAppClient(
         hasNext: hasNextPage(link),
       };
     },
+    async listPullRequestFiles(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const number = positiveInteger(request.number);
+      const page = positiveInteger(request.page);
+      const url = new URL(`${GITHUB_API_ORIGIN}${path}/pulls/${number}/files`);
+      url.searchParams.set("per_page", String(GITHUB_LIST_PAGE_SIZE));
+      url.searchParams.set("page", String(page));
+      const { body, link, status } = await readJson(
+        transport,
+        url.href,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          absentStatuses: ABSENT_STATUSES,
+          classify: "token",
+          authorization,
+          maxBytes: MAX_READ_PAGE_BYTES,
+        },
+        signal,
+      );
+      if (status !== 200) return absent(status);
+      return {
+        items: parsed(GitHubPullRequestFilePageSchema, body),
+        hasNext: hasNextPage(link),
+      };
+    },
     async readCollaboratorPermission(request, signal) {
       const authorization = bearer(request.token);
       const path = repositoryPath(request.fullName);
@@ -2349,6 +2645,33 @@ export function createFetchGitHubAppClient(
       return status === 200
         ? parsed(GitHubCollaboratorPermissionSchema, body)
         : absent(status);
+    },
+    async listRepositoryLabels(request, signal) {
+      const authorization = bearer(request.token);
+      const path = repositoryPath(request.fullName);
+      const page = positiveInteger(request.page);
+      const url = new URL(`${GITHUB_API_ORIGIN}${path}/labels`);
+      url.searchParams.set("per_page", String(GITHUB_READ_PAGE_SIZE));
+      url.searchParams.set("page", String(page));
+      const { body, status, link } = await readJson(
+        transport,
+        url.href,
+        {
+          method: "GET",
+          expectedStatus: 200,
+          absentStatuses: ABSENT_STATUSES,
+          classify: "token",
+          authorization,
+          maxBytes: MAX_READ_PAGE_BYTES,
+        },
+        signal,
+      );
+      if (status !== 200) return absent(status);
+      return {
+        kind: "present" as const,
+        items: parsed(GitHubRepositoryLabelPageSchema, body),
+        hasNext: hasNextPage(link),
+      };
     },
   };
 }

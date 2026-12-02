@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { landOn } from "../notifications/landed.ts";
+import { useQuery } from "@tanstack/react-query";
 import * as UI from "@bakery/ui";
 import { contractSchemas } from "@bakery/contracts/contracts";
 import {
@@ -10,15 +11,23 @@ import {
 } from "../api/client.ts";
 import { useBakeryApi } from "../api/context.tsx";
 import {
-  artifactCommentsAcrossVersionsQueryOptions,
+  artifactAccessQueryOptions,
+  effectiveAccessQueryOptions,
   taskQueryOptions,
 } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { useConnectivity } from "../app/connectivity.ts";
+import {
+  grantsFromComments,
+  PeopleAddedDialog,
+} from "../mentions/PeopleAddedDialog.tsx";
+import { useMentionField } from "../mentions/useMentionField.tsx";
 import {
   type ArtifactCommentComposerModel,
   ArtifactCommentComposerView,
 } from "./ArtifactDiscussionView.tsx";
+import { useArtifactRootComments } from "./artifact-root-comments.ts";
 import { ArtifactCommentThread } from "./ArtifactCommentThread.tsx";
 import { ArtifactAgentRequest } from "./ArtifactAgentRequest.tsx";
 import {
@@ -26,11 +35,24 @@ import {
   ArtifactCommentAnchor,
 } from "./ArtifactCommentAnchor.tsx";
 
-export function ArtifactComments({ artifact, version, commentId }: {
-  readonly artifact: ArtifactResponse;
-  readonly version: ArtifactVersionResponse;
-  readonly commentId?: string;
-}) {
+export function ArtifactComments(
+  {
+    artifact,
+    version,
+    commentId,
+    landed = false,
+    agentRequest = true,
+    onLandingSettled,
+  }: {
+    readonly artifact: ArtifactResponse;
+    readonly version: ArtifactVersionResponse;
+    readonly commentId?: string;
+    /** The comment is where a notification landed: centre it, outline it once. */
+    readonly landed?: boolean;
+    readonly agentRequest?: boolean;
+    readonly onLandingSettled?: () => void;
+  },
+) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const { translate: t } = useI18n();
@@ -56,34 +78,10 @@ export function ArtifactComments({ artifact, version, commentId }: {
   const controller = useRef<AbortController | null>(null);
   const pending = useRef<{ payload: string; id: string } | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
-  const options = artifactCommentsAcrossVersionsQueryOptions(
-    api,
-    scope,
-    artifact.id,
-    { viewVersionId: version.id },
-  );
-  const comments = useInfiniteQuery({
-    queryKey: [...options.queryKey, "pages"],
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam, signal }) => {
-      if (!scope.organizationId) throw new Error("ORGANIZATION_REQUIRED");
-      const result = await api.listArtifactCommentsAcrossVersions({
-        organizationId: scope.organizationId,
-        artifactId: artifact.id,
-        viewVersionId: version.id,
-        cursor: pageParam,
-        signal,
-      });
-      if (!result.ok) throw result.error;
-      return result.data;
-    },
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: scope.organizationId !== null,
-    retry: false,
-  });
+  const comments = useArtifactRootComments(artifact, version);
   const task = useQuery({
     ...taskQueryOptions(api, scope, artifact.taskId),
-    enabled: scope.organizationId !== null,
+    enabled: agentRequest && scope.organizationId !== null,
   });
   const roots = comments.isError
     ? []
@@ -109,12 +107,16 @@ export function ArtifactComments({ artifact, version, commentId }: {
     if (focusedComment.current === commentId) return;
     const element = document.getElementById(`comment-${commentId}`);
     if (element) {
-      element.focus();
-      element.scrollIntoView({ block: "nearest" });
+      if (landed) landOn(element);
+      else {
+        element.focus();
+        element.scrollIntoView({ block: "nearest" });
+      }
       focusedComment.current = commentId;
     }
   }, [
     commentId,
+    landed,
     foundComment,
     comments.isError,
     comments.isPending,
@@ -122,6 +124,38 @@ export function ArtifactComments({ artifact, version, commentId }: {
     comments.isFetching,
     comments.fetchNextPage,
   ]);
+  const settledReported = useRef(false);
+  useEffect(() => {
+    if (onLandingSettled === undefined || settledReported.current) return;
+    const settled = commentId === undefined || Boolean(missingComment) ||
+      focusedComment.current === commentId;
+    if (!settled) return;
+    settledReported.current = true;
+    onLandingSettled();
+  }, [commentId, foundComment, missingComment, onLandingSettled]);
+  const connectivity = useConnectivity();
+  const mentionField = useMentionField({
+    source: {
+      kind: "comment",
+      id: reply?.artifactVersionId ?? version.id,
+      artifactId: artifact.id,
+    },
+    value: body,
+    onValue: setBody,
+    offline: connectivity === "offline",
+    disabled: busy,
+  });
+  // The link to the people a comment added is for someone who may share the document.
+  const access = useQuery(effectiveAccessQueryOptions(api, scope));
+  const canShare =
+    access.data?.capabilities.includes("artifact:share") === true;
+  const added = useQuery({
+    ...artifactAccessQueryOptions(api, scope, artifact.id),
+    enabled: canShare && Boolean(scope.organizationId),
+  });
+  // Only the access a comment gave is "added by a mention"; access given by hand is not.
+  const addedCount = grantsFromComments(added.data ?? []).length;
+  const [addedOpen, setAddedOpen] = useState(false);
   const submit = async () => {
     if (!scope.organizationId || busy || (!reply && invalidAnchor)) return;
     const bytes = new TextEncoder().encode(body.trim()).length;
@@ -132,6 +166,15 @@ export function ArtifactComments({ artifact, version, commentId }: {
     const input = contractSchemas.ArtifactCommentCreate.safeParse({
       body: body.trim(),
       ...(reply ? { rootId: reply.id } : anchor ? { anchor } : {}),
+      ...(mentionField.mentions.length > 0
+        ? {
+          mentions: mentionField.mentions.map((mention) => mention.principalId),
+        }
+        : {}),
+      // Posting is the yes: a person with no access gets the level the writer chose.
+      ...(mentionField.offered > 0
+        ? { accessLevel: mentionField.accessLevel }
+        : {}),
     });
     if (!input.success) {
       setFailure("failed");
@@ -160,6 +203,11 @@ export function ArtifactComments({ artifact, version, commentId }: {
     if (abort.signal.aborted) return;
     setBusy(false);
     if (!result.ok) {
+      // A refused mention wrote nothing: the draft stays and the names say why.
+      if (mentionField.refuse(result.error)) {
+        pending.current = null;
+        return;
+      }
       setFailure(
         result.error.kind === "problem" && result.error.problem.status === 412
           ? "conflict"
@@ -168,12 +216,23 @@ export function ArtifactComments({ artifact, version, commentId }: {
       return;
     }
     pending.current = null;
+    const wasReply = reply !== null;
+    mentionField.clear();
     setBody("");
     setReply(null);
     setAnchor(null);
     setInvalidAnchor(false);
     setAnchorGeneration((generation) => generation + 1);
     setSelected([]);
+    // A post that gave access added someone: the People added link must count them now.
+    if (canShare && input.data.accessLevel !== undefined) {
+      void added.refetch();
+    }
+    if (!wasReply) {
+      requestAnimationFrame(() =>
+        document.getElementById("artifact-comment-body")?.focus()
+      );
+    }
     await comments.refetch();
   };
   const resolve = async (root: ArtifactCommentResponse) => {
@@ -209,10 +268,18 @@ export function ArtifactComments({ artifact, version, commentId }: {
     value: body,
     onChange: setBody,
     onSubmit: () => void submit(),
-    submitLabel: t(
-      reply ? "artifact.comments.sendReply" : "artifact.comments.post",
-    ),
-    disabled: busy || comments.isError || (!reply && invalidAnchor),
+    // While an offer is open the button says what it does: it gives the access and posts.
+    submitLabel: busy && mentionField.sendingLabel !== null
+      ? mentionField.sendingLabel
+      : failure === "failed" && mentionField.failed !== null
+      ? mentionField.retryLabel
+      : mentionField.sendLabel ??
+        t(reply ? "artifact.comments.sendReply" : "artifact.comments.post"),
+    disabled: busy || comments.isError || (!reply && invalidAnchor) ||
+      mentionField.refused || mentionField.blocked,
+    posting: busy,
+    sendReason: mentionField.sendReason,
+    mentionField,
     mode: reply
       ? {
         kind: "reply",
@@ -229,16 +296,18 @@ export function ArtifactComments({ artifact, version, commentId }: {
           />
         ),
       },
-    agentAction: (
-      <ArtifactAgentRequest
-        conversationId={task.data?.conversationId ?? null}
-        selected={selected}
-        onReload={() => {
-          setSelected([]);
-          void comments.refetch();
-        }}
-      />
-    ),
+    agentAction: agentRequest && artifact.taskTitle
+      ? (
+        <ArtifactAgentRequest
+          conversationId={task.data?.conversationId ?? null}
+          selected={selected}
+          onReload={() => {
+            setSelected([]);
+            void comments.refetch();
+          }}
+        />
+      )
+      : null,
   };
   const lastReplyId = useRef<string | null>(null);
   useEffect(() => {
@@ -276,7 +345,10 @@ export function ArtifactComments({ artifact, version, commentId }: {
           root={root}
           artifact={artifact}
           viewVersionId={version.id}
-          selected={selected.some((item) => item.id === root.id)}
+          selected={agentRequest &&
+            selected.some((item) => item.id === root.id)}
+          selectable={agentRequest}
+          shared={!agentRequest}
           busy={busy}
           composer={reply?.id === root.id ? composer : undefined}
           onSelect={(checked) =>
@@ -314,7 +386,10 @@ export function ArtifactComments({ artifact, version, commentId }: {
       {failure
         ? (
           <UI.InlineNotice tone="error">
-            {t(`artifact.comments.${failure}`)}
+            {failure === "failed" && mentionField.failed !== null
+              // A post that was giving access failed: nothing was given, and the draft is still here.
+              ? `${mentionField.failed.line} ${mentionField.failed.detail}`
+              : t(`artifact.comments.${failure}`)}
           </UI.InlineNotice>
         )
         : null}
@@ -332,6 +407,24 @@ export function ArtifactComments({ artifact, version, commentId }: {
         )
         : null}
       {!reply ? <ArtifactCommentComposerView {...composer} /> : null}
+      {canShare
+        ? (
+          <>
+            {addedCount > 0 || addedOpen
+              ? (
+                <UI.Button onClick={() => setAddedOpen(true)} variant="text">
+                  {t("mentions.added.link", { count: addedCount })}
+                </UI.Button>
+              )
+              : null}
+            <PeopleAddedDialog
+              onOpenChange={setAddedOpen}
+              open={addedOpen}
+              subject={{ kind: "document", id: artifact.id }}
+            />
+          </>
+        )
+        : null}
     </UI.CommentRail>
   );
 }

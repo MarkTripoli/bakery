@@ -20,6 +20,8 @@ import {
   withFixture,
 } from "./receipts-shared.ts";
 import { formEncodedPayload, signDelivery } from "./signed-delivery.ts";
+import { activateDeployedIntegrations } from "../../../apps/server/src/modules/catalog/integration-gate.ts";
+import { deployedIntegrations } from "../../../apps/server/src/modules/catalog/integration-gate-registry.ts";
 
 const SHA256_HEX = "a".repeat(64);
 const CANARY = "canary-body-text-52d1";
@@ -297,14 +299,14 @@ Deno.test("issue 71 receiver security: an oversize body is refused with 413, log
     const declared = rawRequest(
       issuesHeaders({
         "content-length": String(INTAKE_MAX_BODY_BYTES + 1),
-        "x-request-id": "oversize-declared-1",
+        "x-request-id": "00000000-0000-4000-8000-0000000000a1",
       }),
       new Uint8Array(16),
     );
     let pulls = 0;
     let cancelled = false;
     const chunked = rawRequest(
-      issuesHeaders({ "x-request-id": "oversize-chunked-1" }),
+      issuesHeaders({ "x-request-id": "00000000-0000-4000-8000-0000000000a2" }),
       new ReadableStream<Uint8Array<ArrayBuffer>>({
         pull(controller) {
           pulls += 1;
@@ -337,7 +339,10 @@ Deno.test("issue 71 receiver security: an oversize body is refused with 413, log
       assertEquals(parsed.limit, INTAKE_MAX_BODY_BYTES);
       assertEquals(
         parsed.requestId,
-        ["oversize-declared-1", "oversize-chunked-1"][index],
+        [
+          "00000000-0000-4000-8000-0000000000a1",
+          "00000000-0000-4000-8000-0000000000a2",
+        ][index],
       );
       assertEquals(
         Object.keys(parsed).sort(),
@@ -715,6 +720,7 @@ Deno.test("issue 71 receiver security: the registered action refuses any call th
       secretsKey: f.secretsKey,
       github: f.github.client,
       cursorSecret: "intake-receipts-test-cursor-secret-0123456789",
+      integrationRegistry: activateDeployedIntegrations(deployedIntegrations),
     });
     const envelope = {
       deliveryId: crypto.randomUUID(),
@@ -731,7 +737,7 @@ Deno.test("issue 71 receiver security: the registered action refuses any call th
       traceId: "trace",
       signal: new AbortController().signal,
     };
-    const error = await registry.execute("intake.github", context, envelope)
+    const error = await registry.execute("intake.webhook", context, envelope)
       .then(() => null, (thrown) => thrown);
     assert(error instanceof StandardError);
     assertEquals(error.code, "AUTH_INVALID");
@@ -793,7 +799,7 @@ Deno.test("issue 71 receiver security: a valid signature never lets the payload 
   });
 });
 
-Deno.test("issue 71 receiver security: a caller-supplied request id is echoed only as a short token of safe characters", async () => {
+Deno.test("issue 71 receiver security: a caller-supplied request id is echoed only in an id shape", async () => {
   await withFixture(async (f) => {
     const r = await enabledReceiver(f);
     const app = receiverApp(f);
@@ -815,14 +821,19 @@ Deno.test("issue 71 receiver security: a caller-supplied request id is echoed on
     };
 
     for (
-      const safe of ["ok-id_1.2", "req.123-abc", "a", "A".repeat(128)]
+      const safe of [
+        "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d",
+        "0123456789abcdef0123456789abcdef",
+      ]
     ) {
       const { problem } = await ask(safe);
-      assertEquals(problem.requestId, safe, "a safe token is echoed");
+      assertEquals(problem.requestId, safe, "an id is echoed");
     }
 
     for (
       const unsafe of [
+        "ok-id_1.2",
+        "req.123-abc",
         "has space",
         'quote"d',
         "<script>alert(1)</script>",

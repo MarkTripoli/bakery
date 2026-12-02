@@ -6,9 +6,14 @@ import {
   test,
 } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
+import {
+  MOCK_ORGANIZATION_ID,
+  mockAuthenticatedSession,
+} from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { expectReferenceCardUsable } from "./helpers/reference-card.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -35,6 +40,8 @@ const run = {
   workspaceBaseSha: null,
   requestedBy: uuid(1),
   inngestRunId: null,
+  // Required since #921: the run's pinned environment.
+  environment: "live",
   status: "running",
   budgetLimitUsd: "10.00",
   startedAt: "2026-01-01T00:00:01.000Z",
@@ -71,6 +78,7 @@ const step = {
   createdAt: "2026-01-01T00:00:02.000Z",
   updatedAt: "2026-01-01T00:00:03.000Z",
   version: 1,
+  handoffManifest: null,
 };
 const task = {
   id,
@@ -104,9 +112,26 @@ type Check = {
   result: string;
   minute: number;
   exitCode?: number | null;
+  /** The server's reason; passed → verified, anything else → exit_nonzero by default. */
+  reason?: string;
+  /** `command` unless the check is a repository rule (title, description, commits). */
+  kind?: string;
+  durationMs?: number | null;
+  /** The file version that holds the check's output. */
+  evidence?: string | null;
 };
 const checkRow = (
-  { name, head, result, minute, exitCode = 0 }: Check,
+  {
+    name,
+    head,
+    result,
+    minute,
+    exitCode = 0,
+    reason,
+    kind = "command",
+    durationMs,
+    evidence = null,
+  }: Check,
   n: number,
 ) => ({
   id: uuid(100 + n),
@@ -115,12 +140,12 @@ const checkRow = (
   pullRequestId: null,
   checkId: name,
   checkName: name,
-  kind: "command",
-  ruleKey: null,
+  kind,
+  ruleKey: kind === "title" ? "changeRequest.semanticTitle" : null,
   headSha: head,
   baseSha: BASE,
   profileDigest: null,
-  policyDigest: "policy-1",
+  policyDigest: sha("c"),
   subjectDigest: sha("a"),
   checkerDigest: null,
   titleDigest: null,
@@ -128,11 +153,20 @@ const checkRow = (
   mergeMessageDigest: null,
   commitSelectionDigest: null,
   result,
-  reason: result === "passed" ? "verified" : "exit_nonzero",
+  reason: reason ??
+    (result === "passed"
+      ? "verified"
+      : result === "pending"
+      ? "awaiting_result"
+      : "exit_nonzero"),
   exitCode: result === "pending" ? null : exitCode,
-  durationMs: result === "pending" ? null : 1000,
+  durationMs: durationMs !== undefined
+    ? durationMs
+    : result === "pending"
+    ? null
+    : 1000,
   outputDigest: null,
-  evidenceVersionId: null,
+  evidenceVersionId: evidence,
   providerRunId: null,
   createdAt: at(minute),
   updatedAt: at(minute),
@@ -145,6 +179,8 @@ const reviewRow = (
     findings: number;
     blocking: number;
     minute: number;
+    /** A person accepted the review anyway. */
+    accepted?: { at: string; reason: string; by?: string };
   },
 ) => ({
   id: reviewId,
@@ -158,7 +194,7 @@ const reviewRow = (
   implementerPrincipalId: uuid(34),
   headSha: over.head,
   baseSha: BASE,
-  policyDigest: "policy-1",
+  policyDigest: sha("c"),
   status: over.status,
   findingCount: over.findings,
   blockingCount: over.blocking,
@@ -166,6 +202,10 @@ const reviewRow = (
   createdAt: at(over.minute),
   updatedAt: at(over.minute),
   version: 1,
+  acceptedBy: over.accepted ? uuid(77) : null,
+  acceptedByName: over.accepted?.by ?? null,
+  acceptedAt: over.accepted?.at ?? null,
+  acceptReason: over.accepted?.reason ?? null,
 });
 const findingRow = (
   n: number,
@@ -193,6 +233,8 @@ const decisionRow = (
   reason: string,
   head: string,
   fingerprints: string[] = [],
+  /** The checks a repair was asked to fix, by id. */
+  failed: string[] = [],
 ) => ({
   id: uuid(500 + ordinal),
   runId,
@@ -202,8 +244,14 @@ const decisionRow = (
   reason,
   headSha: head,
   baseSha: BASE,
-  policyDigest: "policy-1",
-  failedChecks: [],
+  policyDigest: sha("c"),
+  failedChecks: failed.map((checkId, index) => ({
+    checkRunId: uuid(900 + index),
+    checkId,
+    result: "failed",
+    reason: "exit_nonzero",
+    exitCode: 1,
+  })),
   blockingFingerprints: fingerprints,
   limits: { maxRepairCycles: 2, maxLoopDurationMs: 600000, maxFindings: 25 },
   createdAt: at(4 + ordinal),
@@ -229,6 +277,64 @@ const pullRequestRow = (
   createdAt: at(6),
   updatedAt: at(6),
   version: 1,
+  // What the server says about merging: may this person, and with what method.
+  mayMerge: true,
+  mergeMethod: "squash",
+  // The branch it merges into: named in the cards and sent when a merge is queued.
+  targetBranch: "main",
+  ...over,
+});
+
+/** A queued merge as `mergeEntries.list` returns it, newest first. */
+const mergeEntryRow = (
+  status:
+    | "queued"
+    | "validating"
+    | "merging"
+    | "merged"
+    | "blocked"
+    | "canceled",
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(900),
+  pullRequestId: uuid(600 + 482),
+  repositoryId: uuid(13),
+  targetBranch: "main",
+  expectedHeadSha: NEW,
+  expectedBaseSha: BASE,
+  status,
+  externalEffectId: null,
+  runId,
+  policyDigest: sha("c"),
+  reviewCycleId: reviewId,
+  createdAt: at(7),
+  updatedAt: at(8),
+  version: 1,
+  blockedReason: null,
+  requestedBy: uuid(1),
+  requestedByName: "Ana",
+  ...over,
+});
+
+/** An entry the queue stopped, with the reason it recorded. */
+const stoppedEntry = (blockedReason: string | null) =>
+  mergeEntryRow("blocked", { blockedReason });
+
+const mergeAttemptRow = (
+  state: "merged" | "refused" | "unknown",
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(800),
+  pullRequestId: uuid(600 + 482),
+  providerNumber: 482,
+  repositoryId: uuid(13),
+  baseBranch: "main",
+  expectedHeadSha: NEW,
+  state,
+  providerStatus: state === "refused" ? 405 : null,
+  mergedSha: state === "merged" ? sha("9") : null,
+  createdAt: at(7),
+  settledAt: state === "unknown" ? null : at(7),
   ...over,
 });
 
@@ -239,10 +345,80 @@ type Scenario = {
   decisions?: ReturnType<typeof decisionRow>[];
   /** The task's pull requests, as `pullRequests.list` returns them (oldest first). */
   pullRequests?: ReturnType<typeof pullRequestRow>[];
+  /** The chosen pull request's merge attempts, newest first. */
+  mergeAttempts?: ReturnType<typeof mergeAttemptRow>[];
+  /** The chosen pull request's queued merges, newest first. */
+  mergeEntries?: ReturnType<typeof mergeEntryRow>[];
+  deployments?: ReturnType<typeof deploymentRow>[];
+  role?: "admin" | "developer" | "viewer";
+  trace?: ReturnType<typeof traceBody>;
 };
+const traceBody = (over: Record<string, unknown> = {}) => ({
+  runId,
+  issue: {
+    id: uuid(40),
+    key: "acme/web#7",
+    url: "https://github.com/acme/web/issues/7",
+    state: "open",
+  },
+  run: { id: runId, taskId: id, status: "succeeded" },
+  candidate: { headSha: NEW, baseSha: OLD, policyDigest: null },
+  checks: [],
+  review: null,
+  repairs: { tries: 0, remaining: 3, exhausted: false },
+  mergeBlocked: false,
+  missingEvidence: [] as string[],
+  pullRequest: {
+    id: uuid(30),
+    url: "https://github.com/o/r/pull/482",
+    providerNumber: 482,
+  },
+  merge: { state: "merged", mergedSha: sha("9").slice(0, 40), attemptId: null },
+  deployment: null as Record<string, unknown> | null,
+  pendingApproval: null,
+  allowedActions: [] as string[],
+  ...over,
+});
+const traceDeployment = (
+  status: string,
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(950),
+  environment: "staging",
+  revision: NEW,
+  status,
+  health: status === "healthy" ? "healthy" : "degraded",
+  rollback: {
+    available: true,
+    failed: false,
+    previousRevision: sha("4").slice(0, 40),
+  },
+  ...over,
+});
+const deploymentRow = (
+  status: string,
+  over: Record<string, unknown> = {},
+) => ({
+  id: uuid(950),
+  repositoryId: uuid(13),
+  runId,
+  environment: "staging",
+  commitSha: NEW,
+  artifactDigest: `sha256:${"d".repeat(64)}`,
+  previousDeploymentId: uuid(949),
+  previousCommitSha: sha("4").slice(0, 40),
+  status,
+  externalEffectId: null,
+  healthEvidenceId: null,
+  rollbackFailed: false,
+  createdAt: at(7),
+  updatedAt: at(7),
+  version: 3,
+  ...over,
+});
 const page_ = <T>(items: T[]) => ({ items, nextCursor: null });
 
-const problemBody = (status: number, code: string) => ({
+const problemBody = (status: number, code: string, reason?: string) => ({
   type: "about:blank",
   title: code,
   status,
@@ -251,6 +427,8 @@ const problemBody = (status: number, code: string) => ({
   requestId: uuid(110),
   traceId: uuid(111),
   retryable: false,
+  // The rule a refused merge names: a conflict or failed precondition only.
+  ...(reason === undefined ? {} : { reason }),
 });
 
 /** The run-stage approval the server asks when a clean candidate needs a person. */
@@ -281,6 +459,7 @@ const approvalRow = (over: Record<string, unknown> = {}) => ({
   createdAt: at(6),
   updatedAt: at(6),
   version: 4,
+  mayDecide: true,
   ...over,
 });
 type ApprovalRow = ReturnType<typeof approvalRow>;
@@ -407,6 +586,17 @@ async function mockDelivery(page: Page, scenario: Scenario) {
     (route) => route.fulfill({ json: page_(scenario.findings ?? []) }),
   );
   await page.route(
+    `**/v1/runs/${runId}/delivery`,
+    (route) =>
+      scenario.trace === undefined
+        ? route.fulfill({
+          status: 404,
+          contentType: "application/problem+json",
+          json: problemBody(404, "RESOURCE_NOT_FOUND"),
+        })
+        : route.fulfill({ json: scenario.trace }),
+  );
+  await page.route(
     `**/v1/runs/${runId}/delivery-decisions*`,
     (route) => route.fulfill({ json: page_(scenario.decisions ?? []) }),
   );
@@ -421,6 +611,33 @@ async function mockDelivery(page: Page, scenario: Scenario) {
   await page.route(
     "**/v1/pull-requests?*",
     (route) => route.fulfill({ json: page_(scenario.pullRequests ?? []) }),
+  );
+  // The attempts read: none unless the scenario serves some. Read per request,
+  // so a test that settles an attempt changes what the next read returns.
+  await page.route(
+    "**/v1/merge-attempts?*",
+    (route) => route.fulfill({ json: page_(scenario.mergeAttempts ?? []) }),
+  );
+  await page.route(
+    "**/v1/deployments?*",
+    (route) => route.fulfill({ json: page_(scenario.deployments ?? []) }),
+  );
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: scenario.role ?? "admin",
+          capabilities: [],
+        },
+      }),
+  );
+  // The queued merges: none unless the scenario serves some. Read per request,
+  // like the attempts, so a test that queues one changes the next read.
+  await page.route(
+    "**/v1/merge-entries?*",
+    (route) => route.fulfill({ json: page_(scenario.mergeEntries ?? []) }),
   );
 }
 
@@ -495,33 +712,142 @@ const STOPPED: Scenario = {
   ],
 };
 
-test("a clean run says nothing is waiting, offers no buttons and draws no step the server did not report", async ({ page }) => {
+const ALL_USED: Scenario = {
+  ...STOPPED,
+  decisions: [
+    decisionRow(0, "repair", "repair_selected", OLD),
+    {
+      ...decisionRow(1, "stop", "repair_cycles_exhausted", NEW, [sha("2")]),
+      limits: {
+        maxRepairCycles: 8,
+        maxLoopDurationMs: 600000,
+        maxFindings: 25,
+      },
+    },
+  ],
+};
+
+/** Opens a disclosure's summary once; a closed one holds its content in the page already. */
+const openLink = async (section: Locator, testId: string) => {
+  const link = section.getByTestId(testId);
+  if ((await link.getAttribute("open")) === null) {
+    await link.locator("summary").first().click();
+  }
+  return link;
+};
+
+test("loading shows the shape of what is coming: one banner block and two rows", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, CLEAN);
+  await stubSidePanel(page);
+  await page.route(`**/v1/runs/${runId}/checks*`, () => {});
+  await page.goto(`/tasks/${id}`);
+  const loading = page.getByTestId("delivery-section").getByRole("status");
+  await expect(loading.locator(".ui-skeleton--surface")).toHaveCount(1);
+  await expect(loading.locator(".ui-skeleton--row")).toHaveCount(2);
+  await still(page, "delivery-loading");
+});
+
+test("a clean run says nothing is waiting, offers no buttons and lists nothing that needs attention", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, CLEAN);
+  // The side panel loads (nothing to show) rather than reporting an error, so
+  // the stills show no banner that has nothing to do with the card.
+  await stubSidePanel(page);
   await page.goto(`/tasks/${id}`);
   const section = page.getByTestId("delivery-section");
   await expect(section.getByRole("heading", { name: "Delivery", level: 2 }))
     .toBeVisible();
   const now = section.getByTestId("delivery-now");
-  await expect(now).toContainText(
-    "Checks passed and the review found nothing blocking",
-  );
-  await expect(now).toContainText("Nothing is waiting for you.");
+  await expect(now).toContainText("Nothing is waiting for you");
   await expect(now.getByRole("button")).toHaveCount(0);
   await expect(now).toHaveAttribute("data-variant", "success");
-  await expect(section).toContainText(
-    "Whether this change is ready, and what it is waiting for.",
-  );
+  // The old purpose line is gone: the headline already says where it stands.
+  await expect(section).not.toContainText("Whether this change is ready");
   await expect(section).not.toContainText("release");
-  const steps = section.getByRole("list", { name: "Delivery steps" });
-  await expect(steps.getByRole("listitem")).toHaveCount(3);
-  await expect(steps).toContainText("Commit 91d0aa3 on top of a7254e7");
-  await expect(steps).toContainText("2 of 2 passed");
-  await expect(steps).toContainText(
+  // Nothing needs attention, so no list is drawn; what is settled is one short line each.
+  await expect(section.getByTestId("delivery-attention")).toHaveCount(0);
+  await expect(section.getByTestId("delivery-settled-checks")).toHaveText(
+    "2 checks passed",
+  );
+  await expect(section.getByTestId("delivery-settled-review")).toHaveText(
+    "Review found nothing blocking",
+  );
+  // The step list, its marks and its chips are gone. Two links hold the rest,
+  // and "What Bakery tried" is not drawn when nothing was tried.
+  await expect(section.getByRole("list", { name: "Delivery steps" }))
+    .toHaveCount(0);
+  await expect(section.getByTestId("delivery-tried")).toHaveCount(0);
+  const details = section.getByTestId("delivery-details");
+  await expect(details).not.toHaveAttribute("open");
+  await openLink(section, "delivery-details");
+  await expect(details).toContainText("Commit 91d0aa3 on top of a7254e7");
+  // The commit in the sentence is a reference: keyboard focus opens its card
+  // with the whole id.
+  const head = details.locator(
+    '[data-ui-component="reference"][data-kind="commit"]',
+    { hasText: "91d0aa3" },
+  ).first();
+  await page.keyboard.press("Shift");
+  await head.locator(".ui-reference__plain").focus();
+  await expect(head.getByRole("group", { name: "Commit" })).toContainText(NEW);
+  const refCard = head.getByRole("group", { name: "Commit" });
+  await expectReferenceCardUsable(refCard);
+  const onPhone = (page.viewportSize()?.width ?? 1440) <= 743;
+  // Close is drawn only where the card is the phone sheet.
+  await expect(refCard.getByRole("button", { name: "Close" })).toHaveCount(
+    onPhone ? 1 : 0,
+  );
+  if (onPhone) {
+    // On a phone the card is the sheet: it rests on the bottom of the window.
+    const box = await refCard.boundingBox();
+    const height = page.viewportSize()?.height ?? 0;
+    expect(box).not.toBeNull();
+    expect(height - ((box?.y ?? 0) + (box?.height ?? 0))).toBeLessThanOrEqual(
+      24,
+    );
+  }
+  if (STILLS !== undefined) {
+    const phone = (page.viewportSize()?.width ?? 1440) <= 743;
+    // The whole window, not a crop: on a phone the card is a sheet fixed to the
+    // window's bottom, which a crop of the Details block would not contain.
+    await page.screenshot({
+      path: `${STILLS}/delivery-reference-card-${
+        phone ? "phone" : "desktop"
+      }-light.png`,
+    });
+  }
+  if (onPhone) {
+    // Close puts the sheet away, and the message box takes a tap again.
+    await refCard.getByRole("button", { name: "Close" }).click();
+    await expect(refCard).toHaveCount(0);
+    const composer = page.getByPlaceholder("Message this task…");
+    await composer.click();
+    await expect(composer).toBeFocused();
+    // A tap outside the reference also closes the sheet. Focus stays on the id
+    // (on iOS a tap on plain text does not blur it), so only the outside-tap
+    // handler can close the sheet here.
+    await head.locator(".ui-reference__plain").click();
+    await expect(refCard).toBeVisible();
+    await expect(head.locator(".ui-reference__plain")).toBeFocused();
+    await page.evaluate(() =>
+      document.body.dispatchEvent(
+        new PointerEvent("pointerdown", { bubbles: true }),
+      )
+    );
+    await expect(refCard).toHaveCount(0);
+  }
+  await expect(details.getByTestId("delivery-checks-rows")).toContainText(
+    "tests",
+  );
+  await expect(details.getByTestId("delivery-checks-rows")).toContainText(
+    "lint",
+  );
+  await expect(details).toContainText(
     "Approved by the reviewing agent · 2 notes, nothing blocking",
   );
   for (
-    const absent of ["Approval", "Fixing", "Pull request", "Release"]
+    const absent of ["Fixing", "Pull request", "Release", "Needs attention"]
   ) {
     await expect(section).not.toContainText(absent);
   }
@@ -530,100 +856,360 @@ test("a clean run says nothing is waiting, offers no buttons and draws no step t
   ).toHaveCount(0);
 });
 
-test("results for an older commit are marked and the card says a fix is running", async ({ page }) => {
+test("results for an older commit are said once, in the headline, and the card says a fix is running", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, FIXING);
   await page.goto(`/tasks/${id}`);
   const section = page.getByTestId("delivery-section");
   const now = section.getByTestId("delivery-now");
-  const notice = section.getByTestId("delivery-out-of-date");
-  await expect(notice).toContainText(
-    "The changes were updated after these results",
+  await expect(now).toContainText("Bakery is fixing this");
+  // No count in the headline: "What Bakery tried" says how many checks each try was asked to fix.
+  await expect(now).toContainText(
+    "It is working on the problems it found. Nothing for you to do yet.",
   );
-  // Nothing is wrong and nothing is asked of the person: a neutral notice,
-  // under the card that says whose turn it is.
-  await expect(notice).toHaveAttribute("data-variant", "neutral");
-  await expect(now).toContainText("Fixing review findings · try 1 of 2");
+  await expect(now).not.toContainText(/\d+ checks?\. Nothing/);
   await expect(now).toHaveAttribute("data-variant", "information");
   // The count never breaks across lines ("try 1 of" / "2" on a phone).
   expect(await now.getByRole("heading").textContent()).toContain(
     "try\u00a01\u00a0of\u00a02",
   );
-  const nowBox = await now.boundingBox();
-  const noticeBox = await notice.boundingBox();
-  expect(nowBox).not.toBeNull();
-  expect(noticeBox).not.toBeNull();
-  expect(nowBox!.y).toBeLessThan(noticeBox!.y);
-  await expect(section.getByText("Older commit 4be19c2").first()).toBeVisible();
-  const steps = section.getByRole("list", { name: "Delivery steps" });
-  await expect(steps).toContainText("Try 1 of 2 is running.");
-  // A result that no longer counts is never drawn as passed.
-  const checks = steps.getByRole("listitem").filter({ hasText: "Checks" });
-  await expect(checks).toContainText("Running again for commit 91d0aa3.");
-  await expect(checks.getByText("Passed on older commit 4be19c2"))
-    .toBeVisible();
-  await expect(checks.getByText("Passed", { exact: true })).toHaveCount(0);
-  // Every step lines up, whether or not it has a help button: the mark is level
-  // with the title, the title sits the same distance from its summary, and
-  // every mark is drawn at the tick's size.
-  const metrics = await steps.evaluate((list) =>
-    [...list.querySelectorAll(":scope > li")].map((item) => {
-      const rect = (selector: string) => {
-        const element = item.querySelector(selector);
-        if (element === null) throw new Error(`missing ${selector}`);
-        const box = element.getBoundingClientRect();
-        return {
-          top: box.top,
-          bottom: box.bottom,
-          height: box.height,
-          width: box.width,
-        };
-      };
-      const mark = rect(".ui-step-item__mark");
-      const title = rect(".ui-step-item__title");
-      const summary = rect(".ui-step-item__summary");
-      const icon = rect(".ui-step-item__mark svg");
-      return {
-        markMiddle: mark.top + mark.height / 2,
-        titleMiddle: title.top + title.height / 2,
-        gap: summary.top - title.bottom,
-        icon: [icon.width, icon.height],
-      };
-    })
+  // One state, one place: no second notice and no "Older commit" chip repeat it.
+  await expect(section.getByTestId("delivery-out-of-date")).toHaveCount(0);
+  await expect(section.getByText(/^Older commit [0-9a-f]{7}$/)).toHaveCount(0);
+  // Results that no longer count are never drawn as passed, and the old
+  // commit's findings are not a thing to attend to now.
+  await expect(section.getByTestId("delivery-attention")).toHaveCount(0);
+  // One check so far: "check", not "checks".
+  await expect(section.getByTestId("delivery-settled-checks")).toHaveText(
+    "0 of 1 check finished",
   );
-  expect(metrics).toHaveLength(4);
-  for (const row of metrics) {
-    expect(Math.abs(row.markMiddle - row.titleMiddle)).toBeLessThanOrEqual(3);
-    expect(Math.abs(row.gap - metrics[0].gap)).toBeLessThanOrEqual(1);
-    expect(row.icon).toEqual([16, 16]);
-  }
-  const findings = steps.getByRole("listitem").filter({ hasText: "Review" });
-  await expect(findings.getByText("Blocker", { exact: true })).toBeVisible();
-  await expect(findings.getByText("Major", { exact: true })).toBeVisible();
-  await expect(findings.getByText("Note", { exact: true })).toBeVisible();
+  const details = await openLink(section, "delivery-details");
+  await expect(details).toContainText("Earlier results, for commit 4be19c2");
+  // A check still running has no time yet; it is not a repository rule.
+  await expect(details.getByTestId("delivery-checks-rows").first()).not
+    .toContainText("Repository rule");
+  const tried = await openLink(section, "delivery-tried");
+  await expect(tried).toContainText("Try 1");
 });
 
-test("a stopped run names the reason and its one button moves focus to the message box", async ({ page }) => {
+test("a stopped run names the reason once, lists what remains, and its one button moves focus to the message box", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, STOPPED);
   await page.goto(`/tasks/${id}`);
-  const now = page.getByTestId("delivery-section").getByTestId("delivery-now");
+  const section = page.getByTestId("delivery-section");
+  const now = section.getByTestId("delivery-now");
   await expect(now).toContainText("Bakery could not fix this");
   await expect(now).toContainText(
-    "It tried 2 times and 1 blocking finding remains.",
+    "It stopped after 2 tries. Nothing was merged. Send a message to say what to do next.",
   );
-  await expect(now).toContainText("Send a message to say what to do next.");
   await expect(now).toHaveAttribute("data-variant", "warning");
-  const fixing = page.getByRole("list", { name: "Delivery steps" })
-    .getByRole("listitem").last();
-  await expect(fixing).toContainText(
-    "Stopped after 2 tries. 1 blocking finding remains.",
+  // What remains is in the list, not in the headline.
+  const attention = section.getByTestId("delivery-attention");
+  await expect(attention).toContainText("Needs attention");
+  await expect(attention).toContainText("Review finding");
+  await expect(attention).toContainText(
+    "Refund amount is not validated against the original charge.",
   );
-  await expect(fixing).toContainText("Failed");
-  await expect(fixing).not.toContainText("finished");
-  await expect(now.getByRole("button")).toHaveCount(1);
+  // The tries are behind a closed link, and the try count is said nowhere else.
+  const tried = section.getByTestId("delivery-tried");
+  await expect(tried).not.toHaveAttribute("open");
+  await openLink(section, "delivery-tried");
+  await expect(tried).toContainText("Try 2");
+  await expect(now.getByRole("button")).toHaveCount(2);
   await now.getByRole("button", { name: "Tell Bakery what to change" }).click();
   await expect(page.locator("#task-message-field")).toBeFocused();
+});
+
+const allowanceAnswer = () => ({
+  runId,
+  kind: "repair_loop",
+  addedTries: 3,
+  decisionId: uuid(503),
+  repeatKey: null,
+});
+
+async function mockMoreTries(
+  page: Page,
+  reply: { status: number; reason?: string; added?: number },
+  onPost: () => unknown = () => {},
+) {
+  const posted: { body: unknown; key: string | undefined }[] = [];
+  await page.route(`**/v1/runs/${runId}/repair-allowances`, (route) => {
+    const request = route.request();
+    posted.push({
+      body: request.postDataJSON(),
+      key: request.headers()["idempotency-key"],
+    });
+    onPost();
+    if (reply.status < 300) {
+      return route.fulfill({
+        json: {
+          ...allowanceAnswer(),
+          addedTries: reply.added ?? request.postDataJSON().tries,
+        },
+      });
+    }
+    return route.fulfill({
+      status: reply.status,
+      contentType: "application/problem+json",
+      json: problemBody(reply.status, "STATE_CONFLICT", reply.reason),
+    });
+  });
+  return posted;
+}
+
+test("a run that ran out of tries can be given more by an administrator, with the number checked and sent once", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  const posted = await mockMoreTries(page, { status: 200 });
+  await page.goto(`/tasks/${id}`);
+  const now = nowCard(page);
+  await button(now, "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await expect(dialog).toContainText(
+    "Bakery tried 2 times and stopped. It tries again up to the number you choose, then stops again if it still cannot fix this.",
+  );
+  const field = dialog.getByLabel("More tries");
+  await expect(field).toHaveValue("2");
+  await expect(dialog).toContainText("From 1 to 6.");
+  await field.fill("7");
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toContainText("Enter a number from 1 to 6.");
+  expect(posted).toHaveLength(0);
+  await field.fill("3");
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toBeHidden();
+  expect(posted).toHaveLength(1);
+  expect(posted[0].body).toEqual({ tries: 3 });
+  expect(posted[0].key).toBeTruthy();
+});
+
+const atLimit = { repeatKey: "fix", iterations: 3, allowed: 3, max: 5 };
+
+async function mockLimitStop(
+  page: Page,
+  role: "admin" | "developer",
+  scenario: Scenario = { ...STOPPED, decisions: [] },
+) {
+  await mockRun(page);
+  await mockDelivery(page, { ...scenario, role });
+  let stop: typeof atLimit | null = atLimit;
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) =>
+      route.fulfill({ json: { ...run, status: "failed", limitStop: stop } }),
+  );
+  return () => stop = null;
+}
+
+test("a run stopped at its repeat limit says how many more it can try and gives them", async ({ page }) => {
+  const clear = await mockLimitStop(page, "admin");
+  const posted = await mockMoreTries(page, { status: 200 }, clear);
+  await page.goto(`/tasks/${id}`);
+  const now = nowCard(page);
+  await expect(now).toContainText("Bakery stopped to ask you");
+  await expect(now).toContainText(
+    "It tried 3 times and 1 blocking finding remains. This workflow allows up to 5 tries, so it can try 2 more. Nothing was merged.",
+  );
+  await expect(now.getByRole("button")).toHaveCount(1);
+  await still(page, "limit-stop");
+  await button(now, "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await expect(dialog).toContainText("Bakery tried 3 times and stopped.");
+  await expect(dialog).toContainText("From 1 to 2.");
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toBeHidden();
+  expect(posted[0].body).toEqual({ tries: 2 });
+  await expect(page.getByText("Bakery stopped to ask you")).toHaveCount(0);
+});
+
+test("a repeat limit with nothing delivered shows only the banner and one next step", async ({ page }) => {
+  await mockLimitStop(page, "admin", { checks: [] });
+  await page.goto(`/tasks/${id}`);
+  const section = page.getByTestId("delivery-section");
+  await expect(nowCard(page)).toContainText(
+    "It tried 3 times. This workflow allows up to 5 tries, so it can try 2 more.",
+  );
+  await expect(section).not.toContainText("No check results yet");
+  await expect(page.getByText("Send a message to try again.")).toHaveCount(0);
+});
+
+test("someone who cannot give tries at a repeat limit is told who can", async ({ page }) => {
+  await mockLimitStop(page, "developer");
+  await page.goto(`/tasks/${id}`);
+  const now = nowCard(page);
+  await expect(now).toContainText(
+    "An organization administrator can give Bakery more tries.",
+  );
+  await expect(now.getByRole("button")).toHaveCount(0);
+  await still(page, "limit-stop-no-permission");
+});
+
+for (
+  const [name, reply, answeredBeforeConfirm, posts] of [
+    ["fewer tries are added than asked", { status: 201, added: 1 }, false, 1],
+    [
+      "the server says the run is no longer stopped",
+      { status: 409, reason: "run_not_stopped_by_limit" },
+      false,
+      1,
+    ],
+    ["someone else answered while it was open", { status: 201 }, true, 0],
+  ] as const
+) {
+  test("when " + name + ", the dialog stays and says so", async ({ page }) => {
+    const clear = await mockLimitStop(page, "admin", { checks: [] });
+    const posted = await mockMoreTries(page, reply, clear);
+    await page.goto(`/tasks/${id}`);
+    await button(nowCard(page), "Give Bakery more tries").click();
+    const dialog = page.getByRole("dialog", {
+      name: "Give Bakery more tries?",
+    });
+    if (answeredBeforeConfirm) clear();
+    await dialog.getByRole("button", { name: "Give more tries" }).click();
+    await expect(dialog).toContainText(
+      "This run is no longer waiting for more tries. The page now shows where it is.",
+    );
+    await expect(page.getByText("Bakery stopped to ask you")).toHaveCount(0);
+    await expect(nowCard(page)).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    expect(posted).toHaveLength(posts);
+    await still(page, "limit-answered-elsewhere");
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await expect(dialog).toHaveCount(0);
+  });
+}
+
+test("a refused allowance keeps the dialog open and says why", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  await mockMoreTries(page, {
+    status: 409,
+    reason: "allowance_exceeds_workflow_maximum",
+  });
+  await page.goto(`/tasks/${id}`);
+  await button(nowCard(page), "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toContainText(
+    "Enter 6 or fewer. A run has at most 8 tries in total.",
+  );
+});
+
+test("a refusal for lack of permission says who to ask and keeps the dialog", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  await mockMoreTries(page, { status: 403 });
+  await page.goto(`/tasks/${id}`);
+  await button(nowCard(page), "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog.getByTestId("delivery-more-tries-notice")).toContainText(
+    "You do not have permission to give more tries. Ask an organization administrator.",
+  );
+  await expect(dialog).toBeVisible();
+});
+
+test("a retry after no answer sends the same idempotency key", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  const keys: (string | undefined)[] = [];
+  let calls = 0;
+  await page.route(`**/v1/runs/${runId}/repair-allowances`, (route) => {
+    keys.push(route.request().headers()["idempotency-key"]);
+    calls += 1;
+    if (calls === 1) {
+      return route.fulfill({
+        status: 500,
+        contentType: "application/problem+json",
+        json: problemBody(500, "INTERNAL_ERROR"),
+      });
+    }
+    return route.fulfill({
+      json: { ...allowanceAnswer(), addedTries: 2 },
+    });
+  });
+  await page.goto(`/tasks/${id}`);
+  await button(nowCard(page), "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog.getByTestId("delivery-more-tries-notice")).toContainText(
+    "Bakery did not answer.",
+  );
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog).toBeHidden();
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+});
+
+test("a run no longer stopped says so and offers only Close", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, STOPPED);
+  await mockMoreTries(page, {
+    status: 409,
+    reason: "run_not_stopped_by_limit",
+  });
+  await page.goto(`/tasks/${id}`);
+  await button(nowCard(page), "Give Bakery more tries").click();
+  const dialog = page.getByRole("dialog", { name: "Give Bakery more tries?" });
+  await dialog.getByRole("button", { name: "Give more tries" }).click();
+  await expect(dialog.getByTestId("delivery-more-tries-notice")).toContainText(
+    "This run is no longer waiting for more tries.",
+  );
+  await expect(dialog.getByRole("button", { name: "Give more tries" }))
+    .toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+  await expect(dialog).toBeHidden();
+});
+
+test("when all 8 tries are used the card says so and offers no button for more", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, ALL_USED);
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText("All 8 tries are used.");
+  await expect(button(nowCard(page), "Give Bakery more tries")).toHaveCount(0);
+  await expect(button(nowCard(page), "Tell Bakery what to change"))
+    .toBeVisible();
+});
+
+test("someone who cannot allow more tries is told who can, and one whose role holds review:accept is offered the button", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, { ...STOPPED, role: "developer" });
+  await page.goto(`/tasks/${id}`);
+  const now = nowCard(page);
+  await expect(now).toContainText(
+    "An organization administrator can give Bakery more tries.",
+  );
+  await expect(button(now, "Give Bakery more tries")).toHaveCount(0);
+  await page.route(
+    "**/v1/organizations/*/effective-access",
+    (route) =>
+      route.fulfill({
+        json: {
+          organizationId: MOCK_ORGANIZATION_ID,
+          role: "developer",
+          capabilities: ["review:accept"],
+        },
+      }),
+  );
+  await page.reload();
+  await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
+  await expect(nowCard(page)).not.toContainText(
+    "An organization administrator",
+  );
+});
+
+test("a paused run draws no second Paused card in Delivery", async ({ page }) => {
+  await mockRun(page);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) => route.fulfill({ json: { ...run, status: "paused" } }),
+  );
+  await mockDelivery(page, CLEAN);
+  await page.goto(`/tasks/${id}`);
+  await expect(page.getByTestId("delivery-section")).toBeVisible();
+  await expect(nowCard(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Resume run" })).toBeVisible();
 });
 
 test("a denied read says there is no access and draws no steps", async ({ page }) => {
@@ -649,8 +1235,8 @@ test("a denied read says there is no access and draws no steps", async ({ page }
   await expect(section).toContainText(
     "You do not have access to this run's delivery status.",
   );
-  await expect(section.getByRole("list", { name: "Delivery steps" }))
-    .toHaveCount(0);
+  await expect(section.getByTestId("delivery-settled")).toHaveCount(0);
+  await expect(section.getByTestId("delivery-details")).toHaveCount(0);
 });
 
 test("a failed load offers Try again, and the retry shows the steps", async ({ page }) => {
@@ -681,15 +1267,15 @@ test("a failed load offers Try again, and the retry shows the steps", async ({ p
   await expect(section).toContainText("Delivery status could not be loaded.");
   failing = false;
   await section.getByRole("button", { name: "Try again" }).click();
-  await expect(section.getByRole("list", { name: "Delivery steps" }))
-    .toBeVisible();
+  await expect(section.getByTestId("delivery-settled")).toBeVisible();
 });
 
 test("a run with no changes yet draws no delivery section", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, { checks: [] });
   await page.goto(`/tasks/${id}`);
-  await expect(page.getByRole("button", { name: "Pause" }).first())
+  // The run section is drawn (its heading), and it has no Delivery part.
+  await expect(page.getByRole("heading", { name: "Current run" }))
     .toBeVisible();
   await expect(page.getByTestId("delivery-section")).toHaveCount(0);
 });
@@ -700,8 +1286,10 @@ test("the section has no accessibility violations and fits a 390px screen", asyn
   await mockDelivery(page, FIXING);
   await page.goto(`/tasks/${id}`);
   const section = page.getByTestId("delivery-section");
-  await expect(section.getByRole("list", { name: "Delivery steps" }))
-    .toBeVisible();
+  await expect(section.getByTestId("delivery-settled")).toBeVisible();
+  // Both links open, so the whole section is what is checked.
+  await openLink(section, "delivery-details");
+  await openLink(section, "delivery-tried");
   const results = await new AxeBuilder({ page })
     .include('[data-testid="delivery-section"]')
     .analyze();
@@ -716,27 +1304,28 @@ test("the section has no accessibility violations and fits a 390px screen", asyn
 const nowCard = (page: Page) =>
   page.getByTestId("delivery-section").getByTestId("delivery-now");
 const notice = (page: Page) => page.getByTestId("delivery-approval-notice");
+const actions = (card: Locator) =>
+  card.getByRole("button").and(
+    card.locator("button:not(.ui-reference__plain)"),
+  );
 const button = (card: Locator, name: string) =>
   card.getByRole("button", { name, exact: true });
-const approvalStep = (page: Page) => page.getByTestId("delivery-approval-step");
 
 async function openApproval(page: Page, approvals = [approvalRow()]) {
   await mockRun(page);
   await mockDelivery(page, CLEAN);
   const mock = await mockApprovals(page, approvals);
   await page.goto(`/tasks/${id}`);
-  await expect(nowCard(page)).toContainText("Waiting for approval");
+  await expect(nowCard(page)).toContainText("Ready for your approval");
   return mock;
 }
 
 test("an open approval asks for a decision with three visible answers, Approve first", async ({ page }) => {
   await openApproval(page);
   const now = nowCard(page);
-  await expect(now).toContainText(
-    "Checks passed and the reviewer found nothing blocking. Approving lets Bakery merge these changes.",
-  );
-  // The page cannot know who may decide, so it does not call the approval theirs.
-  await expect(now).not.toContainText("your approval");
+  await expect(now).toContainText("Approving lets Bakery merge these changes.");
+  // The headline says it is ready for approval, once; no other line repeats it.
+  await expect(now).toContainText("Ready for your approval");
   await expect(now).toHaveAttribute("data-variant", "warning");
   // Beside the text the primary is first; on a phone they are stacked with it last.
   const phone = (page.viewportSize()?.width ?? 1280) <= 743;
@@ -746,30 +1335,11 @@ test("an open approval asks for a decision with three visible answers, Approve f
       : ["Approve", "Request changes", "Reject"],
   );
   await expect(now.getByRole("button", { name: "More" })).toHaveCount(0);
-  const steps = page.getByRole("list", { name: "Delivery steps" });
-  await expect(steps.getByRole("listitem")).toHaveCount(4);
-  const step = approvalStep(page);
-  await expect(step).toContainText("Waiting for you");
-  await expect(step).toContainText("Waiting for approval.");
-  // Keyboard focus opens a help tip on every screen. On a phone, scrolling closes
-  // it, and focusing a button that is below the fold scrolls the page, so the
-  // button is brought into view first and the scroll's own event is let through.
-  const help = step.getByRole("button", { name: "About approval" });
-  await help.scrollIntoViewIfNeeded();
-  await page.evaluate(() =>
-    new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-    )
-  );
-  await help.focus();
-  await expect(
-    page.getByRole("tooltip").filter({
-      hasText: "Your workflow asks a person to approve at this point.",
-    }),
-  ).toBeVisible();
-  await expect(help).toHaveAccessibleDescription(
-    "Your workflow asks a person to approve at this point.",
-  );
+  // The approval is the headline and its three answers: no step repeats it.
+  const section = page.getByTestId("delivery-section");
+  await expect(section.getByRole("list", { name: "Delivery steps" }))
+    .toHaveCount(0);
+  await expect(section.getByTestId("delivery-attention")).toHaveCount(0);
 });
 
 test("approving asks first, sends the version it saw once, and the card announces the result", async ({ page }) => {
@@ -800,7 +1370,6 @@ test("approving asks first, sends the version it saw once, and the card announce
   });
   expect(mock.posted[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
   await expect(page.locator("#delivery-now-title")).toBeFocused();
-  await expect(approvalStep(page)).toContainText("Approved");
   await expect(now.getByRole("button")).toHaveCount(0);
 });
 
@@ -838,7 +1407,6 @@ test("changes need a note, which is sent as the decision's comment", async ({ pa
     comment: "Validate the refund amount against the original charge.",
     expectedVersion: 4,
   });
-  await expect(approvalStep(page)).toContainText("Changes requested");
 });
 
 test("rejecting asks first and says what it does", async ({ page }) => {
@@ -860,7 +1428,6 @@ test("rejecting asks first and says what it does", async ({ page }) => {
     decision: "reject",
     expectedVersion: 4,
   });
-  await expect(approvalStep(page)).toContainText("Rejected");
 });
 
 test("a decision that lost to another says so under the card, moves focus to it and shows the latest state", async ({ page }) => {
@@ -924,7 +1491,7 @@ test("a person who may not decide is told so, the answers go away and nothing ch
   await expect(button(dialog, "Approve")).toBeDisabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(notice(page)).toContainText("You cannot decide this approval.");
-  await expect(now).toContainText("Waiting for approval");
+  await expect(now).toContainText("Ready for your approval");
   await expect(now.getByRole("button")).toHaveCount(0);
 });
 
@@ -970,7 +1537,7 @@ test("an approval asked about an earlier candidate is not shown", async ({ page 
   await page.goto(`/tasks/${id}`);
   const now = nowCard(page);
   await expect(now).toContainText(
-    "Checks passed and the review found nothing blocking",
+    "Nothing is waiting for you",
   );
   await expect(page.getByTestId("delivery-section")).not.toContainText(
     "Approval",
@@ -1084,8 +1651,25 @@ test("a failed approvals read says it could not check, not that nothing is waiti
   await expect(now).toHaveAttribute("data-variant", "warning");
   mock.listFails = false;
   await button(now, "Try again").click();
-  await expect(now).toContainText("Waiting for approval");
+  await expect(now).toContainText("Ready for your approval");
   await expect(now.getByRole("button")).toHaveCount(3);
+});
+
+test("the card carries its approval's id, before and after a decision, so a notification lands on it", async ({ page }) => {
+  const mock = await openApproval(page);
+  const now = nowCard(page);
+  const approvalId = approvalRow().id as string;
+  await expect(now).toHaveAttribute("data-approval-id", approvalId);
+  mock.approvals = mock.approvals.map((entry) => ({
+    ...entry,
+    status: "answered",
+    decision: "reject",
+    version: entry.version + 1,
+  }));
+  await expect(now).toContainText("These changes were rejected", {
+    timeout: 15_000,
+  });
+  await expect(now).toHaveAttribute("data-approval-id", approvalId);
 });
 
 test("an Approve dialog closes when someone else decides, and the card shows what they decided", async ({ page }) => {
@@ -1145,15 +1729,12 @@ for (const width of [320, 390, 820, 1280]) {
       expect(changes.y).toBeLessThan(approve.y);
       expect(Math.abs(reject.width - approve.width)).toBeLessThan(2);
       expect(Math.abs(changes.width - approve.width)).toBeLessThan(2);
-      expect(approve.width).toBeGreaterThan(width * 0.6);
-      // The first answer starts one gap below the text, the gap between answers.
-      const text = (await now.getByText(
-        "Approving lets Bakery merge these changes.",
-      ).boundingBox())!;
-      const between = changes.y - (reject.y + reject.height);
-      const above = reject.y - (text.y + text.height);
-      expect(Math.abs(above - between), "gap above equals the gap between")
-        .toBeLessThan(2);
+      // They span the banner, under the icon as well as the text, the way
+      // "Tell Bakery what to change" does in the other headlines.
+      for (const [name, box] of boxes) {
+        expect(box.width, name).toBeGreaterThan(card.width - 40);
+        expect(box.x - card.x, name).toBeLessThan(24);
+      }
       // Grouping the answers must not move the heading or the text: the
       // heading-to-text gap is the one the Approved card (no answers) has.
       const headingToText = async (body: string) => {
@@ -1231,8 +1812,7 @@ for (
         await mockDelivery(page, scenario);
         await page.goto(`/tasks/${id}`);
         const section = page.getByTestId("delivery-section");
-        await expect(section.getByRole("list", { name: "Delivery steps" }))
-          .toBeVisible();
+        await expect(section.getByTestId("delivery-now")).toBeVisible();
         await section.scrollIntoViewIfNeeded();
         await section.screenshot({
           path: `${STILLS}/delivery-${name}-${label}-${scheme}.png`,
@@ -1311,7 +1891,7 @@ for (const name of APPROVAL_STILLS) {
         await expect(now).toContainText(
           unavailable
             ? "Bakery could not check whether approval is needed"
-            : "Waiting for approval",
+            : "Ready for your approval",
         );
         // A dialog is pictured alone: the page behind it is not what changed.
         const dialogPicture = async () => {
@@ -1385,65 +1965,49 @@ const approvedRow = () =>
     decidedAt: at(6),
   });
 
-const afterApprovalHeading = (page: Page) =>
-  page.getByTestId("delivery-section").getByRole("heading", {
-    name: "After approval",
-  });
+/** The pull request, once approved, is one link on the settled line. */
+const pullRequestLine = (page: Page) =>
+  page.getByTestId("delivery-pull-request-line");
 
-const pullRequestStep = (page: Page) =>
-  page.getByTestId("delivery-pull-request-step");
-
-const mergeStep = (page: Page) => page.getByTestId("delivery-merge-step");
+/** The merge sentence and commit live in Details; a closed link keeps them in the page. */
+const mergeStep = (page: Page) => page.getByTestId("delivery-details");
 
 async function openApproved(page: Page, scenario: Scenario) {
   await mockRun(page);
   await mockDelivery(page, { ...CLEAN, ...scenario });
   await mockApprovals(page, [approvedRow()]);
   await page.goto(`/tasks/${id}`);
-  await expect(afterApprovalHeading(page)).toBeVisible();
+  await expect(nowCard(page)).toBeVisible();
 }
 
-test("before approval the after-approval group and its badge are not drawn", async ({ page }) => {
+test("before approval no pull request line and no merge sentence are drawn", async ({ page }) => {
   await mockRun(page);
   await mockDelivery(page, {
     ...CLEAN,
     pullRequests: [pullRequestRow(482)],
   });
   await page.goto(`/tasks/${id}`);
-  // A clean candidate with no approval asked: the trace ends at review, so the
-  // group that ends it has nothing to stand on yet.
-  await expect(
-    page.getByTestId("delivery-section").getByRole("list", {
-      name: "Delivery steps",
-    }),
-  ).toBeVisible();
-  await expect(afterApprovalHeading(page)).toHaveCount(0);
-  await expect(pullRequestStep(page)).toHaveCount(0);
-  await expect(mergeStep(page)).toHaveCount(0);
+  // A clean candidate with no approval asked: the trace ends at review, so
+  // nothing about a pull request stands yet.
+  await expect(nowCard(page)).toBeVisible();
+  await expect(pullRequestLine(page)).toHaveCount(0);
+  await expect(mergeStep(page)).not.toContainText("Not merged yet.");
   await expect(page.getByTestId("delivery-outcome-badge")).toHaveCount(0);
 });
 
-test("an approved run with a pull request open says so, badges Waiting for merge and links to GitHub", async ({ page }) => {
+test("an approved run with a pull request open links to it from the settled line", async ({ page }) => {
   await openApproved(page, { pullRequests: [pullRequestRow(482)] });
-  const section = page.getByTestId("delivery-section");
-  await expect(pullRequestStep(page)).toContainText(
-    "Pull request #482 is open.",
-  );
+  // The line reads "Pull request #482" and the number is the reference link.
+  await expect(pullRequestLine(page)).toContainText("Pull request #482");
+  const link = pullRequestLine(page).getByRole("link", { name: /#482/ });
+  await expect(link).toHaveAttribute("href", "https://github.com/o/r/pull/482");
+  await expect(link).toHaveAttribute("target", "_blank");
   await expect(mergeStep(page)).toContainText("Not merged yet.");
-  await expect(page.getByTestId("delivery-outcome-badge")).toHaveText(
-    "Waiting for merge",
-  );
-  await expect(section).toContainText(
+  // Said once: the "Release" note and the outcome badge are gone.
+  await expect(page.getByTestId("delivery-section")).not.toContainText(
     "Releases are not tracked in Bakery yet.",
   );
-  const link = pullRequestStep(page).getByRole("link", {
-    name: /Open on GitHub/,
-  });
-  await expect(link).toHaveAttribute(
-    "href",
-    "https://github.com/o/r/pull/482",
-  );
-  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(page.getByTestId("delivery-outcome-badge")).toHaveCount(0);
 });
 
 test("a recorded merge commit is said as Merged as <sha>, confirmed by GitHub, and Copy copies all of it", async ({ page }) => {
@@ -1467,7 +2031,7 @@ test("a recorded merge commit is said as Merged as <sha>, confirmed by GitHub, a
   await expect(mergeStep(page)).toContainText(
     `Merged as ${sha("9").slice(0, 7)}, confirmed by GitHub.`,
   );
-  await expect(page.getByTestId("delivery-outcome-badge")).toHaveText("Merged");
+  await openLink(page.getByTestId("delivery-section"), "delivery-details");
   await button(mergeStep(page), "Copy").click();
   await expect(button(mergeStep(page), "Copied")).toBeVisible();
   await expect.poll(() =>
@@ -1475,34 +2039,21 @@ test("a recorded merge commit is said as Merged as <sha>, confirmed by GitHub, a
   ).toEqual([sha("9")]);
 });
 
-test("a pull request closed without merging is failed, badged Not merged and never called merged", async ({ page }) => {
+test("a pull request closed without merging is never called merged", async ({ page }) => {
   await openApproved(page, {
     pullRequests: [pullRequestRow(482, { status: "closed" })],
   });
-  await expect(pullRequestStep(page)).toContainText(
-    "Pull request #482 was closed without merging.",
-  );
   await expect(mergeStep(page)).toContainText("Not merged.");
-  await expect(pullRequestStep(page)).toHaveAttribute("data-state", "failed");
-  await expect(page.getByTestId("delivery-outcome-badge")).toHaveText(
-    "Not merged",
-  );
+  await expect(mergeStep(page)).not.toContainText("Merged as");
+  await expect(pullRequestLine(page)).toContainText("Pull request #482");
 });
 
-test("with no pull request the group says Bakery has seen none and cannot tell whether the work merged", async ({ page }) => {
+test("with no pull request Bakery draws none and says it cannot tell whether the work merged", async ({ page }) => {
   await openApproved(page, {});
-  await expect(pullRequestStep(page)).toContainText(
-    "Bakery has not seen a pull request for this task. If one was opened, check GitHub.",
-  );
   await expect(mergeStep(page)).toContainText(
     "Bakery cannot tell whether these changes were merged.",
   );
-  await expect(pullRequestStep(page)).toHaveAttribute("data-state", "unknown");
-  await expect(mergeStep(page)).toHaveAttribute("data-state", "unknown");
-  await expect(page.getByTestId("delivery-outcome-badge")).toHaveText(
-    "Approved",
-  );
-  await expect(pullRequestStep(page).getByRole("link")).toHaveCount(0);
+  await expect(pullRequestLine(page)).toHaveCount(0);
 });
 
 test("this run's pull request wins, and the task's others open in place, newest first", async ({ page }) => {
@@ -1520,9 +2071,8 @@ test("this run's pull request wins, and the task's others open in place, newest 
       pullRequestRow(482),
     ],
   });
-  await expect(pullRequestStep(page)).toContainText(
-    "Pull request #482 is open.",
-  );
+  await expect(pullRequestLine(page)).toContainText("Pull request #482");
+  await openLink(page.getByTestId("delivery-section"), "delivery-details");
   const earlier = page.getByTestId("delivery-earlier-pull-requests");
   // A count the person can open, and nothing listed until they do.
   const control = earlier.getByText("and 2 earlier", { exact: true });
@@ -1531,17 +2081,6 @@ test("this run's pull request wins, and the task's others open in place, newest 
   await expect(earlier).not.toHaveAttribute("open");
   const rows = earlier.getByRole("listitem");
   await expect(rows).toHaveCount(0);
-  // On a phone the step's own button must not read as the button for the last
-  // row: it comes before the list (design-ux, 2026-11-16).
-  if ((page.viewportSize()?.width ?? 1280) <= 743) {
-    const ownButton = pullRequestStep(page).getByRole("link", {
-      name: /Open on GitHub/,
-    });
-    await expect(ownButton).toHaveCount(1);
-    const buttonTop = (await ownButton.boundingBox())?.y ?? 0;
-    const controlTop = (await earlier.locator("summary").boundingBox())?.y ?? 0;
-    expect(buttonTop).toBeLessThan(controlTop);
-  }
   await earlier.locator("summary").click();
   await expect(earlier).toHaveAttribute("open", "");
   await expect(rows).toHaveCount(2);
@@ -1550,15 +2089,17 @@ test("this run's pull request wins, and the task's others open in place, newest 
   await expect(rows.nth(0)).toContainText("Merged");
   await expect(rows.nth(1)).toContainText("#480");
   await expect(rows.nth(1)).toContainText("Closed");
-  await expect(rows.nth(1).getByRole("link", { name: /Open on GitHub/ }))
-    .toHaveAttribute("href", "https://github.com/o/r/pull/480");
+  await expect(rows.nth(1).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/o/r/pull/480",
+  );
   // Pressing it again closes the list.
   await earlier.locator("summary").click();
   await expect(earlier).not.toHaveAttribute("open");
   await expect(rows).toHaveCount(0);
 });
 
-test("the after-approval group has no accessibility violations and fits a 390px screen", async ({ page }) => {
+test("the settled line and Details after approval have no accessibility violations and fit a 390px screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApproved(page, {
     pullRequests: [
@@ -1566,6 +2107,7 @@ test("the after-approval group has no accessibility violations and fits a 390px 
     ],
   });
   const section = page.getByTestId("delivery-section");
+  await openLink(section, "delivery-details");
   const overflow = await section.evaluate((node) =>
     node.scrollWidth - node.clientWidth
   );
@@ -1612,24 +2154,18 @@ for (const [name, scenario] of AFTER_APPROVAL_STILLS) {
         await mockDelivery(fresh, { ...CLEAN, ...scenario });
         await mockApprovals(fresh, [approvedRow()]);
         await fresh.goto(`/tasks/${id}`);
-        await expect(fresh.getByTestId("delivery-merge-step")).toBeVisible();
-        // Framed on the group, so the whole group is in the shot: the step
-        // list is taller than the window and clips at its pane otherwise.
-        await fresh.getByTestId("delivery-merge-step").scrollIntoViewIfNeeded();
+        await expect(fresh.getByTestId("delivery-now")).toBeVisible();
+        // The section is framed whole, with Details open so the merge sentence
+        // and commit are in the shot.
+        await openLink(
+          fresh.getByTestId("delivery-section"),
+          "delivery-details",
+        );
+        await fresh.getByTestId("delivery-section").scrollIntoViewIfNeeded();
         await fresh.screenshot({
           path: `${STILLS}/after-approval-${name}-${size}-${scheme}.png`,
           animations: "disabled",
         });
-        if (size === "1440" && scheme === "light") {
-          // The badge sits beside the section's heading, so it is captured with
-          // it rather than cropped alone.
-          await fresh.getByTestId("delivery-outcome-badge")
-            .scrollIntoViewIfNeeded();
-          await fresh.screenshot({
-            path: `${STILLS}/after-approval-header-${name}.png`,
-            animations: "disabled",
-          });
-        }
         await fresh.close();
       }
     }
@@ -1664,6 +2200,7 @@ test("still: the task's other pull requests, closed and opened", async ({ page }
     await mockDelivery(fresh, { ...CLEAN, pullRequests: earlier });
     await mockApprovals(fresh, [approvedRow()]);
     await fresh.goto(`/tasks/${id}`);
+    await openLink(fresh.getByTestId("delivery-section"), "delivery-details");
     const disclosure = fresh.getByTestId("delivery-earlier-pull-requests");
     await expect(disclosure).toBeVisible();
     // Closed first, then opened, both framed on the step that carries them.
@@ -1685,3 +2222,2016 @@ test("still: the task's other pull requests, closed and opened", async ({ page }
     await fresh.close();
   }
 });
+
+// ---- merging from Bakery (#57).
+
+type Merged = { merges: Array<Record<string, unknown>>; reconciles: number };
+
+/** Opens an approved candidate whose pull request and attempts the test owns. */
+async function openMerge(
+  page: Page,
+  scenario: Scenario,
+  answers: {
+    merge?: (route: Route) => Promise<void> | void;
+    reconcile?: (route: Route) => Promise<void> | void;
+    /** Registered after the run mocks, so these answers win. */
+    stub?: (page: Page) => Promise<void>;
+  } = {},
+): Promise<Merged> {
+  const seen: Merged = { merges: [], reconciles: 0 };
+  await mockRun(page);
+  await mockDelivery(page, scenario);
+  await answers.stub?.(page);
+  await mockApprovals(page, [approvedRow()]);
+  // Queuing a merge is a POST to the queue; the list above is a GET.
+  await page.route("**/v1/merge-entries", async (route) => {
+    if (route.request().method() !== "POST") return await route.fallback();
+    seen.merges.push(route.request().postDataJSON() as Record<string, unknown>);
+    if (answers.merge) return await answers.merge(route);
+    await route.fulfill({ json: mergeEntryRow("queued") });
+  });
+  await page.route("**/v1/merge-attempts/reconcile", async (route) => {
+    seen.reconciles += 1;
+    if (answers.reconcile) return await answers.reconcile(route);
+    await route.fulfill({ json: { reconciled: 0, merged: 0, refused: 0 } });
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toBeVisible();
+  return seen;
+}
+
+test("a confirmation opens on Cancel past a read-only field and a field that cannot take focus", async ({ page }) => {
+  await openMerge(page, { ...CLEAN, pullRequests: [pullRequestRow(482)] });
+  const now = nowCard(page);
+  await button(now, "Merge").click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Merge pull request #482?",
+  });
+  await button(dialog, "Cancel").click();
+  await expect(dialog).toBeHidden();
+  await page.locator("dialog", { hasText: "Merge pull request #482?" })
+    .evaluate((element) => {
+      const hidden = document.createElement("input");
+      hidden.hidden = true;
+      const readOnly = document.createElement("input");
+      readOnly.readOnly = true;
+      element.prepend(readOnly, hidden);
+    });
+  await button(now, "Merge").click();
+  await expect(button(dialog, "Cancel")).toBeFocused();
+});
+
+test("an approved candidate at the reviewed head offers Merge, asks first, and queues the candidate it saw once", async ({ page }) => {
+  const scenario: Scenario = { ...CLEAN, pullRequests: [pullRequestRow(482)] };
+  const seen = await openMerge(page, scenario, {
+    merge: async (route) => {
+      // The server queues the merge; the next reads say so.
+      scenario.mergeEntries = [mergeEntryRow("queued")];
+      await route.fulfill({ json: mergeEntryRow("queued") });
+    },
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("Ready to merge");
+  await expect(now).toContainText(
+    "Checks and the review passed for commit 91d0aa3, and it was approved.",
+  );
+  await button(now, "Merge").click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Merge pull request #482?",
+  });
+  await expect(dialog).toContainText(
+    "Bakery merges commit 91d0aa3 exactly, as a squash merge.",
+  );
+  await expect(dialog).toContainText("A merge cannot be undone from Bakery.");
+  await expect(button(dialog, "Cancel")).toBeFocused();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(seen.merges).toHaveLength(0);
+  await button(now, "Merge").click();
+  await button(dialog, "Merge").click();
+  // The card becomes the queue's: Bakery checks, then merges, and the person
+  // has nothing to do. Focus goes to its title so the change is announced.
+  await expect(now).toContainText("Checking before the merge");
+  await expect(now.getByRole("button")).toHaveCount(0);
+  await expect(mergeStep(page)).toContainText(
+    "About to check that nothing changed since the review.",
+  );
+  expect(seen.merges).toHaveLength(1);
+  // The page names the exact head and base it read, the branch, and the run,
+  // rules, review and checks behind them. It never chooses any of them.
+  expect(seen.merges[0]).toEqual({
+    pullRequestId: uuid(600 + 482),
+    repositoryId: uuid(13),
+    targetBranch: "main",
+    expectedHeadSha: NEW,
+    expectedBaseSha: BASE,
+    runId,
+    policyDigest: sha("c"),
+    reviewCycleId: reviewId,
+    checkRunIds: [uuid(100), uuid(101)],
+  });
+  await expect(page.locator("#delivery-now-title")).toBeFocused();
+});
+
+for (
+  const [status, sentence] of [
+    ["queued", "About to check that nothing changed since the review."],
+    ["validating", "Checking that nothing changed since the review."],
+    ["merging", "Merging into main."],
+  ] as const
+) {
+  test(`a ${status} merge is one card with nothing to press, and only the Merge step's sentence says where it is`, async ({ page }) => {
+    const seen = await openMerge(page, {
+      ...CLEAN,
+      pullRequests: [pullRequestRow(482)],
+      mergeEntries: [mergeEntryRow(status)],
+    });
+    const now = nowCard(page);
+    await expect(now).toContainText("Checking before the merge");
+    await expect(now).toContainText(
+      "Bakery is checking that nothing changed since the review, then it merges. Nothing for you to do.",
+    );
+    await expect(now.getByRole("button")).toHaveCount(0);
+    await expect(mergeStep(page)).toContainText(sentence);
+    // A reload, or another person looking, sees the same.
+    await page.reload();
+    await expect(nowCard(page)).toContainText("Checking before the merge");
+    expect(seen.merges).toHaveLength(0);
+  });
+}
+
+test("a merging entry whose newest attempt is unknown is the unknown card with Check again", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeEntries: [mergeEntryRow("merging")],
+    mergeAttempts: [mergeAttemptRow("unknown")],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("Bakery does not know whether this merged");
+  await expect(button(now, "Check again")).toBeVisible();
+  await expect(actions(now)).toHaveCount(1);
+});
+
+for (
+  const [reason, title, text, action, mayMerge] of [
+    [
+      "head_moved",
+      "Not merged: the pull request changed",
+      "Bakery merges only what was checked.",
+      null,
+      true,
+    ],
+    [
+      "base_moved",
+      "Not merged: main changed",
+      "main got new commits after the checks ran, and Bakery merges only what was checked. Checks and the review need to pass again on top of main.",
+      null,
+      true,
+    ],
+    [
+      "evidence_changed",
+      "Not merged: the review or the rules changed",
+      "What was checked no longer matches. The repository's rules or the review changed after the merge was asked for. Checks and the review need to pass again.",
+      null,
+      true,
+    ],
+    [
+      "checks_not_passed",
+      "Not merged: a check no longer passes",
+      "GitHub reports a required check that has not passed for commit 91d0aa3. Open the pull request to see which one.",
+      "Open on GitHub",
+      true,
+    ],
+    [
+      "not_open",
+      "Not merged: the pull request is closed",
+      "It was closed on GitHub before Bakery could merge it. Nothing was merged.",
+      "Open on GitHub",
+      true,
+    ],
+    [
+      "not_permitted",
+      "Not merged: permission was removed",
+      "The person who asked for this merge can no longer merge in this repository. Someone who can merge can start it again.",
+      "Merge again",
+      true,
+    ],
+    [
+      "not_permitted",
+      "Not merged: permission was removed",
+      "Someone who can merge can start it again.",
+      null,
+      false,
+    ],
+    [
+      "unavailable",
+      "Not merged: Bakery could not finish",
+      "Bakery could not reach GitHub after several tries, so it stopped. Nothing was merged.",
+      "Merge again",
+      true,
+    ],
+    [
+      null,
+      "Bakery did not merge this",
+      "The merge was stopped and Bakery was not told why. Open the pull request to check it.",
+      "Open on GitHub",
+      true,
+    ],
+  ] as const
+) {
+  test(`a merge stopped for ${reason}${mayMerge ? "" : " by a reader who may not merge"} says so, with ${action ?? "no button"}`, async ({ page }) => {
+    await openMerge(page, {
+      ...CLEAN,
+      pullRequests: [pullRequestRow(482, { mayMerge })],
+      mergeEntries: [stoppedEntry(reason)],
+    });
+    const now = nowCard(page);
+    await expect(now).toContainText(title);
+    await expect(now).toContainText(text);
+    await expect(mergeStep(page)).toContainText("Bakery did not merge.");
+    const buttons = actions(now);
+    const links = now.getByRole("link", { name: /Open on GitHub/ });
+    await expect(buttons).toHaveCount(action === "Merge again" ? 1 : 0);
+    await expect(links).toHaveCount(action === "Open on GitHub" ? 1 : 0);
+    if (action === "Merge again") {
+      await expect(button(now, "Merge again")).toBeVisible();
+    }
+    if (action === "Open on GitHub") {
+      await expect(links).toHaveAttribute(
+        "href",
+        "https://github.com/o/r/pull/482",
+      );
+    }
+  });
+}
+
+test("Merge again opens the same confirmation as Merge and queues the same candidate", async ({ page }) => {
+  const seen = await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeEntries: [stoppedEntry("unavailable")],
+  });
+  await button(nowCard(page), "Merge again").click();
+  const dialog = page.getByRole("alertdialog", {
+    name: "Merge pull request #482?",
+  });
+  await expect(dialog).toContainText(
+    "Bakery merges commit 91d0aa3 exactly, as a squash merge.",
+  );
+  await button(dialog, "Merge").click();
+  await expect.poll(() => seen.merges.length).toBe(1);
+  expect(seen.merges[0]?.expectedHeadSha).toBe(NEW);
+});
+
+test("a merge GitHub did not make brings the Ready card back with the notice and Merge", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeEntries: [stoppedEntry("not_merged")],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("Ready to merge");
+  await expect(page.getByTestId("delivery-merge-notice")).toContainText(
+    "GitHub did not merge it. You can merge again.",
+  );
+  await expect(button(now, "Merge")).toBeVisible();
+});
+
+test("a stopped merge stops showing when the pull request's head changes", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482, { headSha: OLD })],
+    mergeEntries: [stoppedEntry("checks_not_passed")],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("Not merged: the pull request changed");
+  await expect(now).toContainText("now ends at 4be19c2");
+  await expect(actions(now)).toHaveCount(0);
+});
+
+test("someone who may not merge is told so and is offered no button", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482, { mayMerge: false })],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("Ready to merge");
+  await expect(now).toContainText(
+    "Someone who can merge in this repository can do it here.",
+  );
+  await expect(now.getByRole("button")).toHaveCount(0);
+});
+
+test("an attempt whose outcome is unknown says so after a reload, offers only Check again, and never Merge", async ({ page }) => {
+  const scenario: Scenario = {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeAttempts: [mergeAttemptRow("unknown")],
+  };
+  const seen = await openMerge(page, scenario);
+  const now = nowCard(page);
+  await expect(now).toContainText("Bakery does not know whether this merged");
+  await expect(now).toContainText(
+    "Checking again never sends a second merge.",
+  );
+  await expect(button(now, "Check again")).toBeVisible();
+  await expect(now.getByRole("button", { name: "Merge", exact: true }))
+    .toHaveCount(0);
+  await expect(mergeStep(page)).toContainText(
+    "Bakery cannot tell whether these changes were merged.",
+  );
+  // A reload shows the same: the answer is read, not remembered by the page.
+  await page.reload();
+  await expect(nowCard(page)).toContainText(
+    "Bakery does not know whether this merged",
+  );
+  expect(seen.merges).toHaveLength(0);
+});
+
+test("Check again settles an unknown merge by reading GitHub and never sends a merge", async ({ page }) => {
+  const scenario: Scenario = {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeAttempts: [mergeAttemptRow("unknown")],
+  };
+  const seen = await openMerge(page, scenario, {
+    reconcile: async (route) => {
+      scenario.mergeAttempts = [mergeAttemptRow("refused")];
+      await route.fulfill({ json: { reconciled: 1, merged: 0, refused: 1 } });
+    },
+  });
+  const now = nowCard(page);
+  await button(now, "Check again").click();
+  await expect(now).toContainText("GitHub refused the merge");
+  await expect(page.getByTestId("delivery-merge-notice")).toContainText(
+    "GitHub did not merge it. You can merge again.",
+  );
+  expect(seen.reconciles).toBe(1);
+  expect(seen.merges).toHaveLength(0);
+});
+
+test("Check again that cannot reach GitHub keeps the outcome unknown and says so", async ({ page }) => {
+  await openMerge(
+    page,
+    {
+      ...CLEAN,
+      pullRequests: [pullRequestRow(482)],
+      mergeAttempts: [mergeAttemptRow("unknown")],
+    },
+    {
+      reconcile: (route) =>
+        route.fulfill({
+          status: 502,
+          contentType: "application/problem+json",
+          json: problemBody(502, "PROVIDER_UNAVAILABLE"),
+        }),
+    },
+  );
+  const now = nowCard(page);
+  await button(now, "Check again").click();
+  await expect(page.getByTestId("delivery-merge-notice")).toContainText(
+    "GitHub could not be reached. The outcome is still unknown.",
+  );
+  await expect(now).toContainText("Bakery does not know whether this merged");
+});
+
+test("a refused merge says so, links to GitHub and offers Merge as a secondary action", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    mergeAttempts: [mergeAttemptRow("refused")],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("GitHub refused the merge");
+  await expect(mergeStep(page)).toContainText("GitHub refused the merge.");
+  await expect(now.getByRole("link", { name: /Open on GitHub/ }))
+    .toHaveAttribute("href", "https://github.com/o/r/pull/482");
+  await expect(button(now, "Merge")).toBeVisible();
+});
+
+test("a pull request that moved after the approval is not offered to merge, and says which commits", async ({ page }) => {
+  await openMerge(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482, { headSha: OLD })],
+  });
+  const now = nowCard(page);
+  // Nothing was tried, so the title says what changed, not that a merge failed.
+  await expect(now).toContainText(
+    "The pull request changed since it was approved",
+  );
+  await expect(now).toContainText("Commit 91d0aa3 was approved");
+  await expect(now).toContainText("now ends at 4be19c2");
+  await expect(actions(now)).toHaveCount(0);
+  // The results, review and approval are marked as being for the older commit,
+  // not shown as green for the commit the pull request no longer ends at.
+  const section = page.getByTestId("delivery-section");
+  // One notice, not two: the warning card says it, and no second banner or
+  // "Older commit" chip repeats it.
+  await expect(section.getByTestId("delivery-out-of-date")).toHaveCount(0);
+  await expect(section.getByText(/^Older commit [0-9a-f]{7}$/)).toHaveCount(0);
+  await expect(now).toContainText(
+    "The results below are for the older commit and no longer count.",
+  );
+  await expect(now).toContainText(
+    "Checks and the review need to pass for 4be19c2, and it needs approving again, before it can merge.",
+  );
+  // The earlier results are kept, labelled, inside Details.
+  const details = await openLink(section, "delivery-details");
+  await expect(details).toContainText("Earlier results, for commit 91d0aa3");
+  // Nothing is re-running: the page must not say the results are running again.
+  await expect(section).not.toContainText("Running again");
+});
+
+for (
+  const [name, status, code, reason, says, above] of [
+    [
+      "the pull request changed under it",
+      412,
+      "PRECONDITION_FAILED",
+      "head_moved",
+      "The pull request changed just now. The latest is shown.",
+      false,
+    ],
+    [
+      "the review changed under it",
+      412,
+      "PRECONDITION_FAILED",
+      "review_evidence_stale",
+      "The pull request changed just now. The latest is shown.",
+      false,
+    ],
+    [
+      "another change is merging into the branch",
+      409,
+      "STATE_CONFLICT",
+      "target_merge_in_progress",
+      "Another change is merging into main right now. Nothing was started. Try again in a moment.",
+      true,
+    ],
+    [
+      "the branch changed",
+      412,
+      "PRECONDITION_FAILED",
+      "base_moved",
+      "main changed just now. The latest is shown.",
+      true,
+    ],
+    [
+      "the pull request is no longer open",
+      409,
+      "STATE_CONFLICT",
+      "pull_request_not_open",
+      "This pull request is no longer open. Nothing was merged.",
+      true,
+    ],
+    [
+      "the review has blocking findings",
+      409,
+      "STATE_CONFLICT",
+      "review_findings_blocking",
+      "The review has findings that block the merge.",
+      true,
+    ],
+    [
+      "a required check has not passed",
+      409,
+      "STATE_CONFLICT",
+      "checks_not_passed",
+      "A required check has not passed for commit 91d0aa3.",
+      true,
+    ],
+    [
+      "a required check has no result",
+      412,
+      "PRECONDITION_FAILED",
+      "check_runs_missing",
+      "A required check has not passed for commit 91d0aa3.",
+      true,
+    ],
+    [
+      "this person may not merge",
+      403,
+      "AUTH_FORBIDDEN",
+      undefined,
+      "Someone who can merge in this repository can do it here.",
+      false,
+    ],
+    [
+      "the pull request is gone",
+      404,
+      "RESOURCE_NOT_FOUND",
+      undefined,
+      "The merge was not started. Nothing changed. Try again.",
+      false,
+    ],
+    [
+      "of a conflict the page has no words for",
+      409,
+      "STATE_CONFLICT",
+      "something_new",
+      "The merge was not started. Nothing changed. Try again.",
+      false,
+    ],
+  ] as const
+) {
+  test(`a merge refused because ${name} says so once, ${above ? "above" : "in"} the card, and starts nothing`, async ({ page }) => {
+    const seen = await openMerge(
+      page,
+      { ...CLEAN, pullRequests: [pullRequestRow(482)] },
+      {
+        merge: (route) =>
+          route.fulfill({
+            status,
+            contentType: "application/problem+json",
+            json: problemBody(status, code, reason),
+          }),
+      },
+    );
+    const now = nowCard(page);
+    await button(now, "Merge").click();
+    await button(
+      page.getByRole("alertdialog", { name: "Merge pull request #482?" }),
+      "Merge",
+    ).click();
+    const notice = page.getByTestId("delivery-merge-notice");
+    await expect(notice).toContainText(says);
+    await expect(notice).not.toContainText("did not get an answer");
+    // The dialog closes with the answer, and nothing was started.
+    await expect(page.getByRole("alertdialog")).toBeHidden();
+    expect(seen.merges).toHaveLength(1);
+    if (above) {
+      // A refusal that started nothing is told before the card it leaves as it was.
+      const before = await notice.evaluate((element, card) =>
+        Boolean(
+          element.compareDocumentPosition(
+            document.querySelector(`[data-testid="${card}"]`)!,
+          ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ), "delivery-now");
+      expect(before).toBe(true);
+    }
+  });
+}
+
+for (
+  const [name, recorded, lands, noticeStays] of [
+    [
+      "an unsettled attempt",
+      "unknown",
+      "Bakery does not know whether this merged",
+      false,
+    ],
+    ["a refused attempt", "refused", "GitHub refused the merge", true],
+    ["no attempt at all", null, "Ready to merge", true],
+  ] as const
+) {
+  test(`a merge whose answer never arrived reads back ${name}, and never says nothing changed`, async ({ page }) => {
+    const scenario: Scenario = {
+      ...CLEAN,
+      pullRequests: [pullRequestRow(482)],
+    };
+    const seen = await openMerge(page, scenario, {
+      merge: async (route) => {
+        // The answer was lost on the way back; the server may have recorded
+        // an attempt.
+        if (recorded !== null) {
+          scenario.mergeAttempts = [mergeAttemptRow(recorded)];
+        }
+        await route.fulfill({
+          status: 503,
+          contentType: "application/problem+json",
+          json: problemBody(503, "UNAVAILABLE"),
+        });
+      },
+    });
+    const now = nowCard(page);
+    await button(now, "Merge").click();
+    await button(page.getByRole("alertdialog"), "Merge").click();
+    // What it recorded is what the card says now.
+    await expect(now).toContainText(lands);
+    const notice = page.getByTestId("delivery-merge-notice");
+    if (noticeStays) {
+      await expect(notice).toContainText(
+        recorded === null
+          ? "Bakery did not get an answer and has no record of a merge attempt. Open the pull request on GitHub to see whether it merged before you merge again."
+          : "Bakery did not get an answer, so the merge may or may not have started.",
+      );
+      await expect(notice).not.toContainText("Nothing changed");
+      if (recorded === null) {
+        // Above the card, where it is read first.
+        const above = await notice.evaluate((element, card) =>
+          Boolean(
+            element.compareDocumentPosition(
+              document.querySelector(`[data-testid="${card}"]`)!,
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+          ), "delivery-now");
+        expect(above).toBe(true);
+      }
+    } else {
+      // The card already says exactly this, so the notice would repeat it.
+      await expect(notice).toHaveCount(0);
+    }
+    expect(seen.merges).toHaveLength(1);
+  });
+}
+
+test("an approved commit with no check results says so, offers no Merge, and never says Ready to merge", async ({ page }) => {
+  const seen = await openMerge(page, {
+    ...CLEAN,
+    checks: [],
+    pullRequests: [pullRequestRow(482)],
+  });
+  const now = nowCard(page);
+  await expect(now).toContainText("No check results for this commit");
+  await expect(now).toContainText(
+    "Bakery merges only what was checked, and it has no check results for commit 91d0aa3. Open the pull request to see its checks.",
+  );
+  await expect(now).not.toContainText("Ready to merge");
+  await expect(actions(now)).toHaveCount(0);
+  await expect(now.getByRole("link", { name: /Open on GitHub/ }))
+    .toHaveAttribute("href", "https://github.com/o/r/pull/482");
+  expect(seen.merges).toHaveLength(0);
+});
+
+test("offline, merging is disabled", async ({ page, context }) => {
+  await openMerge(page, { ...CLEAN, pullRequests: [pullRequestRow(482)] });
+  await context.setOffline(true);
+  await expect(button(nowCard(page), "Merge")).toBeDisabled();
+});
+
+test("the merge states have no accessibility violations and fit a 390px screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openMerge(page, { ...CLEAN, pullRequests: [pullRequestRow(482)] });
+  await expect(button(nowCard(page), "Merge")).toBeVisible();
+  const overflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth > globalThis.innerWidth
+  );
+  expect(overflow).toBe(false);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+const MERGE_STILLS = [
+  ["ready", { pullRequests: [pullRequestRow(482)] }],
+  [
+    "no-permission",
+    { pullRequests: [pullRequestRow(482, { mayMerge: false })] },
+  ],
+  [
+    "unknown",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeAttempts: [mergeAttemptRow("unknown")],
+    },
+  ],
+  [
+    "refused",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeAttempts: [mergeAttemptRow("refused")],
+    },
+  ],
+  ["moved", { pullRequests: [pullRequestRow(482, { headSha: OLD })] }],
+  [
+    "checking",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeEntries: [mergeEntryRow("validating")],
+    },
+  ],
+  [
+    "no-checks",
+    { checks: [], pullRequests: [pullRequestRow(482)] },
+  ],
+  [
+    "stopped-branch",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeEntries: [stoppedEntry("base_moved")],
+    },
+  ],
+  [
+    "stopped-check",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeEntries: [stoppedEntry("checks_not_passed")],
+    },
+  ],
+  [
+    "stopped-unavailable",
+    {
+      pullRequests: [pullRequestRow(482)],
+      mergeEntries: [stoppedEntry("unavailable")],
+    },
+  ],
+] as const;
+
+/**
+ * The stills show one consistent state: a finished run on an approved change,
+ * and a side panel that loads (nothing to show) instead of reporting an error.
+ */
+async function stubSidePanel(page: Page) {
+  const empty = (route: Route) => route.fulfill({ json: page_([]) });
+  for (
+    const pattern of [
+      "**/v1/conversations/*/messages*",
+      "**/v1/conversations/*/turns*",
+      "**/v1/conversations/*/participants*",
+      "**/v1/plan-revisions*",
+      "**/v1/questions*",
+      "**/v1/coordination-plans*",
+    ]
+  ) await page.route(pattern, empty);
+}
+
+async function stubStillsPage(page: Page) {
+  await stubSidePanel(page);
+  await page.route(
+    `**/v1/runs/${runId}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          ...run,
+          status: "completed",
+          finishedAt: "2026-01-01T00:09:00.000Z",
+        },
+      }),
+  );
+}
+
+/** The whole delivery section: the steps, the Now card and After approval. */
+async function stillOfSection(page: Page, file: string) {
+  const section = page.getByTestId("delivery-section");
+  await section.scrollIntoViewIfNeeded();
+  await section.screenshot({
+    path: `${STILLS}/${file}`,
+    animations: "disabled",
+  });
+}
+
+const STILL_SIZES = [["1440", 1440, 900], ["390", 390, 844]] as const;
+/** Tall enough that the whole section, steps and After approval, is in view. */
+const TALL = { "1440": 2400, "390": 3200 } as const;
+
+// One test per still: a fresh page and its own timeout and retry, so a slow or
+// crashed page costs one still and not the other seven of its state.
+for (const [name, scenario] of MERGE_STILLS) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: merge, ${name}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await openMerge(page, { ...CLEAN, ...scenario }, {
+          stub: stubStillsPage,
+        });
+        await page.setViewportSize({ width, height: TALL[size] });
+        await stillOfSection(page, `merge-${name}-${size}-${scheme}.png`);
+        await page.setViewportSize({ width, height });
+        if (name === "ready") {
+          await button(nowCard(page), "Merge").focus();
+          await page.keyboard.press("Enter");
+          const dialog = page.getByRole("alertdialog");
+          await dialog.waitFor();
+          await expect(button(dialog, "Cancel")).toBeFocused();
+          await page.screenshot({
+            path: `${STILLS}/merge-confirm-${size}-${scheme}.png`,
+            animations: "disabled",
+          });
+        }
+      });
+    }
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: merge, the branch is busy, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      test.setTimeout(laneBudgetMs(90_000));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await openMerge(
+        page,
+        { ...CLEAN, pullRequests: [pullRequestRow(482)] },
+        {
+          stub: stubStillsPage,
+          merge: (route) =>
+            route.fulfill({
+              status: 409,
+              contentType: "application/problem+json",
+              json: problemBody(
+                409,
+                "STATE_CONFLICT",
+                "target_merge_in_progress",
+              ),
+            }),
+        },
+      );
+      await button(nowCard(page), "Merge").click();
+      await button(page.getByRole("alertdialog"), "Merge").click();
+      await expect(page.getByTestId("delivery-merge-notice")).toContainText(
+        "Another change is merging into main right now.",
+      );
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+      await page.setViewportSize({ width, height: TALL[size] });
+      await stillOfSection(page, `merge-branch-busy-${size}-${scheme}.png`);
+    });
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: merge, the answer never arrived, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      test.setTimeout(laneBudgetMs(90_000));
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      const scenario: Scenario = {
+        ...CLEAN,
+        pullRequests: [pullRequestRow(482)],
+      };
+      await openMerge(page, scenario, {
+        stub: stubStillsPage,
+        merge: async (route) => {
+          // The answer was lost and nothing was recorded: the read that
+          // follows shows the page as it was, with the notice saying why.
+          await route.fulfill({
+            status: 503,
+            contentType: "application/problem+json",
+            json: problemBody(503, "UNAVAILABLE"),
+          });
+        },
+      });
+      await button(nowCard(page), "Merge").click();
+      await button(page.getByRole("alertdialog"), "Merge").click();
+      await expect(page.getByTestId("delivery-merge-notice")).toContainText(
+        "has no record of a merge attempt",
+      );
+      await expect(nowCard(page)).toContainText("Ready to merge");
+      await page.setViewportSize({ width, height: TALL[size] });
+      await stillOfSection(page, `merge-no-answer-${size}-${scheme}.png`);
+    });
+  }
+}
+
+// ---------------------------------------------------------------- #57: checks, tries, acceptance
+
+const OUTPUT_VERSION = uuid(950);
+/** One of each: a failed command with its output, a pass, a broken rule, a check that could not run. */
+const REASONS: Scenario = {
+  ...CLEAN,
+  checks: [
+    {
+      name: "tests",
+      head: NEW,
+      result: "failed",
+      minute: 1,
+      exitCode: 2,
+      durationMs: 134_000,
+      evidence: OUTPUT_VERSION,
+    },
+    { name: "lint", head: NEW, result: "passed", minute: 1 },
+    {
+      name: "pull request title",
+      head: NEW,
+      result: "failed",
+      minute: 1,
+      kind: "title",
+      reason: "rule_violation",
+      durationMs: null,
+    },
+    {
+      name: "security scan",
+      head: NEW,
+      result: "unavailable",
+      minute: 1,
+      reason: "tool_missing",
+      exitCode: null,
+      durationMs: null,
+    },
+  ],
+};
+/** Two repairs, the second still running; the first was asked to fix a check and a finding. */
+const TRIES: Scenario = {
+  checks: [
+    { name: "tests", head: OLD, result: "failed", minute: 1, exitCode: 1 },
+    { name: "lint", head: OLD, result: "failed", minute: 1, exitCode: 1 },
+    { name: "tests", head: NEW, result: "pending", minute: 5 },
+  ],
+  review: {
+    head: OLD,
+    status: "changes_requested",
+    findings: 1,
+    blocking: 1,
+    minute: 2,
+  },
+  findings: [
+    findingRow(
+      2,
+      "blocker",
+      "Refund amount is not validated against the original charge.",
+    ),
+  ],
+  decisions: [
+    decisionRow(0, "repair", "repair_selected", OLD, [sha("1")], ["tests"]),
+    decisionRow(1, "repair", "repair_selected", NEW, [], ["tests", "lint"]),
+  ],
+};
+const ACCEPTED: Scenario = {
+  ...STOPPED,
+  review: {
+    head: NEW,
+    status: "changes_requested",
+    findings: 1,
+    blocking: 1,
+    minute: 2,
+    accepted: {
+      at: "2026-01-01T12:00:00.000Z",
+      reason: "The finding is about generated code.",
+      by: "Ana Ruiz",
+    },
+  },
+};
+
+/**
+ * The rows of one of the section's tables: table rows on a desktop, and on a
+ * phone the one card per row that the same table draws (`phone` renderer).
+ */
+const rowsOf = (page: Page, within: Locator) =>
+  within.getByRole(
+    (page.viewportSize()?.width ?? 1280) <= 743 ? "listitem" : "row",
+  );
+
+async function openDelivery(page: Page, scenario: Scenario) {
+  await mockRun(page);
+  await mockDelivery(page, scenario);
+  await page.goto(`/tasks/${id}`);
+  const section = page.getByTestId("delivery-section");
+  await expect(section).toBeVisible();
+  return section;
+}
+
+test("what needs attention lists each check that did not pass with its reason, and everything settled is counted", async ({ page }) => {
+  const section = await openDelivery(page, REASONS);
+  const now = section.getByTestId("delivery-now");
+  // Failed, could not run: counted once, in the title, as not passed.
+  await expect(now).toContainText("3 checks did not pass");
+  await expect(now).toContainText(
+    "The change stays blocked. Send a message to say what to do next.",
+  );
+  const attention = section.getByTestId("delivery-attention");
+  await expect(attention).toContainText("Needs attention");
+  const row = (name: string) =>
+    rowsOf(page, attention).filter({ hasText: name });
+  // A failed command always says it ended with an error; its exit code is in Details.
+  await expect(row("tests")).toContainText("Ended with an error.");
+  await expect(row("tests")).not.toContainText("exit code");
+  await expect(row("tests").getByRole("link", { name: "Open the output" }))
+    .toHaveAttribute("href", `/files/versions/${OUTPUT_VERSION}`);
+  // A broken rule links to the rules, and says its sentence once.
+  await expect(row("pull request title")).toContainText(
+    "Does not follow the repository's rule.",
+  );
+  await expect(row("pull request title")).not.toContainText(
+    "A repository rule.",
+  );
+  await expect(
+    row("pull request title").getByRole("link", {
+      name: "Open repository rules",
+    }),
+  ).toBeVisible();
+  await expect(row("security scan")).toContainText(
+    "The tool it needs is not on the machine.",
+  );
+  // The pass is counted on one line and is not a row.
+  await expect(attention).not.toContainText("lint");
+  await expect(section.getByTestId("delivery-settled-checks")).toHaveText(
+    "1 check passed",
+  );
+  // Details lists every check with its result, time and exit code.
+  const details = await openLink(section, "delivery-details");
+  const all = details.getByTestId("delivery-checks-rows");
+  await expect(rowsOf(page, all).filter({ hasText: "tests" })).toContainText(
+    "2 min 14 s",
+  );
+  await expect(rowsOf(page, all).filter({ hasText: "tests" })).toContainText(
+    "2",
+  );
+  await expect(rowsOf(page, all).filter({ hasText: "lint" })).toContainText(
+    "Passed",
+  );
+  // The time and the exit code are bare numbers, so on a wide screen this one
+  // table names its columns; a phone's cards say "Exit code" in the row.
+  const wide = (page.viewportSize()?.width ?? 1280) > 743;
+  for (const name of ["Check", "Result", "Took", "Exit code"]) {
+    const heading = all.getByRole("columnheader", { name });
+    if (wide) await expect(heading).toBeVisible();
+    else await expect(heading).toHaveCount(0);
+  }
+  if (wide) {
+    // A heading row hidden for screen readers is still "visible" to Playwright
+    // but its table head is one pixel tall; a drawn one is a readable row.
+    const head = (await all.locator("thead").boundingBox())!;
+    expect(head.height).toBeGreaterThan(16);
+  }
+});
+
+test("a check list of more than five rows folds under Show all", async ({ page }) => {
+  const many: Scenario = {
+    ...CLEAN,
+    checks: ["a", "b", "c", "d", "e", "f", "g"].map((name) => ({
+      name,
+      head: NEW,
+      result: "failed" as const,
+      minute: 1,
+      exitCode: 1,
+    })),
+  };
+  const section = await openDelivery(page, many);
+  const attention = section.getByTestId("delivery-attention");
+  const rows = rowsOf(page, attention.getByTestId("delivery-attention-rows"));
+  // A table also has its heading row; a phone's cards do not.
+  const heading = (page.viewportSize()?.width ?? 1280) <= 743 ? 0 : 1;
+  // Five rows; Show all brings the rest.
+  await expect(rows).toHaveCount(5 + heading);
+  await attention.getByRole("button", { name: "Show all" }).click();
+  await expect(rows).toHaveCount(7 + heading);
+  await expect(attention.getByRole("button", { name: "Show all" }))
+    .toHaveCount(0);
+});
+
+test("what Bakery tried lists every try, newest first, behind one closed link", async ({ page }) => {
+  const section = await openDelivery(page, TRIES);
+  const tried = section.getByTestId("delivery-tried");
+  await expect(tried).not.toHaveAttribute("open");
+  await openLink(section, "delivery-tried");
+  const rows = rowsOf(page, tried.getByTestId("delivery-tried-rows"));
+  await expect(rows.filter({ hasText: "Try 2" })).toContainText(
+    "Asked to fix 2 checks that did not pass (tests and lint).",
+  );
+  await expect(rows.filter({ hasText: "Try 2" })).toContainText("91d0aa3");
+  await expect(rows.filter({ hasText: "Try 1" })).toContainText(
+    "Asked to fix 1 check that did not pass (tests) and 1 blocking finding.",
+  );
+  await expect(rows.filter({ hasText: "Try 1" })).toContainText("4be19c2");
+  // No "Running" or "Finished" chip, and no "of 2" on the rows.
+  await expect(tried.getByTestId("delivery-tried-rows")).not.toContainText(
+    "Finished",
+  );
+  await expect(tried).toContainText(
+    "Bakery stops after 2 tries or 10 minutes, whichever comes first.",
+  );
+  // The headline says the try count once.
+  await expect(section.getByTestId("delivery-now")).toContainText(
+    "try\u00a02\u00a0of\u00a02",
+  );
+});
+
+test("a review accepted anyway is one line with who, when and why, and leaves nothing remaining", async ({ page }) => {
+  const section = await openDelivery(page, ACCEPTED);
+  const line = section.getByTestId("delivery-review-accepted");
+  await expect(line).toContainText("Review accepted anyway");
+  await expect(line).toContainText("by Ana Ruiz on Jan 1, 2026");
+  await expect(line).toContainText("“The finding is about generated code.”");
+  // The accepted finding is not a thing to attend to, and the run is not stopped.
+  await expect(section.getByTestId("delivery-attention")).toHaveCount(0);
+  await expect(section.getByTestId("delivery-now")).not.toContainText(
+    "Bakery could not fix this",
+  );
+  await page.goto("about:blank");
+  const clean = await openDelivery(page, CLEAN);
+  await expect(clean.getByTestId("delivery-review-accepted")).toHaveCount(0);
+});
+
+// One still per state, size and scheme, like the merge stills above.
+for (
+  const [name, scenario] of [
+    ["reasons", REASONS],
+    ["tries", TRIES],
+    ["accepted", ACCEPTED],
+  ] as const
+) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: checks, ${name}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await openDelivery(page, scenario);
+        await page.setViewportSize({ width, height: TALL[size] });
+        await stillOfSection(page, `checks-${name}-${size}-${scheme}.png`);
+      });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- #57: design-ux first pass
+
+/** One repair, running: it was asked to fix one check and one blocking finding. */
+const FIXING_ONE: Scenario = {
+  ...TRIES,
+  decisions: [
+    decisionRow(0, "repair", "repair_selected", OLD, [sha("1")], ["tests"]),
+  ],
+};
+
+test("the fixing headline names what the running try was asked to fix", async ({ page }) => {
+  const section = await openDelivery(page, FIXING_ONE);
+  const now = section.getByTestId("delivery-now");
+  await expect(now).toContainText(
+    "It is working on 1 failed check and 1 review finding. Nothing for you to do yet.",
+  );
+  // Not the last try: nothing about what happens if it fails.
+  await expect(now).not.toContainText("If this try fails");
+  await page.goto("about:blank");
+  // The last try says what happens next, and counts its own checks.
+  const last = await openDelivery(page, TRIES);
+  await expect(last.getByTestId("delivery-now")).toContainText(
+    "It is working on 2 failed checks. Nothing for you to do yet. If this try fails, Bakery stops and asks you.",
+  );
+});
+
+test(
+  "the reason takes the width the name does not, in the body colour, and the link ends the row",
+  async ({ page }, testInfo) => {
+    test.skip(
+      testInfo.project.name === "mobile",
+      "the table is a desktop layout",
+    );
+    const section = await openDelivery(page, STOPPED);
+    const attention = section.getByTestId("delivery-attention");
+    // The first row is the table's own (hidden) heading row.
+    const cells = rowsOf(page, attention.getByTestId("delivery-attention-rows"))
+      .nth(1).getByRole("cell");
+    const [name, why] = [
+      await cells.nth(0).boundingBox(),
+      await cells.nth(1).boundingBox(),
+    ];
+    expect(name).not.toBeNull();
+    expect(why).not.toBeNull();
+    // The reason has clearly more room than the name (not equal thirds).
+    expect(why!.width).toBeGreaterThan(name!.width * 1.2);
+    // The whole finding is on screen: nothing is cut behind Show all.
+    await expect(attention.getByRole("button", { name: "Show all" }))
+      .toHaveCount(0);
+    const finding = attention.getByText(
+      "Refund amount is not validated against the original charge.",
+    );
+    await expect(finding).toBeVisible();
+    // The body colour, not the muted grey of a caption.
+    const colours = await finding.evaluate((node) => {
+      const body = getComputedStyle(document.body).color;
+      return [getComputedStyle(node).color, body];
+    });
+    expect(colours[0]).toBe(colours[1]);
+  },
+);
+
+test(
+  "on a phone the headline button is as wide as the headline",
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "a phone layout");
+    const section = await openDelivery(page, STOPPED);
+    const now = (await section.getByTestId("delivery-now").boundingBox())!;
+    const button = (await section.getByTestId("delivery-now")
+      .getByRole("button", { name: "Tell Bakery what to change" })
+      .boundingBox())!;
+    // Full width inside the banner's own padding, and a 44px target.
+    expect(button.width).toBeGreaterThan(now.width - 64);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+  },
+);
+
+test(
+  "the two links share one row, and the one that opens takes the whole row",
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === "mobile", "a wide-screen layout");
+    const section = await openDelivery(page, STOPPED);
+    const summary = (testId: string) =>
+      section.getByTestId(testId).locator("summary").first();
+    const tried = (await summary("delivery-tried").boundingBox())!;
+    const details = (await summary("delivery-details").boundingBox())!;
+    expect(Math.abs(tried.y - details.y)).toBeLessThan(4);
+    expect(details.x).toBeGreaterThan(tried.x + tried.width);
+    // Open, "What Bakery tried" has the section's width, and Details moves under it.
+    await openLink(section, "delivery-tried");
+    const open = (await section.getByTestId("delivery-tried").boundingBox())!;
+    const attention =
+      (await section.getByTestId("delivery-attention").boundingBox())!;
+    expect(open.width).toBeGreaterThan(attention.width * 0.9);
+    const moved = (await summary("delivery-details").boundingBox())!;
+    expect(moved.y).toBeGreaterThan(open.y + open.height - 4);
+  },
+);
+
+test("a long accepted-anyway line wraps beside its icon, not under it", async ({ page }) => {
+  const section = await openDelivery(page, {
+    ...ACCEPTED,
+    review: {
+      ...ACCEPTED.review!,
+      accepted: {
+        at: "2026-01-01T12:00:00.000Z",
+        reason:
+          "The finding is about generated code that nobody edits by hand, so the check is noise here and the team agreed to accept it for this change.",
+        by: "Ana Ruiz",
+      },
+    },
+  });
+  const line = section.getByTestId("delivery-review-accepted");
+  const icon = (await line.locator(".ui-icon").first().boundingBox())!;
+  const text = (await line.locator(".ui-text").first().boundingBox())!;
+  // Every line of the text starts to the right of the icon.
+  expect(text.x).toBeGreaterThanOrEqual(icon.x + icon.width - 1);
+  expect(text.height).toBeGreaterThan(24);
+});
+
+// The states design-ux asked to see with both links open, desktop and phone.
+for (
+  const [name, scenario, approve] of [
+    ["tried", STOPPED, false],
+    ["out-of-date", FIXING, false],
+    ["approval", CLEAN, true],
+    ["first-check", {
+      checks: [{
+        name: "tests",
+        head: NEW,
+        result: "pending" as const,
+        minute: 1,
+      }],
+    }, false],
+  ] as const
+) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: open, ${name}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await mockRun(page);
+        await mockDelivery(page, scenario);
+        if (approve) await mockApprovals(page, [approvalRow()]);
+        await page.goto(`/tasks/${id}`);
+        const section = page.getByTestId("delivery-section");
+        await expect(section.getByTestId("delivery-now")).toBeVisible();
+        // Both links open: "What Bakery tried" exists once a repair was tried.
+        const tried = (scenario.decisions ?? []).some((entry) =>
+          entry.decision === "repair"
+        );
+        if (tried) await openLink(section, "delivery-tried");
+        await openLink(section, "delivery-details");
+        if (tried) {
+          await expect(section.getByTestId("delivery-tried")).toHaveAttribute(
+            "open",
+            "",
+          );
+        }
+        await page.setViewportSize({ width, height: TALL[size] });
+        await stillOfSection(page, `open-${name}-${size}-${scheme}.png`);
+      });
+    }
+  }
+}
+
+const merged = () => [
+  pullRequestRow(482, { status: "merged", mergedSha: sha("9") }),
+];
+const releaseSection = (page: Page) =>
+  page.getByTestId("delivery-release-details");
+const goBackButton = (page: Page) =>
+  page.getByRole("button", { name: "Roll back", exact: true });
+
+async function openRelease(
+  page: Page,
+  scenario: Pick<Scenario, "deployments" | "role">,
+) {
+  await openApproved(page, { ...CLEAN, pullRequests: merged(), ...scenario });
+}
+
+async function mockGoBack(
+  page: Page,
+  reply: { status: number; reason?: string; code?: string },
+) {
+  const posted: { body: unknown; key: string | undefined; url: string }[] = [];
+  await page.route("**/v1/deployments/*/rollbacks", (route) => {
+    const request = route.request();
+    posted.push({
+      body: request.postDataJSON(),
+      key: request.headers()["idempotency-key"],
+      url: request.url(),
+    });
+    if (reply.status < 300) {
+      return route.fulfill({
+        json: deploymentRow("rolling_back", { version: 4 }),
+      });
+    }
+    return route.fulfill({
+      status: reply.status,
+      contentType: "application/problem+json",
+      json: problemBody(
+        reply.status,
+        reply.code ?? "STATE_CONFLICT",
+        reply.reason,
+      ),
+    });
+  });
+  return posted;
+}
+
+test("a healthy release says so, and Details names it and the one kept before it", async ({ page }) => {
+  await openRelease(page, { deployments: [deploymentRow("healthy")] });
+  await expect(nowCard(page)).toContainText("Nothing is waiting for you");
+  await expect(
+    nowCard(page).getByRole("link", { name: "Choose the next issue" }),
+  ).toHaveAttribute("href", new RegExp(`/issues\\?repository=${uuid(13)}`));
+  await expect(button(nowCard(page), "Roll back"))
+    .toHaveCount(0);
+  await openLink(page.getByTestId("delivery-section"), "delivery-details");
+  await expect(releaseSection(page)).toContainText("This release");
+  await expect(releaseSection(page)).toContainText(
+    `${NEW.slice(0, 7)} to staging`,
+  );
+  await expect(releaseSection(page)).toContainText("Release before it");
+  await expect(releaseSection(page)).toContainText(
+    "kept, so staging can roll back to it",
+  );
+  await expect(goBackButton(page)).toBeVisible();
+});
+
+test("the first release has no release before it and no Roll back", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy", {
+      previousDeploymentId: null,
+      previousCommitSha: null,
+    })],
+  });
+  await openLink(page.getByTestId("delivery-section"), "delivery-details");
+  await expect(releaseSection(page)).not.toContainText("Release before it");
+  await expect(goBackButton(page)).toHaveCount(0);
+});
+
+test("a release to the preview environment is never called Preview", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy", { environment: "preview" })],
+  });
+  await expect(nowCard(page)).toContainText("Nothing is waiting for you");
+});
+
+test("a degraded release offers Roll back in the headline; a reason is required and the request keeps it", async ({ page }) => {
+  await openRelease(page, { deployments: [deploymentRow("degraded")] });
+  await expect(nowCard(page)).toContainText(
+    "The release in staging is not healthy",
+  );
+  await expect(nowCard(page)).toContainText(
+    "Roll back to restore 4444444.",
+  );
+  const posted = await mockGoBack(page, { status: 200 });
+  await button(nowCard(page), "Roll back").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Roll back staging to 4444444?");
+  await expect(dialog.getByRole("heading").locator(".ui-reference__plain"))
+    .toHaveText("4444444");
+  await expect(dialog).toContainText("This change stays merged");
+  const confirm = dialog.getByRole("button", {
+    name: "Roll back",
+    exact: true,
+  });
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(dialog).toContainText("Write why you are rolling back.");
+  await expect(dialog.getByLabel(/Why are you rolling back/)).toBeFocused();
+  expect(posted).toHaveLength(0);
+  await dialog.getByLabel(/Why are you rolling back/).fill("   ");
+  await confirm.click();
+  await expect(dialog).toContainText("Write why you are rolling back.");
+  expect(posted).toHaveLength(0);
+  await dialog.getByLabel(/Why are you rolling back/).fill(
+    "p95 latency doubled",
+  );
+  await expect(dialog).not.toContainText("Write why you are rolling back.");
+  await confirm.click();
+  await expect.poll(() => posted.length).toBe(1);
+  expect(posted[0].body).toEqual({ reason: "p95 latency doubled" });
+  expect(posted[0].key).toBeTruthy();
+  expect(posted[0].url).toContain(`/v1/deployments/${uuid(950)}/rollbacks`);
+});
+
+test("rolling back shows as rolling back once the read says so", async ({ page }) => {
+  await openRelease(page, { deployments: [deploymentRow("degraded")] });
+  await mockGoBack(page, { status: 200 });
+  await page.route(
+    "**/v1/deployments?*",
+    (route) =>
+      route.fulfill({
+        json: page_([deploymentRow("rolling_back", { version: 4 })]),
+      }),
+  );
+  await button(nowCard(page), "Roll back").click();
+  await page.getByLabel(/Why are you rolling back/).fill("It is slow.");
+  await page.getByRole("alertdialog").getByRole("button", {
+    name: "Roll back",
+    exact: true,
+  }).click();
+  await expect(nowCard(page)).toContainText("Rolling back to 4444444");
+  await expect(
+    nowCard(page).getByRole("heading").locator(".ui-reference__plain"),
+  )
+    .toHaveText("4444444");
+});
+
+for (
+  const refusal of [
+    {
+      name: "a newer release replaced it",
+      reply: { status: 409, reason: "not_current_release" },
+      words: "A newer release has replaced this one. Reload to see it.",
+    },
+    {
+      name: "the outcome is unknown",
+      reply: { status: 409, reason: "outcome_unknown" },
+      words:
+        "Bakery cannot tell whether the release finished, so it cannot roll back yet.",
+    },
+    {
+      name: "the person may not deploy",
+      reply: { status: 403, code: "AUTH_FORBIDDEN" },
+      words:
+        "You do not have permission to deploy this repository. Ask an administrator.",
+    },
+  ] as const
+) {
+  test(`a refusal because ${refusal.name} is one notice in the dialog and keeps the reason`, async ({ page }) => {
+    await openRelease(page, { deployments: [deploymentRow("degraded")] });
+    await mockGoBack(page, refusal.reply);
+    await button(nowCard(page), "Roll back").click();
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByLabel(/Why are you rolling back/).fill("It is slow.");
+    await dialog.getByRole("button", { name: "Roll back", exact: true })
+      .click();
+    await expect(dialog.getByTestId("delivery-go-back-notice")).toHaveText(
+      refusal.words,
+    );
+    await expect(dialog.getByLabel(/Why are you rolling back/)).toHaveValue(
+      "It is slow.",
+    );
+  });
+}
+
+test("a viewer gets no Roll back button and is told who can", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    role: "viewer",
+  });
+  await expect(nowCard(page)).toContainText(
+    "Someone who may deploy can roll back to 4444444.",
+  );
+  await expect(goBackButton(page)).toHaveCount(0);
+});
+
+test("a failed release offers Roll back, and a failed rollback is the headline", async ({ page }) => {
+  await openRelease(page, { deployments: [deploymentRow("failed")] });
+  await expect(nowCard(page)).toContainText(
+    "The release in staging is failing",
+  );
+  await expect(nowCard(page)).toContainText(
+    "The release did not finish. Roll back to restore 4444444.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toBeVisible();
+  await page.unroute("**/v1/deployments?*");
+  await page.route(
+    "**/v1/deployments?*",
+    (route) =>
+      route.fulfill({
+        json: page_([deploymentRow("failed", { rollbackFailed: true })]),
+      }),
+  );
+  await page.reload();
+  await expect(nowCard(page)).toContainText("The rollback did not finish");
+  await expect(nowCard(page)).toContainText(
+    "Staging may not be running any release. Ask an administrator to check it.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
+});
+
+test("before the merge, or with no release, the headline is the one it was", async ({ page }) => {
+  await openApproved(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    deployments: [deploymentRow("healthy")],
+  });
+  await expect(nowCard(page)).not.toContainText("Nothing is waiting for you");
+  await expect(releaseSection(page)).toHaveCount(0);
+});
+
+const pathLine = (page: Page) => page.getByTestId("delivery-path-line");
+
+test("the settled line shows the path from issue to release, each part a link where it has an address", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy")],
+    trace: traceBody({
+      deployment: traceDeployment("healthy"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Issue acme/web#7");
+  await expect(line).toContainText("Pull request #482");
+  await expect(line).toContainText("Merged as 9999999");
+  await expect(line.locator(".ui-reference__plain")).toHaveText("9999999");
+  await expect(line).toContainText("Running in staging");
+  await expect(line.getByRole("link", { name: /acme\/web#7/ }))
+    .toHaveAttribute("href", "https://github.com/acme/web/issues/7");
+  await expect(line.getByRole("link", { name: /#482/ }))
+    .toHaveAttribute("href", "https://github.com/o/r/pull/482");
+  await expect(line.getByRole("link")).toHaveCount(2);
+});
+
+test("the path says Running only while the release is healthy, and leaves out an issue it does not have", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    trace: traceBody({
+      issue: null,
+      deployment: traceDeployment("degraded"),
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Pull request #482");
+  await expect(line).toContainText("Merged as 9999999");
+  await expect(line).not.toContainText("Issue");
+  await expect(line).not.toContainText("Running in");
+});
+
+test("the path wraps on a phone without a sideways scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy")],
+    trace: traceBody({
+      deployment: traceDeployment("healthy"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  const line = pathLine(page);
+  await expect(line).toContainText("Running in staging");
+  const box = (await line.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(
+    await page.evaluate(() =>
+      document.documentElement.scrollWidth -
+      document.documentElement.clientWidth
+    ),
+  ).toBeLessThanOrEqual(0);
+});
+
+for (
+  const [size, width, height, scheme] of [
+    ["1440", 1440, 900, "light"],
+    ["390", 390, 844, "dark"],
+  ] as const
+) {
+  test(`still: the path on the settled line, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height });
+    await openReleaseStill(
+      page,
+      deploymentRow("healthy"),
+      undefined,
+      traceBody({
+        deployment: traceDeployment("healthy"),
+        allowedActions: ["rollback"],
+      }),
+    );
+    await expect(pathLine(page)).toContainText("Running in staging");
+    await releaseStill(page, `path-${size}-${scheme}.png`);
+  });
+}
+
+test("Roll back shows only when the trace lists rollback, never disabled", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    trace: traceBody({
+      deployment: traceDeployment("degraded"),
+      allowedActions: [],
+    }),
+  });
+  await expect(nowCard(page)).toContainText(
+    "Someone who may deploy can roll back to 4444444.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
+});
+
+test("Roll back is offered when the trace lists it, and asks before it acts", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    role: "viewer",
+    trace: traceBody({
+      deployment: traceDeployment("degraded"),
+      allowedActions: ["rollback"],
+    }),
+  });
+  await expect(nowCard(page)).toContainText("Roll back to restore 4444444.");
+  const posted = await mockGoBack(page, { status: 200 });
+  await button(nowCard(page), "Roll back").click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Roll back staging to 4444444?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(posted).toHaveLength(0);
+});
+
+test("a rollback that did not finish is the headline and offers no Roll back", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("failed", { rollbackFailed: true })],
+    trace: traceBody({
+      deployment: traceDeployment("failed", {
+        rollback: {
+          available: true,
+          failed: true,
+          previousRevision: sha("4").slice(0, 40),
+        },
+      }),
+      allowedActions: ["rollback"],
+    }),
+  });
+  await expect(nowCard(page)).toContainText("The rollback did not finish");
+  await expect(nowCard(page)).toContainText(
+    "Staging may not be running any release. Ask an administrator to check it.",
+  );
+  await expect(button(nowCard(page), "Roll back")).toHaveCount(0);
+});
+
+test("Give Bakery more tries shows only when the trace lists allow_more_tries", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, {
+    ...STOPPED,
+    trace: traceBody({ allowedActions: [] }),
+  });
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toContainText("Bakery could not fix this");
+  await expect(button(nowCard(page), "Give Bakery more tries")).toHaveCount(0);
+  await page.unroute(`**/v1/runs/${runId}/delivery`);
+  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
+    route.fulfill({
+      json: traceBody({ allowedActions: ["allow_more_tries"] }),
+    }));
+  await page.reload();
+  await expect(button(nowCard(page), "Give Bakery more tries")).toBeVisible();
+});
+
+test("an unknown reason Bakery cannot merge adds one row, a known one adds none", async ({ page }) => {
+  await mockRun(page);
+  await mockDelivery(page, {
+    ...CLEAN,
+    pullRequests: [pullRequestRow(482)],
+    trace: traceBody({
+      merge: { state: "none", mergedSha: null, attemptId: null },
+      missingEvidence: ["candidate_moved", "something_new"],
+    }),
+  });
+  await mockApprovals(page, [approvedRow()]);
+  await page.goto(`/tasks/${id}`);
+  const attention = page.getByTestId("delivery-attention");
+  await expect(attention).toContainText("Bakery cannot merge this yet");
+  await page.unroute(`**/v1/runs/${runId}/delivery`);
+  await page.route(`**/v1/runs/${runId}/delivery`, (route) =>
+    route.fulfill({
+      json: traceBody({
+        merge: { state: "none", mergedSha: null, attemptId: null },
+        missingEvidence: ["candidate_moved", "review_missing"],
+      }),
+    }));
+  await page.reload();
+  await expect(nowCard(page)).toBeVisible();
+  await expect(page.getByText("Bakery cannot merge this yet")).toHaveCount(0);
+});
+
+const RELEASE_STILLS: [
+  string,
+  Parameters<typeof deploymentRow>,
+  Pick<Scenario, "role">,
+][] = [
+  ["releasing", ["queued"], {}],
+  ["checking", ["verifying"], {}],
+  ["healthy", ["healthy"], {}],
+  ["degraded", ["degraded"], {}],
+  ["degraded-viewer", ["degraded"], { role: "viewer" }],
+  ["failed", ["failed"], {}],
+  ["failed-rollback", ["failed", { rollbackFailed: true }], {}],
+  ["unknown", ["unknown"], {}],
+  ["going-back", ["rolling_back"], {}],
+  ["went-back", ["rolled_back"], {}],
+  ["preview-environment", ["healthy", { environment: "preview" }], {}],
+];
+
+async function openReleaseStill(
+  page: Page,
+  deployment: ReturnType<typeof deploymentRow>,
+  role?: Scenario["role"],
+  trace?: Scenario["trace"],
+) {
+  await mockRun(page);
+  await mockDelivery(page, {
+    ...CLEAN,
+    pullRequests: merged(),
+    deployments: [deployment],
+    ...(role === undefined ? {} : { role }),
+    ...(trace === undefined ? {} : { trace }),
+  });
+  await mockApprovals(page, [approvedRow()]);
+  await stubStillsPage(page);
+  await page.route(
+    `**/v1/tasks/${id}`,
+    (route) => route.fulfill({ json: { ...task, status: "completed" } }),
+  );
+  await page.goto(`/tasks/${id}`);
+  await expect(nowCard(page)).toBeVisible();
+}
+
+async function releaseStill(page: Page, file: string) {
+  await page.getByTestId("delivery-section").evaluate((element) =>
+    element.scrollIntoView({ block: "start" })
+  );
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${STILLS}/${file}`, animations: "disabled" });
+}
+
+for (const [name, args, scenario] of RELEASE_STILLS) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: release, ${name}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await openReleaseStill(page, deploymentRow(...args), scenario.role);
+        await releaseStill(page, `release-${name}-${size}-${scheme}.png`);
+        if (name === "healthy") {
+          await openLink(
+            page.getByTestId("delivery-section"),
+            "delivery-details",
+          );
+          await expect(goBackButton(page)).toBeVisible();
+          await releaseStill(
+            page,
+            `release-healthy-details-${size}-${scheme}.png`,
+          );
+        }
+      });
+    }
+  }
+}
+
+const DIALOG_STILLS = [
+  ["not-current", { status: 409, reason: "not_current_release" }],
+  ["outcome-unknown", { status: 409, reason: "outcome_unknown" }],
+  ["forbidden", { status: 403, code: "AUTH_FORBIDDEN" }],
+  ["error", { status: 422, code: "UNPROCESSABLE" }],
+  ["no-answer", { status: 500, code: "INTERNAL_ERROR" }],
+] as const;
+
+for (const [size, width, height] of STILL_SIZES) {
+  test(`still: release, dialog, ${size} light`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    test.setTimeout(laneBudgetMs(120_000));
+    await page.setViewportSize({ width, height });
+    await openReleaseStill(page, deploymentRow("degraded"));
+    await button(nowCard(page), "Roll back").click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: `${STILLS}/release-dialog-before-${size}-light.png`,
+      animations: "disabled",
+    });
+    await dialog.getByRole("button", { name: "Roll back", exact: true })
+      .click();
+    await expect(dialog).toContainText("Write why you are rolling back.");
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: `${STILLS}/release-dialog-empty-reason-${size}-light.png`,
+      animations: "disabled",
+    });
+    await dialog.getByLabel(/Why are you rolling back/).fill(
+      "p95 latency doubled",
+    );
+    for (const [notice, reply] of DIALOG_STILLS) {
+      await mockGoBack(page, reply);
+      await dialog.getByRole("button", { name: "Roll back", exact: true })
+        .click();
+      await expect(dialog.getByTestId("delivery-go-back-notice")).toBeVisible();
+      await page.waitForTimeout(300);
+      await page.screenshot({
+        path: `${STILLS}/release-dialog-${notice}-${size}-light.png`,
+        animations: "disabled",
+      });
+    }
+  });
+}
+
+test("a developer is offered Roll back in the headline of a degraded release", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    role: "developer",
+  });
+  await expect(nowCard(page)).toContainText("Roll back to restore 4444444.");
+  await expect(button(nowCard(page), "Roll back"))
+    .toBeVisible();
+});
+
+test("a developer is offered Roll back in Details of a healthy release", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("healthy")],
+    role: "developer",
+  });
+  await expect(button(nowCard(page), "Roll back"))
+    .toHaveCount(0);
+  await openLink(page.getByTestId("delivery-section"), "delivery-details");
+  await expect(goBackButton(page)).toBeVisible();
+});
+
+test("a developer without the deploy grant gets one permission notice and keeps the reason", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded")],
+    role: "developer",
+  });
+  const posted = await mockGoBack(page, {
+    status: 403,
+    code: "AUTH_FORBIDDEN",
+  });
+  await button(nowCard(page), "Roll back").click();
+  const dialog = page.getByRole("alertdialog");
+  await dialog.getByLabel(/Why are you rolling back/).fill("It is slow.");
+  await dialog.getByRole("button", { name: "Roll back", exact: true }).click();
+  await expect(dialog.getByTestId("delivery-go-back-notice")).toHaveText(
+    "You do not have permission to deploy this repository. Ask an administrator.",
+  );
+  await expect(dialog.getByLabel(/Why are you rolling back/)).toHaveValue(
+    "It is slow.",
+  );
+  expect(posted).toHaveLength(1);
+});
+
+test("a developer is offered no Roll back when there is no release before it", async ({ page }) => {
+  await openRelease(page, {
+    deployments: [deploymentRow("degraded", {
+      previousDeploymentId: null,
+      previousCommitSha: null,
+    })],
+    role: "developer",
+  });
+  await expect(goBackButton(page)).toHaveCount(0);
+  await expect(nowCard(page)).not.toContainText("Roll back to restore");
+});
+
+const TRIES_STILLS = [
+  ["out-of-tries", {}],
+  ["out-of-tries-viewer", { role: "developer" }],
+] as const;
+
+for (const [name, scenario] of TRIES_STILLS) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, width, height] of STILL_SIZES) {
+      test(`still: delivery, ${name}, ${size} ${scheme}`, async ({ page }) => {
+        test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+        test.setTimeout(laneBudgetMs(90_000));
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize({ width, height });
+        await mockRun(page);
+        await mockDelivery(page, { ...STOPPED, ...scenario });
+        await stubStillsPage(page);
+        await page.goto(`/tasks/${id}`);
+        await expect(nowCard(page)).toBeVisible();
+        await page.setViewportSize({ width, height: TALL[size] });
+        await stillOfSection(page, `delivery-${name}-${size}-${scheme}.png`);
+        await page.setViewportSize({ width, height });
+        if (name === "out-of-tries") {
+          await button(nowCard(page), "Give Bakery more tries").click();
+          await expect(
+            page.getByRole("dialog", { name: "Give Bakery more tries?" }),
+          ).toBeVisible();
+          await page.screenshot({
+            path: `${STILLS}/delivery-more-tries-dialog-${size}-${scheme}.png`,
+            animations: "disabled",
+          });
+        }
+      });
+    }
+  }
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  for (const [size, width, height] of STILL_SIZES) {
+    test(`still: run id in Details, ${size} ${scheme}`, async ({ page }) => {
+      test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height });
+      await mockRun(page);
+      await mockDelivery(page, CLEAN);
+      await stubStillsPage(page);
+      await page.goto(`/tasks/${id}`);
+      await page.getByText("Run details", { exact: true }).first().click();
+      const row = page.getByTestId("run-id-row");
+      await expect(row).toContainText("Run ID");
+      await row.scrollIntoViewIfNeeded();
+      await page.mouse.move(0, 0);
+      await page.screenshot({
+        path: `${STILLS}/run-id-details-${size}-${scheme}.png`,
+        animations: "disabled",
+      });
+    });
+  }
+}
+
+const RULED_STILLS = [["1440", "light"], ["390", "dark"]] as const;
+
+for (const [size, scheme] of RULED_STILLS) {
+  const [, width, height] = STILL_SIZES.find((entry) => entry[0] === size)!;
+  const prepare = async (page: Page) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width, height });
+  };
+  const openDialog = async (page: Page) => {
+    await stubStillsPage(page);
+    await page.goto(`/tasks/${id}`);
+    await button(nowCard(page), "Give Bakery more tries").click();
+    const dialog = page.getByRole("dialog", {
+      name: "Give Bakery more tries?",
+    });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+
+  test(`still: delivery, all 8 used, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await prepare(page);
+    await mockRun(page);
+    await mockDelivery(page, ALL_USED);
+    await stubStillsPage(page);
+    await page.goto(`/tasks/${id}`);
+    await expect(nowCard(page)).toContainText("All 8 tries are used.");
+    await page.setViewportSize({ width, height: TALL[size] });
+    await stillOfSection(page, `delivery-all-8-used-${size}-${scheme}.png`);
+  });
+
+  test(`still: more tries, too many, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await prepare(page);
+    await mockRun(page);
+    await mockDelivery(page, STOPPED);
+    await mockMoreTries(page, {
+      status: 409,
+      reason: "allowance_exceeds_workflow_maximum",
+    });
+    const dialog = await openDialog(page);
+    await dialog.getByRole("button", { name: "Give more tries" }).click();
+    await expect(dialog).toContainText("Enter 6 or fewer.");
+    await page.screenshot({
+      path: `${STILLS}/delivery-more-tries-too-many-${size}-${scheme}.png`,
+      animations: "disabled",
+    });
+  });
+
+  test(`still: more tries, no answer, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await prepare(page);
+    await mockRun(page);
+    await mockDelivery(page, STOPPED);
+    await mockMoreTries(page, { status: 500 });
+    const dialog = await openDialog(page);
+    await dialog.getByRole("button", { name: "Give more tries" }).click();
+    await expect(dialog.getByTestId("delivery-more-tries-notice"))
+      .toContainText(
+        "Bakery did not answer.",
+      );
+    await page.screenshot({
+      path: `${STILLS}/delivery-more-tries-no-answer-${size}-${scheme}.png`,
+      animations: "disabled",
+    });
+  });
+
+  test(`still: delivery, paused run, ${size} ${scheme}`, async ({ page }) => {
+    test.skip(STILLS === undefined, "BAKERY_STILLS_DIR is not set");
+    await prepare(page);
+    await mockRun(page);
+    await page.route(
+      `**/v1/runs/${runId}`,
+      (route) => route.fulfill({ json: { ...run, status: "paused" } }),
+    );
+    await mockDelivery(page, CLEAN);
+    await stubSidePanel(page);
+    await page.goto(`/tasks/${id}`);
+    await expect(page.getByRole("button", { name: "Resume run" }))
+      .toBeVisible();
+    await expect(nowCard(page)).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await page.screenshot({
+      path: `${STILLS}/delivery-paused-${size}-${scheme}.png`,
+      animations: "disabled",
+    });
+  });
+}

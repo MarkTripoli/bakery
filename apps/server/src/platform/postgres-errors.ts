@@ -1,6 +1,15 @@
 /** Postgres SQLSTATE for a unique-constraint violation. */
 export const POSTGRES_UNIQUE_VIOLATION = "23505";
 
+export const POSTGRES_FOREIGN_KEY_REFUSALS: readonly string[] = [
+  "23503",
+  "23001",
+];
+
+export function isPostgresForeignKeyRefusal(error: unknown): boolean {
+  return POSTGRES_FOREIGN_KEY_REFUSALS.includes(postgresErrorCode(error) ?? "");
+}
+
 /** Reads `.code` off an unknown thrown value without asserting its shape. */
 export function postgresErrorCode(error: unknown): string | undefined {
   if (typeof error !== "object" || error === null || !("code" in error)) {
@@ -29,6 +38,19 @@ export function isPostgresUniqueViolation(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < 6 && current !== undefined; depth++) {
     if (postgresErrorCode(current) === POSTGRES_UNIQUE_VIOLATION) return true;
+    current = errorCause(current);
+  }
+  return false;
+}
+
+/** Postgres SQLSTATE for a detected deadlock: one transaction was aborted. */
+export const POSTGRES_DEADLOCK_DETECTED = "40P01";
+
+/** True when `error`, or a cause it wraps, is a Postgres deadlock abort. */
+export function isPostgresDeadlock(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current !== undefined; depth++) {
+    if (postgresErrorCode(current) === POSTGRES_DEADLOCK_DETECTED) return true;
     current = errorCause(current);
   }
   return false;

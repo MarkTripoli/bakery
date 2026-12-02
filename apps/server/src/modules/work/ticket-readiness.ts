@@ -1,4 +1,5 @@
 import {
+  ACTOR_ROLE_RANK_ACT,
   TICKET_CHECK_MAX_EVIDENCE,
   type TicketIssueRef,
   type TicketPresetPin,
@@ -14,8 +15,10 @@ import {
   automaticAdmissionAllowed,
   intentFromLabels,
   labelsCoverIntent,
+  labelSetOf,
   parseOffsetInstant,
   type TicketLabelBasis,
+  type TicketLabels,
 } from "./ticket-policy.ts";
 import {
   basisDigest,
@@ -29,11 +32,14 @@ import {
 import type {
   PredecessorProof,
   TicketActorRole,
+  TicketBlockerRule,
   TicketIssueRead,
   TicketLabelProvenance,
   TicketLinksRead,
   TicketReadFailure,
+  TicketStatusRead,
 } from "./ticket-source-reader.ts";
+import type { TicketRouteResolution } from "./ticket-routing.ts";
 
 /**
  * The readiness evaluator. `evaluateReadiness` turns facts that were already
@@ -63,12 +69,14 @@ export type ReadinessSourceFacts = {
   resourceSelected: boolean;
   /** Repository the source reads, owner/name; a ticket from another repository is refused. */
   repositoryFullName: string;
+  repositoryBound: boolean;
   /** The Bakery repository is archived. */
   repositoryArchived: boolean;
   /** The Bakery repository has an active execution profile. */
   repositoryHasActiveProfile: boolean;
   /** The fixed preset can start a run for this source (setup is complete). */
   presetReady: boolean;
+  blockerRule: TicketBlockerRule;
 };
 
 /** Authority facts of the principal an admission acts as, and of the labelling actor. */
@@ -106,12 +114,18 @@ export type ReadinessInput = {
   policy: TicketSourcePolicy;
   /** `ticket_sources.policy_revision` the policy was read at. */
   policyRevision: number;
-  /** Fixed preset identity the report is bound to. */
-  preset: TicketPresetPin;
+  preset: TicketPresetPin | null;
   /** Answer of the issue read. */
   issue: TicketIssueRead;
   /** Answer of the links read; null when it was not made (treated as unavailable). */
   links: TicketLinksRead | null;
+  /**
+   * Answer of the status read; null when it was not made, which only matters
+   * when the policy names statuses. A provider that reports no statuses answers
+   * `unsupported`, and a policy that names statuses against it is a
+   * configuration error rather than a ticket that waits forever.
+   */
+  statuses: TicketStatusRead | null;
   /** One proof per native blocker. A blocker without an entry has no proof. */
   proofs: readonly BlockerProofEntry[];
   authority: ReadinessAuthorityFacts;
@@ -128,11 +142,17 @@ export type ReadinessInput = {
    * still detected.
    */
   pinnedRequirementsDigest: string | null;
+  /**
+   * Label routing (#31) of a new admission: the targets the ticket's labels
+   * resolve to, or why they cannot. Omitted for a request that exists, which
+   * keeps the targets it was admitted with, and by callers with no routing.
+   */
+  route?: TicketRouteResolution;
 };
 
 type PresentIssue = {
   normalized: NormalizedTicketSnapshot;
-  labels: readonly string[];
+  labels: TicketLabels;
 };
 
 type Context = {
@@ -190,7 +210,7 @@ function providerUnavailable(failure: TicketReadFailure | null): Outcome {
 }
 
 function issueRefText(ref: TicketIssueRef): string {
-  return `${ref.repositoryFullName}#${ref.number}`;
+  return `${ref.container.displayName}#${ref.number}`;
 }
 
 /**
@@ -325,12 +345,15 @@ function ticketSupported(context: Context): Outcome {
   if (present === null) return providerUnavailable(null);
   const { snapshot } = present.normalized;
   if (
-    snapshot.repositoryFullName.toLowerCase() !==
+    snapshot.container.externalId.toLowerCase() !==
       input.source.repositoryFullName.toLowerCase()
   ) {
+    // The source names its repository in GitHub terms; the snapshot carries the
+    // neutral container. Comparing their ids is what keeps a ticket from another
+    // repository out, without admission learning what a repository is.
     return rejected(
       "repository_mismatch",
-      evidenceRef(`repository:${snapshot.repositoryFullName}`),
+      evidenceRef(`repository:${snapshot.container.displayName}`),
     );
   }
   if (snapshot.state === "closed") {
@@ -458,6 +481,38 @@ function acceptancePresent(context: Context): Outcome | null {
   });
 }
 
+/**
+ * A source may require that the ticket sits in one of the statuses it names.
+ *
+ * Both halves of the rule are matched by provider id, never by display name, so
+ * renaming a column or translating a board does not change what admits work.
+ * With no statuses configured the label alone decides and this check reports
+ * nothing at all, which keeps every existing source valid.
+ */
+function statusReady(context: Context): Outcome | null {
+  const required = context.input.policy.readiness.statuses;
+  if (required === undefined || required.length === 0) return null;
+  const answer = context.input.statuses;
+  if (answer === null) return waiting("provider_unavailable");
+  if (answer.kind === "unsupported") {
+    // Asking a label-only provider for a status is a misconfiguration, and a
+    // ticket that waited for one would wait forever. It gets its own reason so
+    // the report says the provider has no statuses at all, which is a different
+    // fix from "this ticket is not in the status you named".
+    return waiting("status_unsupported");
+  }
+  if (answer.kind !== "present") return providerUnavailable(answer);
+  const held = new Set(answer.statuses.map((status) => status.id));
+  if (required.some((id) => held.has(id))) {
+    return passed(
+      ...answer.statuses
+        .filter((status) => required.includes(status.id))
+        .map((status) => evidenceRef(`status:${status.id}`)),
+    );
+  }
+  return waiting("status_missing");
+}
+
 const BLOCKER_REASON_PRIORITY = [
   "predecessor_open",
   "closed_unmerged",
@@ -470,6 +525,7 @@ type BlockerReason = typeof BLOCKER_REASON_PRIORITY[number];
 
 function blockerReason(
   proof: PredecessorProof | TicketReadFailure | undefined,
+  rule: TicketBlockerRule,
 ): BlockerReason | null {
   if (proof === undefined) return "proof_unavailable";
   switch (proof.kind) {
@@ -477,6 +533,8 @@ function blockerReason(
       return null;
     case "open":
       return "predecessor_open";
+    case "done":
+      return rule === "done_status" ? null : "closed_unmerged";
     case "closed_unmerged":
       return "closed_unmerged";
     case "inaccessible":
@@ -499,7 +557,10 @@ function dependenciesSatisfied(context: Context): Outcome | null {
     const unmet = new Map<BlockerReason, TicketIssueRef[]>();
     const met: TicketIssueRef[] = [];
     for (const blocker of sortIssueRefs(links.blockedBy)) {
-      const reason = blockerReason(byId.get(blocker.id));
+      const reason = blockerReason(
+        byId.get(blocker.id),
+        context.input.source.blockerRule,
+      );
       if (reason === null) {
         met.push(blocker);
       } else {
@@ -540,17 +601,65 @@ function noActiveAdmission({ activeRequest, intent }: ReadinessInput): Outcome {
   );
 }
 
-function repositoryReady({ source }: ReadinessInput): Outcome {
-  if (source.repositoryArchived) return waiting("repository_archived");
-  if (!source.repositoryHasActiveProfile) return waiting("no_active_profile");
-  return passed();
+function repositoryReady({ source, route }: ReadinessInput): Outcome {
+  // A route that cannot resolve needs a person to fix the rules or the
+  // repository; it is never admitted with a target dropped.
+  if (route?.kind === "blocked") {
+    return rejected(
+      route.reason,
+      ...route.refs.slice(0, TICKET_CHECK_MAX_EVIDENCE).map((ref) =>
+        evidenceRef(`route:${ref}`)
+      ),
+    );
+  }
+  if (!source.repositoryBound && route?.kind !== "routed") {
+    return passed(evidenceRef("repository:none"));
+  }
+  if (source.repositoryBound) {
+    if (source.repositoryArchived) return waiting("repository_archived");
+    if (!source.repositoryHasActiveProfile) return waiting("no_active_profile");
+  }
+  if (route === undefined) return passed();
+  // Every routed target needs its own ready profile, not only the source's.
+  const noProfile = route.unready?.profile ?? [];
+  if (noProfile.length > 0) {
+    return waiting(
+      "no_active_profile",
+      ...noProfile.slice(0, TICKET_CHECK_MAX_EVIDENCE).map((ref) =>
+        evidenceRef(`route:${ref}`)
+      ),
+    );
+  }
+  if (route.fallback) return passed(evidenceRef("route:fallback"));
+  // The evidence names routed targets only; the plain source repository
+  // carries none, as it did before routing.
+  return passed(
+    ...route.targets.filter((target) => target.ruleId !== null).slice(
+      0,
+      TICKET_CHECK_MAX_EVIDENCE,
+    ).map((target) => evidenceRef(`route:${target.role}`)),
+  );
 }
 
-function presetReady({ source, preset }: ReadinessInput): Outcome {
+function presetReady(
+  { source, preset, route }: ReadinessInput,
+): Outcome | null {
+  if (preset === null) return null;
   // The policy and the pin both name the one fixed preset by literal type, so
   // there is no identity to compare; only the repository's setup can fail.
   if (!source.presetReady) {
     return waiting("preset_setup_required", evidenceRef(`preset:${preset.id}`));
+  }
+  // A routed target whose repository cannot run the preset waits too.
+  const unready = route?.kind === "routed" ? route.unready?.preset ?? [] : [];
+  if (unready.length > 0) {
+    return waiting(
+      "preset_setup_required",
+      evidenceRef(`preset:${preset.id}`),
+      ...unready.slice(0, TICKET_CHECK_MAX_EVIDENCE - 1).map((ref) =>
+        evidenceRef(`route:${ref}`)
+      ),
+    );
   }
   return passed(evidenceRef(`preset:${preset.id}`));
 }
@@ -596,7 +705,7 @@ function authorityLive(context: Context): Outcome {
     return waiting("actor_unverifiable", evidenceRef("label:unverified"));
   }
   const actor = evidenceRef(`github_actor:${provenance.actorId}`);
-  if (!delegation.githubActorIds.includes(provenance.actorId)) {
+  if (!delegation.externalActorIds.includes(provenance.actorId)) {
     return waiting("actor_not_allowlisted", actor);
   }
   const role = authority.actorRole;
@@ -607,7 +716,9 @@ function authorityLive(context: Context): Outcome {
   if (role.userId !== provenance.actorId) {
     return waiting("actor_unverifiable", actor);
   }
-  if (role.permission !== "admin" && role.permission !== "write") {
+  // A rank, not a role name: the provider's own ladder is mapped once where
+  // the role is read, so admission never learns what "write" means.
+  if (role.rank < ACTOR_ROLE_RANK_ACT) {
     return waiting("actor_role_insufficient", actor);
   }
   return passed(actor, evidenceRef(`role:${role.permission}`));
@@ -641,6 +752,7 @@ function evaluateChecks(context: Context): TicketReadinessCheck[] {
     ["intent_authorized", intentAuthorized(context)],
     ["epic_excluded", epicExcluded(context)],
     ["acceptance_present", acceptancePresent(context)],
+    ["status_ready", statusReady(context)],
     ["dependencies_satisfied", dependenciesSatisfied(context)],
     ["no_active_admission", noActiveAdmission(input)],
     ["repository_ready", repositoryReady(input)],
@@ -675,7 +787,9 @@ export async function evaluateReadiness(
       providerUpdatedAt: issue.providerUpdatedAt,
     })
     : null;
-  const labels = issue.kind === "present" ? issue.snapshot.labels : [];
+  const labels: TicketLabels = issue.kind === "present"
+    ? labelSetOf(issue.snapshot)
+    : [];
   const requirements = normalized === null
     ? null
     : await requirementsDigest(normalized);

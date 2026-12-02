@@ -59,6 +59,26 @@
   text-decoration: none;
 }
 
+/* A run of items that belong to someone else (a plugin's pages): a small muted
+   heading with room above it, or a divider on the compact rail. */
+.bakery-application-rail__group {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+}
+
+.bakery-application-rail__heading {
+  color: var(--color-fg-muted);
+  font: var(--type-meta);
+  padding-inline: var(--space-2-5);
+}
+
+.bakery-application-rail__divider {
+  border-block-start: var(--border-default) solid var(--color-border);
+  display: block;
+  margin-inline: var(--space-2-5);
+}
+
 .bakery-application-rail__link .ui-icon {
   flex: none;
 }
@@ -297,6 +317,10 @@ a.bakery-application-rail__link:hover {
 .bakery-user-menu .ui-popover__content {
   inset-block-end: 100%;
   inset-block-start: auto;
+}
+.bakery-user-menu[data-placement="below"] .ui-popover__content {
+  inset-block-end: auto;
+  inset-block-start: calc(100% + var(--space-2));
 }
 
 /* Top bar: 64px, 24px inline padding, 12px gap (5J-0); phone title row is
@@ -936,8 +960,9 @@ a.bakery-application-rail__link:hover {
   min-block-size: auto;
   /* E8-0/P6-0: the 44px header row sits directly under the device status
      bar, so only the safe area pads its top. */
-  padding: var(--space-0) var(--gutter) var(--space-3);
-  padding-block-start: env(safe-area-inset-top);
+  padding: var(--space-0) var(--gutter);
+  padding-block-start: calc(env(safe-area-inset-top) + var(--space-3) / 2);
+  padding-block-end: calc(var(--space-3) / 2);
   padding-inline: max(var(--gutter), env(safe-area-inset-left))
     max(var(--gutter), env(safe-area-inset-right));
 }
@@ -953,6 +978,17 @@ a.bakery-application-rail__link:hover {
   flex: 1 1 auto;
   min-inline-size: 0;
   padding: var(--gutter);
+}
+
+/* The page stays mounted, but hidden, while Bakery is being updated (#59). The
+   rest of the time its wrapper has no box, so the page lays out exactly as if
+   nothing wrapped it (a child sized by a percentage of main still is). */
+.bakery-app-shell__main > [data-update-cover]:not([hidden]) {
+  display: contents;
+}
+/* A toast is a direct child of main, which has no gap below it. */
+.bakery-app-shell__main > .ui-toast {
+  margin-block-end: var(--space-4);
 }
 
 .bakery-app-shell[data-main-inset="flush"] .bakery-app-shell__main,
@@ -1266,12 +1302,13 @@ a.bakery-application-rail__link:hover {
 .ui-auth-entry__status:empty {
   display: none;
 }
-.ui-auth-entry__form-bottom {
+/* The theme switch sits at the form pane's top end corner, away from the form. */
+.ui-auth-entry__theme {
   display: flex;
-  inline-size: 100%;
+  inset-block-start: var(--space-6);
+  inset-inline-end: var(--space-6);
   justify-content: flex-end;
-  margin-block-start: 40px; /* auth.css:9 .form-bottom */
-  max-inline-size: 380px; /* auth.css:9 .form-bottom */
+  position: absolute;
 }
 .ui-auth-entry--context {
   position: relative;
@@ -1408,9 +1445,9 @@ a.bakery-application-rail__link:hover {
     gap: var(--space-6); /* auth.css:13 .form-content 24px */
     max-inline-size: 420px; /* auth.css:13 .form-content */
   }
-  .ui-auth-entry__form-bottom {
-    margin-block-start: var(--space-8); /* auth.css:13 .form-bottom 32px */
-    max-inline-size: 420px; /* auth.css:13 .form-bottom */
+  .ui-auth-entry__theme {
+    inset-block-start: var(--space-5);
+    inset-inline-end: var(--space-5);
   }
   .ui-auth-entry--context {
     gap: var(--space-6); /* auth.css:13 .context-layout 24px */
@@ -1489,6 +1526,7 @@ a.bakery-application-rail__link:hover {
   font: var(--type-field); /* auth.css:8 select 16px */
   block-size: var(--target-coarse); /* auth.css:8 select height 44px */
   padding: var(--space-2-5) var(--space-3); /* auth.css:8 select 10px 12px */
+  padding-inline-end: var(--space-8);
 }
 .ui-auth-entry--context .ui-capability-list__item {
   align-items: flex-start;
@@ -1556,6 +1594,10 @@ a.bakery-application-rail__link:hover {
    rhythm and targets, and the frame's whole width. */
 .ui-settings-content[data-variant="wide"] {
   max-inline-size: none;
+}
+/* A page that is one form (Add a model): a narrow measure, so the fields do not run the whole page. */
+.ui-settings-content[data-variant="form"] {
+  max-inline-size: var(--layout-form);
 }
 /* Paper keeps 44px controls on these pages regardless of pointer type
    (auth.css:8 .btn/.text-link min-height:44px). Buttons take their width
@@ -1637,6 +1679,93 @@ a.bakery-application-rail__link:hover {
   inline-size: 100%;
   max-inline-size: 520px; /* auth.css:10 .settings-content>.form-content */
 }
+/* The batch start page (#58): the form (to 620px), a 300px summary beside it, the buttons under the form. */
+.ui-form-with-summary {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  /* One column: no wider than the form is beside its summary, so the buttons end at the form's edge. */
+  max-inline-size: var(--layout-message);
+}
+.ui-form-with-summary__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.ui-form-with-summary__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.ui-form-with-summary__actions {
+  border-block-start: var(--border-default) solid var(--color-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  padding-block-start: var(--space-6);
+}
+@media (min-width: 1280px) {
+  .ui-form-with-summary {
+    align-items: start;
+    column-gap: var(--space-8);
+    grid-template-areas:
+      "form aside"
+      "actions aside";
+    grid-template-columns: minmax(0, var(--layout-message))
+      var(--layout-form-summary);
+    /* The aside spans both rows: spare height goes under the buttons, not between them and the form. */
+    grid-template-rows: auto 1fr;
+    max-inline-size: none;
+  }
+  .ui-form-with-summary__form {
+    grid-area: form;
+  }
+  .ui-form-with-summary__aside {
+    grid-area: aside;
+  }
+  .ui-form-with-summary__actions {
+    grid-area: actions;
+  }
+  /* No buttons: the form is the whole left column, with no empty row under it. */
+  .ui-form-with-summary[data-actions="absent"] {
+    grid-template-areas: "form aside";
+    grid-template-rows: auto;
+  }
+  .ui-form-with-summary[data-aside="start"] {
+    grid-template-areas:
+      "aside form"
+      "aside actions";
+    grid-template-columns: var(--layout-form-summary) minmax(
+      0,
+      var(--layout-message)
+    );
+  }
+  .ui-form-with-summary[data-aside="start"][data-actions="absent"] {
+    grid-template-areas: "aside form";
+  }
+  .ui-form-with-summary[data-aside="start"][data-fill="true"] {
+    grid-template-columns:
+      calc(var(--layout-section-rail) + var(--space-6))
+      minmax(0, 1fr);
+  }
+}
+@media (max-width: 1279px) {
+  /* One column: the summary ends where the buttons' own rule begins, so its last row draws none. */
+  .ui-form-with-summary:not([data-actions="absent"]) .ui-form-with-summary__aside .ui-description-item:last-child {
+    border-block-end: var(--border-none);
+  }
+}
+@media (max-width: 743px) {
+  /* Stacked, the main step comes first: the buttons are written the way out first. */
+  .ui-form-with-summary__actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+  }
+}
 @media (max-width: 743px) {
   .ui-settings-content {
     gap: var(--space-6); /* auth.css:13 .settings-content 24px */
@@ -1654,7 +1783,7 @@ a.bakery-application-rail__link:hover {
   .ui-settings-content .ui-description-item__action .ui-inline {
     flex-wrap: wrap;
     justify-content: flex-end; /* auth.css:8 .row in the right-aligned item action */
-    row-gap: var(--space-0);
+    row-gap: var(--space-2); /* wrapped items (a badge over its button) must not touch */
   }
   .ui-settings-content .ui-description-item[data-action-placement="below"] .ui-description-item__action:has(.ui-inline) {
     max-inline-size: none; /* the action has its own line under the text */
@@ -1883,6 +2012,7 @@ a.bakery-application-rail__link:hover {
   font: var(--type-field);
   min-block-size: var(--target-coarse);
   padding: var(--space-0) var(--space-3);
+  padding-inline-end: var(--space-8);
 }
 .ui-settings-content[data-variant="preferences"] .ui-combobox > .ui-icon {
   display: block;
@@ -2009,10 +2139,21 @@ a.bakery-application-rail__link:hover {
   inline-size: var(--space-4);
   min-inline-size: 0;
 }
+/* The level is a sentence ("You can change this."): it sits on its own line under
+   the row's description, in the normal text colour, so it reads as the answer. */
+.ui-settings-content[data-variant="access"] .ui-capability-list__item {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.ui-settings-content[data-variant="access"] .ui-capability-list__body,
 .ui-settings-content[data-variant="access"] .ui-capability-list__value {
-  inline-size: calc(var(--space-16) + var(--space-6));
+  flex: 1 0 100%;
+}
+.ui-settings-content[data-variant="access"] .ui-capability-list__value {
+  color: var(--color-fg);
+  inline-size: auto;
   max-inline-size: none;
-  text-align: end;
+  text-align: start;
 }
 @media (max-width: 743px) {
   .ui-settings-content[data-variant="access"] > .ui-access-card {
@@ -2260,6 +2401,18 @@ a.bakery-application-rail__link:hover {
 .bakery-page-header--list .bakery-page-header__subtitle p {
   margin: var(--space-0);
 }
+.bakery-page-header--list[data-aside="true"] {
+  align-items: start;
+  column-gap: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.bakery-page-header--list[data-aside="true"] > .bakery-page-header__actions {
+  grid-column: 1 / -1;
+}
+.bakery-page-header__aside {
+  align-self: start;
+}
 .bakery-page-header--list .bakery-page-header__actions {
   display: none;
 }
@@ -2279,6 +2432,18 @@ a.bakery-application-rail__link:hover {
     margin-block-start: var(--space-2);
   }
   .bakery-page-header--list .bakery-page-header__actions .ui-button {
+    inline-size: 100%;
+    min-block-size: var(--target-coarse);
+  }
+  .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] {
+    display: flex;
+    gap: var(--space-2);
+  }
+  .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] > * {
+    flex: 1 1 0;
+    min-inline-size: 0;
+  }
+  .bakery-page-header--list .bakery-page-header__actions[data-layout="row"] > .ui-popover > .ui-popover__trigger {
     inline-size: 100%;
     min-block-size: var(--target-coarse);
   }

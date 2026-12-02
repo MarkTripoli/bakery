@@ -1,20 +1,56 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { WorkerApiClient } from "./client.ts";
+import { MaintenanceExecutor, MaintenanceJournalStore } from "./maintenance.ts";
+import {
+  AgentDetector,
+  agentProbeTargets,
+  programOnPath,
+} from "./agent-detection.ts";
+import { AccountFolders } from "./account-folders.ts";
+import { workerMaintenanceAdapters } from "./maintenance-release.ts";
+import { agentUpdateAdapters } from "./agent-maintenance.ts";
+import {
+  type AttemptProof,
+  attemptProofOf,
+  WorkerApiClient,
+} from "./client.ts";
 import {
   disabledMonitoring,
   initializeDenoMonitoring,
   type RuntimeMonitoring,
 } from "@bakery/config/sentry-deno";
 import {
+  AGENTS_CHANGED_EXIT_CODE,
   type CodingHarnessConfig,
   readWorkerConfig,
   type WorkerConfig,
 } from "./config.ts";
 import { createCheckExecutor } from "./check-runner.ts";
+import {
+  createClaudeJudgeTransport,
+  createHarnessJudgeTransport,
+} from "./bounded-judge.ts";
+import { createEvaluationExecutor } from "./evaluation-executor.ts";
 import { createPiHarnessExecutor } from "./pi-harness.ts";
+import { designToolAvailableFrom } from "./harness-rpi.ts";
 import { createClaudeHarnessExecutor } from "./claude-harness.ts";
-import { createCodexHarnessExecutor } from "./codex-harness.ts";
+import { createToolGatewayFactory } from "./tool-gateway.ts";
+import {
+  discoverLocalMcpServers,
+  LOCAL_MCP_DISCOVERY_INTERVAL_MS,
+} from "./local-mcp-discovery.ts";
+import {
+  createCodexHarnessExecutor,
+  createCodexJudgeTransport,
+} from "./codex-harness.ts";
+import { withSessionCredentialFile } from "./session-credential-file.ts";
 import { createReviewerExecutor } from "./reviewer.ts";
+import {
+  createHarnessDispatchExecutor,
+  initializeOnce,
+  jobHarnessOf,
+} from "./harness-dispatch.ts";
 import {
   createNativeExecutor,
   NativeExecutorError,
@@ -36,10 +72,22 @@ import {
   workerShutdownReceiptPath,
 } from "./shutdown-receipt.ts";
 import { acquireStateLock, ensurePrivateDirectory } from "./storage.ts";
+import type { PluginJobDeps } from "./plugin-job-executor.ts";
+import {
+  jobCommand,
+  PLUGIN_JOB_CAPABILITY,
+  selectPluginRuntime,
+  workerOwnedPaths,
+} from "./plugin-job-select.ts";
 import {
   WorkerShutdownQuiescenceError,
   WorkerSupervisor,
 } from "./supervisor.ts";
+import {
+  forgetModelKeyWhenAttemptEnds,
+  readOncePerAttempt,
+  rememberPerAttempt,
+} from "./model-key.ts";
 
 export type WorkerMainOptions = {
   monitoring?: RuntimeMonitoring;
@@ -62,7 +110,10 @@ function optionalEnvironmentValue(name: string): string | undefined {
   }
 }
 
-export async function main(options: WorkerMainOptions = {}): Promise<void> {
+export async function main(
+  options: WorkerMainOptions = {},
+): Promise<{ restartForAgentChange: boolean }> {
+  let restartForAgentChange = false;
   const config = options.config ?? readWorkerConfig();
   await ensurePrivateDirectory(config.stateDir);
   const stateLock = await acquireStateLock(`${config.stateDir}/.worker.lock`);
@@ -134,8 +185,85 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
           workerSessionGeneration: String(assignment.workerSessionGeneration),
         });
       };
+    // Plugin jobs run only where a containment runtime proved its boundary just
+    // now. Off unless an operator enables a runtime; an enabled runtime that
+    // fails its probe leaves the capability unadvertised and logs why.
+    const pluginEnv = {
+      BAKERY_PLUGIN_JOBS_DOCKER: optionalEnvironmentValue(
+        "BAKERY_PLUGIN_JOBS_DOCKER",
+      ),
+      BAKERY_PLUGIN_JOBS_BWRAP: optionalEnvironmentValue(
+        "BAKERY_PLUGIN_JOBS_BWRAP",
+      ),
+      BAKERY_PLUGIN_JOB_IMAGE: optionalEnvironmentValue(
+        "BAKERY_PLUGIN_JOB_IMAGE",
+      ),
+      BAKERY_PLUGIN_JOB_COMMAND: optionalEnvironmentValue(
+        "BAKERY_PLUGIN_JOB_COMMAND",
+      ),
+    };
+    const pluginRuntime = options.executor
+      ? { kind: "none", reasons: [] } as const
+      : await selectPluginRuntime(pluginEnv, {}, {
+        hide: workerOwnedPaths(config),
+      });
+    if (pluginRuntime.kind === "selected") {
+      if (!config.capabilities.includes(PLUGIN_JOB_CAPABILITY)) {
+        config.capabilities.push(PLUGIN_JOB_CAPABILITY);
+      }
+    } else if (pluginRuntime.reasons.length > 0) {
+      console.warn(JSON.stringify({
+        component: "worker",
+        event: "plugin_jobs_unavailable",
+        reasons: pluginRuntime.reasons,
+      }));
+    }
+    const pluginJobFor = pluginRuntime.kind === "selected"
+      ? (assignment: JobAssignment): PluginJobDeps => {
+        if (
+          assignment.workerSessionId === undefined ||
+          assignment.workerSessionGeneration === undefined
+        ) throw new Error("PLUGIN_JOB_SESSION_MISSING");
+        const proof = {
+          leaseToken: assignment.leaseToken,
+          fence: String(assignment.fence),
+          workerSessionId: assignment.workerSessionId,
+          workerSessionGeneration: String(assignment.workerSessionGeneration),
+        };
+        return {
+          runtime: pluginRuntime.runtime,
+          codeParent: `${config.stateDir}/plugin-jobs`,
+          command: (entry, mount) => jobCommand(pluginEnv, entry, mount),
+          fetchFiles: async (signal) =>
+            (await client.getPluginJobFiles(
+              assignment.attemptId,
+              proof,
+              signal,
+            ))
+              .value,
+          relay: async (call, signal) => {
+            const answer = (await client.callPluginBroker(
+              assignment.attemptId,
+              proof,
+              call,
+              signal,
+            )).value;
+            return answer.ok
+              ? { ok: true as const, result: answer.result }
+              : { ok: false as const, denial: answer.denial };
+          },
+        };
+      }
+      : undefined;
+    if (pluginJobFor) {
+      await Deno.mkdir(`${config.stateDir}/plugin-jobs`, {
+        recursive: true,
+        mode: 0o700,
+      });
+    }
     const nativeExecutor = options.executor ?? createNativeExecutor({
       publishArtifactFor,
+      pluginJobFor,
       cgroupRoot: config.nativeCgroupRoot,
       stateDir: config.stateDir,
       supervisorSecretPaths: [
@@ -169,7 +297,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     });
     // The scripted harness exists only for the test environment; the config
     // reader already rejected its directory everywhere else.
-    const executor = options.executor === undefined &&
+    const baseExecutor = options.executor === undefined &&
         config.environment === "test" && config.scriptedHarnessDir
       ? createScriptedHarnessExecutor({
         dir: config.scriptedHarnessDir,
@@ -177,38 +305,114 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         publishFor: publishArtifactFor,
       })
       : nativeExecutor;
-    const codingHarness: CodingHarnessConfig | undefined =
-      config.codingHarness ??
-        (config.codexHarness
-          ? { name: "codex", ...config.codexHarness }
-          : undefined);
-    if (
-      codingHarness !== undefined &&
-      codingHarness.name !== "codex" &&
-      codingHarness.name !== "claude" &&
-      codingHarness.name !== "pi"
-    ) {
+    const codingHarnesses: readonly CodingHarnessConfig[] =
+      config.codingHarnesses ??
+        (config.codingHarness
+          ? [config.codingHarness]
+          : config.codexHarness
+          ? [{ name: "codex", ...config.codexHarness }]
+          : []);
+    const unsupportedHarness = codingHarnesses.find((harness) =>
+      jobHarnessOf(harness.name) === undefined
+    );
+    if (unsupportedHarness !== undefined) {
       throw new Error(
-        `BAKERY_CODING_HARNESS_UNSUPPORTED:${codingHarness.name}`,
+        `BAKERY_CODING_HARNESS_UNSUPPORTED:${unsupportedHarness.name}`,
       );
     }
+    const codingHarness: CodingHarnessConfig | undefined = codingHarnesses[0];
+    const harnessNamed = (name: string) =>
+      codingHarnesses.find((harness) => harness.name === name);
+    const claudeHarness = harnessNamed("claude");
+    const piHarness = harnessNamed("pi");
+    const codexHarness = harnessNamed("codex");
     // Real coding harnesses are opt-in; every other action stays on the
     // deterministic/native executor.
     const home = optionalEnvironmentValue("HOME");
     const piAgentSourceDir =
       optionalEnvironmentValue("PI_CODING_AGENT_DIR")?.trim() ||
       (home ? join(home, ".pi", "agent") : undefined);
-    if (codingHarness?.name === "claude" && !home) {
+    if (claudeHarness && !home) {
       throw new Error("HOME_REQUIRED_FOR_CLAUDE_HARNESS");
     }
-    if (codingHarness?.name === "pi" && !piAgentSourceDir) {
+    if (piHarness && !piAgentSourceDir) {
       throw new Error("HOME_REQUIRED_FOR_PI_HARNESS");
     }
-    if (
-      codingHarness?.name === "codex" && !config.codexAuthSourceDir && !home
-    ) {
+    if (codexHarness && !config.codexAuthSourceDir && !home) {
       throw new Error("HOME_REQUIRED_FOR_CODEX_HARNESS");
     }
+    // `evaluation.check` and `evaluation.score` run in-process on the pinned
+    // output bytes, so every production worker advertises them; an injected
+    // test executor keeps exactly the actions it declares. The score judge
+    // makes its one model call through the configured Claude Code CLI; any
+    // other harness leaves it without a transport, so scores are unscored.
+    const probeTargets = agentProbeTargets(codingHarnesses, {
+      home,
+      claudeConfigDir: config.claudeAuthSourceDir,
+      codexHome: config.codexAuthSourceDir,
+      piAgentDir: piAgentSourceDir,
+    });
+    const attemptPlacements = rememberPerAttempt((attemptId, proof) =>
+      client.attemptAccountPlacement(attemptId, proof)
+    );
+    const accountFolders = new AccountFolders({
+      stateDir: config.stateDir,
+      agents: probeTargets,
+      placements: (signal) => client.providerPlacements(signal),
+      attemptPlacement: (assignment) => {
+        const proof = attemptProofOf(assignment);
+        if (proof === null) {
+          return Promise.reject(new Error("ATTEMPT_PROOF_MISSING"));
+        }
+        return attemptPlacements.read(assignment.attemptId, proof);
+      },
+    });
+    const modelKeys = readOncePerAttempt((attemptId, proof) =>
+      client.attemptModelKey(attemptId, proof)
+    );
+    const readModelKey = modelKeys.read;
+    const executor = options.executor === undefined
+      ? createEvaluationExecutor(baseExecutor, {
+        readAttemptContext: async (attemptId, proof) => {
+          const served = await client.attemptContext(attemptId, proof);
+          return served.value;
+        },
+        judge: claudeHarness || codexHarness
+          ? {
+            transport: createHarnessJudgeTransport({
+              ...(claudeHarness
+                ? {
+                  claude_code: createClaudeJudgeTransport({
+                    readModelKey,
+                    authSourceDir: config.claudeAuthSourceDir ??
+                      join(home!, ".claude"),
+                    accountHomeFor: (assignment) =>
+                      accountFolders.accountHomeFor("claude_code", assignment),
+                    claudeExecutable: claudeHarness.executable,
+                    model: claudeHarness.model,
+                    stateDir: config.stateDir,
+                  }),
+                }
+                : {}),
+              ...(codexHarness
+                ? {
+                  codex: createCodexJudgeTransport({
+                    readModelKey,
+                    authSourceDir: config.codexAuthSourceDir ??
+                      join(home!, ".codex"),
+                    accountHomeFor: (assignment) =>
+                      accountFolders.accountHomeFor("codex", assignment),
+                    codexExecutable: codexHarness.executable,
+                    model: codexHarness.model,
+                    stateDir: config.stateDir,
+                  }),
+                }
+                : {}),
+            }),
+          }
+          : {},
+      })
+      : baseExecutor;
     // Worker credential and state files: no attempt root may sit beside them.
     const credentialPaths = [
       config.registrationPath,
@@ -221,7 +425,7 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     // smoke override of `quality.check` cannot shadow it.
     const checkedExecutor = codingHarness === undefined
       ? executor
-      : createCheckExecutor(executor, {
+      : initializeOnce(createCheckExecutor(executor, {
         repository: codingHarness.repository,
         stateDir: config.stateDir,
         publishFor: publishArtifactFor,
@@ -232,86 +436,204 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         // pins. Without this the executor refuses every assignment that pins
         // inputs, so the reader is not an optimisation: it is the only way a
         // check with declared inputs can run at all.
-        readAttemptContext: async (attemptId) => {
-          const served = await client.attemptContext(attemptId);
+        readAttemptContext: async (attemptId, proof) => {
+          const served = await client.attemptContext(attemptId, proof);
           return served.value;
         },
-      });
-    const harnessExecutor = codingHarness?.name === "claude"
+      }));
+    // A coding harness writes a step's pinned inputs into its attempt root
+    // before it starts, from the same route the check executor reads.
+    const readAttemptContext = async (
+      attemptId: string,
+      proof: AttemptProof,
+    ) => {
+      const served = await client.attemptContext(attemptId, proof);
+      return served.value;
+    };
+    const claudeExecutor = claudeHarness
       ? createClaudeHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        claudeExecutable: codingHarness.executable,
-        model: codingHarness.model,
-        effort: codingHarness.effort,
+        repositoryFor: () => claudeHarness.repository,
+        repository: claudeHarness.repository,
+        timeLimitMs: claudeHarness.timeLimitMs,
+        claudeExecutable: claudeHarness.executable,
+        model: claudeHarness.model,
+        effort: claudeHarness.effort,
         coordinatorTimeLimitMs: config.claudeCoordinatorTimeLimitMs,
         coordinatorEffort: config.claudeCoordinatorEffort,
         stateDir: config.stateDir,
+        gatewayUrl: config.serverUrl,
         redactionSecrets: config.outputRedactionSecrets,
         authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("claude_code", assignment),
+        accountHomes: () => accountFolders.readinessHomes("claude_code"),
+        readAttemptContext,
+        readModelKey,
+        // The design tool is a capability binding (#436): a Paper connection
+        // bound to the step, its seat or its agent reaches the session through
+        // the tool gateway, so the worker's own capability list no longer
+        // decides it for the Claude harness.
+        toolGateway: createToolGatewayFactory(client, async () => {
+          const registration = await registrationStore.load();
+          return registration?.workerSessionId === undefined ||
+              registration.workerSessionGeneration === undefined
+            ? null
+            : {
+              workerSessionId: registration.workerSessionId,
+              workerSessionGeneration: String(
+                registration.workerSessionGeneration,
+              ),
+            };
+        }, {
+          stdioAllowlist: config.mcpStdioAllowlist ?? [],
+          sessionServerUrl: config.serverUrl,
+        }),
         inner: checkedExecutor,
       })
-      : codingHarness?.name === "pi"
+      : undefined;
+    const piExecutor = piHarness
       ? createPiHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        piExecutable: codingHarness.executable,
-        model: codingHarness.model,
-        effort: codingHarness.effort,
+        repositoryFor: () => piHarness.repository,
+        repository: piHarness.repository,
+        timeLimitMs: piHarness.timeLimitMs,
+        piExecutable: piHarness.executable,
+        model: piHarness.model,
+        effort: piHarness.effort,
         stateDir: config.stateDir,
+        gatewayUrl: config.serverUrl,
         piAgentSourceDir: piAgentSourceDir!,
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("pi", assignment),
         redactionSecrets: config.outputRedactionSecrets,
         capabilities: config.adapterCapabilities,
+        readAttemptContext,
+        readModelKey,
+        designToolAvailable: designToolAvailableFrom(config.capabilities),
         inner: checkedExecutor,
       })
-      : codingHarness?.name === "codex"
+      : undefined;
+    const codexExecutor = codexHarness
       ? createCodexHarnessExecutor({
         publishFor: publishArtifactFor,
-        repositoryFor: () => codingHarness.repository,
-        repository: codingHarness.repository,
-        timeLimitMs: codingHarness.timeLimitMs,
-        codexExecutable: codingHarness.executable,
+        repositoryFor: () => codexHarness.repository,
+        repository: codexHarness.repository,
+        timeLimitMs: codexHarness.timeLimitMs,
+        codexExecutable: codexHarness.executable,
         stateDir: config.stateDir,
+        gatewayUrl: config.serverUrl,
         authSourceDir: config.codexAuthSourceDir ?? join(home!, ".codex"),
+        accountHomeFor: (assignment) =>
+          accountFolders.accountHomeFor("codex", assignment),
         redactionSecrets: config.outputRedactionSecrets,
+        readAttemptContext,
+        readModelKey,
+        designToolAvailable: designToolAvailableFrom(config.capabilities),
         inner: checkedExecutor,
       })
-      : checkedExecutor;
+      : undefined;
     // `review.independent` runs the Claude CLI read-only in a detached worktree
     // of the harness repository, so it is advertised only with the Claude
     // harness. It sits ahead of the adapter chain; a host still claims the job
     // only when `model` and `reviewer` are both in its enrolled capabilities.
-    const workerExecutor = codingHarness?.name === "claude"
+    const reviewedClaudeExecutor = claudeHarness && claudeExecutor
       ? createReviewerExecutor({
-        inner: harnessExecutor,
-        repository: codingHarness.repository,
+        inner: claudeExecutor,
+        repository: claudeHarness.repository,
         stateDir: config.stateDir,
         claude: {
           authSourceDir: config.claudeAuthSourceDir ?? join(home!, ".claude"),
-          claudeExecutable: codingHarness.executable,
-          model: codingHarness.model,
-          effort: codingHarness.effort,
-          timeLimitMs: codingHarness.timeLimitMs,
+          accountHomeFor: (assignment) =>
+            accountFolders.accountHomeFor("claude_code", assignment),
+          accountHomes: () => accountFolders.readinessHomes("claude_code"),
+          claudeExecutable: claudeHarness.executable,
+          model: claudeHarness.model,
+          effort: claudeHarness.effort,
+          timeLimitMs: claudeHarness.timeLimitMs,
         },
         redactionSecrets: config.outputRedactionSecrets,
         credentialPaths,
+        readModelKey,
       })
-      : harnessExecutor;
-    await workerExecutor.initialize?.();
+      : undefined;
+    const harnessExecutors = new Map<string, WorkerExecutor>();
+    for (
+      const [harness, harnessExecutor] of [
+        [claudeHarness, reviewedClaudeExecutor],
+        [piHarness, piExecutor],
+        [codexHarness, codexExecutor],
+      ] as const
+    ) {
+      if (harness && harnessExecutor) {
+        harnessExecutors.set(jobHarnessOf(harness.name)!, harnessExecutor);
+      }
+    }
+    const defaultHarness = codingHarness === undefined
+      ? undefined
+      : harnessExecutors.get(jobHarnessOf(codingHarness.name)!);
+    const workerExecutor = defaultHarness === undefined
+      ? checkedExecutor
+      : createHarnessDispatchExecutor(harnessExecutors, defaultHarness);
+    // One wrapper around every adapter (#404): the session's operation
+    // credential is written to an owner-only file for exactly as long as the
+    // attempt runs, and the child environment is given its path, never the
+    // value. Doing it here rather than per adapter is what keeps "does this
+    // harness clean up" from being a per-harness question.
+    const sessionAwareExecutor = withSessionCredentialFile(
+      forgetModelKeyWhenAttemptEnds(
+        workerExecutor,
+        modelKeys,
+        attemptPlacements,
+      ),
+      {
+        stateDir: config.stateDir,
+      },
+    );
+    await sessionAwareExecutor.initialize?.();
     const skillMaterializer = new SkillMaterializer(
       new SkillCache(config.stateDir),
       client,
     );
-    const supervisor = new WorkerSupervisor({
+    const maintenanceAdapters = [
+      ...workerMaintenanceAdapters(config),
+      ...agentUpdateAdapters(probeTargets),
+    ];
+    if (maintenanceAdapters.length === 0) {
+      console.warn(JSON.stringify({
+        component: "worker-maintenance",
+        event: "maintenance_no_managed_components",
+      }));
+    }
+    const agentDetection = new AgentDetector({
+      targets: probeTargets,
+      placementTargets: (agentKey) => accountFolders.signInTargets(agentKey),
+      acpLocations: {
+        home: home ?? config.stateDir,
+        probeDirectory: mkdtempSync(join(tmpdir(), "bakery-acp-probe-")),
+        findProgram: programOnPath,
+      },
+    });
+    void agentDetection.detect("start");
+    const maintenance = new MaintenanceExecutor({
+      journal: await MaintenanceJournalStore.open(config.stateDir),
+      adapters: maintenanceAdapters,
+      refreshInventory: () => supervisor.refreshInventory(),
+      report: async (operationId, body, idempotencyKey) => {
+        await client.reportMaintenance(operationId, body, idempotencyKey);
+      },
+    });
+    const supervisor: WorkerSupervisor = new WorkerSupervisor({
       monitoring: options.monitoring,
+      maintenance,
+      agentDetection,
+      accountFolders,
       config,
       client,
       registrationStore,
-      executor: workerExecutor,
+      // The wrapper, not the adapter chain: every attempt that holds a session
+      // credential gets its file and loses it here.
+      executor: sessionAwareExecutor,
       preparedSecretInvoker: createPreparedSecretInvoker(client),
       skillMaterializer,
       spool,
@@ -331,11 +653,15 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
     };
     Deno.addSignalListener("SIGTERM", drainForSigterm);
     Deno.addSignalListener("SIGINT", drainForSigint);
+    const localDiscovery = claudeHarness
+      ? startLocalMcpDiscovery(client, config.mcpStdioAllowlist ?? [])
+      : undefined;
     try {
       await supervisor.run();
       if (supervisor.fatalReason) {
         throw supervisor.fatalError ?? new Error(supervisor.fatalReason);
       }
+      restartForAgentChange = supervisor.restartRequested;
       if (config.shutdownReceiptLaunchId && shutdownSignal === "SIGTERM") {
         shutdownReceiptIdentity = supervisor.shutdownIdentity ?? undefined;
         if (!shutdownReceiptIdentity) {
@@ -343,6 +669,8 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
         }
       }
     } finally {
+      localDiscovery?.stop();
+      await agentDetection.stop();
       Deno.removeSignalListener("SIGTERM", drainForSigterm);
       Deno.removeSignalListener("SIGINT", drainForSigint);
     }
@@ -365,11 +693,46 @@ export async function main(options: WorkerMainOptions = {}): Promise<void> {
       identity: shutdownReceiptIdentity,
     });
   }
+  return { restartForAgentChange };
+}
+
+function startLocalMcpDiscovery(
+  client: WorkerApiClient,
+  allowlist: readonly string[],
+): { stop(): void } {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const pass = async () => {
+    const outcomes = await discoverLocalMcpServers(client, {
+      allowlist,
+      signal: controller.signal,
+    }).catch(() => []);
+    for (const outcome of outcomes) {
+      if (outcome.failure !== null) {
+        console.error(JSON.stringify({
+          event: "local_mcp_discovery_failed",
+          connectionId: outcome.connectionId,
+          code: outcome.failure,
+        }));
+      }
+    }
+    if (!controller.signal.aborted) {
+      timer = setTimeout(pass, LOCAL_MCP_DISCOVERY_INTERVAL_MS);
+    }
+  };
+  timer = setTimeout(pass, 60_000);
+  return {
+    stop() {
+      controller.abort();
+      clearTimeout(timer);
+    },
+  };
 }
 
 if (import.meta.main) {
   let monitoring = disabledMonitoring;
   let failed = false;
+  let restartForAgentChange = false;
   try {
     const config = readWorkerConfig();
     monitoring = await initializeDenoMonitoring(
@@ -377,7 +740,7 @@ if (import.meta.main) {
       "worker",
       config.serverUrl,
     );
-    await main({ config, monitoring });
+    ({ restartForAgentChange } = await main({ config, monitoring }));
   } catch (error) {
     failed = true;
     monitoring.capture(error);
@@ -393,4 +756,8 @@ if (import.meta.main) {
     await monitoring.close();
   }
   if (failed) Deno.exit(1);
+  if (restartForAgentChange) {
+    console.log("worker restarting: installed coding agents changed");
+    Deno.exit(AGENTS_CHANGED_EXIT_CODE);
+  }
 }

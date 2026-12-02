@@ -1,5 +1,29 @@
 Bakery
-Copyright 2026 Mark Tripoli
+Copyright 2026 Trike Solutions LLC
 
-Licensed under the Apache License, Version 2.0 in "LICENSE", unless a file
-states otherwise.
+Bakery is dual-licensed. Use it under the GNU Affero General Public License,
+version 3 only (AGPL-3.0-only), in "LICENSE", or under a commercial license
+from Trike Solutions LLC (mark@trikesolutions.com).
+
+These parts are licensed under the Apache License, Version 2.0 instead, each
+with its own "LICENSE" file:
+
+- packages/cli
+- packages/workflow-sdk
+- packages/integration-sdk
+- packages/contracts, together with docs/technical-design/api-catalog.json
+- packages/i18n
+
+Skills that come with Bakery carry the license stated in their own metadata.
+Third-party software keeps its own license.
+
+Third-party software shipped with Bakery's web app
+
+- React Flow (@xyflow/react, @xyflow/system), MIT licence, Copyright (c) webkid
+  GmbH. It draws the workflow canvas; its small "React Flow" attribution link
+  stays on the canvas. https://github.com/xyflow/xyflow
+- elkjs, the Eclipse Layout Kernel compiled to JavaScript, dual-licensed
+  EPL-2.0 OR GPL-3.0-or-later, unmodified. Under Bakery's AGPL-3.0-only license
+  it is used under GPL-3.0-or-later; under a commercial license it is used under
+  EPL-2.0. It lays out the workflow canvas in a browser worker. Source and
+  licence: https://github.com/kieler/elkjs

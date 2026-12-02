@@ -41,7 +41,7 @@ import {
   answerQuestion,
   approve,
   axeClean,
-  controlButton,
+  chooseWorkflow,
   conversationRegion,
   DESKTOP,
   fillComposer,
@@ -63,6 +63,7 @@ import {
   stepRow,
   TERMINAL_RUN_STATUSES,
 } from "./helpers/m1-journey-ui.ts";
+import { cancelRun, runActionsTrigger } from "./helpers/run-actions.ts";
 import {
   type Artifact,
   assertCompleted,
@@ -647,23 +648,59 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   await page.goto("/machines/new");
   await expect(page.getByTestId("machine-wizard")).toBeVisible();
   await axeClean(page, "/machines/new");
-  // Name and system match what the worker registers with (worker.env); the
-  // server compares them at registration (it treats x86_64 and x64 as one).
-  await page.getByLabel("Name").fill("m1-claude-worker");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("radio", { name: /Claude Code/ }).check({
-    force: true,
-  });
-  const created = page.waitForResponse((response) =>
-    new URL(response.url()).pathname === "/v1/worker-enrollments" &&
-    response.request().method() === "POST"
-  );
-  await page.getByRole("button", { name: "Continue" }).click();
-  const response = await created;
-  expect(response.request().headers()["idempotency-key"]).toBeTruthy();
-  expect(response.status()).toBe(201);
-  const enrollmentId =
-    ((await response.json()) as { enrollmentId: string }).enrollmentId;
+  // The enrollment's system and processor must be the ones the worker
+  // registers with: the server refuses a mismatch (it treats x86_64 and x64 as
+  // one). The wizard offers Linux arm64 and Linux x86_64 and chooses neither for
+  // the person, so the journey chooses the row that is the host's own.
+  // BAKERY_M1_ENROLL_VIA_API=1 makes the setup through the API instead and
+  // finishes it on the wizard's own page, so the same steps are proved.
+  const hostProcessor = process.arch === "arm64" ? "arm64" : "x64";
+  const viaWizard = process.env.BAKERY_M1_ENROLL_VIA_API !== "1";
+  let enrollmentId: string;
+  if (viaWizard) {
+    await page.getByLabel("Name").fill("m1-claude-worker");
+    // Nothing is chosen for the person: choose the host's own row.
+    const hostRow = page.getByRole("radio", {
+      name: hostProcessor === "arm64" ? /Linux.*arm64/ : /Linux.*x86_64/,
+    });
+    await hostRow.check({ force: true });
+    await expect(hostRow).toBeChecked();
+    const created = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/v1/worker-enrollments" &&
+      response.request().method() === "POST"
+    );
+    await page.getByRole("button", { name: "Continue" }).click();
+    const response = await created;
+    expect(response.request().headers()["idempotency-key"]).toBeTruthy();
+    expect(response.status()).toBe(201);
+    enrollmentId =
+      ((await response.json()) as { enrollmentId: string }).enrollmentId;
+  } else {
+    const made = await api.create("/v1/worker-enrollments", {
+      name: "m1-claude-worker",
+      os: "linux",
+      architecture: hostProcessor,
+      capabilities: ["git", "shell", "web", "model"],
+      slots: 1,
+    });
+    const first = String(made.enrollmentId);
+    // The setup code is shown once and was not shown here: new settings cancel
+    // this setup and make a replacement. The worker registers with the
+    // replacement, so every later step follows the replacement's id, not this one.
+    await page.goto(`/machines/new?finish=${first}`);
+    const replaced = page.waitForResponse((response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname.startsWith(
+        `/v1/worker-enrollments/${first}`,
+      )
+    );
+    await page.getByRole("button", { name: "Get new settings" }).click();
+    const replacement = await replaced;
+    expect(replacement.ok(), `replacement: ${replacement.status()}`).toBe(true);
+    enrollmentId =
+      ((await replacement.json()) as { enrollmentId: string }).enrollmentId;
+    expect(enrollmentId, "the replacement is a new setup").not.toBe(first);
+  }
   remember("enrollmentId", enrollmentId);
 
   // The one-time reveal: the code is on screen once; it goes to a 0600 file the
@@ -688,11 +725,8 @@ test("P3 worker: Machines UI enrollment, token reveal, worker start, truthful re
   }
 
   await startWorker();
-  // The page polls the enrollment and says so when the machine registers.
   await expect(
-    page.getByText(
-      "m1-claude-worker is connected. One thing left: sign in to Claude Code.",
-    ),
+    page.getByText("m1-claude-worker is connected. It found Claude Code."),
   ).toBeVisible({
     timeout: 5 * MINUTE,
   });
@@ -755,7 +789,6 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   const observer = observe(page, needles());
   await fundedStep("P4 coordinator turns");
 
-  // Plan first creates the task and no run.
   await page.goto("/tasks/new");
   await fillComposer(
     page,
@@ -777,12 +810,16 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
   remember("conversationId", j.conversationId);
   await expect(conversationRegion(page)).toBeVisible();
   await expect(page.locator('[data-stage="plan"]')).toContainText(
-    "Waits for your approval",
+    "Human approval",
   );
   expect(await runsOf(api, j.taskId)).toHaveLength(0);
-  await axeClean(page, "/tasks/<id> empty conversation");
+  await expect(page.getByRole("log").getByText(M1_TASK_TITLE).first())
+    .toBeVisible();
+  await axeClean(page, "/tasks/<id> brief as first message");
 
-  // Discuss shares a message and starts no agent turn.
+  const turnsBeforeDiscuss = (await api.get<{ items: unknown[] }>(
+    `/v1/conversations/${j.conversationId}/turns`,
+  )).items.length;
   await say(page, "Discuss", "Let's keep this change tiny and exact.");
   await expect(page.getByRole("log").getByText("keep this change tiny"))
     .toBeVisible();
@@ -790,7 +827,7 @@ test("P4 plan: a real coordinator turn, a question, a revision and a refused sta
     (await api.get<{ items: unknown[] }>(
       `/v1/conversations/${j.conversationId}/turns`,
     )).items,
-  ).toHaveLength(0);
+  ).toHaveLength(turnsBeforeDiscuss);
 
   // Ask agent: the real coordinator turn must pause at a real question.
   await say(page, "Ask agent", M1_PLAN_REQUEST);
@@ -1071,6 +1108,7 @@ test("P6 approve and run: revision 2 by keyboard, one run on the enrolled host",
   )).toHaveCount(0);
   await fundedStep("P6 executor run");
   // A double click on Start run admits one run, not two.
+  await chooseWorkflow(page);
   await startRunButton(page).dblclick();
   await expect.poll(
     async () => (await api.get<Task>(`/v1/tasks/${j.taskId}`)).currentRunId,
@@ -1332,7 +1370,10 @@ test("P8 faults on a run: lost response, offline window, worker killed mid-run, 
     title,
     task.description,
   );
-  await form.getByRole("button", { name: "Start task", exact: true }).click();
+  await form.getByRole("button", {
+    name: "Create task and start run",
+    exact: true,
+  }).click();
   const retry = form.getByRole("button", {
     name: "Retry submission",
     exact: true,
@@ -1471,7 +1512,10 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     title,
     cancelTask.description,
   );
-  await form.getByRole("button", { name: "Start task", exact: true }).click();
+  await form.getByRole("button", {
+    name: "Create task and start run",
+    exact: true,
+  }).click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   const cancelTaskId = page.url().split("/").at(-1)!;
   remember("cancelTaskId", cancelTaskId);
@@ -1481,9 +1525,8 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
   await expect(stepRow(page, "Implement")).toContainText("Running", {
     timeout: 12 * MINUTE,
   });
-  const cancel = controlButton(page, "Request cancellation");
-  await expect(cancel).toBeEnabled({ timeout: 90_000 });
-  await cancel.click();
+  await expect(runActionsTrigger(page)).toBeVisible({ timeout: 90_000 });
+  await cancelRun(page);
   const winner = await untilTerminal(api, cancelRunId, 10 * MINUTE);
   expect(["canceled", "completed"], "the server's winner").toContain(winner);
   await expect(runStatus(page)).toContainText(STATUS_LABEL[winner], {
@@ -1518,7 +1561,10 @@ test("P9 changes, cancel and recover: revision 3, a cancelled run, a run queued 
     queuedTitle,
     queuedTask.description,
   );
-  await queuedForm.getByRole("button", { name: "Start task", exact: true })
+  await queuedForm.getByRole("button", {
+    name: "Create task and start run",
+    exact: true,
+  })
     .click();
   await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 60_000 });
   const recoverTaskId = page.url().split("/").at(-1)!;
@@ -1595,7 +1641,12 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   await say(page, "Ask agent", M1_PLAN_ONLY_REQUEST);
   await expect(approve(page, 1)).toBeEnabled({ timeout: 8 * MINUTE });
   await page.getByRole("button", { name: "Reject", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Reject", exact: true })
+    .click();
   await expect(page.getByText("You rejected revision 1")).toBeVisible();
+  await chooseWorkflow(page);
   await startRunButton(page).click();
   await expect(page.getByText("The server did not admit the run."))
     .toBeVisible({ timeout: 30_000 });
@@ -1707,6 +1758,7 @@ test("P10 negatives: reject, expiry, stale and duplicate approvals never execute
   );
   expect(approvedReadThrough.status, "API read-through status").toBe("expired");
   // Start run, with no approval to send and with the expired one, is refused.
+  await chooseWorkflow(page);
   await startRunButton(page).click();
   await expect(page.getByText("The server did not admit the run."))
     .toBeVisible({ timeout: 30_000 });

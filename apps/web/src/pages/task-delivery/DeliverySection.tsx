@@ -1,27 +1,43 @@
-import { useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@bakery/i18n";
 import { useBakeryApi } from "../../api/context.tsx";
-import type { ApiFailure } from "../../api/client.ts";
+import type { ApiFailure, RunResponse } from "../../api/client.ts";
 import {
   approvalsQueryOptions,
   artifactsListQueryOptions,
   artifactVersionsQueryOptions,
+  effectiveAccessQueryOptions,
+  mergeAttemptsQueryOptions,
+  mergeEntriesQueryOptions,
   pullRequestsQueryOptions,
   reviewFindingsQueryOptions,
   runChecksQueryOptions,
   runDeliveryDecisionsQueryOptions,
+  runDeliveryQueryOptions,
+  runDeploymentsQueryOptions,
   runOutputStepIdsQueryOptions,
+  runQueryOptions,
   runReviewsQueryOptions,
 } from "../../api/query.ts";
 import { useProtectedScope } from "../../app/query-scope-context.tsx";
 import { protectedQueryKey } from "../../app/query-scope.ts";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { approvalsForRun, type DeliveryModel, deliveryModel } from "./model.ts";
+import {
+  approvalsForRun,
+  choosePullRequest,
+  type DeliveryModel,
+  deliveryModel,
+} from "./model.ts";
+import { useMerge } from "./use-merge.ts";
 import { useApprovalDecision } from "./use-approval-decision.ts";
+import { useGoBack } from "./use-go-back.ts";
+import { useMoreTries } from "./use-more-tries.ts";
+import { deliveryTrace, mayDo } from "./trace.ts";
 import {
   DeliverySectionView,
   type DeliveryViewState,
+  type TriesOffer,
 } from "./DeliverySectionView.tsx";
 
 /**
@@ -101,6 +117,7 @@ export function DeliverySection(
   {
     baseSha,
     enabled,
+    limitStop = null,
     offline,
     onOpenRules,
     onTellBakery,
@@ -112,6 +129,7 @@ export function DeliverySection(
     runId: string;
     enabled: boolean;
     baseSha: string | null;
+    limitStop?: RunResponse["limitStop"];
     paused: boolean;
     offline: boolean;
     onTellBakery: () => void;
@@ -119,6 +137,7 @@ export function DeliverySection(
   }>,
 ) {
   const api = useBakeryApi();
+  const queryClient = useQueryClient();
   const scope = useProtectedScope();
   const { locale, timeZone } = useI18n();
   const revisionHeadSha = useRevisionHeadSha(taskId, runId, enabled);
@@ -137,6 +156,14 @@ export function DeliverySection(
     enabled,
     refetchInterval: 5000,
   });
+  const traceRead = useQuery({
+    ...runDeliveryQueryOptions(api, scope, runId),
+    enabled,
+    refetchInterval: 5000,
+  });
+  const trace = traceRead.data === undefined
+    ? null
+    : deliveryTrace(traceRead.data);
   // The approvals read never blocks the section: a task whose workflow asks for
   // no approval has none, and a refused read only means none is shown.
   const approvals = useQuery({
@@ -167,6 +194,47 @@ export function DeliverySection(
     refetchInterval: 5000,
   });
 
+  // The chosen pull request's merge attempts, newest first. Like the pull
+  // requests read it never blocks the section: without it nothing about merging
+  // is offered, and an unknown outcome is only ever read from here.
+  const chosen = choosePullRequest(pullRequests.data?.items ?? [], runId);
+  const mergeAttempts = useQuery({
+    ...mergeAttemptsQueryOptions(api, scope, chosen?.id ?? ""),
+    enabled: enabled && chosen !== undefined && chosen.status === "open",
+    refetchInterval: 5000,
+  });
+
+  // The chosen pull request's queued merges, newest first: what Bakery is
+  // doing about a merge, and why it stopped one. Like the attempts it never
+  // blocks the section; without it no merge is offered.
+  const mergeEntries = useQuery({
+    ...mergeEntriesQueryOptions(api, scope, chosen?.id ?? ""),
+    enabled: enabled && chosen !== undefined && chosen.status === "open",
+    refetchInterval: 5000,
+  });
+
+  const merged = chosen?.status === "merged" && chosen.mergedSha !== null;
+  const deployments = useQuery({
+    ...runDeploymentsQueryOptions(api, scope, runId),
+    enabled: enabled && merged,
+    refetchInterval: 5000,
+  });
+  const outOfTries =
+    decisions.data?.items.some((entry) =>
+      entry.decision === "stop" && entry.reason === "repair_cycles_exhausted"
+    ) ?? false;
+  const access = useQuery({
+    ...effectiveAccessQueryOptions(api, scope),
+    enabled: enabled && (merged || outOfTries || limitStop !== null),
+  });
+  const mayDeploy = access.data?.role === "admin" ||
+    access.data?.role === "developer";
+  const mayGiveMoreTriesByRole = access.data?.role === "admin" ||
+    access.data?.capabilities.includes("review:accept") === true;
+  const mayGiveMoreTries = outOfTries
+    ? mayDo(trace, "allow_more_tries", mayGiveMoreTriesByRole)
+    : mayGiveMoreTriesByRole;
+
   const reads = [checks, reviews, decisions];
   const failed = [...reads, findings].find((read) => read.isError);
   const state: DeliveryViewState = failed !== undefined
@@ -185,23 +253,105 @@ export function DeliverySection(
       decisions: decisions.data?.items ?? [],
       approvals: approvalsForRun(approvals.data?.items ?? [], runId),
       pullRequests: pullRequests.data?.items ?? [],
+      // A pull request whose attempts or queued merges could not be read offers
+      // no merge: an unknown outcome or a merge under way might be hidden there.
+      mergeAttempts: mergeAttempts.isError ? [] : mergeAttempts.data?.items ??
+        [],
+      mergeEntries: mergeEntries.isError ? [] : mergeEntries.data?.items ?? [],
+      // A refused read of the queued merges is a person who may not see the
+      // queue, and who cannot merge either, so it hides nothing they could use.
+      mergeUnavailable: chosen !== undefined && chosen.status === "open" &&
+        (mergeAttempts.isError ||
+          (mergeEntries.isError && !forbidden(mergeEntries.error))),
       // A refusal means this person cannot see approvals, so none is shown;
       // any other failure means one may be waiting that could not be read.
       approvalsUnavailable: approvals.isError && !forbidden(approvals.error),
+      deployments: merged && !deployments.isError
+        ? (deployments.data?.items ?? []).map((item) => ({
+          ...item,
+          previousCommitSha: item.previousCommitSha ?? null,
+          rollbackFailed: item.rollbackFailed ?? false,
+        }))
+        : [],
+      mayDeploy: mayDo(trace, "rollback", mayDeploy),
       revisionHeadSha,
       baseSha,
+      limitStop,
       paused,
     })
     : null;
   const refreshDecision = useCallback(async () => {
-    await Promise.all([approvals.refetch(), decisions.refetch()]);
-  }, [approvals.refetch, decisions.refetch]);
+    await Promise.all([
+      approvals.refetch(),
+      decisions.refetch(),
+      traceRead.refetch(),
+    ]);
+  }, [approvals.refetch, decisions.refetch, traceRead.refetch]);
+  const refreshMerge = useCallback(async () => {
+    await Promise.all([
+      pullRequests.refetch(),
+      mergeAttempts.refetch(),
+      mergeEntries.refetch(),
+      traceRead.refetch(),
+    ]);
+  }, [
+    pullRequests.refetch,
+    mergeAttempts.refetch,
+    mergeEntries.refetch,
+    traceRead.refetch,
+  ]);
+  const refreshRelease = useCallback(async () => {
+    await Promise.all([deployments.refetch(), traceRead.refetch()]);
+  }, [deployments.refetch, traceRead.refetch]);
+  const mergeAction = useMerge(refreshMerge);
+  const refreshTries = useCallback(async () => {
+    await Promise.all([
+      decisions.refetch(),
+      checks.refetch(),
+      reviews.refetch(),
+      traceRead.refetch(),
+      queryClient.invalidateQueries({
+        queryKey: runQueryOptions(api, scope, runId).queryKey,
+      }),
+    ]);
+  }, [
+    decisions.refetch,
+    checks.refetch,
+    reviews.refetch,
+    traceRead.refetch,
+    queryClient,
+    api,
+    scope,
+    runId,
+  ]);
+  const goBackAction = useGoBack(refreshRelease);
+  const moreTriesAction = useMoreTries(runId, refreshTries);
+  const [triesOffer, setTriesOffer] = useState<TriesOffer | null>(null);
+  const stillStoppedAt = async (allowed: number) => {
+    const read = await queryClient.fetchQuery({
+      ...runQueryOptions(api, scope, runId),
+      staleTime: 0,
+    }).catch(() => null);
+    return read === null || read.limitStop?.allowed === allowed;
+  };
+  const giveMoreTries = (tries: number) => {
+    const allowed = triesOffer?.allowed ?? null;
+    return moreTriesAction.allow(
+      tries,
+      allowed === null ? undefined : () => stillStoppedAt(allowed),
+    );
+  };
   const decision = useApprovalDecision(
     model?.approval ?? null,
     refreshDecision,
   );
   // No changes yet: the section is not drawn at all.
-  if (state === "ready" && model !== null && !model.visible) return null;
+  if (
+    state === "ready" && model !== null && !model.visible &&
+    triesOffer === null
+  ) {
+    return null;
+  }
 
   const updatedAt = Math.max(
     checks.dataUpdatedAt,
@@ -219,7 +369,21 @@ export function DeliverySection(
       decisionPhase={decision.phase}
       model={model}
       offline={offline}
+      mergePhase={mergeAction.phase}
+      mergeTarget={mergeAction.target}
+      onCheckAgain={mergeAction.checkAgain}
+      onClearMerge={mergeAction.clear}
+      goBackPhase={goBackAction.phase}
+      onClearGoBack={goBackAction.clear}
+      mayGiveMoreTries={mayGiveMoreTries}
+      moreTriesPhase={moreTriesAction.phase}
+      onClearMoreTries={moreTriesAction.clear}
+      onGiveMoreTries={giveMoreTries}
+      onTriesOffer={setTriesOffer}
+      triesOffer={triesOffer}
       onDecide={decision.decide}
+      onGoBack={goBackAction.goBack}
+      onMerge={mergeAction.merge}
       onOpenRules={onOpenRules}
       onRetryApprovals={() => void approvals.refetch()}
       onRetry={() => {
@@ -231,6 +395,8 @@ export function DeliverySection(
             findings,
             approvals,
             pullRequests,
+            mergeAttempts,
+            mergeEntries,
           ]
         ) {
           if (read.isError) void read.refetch();
@@ -238,6 +404,7 @@ export function DeliverySection(
       }}
       onTellBakery={onTellBakery}
       state={state}
+      trace={trace}
     />
   );
 }

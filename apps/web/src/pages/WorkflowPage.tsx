@@ -19,6 +19,7 @@ import {
   effectiveAccessQueryOptions,
   libraryAgentsQueryOptions,
   workflowQueryOptions,
+  workflowVersionSkillsQueryOptions,
   workflowVersionsQueryOptions,
 } from "../api/query.ts";
 import {
@@ -27,6 +28,7 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -43,13 +45,23 @@ import {
   defaultVersion,
   exportFileName,
   newestFirst,
+  stepName,
   versionState,
 } from "./library/workflow-state.ts";
 import { stepsOfTree, treeOf } from "./library/workflow-tree.ts";
 import { WorkflowDiagram } from "./library/WorkflowDiagram.tsx";
+import { DraftKeptNotice } from "./library/DraftKeptNotice.tsx";
+import { leftoverDraftOf, rewriteDraft } from "./library/leftover-draft.ts";
+import { startCardOf } from "./library/start-card.ts";
+import { startsOfVersion } from "./library/start-list.ts";
+import { DiagramViewSwitch, useDiagramView } from "./library/diagram-view.tsx";
 
 /** How many versions the Versions card lists before "Show all". */
 const CARD_VERSIONS = 5;
+type Replaced = Readonly<{
+  used: WorkflowVersionResponse;
+  wasInUse: WorkflowVersionResponse;
+}>;
 // A read-only diagram reports nothing: the problems in it belong to a draft.
 const EMPTY_PROBLEMS: ReadonlyMap<string, string> = new Map();
 
@@ -80,6 +92,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
   const navigate = useNavigate();
+  const [diagramView, setDiagramView] = useDiagramView();
   const queryClient = useQueryClient();
   const { translate, locale, timeZone } = useI18n();
   useRestoreOrganizationScope();
@@ -113,6 +126,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   const [name, setName] = useState("");
   const [tried, setTried] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // What an export left out, said once after the file is saved (#431).
+  const [exported, setExported] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
 
   const date = (value: string) =>
@@ -139,10 +154,37 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
         idempotencyKey: crypto.randomUUID(),
       });
       if (!result.ok) throw result.error;
+      const used = all.find((version) => version.id === versionId);
+      const wasInUse = all.find((version) =>
+        version.id === current.activeVersionId
+      );
+      if (used !== undefined && wasInUse !== undefined) {
+        await rewriteLeftover({ used, wasInUse });
+      }
       return result.data;
     },
     onSettled: refresh,
   });
+  const [draftKept, setDraftKept] = useState<Replaced | null>(null);
+  const [rewriting, setRewriting] = useState(false);
+  const rewriteLeftover = async (replaced: Replaced) => {
+    const leftover = leftoverDraftOf(all, replaced.wasInUse);
+    if (leftover === undefined) {
+      setDraftKept(null);
+      return;
+    }
+    setRewriting(true);
+    const written = await rewriteDraft(
+      api,
+      organizationId,
+      workflowId,
+      leftover,
+      replaced.used,
+    );
+    setDraftKept(written ? null : replaced);
+    setRewriting(false);
+    refresh();
+  };
   const update = useMutation({
     mutationKey: ["workflows.update"],
     mutationFn: async (
@@ -257,11 +299,67 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+    void sayWhatExportLeftOut(version);
   };
 
+  // A private skill is not in the file: say how many, and for which steps the
+  // person who imports it will be asked to choose one. The file is already saved,
+  // so a failed read says nothing rather than getting in the way.
+  const sayWhatExportLeftOut = async (version: WorkflowVersionResponse) => {
+    setExported(null);
+    try {
+      const read = await queryClient.fetchQuery(
+        workflowVersionSkillsQueryOptions(
+          api,
+          scope,
+          workflowId,
+          version.id,
+          version.digest,
+        ),
+      );
+      const left = read.items.filter((item) => item.scope === "personal");
+      if (left.length === 0) return;
+      const paths = new Set(left.map((item) => item.stepPath));
+      const spec = version.normalizedSpec as { steps?: unknown } | null;
+      const ids = Array.isArray(spec?.steps)
+        ? spec.steps.map((raw: unknown) => (raw as { id?: unknown })?.id)
+        : [];
+      const drawn = stepsOfTree(treeOf(version.normalizedSpec));
+      const names = [...paths].map((path) => {
+        const index = Number(path.replace("/steps/", ""));
+        const step = drawn.find((one) => one.id === ids[index]);
+        return step === undefined ? null : stepName(step, translate);
+      });
+      setExported(
+        translate("library.workflow.export.privateSkills" as never, {
+          count: left.length,
+          steps: paths.size,
+          step: names[0] ?? "",
+        } as never),
+      );
+    } catch {
+      // The file is saved; the note is a courtesy.
+    }
+  };
+
+  const workflowOn = current?.enabled !== false;
   const stateBadge = (version: WorkflowVersionResponse) => {
-    const state = versionState(version, activeId);
-    return state === "inUse"
+    const state = versionState(version, activeId, workflowOn);
+    return state === "paused"
+      ? (
+        <UI.Inline gap="compact">
+          <UI.Badge tone="neutral">
+            {translate("library.workflow.versions.paused" as never)}
+          </UI.Badge>
+          <UI.HelpTip
+            closeLabel={translate("core.actions.close")}
+            label={translate("library.workflow.versions.paused" as never)}
+          >
+            {translate("library.workflow.versions.pausedHelp" as never)}
+          </UI.HelpTip>
+        </UI.Inline>
+      )
+      : state === "inUse"
       ? (
         <UI.Inline gap="compact">
           <UI.Badge tone="success">
@@ -295,7 +393,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   };
 
   const versionRow = (version: WorkflowVersionResponse, sheet: boolean) => {
-    const state = versionState(version, activeId);
+    const state = versionState(version, activeId, workflowOn);
     const isShown = shown?.id === version.id;
     return (
       <div
@@ -310,73 +408,75 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
           })}
           status={stateBadge(version)}
         >
-          <UI.Text variant="caption">
-            {state === "draft"
-              ? translate("library.workflow.versions.changed" as never, {
-                date: date(version.updatedAt),
-              })
-              : translate("library.workflow.versions.created" as never, {
-                date: date(version.createdAt),
-              })}
-          </UI.Text>
-          {sheet
-            ? (
-              <UI.Text variant="caption">
-                {translate("library.workflow.versions.fingerprint" as never)}
-                {": "}
-                <UI.DataText>{version.digest.slice(0, 12)}</UI.DataText>
-              </UI.Text>
-            )
-            : null}
-          <UI.Inline gap="compact">
-            {canManage && canUse(version, activeId)
-              ? (
-                <UI.Button
-                  variant="secondary"
-                  disabled={offline || pending}
-                  onClick={() => open({ kind: "use", version })}
-                >
-                  {translate("library.workflow.versions.use" as never)}
-                </UI.Button>
-              )
-              : null}
-            {sheet || state !== "retired"
-              ? isShown
-                ? (
-                  <UI.Text variant="muted">
-                    {translate("library.workflow.versions.shown" as never)}
-                  </UI.Text>
-                )
-                : (
-                  <UI.Inline gap="compact" data-view-link="">
-                    <UI.Link
-                      href={`/library/workflows/${workflowId}?version=${version.id}`}
-                      aria-label={translate(
-                        "library.workflow.versions.viewNamed" as never,
-                        { version: version.revision },
-                      )}
-                      onClick={(event) => {
-                        event.preventDefault();
-                        setViewing(version.id);
-                        if (sheet) close();
-                      }}
-                    >
-                      {translate("library.workflow.versions.view" as never)}
-                    </UI.Link>
-                  </UI.Inline>
-                )
-              : null}
+          <UI.Stack gap="compact">
+            <UI.Text variant="caption">
+              {state === "draft"
+                ? translate("library.workflow.versions.changed", {
+                  date: date(version.updatedAt),
+                })
+                : translate("library.workflow.versions.created", {
+                  date: date(version.createdAt),
+                })}
+            </UI.Text>
             {sheet
               ? (
-                <UI.Button
-                  variant="quiet"
-                  onClick={() => exportVersion(version)}
-                >
-                  {translate("library.workflow.export" as never)}
-                </UI.Button>
+                <UI.Text variant="caption">
+                  {translate("library.workflow.versions.fingerprint")}
+                  {": "}
+                  <UI.DataText>{version.digest.slice(0, 12)}</UI.DataText>
+                </UI.Text>
               )
               : null}
-          </UI.Inline>
+            <UI.Inline gap="compact">
+              {canManage && canUse(version, activeId)
+                ? (
+                  <UI.Button
+                    variant="secondary"
+                    disabled={offline || pending}
+                    onClick={() => open({ kind: "use", version })}
+                  >
+                    {translate("library.workflow.versions.use")}
+                  </UI.Button>
+                )
+                : null}
+              {sheet || state !== "retired"
+                ? isShown
+                  ? (
+                    <UI.Text variant="muted">
+                      {translate("library.workflow.versions.shown")}
+                    </UI.Text>
+                  )
+                  : (
+                    <UI.Inline gap="compact" data-view-link="">
+                      <UI.Link
+                        href={`/library/workflows/${workflowId}?version=${version.id}`}
+                        aria-label={translate(
+                          "library.workflow.versions.viewNamed",
+                          { version: version.revision },
+                        )}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          setViewing(version.id);
+                          if (sheet) close();
+                        }}
+                      >
+                        {translate("library.workflow.versions.view")}
+                      </UI.Link>
+                    </UI.Inline>
+                  )
+                : null}
+              {sheet
+                ? (
+                  <UI.Button
+                    variant="quiet"
+                    onClick={() => exportVersion(version)}
+                  >
+                    {translate("library.workflow.export")}
+                  </UI.Button>
+                )
+                : null}
+            </UI.Inline>
+          </UI.Stack>
         </UI.StackedRow>
       </div>
     );
@@ -447,7 +547,8 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
                 action={
                   <UI.Button
                     variant="secondary"
-                    onClick={() => void navigate({ to: "/library" })}
+                    onClick={() =>
+                      void navigate(leaveDeadEnd({ to: "/library" }))}
                   >
                     {translate("library.workflow.back" as never)}
                   </UI.Button>
@@ -498,6 +599,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
   // The same tree the editor draws, so a step Bakery cannot read keeps its
   // place here instead of vanishing (design-ux's ruling on #67).
   const tree = treeOf(shown?.normalizedSpec);
+  const shownStart = startCardOf(startsOfVersion(shown?.starts), translate);
   const badge = !current.enabled
     ? (
       <UI.Badge tone="neutral">
@@ -674,6 +776,20 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               </UI.InlineNotice>
             )
             : null}
+          {draftKept === null ? null : (
+            <DraftKeptNotice
+              onRetry={() => void rewriteLeftover(draftKept)}
+              pending={rewriting}
+              version={draftKept.used.revision}
+            />
+          )}
+          {exported === null
+            ? null
+            : (
+              <UI.Toast tone="success" onDismiss={() => setExported(null)}>
+                {exported}
+              </UI.Toast>
+            )}
           {dialog === null ? failureNotice : null}
           {noneInUse
             ? (
@@ -708,6 +824,9 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             : null}
           <UI.ListSection
             flush
+            actions={
+              <DiagramViewSwitch onChange={setDiagramView} view={diagramView} />
+            }
             data-testid="workflow-steps"
             title={shown === null
               ? translate("library.workflow.versions.none" as never)
@@ -717,6 +836,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
             variant="list"
           >
             <WorkflowDiagram
+              {...(shownStart === undefined ? {} : { start: shownStart })}
               tree={tree}
               selectedId={null}
               problems={EMPTY_PROBLEMS}
@@ -731,6 +851,7 @@ export function WorkflowPage({ workflowId }: { readonly workflowId: string }) {
               onPick={() => {}}
               onPickClose={() => {}}
               detail={(_uses, id) => agentLine(id)}
+              view={diagramView}
             />
           </UI.ListSection>
           <UI.ListSection

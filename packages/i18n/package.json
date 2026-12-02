@@ -1,6 +1,7 @@
 {
   "name": "@bakery/i18n",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "exports": {
@@ -14,6 +15,6 @@
     "build": "deno check src/index.ts scripts/validate-catalogs.ts scripts/pseudo.ts && pnpm validate"
   },
   "dependencies": {
-    "intl-messageformat": "11.2.15"
+    "intl-messageformat": "12.2.1"
   }
 }

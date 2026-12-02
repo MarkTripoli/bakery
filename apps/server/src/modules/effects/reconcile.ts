@@ -10,6 +10,7 @@ import {
   type DispatchDeps,
   standaloneSnapshots,
 } from "./dispatch.ts";
+import { confirmMcpEffect, isMcpEffect } from "./mcp.ts";
 import { observeProviderRequests } from "./observe.ts";
 import {
   casReconcileLease,
@@ -41,7 +42,7 @@ export type ReconcileEffectInput = z.input<typeof ReconcileEffectInputSchema>;
 
 /** How a reconciliation call ended. `skipped` means no check ran because nobody could take the lease. */
 export type ReconcileResult = Readonly<{
-  outcome: "confirmed" | "uncertain" | "skipped";
+  outcome: "confirmed" | "failed" | "uncertain" | "skipped";
   effect: ExternalEffectRow;
 }>;
 
@@ -150,7 +151,9 @@ export async function reconcileEffect(
     );
     if (written) {
       return {
-        outcome: written.status === "confirmed" ? "confirmed" : "uncertain",
+        outcome: written.status === "confirmed" || written.status === "failed"
+          ? written.status
+          : "uncertain",
         effect: written,
       };
     }
@@ -172,6 +175,41 @@ export async function reconcileEffect(
     confirmed: null,
     evidence: evidenceOf({ attempt, requests, outcome, error }),
   });
+
+  if (isMcpEffect(effect)) {
+    const checked = await confirmMcpEffect({
+      ...(deps.mcp === undefined ? {} : { mcp: deps.mcp }),
+      deadlineMs: deps.deadlineMs ?? DEFAULT_DEADLINE_MS,
+    }, effect);
+    if (checked.kind === "uncertain") {
+      return await record(
+        uncertainCheck(checked.requests, checked.outcome, checked.error),
+      );
+    }
+    if (checked.kind === "failed") {
+      return await record({
+        confirmed: null,
+        failureCode: checked.failureCode,
+        evidence: evidenceOf({
+          attempt,
+          requests: checked.requests,
+          outcome: "failed",
+        }),
+      });
+    }
+    const bounded = confirmedOutcome(checked.result);
+    return await record({
+      confirmed: {
+        remoteId: bounded.remoteId,
+        safeResult: bounded.safeResult,
+      },
+      evidence: evidenceOf({
+        attempt,
+        requests: checked.requests,
+        outcome: "confirmed",
+      }),
+    });
+  }
 
   const snapshots = standaloneSnapshots(deps.database, deps.snapshotsFor);
   let admission;

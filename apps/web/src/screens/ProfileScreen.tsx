@@ -44,8 +44,6 @@ export type ProfileScreenProps = {
   readonly saveFailed: boolean;
   readonly dirty: boolean;
   readonly pending: boolean;
-  /** Opens Account & security, where the email is changed. */
-  readonly onChangeEmail: () => void;
   readonly onChange: (field: ProfileField, value: string) => void;
   readonly onSave: () => void;
   readonly onRetry: () => void;
@@ -69,7 +67,6 @@ export function ProfileScreen(
     image,
     errors,
     onChange,
-    onChangeEmail,
     onRefresh,
     onReload,
     onRetry,
@@ -155,38 +152,12 @@ export function ProfileScreen(
               : null}
             <UI.Field
               error={errors.name}
+              hint={translate("profile.nameHint")}
               htmlFor={PROFILE_FIELD_IDS.name}
               label={translate("profile.displayName")}
               layout="inline"
             >
               {field("name", { autoComplete: "name", required: true })}
-            </UI.Field>
-            <UI.Field
-              htmlFor={PROFILE_FIELD_IDS.firstName}
-              label={translate("profile.nameDetails")}
-              layout="inline"
-              note={translate("profile.optional")}
-            >
-              <UI.Inline
-                aria-label={translate("profile.nameDetails")}
-                role="group"
-                variant="split"
-              >
-                <UI.Field
-                  error={errors.firstName}
-                  htmlFor={PROFILE_FIELD_IDS.firstName}
-                  label={translate("profile.firstName")}
-                >
-                  {field("firstName", { autoComplete: "given-name" })}
-                </UI.Field>
-                <UI.Field
-                  error={errors.lastName}
-                  htmlFor={PROFILE_FIELD_IDS.lastName}
-                  label={translate("profile.lastName")}
-                >
-                  {field("lastName", { autoComplete: "family-name" })}
-                </UI.Field>
-              </UI.Inline>
             </UI.Field>
             <UI.Field
               error={errors.title}
@@ -227,15 +198,14 @@ export function ProfileScreen(
                     </UI.Badge>
                   )
                   : null}
-                <UI.Button onClick={onChangeEmail} variant="secondary">
-                  {translate("profile.changeEmail")}
-                </UI.Button>
               </UI.Inline>
             </UI.Field>
             <UI.Inline gap="compact">
               <UI.Button
-                disabled={isDisconnected(async) || !dirty}
-                loading={pending}
+                aria-busy={pending || undefined}
+                aria-disabled={!dirty || undefined}
+                disabled={isDisconnected(async)}
+                state={pending ? "loading" : dirty ? undefined : "disabled"}
                 type="submit"
               >
                 {translate(

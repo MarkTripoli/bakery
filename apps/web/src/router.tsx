@@ -5,6 +5,7 @@ import {
   createRouter,
   Navigate,
   redirect,
+  useLocation,
   useNavigate,
 } from "@tanstack/react-router";
 import { isUuid } from "@bakery/contracts/contracts";
@@ -23,28 +24,47 @@ import { installationStatus } from "./app/installation-status-cache.ts";
 import type { SessionController } from "./app/session.ts";
 import {
   AppLayout,
+  AppLoadingScreen,
   RouteError,
   RouteNotFound,
   RoutePending,
 } from "./shell/AppLayout.tsx";
+import { ROUTE_PENDING_MS } from "./shell/page-skeleton-variant.ts";
 import { TasksPage } from "./pages/TasksPage.tsx";
 import { IssuePage } from "./pages/IssuePage.tsx";
 import { ProjectsPage } from "./pages/ProjectsPage.tsx";
+import { BatchesListPage } from "./pages/BatchesListPage.tsx";
+import { BatchPage } from "./pages/BatchPage.tsx";
+import { BatchStartPage } from "./pages/BatchStartPage.tsx";
 import { IssuesPage } from "./pages/IssuesPage.tsx";
 import { IssueSettingsListPage } from "./pages/IssueSettingsListPage.tsx";
 import { IssueSettingsPage } from "./pages/IssueSettingsPage.tsx";
 import { LibraryPage } from "./pages/LibraryPage.tsx";
+import { FilesPage } from "./pages/FilesPage.tsx";
+import { FileVersionPage } from "./pages/FileVersionPage.tsx";
+import { folderPathOf } from "./pages/files/files-state.ts";
 import { AgentPage } from "./pages/AgentPage.tsx";
+import { EvaluationComparePage } from "./pages/EvaluationComparePage.tsx";
+import { EvaluationRunPage } from "./pages/EvaluationRunPage.tsx";
+import { AddSkillPage } from "./pages/AddSkillPage.tsx";
+import { SkillEditorPage } from "./pages/SkillEditorPage.tsx";
+import { SkillPage } from "./pages/SkillPage.tsx";
+import { SkillUpdatePage } from "./pages/SkillUpdatePage.tsx";
+import { skillFilter, skillSearch } from "./pages/library/skills-state.ts";
 import { BuiltInWorkflowPage } from "./pages/BuiltInWorkflowPage.tsx";
 import { WorkflowPage } from "./pages/WorkflowPage.tsx";
 import { MachinesPage } from "./pages/MachinesPage.tsx";
 import { MachineDetailPage } from "./pages/MachineDetailPage.tsx";
+import { MachineModelNewPage } from "./pages/MachineModelNewPage.tsx";
+import { MachineAddPage } from "./pages/MachineAddPage.tsx";
+import { MachineLinkPage } from "./pages/MachineLinkPage.tsx";
 import { MachineWizardPage } from "./pages/MachineWizardPage.tsx";
 import { TaskCoordinationPage } from "./pages/task-coordination/TaskCoordinationPage.tsx";
 import { WorkflowEditorPage } from "./pages/library/WorkflowEditorPage.tsx";
 import { AppearancePage } from "./pages/AppearancePage.tsx";
 import { HealthPage } from "./pages/HealthPage.tsx";
 import { SetupPage } from "./pages/SetupPage.tsx";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.tsx";
 import { SignInPage } from "./pages/SignInPage.tsx";
 import { TwoFactorChallengePage } from "./pages/TwoFactorChallengePage.tsx";
 import { RecoveryCodePage } from "./pages/RecoveryCodePage.tsx";
@@ -58,11 +78,13 @@ import {
   InstallationBreadcrumbs,
 } from "./shell/SettingsShellSlots.tsx";
 import { OrganizationSettingsPage } from "./pages/OrganizationSettingsPage.tsx";
+import { OrganizationStoragePage } from "./pages/OrganizationStoragePage.tsx";
 import {
   InstallationIntegrationsPage,
   parseRegistrationOutcome,
   REGISTRATION_OUTCOME_PARAMETER,
 } from "./pages/InstallationIntegrationsPage.tsx";
+import { parseIntegrationsTab } from "./screens/InstallationIntegrationsScreen.tsx";
 import { ScimConnectionPage } from "./pages/ScimConnectionPage.tsx";
 import { AuditEventsPage } from "./pages/AuditEventsPage.tsx";
 import { OrganizationAccessPage } from "./pages/OrganizationAccessPage.tsx";
@@ -70,7 +92,12 @@ import { OrganizationRepositoryRuleEditorPage } from "./pages/OrganizationReposi
 import { OrganizationRepositoryRulesPage } from "./pages/OrganizationRepositoryRulesPage.tsx";
 import { RepositoryPage } from "./pages/RepositoryPage.tsx";
 import { RepositoryRulesPage } from "./pages/RepositoryRulesPage.tsx";
+import { AgentSignInsPage } from "./pages/AgentSignInsPage.tsx";
 import { OrganizationRolesPage } from "./pages/OrganizationRolesPage.tsx";
+import { PluginAuthoringPage } from "./pages/PluginAuthoringPage.tsx";
+import { PluginFramePage } from "./pages/PluginFramePage.tsx";
+import { PluginPage } from "./pages/PluginPage.tsx";
+import { PluginsPage } from "./pages/PluginsPage.tsx";
 import {
   CONNECTION_ID_PARAMETER,
   CONNECTION_OUTCOME_PARAMETER,
@@ -80,6 +107,17 @@ import {
 import { ConnectionPage } from "./pages/integrations/ConnectionPage.tsx";
 import { SsoPage } from "./pages/SsoPage.tsx";
 import { InstallationSettingsPage } from "./pages/InstallationSettingsPage.tsx";
+import { AlertChannelPage } from "./pages/AlertChannelPage.tsx";
+import { AlertRulePage } from "./pages/AlertRulePage.tsx";
+import { InstallationAlertsPage } from "./pages/InstallationAlertsPage.tsx";
+import { InstallationMonitoringPage } from "./pages/InstallationMonitoringPage.tsx";
+import { MonitoringDestinationPage } from "./pages/MonitoringDestinationPage.tsx";
+import { InstallationBackupsPage } from "./pages/InstallationBackupsPage.tsx";
+import { InstallationBackupsSettingsPage } from "./pages/InstallationBackupsSettingsPage.tsx";
+import { InstallationRestorePage } from "./pages/InstallationRestorePage.tsx";
+import { InstallationUpdatesPage } from "./pages/InstallationUpdatesPage.tsx";
+import { InstallationUsagePage } from "./pages/InstallationUsagePage.tsx";
+import { DeliveryPage } from "./pages/DeliveryPage.tsx";
 import { AccessPage } from "./pages/AccessPage.tsx";
 import { SettingsIndexPage } from "./pages/SettingsIndexPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
@@ -92,18 +130,27 @@ import { TotpSetupPage } from "./pages/TotpSetupPage.tsx";
 import { BackupCodesPage } from "./pages/BackupCodesPage.tsx";
 import { TotpDisablePage } from "./pages/TotpDisablePage.tsx";
 import { SecurityHubPage } from "./pages/SecurityHubPage.tsx";
+import {
+  isSlackLinkNotice,
+  type SlackLinkNotice,
+} from "./screens/LinkedSlackSection.tsx";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage.tsx";
 import { PasskeysPage } from "./pages/PasskeysPage.tsx";
 import { AddPasskeyPage } from "./pages/AddPasskeyPage.tsx";
 import { ReauthPage } from "./pages/ReauthPage.tsx";
 import { ConnectedClientsPage } from "./pages/ConnectedClientsPage.tsx";
 import { RevokeClientPage } from "./pages/RevokeClientPage.tsx";
+import { NotificationOpening } from "./notifications/NotificationOpening.tsx";
 import { NotificationsPage } from "./notifications/NotificationsPage.tsx";
+import { type LandingSearch, landingSearch } from "./notifications/landing.ts";
+import { SharedConversationPage } from "./pages/shared/SharedConversationPage.tsx";
+import { SharedDocumentPage } from "./pages/shared/SharedDocumentPage.tsx";
 import { isNotificationView } from "./notifications/presentation.ts";
 import { OAuthConsentPage } from "./pages/OAuthConsentPage.tsx";
 import { createConsentGateway } from "./app/consent-gateway.ts";
 import { ApiBoundaryFixture } from "./fixtures/ApiBoundaryFixture.tsx";
 import { MachinesFixture } from "./fixtures/MachinesFixture.tsx";
+import { SessionThreadFixture } from "./fixtures/SessionThreadFixture.tsx";
 import {
   authFixtureStates,
   AuthStateFixture,
@@ -202,6 +249,66 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "delivery",
+    path: "/delivery",
+    classification: "production",
+    // Not a fifth kind of failure: `partial` is the page with figures and a
+    // note that some records are missing, and `degraded` is a source that
+    // stopped, whose figures are unknown rather than zero.
+    states: [
+      "loading",
+      "default",
+      "partial",
+      "degraded",
+      "stale",
+      "empty",
+      "error",
+      "forbidden",
+    ],
+  },
+  {
+    id: "files",
+    path: "/files",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "files-version",
+    path: "/files/versions/$versionId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "files-folder",
+    path: "/files/$",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
     id: "library",
     path: "/library",
     classification: "production",
@@ -271,6 +378,90 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "library-skill-add",
+    path: "/library/skills/add",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-skill",
+    path: "/library/skills/$skillId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-skill-edit",
+    path: "/library/skills/$skillId/edit",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-skill-update",
+    path: "/library/skills/$skillId/update",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-evaluation",
+    path: "/library/evaluations/$batchId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "library-evaluation-compare",
+    path: "/library/evaluations/$batchId/compare",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
     id: "issues",
     path: "/issues",
     classification: "production",
@@ -281,6 +472,43 @@ export const routeCoverage = [
       "error",
       "forbidden",
       "offline",
+    ],
+  },
+  {
+    id: "batches",
+    path: "/issues/batches",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+    ],
+  },
+  {
+    id: "batch-new",
+    path: "/issues/batches/new",
+    classification: "production",
+    states: [
+      "ready",
+      "error",
+      "forbidden",
+      "offline",
+    ],
+  },
+  {
+    id: "batch-detail",
+    path: "/issues/batches/$batchId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
     ],
   },
   {
@@ -351,6 +579,32 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "machine-link",
+    path: "/machines/link",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "error",
+      "forbidden",
+      "offline",
+    ],
+  },
+  {
+    id: "machine-new-by-hand",
+    path: "/machines/new/by-hand",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "error",
+      "forbidden",
+      "offline",
+    ],
+  },
+  {
     id: "machine-detail",
     path: "/machines/$machineId",
     classification: "production",
@@ -364,6 +618,78 @@ export const routeCoverage = [
       "offline",
       "long-copy",
       "detail",
+    ],
+  },
+  {
+    id: "machine-accounts",
+    path: "/machines/$machineId/accounts",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "machine-checks",
+    path: "/machines/$machineId/checks",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "machine-work",
+    path: "/machines/$machineId/work",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "machine-models",
+    path: "/machines/$machineId/models",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "reconnecting",
+      "empty",
+      "error",
+      "forbidden",
+      "offline",
+      "long-copy",
+    ],
+  },
+  {
+    id: "machine-model-new",
+    path: "/machines/$machineId/models/new",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "error",
+      "forbidden",
+      "offline",
     ],
   },
   {
@@ -488,12 +814,19 @@ export const routeCoverage = [
       "github-disabled",
       "invalid",
       "loading",
+      "rate-limited",
+      "blocked",
       "offline",
       "unavailable",
-      "throttled",
       "expired",
       "factor-required",
     ],
+  },
+  {
+    id: "forgot-password",
+    path: "/sign-in/forgot-password",
+    classification: "production",
+    states: ["default"],
   },
   {
     id: "totp-challenge",
@@ -545,6 +878,115 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "installation-alerts",
+    path: "/installation/monitoring/alerts",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "installation-alert-rule",
+    path: "/installation/monitoring/alerts/$rule",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-alert-channel-new",
+    path: "/installation/monitoring/alerts/channels/new",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-alert-channel",
+    path: "/installation/monitoring/alerts/channels/$channelId",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "conflict"],
+  },
+  {
+    id: "installation-monitoring-new",
+    path: "/installation/monitoring/new",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden"],
+  },
+  {
+    id: "installation-monitoring-destination",
+    path: "/installation/monitoring/$destinationId",
+    classification: "production",
+    states: ["loading", "default", "error", "forbidden", "unavailable"],
+  },
+  {
+    id: "installation-monitoring",
+    path: "/installation/monitoring",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "installation-usage",
+    path: "/installation/usage",
+    classification: "production",
+    // `unknown` is not a fifth kind of failure: it is the state where the
+    // records exist but Bakery cannot say how complete they are, and the page
+    // must still render figures with that warning rather than an error.
+    states: [
+      "loading",
+      "default",
+      "partial",
+      "degraded",
+      "empty",
+      "error",
+      "forbidden",
+    ],
+  },
+  {
+    id: "installation-restore",
+    path: "/installation/restore",
+    classification: "production",
+    // `complete` is a restore whose steps have all been taken; `empty` is the
+    // page opened when no restore ever held this installation.
+    states: [
+      "loading",
+      "default",
+      "busy",
+      "complete",
+      "empty",
+      "error",
+      "forbidden",
+    ],
+  },
+  {
+    id: "installation-backups",
+    path: "/installation/backups",
+    classification: "production",
+    states: [
+      "loading",
+      "default",
+      "busy",
+      "empty",
+      "error",
+      "forbidden",
+    ],
+  },
+  {
+    id: "installation-backups-settings",
+    path: "/installation/backups/settings",
+    classification: "production",
+    states: [
+      "loading",
+      "default",
+      "busy",
+      "error",
+      "conflict",
+      "forbidden",
+    ],
+  },
+  {
+    id: "installation-updates",
+    path: "/installation/updates",
+    classification: "production",
+    // `empty` is an installation with no update history yet; `forbidden` is
+    // the app's no-access page for anyone who is not an administrator.
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
     id: "installation-audit",
     path: "/installation/audit",
     classification: "production",
@@ -589,6 +1031,42 @@ export const routeCoverage = [
     path: "/settings/organization/roles",
     classification: "production",
     states: ["loading", "default", "error", "forbidden"],
+  },
+  {
+    id: "settings-agent-sign-ins",
+    path: "/settings/agent-sign-ins",
+    classification: "production",
+    states: ["loading", "default", "empty", "error", "forbidden"],
+  },
+  {
+    id: "settings-organization-plugins",
+    path: "/settings/organization/plugins",
+    classification: "production",
+    states: ["loading", "default", "empty", "error"],
+  },
+  {
+    id: "settings-organization-plugin-create",
+    path: "/settings/organization/plugins/create",
+    classification: "production",
+    states: ["default", "error"],
+  },
+  {
+    id: "settings-organization-plugin-change",
+    path: "/settings/organization/plugins/$installId/change",
+    classification: "production",
+    states: ["default", "error"],
+  },
+  {
+    id: "settings-organization-plugin",
+    path: "/settings/organization/plugins/$installId",
+    classification: "production",
+    states: ["loading", "default", "error"],
+  },
+  {
+    id: "plugin-page",
+    path: "/plugins/$installId/$pageId",
+    classification: "production",
+    states: ["loading", "default", "error", "denied", "stale"],
   },
   {
     id: "settings-organization-repository-rules",
@@ -649,6 +1127,21 @@ export const routeCoverage = [
     ],
   },
   {
+    id: "organization-storage",
+    path: "/organization/storage",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "default",
+      "error",
+      "forbidden",
+      "conflict",
+      "offline",
+      "reconnecting",
+    ],
+  },
+  {
     id: "artifact-retrieval",
     path: "/tasks/$taskId/artifacts/$artifactId",
     classification: "production",
@@ -661,6 +1154,34 @@ export const routeCoverage = [
       "unavailable",
       "offline",
       "reconnecting",
+      "error",
+    ],
+  },
+  {
+    id: "shared-document",
+    path: "/shared/documents/$artifactId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "forbidden",
+      "unavailable",
+      "offline",
+      "error",
+    ],
+  },
+  {
+    id: "shared-conversation",
+    path: "/shared/conversations/$conversationId",
+    classification: "production",
+    states: [
+      "loading",
+      "ready",
+      "empty",
+      "forbidden",
+      "unavailable",
+      "offline",
       "error",
     ],
   },
@@ -782,6 +1303,20 @@ export const routeCoverage = [
     states: ["default"],
   },
   {
+    id: "fixture-session-thread",
+    path: "/__fixtures__/session-thread/$state",
+    classification: "fixture",
+    states: [
+      "default",
+      "loading",
+      "empty",
+      "error",
+      "failed",
+      "complete",
+      "reconnecting",
+    ],
+  },
+  {
     id: "fixture-api-boundary",
     path: "/__fixtures__/api-boundary",
     classification: "fixture",
@@ -867,7 +1402,6 @@ export const routeCoverage = [
       "skeleton",
       "stale",
       "success",
-      "throttled",
       "unavailable",
       "unsupported",
       "wrong-account",
@@ -1003,7 +1537,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
   component: AppLayout,
   errorComponent: RouteError,
   notFoundComponent: RouteNotFound,
-  pendingComponent: RoutePending,
+  pendingComponent: AppLoadingScreen,
+  pendingMs: ROUTE_PENDING_MS,
 });
 
 const projectsRoute = createRoute({
@@ -1034,9 +1569,21 @@ const taskNewRoute = createRoute({
 const taskDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/tasks/$taskId",
+  // `at`, `gone`, `n` and `r` carry a notification's landing (see landing.ts).
+  validateSearch: (search: Record<string, unknown>) => landingSearch(search),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <TasksPage taskId={taskDetailRoute.useParams().taskId} />,
+  component: () => {
+    const landing = taskDetailRoute.useSearch();
+    const navigate = taskDetailRoute.useNavigate();
+    return (
+      <TasksPage
+        taskId={taskDetailRoute.useParams().taskId}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
   errorComponent: ProtectedRouteError,
 });
 
@@ -1071,14 +1618,61 @@ const issuesRoute = createRoute({
   path: "/issues",
   // `?choose=true` opens the Choose repositories sheet (an issue whose
   // repository is off sends an administrator there).
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { choose?: true; repository?: string } => ({
     choose: search.choose === true || search.choose === "true"
       ? true
       : undefined,
+    repository:
+      typeof search.repository === "string" && search.repository !== ""
+        ? search.repository
+        : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: IssuesPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const batchesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/issues/batches",
+  // `?repository=<id>` narrows the list to one repository.
+  validateSearch: (search: Record<string, unknown>) => ({
+    repository:
+      typeof search.repository === "string" && search.repository !== ""
+        ? search.repository
+        : undefined,
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: BatchesListPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const batchNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/issues/batches/new",
+  // `?repository=<id>` preselects the repository.
+  validateSearch: (search: Record<string, unknown>) => ({
+    repository:
+      typeof search.repository === "string" && search.repository !== ""
+        ? search.repository
+        : undefined,
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: BatchStartPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const batchDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/issues/batches/$batchId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <BatchPage batchId={batchDetailRoute.useParams().batchId} />,
   errorComponent: ProtectedRouteError,
 });
 
@@ -1113,12 +1707,123 @@ const issueSettingsDetailRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+/** `?file=<id>&tab=versions|uses`: the file whose details are open, and its tab. */
+function validateFilesSearch(
+  search: Record<string, unknown>,
+): {
+  file?: string;
+  tab?: "versions" | "uses";
+  version?: number;
+  q?: string;
+  type?: "text" | "image" | "video" | "audio" | "data" | "archive" | "other";
+  kind?: string;
+  by?: string;
+  fact?: string;
+  view?: "open";
+  in?: "all";
+} {
+  return {
+    ...(typeof search.file === "string" && search.file !== ""
+      ? { file: search.file }
+      : {}),
+    ...(search.tab === "versions" || search.tab === "uses"
+      ? { tab: search.tab }
+      : {}),
+    ...(typeof search.q === "string" && search.q !== "" ? { q: search.q } : {}),
+    ...(typeof search.type === "string" &&
+        ["text", "image", "video", "audio", "data", "archive", "other"]
+          .includes(search.type)
+      ? { type: search.type as "text" }
+      : {}),
+    ...(typeof search.kind === "string" && search.kind !== ""
+      ? { kind: search.kind.slice(0, 64) }
+      : {}),
+    ...(typeof search.by === "string" && search.by !== ""
+      ? { by: search.by.slice(0, 64) }
+      : {}),
+    ...(search.view === "open" ? { view: "open" as const } : {}),
+    ...(typeof search.fact === "string" && search.fact.includes(":")
+      ? { fact: search.fact.slice(0, 700) }
+      : {}),
+    ...(search.in === "all" ? { in: "all" as const } : {}),
+    ...(Number.isInteger(Number(search.version)) && Number(search.version) > 0
+      ? { version: Number(search.version) }
+      : {}),
+  };
+}
+
+const deliveryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/delivery",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <DeliveryPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const filesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/files",
+  validateSearch: validateFilesSearch,
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <FilesPage path="" />,
+  errorComponent: ProtectedRouteError,
+});
+
+const fileVersionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/files/versions/$versionId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <FileVersionPage versionId={fileVersionRoute.useParams().versionId} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const filesPathRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/files/$",
+  validateSearch: validateFilesSearch,
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <FilesPage path={folderPathOf(filesPathRoute.useParams()._splat)} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library",
   // `?tab=agents` opens the Agents list; Workflows is the page itself.
-  validateSearch: (search: Record<string, unknown>): { tab?: "agents" } =>
-    search.tab === "agents" ? { tab: "agents" } : {},
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    tab?: "agents" | "skills" | "memory" | "evaluations";
+    fact?: string;
+    scope?: "global" | "organization" | "personal";
+    q?: string;
+  } => {
+    if (search.tab === "agents") return { tab: "agents" };
+    if (search.tab === "evaluations") return { tab: "evaluations" };
+    // The Skills tab keeps its filter and its name search in the URL.
+    if (search.tab === "skills") {
+      const filter = skillFilter(search.scope);
+      const q = skillSearch(search.q);
+      return {
+        tab: "skills",
+        ...(filter === "all" ? {} : { scope: filter }),
+        ...(q === undefined ? {} : { q }),
+      };
+    }
+    if (search.tab !== "memory") return {};
+    // An open fact is only meaningful on the Memory tab.
+    return typeof search.fact === "string" && search.fact !== ""
+      ? { tab: "memory", fact: search.fact }
+      : { tab: "memory" };
+  },
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: LibraryPage,
@@ -1168,6 +1873,84 @@ const agentRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const strippedLanding = {
+  search: (previous: Record<string, unknown>) => ({
+    ...previous,
+    n: undefined,
+    r: undefined,
+  }),
+  replace: true,
+  resetScroll: false,
+} as const;
+
+const skillAddRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/add",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AddSkillPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const skillRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/$skillId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <SkillPage skillId={skillRoute.useParams().skillId} />,
+  errorComponent: ProtectedRouteError,
+});
+
+const skillUpdateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/$skillId/update",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <SkillUpdatePage skillId={skillUpdateRoute.useParams().skillId} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const skillEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/skills/$skillId/edit",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <SkillEditorPage skillId={skillEditRoute.useParams().skillId} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const evaluationRunRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/evaluations/$batchId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <EvaluationRunPage batchId={evaluationRunRoute.useParams().batchId} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const evaluationCompareRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library/evaluations/$batchId/compare",
+  validateSearch: (search: Record<string, unknown>): { other: string } => ({
+    other: typeof search.other === "string" ? search.other : "",
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <EvaluationComparePage
+      batchId={evaluationCompareRoute.useParams().batchId}
+      other={evaluationCompareRoute.useSearch().other}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
 const machinesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/machines",
@@ -1188,7 +1971,32 @@ const machineNewRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => (
-    <MachineWizardPage finishId={machineNewRoute.useSearch().finish} />
+    <MachineAddPage finishId={machineNewRoute.useSearch().finish} />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineLinkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/link",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: MachineLinkPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const machineNewByHandRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/new/by-hand",
+  validateSearch: (search: Record<string, unknown>) => ({
+    finish: typeof search.finish === "string" && isUuid(search.finish)
+      ? search.finish
+      : undefined,
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineWizardPage finishId={machineNewByHandRoute.useSearch().finish} />
   ),
   errorComponent: ProtectedRouteError,
 });
@@ -1210,6 +2018,81 @@ const machineDetailRoute = createRoute({
     <MachineDetailPage
       machineId={machineDetailRoute.useParams().machineId}
       signInAgent={machineDetailRoute.useSearch().signIn}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineChecksRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/checks",
+  validateSearch: (search: Record<string, unknown>): { focus?: "checks" } =>
+    search.focus === "checks" ? { focus: "checks" } : {},
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineChecksRoute.useParams().machineId}
+      tab="checks"
+      focusChecks={machineChecksRoute.useSearch().focus === "checks"}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineAccountsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/accounts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineAccountsRoute.useParams().machineId}
+      tab="accounts"
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineWorkRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/work",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineWorkRoute.useParams().machineId}
+      tab="work"
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineModelsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/models",
+  validateSearch: (search: Record<string, unknown>): { added?: true } =>
+    search.added === true || search.added === "true" ? { added: true } : {},
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineDetailPage
+      machineId={machineModelsRoute.useParams().machineId}
+      tab="models"
+      justAdded={machineModelsRoute.useSearch().added === true}
+    />
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const machineModelNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/machines/$machineId/models/new",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <MachineModelNewPage
+      machineId={machineModelNewRoute.useParams().machineId}
     />
   ),
   errorComponent: ProtectedRouteError,
@@ -1306,6 +2189,12 @@ const signInRoute = createRoute({
   },
 });
 
+const forgotPasswordRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-in/forgot-password",
+  component: ForgotPasswordPage,
+});
+
 const totpChallengeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in/two-factor",
@@ -1375,6 +2264,15 @@ const organizationSettingsRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const organizationStorageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/organization/storage",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: OrganizationStoragePage,
+  errorComponent: ProtectedRouteError,
+});
+
 const installationSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/installation/settings",
@@ -1391,20 +2289,159 @@ const installationIntegrationsRoute = createRoute({
     search: Record<string, unknown>,
   ): {
     githubAppRegistration?: ReturnType<typeof parseRegistrationOutcome>;
+    tab?: ReturnType<typeof parseIntegrationsTab>;
   } => ({
     githubAppRegistration: parseRegistrationOutcome(
       search[REGISTRATION_OUTCOME_PARAMETER],
     ),
+    tab: parseIntegrationsTab(search.tab),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { githubAppRegistration } = installationIntegrationsRoute
+    const { githubAppRegistration, tab } = installationIntegrationsRoute
       .useSearch();
     return (
-      <InstallationIntegrationsPage outcome={githubAppRegistration ?? null} />
+      <InstallationIntegrationsPage
+        outcome={githubAppRegistration ?? null}
+        tab={tab ?? "app"}
+      />
     );
   },
+  errorComponent: ProtectedRouteError,
+});
+
+const installationMonitoringRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="shell.navigation.monitoring">
+      <InstallationMonitoringPage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="shell.navigation.monitoring">
+      <InstallationAlertsPage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertRuleRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/$rule",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertRulePage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertChannelNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/channels/new",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertChannelPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationAlertChannelRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/alerts/channels/$channelId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <AlertChannelPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationMonitoringNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/new",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  // The page claims its own breadcrumbs: the last crumb is its name.
+  component: () => <MonitoringDestinationPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationMonitoringDestinationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/monitoring/$destinationId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  // The page claims its own breadcrumbs: the last crumb is its name.
+  component: () => <MonitoringDestinationPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationUsageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/usage",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="installation.usage.title">
+      <InstallationUsagePage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationRestoreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/restore",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="installation.restore.title">
+      <InstallationRestorePage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationBackupsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/backups",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="installation.backups.title">
+      <InstallationBackupsPage />
+    </InstallationBreadcrumbs>
+  ),
+  errorComponent: ProtectedRouteError,
+});
+
+const installationBackupsSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/backups/settings",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <InstallationBackupsSettingsPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const installationUpdatesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/installation/updates",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => (
+    <InstallationBreadcrumbs section="installation.updates.title">
+      <InstallationUpdatesPage />
+    </InstallationBreadcrumbs>
+  ),
   errorComponent: ProtectedRouteError,
 });
 
@@ -1421,13 +2458,28 @@ const installationAuditRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
-const organizationAccessRoute = createRoute({
+function OrganizationAccessRoutePage() {
+  const onInvitations = useLocation({
+    select: (location) =>
+      location.pathname.replace(/\/$/, "").endsWith("/invitations"),
+  });
+  return (
+    <OrganizationAccessPage tab={onInvitations ? "invitations" : "members"} />
+  );
+}
+
+const organizationAccessLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/settings/organization/access",
+  id: "organization-access",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="members" />,
+  component: OrganizationAccessRoutePage,
   errorComponent: ProtectedRouteError,
+});
+
+const organizationAccessRoute = createRoute({
+  getParentRoute: () => organizationAccessLayoutRoute,
+  path: "/settings/organization/access",
 });
 
 const organizationServiceAccountsRoute = createRoute({
@@ -1440,12 +2492,8 @@ const organizationServiceAccountsRoute = createRoute({
 });
 
 const organizationInvitationsRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => organizationAccessLayoutRoute,
   path: "/settings/organization/access/invitations",
-  beforeLoad: ({ context, location }) =>
-    requireSession(context.session, location),
-  component: () => <OrganizationAccessPage tab="invitations" />,
-  errorComponent: ProtectedRouteError,
 });
 
 const repositoryRoute = createRoute({
@@ -1456,6 +2504,7 @@ const repositoryRoute = createRoute({
     check: typeof search.check === "string" && isUuid(search.check)
       ? search.check
       : undefined,
+    settings: search.settings === true ? true : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
@@ -1505,12 +2554,75 @@ const organizationSsoRoute = createRoute({
   errorComponent: ProtectedRouteError,
 });
 
+const agentSignInsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/agent-sign-ins",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: AgentSignInsPage,
+  errorComponent: ProtectedRouteError,
+});
+
 const organizationRolesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/roles",
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: OrganizationRolesPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const organizationPluginsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: PluginsPage,
+  errorComponent: ProtectedRouteError,
+});
+
+const organizationPluginCreateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins/create",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => <PluginAuthoringPage />,
+  errorComponent: ProtectedRouteError,
+});
+
+const organizationPluginChangeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins/$installId/change",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { installId } = organizationPluginChangeRoute.useParams();
+    return <PluginAuthoringPage installId={installId} />;
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const organizationPluginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/settings/organization/plugins/$installId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { installId } = organizationPluginRoute.useParams();
+    return <PluginPage installId={installId} />;
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const pluginFrameRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/plugins/$installId/$pageId",
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { installId, pageId } = pluginFrameRoute.useParams();
+    return <PluginFramePage installId={installId} pageId={pageId} />;
+  },
   errorComponent: ProtectedRouteError,
 });
 
@@ -1521,13 +2633,20 @@ const organizationIntegrationsRoute = createRoute({
     search: Record<string, unknown>,
   ): {
     githubConnection?: ReturnType<typeof parseConnectionOutcome>;
+    slackConnection?: ReturnType<typeof parseConnectionOutcome>;
     connectionId?: string;
+    removed?: string;
   } => {
     const connectionId = search[CONNECTION_ID_PARAMETER];
+    const removed = search.removed;
     return {
+      removed: typeof removed === "string" && isUuid(removed)
+        ? removed
+        : undefined,
       githubConnection: parseConnectionOutcome(
         search[CONNECTION_OUTCOME_PARAMETER],
       ),
+      slackConnection: parseConnectionOutcome(search.slackConnection),
       connectionId: typeof connectionId === "string" && isUuid(connectionId)
         ? connectionId
         : undefined,
@@ -1536,39 +2655,58 @@ const organizationIntegrationsRoute = createRoute({
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { githubConnection, connectionId } = organizationIntegrationsRoute
-      .useSearch();
+    const { githubConnection, slackConnection, connectionId, removed } =
+      organizationIntegrationsRoute.useSearch();
     return (
       <OrganizationIntegrationsPage
+        removedId={removed ?? null}
         connectionId={connectionId ?? null}
-        outcome={githubConnection ?? null}
+        outcome={githubConnection ?? slackConnection ?? null}
+        outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
     );
   },
   errorComponent: ProtectedRouteError,
 });
 
+function parseRepositoriesAdded(value: unknown): number | undefined {
+  const count = typeof value === "number"
+    ? value
+    : typeof value === "string" && /^\d{1,6}$/.test(value)
+    ? Number(value)
+    : Number.NaN;
+  return Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 const organizationIntegrationConnectionRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/settings/organization/integrations/$connectionId",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { githubConnection?: ReturnType<typeof parseConnectionOutcome> } => ({
+  ): {
+    githubConnection?: ReturnType<typeof parseConnectionOutcome>;
+    slackConnection?: ReturnType<typeof parseConnectionOutcome>;
+    repositoriesAdded?: number;
+  } => ({
     githubConnection: parseConnectionOutcome(
       search[CONNECTION_OUTCOME_PARAMETER],
     ),
+    slackConnection: parseConnectionOutcome(search.slackConnection),
+    repositoriesAdded: parseRepositoriesAdded(search.repositoriesAdded),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
     const { connectionId } = organizationIntegrationConnectionRoute
       .useParams();
-    const { githubConnection } = organizationIntegrationConnectionRoute
-      .useSearch();
+    const { githubConnection, slackConnection, repositoriesAdded } =
+      organizationIntegrationConnectionRoute.useSearch();
     return (
       <ConnectionPage
         connectionId={connectionId}
-        outcome={githubConnection ?? null}
+        repositoriesAdded={repositoriesAdded ?? null}
+        outcome={githubConnection ?? slackConnection ?? null}
+        outcomeProvider={slackConnection === undefined ? "github" : "slack"}
       />
     );
   },
@@ -1606,15 +2744,88 @@ const artifactRetrievalRoute = createRoute({
   path: "/tasks/$taskId/artifacts/$artifactId",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { version?: string; comment?: string } => ({
+  ): { version?: string; comment?: string } & LandingSearch => ({
     version: typeof search.version === "string" ? search.version : undefined,
     comment: typeof search.comment === "string" ? search.comment : undefined,
+    ...landingSearch(search),
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
     const { artifactId, taskId } = artifactRetrievalRoute.useParams();
-    return <ArtifactRetrievalPage artifactId={artifactId} taskId={taskId} />;
+    const { version: _version, comment: _comment, ...landing } =
+      artifactRetrievalRoute.useSearch();
+    const navigate = artifactRetrievalRoute.useNavigate();
+    return (
+      <ArtifactRetrievalPage
+        artifactId={artifactId}
+        taskId={taskId}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const sharedDocumentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shared/documents/$artifactId",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { version?: string; comment?: string } & LandingSearch => ({
+    version: typeof search.version === "string" && isUuid(search.version)
+      ? search.version
+      : undefined,
+    comment: typeof search.comment === "string" && isUuid(search.comment)
+      ? search.comment
+      : undefined,
+    ...landingSearch(search),
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { artifactId } = sharedDocumentRoute.useParams();
+    const { version, comment, ...landing } = sharedDocumentRoute.useSearch();
+    const navigate = sharedDocumentRoute.useNavigate();
+    return (
+      <SharedDocumentPage
+        artifactId={artifactId}
+        version={version}
+        comment={comment}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
+  },
+  errorComponent: ProtectedRouteError,
+});
+
+const sharedConversationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/shared/conversations/$conversationId",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { message?: string } & LandingSearch => ({
+    message: typeof search.message === "string" && isUuid(search.message)
+      ? search.message
+      : undefined,
+    ...landingSearch(search),
+  }),
+  beforeLoad: ({ context, location }) =>
+    requireSession(context.session, location),
+  component: () => {
+    const { conversationId } = sharedConversationRoute.useParams();
+    const { message, ...landing } = sharedConversationRoute.useSearch();
+    const navigate = sharedConversationRoute.useNavigate();
+    return (
+      <SharedConversationPage
+        conversationId={conversationId}
+        message={message}
+        landing={landing}
+        stripLanding={() => void navigate(strippedLanding)}
+      />
+    );
   },
   errorComponent: ProtectedRouteError,
 });
@@ -1629,16 +2840,22 @@ const securityRoute = createRoute({
   path: "/settings/security",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { confirmed?: boolean } => ({
+  ): { confirmed?: boolean; slackLink?: SlackLinkNotice } => ({
     confirmed: searchFlag(search.confirmed) || undefined,
+    slackLink: isSlackLinkNotice(search.slackLink)
+      ? search.slackLink
+      : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { confirmed } = securityRoute.useSearch();
+    const { confirmed, slackLink } = securityRoute.useSearch();
     return (
       <InSettings section="shell.navigation.security">
-        <SecurityHubPage confirmed={confirmed === true} />
+        <SecurityHubPage
+          confirmed={confirmed === true}
+          slackResult={slackLink ?? null}
+        />
       </InSettings>
     );
   },
@@ -1672,9 +2889,7 @@ const revokeRoute = createRoute({
   validateSearch: (
     search: Record<string, unknown>,
   ): { session?: string } => ({
-    session: typeof search.session === "string" && isUuid(search.session)
-      ? search.session
-      : undefined,
+    session: typeof search.session === "string" ? search.session : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
@@ -1840,21 +3055,73 @@ const notificationsRoute = createRoute({
   path: "/notifications",
   validateSearch: (
     search: Record<string, unknown>,
-  ): { view?: "all" | "unread" | "mentions"; item?: string } => ({
+  ): {
+    view?: "all" | "unread" | "mentions";
+    item?: string;
+    open?: string;
+    r?: number;
+    missing?: boolean;
+  } => ({
     view: isNotificationView(search.view) ? search.view : undefined,
+    missing: searchFlag(search.missing) || undefined,
     item: typeof search.item === "string" && isUuid(search.item)
       ? search.item
+      : undefined,
+    // `open` is a row being opened: resolved now, then replaced by its place.
+    open: typeof search.open === "string" && isUuid(search.open)
+      ? search.open
+      : undefined,
+    r: Number.isInteger(Number(search.r)) && Number(search.r) >= 1
+      ? Number(search.r)
       : undefined,
   }),
   beforeLoad: ({ context, location }) =>
     requireSession(context.session, location),
   component: () => {
-    const { view, item } = notificationsRoute.useSearch();
+    const { view, item, open, r, missing } = notificationsRoute.useSearch();
     const navigate = notificationsRoute.useNavigate();
+    const landNavigate = useNavigate();
+    if (open !== undefined) {
+      return (
+        <NotificationOpening
+          id={open}
+          revision={r ?? null}
+          onLand={(destination) => {
+            const { route, search } = destination;
+            void landNavigate({
+              to: route.to,
+              params: route.params,
+              search,
+              replace: true,
+            });
+          }}
+          onBack={() =>
+            void navigate({
+              to: NOTIFICATIONS_PATH,
+              search: {},
+              replace: true,
+            })}
+          onMissing={() =>
+            void navigate({
+              to: NOTIFICATIONS_PATH,
+              search: { missing: true },
+              replace: true,
+            })}
+        />
+      );
+    }
     return (
       <NotificationsPage
         item={item ?? null}
+        missing={missing === true}
+        onMissingShown={() =>
+          void navigate({ to: NOTIFICATIONS_PATH, search: {}, replace: true })}
         view={view ?? "all"}
+        onOpenRow={(row) =>
+          void navigate({
+            to: NOTIFICATIONS_PATH,
+            search: { open: row.id, r: row.revision },
+          })}
         onViewChange={(next) =>
           void navigate({
             to: NOTIFICATIONS_PATH,
@@ -1952,6 +3219,12 @@ const machinesDetailFixtureRoute = createRoute({
   path: "/__fixtures__/machines/detail",
   component: MachinesFixture,
 });
+const sessionThreadFixtureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/__fixtures__/session-thread/$state",
+  component: SessionThreadFixture,
+});
+
 const apiBoundaryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/__fixtures__/api-boundary",
@@ -2096,6 +3369,7 @@ const artifactFixtureRoute = createRoute({
 
 const developmentRoutes = [
   machinesFixtureRoute,
+  sessionThreadFixtureRoute,
   machinesDetailFixtureRoute,
   artifactFixtureRoute,
   apiBoundaryRoute,
@@ -2135,14 +3409,33 @@ const routeTree = rootRoute.addChildren([
   issueDetailRoute,
   issueSettingsRoute,
   issueSettingsDetailRoute,
+  batchesRoute,
+  batchNewRoute,
+  batchDetailRoute,
   machinesRoute,
+  filesRoute,
+  fileVersionRoute,
+  filesPathRoute,
   libraryRoute,
   workflowRoute,
   workflowEditorRoute,
   builtInWorkflowRoute,
   agentRoute,
+  skillAddRoute,
+  skillRoute,
+  skillEditRoute,
+  skillUpdateRoute,
+  evaluationRunRoute,
+  evaluationCompareRoute,
   machineNewRoute,
+  machineNewByHandRoute,
+  machineLinkRoute,
   machineDetailRoute,
+  machineChecksRoute,
+  machineAccountsRoute,
+  machineWorkRoute,
+  machineModelsRoute,
+  machineModelNewRoute,
   statusRoute,
   settingsIndexRoute,
   profileRoute,
@@ -2150,6 +3443,7 @@ const routeTree = rootRoute.addChildren([
   accessRoute,
   setupRoute,
   signInRoute,
+  forgotPasswordRoute,
   totpChallengeRoute,
   recoveryCodeRoute,
   signOutRoute,
@@ -2157,15 +3451,37 @@ const routeTree = rootRoute.addChildren([
   invitationRoute,
   organizationsRoute,
   organizationSettingsRoute,
+  organizationStorageRoute,
   installationSettingsRoute,
+  installationMonitoringRoute,
+  installationAlertsRoute,
+  installationAlertRuleRoute,
+  installationAlertChannelNewRoute,
+  installationAlertChannelRoute,
+  installationMonitoringNewRoute,
+  installationMonitoringDestinationRoute,
+  installationUsageRoute,
+  installationRestoreRoute,
+  installationUpdatesRoute,
+  installationBackupsRoute,
+  installationBackupsSettingsRoute,
+  deliveryRoute,
   installationAuditRoute,
   installationIntegrationsRoute,
-  organizationAccessRoute,
-  organizationInvitationsRoute,
+  organizationAccessLayoutRoute.addChildren([
+    organizationAccessRoute,
+    organizationInvitationsRoute,
+  ]),
   organizationServiceAccountsRoute,
   organizationIntegrationsRoute,
   organizationIntegrationConnectionRoute,
   organizationRolesRoute,
+  agentSignInsRoute,
+  organizationPluginsRoute,
+  organizationPluginCreateRoute,
+  organizationPluginChangeRoute,
+  organizationPluginRoute,
+  pluginFrameRoute,
   organizationRepositoryRulesRoute,
   repositoryRoute,
   repositoryRulesRoute,
@@ -2175,6 +3491,8 @@ const routeTree = rootRoute.addChildren([
   settingsScimRoute,
   projectsRoute,
   artifactRetrievalRoute,
+  sharedDocumentRoute,
+  sharedConversationRoute,
   securityRoute,
   sessionsRoute,
   revokeRoute,
@@ -2206,7 +3524,8 @@ if (import.meta.env.DEV && typeof window !== "undefined") {
 
 export const router = createRouter({
   routeTree,
-  defaultPendingMs: 0,
+  defaultPendingComponent: RoutePending,
+  defaultPendingMs: ROUTE_PENDING_MS,
   // Populated per render by `<RouterProvider context={{ api, session }} />`
   // in `main.tsx`, once those singletons exist; `createRouter` only needs a
   // value satisfying the type.

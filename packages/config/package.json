@@ -1,25 +1,30 @@
 {
   "name": "@bakery/config",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "version": "0.0.0",
   "exports": {
     ".": "./src/env.ts",
+    "./desktop-update-feed": "./src/desktop-update-feed.ts",
     "./sentry": "./src/sentry.ts",
     "./sentry-build": "./src/sentry-build.ts",
-    "./sentry-privacy": "./src/sentry-privacy.ts",
     "./sentry-deno": "./src/sentry-deno.ts",
+    "./sentry-privacy": "./src/sentry-privacy.ts",
     "./telemetry": "./src/telemetry.ts",
     "./telemetry-attributes": "./src/telemetry-attributes.ts",
+    "./telemetry-export": "./src/telemetry-export.ts",
+    "./telemetry-metrics": "./src/telemetry-metrics.ts",
+    "./telemetry-sink": "./src/telemetry-sink.ts",
     "./telemetry-trace": "./src/telemetry-trace.ts"
   },
   "scripts": {
-    "typecheck": "deno check src/env.ts src/telemetry.ts src/telemetry-attributes.ts",
+    "typecheck": "deno check src/env.ts src/telemetry.ts src/telemetry-attributes.ts src/telemetry-sink.ts",
     "build": "deno check src/env.ts"
   },
   "dependencies": {
-    "@sentry/core": "11.6.0",
-    "@sentry/deno": "11.6.0",
-    "zod": "4.5.4"
+    "@sentry/core": "11.20.0",
+    "@sentry/deno": "11.20.0",
+    "zod": "4.6.7"
   }
 }

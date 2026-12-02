@@ -18,6 +18,7 @@ import {
   isForbiddenFailure,
 } from "../app/async-state.ts";
 import { useConnectivity } from "../app/connectivity.ts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { useRestoreOrganizationScope } from "../app/restore-organization.ts";
@@ -27,9 +28,11 @@ import { WORK_HOME } from "../shell/breadcrumb-paths.ts";
 import { ShellSlot } from "../shell/shell-slots.tsx";
 import {
   defaultVersion,
+  displayAgentName,
   newestFirst,
   summaryOf,
 } from "./library/agent-state.ts";
+import { AgentSkills } from "./library/AgentSkills.tsx";
 import { definitionBadge } from "./library/library-state.ts";
 
 /** How many versions the Versions card lists before "Show all". */
@@ -159,18 +162,57 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
     }
   };
 
-  const loadFailure = agent.isError
-    ? agent.error
-    : versions.isError
-    ? versions.error
-    : undefined;
+  const loadFailure = agent.isError ? agent.error : undefined;
   const notFound = loadFailure !== undefined &&
     failureStatus(loadFailure) === 404;
   const forbidden = loadFailure !== undefined &&
     isForbiddenFailure(loadFailure);
-  const loading = loadFailure === undefined &&
-    (agent.isPending || versions.isPending);
+  const loading = loadFailure === undefined && agent.isPending;
+  const versionsRegion = (id: string, title: string) =>
+    versions.isPending
+      ? (
+        <UI.ListSection flush data-testid={id} title={title} variant="list">
+          <UI.Stack
+            aria-busy="true"
+            aria-label={translate("library.agent.loading" as never)}
+            data-testid={`${id}-loading`}
+            gap="compact"
+            role="status"
+          >
+            <UI.Skeleton shape="row" />
+            <UI.Skeleton shape="row" />
+          </UI.Stack>
+        </UI.ListSection>
+      )
+      : versions.isError
+      ? (
+        <UI.ListSection flush data-testid={id} title={title} variant="list">
+          <UI.ErrorState
+            title={translate(
+              (asyncKindForError(versions.error) === "offline"
+                ? "library.offlineTitle"
+                : "library.error.title") as never,
+            )}
+            description={translate(
+              (asyncKindForError(versions.error) === "offline"
+                ? "library.offlineDescription"
+                : "library.error.description") as never,
+            )}
+            action={
+              <UI.Button
+                variant="secondary"
+                onClick={() => void versions.refetch()}
+              >
+                {translate("library.retry" as never)}
+              </UI.Button>
+            }
+          />
+        </UI.ListSection>
+      )
+      : null;
   const current = agent.data;
+  const shownAs = (agentName: string) =>
+    displayAgentName(agentName, translate("library.agent.unnamed" as never));
   const all = newestFirst(versions.data?.items ?? []);
   const versionsTruncated = versions.data?.truncated === true;
   const activeId = current?.activeVersionId ?? null;
@@ -195,7 +237,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       mastra: "Mastra",
     } as Record<string, string>)[harness] ?? harness;
   // A label with the help button that says what the identifiers below it mean.
-  const helpLabel = (key: "tools" | "prompts" | "skills") => (
+  const helpLabel = (key: "tools" | "prompts") => (
     <UI.Inline gap="compact">
       {translate(`library.agent.${key}` as never)}
       <UI.HelpTip
@@ -311,8 +353,9 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             label: translate("library.title" as never),
           },
           {
-            label: current?.name ??
-              translate("library.agent.breadcrumb" as never),
+            label: current === undefined
+              ? translate("library.agent.breadcrumb" as never)
+              : shownAs(current.name),
           },
         ]}
       />
@@ -360,10 +403,10 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
                   <UI.Button
                     variant="secondary"
                     onClick={() =>
-                      void navigate({
+                      void navigate(leaveDeadEnd({
                         to: "/library",
                         search: { tab: "agents" },
-                      })}
+                      }))}
                   >
                     {translate("library.workflow.back" as never)}
                   </UI.Button>
@@ -437,7 +480,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
       <UI.Inline gap="compact" data-trailing-popover={phone ? "start" : ""}>
         <UI.Popover
           label={translate("library.workflow.moreNamed" as never, {
-            name: current.name,
+            name: shownAs(current.name),
           })}
           variant="interactive"
           open={menuOpen}
@@ -448,7 +491,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               {translate("library.workflow.more" as never)}
               <UI.VisuallyHidden>
                 {translate("library.workflow.moreAbout" as never, {
-                  name: current.name,
+                  name: shownAs(current.name),
                 })}
               </UI.VisuallyHidden>
             </>
@@ -456,7 +499,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         >
           <UI.Menu
             aria-label={translate("library.workflow.moreNamed" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             items={menuItems}
             onSelect={(id: string) => {
@@ -493,7 +536,8 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
         <UI.PageHeader
           variant="list"
           flush
-          title={current.name}
+          title={shownAs(current.name)}
+          titleTone={current.name.trim() === "" ? "muted" : undefined}
           subtitle={
             <UI.Stack gap="compact">
               <UI.Text variant="muted">
@@ -561,85 +605,108 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
               </UI.AlertBanner>
             )
             : null}
-          <UI.ListSection
-            flush
-            data-testid="agent-details"
-            title={shown === null
-              ? translate("library.agent.versions.none" as never)
-              : translate("library.agent.details.title" as never, {
-                version: shown.revision,
-              })}
-            variant="list"
-          >
-            {summary === null ? null : (
-              <UI.DescriptionList>
-                <UI.DetailRow
-                  labelWidth="wide"
-                  label={translate("library.agent.runsOn" as never)}
-                >
-                  {harnessLabel(summary.harness)}
-                </UI.DetailRow>
-                <UI.DetailRow
-                  labelWidth="wide"
-                  label={translate("library.agent.model" as never)}
-                >
-                  {summary.model ??
-                    translate("library.agent.notSet" as never)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("tools")}>
-                  {names(summary.capabilities)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("prompts")}>
-                  {names(summary.prompts)}
-                </UI.DetailRow>
-                <UI.DetailRow labelWidth="wide" label={helpLabel("skills")}>
-                  {names(summary.skills)}
-                </UI.DetailRow>
-              </UI.DescriptionList>
+          {versions.isPending || versions.isError
+            ? versionsRegion(
+              "agent-details",
+              translate("library.agent.details.heading" as never),
+            )
+            : shown !== null && (
+              <UI.ListSection
+                flush
+                data-testid="agent-details"
+                title={translate("library.agent.details.title" as never, {
+                  version: shown.revision,
+                })}
+                variant="list"
+              >
+                {summary === null ? null : (
+                  <UI.DescriptionList>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      label={translate("library.agent.runsOn" as never)}
+                    >
+                      {harnessLabel(summary.harness)}
+                    </UI.DetailRow>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      label={translate("library.agent.model" as never)}
+                    >
+                      {summary.model ??
+                        translate("library.agent.notSet" as never)}
+                    </UI.DetailRow>
+                    <UI.DetailRow labelWidth="wide" label={helpLabel("tools")}>
+                      {names(summary.capabilities)}
+                    </UI.DetailRow>
+                    <UI.DetailRow
+                      labelWidth="wide"
+                      label={helpLabel("prompts")}
+                    >
+                      {names(summary.prompts)}
+                    </UI.DetailRow>
+                  </UI.DescriptionList>
+                )}
+              </UI.ListSection>
             )}
-          </UI.ListSection>
-          <UI.ListSection
-            flush
-            data-testid="agent-versions"
-            title={translate("library.workflow.versions.title" as never)}
-            description={translate("library.agent.versions.note" as never)}
-            variant="list"
-          >
-            {versionsTruncated
-              ? (
-                <UI.InlineNotice tone="warning">
-                  {translate("library.workflow.versions.truncated" as never)}
-                </UI.InlineNotice>
-              )
-              : null}
-            {all.length === 0
-              ? (
-                <UI.Text variant="muted">
-                  {translate("library.agent.versions.none" as never)}
-                </UI.Text>
-              )
-              : (
-                <UI.Stack gap="none" role="list">
-                  {all.slice(0, CARD_VERSIONS).map((version) => (
-                    <div key={version.id} role="listitem">
-                      {versionRow(version, false)}
-                    </div>
-                  ))}
-                </UI.Stack>
-              )}
-            {all.length > CARD_VERSIONS
-              ? (
-                <UI.Button
-                  variant="quiet"
-                  onClick={() => open({ kind: "all" })}
-                >
-                  {translate("library.workflow.versions.showAll" as never, {
-                    count: all.length,
-                  })}
-                </UI.Button>
-              )
-              : null}
-          </UI.ListSection>
+          {versions.isPending || versions.isError ? null : (
+            <AgentSkills
+              agent={current}
+              agentName={shownAs(current.name)}
+              canManage={canManage}
+              offline={offline}
+              versions={all}
+            />
+          )}
+          {versions.isPending || versions.isError
+            ? versionsRegion(
+              "agent-versions",
+              translate("library.workflow.versions.title" as never),
+            )
+            : (
+              <UI.ListSection
+                flush
+                data-testid="agent-versions"
+                title={translate("library.workflow.versions.title" as never)}
+                description={translate("library.agent.versions.note" as never)}
+                variant="list"
+              >
+                {versionsTruncated
+                  ? (
+                    <UI.InlineNotice tone="warning">
+                      {translate(
+                        "library.workflow.versions.truncated" as never,
+                      )}
+                    </UI.InlineNotice>
+                  )
+                  : null}
+                {all.length === 0
+                  ? (
+                    <UI.Text variant="muted">
+                      {translate("library.agent.versions.none" as never)}
+                    </UI.Text>
+                  )
+                  : (
+                    <UI.Stack gap="none" role="list">
+                      {all.slice(0, CARD_VERSIONS).map((version) => (
+                        <div key={version.id} role="listitem">
+                          {versionRow(version, false)}
+                        </div>
+                      ))}
+                    </UI.Stack>
+                  )}
+                {all.length > CARD_VERSIONS
+                  ? (
+                    <UI.Button
+                      variant="quiet"
+                      onClick={() => open({ kind: "all" })}
+                    >
+                      {translate("library.workflow.versions.showAll" as never, {
+                        count: all.length,
+                      })}
+                    </UI.Button>
+                  )
+                  : null}
+              </UI.ListSection>
+            )}
         </UI.Stack>
       </UI.SettingsContent>
 
@@ -695,7 +762,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             onOpenChange={(next) => !next && !pending && close()}
             state={update.isPending ? "confirming" : "open"}
             title={translate("library.workflow.turnOff.title" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             cancelAction={
               <UI.Button variant="secondary" onClick={close}>
@@ -803,7 +870,7 @@ export function AgentPage({ agentId }: { readonly agentId: string }) {
             open
             onOpenChange={(next) => !next && close()}
             title={translate("library.workflow.versions.allTitle" as never, {
-              name: current.name,
+              name: shownAs(current.name),
             })}
             variant="side"
           >

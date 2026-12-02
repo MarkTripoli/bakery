@@ -31,7 +31,16 @@ import {
   type PgTransactionClient,
   withPgTransaction,
 } from "@bakery/persistence";
-import { appendDomainEvent } from "@bakery/persistence/event-audit";
+import {
+  appendAudit,
+  appendDomainEvent,
+} from "@bakery/persistence/event-audit";
+import { DEFAULT_AGENT_SPAWN } from "@bakery/config";
+import {
+  AgentPower,
+  assertAgentMayExercise,
+  assertAgentMayTarget,
+} from "../auth/application/agent-power-grants.ts";
 import {
   PostgresAuthorityRunner,
   resolveOrganizationActor,
@@ -47,6 +56,7 @@ import {
 } from "../work/run-command.ts";
 import { readRunBudgetSummary } from "../work/budget.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { handleTakeOverRequests } from "../work/run-requests.ts";
 import {
   adapterSupportsControl,
   readAdapterCapabilities,
@@ -63,6 +73,13 @@ import {
   getAgentSession,
   steerAgentSession,
 } from "./sessions.ts";
+import { createRunStepNote } from "./step-notes.ts";
+import { readStepGiven } from "../knowledge/step-given.ts";
+import { readerMayReadArtifactVersions } from "../knowledge/memory-source-state.ts";
+import { getHandoffManifest } from "./handoff-manifests.ts";
+import { admitHandoffContinuation } from "./handoff-continuations.ts";
+import { takeOverRunStep } from "./step-takeover.ts";
+import { revertRunStepWrites } from "./step-write-revert.ts";
 import { createSessionFeedHandler } from "./session-feed.ts";
 import { openSessionFeedStream } from "./session-feed-stream.ts";
 import type { ExecutionRouteOptions } from "./shared.ts";
@@ -81,6 +98,7 @@ const RUN_COLUMNS = "run.id, run.kind, run.task_id, run.workflow_version_id, " +
   "run.repository_profile_revision, run.repository_profile_digest, " +
   "run.observation_id, run.observation_digest, run.base_sha, " +
   "run.requested_by, run.inngest_run_id, run.status, run.budget_limit_usd, " +
+  "run.environment, " +
   "run.started_at, run.finished_at, run.created_at, run.updated_at, run.version, " +
   runWorkspaceBaseShaColumn("run");
 type RunControlRow = RunRow & {
@@ -155,7 +173,13 @@ export function evaluateRunControlCapabilities(
     : "attemptStatus" in attempts
     ? [attempts]
     : attempts;
-  const terminalRun = ["completed", "failed", "canceled", "blocked"].includes(
+  const terminalRun = [
+    "completed",
+    "failed",
+    "canceled",
+    "blocked",
+    "needs_human",
+  ].includes(
     runStatus,
   );
   if (live.length === 0) {
@@ -308,13 +332,30 @@ async function runControlCapabilitiesAction(
   return await readRunControlCapabilities(transaction, organizationId, runId);
 }
 
-async function runControlAction(
+export async function runControlAction(
   context: ActionContext,
   input: RunControlInput,
 ): Promise<RunOutput> {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const runId = context.params.id;
   if (!runId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  // An agent controls a run only where a person granted it the power (O52). A
+  // person passes untouched. Checked before anything is read or written, so a
+  // refusal leaves no trace.
+  const exercised = await assertAgentMayExercise(transaction, context, {
+    organizationId,
+    principalId,
+    power: AgentPower.RunControl,
+  });
+  // Never its own run, another run of its task or its lineage, and the target
+  // run's workflow must hold the power too, not only the agent's own.
+  await assertAgentMayTarget(transaction, exercised, {
+    organizationId,
+    power: AgentPower.RunControl,
+    targetRunId: runId,
+  });
   const runResult = await transaction.query<RunControlRow>(
     `select ${RUN_COLUMNS},
             task.application_id,
@@ -324,7 +365,12 @@ async function runControlAction(
        left join bakery.tasks as task
          on task.organization_id = run.organization_id
         and task.id = run.task_id
-      where run.organization_id = $1 and run.id = $2`,
+      where run.organization_id = $1 and run.id = $2
+      -- Two controls on one run, from an agent and a person or from two
+      -- agents, take turns: the second reads what the first committed (a
+      -- cancelled run is then ALREADY_TERMINAL), so only one can take the
+      -- run's last transition.
+      for update of run`,
     [organizationId, runId],
   );
   const run = runResult.rows[0];
@@ -337,7 +383,7 @@ async function runControlAction(
   }
   if (
     run.task_id === null || run.workflow_version_id === null ||
-    run.application_id === null || run.conversation_id === null
+    run.conversation_id === null
   ) {
     throw new Error("WORKFLOW_RUN_OWNER_INVALID");
   }
@@ -372,7 +418,11 @@ async function runControlAction(
   // control reaches every one of them, not only the first.
   const attempts = attemptResult.rows;
   if (attempts.length === 0) {
-    if (["completed", "failed", "canceled", "blocked"].includes(run.status)) {
+    if (
+      ["completed", "failed", "canceled", "blocked", "needs_human"].includes(
+        run.status,
+      )
+    ) {
       throw new StandardError({ code: "ALREADY_TERMINAL" });
     }
     // A run waiting for a retry or for admission has no worker to command.
@@ -449,6 +499,44 @@ async function runControlAction(
     [organizationId, runId],
   );
   const updated = updatedResult.rows[0] ?? run;
+  // An agent's control is recorded as the person's request, labelled as an
+  // agent's action with the attempt it came from and who it acted for (O50).
+  if (exercised.attribution.actorKind === "agent") {
+    await appendAudit(transaction, {
+      organizationId,
+      principalId,
+      operation: "runs.control.agent",
+      agentSessionId: exercised.origin?.agentSessionId ?? null,
+      resourceType: "workflow_run",
+      resourceId: runId,
+      requestId: context.requestId,
+      traceId: context.traceId,
+      details: {
+        action: input.action,
+        actorKind: "agent",
+        onBehalfOf: principalId,
+        ...(exercised.origin === null ? {} : {
+          fromRunId: exercised.origin.runId,
+          ...(exercised.origin.agentSessionId === null
+            ? {}
+            : { sessionId: exercised.origin.agentSessionId }),
+        }),
+      },
+    });
+  } else {
+    // A person's control is recorded as theirs, so a read can say who
+    // stopped a run (#61: "Stopped by {name}" on a ticket request).
+    await appendAudit(transaction, {
+      organizationId,
+      principalId,
+      operation: "runs.control",
+      resourceType: "workflow_run",
+      resourceId: runId,
+      requestId: context.requestId,
+      traceId: context.traceId,
+      details: { action: input.action },
+    });
+  }
   await appendDomainEvent(transaction, {
     organizationId,
     applicationId: updated.application_id,
@@ -471,9 +559,15 @@ async function runControlAction(
   );
 }
 
-export function createExecutionRunControlApp(
-  options: ExecutionRouteOptions,
-): Hono<{ Variables: AuthVariables }> {
+/**
+ * The run-control, session-read and transcript operations, built so the routes
+ * and the session tool gateway (#414) can run the same handlers under the same
+ * authority guard. The handlers hold no state, so each caller may build its own.
+ */
+export function createRunControlRegistry(
+  options: Pick<ExecutionRouteOptions, "database" | "secret" | "agentSpawn">,
+): ActionRegistry {
+  const limits = options.agentSpawn ?? DEFAULT_AGENT_SPAWN;
   const registry = new ActionRegistry(
     new PostgresAuthorityRunner(options.database),
     createPostgresCommandRunner(),
@@ -574,14 +668,151 @@ export function createExecutionRunControlApp(
       organizationContext:
         OrganizationContextPolicy.RequiredAuthenticatedContext,
     },
-    handler: steerAgentSession,
+    handler: (context, input) => steerAgentSession(context, input, limits),
+  });
+  registry.register({
+    name: ExecutionImplementedAction.HandoffManifestsGet,
+    method: HttpMethod.Get,
+    path: "/v1/handoff-manifests/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.HandoffManifestRecord,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: (context) =>
+      getHandoffManifest(context).then((record) =>
+        contractSchemas.HandoffManifestRecord.parse(record)
+      ),
+  });
+  registry.register({
+    name: ExecutionImplementedAction.HandoffManifestsContinue,
+    method: HttpMethod.Post,
+    path: "/v1/handoff-manifests/:id/continuations",
+    input: contractSchemas.HandoffContinue,
+    output: contractSchemas.HandoffContinuation,
+    policy: {
+      type: ActionKind.Command,
+      // The same access as controlling the run: retiring a live attempt to
+      // continue it elsewhere is a decision about that one run, like cancelling.
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: (context, input) =>
+      admitHandoffContinuation(context, input).then((record) =>
+        contractSchemas.HandoffContinuation.parse(record)
+      ),
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunStepsNote,
+    method: HttpMethod.Post,
+    path: "/v1/runs/:id/steps/:stepKey/notes",
+    input: contractSchemas.RunStepNoteCreate,
+    output: contractSchemas.RunStepNote,
+    policy: {
+      type: ActionKind.Command,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: (context, input) => createRunStepNote(context, input, limits),
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunStepsGiven,
+    method: HttpMethod.Get,
+    path: "/v1/runs/:id/steps/:stepKey/given",
+    input: contractSchemas.StepGivenQuery,
+    output: contractSchemas.StepGiven,
+    policy: {
+      type: ActionKind.Query,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: async (context, input) => {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const runId = context.params.id;
+      const stepKey = context.params.stepKey;
+      if (!runId || !stepKey) {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      const given = await readStepGiven(transaction, {
+        organizationId,
+        runId,
+        stepKey,
+        ...(input.runStepId === undefined
+          ? {}
+          : { runStepId: input.runStepId }),
+        readerMayRead: readerMayReadArtifactVersions(context),
+      });
+      if (given === null) {
+        throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      }
+      return {
+        ...given,
+        facts: [...given.facts],
+        documents: [...given.documents],
+      };
+    },
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunStepsTakeOver,
+    method: HttpMethod.Post,
+    path: "/v1/runs/:id/steps/:stepKey/takeover",
+    input: contractSchemas.RunStepTakeOver,
+    output: contractSchemas.RunStep,
+    policy: {
+      type: ActionKind.Command,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: async (context, input) => {
+      const taken = await takeOverRunStep(context, input);
+      const { transaction, organizationId, principalId } =
+        requireWorkTransaction(context);
+      await handleTakeOverRequests(
+        transaction,
+        organizationId,
+        principalId,
+        context.params.id,
+        context.params.stepKey,
+      );
+      return taken;
+    },
+  });
+  registry.register({
+    name: ExecutionImplementedAction.RunStepsRevertWrites,
+    method: HttpMethod.Post,
+    path: "/v1/runs/:id/steps/:stepKey/writes/revert",
+    input: contractSchemas.RunStepRevertWrites,
+    output: contractSchemas.RunStepWritesReverted,
+    successStatus: 200,
+    policy: {
+      type: ActionKind.Command,
+      access: ActionAccess.Developer,
+      organizationContext:
+        OrganizationContextPolicy.RequiredAuthenticatedContext,
+    },
+    handler: revertRunStepWrites,
   });
   assertRegisteredActions(registry);
   assertImplementedActionRegistry(registry, executionImplementedActions);
 
+  return registry;
+}
+
+export function createExecutionRunControlApp(
+  options: ExecutionRouteOptions,
+): Hono<{ Variables: AuthVariables }> {
+  const registry = createRunControlRegistry(options);
   const app = new Hono<{ Variables: AuthVariables }>();
   app.use("/v1/runs/*", options.browserSession);
   app.use("/v1/sessions/*", options.browserSession);
+  app.use("/v1/handoff-manifests/*", options.browserSession);
   app.use("/v1/output-streams/*", options.browserSession);
   app.route(
     "/",

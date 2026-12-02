@@ -43,6 +43,10 @@ type Version = {
   digest: string;
 };
 
+const SCHEDULED_INPUTS = {
+  repositoryId: "00000000-0000-4000-8000-000000000001",
+};
+
 Deno.test("1.1-1.5: publish locks, requires If-Match, refuses stale validation, transitions the draft and names the actor", () =>
   withFixture(async (fixture) => {
     const seed = await seedOrganization(fixture, "parity", { role: "admin" });
@@ -423,3 +427,330 @@ Deno.test("3.12: a run admitted on version N keeps N after a new version is publ
     );
     assertEquals(stored.rows[0].workflow_version_id, first.id);
   }, { env: presetBudgetEnv }));
+
+Deno.test("publishing a version stores its starts canonically, and an invalid start publishes nothing", () =>
+  withFixture(async (fixture) => {
+    // The unit cases prove the schema and the insert; this proves the path a
+    // caller takes. Two mutants survived every PR test before it existed: the
+    // insert binding "[]" instead of the draft's starts, and publish dropping
+    // the parse. Both produce a published version that silently starts nothing.
+    const seed = await seedOrganization(fixture, "starts", { role: "admin" });
+    const person = { seed };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "starts-flow",
+    );
+
+    // Written directly, because starts are not a definition edit: they sit
+    // beside the specification and no route authors them yet.
+    const starts = [{
+      id: "on-ready",
+      on: {
+        kind: "event",
+        eventKind: "change_request.opened",
+        filter: { repositoryId: 7 },
+      },
+    }];
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_drafts set starts = $1::jsonb
+        where organization_id = $2 and id = $3`,
+      [JSON.stringify(starts), seed.organizationId, draft.id],
+    );
+
+    const published = await json<Version>(
+      await publish(fixture, person, workflowId, draft, {
+        expectedDigest: draft.digest,
+      }),
+      200,
+    );
+    const stored = await fixture.pgDatabase.query<
+      { starts: unknown; digest: string; normalized_spec: unknown }
+    >(
+      `select starts, digest, normalized_spec from bakery.workflow_versions
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, published.id],
+    );
+    assertEquals(stored.rows.length, 1);
+    // Canonical JSON text, not whatever key order the caller sent.
+    assertEquals(
+      stored.rows[0].starts,
+      [{
+        id: "on-ready",
+        on: {
+          eventKind: "change_request.opened",
+          filter: { repositoryId: 7 },
+          kind: "event",
+        },
+      }],
+    );
+    // Starts sit beside the specification, so publishing one moves no digest.
+    assertEquals(stored.rows[0].digest, draft.digest);
+
+    // An invalid start is refused on the way in, and nothing is published.
+    const second = await seedWorkflowDraft(fixture, person, "starts-bad");
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_drafts set starts = $1::jsonb
+        where organization_id = $2 and id = $3`,
+      [
+        JSON.stringify([{
+          id: "Not An Id",
+          on: { kind: "event", eventKind: "", filter: {} },
+        }]),
+        seed.organizationId,
+        second.draft.id,
+      ],
+    );
+    const refusal = await publish(fixture, person, second.workflowId, {
+      id: second.draft.id,
+      version: second.draft.version,
+    }, { expectedDigest: second.draft.digest });
+    assert(
+      refusal.status >= 400 && refusal.status < 500,
+      `an invalid start is refused, not published: ${refusal.status}`,
+    );
+    assertEquals(
+      await countRows(
+        fixture,
+        `select count(*)::text as count from bakery.workflow_versions
+          where organization_id = $1 and workflow_id = $2`,
+        [seed.organizationId, second.workflowId],
+      ),
+      0,
+      "no version row is written for a refused start",
+    );
+
+    // The contract checks a schedule's shape, not that the clock can read it.
+    // A version is immutable once published, so these must be refused at
+    // publish rather than frozen into a version that fails at its first tick.
+    for (
+      const [index, reason, on] of [
+        [
+          1,
+          "an expression the scheduler cannot read",
+          { kind: "schedule", cron: "61 * * * *", timezone: "UTC" },
+        ],
+        [
+          2,
+          "a zone that is not a zone",
+          { kind: "schedule", cron: "0 9 * * *", timezone: "Europe/Nowhere" },
+        ],
+      ] as const
+    ) {
+      const bad = await seedWorkflowDraft(
+        fixture,
+        person,
+        `starts-bad-${index}`,
+      );
+      await fixture.pgDatabase.query(
+        `update bakery.workflow_drafts set starts = $1::jsonb
+          where organization_id = $2 and id = $3`,
+        [
+          JSON.stringify([{ id: "clock", inputs: SCHEDULED_INPUTS, on }]),
+          seed.organizationId,
+          bad.draft.id,
+        ],
+      );
+      const refused = await publish(fixture, person, bad.workflowId, {
+        id: bad.draft.id,
+        version: bad.draft.version,
+      }, { expectedDigest: bad.draft.digest });
+      assert(
+        refused.status >= 400 && refused.status < 500,
+        `${reason} is refused: ${refused.status}`,
+      );
+      assertEquals(
+        await countRows(
+          fixture,
+          `select count(*)::text as count from bakery.workflow_versions
+            where organization_id = $1 and workflow_id = $2`,
+          [seed.organizationId, bad.workflowId],
+        ),
+        0,
+        `${reason} publishes nothing`,
+      );
+    }
+
+    // A schedule the scheduler can read publishes, with the zone in its
+    // canonical spelling so two versions naming one zone store the same text.
+    const clock = await seedWorkflowDraft(fixture, person, "starts-clock");
+    await fixture.pgDatabase.query(
+      `update bakery.workflow_drafts set starts = $1::jsonb
+        where organization_id = $2 and id = $3`,
+      [
+        JSON.stringify([{
+          id: "clock",
+          inputs: SCHEDULED_INPUTS,
+          on: {
+            kind: "schedule",
+            cron: "0 9 * * *",
+            timezone: "europe/london",
+          },
+        }]),
+        seed.organizationId,
+        clock.draft.id,
+      ],
+    );
+    const scheduled = await json<Version>(
+      await publish(fixture, person, clock.workflowId, clock.draft, {
+        expectedDigest: clock.draft.digest,
+      }),
+      200,
+    );
+    const clockRow = await fixture.pgDatabase.query<{ starts: unknown }>(
+      `select starts from bakery.workflow_versions
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, scheduled.id],
+    );
+    assertEquals(clockRow.rows[0].starts, [{
+      id: "clock",
+      inputs: SCHEDULED_INPUTS,
+      on: { cron: "0 9 * * *", kind: "schedule", timezone: "Europe/London" },
+    }]);
+  }));
+
+Deno.test("a draft save carries its starts, keeps them when omitted, and refuses a start no clock or matcher could run", () =>
+  withFixture(async (fixture) => {
+    // The publish case above writes the column directly because no route
+    // authored starts. This is the route: a save stores the whole list, an
+    // omitted list keeps it, an empty list clears it, and a list the contract
+    // or the scheduler refuses writes nothing, so the author hears at save and
+    // not only at publish.
+    const seed = await seedOrganization(fixture, "starts-save", {
+      role: "admin",
+    });
+    const person = { seed };
+    const { workflowId, draft } = await seedWorkflowDraft(
+      fixture,
+      person,
+      "starts-save-flow",
+    );
+    type Saved = Version & { version: number; starts: unknown };
+    const save = (
+      version: number,
+      body: Record<string, unknown>,
+      versionId = draft.id,
+    ) =>
+      send(
+        fixture,
+        person,
+        "PATCH",
+        `/v1/workflows/${workflowId}/versions/${versionId}`,
+        {
+          body: { definition: PUBLISHABLE, ...body },
+          ifMatch: version,
+        },
+      );
+    const starts = [
+      {
+        id: "on-ready",
+        on: {
+          kind: "event",
+          eventKind: "change_request.opened",
+          filter: { repositoryId: 7 },
+        },
+      },
+      {
+        id: "morning",
+        inputs: SCHEDULED_INPUTS,
+        on: { kind: "schedule", cron: "0 9 * * *", timezone: "europe/london" },
+      },
+    ];
+    const stored = [
+      starts[0],
+      {
+        id: "morning",
+        inputs: SCHEDULED_INPUTS,
+        on: { kind: "schedule", cron: "0 9 * * *", timezone: "Europe/London" },
+      },
+    ];
+
+    // A new draft starts nothing.
+    const listed = async () =>
+      (await json<{ items: Saved[] }>(
+        await send(
+          fixture,
+          person,
+          "GET",
+          `/v1/workflows/${workflowId}/versions`,
+        ),
+        200,
+      )).items.find((item) => item.status === "draft");
+    assertEquals((await listed())?.starts, []);
+
+    // Saving stores the list, with the zone in its canonical spelling, and the
+    // read shows it.
+    const first = await json<Saved>(await save(draft.version, { starts }), 200);
+    assertEquals(first.starts, stored);
+    assertEquals((await listed())?.starts, stored);
+    assertEquals(first.digest, draft.digest, "starts sit outside the digest");
+
+    // Omitting the list keeps it.
+    const kept = await json<Saved>(await save(first.version, {}), 200);
+    assertEquals(kept.starts, stored);
+
+    // A list the contract refuses is refused with its path, and nothing is
+    // written: the version does not move and the stored list is unchanged.
+    const bad = await save(kept.version, {
+      starts: [{
+        id: "Not An Id",
+        on: { kind: "event", eventKind: "", filter: {} },
+      }],
+    });
+    assertEquals(await refusal(bad), { status: 422, code: "UNPROCESSABLE" });
+    const duplicated = await save(kept.version, {
+      starts: [starts[0], starts[0]],
+    });
+    assertEquals(await refusal(duplicated), {
+      status: 422,
+      code: "UNPROCESSABLE",
+    });
+
+    // A schedule the scheduler cannot read is refused too.
+    for (
+      const on of [
+        { kind: "schedule", cron: "61 * * * *", timezone: "UTC" },
+        { kind: "schedule", cron: "0 9 * * *", timezone: "Europe/Nowhere" },
+      ]
+    ) {
+      const unreadable = await save(kept.version, {
+        starts: [{ id: "clock", inputs: SCHEDULED_INPUTS, on }],
+      });
+      assertEquals((await refusal(unreadable)).code, "VALIDATION_FAILED");
+    }
+    const after = await listed();
+    assertEquals(
+      after?.starts,
+      stored,
+      "a refused save leaves the stored list",
+    );
+    assertEquals(
+      after?.version,
+      kept.version,
+      "a refused save does not move the draft",
+    );
+
+    // What was authored is what publishes: the version holds the same list, and
+    // the digest is still the definition's.
+    const published = await json<Saved>(
+      await publish(fixture, person, workflowId, kept, {
+        expectedDigest: kept.digest,
+      }),
+      200,
+    );
+    assertEquals(published.starts, stored);
+    assertEquals(published.digest, draft.digest);
+
+    // A published version is immutable, its starts included.
+    const frozen = await save(published.version, { starts: [] }, published.id);
+    assertEquals(await refusal(frozen), {
+      status: 409,
+      code: "STATE_CONFLICT",
+    });
+    const row = await fixture.pgDatabase.query<{ starts: unknown }>(
+      `select starts from bakery.workflow_versions
+        where organization_id = $1 and id = $2`,
+      [seed.organizationId, published.id],
+    );
+    assertEquals(row.rows[0].starts, stored);
+  }));

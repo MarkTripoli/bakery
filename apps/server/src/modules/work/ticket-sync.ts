@@ -12,7 +12,7 @@ import {
   type RecheckAction,
   recheckTicket,
 } from "./ticket-admission.ts";
-import { requestedIntentFromLabels } from "./ticket-policy.ts";
+import { labelSetOf, requestedIntentFromLabels } from "./ticket-policy.ts";
 import { prefetchTicketReads, type TicketPrefetch } from "./ticket-prefetch.ts";
 import {
   findTicketForNumber,
@@ -30,6 +30,7 @@ import type {
   TicketReadFailure,
   TicketSourceHandle,
 } from "./ticket-source-reader.ts";
+import { ticketRef } from "./ticket-source-reader.ts";
 
 /**
  * The per-source sync step shared by the poll function and `ticketSources.sync`.
@@ -493,7 +494,11 @@ export async function runTicketSourceStep(
           prefetchTicketReads(
             deps.reader,
             handle,
-            { number: candidate.number, policy: source.policy, origin: "poll" },
+            {
+              ref: ticketRef(candidate.number),
+              policy: source.policy,
+              origin: "poll",
+            },
             signal,
           ).catch((error) => {
             throw nameCandidate(candidate, error);
@@ -673,7 +678,10 @@ async function dispatchCandidate(
   }
   if (
     answer.issue.kind === "present" &&
-    requestedIntentFromLabels(answer.issue.snapshot.labels, source.policy) !==
+    requestedIntentFromLabels(
+        labelSetOf(answer.issue.snapshot),
+        source.policy,
+      ) !==
       null
   ) {
     const admitted = await admitTicket(deps, {

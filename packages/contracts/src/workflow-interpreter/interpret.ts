@@ -1,6 +1,7 @@
 import { cloneJson } from "./clone.ts";
 import type {
   WorkflowActionNode,
+  WorkflowForEachNode,
   WorkflowLane,
   WorkflowNode,
   WorkflowParallelNode,
@@ -22,7 +23,7 @@ import { WorkflowInterpreterError } from "./errors.ts";
 /** What the run has recorded for one executable step (an action or a wait). */
 export type StepRecord =
   | Readonly<{ status: "completed"; output: JsonValue }>
-  | Readonly<{ status: "failed" | "canceled" | "timed_out" }>;
+  | Readonly<{ status: "failed" | "canceled" | "timed_out" | "needs_human" }>;
 
 /**
  * Everything the interpreter reads. It is the whole input: the interpreter has
@@ -36,6 +37,12 @@ export type RunState = Readonly<{
   task: JsonValue;
   /** `$delivery`, resolved by the host from run state; absent until it is. */
   delivery?: JsonValue;
+  /**
+   * Tries the host allowed beyond a repeat's own `max`, by the repeat's step
+   * key (`repair`). The document stays pinned; the host records each allowance
+   * as a fact of the run, and a key with no entry keeps the document's bound.
+   */
+  repeatExtra?: Readonly<Record<string, number>>;
   /** Recorded step results, keyed by step key (`repair@2.repair_test`). */
   steps: ReadonlyMap<string, StepRecord>;
   /** The run was canceled: nothing further may be dispatched. */
@@ -68,6 +75,13 @@ export type ActionDispatch = Readonly<{
    */
   effectKey?: string;
   agentVersionId?: string;
+  /**
+   * The step's declared input slots in authored order, each with the value its
+   * `from` resolved to (normally an artifact reference). Present only when the
+   * step declares slots, so a dispatch of a step without them is unchanged.
+   * The host pins what each value names at admission.
+   */
+  inputs?: readonly Readonly<{ slot: string; value: JsonValue }>[];
   requires: readonly string[];
   timeoutMs: number;
   retry: WorkflowActionNode["retry"];
@@ -105,8 +119,15 @@ export type NextStep =
    */
   | Readonly<{
     kind: "halted";
-    outcome: "failed" | "canceled" | "timed_out";
+    outcome: "failed" | "canceled" | "timed_out" | "needs_human";
     key: string | null;
+  }>
+  | Readonly<{
+    kind: "paused";
+    key: string;
+    iterations: number;
+    allowed: number;
+    max: number;
   }>;
 
 type Segment = Readonly<{ id: string; iteration?: number }>;
@@ -116,9 +137,26 @@ type Frame = Readonly<{
   /** The accumulator; undefined while a repeat's own seed is being built. */
   candidate: JsonValue | undefined;
 }>;
+/** The current item of one enclosing forEach. */
+type EachFrame = Readonly<{
+  node: WorkflowForEachNode;
+  iteration: number;
+  item: JsonValue;
+}>;
 type Scope = Readonly<
-  { segments: readonly Segment[]; frames: readonly Frame[] }
+  {
+    segments: readonly Segment[];
+    frames: readonly Frame[];
+    /** Enclosing forEach loops, outermost first. */
+    each: readonly EachFrame[];
+  }
 >;
+
+type ForEachResult = {
+  iterations: number;
+  outcome: "completed" | "canceled" | "failed" | "timed_out";
+  collected: Readonly<Record<string, readonly JsonValue[]>>;
+};
 
 type RepeatResult = {
   iterations: number;
@@ -135,8 +173,15 @@ type Walk =
   | Readonly<{ t: "done" }>
   | Readonly<{
     t: "halt";
-    outcome: "failed" | "canceled" | "timed_out";
+    outcome: "failed" | "canceled" | "timed_out" | "needs_human";
     key: string;
+  }>
+  | Readonly<{
+    t: "pause";
+    key: string;
+    iterations: number;
+    allowed: number;
+    max: number;
   }>;
 
 const SCALAR_KEY_PART = new Set(["string", "number", "boolean"]);
@@ -158,6 +203,7 @@ function iterationPathOf(segments: readonly Segment[]): readonly number[] {
 
 class Run {
   private readonly repeatResults = new Map<string, RepeatResult>();
+  private readonly forEachResults = new Map<string, ForEachResult>();
   private readonly branchExports = new Map<
     string,
     Record<string, JsonValue>
@@ -169,8 +215,10 @@ class Run {
   constructor(
     private readonly document: WorkflowSemanticDocument,
     private readonly state: RunState,
-    /** Revision 2: parallel groups run. Revision 1 refuses them by name. */
     private readonly groups: boolean = false,
+    private readonly loops: boolean = false,
+    private readonly loopBounds: boolean = false,
+    private readonly collectedLoops: boolean = false,
   ) {}
 
   next(): NextStep {
@@ -180,6 +228,7 @@ class Run {
     const walk = this.walkList(this.document.steps, {
       segments: [],
       frames: [],
+      each: [],
     });
     switch (walk.t) {
       case "pending":
@@ -188,6 +237,14 @@ class Run {
         return { kind: "dispatch_many", steps: walk.steps };
       case "halt":
         return { kind: "halted", outcome: walk.outcome, key: walk.key };
+      case "pause":
+        return {
+          kind: "paused",
+          key: walk.key,
+          iterations: walk.iterations,
+          allowed: walk.allowed,
+          max: walk.max,
+        };
       case "done":
         return { kind: "finished" };
     }
@@ -223,6 +280,17 @@ class Run {
             throw new WorkflowInterpreterError("reference_unresolved");
           }
           return readFields(frame.candidate!, rest);
+        }
+        case "each": {
+          // The innermost enclosing loop with that item name; the compiler
+          // refuses a name that an enclosing loop already uses.
+          const frame = [...scope.each].reverse().find((candidate) =>
+            candidate.node.as === first
+          );
+          if (!frame) {
+            throw new WorkflowInterpreterError("reference_unresolved");
+          }
+          return readFields(frame.item, rest);
         }
         case "step":
           return this.readStep(reference.path, scope);
@@ -295,6 +363,34 @@ class Run {
           nodes = inSeed ? seedSteps : node.steps;
           break;
         }
+        case "forEach": {
+          if (!this.loops) {
+            throw new WorkflowInterpreterError("for_each_unsupported");
+          }
+          const name = rest[0];
+          if (
+            name === "iterations" || name === "outcome" ||
+            (name !== undefined && Object.hasOwn(node.collect ?? {}, name))
+          ) {
+            const result = this.forEachResults.get(keyOf(segments, node.id));
+            if (!result) {
+              throw new WorkflowInterpreterError("reference_unresolved");
+            }
+            const value = name === "iterations" || name === "outcome"
+              ? result[name]
+              : result.collected[name!] ?? [];
+            return readFields(value, rest.slice(1));
+          }
+          // A step of the loop: only a reader inside it may name one, and it
+          // names the iteration the reader is in.
+          const frame = scope.each.find((candidate) => candidate.node === node);
+          if (!frame) {
+            throw new WorkflowInterpreterError("reference_unresolved");
+          }
+          segments.push({ id: node.id, iteration: frame.iteration });
+          nodes = node.steps;
+          break;
+        }
         case "parallel": {
           if (!this.groups) {
             throw new WorkflowInterpreterError("parallel_unsupported");
@@ -359,6 +455,7 @@ class Run {
         return this.walkList(node.steps, {
           segments: [...scope.segments, { id: node.id }],
           frames: scope.frames,
+          each: scope.each,
         });
       case "branch":
         return this.walkBranch(node, scope);
@@ -369,6 +466,11 @@ class Run {
           throw new WorkflowInterpreterError("parallel_unsupported");
         }
         return this.walkParallel(node, scope);
+      case "forEach":
+        if (!this.loops) {
+          throw new WorkflowInterpreterError("for_each_unsupported");
+        }
+        return this.walkForEach(node, scope);
     }
   }
 
@@ -418,6 +520,12 @@ class Run {
         ...(node.agentVersionId === undefined
           ? {}
           : { agentVersionId: node.agentVersionId }),
+        ...(node.inputs === undefined || node.inputs.length === 0 ? {} : {
+          inputs: node.inputs.map((slot) => ({
+            slot: slot.name,
+            value: evaluateValue(slot.from, read),
+          })),
+        }),
         requires: node.requires,
         timeoutMs: node.timeoutMs,
         retry: node.retry,
@@ -451,6 +559,7 @@ class Run {
     const inner: Scope = {
       segments: [...scope.segments, { id: node.id }],
       frames: scope.frames,
+      each: scope.each,
     };
     const walk = this.walkList(chosen ? node.then : node.else, inner);
     if (walk.t !== "done") return walk;
@@ -487,6 +596,7 @@ class Run {
       "done" | "failed" | "waiting" | "active"
     >();
     const halts = new Map<string, Extract<Walk, { t: "halt" }>>();
+    const pauses: Extract<Walk, { t: "pause" }>[] = [];
     const pending = new Map<
       string,
       readonly (ActionDispatch | WaitDispatch)[]
@@ -494,6 +604,7 @@ class Run {
     const laneScope = (lane: WorkflowLane): Scope => ({
       segments: [...groupSegments, { id: lane.id }],
       frames: scope.frames,
+      each: scope.each,
     });
     const started = (lane: WorkflowLane): boolean => {
       const prefix = `${keyOf(groupSegments, lane.id)}.`;
@@ -530,6 +641,9 @@ class Run {
       if (walk.t === "halt") {
         laneStatus.set(lane.id, "failed");
         halts.set(lane.id, walk);
+      } else if (walk.t === "pause") {
+        laneStatus.set(lane.id, "waiting");
+        pauses.push(walk);
       } else if (walk.t === "done") {
         const exports: Record<string, JsonValue> = {};
         for (
@@ -567,6 +681,7 @@ class Run {
     );
     if (steps.length > 0) return { t: "pending_many", steps };
     if (failed.length > 0) return halts.get(failed[0]!.id)!;
+    if (pauses.length > 0) return pauses[0]!;
     if (node.lanes.every((lane) => laneStatus.get(lane.id) === "done")) {
       return { t: "done" };
     }
@@ -596,6 +711,7 @@ class Run {
           iteration: 0,
           candidate: undefined,
         }],
+        each: scope.each,
       };
       const seeded = this.walkList(node.seed.steps, seedScope);
       // A seed that cannot be built leaves the repeat no accumulator to return,
@@ -613,12 +729,24 @@ class Run {
       const checking: Scope = {
         segments: scope.segments,
         frames: [...scope.frames, { node, iteration: iterations, candidate }],
+        each: scope.each,
       };
-      if (evaluateCondition(node.until, this.reader(checking))) {
+      if (
+        iterations >= (this.loopBounds ? node.min ?? 0 : 0) &&
+        evaluateCondition(node.until, this.reader(checking))
+      ) {
         outcome = "completed";
         break;
       }
-      if (iterations === node.max) {
+      const extra = this.state.repeatExtra?.[key] ?? 0;
+      const soft = this.loopBounds ? node.allow : undefined;
+      const allowed = soft === undefined
+        ? node.max + extra
+        : Math.min(soft + extra, node.max);
+      if (iterations === allowed) {
+        if (soft !== undefined && allowed < node.max) {
+          return { t: "pause", key, iterations, allowed, max: node.max };
+        }
         outcome = "exhausted";
         break;
       }
@@ -626,10 +754,15 @@ class Run {
       const body: Scope = {
         segments: [...scope.segments, { id: node.id, iteration: number }],
         frames: [...scope.frames, { node, iteration: number, candidate }],
+        each: scope.each,
       };
       const walk = this.walkList(node.steps, body);
-      if (walk.t === "pending" || walk.t === "pending_many") return walk;
+      if (
+        walk.t === "pending" || walk.t === "pending_many" ||
+        walk.t === "pause"
+      ) return walk;
       if (walk.t === "halt") {
+        if (walk.outcome === "needs_human") return walk;
         outcome = walk.outcome;
         break;
       }
@@ -640,6 +773,125 @@ class Run {
       iterations,
       currentCandidate: candidate,
       outcome,
+    });
+    return { t: "done" };
+  }
+
+  private walkForEach(node: WorkflowForEachNode, scope: Scope): Walk {
+    const key = keyOf(scope.segments, node.id);
+    const items = evaluateValue(node.items, this.reader(scope));
+    const list = items === null ? [] : items;
+    if (!Array.isArray(list)) {
+      throw new WorkflowInterpreterError("operand_invalid");
+    }
+    if (list.length > node.max) {
+      return { t: "halt", outcome: "failed", key };
+    }
+    const concurrency = this.collectedLoops ? node.maxConcurrency ?? 1 : 1;
+    const collect = this.collectedLoops ? node.collect ?? {} : {};
+    const scopes = list.map((item, at): Scope => ({
+      segments: [...scope.segments, { id: node.id, iteration: at + 1 }],
+      frames: scope.frames,
+      each: [...scope.each, { node, iteration: at + 1, item }],
+    }));
+    const started = (body: Scope): boolean => {
+      const prefix = `${keyOf(body.segments.slice(0, -1), node.id)}@${
+        body.segments.at(-1)!.iteration
+      }.`;
+      for (const stepKey of this.state.steps.keys()) {
+        if (stepKey.startsWith(prefix)) return true;
+      }
+      for (const stepKey of this.state.inFlight ?? []) {
+        if (stepKey.startsWith(prefix)) return true;
+      }
+      return false;
+    };
+    const statuses: (
+      | { kind: "done"; collected: Record<string, JsonValue> }
+      | { kind: "failed"; halt: Extract<Walk, { t: "halt" }> }
+      | { kind: "paused"; pause: Extract<Walk, { t: "pause" }> }
+      | {
+        kind: "active";
+        steps: readonly (ActionDispatch | WaitDispatch)[];
+      }
+    )[] = [];
+    for (const body of scopes) {
+      const walk = this.walkList(node.steps, body);
+      if (walk.t === "done") {
+        const collected: Record<string, JsonValue> = Object.create(null);
+        for (const [name, value] of Object.entries(collect)) {
+          collected[name] = evaluateValue(value, this.reader(body));
+        }
+        statuses.push({ kind: "done", collected });
+      } else if (walk.t === "halt") {
+        statuses.push({ kind: "failed", halt: walk });
+      } else if (walk.t === "pause") {
+        statuses.push({ kind: "paused", pause: walk });
+      } else {
+        statuses.push({
+          kind: "active",
+          steps: walk.t === "pending" ? [walk.step] : walk.steps,
+        });
+      }
+    }
+    const failureAt = statuses.findIndex((status) => status.kind === "failed");
+    const pauseAt = statuses.findIndex((status) => status.kind === "paused");
+    const active = statuses.flatMap((status, at) =>
+      status.kind === "active" ? [at] : []
+    );
+    const running = active.filter((at) => started(scopes[at]!));
+    const stopFresh = failureAt >= 0 || pauseAt >= 0;
+    const room = Math.max(0, concurrency - running.length);
+    const fresh = stopFresh
+      ? []
+      : active.filter((at) => !started(scopes[at]!)).slice(0, room);
+    const chosen = new Set([...running, ...fresh]);
+    const pending = active.filter((at) => chosen.has(at)).flatMap((at) =>
+      (statuses[at] as Extract<
+        (typeof statuses)[number],
+        { kind: "active" }
+      >).steps
+    );
+    if (pending.length > 0) {
+      return concurrency === 1
+        ? { t: "pending", step: pending[0]! }
+        : { t: "pending_many", steps: pending };
+    }
+    if (failureAt >= 0) {
+      const failed = statuses[failureAt] as Extract<
+        (typeof statuses)[number],
+        { kind: "failed" }
+      >;
+      const halt = failed.halt;
+      if (halt.outcome === "needs_human") return halt;
+      const collected: Record<string, JsonValue[]> = Object.create(null);
+      for (const name of Object.keys(collect)) collected[name] = [];
+      this.forEachResults.set(key, {
+        iterations: statuses.filter((status) => status.kind === "done").length,
+        outcome: halt.outcome,
+        collected,
+      });
+      return { t: "done" };
+    }
+    if (pauseAt >= 0) {
+      return (statuses[pauseAt] as Extract<
+        (typeof statuses)[number],
+        { kind: "paused" }
+      >).pause;
+    }
+    const collected: Record<string, JsonValue[]> = Object.create(null);
+    for (const name of Object.keys(collect)) {
+      collected[name] = statuses.map((status) =>
+        (status as Extract<
+          (typeof statuses)[number],
+          { kind: "done" }
+        >).collected[name] ?? null
+      );
+    }
+    this.forEachResults.set(key, {
+      iterations: list.length,
+      outcome: "completed",
+      collected,
     });
     return { t: "done" };
   }
@@ -688,4 +940,35 @@ export function nextStepWithGroups(
   state: RunState,
 ): NextStep {
   return cloneJson(new Run(document, state, true).next()) as NextStep;
+}
+
+/**
+ * Interpreter revision 3: revision 2 plus bounded sequential forEach loops.
+ * A plan without a forEach gets the answers revision 2 gives. A step inside a
+ * loop is keyed `<loop>@n.<step>` and its dispatch's `iterationPath` carries
+ * n, as a repeat's does. Everything said of `nextStepWithGroups` holds.
+ */
+export function nextStepWithLoops(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(new Run(document, state, true, true).next()) as NextStep;
+}
+
+export function nextStepWithLoopBounds(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true).next(),
+  ) as NextStep;
+}
+
+export function nextStepWithCollectedLoops(
+  document: WorkflowSemanticDocument,
+  state: RunState,
+): NextStep {
+  return cloneJson(
+    new Run(document, state, true, true, true, true).next(),
+  ) as NextStep;
 }

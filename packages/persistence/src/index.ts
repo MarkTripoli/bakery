@@ -17,6 +17,7 @@ export {
   isPgConnectionFailure,
   openDatabase,
   openPgDatabase,
+  SERVER_POOL_MAX,
   withPgTransaction,
 } from "./postgres.ts";
 export type { Database, PgDatabase, PgTransactionClient } from "./postgres.ts";
@@ -35,6 +36,8 @@ export {
   RECLAIM_CLAIM_BATCH_SIZE,
   RETENTION_SWEEP_BATCH_SIZE,
   WORKER_COMMAND_TERMINAL_RETENTION_SECONDS,
+  WORKER_ENROLLMENT_LISTED_AFTER_END_SECONDS,
+  WORKER_OFFLINE_AFTER_SECONDS,
 } from "./constants.ts";
 export type {
   ClaimableJob,
@@ -45,7 +48,13 @@ export type {
   ClaimReplay,
   ClaimsRepository,
 } from "./claims.ts";
-export type { AuditEntry, EventScope } from "./event-audit.ts";
+export type {
+  AuditEntry,
+  DomainEventFacts,
+  DomainEventProjection,
+  EventScope,
+} from "./event-audit.ts";
+export { registerDomainEventProjection } from "./event-audit.ts";
 export type {
   AttemptAuthorityRow,
   AttemptExecutionScope,
@@ -86,6 +95,7 @@ export {
   appendAttemptEvent,
   applyStartedLifecycle,
   assertArtifactReference,
+  type AttemptLockMode,
   loadAttemptAuthority,
   loadEventsByIds,
   loadExistingEvent,

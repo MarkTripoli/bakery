@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { DataText, Stack } from "@bakery/ui";
+import { Button, DataText, Inline, Stack } from "@bakery/ui";
 
 const meta = {
   title: "Bakery/Atoms/DataText",
@@ -12,6 +12,9 @@ const BaseContract: StoryObj = {
     <Stack>
       <DataText variant="identifier">run_01HV8E7K4P</DataText>
       <DataText variant="timestamp">2026-09-12T12:00:00Z</DataText>
+      <p>
+        Bakery went back to <DataText fit trailing=".">4f2a9c1e</DataText>
+      </p>
       <DataText
         data-semantic-interaction="wrapped"
         variant="metric"
@@ -26,6 +29,15 @@ const BaseContract: StoryObj = {
   ),
 };
 
+const FitStory: StoryObj = {
+  render: () => (
+    <Inline gap="compact">
+      <DataText fit>abababab…abab</DataText>
+      <Button variant="outline">Copy</Button>
+    </Inline>
+  ),
+};
+
 const CodeStory: StoryObj = {
   render: () => <DataText variant="code">webhook-schema</DataText>,
 };
@@ -35,6 +47,7 @@ export const Contract: StoryObj = {
     <>
       {BaseContract.render?.(args, context)}
       {CodeStory.render?.(args, context)}
+      {FitStory.render?.(args, context)}
     </>
   ),
 };

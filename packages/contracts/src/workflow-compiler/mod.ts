@@ -25,9 +25,15 @@ export type {
   WorkflowJsonValue,
 } from "./json-value.ts";
 export { parseDuration, WORKFLOW_COMPILER_LIMITS } from "./limits.ts";
+export type { ChildWorkflows, WorkflowCallNode } from "./call.ts";
 export { inputTypesOf } from "./passes/references.ts";
-export { decodeWorkflowYaml, encodeWorkflowYaml } from "./yaml.ts";
+export {
+  decodeWorkflowYaml,
+  encodeWorkflowYaml,
+  rewriteWorkflowYaml,
+} from "./yaml.ts";
 export type { WorkflowYamlEncodeResult } from "./yaml.ts";
+export { classifyYamlFault, type YamlFault } from "./yaml-faults.ts";
 export {
   WORKFLOW_COMPARE_OPERATORS,
   WORKFLOW_REFERENCE_ROOTS,
@@ -115,3 +121,31 @@ export {
   WorkflowStepKeyError,
 } from "./plan.ts";
 export type { PlanStep, WorkflowPlan } from "./plan.ts";
+export {
+  boundStepConnections,
+  DEFAULT_STEP_FILES,
+  MAX_STEP_BOUND_CONNECTIONS,
+  OMITTED_STEP_FILES_WRITE,
+  readsOnlyInputs,
+  resolveStepFiles,
+  SEALED_STEP_FILES,
+  sealedByDefault,
+  WORKFLOW_FILE_READ_AREAS,
+  WORKFLOW_FILE_TREE_READ_AREAS,
+  WORKFLOW_FILE_TREE_WRITE_AREAS,
+  WORKFLOW_FILE_WRITE_AREAS,
+  WorkflowFileReadAreaSchema,
+  WorkflowFileWriteAreaSchema,
+  WorkflowStepFilesSchema,
+  WorkflowStepSealedSchema,
+} from "./step-files.ts";
+export type {
+  WorkflowFileReadArea,
+  WorkflowFileWriteArea,
+  WorkflowStepFiles,
+} from "./step-files.ts";
+
+export {
+  DOCUMENT_OUTPUT_ACTIONS,
+  documentOutputSlot,
+} from "./document-slots.ts";

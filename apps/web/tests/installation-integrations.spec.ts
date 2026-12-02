@@ -5,6 +5,7 @@ import {
   mockAuthenticatedSession,
   mockUserPreferences,
 } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 const PAGE_PATH = "/settings/installation/integrations";
 const GITHUB_REGISTRATION_URL =
@@ -21,6 +22,7 @@ const unregistered = {
   ownerLogin: null,
   ownerId: null,
   ownerType: null,
+  public: null,
   htmlUrl: null,
   permissions: null,
   events: null,
@@ -209,8 +211,8 @@ test("AC1 unregistered administrator is offered Create GitHub App and sees no cr
     .toBeVisible();
   await expect(page.getByText("No GitHub App registered")).toBeVisible();
   await expect(createButton(page)).toBeEnabled();
-  // The existing-App form offers empty fields; no credential is ever shown.
-  const form = page.getByTestId("github-existing-app-register");
+  await expect(page.getByTestId("github-existing-app-register")).toBeHidden();
+  const form = await openExisting(page, "register");
   for (const name of ["appId", "clientId", "clientSecret", "webhookSecret"]) {
     await expect(form.locator(`input[name="${name}"]`)).toHaveValue("");
   }
@@ -246,7 +248,7 @@ test("AC2 Create GitHub App submits the manifest and state to GitHub", async ({ 
   expect(post?.body.get("manifest")).toBe(MANIFEST);
   expect(post?.body.get("state")).toBe("state-from-bakery");
   // The prefilled name is Bakery plus this deployment's host.
-  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1" }]);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: true }]);
   // The single-use state never reaches storage. The click navigates the page to
   // GitHub, so evaluating in the page races that navigation ("Execution context
   // was destroyed") and, when it wins, reads GitHub's storage instead of
@@ -276,7 +278,7 @@ test("the App name the administrator types is the name the manifest asks GitHub 
   await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await createButton(page).click();
   await expect.poll(() => f.githubPosts.length).toBe(1);
-  expect(f.begins).toEqual([{ name: "Acme Bakery Staging" }]);
+  expect(f.begins).toEqual([{ name: "Acme Bakery Staging", public: true }]);
 });
 
 test("AC3 an unknown or expired state is a recoverable error that changes nothing", async ({ page }) => {
@@ -677,7 +679,17 @@ const SECRETS = {
   webhookSecret: "webhook-secret-typed-once",
 };
 
-/** Fills the existing-App form; omitted secrets stay empty. */
+async function openExisting(page: Page, mode: "register" | "replace") {
+  const form = page.getByTestId(`github-existing-app-${mode}`);
+  if (mode === "replace") {
+    await page.getByRole("tab", { name: "Replace credentials" }).click();
+  } else if (!(await form.isVisible())) {
+    await page.getByText("Use an existing GitHub App", { exact: true }).click();
+  }
+  await expect(form).toBeVisible();
+  return form;
+}
+
 async function fillExistingApp(
   page: Page,
   mode: "register" | "replace",
@@ -688,7 +700,7 @@ async function fillExistingApp(
     >
   >,
 ) {
-  const form = page.getByTestId(`github-existing-app-${mode}`);
+  const form = await openExisting(page, mode);
   for (const [name, value] of Object.entries(values)) {
     const field = name === "privateKey"
       ? form.locator('textarea[name="privateKey"]')
@@ -816,7 +828,7 @@ for (
 test("Verify and save waits for a whole-number App ID, client ID, client secret and key", async ({ page }) => {
   const f = await integrationsFixture(page);
   await page.goto(PAGE_PATH);
-  const form = page.getByTestId("github-existing-app-register");
+  const form = await openExisting(page, "register");
   const submit = form.getByRole("button", { name: "Verify and save" });
   await expect(submit).toBeDisabled();
   await fillExistingApp(page, "register", {
@@ -861,7 +873,7 @@ test("Verify and save waits for a whole-number App ID, client ID, client secret 
 test("AC5 stored secrets render as empty write-only fields with their revision only", async ({ page }) => {
   await integrationsFixture(page, registered);
   await page.goto(PAGE_PATH);
-  const form = page.getByTestId("github-existing-app-replace");
+  const form = await openExisting(page, "replace");
   await expect(form.getByRole("heading", { name: "Replace credentials" }))
     .toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Replace credentials" }))
@@ -964,4 +976,208 @@ test("Verify and save is single-flight", async ({ page }) => {
   });
   await expect(page.getByText("Bakery Test 912345")).toBeVisible();
   expect(f.puts).toHaveLength(1);
+});
+
+test("the App's owner is the account and any account can install it by default, and an organization needs its name before anything is sent", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const owner = page.getByRole("radiogroup", { name: "Who owns the app" });
+  await expect(owner.getByRole("radio", { name: "Your GitHub account" }))
+    .toBeChecked();
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await expect(install.getByRole("radio", { name: "Any GitHub account" }))
+    .toBeChecked();
+  await expect(install.getByRole("radio", { name: "Only your account" }))
+    .not.toBeChecked();
+  await owner.getByRole("radio", { name: "An organization" }).check();
+  const organization = page.getByRole("textbox", { name: "Organization" });
+  await expect(
+    page.getByText(
+      "Its name on GitHub, as in github.com/name. You need to be an owner.",
+    ),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect(page.getByText("Enter the organization's name on GitHub."))
+    .toBeVisible();
+  await expect(organization).toBeFocused();
+  expect(f.begins).toHaveLength(0);
+  await organization.fill(" acme-org ");
+  await install.getByRole("radio", { name: "Only acme-org" }).check();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{
+    name: "Bakery 127-0-0-1",
+    public: false,
+    organizationLogin: "acme-org",
+  }]);
+});
+
+test("an App any GitHub account can install says what that means and sends it as public", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await expect(install.getByRole("radio", { name: "Any GitHub account" }))
+    .toBeChecked();
+  await expect(
+    install.getByText(
+      "Bakery uses an installation only after someone in a Bakery organization connects it.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: true }]);
+});
+
+test("an App only its account can install says so and sends it as private", async ({ page }) => {
+  const f = await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  const install = page.getByRole("radiogroup", { name: "Who can install it" });
+  await install.getByRole("radio", { name: "Only your account" }).check();
+  await expect(
+    install.getByText("Other accounts and organizations can't install it."),
+  ).toBeVisible();
+  await createButton(page).click();
+  await expect.poll(() => f.githubPosts.length).toBe(1);
+  expect(f.begins).toEqual([{ name: "Bakery 127-0-0-1", public: false }]);
+});
+
+for (
+  const [label, value, text, link] of [
+    ["any account", true, "Any GitHub account", null],
+    [
+      "its owner only",
+      false,
+      "Only bakery-owner. Other organizations can't install it.",
+      "https://github.com/organizations/bakery-owner/settings/apps/bakery-test-912345/advanced",
+    ],
+    [
+      "an unknown audience",
+      null,
+      "Not known",
+      "https://github.com/organizations/bakery-owner/settings/apps/bakery-test-912345/advanced",
+    ],
+  ] as const
+) {
+  test(`a registered App for ${label} says who can install it`, async ({ page }) => {
+    await integrationsFixture(page, { ...registered, public: value });
+    await page.goto(PAGE_PATH);
+    const main = page.getByTestId("installation-integrations");
+    await expect(main.getByText("Who can install", { exact: true }))
+      .toBeVisible();
+    await expect(main.getByText(text, { exact: true })).toBeVisible();
+    const change = main.getByRole("link", { name: /Change on GitHub/ });
+    if (link === null) await expect(change).toHaveCount(0);
+    else {
+      await expect(change).toHaveAttribute("href", link);
+      await expect(change).toHaveAttribute("target", "_blank");
+    }
+  });
+}
+
+test("a registered App its user owns links to the account's App settings", async ({ page }) => {
+  await integrationsFixture(page, {
+    ...registered,
+    ownerType: "User",
+    public: false,
+  });
+  await page.goto(PAGE_PATH);
+  const main = page.getByTestId("installation-integrations");
+  await expect(
+    main.getByText("Only your account. Other organizations can't install it."),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: /Change on GitHub/ }))
+    .toHaveAttribute(
+      "href",
+      "https://github.com/settings/apps/bakery-test-912345/advanced",
+    );
+});
+
+test("a registered App opens on its details and Replace credentials is its own tab", async ({ page }) => {
+  await integrationsFixture(page, registered);
+  await page.goto(PAGE_PATH);
+  const app = page.getByRole("tab", { name: "App", exact: true });
+  await expect(app).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Permissions" }))
+    .toBeVisible();
+  await expect(page.getByTestId("github-existing-app-replace")).toHaveCount(0);
+  await still(page, "integrations-app");
+  await page.getByRole("tab", { name: "Replace credentials" }).click();
+  await expect(page.getByTestId("github-existing-app-replace")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Permissions" }))
+    .toHaveCount(0);
+  await still(page, "integrations-replace");
+});
+
+test("the notice that credentials were stored is above the tabs, whichever one is open", async ({ page }) => {
+  await integrationsFixture(page, registered);
+  await page.goto(PAGE_PATH);
+  const form = await fillExistingApp(page, "replace", {
+    privateKey: PRIVATE_KEY,
+  });
+  await form.getByRole("button", { name: "Verify and replace" }).click();
+  const saved = page.getByText("GitHub confirmed the App. Credentials stored.");
+  await expect(saved).toBeVisible();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await expect(saved).toBeVisible();
+});
+
+test("with no App yet only the create path shows and the existing App form is folded under it", async ({ page }) => {
+  await integrationsFixture(page);
+  await page.goto(PAGE_PATH);
+  await expect(createButton(page)).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText([
+    "App",
+    "Provider credentials",
+    "Storage",
+  ]);
+  await still(page, "integrations-new");
+  await page.getByText("Use an existing GitHub App", { exact: true }).click();
+  await expect(page.getByTestId("github-existing-app-register")).toBeVisible();
+  await still(page, "integrations-new-existing");
+});
+
+test("Provider credentials and Storage are their own tabs, each with its own address", async ({ page }) => {
+  await integrationsFixture(page, registered);
+  await page.goto(PAGE_PATH);
+  await expect(page.getByTestId("linear-credentials")).toHaveCount(0);
+  await expect(page.getByTestId("skill-storage")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Provider credentials" }).click();
+  await expect(page).toHaveURL(/\?tab=providers$/);
+  await expect(page.getByTestId("linear-credentials")).toBeVisible();
+  await expect(page.getByTestId("slack-credentials")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Permissions" }))
+    .toHaveCount(0);
+  await still(page, "integrations-providers");
+  await page.getByRole("tab", { name: "Storage" }).click();
+  await expect(page).toHaveURL(/\?tab=storage$/);
+  await expect(page.getByTestId("skill-storage")).toBeVisible();
+  await expect(page.getByTestId("linear-credentials")).toHaveCount(0);
+  await still(page, "integrations-storage");
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Storage", selected: true }))
+    .toBeVisible();
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await expect(page).not.toHaveURL(/tab=/);
+  await expect(page.getByRole("heading", { name: "Permissions" }))
+    .toBeVisible();
+});
+
+test("with no App yet the Provider credentials and Storage tabs are there too", async ({ page }) => {
+  await integrationsFixture(page);
+  await page.goto(`${PAGE_PATH}?tab=providers`);
+  await expect(page.getByRole("tab", { name: "Replace credentials" }))
+    .toHaveCount(0);
+  await expect(page.getByTestId("linear-credentials")).toBeVisible();
+  await expect(createButton(page)).toHaveCount(0);
+  await page.getByRole("tab", { name: "App", exact: true }).click();
+  await expect(createButton(page)).toBeVisible();
+});
+
+test("a registration notice in the address survives a tab change", async ({ page }) => {
+  await integrationsFixture(page, registered);
+  await page.goto(`${PAGE_PATH}?githubAppRegistration=registered`);
+  await page.getByRole("tab", { name: "Storage" }).click();
+  await expect(page).toHaveURL(/githubAppRegistration=registered/);
+  await expect(page).toHaveURL(/tab=storage/);
 });

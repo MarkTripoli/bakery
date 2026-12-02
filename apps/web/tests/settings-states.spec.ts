@@ -8,6 +8,7 @@ import {
 } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { firstRender } from "./helpers/first-render.ts";
+import { still } from "./helpers/stills.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
 
 registerPageHealth(test);
@@ -453,7 +454,7 @@ test.describe("security suite states are honest", () => {
     await open(page, "security-hub", "error");
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByTestId("security-error")).toHaveCount(0);
-    await expect(page.getByText("Sign-in methods")).toBeVisible();
+    await expect(page.getByText("Passkeys").first()).toBeVisible();
   });
 
   test("loading announces itself and reserves the rows", async ({ page }) => {
@@ -479,9 +480,16 @@ test.describe("security suite states are honest", () => {
   test("errors and failures use alert regions, confirmations use status regions: password-invalid", async ({ page }) => {
     test.setTimeout(MATRIX_CASE_TIMEOUT_MS);
     await open(page, "password", "invalid");
+    // The field says what is wrong and states the rule; no second banner
+    // repeats it.
+    await expect(
+      page.getByRole("alert").filter({
+        hasText: "That password does not meet the rule.",
+      }),
+    ).toBeVisible();
     await expect(
       page.getByRole("alert").filter({ hasText: "We couldn’t complete that" }),
-    ).toBeVisible();
+    ).toHaveCount(0);
   });
 
   test("errors and failures use alert regions, confirmations use status regions: password-success", async ({ page }) => {
@@ -505,11 +513,11 @@ test.describe("security suite keyboard-only completion", () => {
   test("change password: invalid focuses the field, then saves", async ({ page }) => {
     await open(page, "password", "default");
     const current = page.getByLabel("Current password");
-    const next = page.getByLabel("New password");
+    const next = page.getByLabel("New password", { exact: true });
     // Focus order inside the page: current field + reveal, new field + reveal,
-    // Save, Cancel.
+    // confirmation field + reveal, Cancel, Save.
     const order: string[] = [];
-    for (let presses = 0; presses < 40 && order.length < 6; presses += 1) {
+    for (let presses = 0; presses < 40 && order.length < 8; presses += 1) {
       await page.keyboard.press("Tab");
       const label = await page.evaluate(() => {
         const element = document.activeElement as HTMLElement | null;
@@ -525,8 +533,10 @@ test.describe("security suite keyboard-only completion", () => {
       "Show password",
       "New password",
       "Show password",
-      "Save password",
+      "Confirm new password",
+      "Show password",
       "Cancel",
+      "Save password",
     ]);
     await tabTo(page, current);
     await page.keyboard.type("old-password");
@@ -537,10 +547,17 @@ test.describe("security suite keyboard-only completion", () => {
     await page.keyboard.press("Tab");
     await expect(next).toBeFocused();
     await page.keyboard.type("short");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("short");
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Choose a different password")).toBeVisible();
+    await expect(page.getByText("That password does not meet the rule."))
+      .toBeVisible();
     await expect(next).toBeFocused();
     await page.keyboard.type("-and-much-longer");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await page.keyboard.type("short-and-much-longer");
     await page.keyboard.press("Enter");
     await expect(page.locator("main h1")).toHaveText("Password changed");
     await expect(
@@ -592,7 +609,7 @@ test.describe("security suite keyboard-only completion", () => {
       }),
     ).toBeVisible();
     await expect(
-      page.getByText("No passkeys added yet. Your existing sign-in methods"),
+      page.getByTestId("passkeys-none").getByText("No passkeys yet"),
     ).toBeVisible();
     await expect(remove).toHaveCount(0);
   });
@@ -661,20 +678,19 @@ test.describe("security suite keyboard-only completion", () => {
 });
 
 test.describe("security suite accessible names and landmarks", () => {
-  test("hub rows have unique link names, including connected clients", async ({ page }) => {
+  test("hub rows have unique button names, including connected clients", async ({ page }) => {
     await open(page, "security-hub", "protected");
     for (
       const name of [
-        "Change password",
-        "Manage passkeys",
-        "Manage two-factor authentication",
-        "Manage active sessions",
-        "Manage connected clients",
-        "Sign out of this session",
+        /^Password\b/,
+        /^Passkeys\b/,
+        /^Two-factor authentication\b/,
+        /^Active sessions\b/,
+        /^Connected clients\b/,
       ]
     ) {
       await expect(
-        page.locator("main").getByRole("link", { name, exact: true }),
+        page.locator("main").getByRole("button", { name }),
       ).toHaveCount(
         1,
       );
@@ -739,7 +755,7 @@ test.describe("security suite locales", () => {
           locale === "ar-XB" ? "rtl" : "ltr",
         );
         await expect(page.locator("main button[type=submit]")).toBeVisible();
-        await expect(page.locator("main input")).toHaveCount(2);
+        await expect(page.locator("main input")).toHaveCount(3);
         await expectNoHorizontalOverflow(page);
         await expectNoAxeViolations(page, `password ${locale}`);
       });
@@ -767,8 +783,12 @@ test.describe("security suite locales", () => {
         test.setTimeout(MATRIX_CASE_TIMEOUT_MS);
         await page.setViewportSize(viewport);
         await open(page, "security-hub", "default", `?locale=${locale}`);
-        await expect(page.locator("main a[href^='/settings/']"))
-          .toHaveCount(5);
+        // Four rows are the control (password, passkeys, sessions, connected
+        // apps); two-factor, while off, has its own button.
+        await expect(
+          page.locator("main button.ui-description-item--selectable"),
+        )
+          .toHaveCount(4);
         await expectNoHorizontalOverflow(page);
       });
 
@@ -967,6 +987,44 @@ test.describe("security suite coarse pointer targets", () => {
       await expect(page).toHaveURL(/#integrations$/);
     },
   );
+
+  test("Save preferences shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/user-preferences", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+  });
+
+  test("Enter on Save preferences saves and keeps focus on the button", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await mockUserPreferences(page);
+    await page.goto("/settings/appearance");
+    await expect(page.locator("main h1")).toHaveText("Appearance");
+    await page.getByLabel("Language").selectOption("en-XA");
+    const save = page.getByRole("button", { name: "Save preferences" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(page.getByText("Preferences saved.")).toBeVisible();
+    await expect(save).toBeFocused();
+  });
 
   test(
     "theme cards are the 44px target and tapping one selects the theme",
@@ -1537,6 +1595,23 @@ test.describe("organization settings states", () => {
 test.describe("contextual feature availability", () => {
   test("/organizations disables Create organization with a reason when creation is paused", async ({ page }) => {
     await mockFeatureAvailability(page, { organizationCreation: false });
+    // The shared mock session answers installation settings as an administrator,
+    // and an administrator may create organizations. This person is not one.
+    await page.route("**/v1/installation/settings", (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://bakery.example/problems/forbidden",
+          title: "Forbidden",
+          status: 403,
+          code: "AUTH_FORBIDDEN",
+          retryable: false,
+          detail: "Administrators only.",
+          requestId: "00000000-0000-4000-8000-00000000f001",
+          traceId: "00000000000000000000000000000001",
+        }),
+      }));
     await page.goto("/organizations");
     const create = page.getByRole("button", { name: "Create organization" });
     await expect(create).toBeDisabled();
@@ -1555,11 +1630,11 @@ test.describe("contextual feature availability", () => {
     ).toHaveCount(0);
   });
 
-  test("/register says Registration paused when signups are off", async ({ page }) => {
+  test("/register says New accounts are paused when signups are off", async ({ page }) => {
     await mockFeatureAvailability(page, { signups: false });
     await page.goto("/register");
     await expect(page.getByTestId("registration-paused")).toContainText(
-      "Registration paused",
+      "New accounts are paused",
     );
     await expectNoAxeViolations(page, "register paused");
   });
@@ -1730,6 +1805,58 @@ test.describe("profile page", () => {
     await expect(page.getByText("Verified", { exact: true })).toBeVisible();
   });
 
+  test("the email is text only: nothing offers a change that does not exist", async ({ page }) => {
+    await mockProfile(page, { emailVerified: true });
+    await page.goto("/settings/profile");
+    await expect(page.getByTestId("profile-email")).toHaveText(
+      "alex.morgan@example.com",
+    );
+    await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Change email" }))
+      .toHaveCount(0);
+  });
+
+  test("a clean Save profile reads as dimmed in the dark theme", async ({ page }) => {
+    await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.emulateMedia({ colorScheme: "dark" });
+    const save = page.getByRole("button", { name: "Save profile" });
+    const fill = () =>
+      save.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAttribute("aria-disabled", "true");
+    await still(page, "settings-profile-save-clean");
+    const clean = await fill();
+    await page.getByLabel("Display name").fill("Alex M.");
+    await expect(save).toBeEnabled();
+    await expect.poll(fill).not.toBe(clean);
+  });
+
+  test("Save profile shows the working state while it saves and keeps focus", async ({ page }) => {
+    await mockProfile(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/v1/me/profile", async (route) => {
+      if (route.request().method() !== "PATCH") return route.fallback();
+      await held;
+      return route.fallback();
+    });
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    const working = page.getByRole("button", { name: "Working…" });
+    await expect(working).toHaveAttribute("data-state", "loading");
+    await expect(working).toBeFocused();
+    release();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+  });
+
   test("saves only the changed fields with the version it read", async ({ page }) => {
     const profile = await mockProfile(page);
     await page.goto("/settings/profile");
@@ -1754,6 +1881,33 @@ test.describe("profile page", () => {
       name: "Alex M.",
       title: "Staff engineer",
     });
+  });
+
+  test("Enter in a field saves and keeps focus in the form", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    const name = page.getByLabel("Display name");
+    await name.fill("Alex M.");
+    await name.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(name).toBeFocused();
+  });
+
+  test("Enter on Save profile saves and keeps focus on the button", async ({ page }) => {
+    const profile = await mockProfile(page);
+    await page.goto("/settings/profile");
+    await page.getByLabel("Display name").fill("Alex M.");
+    const save = page.getByRole("button", { name: "Save profile" });
+    await save.focus();
+    await save.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Profile saved." }),
+    ).toBeVisible();
+    expect(profile.patches).toHaveLength(1);
+    await expect(save).toBeFocused();
   });
 
   test("validation names the field and sends nothing", async ({ page }) => {
@@ -1828,6 +1982,27 @@ test.describe("appearance page", () => {
     await expect(page.getByLabel("Language")).toHaveValue("");
     await expect(page.getByRole("button", { name: "Save preferences" }))
       .toBeDisabled();
+  });
+
+  test("with no language of their own, the first option names the organization's language", async ({ page }) => {
+    await mockUserPreferences(page);
+    await mockOrganization(page, { defaultLocale: "en" });
+    await page.goto("/settings/appearance");
+    const language = page.getByLabel("Language");
+    await expect(language).toHaveValue("");
+    await expect(language.locator("option").first()).toHaveText(
+      "Organization default (English)",
+    );
+    await expect(language.locator("option", { hasText: "System default" }))
+      .toHaveCount(0);
+  });
+
+  test("with no organization language the first option stays System default", async ({ page }) => {
+    await mockUserPreferences(page);
+    await mockOrganization(page, { defaultLocale: null });
+    await page.goto("/settings/appearance");
+    await expect(page.getByLabel("Language").locator("option").first())
+      .toHaveText("System default");
   });
 });
 
@@ -1941,11 +2116,16 @@ test.describe("connected clients and consent", () => {
     const row = page.getByTestId("clients-row");
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Local development client");
-    // The approved Paper caption: organization, then the scopes as one
-    // sentence (tests/rails/ui-paper-frames.node.mjs pins the same text).
+    // The caption names the organization, then each scope in plain words,
+    // never the raw permission name.
+    await expect(row).toContainText("Northstar");
     await expect(row).toContainText(
-      "Northstar · Read work and artifacts, start and steer tasks",
+      "Read tasks, plans and results you can access.",
     );
+    await expect(row).toContainText(
+      "Create work and send instructions under your permissions.",
+    );
+    await expect(row).not.toContainText("bakery:");
     await expect(
       page.getByRole("button", {
         name: "Revoke access for Local development client in Northstar",
@@ -2018,8 +2198,8 @@ test.describe("connected clients and consent", () => {
     await open(page, "consent", "default");
     const list = page.getByRole("list", { name: "Requested access" });
     await expect(list.getByRole("listitem")).toHaveCount(2);
-    await expect(list).toContainText("Read work and artifacts");
-    await expect(list).toContainText("Start and steer tasks");
+    await expect(list).toContainText("Read your work and documents");
+    await expect(list).toContainText("Start and direct tasks");
     const organization = page.getByLabel("Organization");
     await expect(organization).toHaveValue(/a1$/);
     await expect(page.getByText("Only this organization is included"))

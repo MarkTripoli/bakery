@@ -285,16 +285,27 @@ Deno.test("ValidationReport parses with and without the optional analysis fields
 });
 
 const implementedWorkflowActions = [
+  "agentPowerGrants.create",
+  "agentPowerGrants.delete",
   "definitionPublishGrants.create",
   "definitionPublishGrants.delete",
+  "packages.export",
+  "packages.import",
   "workflowActivations.create",
   "workflowDefinitionProposalDecisions.create",
   "workflowDefinitionProposals.get",
+  "workflowDraftRevisions.list",
+  "workflowDraftUndos.create",
+  "workflowEditProposalDecisions.create",
+  "workflowEditProposals.create",
+  "workflowEditProposals.get",
+  "workflowEditProposals.list",
   "workflowListings.create",
   "workflowVersions.create",
   "workflowVersions.get",
   "workflowVersions.list",
   "workflowVersions.publish",
+  "workflowVersions.skills",
   "workflowVersions.update",
   "workflows.copy",
   "workflows.create",
@@ -304,7 +315,7 @@ const implementedWorkflowActions = [
   "workflows.validate",
 ];
 
-Deno.test("workflows registry implements exactly the seventeen definition, read, draft, publish, activate, validate, copy, listing, proposal and publish-grant actions", () => {
+Deno.test("workflows registry implements exactly the definition, read, draft, draft history, undo, publish, activate, validate, copy, listing, proposal, publish-grant and package actions", () => {
   const unavailable = () => Promise.reject(new Error("not called"));
   const registry = createWorkflowsActionRegistry(
     {} as PgDatabase,
@@ -314,6 +325,8 @@ Deno.test("workflows registry implements exactly the seventeen definition, read,
       createWorkflow: unavailable,
       updateWorkflow: unavailable,
       copyWorkflow: unavailable,
+      exportPackage: unavailable,
+      importPackage: unavailable,
       listVersions: unavailable,
       getVersion: unavailable,
       createVersion: unavailable,

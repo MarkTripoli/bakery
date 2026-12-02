@@ -83,8 +83,28 @@ for name in "${allowed_names[@]}"; do
   fi
 done
 
-read_permissions=()
-write_permissions=()
+repository_check_base="${TMPDIR:-/tmp}/bakery-repository-checks-$(id -u)"
+mkdir -p -m 700 -- "$repository_check_base"
+if [[ -L "$repository_check_base" || ! -O "$repository_check_base" ]]; then
+  printf '%s\n' 'REPOSITORY_CHECK_BASE_UNSAFE' >&2
+  exit 1
+fi
+chmod 700 -- "$repository_check_base"
+for stale_parent in "$repository_check_base"/run-*; do
+  [[ -d "$stale_parent" && ! -L "$stale_parent" ]] || continue
+  stale_owner="${stale_parent##*/run-}"
+  stale_owner="${stale_owner%%.*}"
+  if [[ "$stale_owner" =~ ^[0-9]+$ ]] && kill -0 "$stale_owner" 2>/dev/null; then
+    continue
+  fi
+  rm -rf -- "$stale_parent"
+done
+repository_check_parent="$(mktemp -d "$repository_check_base/run-$$.XXXXXXXX")"
+env -i PATH=/usr/bin:/bin /bin/sh -c 'trap "" TERM INT HUP; while kill -0 "$1" 2>/dev/null; do sleep 1; done; rm -rf -- "$2"' \
+  remove-repository-check-folder "$$" "$repository_check_parent" </dev/null >/dev/null 2>&1 &
+sanitized_environment+=("TMPDIR=$repository_check_parent")
+read_permissions=("--allow-read=src/modules/catalog/bundled-skills" "--allow-read=$repository_check_parent")
+write_permissions=("--allow-write=$repository_check_parent")
 if declare -p BAKERY_SKILL_FILE_ROOT &>/dev/null; then
   if [[
     -z "$BAKERY_SKILL_FILE_ROOT" ||
@@ -135,7 +155,7 @@ fi
 # prlimit, systemd-run or systemctl themselves, each of which can run any
 # command. See infra/server-exec/ and tests/unit/start-script-run-grants_test.ts.
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
-run_grant="$repo_root/infra/server-exec/git.sh,$repo_root/infra/server-exec/draft-systemd.sh,/usr/bin/stat"
+run_grant="$repo_root/infra/server-exec/git.sh,$repo_root/infra/server-exec/draft-systemd.sh,$repo_root/infra/server-exec/artifact-probe.sh,/usr/bin/stat"
 
 exec env -i "${sanitized_environment[@]}" \
   "${init_wrapper[@]}" deno run --allow-env --allow-net "--allow-run=$run_grant" --allow-sys=uid,statfs,osRelease \

@@ -171,26 +171,29 @@ export type PreparedEffectInsert = Readonly<{
   runStepId: string | null;
   automationDefinitionId: string | null;
   operation: string;
-  actionVersion: number;
+  actionVersion: number | null;
   target: string;
-  integrationConnectionId: string;
-  integrationResourceId: string;
-  integrationInstallId: string;
-  integrationGrantId: string;
-  adapterManifestDigest: string;
+  integrationConnectionId: string | null;
+  integrationResourceId: string | null;
+  /** The MCP connection of an MCP tool call; null for an integration effect. */
+  mcpConnectionId?: string | null;
+  integrationInstallId: string | null;
+  integrationGrantId: string | null;
+  adapterManifestDigest: string | null;
   requestingPrincipalId: string;
   actorRef: string;
   idempotencyKey: string;
   requestDigest: string;
   safeArguments: unknown;
-  externalAccountId: string;
-  externalResourceId: string;
+  externalAccountId: string | null;
+  externalResourceId: string | null;
   adapterVersion: string;
-  authorizationRevision: number;
+  authorizationRevision: number | null;
   budgetReservationId: string | null;
   approvalId: string | null;
   approvalStage: string | null;
   approvalPolicyDigest: string | null;
+  argumentArtifactVersionId?: string | null;
 }>;
 
 /**
@@ -210,10 +213,11 @@ export async function insertPreparedEffect(
        idempotency_key, request_digest, safe_arguments, external_account_id,
        external_resource_id, adapter_version, authorization_revision,
        budget_reservation_id, approval_id, approval_stage,
-       approval_policy_digest, status
+       approval_policy_digest, mcp_connection_id,
+       argument_artifact_version_id, status
      ) values (
        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-       $17::jsonb, $18, $19, $20, $21, $22, $23, $24, $25, 'prepared'
+       $17::jsonb, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, 'prepared'
      )
      on conflict (organization_id, operation, target, idempotency_key)
      do nothing
@@ -244,6 +248,8 @@ export async function insertPreparedEffect(
       row.approvalId,
       row.approvalStage,
       row.approvalPolicyDigest,
+      row.mcpConnectionId ?? null,
+      row.argumentArtifactVersionId ?? null,
     ],
   );
   return result.rows.length === 0 ? null : parseEffectRow(result.rows[0]);
@@ -279,6 +285,8 @@ export type RunScopeFacts = Readonly<{
   taskId: string;
   runStatus: string;
   stepStatus: string;
+  /** Where the run may reach (`live` or `offline`), pinned at creation. */
+  environment: string;
 }>;
 
 /** Reads the step and its run, locking the run row `for share`. */
@@ -289,7 +297,8 @@ export async function lockRunScope(
 ): Promise<RunScopeFacts | null> {
   const result = await tx.query<RunScopeFacts>(
     `select run.id as "runId", run.task_id as "taskId",
-            run.status as "runStatus", step.status as "stepStatus"
+            run.status as "runStatus", step.status as "stepStatus",
+            run.environment
        from bakery.run_steps step
        join bakery.workflow_runs run
          on run.organization_id = step.organization_id
@@ -461,7 +470,7 @@ export type OutcomeChange =
     remoteId: string | null;
     safeResult: unknown;
   }>
-  | Readonly<{ kind: "uncertain" }>
+  | Readonly<{ kind: "uncertain"; remoteId?: string }>
   | Readonly<{ kind: "retry"; delaySeconds: number }>
   | Readonly<{ kind: "failed"; failureCode: string }>;
 
@@ -502,10 +511,11 @@ export async function casOutcome(
       break;
     case "uncertain":
       sql = `update bakery.external_effects
-        set status = 'uncertain', ${common}
+        set status = 'uncertain', remote_id = coalesce($5, remote_id),
+            ${common}
       ${fence}
       returning ${SELECT_COLUMNS}`;
-      values = [];
+      values = [change.remoteId ?? null];
       break;
     case "retry":
       sql = `update bakery.external_effects
@@ -567,6 +577,7 @@ export async function casReconcileLease(
 /** What a read-only reconciliation check writes. */
 export type ReconcileCheck = Readonly<{
   confirmed: Readonly<{ remoteId: string | null; safeResult: unknown }> | null;
+  failureCode?: string;
   evidence: unknown;
 }>;
 
@@ -585,10 +596,15 @@ export async function recordReconcileCheck(
 ): Promise<ExternalEffectRow | null> {
   const result = await tx.query(
     `update bakery.external_effects
-        set status = case when $4::boolean then 'confirmed' else status end,
-            remote_id = case when $4::boolean then $5::text else remote_id end,
+        set status = case when $4::boolean then 'confirmed'
+                          when $8::text is not null then 'failed'
+                          else status end,
+            remote_id = case when $4::boolean
+                             then coalesce($5::text, remote_id)
+                             else remote_id end,
             safe_result = case when $4::boolean then $6::jsonb
                                else safe_result end,
+            failure_code = coalesce($8::text, failure_code),
             last_checked_at = clock_timestamp(),
             reconciliation_attempts = reconciliation_attempts + 1,
             reconciliation_evidence = $7::jsonb,
@@ -606,6 +622,7 @@ export async function recordReconcileCheck(
       check.confirmed?.remoteId ?? null,
       JSON.stringify(check.confirmed?.safeResult ?? null),
       JSON.stringify(check.evidence),
+      check.confirmed === null ? check.failureCode ?? null : null,
     ],
   );
   return result.rows.length === 0 ? null : parseEffectRow(result.rows[0]);

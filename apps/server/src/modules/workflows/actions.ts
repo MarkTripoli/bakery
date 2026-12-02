@@ -41,6 +41,14 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowCopy>,
   ) => Promise<z.output<typeof contractSchemas.Workflow>>;
+  exportPackage: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.PackageExport>,
+  ) => Promise<z.output<typeof contractSchemas.BakeryPackage>>;
+  importPackage: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.PackageImport>,
+  ) => Promise<z.output<typeof contractSchemas.PackageImportResult>>;
   listVersions: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.CursorQuery>,
@@ -49,6 +57,10 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowVersionPath>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowVersion>>;
+  getVersionSkills: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowVersionPath>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowVersionSkills>>;
   createVersion: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowVersionCreate>,
@@ -81,11 +93,43 @@ export type WorkflowsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.WorkflowDefinitionProposalDecision>,
   ) => Promise<z.output<typeof contractSchemas.WorkflowDefinitionProposal>>;
+  listDraftRevisions: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<WorkflowDraftRevision>"]>>;
+  undoDraft: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.Empty>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowVersion>>;
+  createEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowEditProposalCreate>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
+  listEditProposals: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<WorkflowEditProposal>"]>>;
+  getEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
+  decideEditProposal: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.WorkflowEditProposalDecision>,
+  ) => Promise<z.output<typeof contractSchemas.WorkflowEditProposal>>;
   createPublishGrant: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.DefinitionPublishGrantCreate>,
   ) => Promise<z.output<typeof contractSchemas.DefinitionPublishGrant>>;
   deletePublishGrant: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.IdPath>,
+  ) => Promise<null>;
+  createAgentPowerGrant: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.AgentPowerGrantCreate>,
+  ) => Promise<z.output<typeof contractSchemas.AgentPowerGrant>>;
+  deleteAgentPowerGrant: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
   ) => Promise<null>;
@@ -164,6 +208,27 @@ export function createWorkflowsActionRegistry(
     handler: handlers.copyWorkflow,
   });
   registry.register({
+    name: WorkflowImplementedAction.PackagesExport,
+    method: HttpMethod.Post,
+    path: "/v1/library-packages/export",
+    input: contractSchemas.PackageExport,
+    output: contractSchemas.BakeryPackage,
+    policy: commandPolicy,
+    // An export writes nothing: it answers with the package it built.
+    successStatus: 200,
+    handler: handlers.exportPackage,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.PackagesImport,
+    method: HttpMethod.Post,
+    path: "/v1/library-packages/import",
+    input: contractSchemas.PackageImport,
+    output: contractSchemas.PackageImportResult,
+    policy: commandPolicy,
+    successStatus: 201,
+    handler: handlers.importPackage,
+  });
+  registry.register({
     name: WorkflowImplementedAction.WorkflowVersionsList,
     method: HttpMethod.Get,
     path: "/v1/workflows/:id/versions",
@@ -180,6 +245,15 @@ export function createWorkflowsActionRegistry(
     output: contractSchemas.WorkflowVersion,
     policy: queryPolicy,
     handler: handlers.getVersion,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowVersionsSkills,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/versions/:versionId/skills",
+    input: contractSchemas.WorkflowVersionPath,
+    output: contractSchemas.WorkflowVersionSkills,
+    policy: queryPolicy,
+    handler: handlers.getVersionSkills,
   });
   registry.register({
     name: WorkflowImplementedAction.WorkflowVersionsCreate,
@@ -263,6 +337,65 @@ export function createWorkflowsActionRegistry(
     successStatus: 200,
     handler: handlers.decideProposal,
   });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowDraftRevisionsList,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/draft-revisions",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<WorkflowDraftRevision>"],
+    policy: queryPolicy,
+    handler: handlers.listDraftRevisions,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowDraftUndosCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflows/:id/versions/:versionId/undo",
+    input: contractSchemas.Empty,
+    output: contractSchemas.WorkflowVersion,
+    policy: commandPolicy,
+    explicitIdempotency: "key-and-if-match",
+    successStatus: 200,
+    handler: handlers.undoDraft,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflows/:id/edit-proposals",
+    input: contractSchemas.WorkflowEditProposalCreate,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: commandPolicy,
+    successStatus: 201,
+    handler: handlers.createEditProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsList,
+    method: HttpMethod.Get,
+    path: "/v1/workflows/:id/edit-proposals",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<WorkflowEditProposal>"],
+    policy: queryPolicy,
+    handler: handlers.listEditProposals,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalsGet,
+    method: HttpMethod.Get,
+    path: "/v1/workflow-edit-proposals/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: queryPolicy,
+    handler: handlers.getEditProposal,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.WorkflowEditProposalDecisionsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/workflow-edit-proposals/:id/decisions",
+    input: contractSchemas.WorkflowEditProposalDecision,
+    output: contractSchemas.WorkflowEditProposal,
+    policy: commandPolicy,
+    explicitIdempotency: "key-and-if-match",
+    successStatus: 200,
+    handler: handlers.decideEditProposal,
+  });
   // Granting an agent the publish power is a person's act (O51), so these
   // need a browser session; a token never reaches them.
   registry.register({
@@ -284,6 +417,28 @@ export function createWorkflowsActionRegistry(
     policy: { ...commandPolicy, sessionOnly: true },
     explicitIdempotency: "key-and-if-match",
     handler: handlers.deletePublishGrant,
+  });
+
+  // Granting an agent an off-by-default power is a person's act too (O51).
+  registry.register({
+    name: WorkflowImplementedAction.AgentPowerGrantsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/agent-power-grants",
+    input: contractSchemas.AgentPowerGrantCreate,
+    output: contractSchemas.AgentPowerGrant,
+    policy: { ...commandPolicy, sessionOnly: true },
+    successStatus: 201,
+    handler: handlers.createAgentPowerGrant,
+  });
+  registry.register({
+    name: WorkflowImplementedAction.AgentPowerGrantsDelete,
+    method: HttpMethod.Delete,
+    path: "/v1/agent-power-grants/:id",
+    input: contractSchemas.IdPath,
+    output: contractSchemas.NoContent,
+    policy: { ...commandPolicy, sessionOnly: true },
+    explicitIdempotency: "key-and-if-match",
+    handler: handlers.deleteAgentPowerGrant,
   });
 
   assertRegisteredActions(registry);

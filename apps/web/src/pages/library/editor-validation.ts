@@ -1,11 +1,3 @@
-/**
- * Where the server's validation report belongs on the step the person is
- * looking at (#67, slice 1). The report answers JSON Pointers into the
- * definition it was given, so `/steps/2/uses` is the third step's action; a
- * pointer that names no step ("", `/steps`, `/name`) is the workflow's own
- * problem, not a step's.
- */
-
 /** One problem as the report states it. */
 export type ValidationProblem = {
   readonly path: string;
@@ -14,38 +6,101 @@ export type ValidationProblem = {
 };
 
 export type StepProblems = {
-  /** The problems that belong to a step, by the step's index. */
-  readonly byStep: ReadonlyMap<number, readonly ValidationProblem[]>;
+  readonly byStep: ReadonlyMap<string, readonly ValidationProblem[]>;
+  readonly unmapped: readonly ValidationProblem[];
   /** The problems about the workflow itself, which no step can hold. */
   readonly workflow: readonly ValidationProblem[];
 };
 
-/** The step index a pointer names, or null when it names no single step. */
-export function stepIndexOf(path: string): number | null {
-  // `/steps/2/uses`, `/steps/2`, and nothing else: a bare `/steps` is the list.
-  const parts = path.split("/").filter((part) => part !== "");
-  if (parts.length < 2 || parts[0] !== "steps") return null;
-  if (!/^(0|[1-9][0-9]*)$/.test(parts[1])) return null;
-  return Number(parts[1]);
+/** The codes for a skill that needs a choice: when a step has only these, its Skills section says it. */
+export const SKILL_PROBLEM_CODES: ReadonlySet<string> = new Set([
+  "step_skill_slot_open",
+  "step_skill_stopped",
+  "step_skill_unavailable",
+]);
+
+/** The one sentence for a step whose skill needs a choice, whichever of the three reasons it is. */
+export const SKILL_PROBLEM_SENTENCE = "A skill on this step needs a choice.";
+
+export const UNBOUND_AGENT_CODE = "model_agent_unbound";
+
+export function withoutUnboundAgent(
+  problems: readonly ValidationProblem[],
+): readonly ValidationProblem[] {
+  return problems.filter((problem) => problem.code !== UNBOUND_AGENT_CODE);
 }
 
-/** The report's problems sorted by the step they belong to. */
+export function unboundActionsOf(
+  problems: readonly ValidationProblem[],
+  definition: unknown,
+): ReadonlySet<string> {
+  const actions = new Set<string>();
+  for (const problem of problems) {
+    if (problem.code !== UNBOUND_AGENT_CODE) continue;
+    let node: unknown = definition;
+    for (const part of problem.path.split("/")) {
+      if (part === "") continue;
+      node = typeof node === "object" && node !== null
+        ? (node as Record<string, unknown>)[part]
+        : undefined;
+    }
+    if (typeof node === "string") actions.add(node);
+  }
+  return actions;
+}
+
+const NODE_LISTS: ReadonlySet<string> = new Set([
+  "steps",
+  "then",
+  "else",
+  "lanes",
+  "branches",
+]);
+const POSITION = /^(0|[1-9][0-9]*)$/;
+
+export function pointsIntoSteps(path: string): boolean {
+  const [head, position] = path.split("/").filter((part) => part !== "");
+  return head === "steps" && position !== undefined && POSITION.test(position);
+}
+
+export function nodeIdAt(path: string, definition: unknown): string | null {
+  if (!pointsIntoSteps(path)) return null;
+  const parts = path.split("/").filter((part) => part !== "");
+  let node: unknown = definition;
+  let found: string | null = null;
+  for (const [at, part] of parts.entries()) {
+    node = typeof node === "object" && node !== null
+      ? (node as Record<string, unknown>)[part]
+      : undefined;
+    if (!POSITION.test(part) || !NODE_LISTS.has(parts[at - 1])) continue;
+    const id = (node as Record<string, unknown> | undefined)?.id;
+    if (typeof id === "string") found = id;
+  }
+  return found;
+}
+
 export function problemsOf(
   problems: readonly ValidationProblem[],
+  definition: unknown,
 ): StepProblems {
-  const byStep = new Map<number, ValidationProblem[]>();
+  const byStep = new Map<string, ValidationProblem[]>();
+  const unmapped: ValidationProblem[] = [];
   const workflow: ValidationProblem[] = [];
   for (const problem of problems) {
-    const index = stepIndexOf(problem.path);
-    if (index === null) {
+    if (!pointsIntoSteps(problem.path)) {
       workflow.push(problem);
       continue;
     }
-    const held = byStep.get(index) ?? [];
+    const id = nodeIdAt(problem.path, definition);
+    if (id === null) {
+      unmapped.push(problem);
+      continue;
+    }
+    const held = byStep.get(id) ?? [];
     held.push(problem);
-    byStep.set(index, held);
+    byStep.set(id, held);
   }
-  return { byStep, workflow };
+  return { byStep, unmapped, workflow };
 }
 
 /**
@@ -75,19 +130,24 @@ const SENTENCES: Readonly<Record<string, string>> = {
     "Bakery cannot read this workflow. Open View as code to see what it holds.",
   workflow_kind_unsupported:
     "Bakery cannot read this workflow. Open View as code to see what it holds.",
-  // A step's problems.
+  // A step whose skill needs a choice: the row in the Skills panel says which.
+  step_skill_slot_open: SKILL_PROBLEM_SENTENCE,
+  step_skill_stopped: SKILL_PROBLEM_SENTENCE,
+  step_skill_unavailable: SKILL_PROBLEM_SENTENCE,
+  parallel_lanes_workspace_write:
+    "Only one lane of steps that run side by side may change the repository. Open View as code and narrow one of them.",
   action_unknown:
     "Bakery does not know this kind of step. Delete it and add a step from the list.",
   step_action_invalid:
     "Bakery does not know this kind of step. Delete it and add a step from the list.",
   action_not_executable:
     "This kind of step cannot run yet. Delete it or put another step in its place.",
-  model_agent_unbound:
-    "This step has no agent to run it, and agents cannot be chosen on this page yet. Delete the step, or ask an administrator to set the workflow's agents.",
   step_id_duplicate:
     "This step's ID clashes with another step. Delete this step and add it again.",
   step_id_invalid:
     "This step's ID clashes with another step. Delete this step and add it again.",
+  node_id_invalid:
+    "This step's ID cannot be published. Delete this step and add it again.",
   step_binding_override_forbidden:
     "This step chooses an agent it is not allowed to choose. Delete the step and add it again.",
   step_not_object: "Bakery cannot read this step. Delete it and add it again.",

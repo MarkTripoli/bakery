@@ -37,10 +37,22 @@ export type FakeReadRoute =
   | "blocked-by"
   | "issue-events"
   | "commit-pulls"
+  | "pulls"
+  | "pull-files"
   | "collaborator-permission";
 
 /** A scripted failure on a read route: the shared scripts or a plain 502. */
 export type FakeReadFailureScript = FakeFailureScript | "server_error";
+
+/** One file of a fake pull request's diff, as `GET .../pulls/{n}/files` lists it. */
+export type FakePullRequestFile = {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  /** Absent for a binary file, as GitHub sends it. */
+  patch?: string;
+};
 
 /** One issue item of a fake repository, pull requests included. */
 export type FakeIssue = {
@@ -66,12 +78,17 @@ export type FakeIssueSeed = Partial<
 /** One pull request of a fake repository. */
 export type FakePullRequest = {
   number: number;
+  headRef?: string;
+  baseRef?: string;
   state: "open" | "closed";
   merged: boolean;
   headSha: string;
   baseSha: string;
   mergedSha: string | null;
   updatedAt: string;
+  additions: number;
+  deletions: number;
+  changedFiles: number;
 };
 
 /** What a test sets on a pull request it seeds; the rest is defaulted. */
@@ -441,6 +458,13 @@ export function createFakeGitHubApp(
   options: { requestTimeoutMs?: number; sinceMode?: FakeSinceMode } = {},
 ) {
   const calls: FakeGitHubCall[] = [];
+  const openedPullRequests: {
+    repositoryId: number;
+    number: number;
+    head: string;
+    base: string;
+    title: string;
+  }[] = [];
   const codes = new Map<string, FakeGitHubApp>();
   let nextId = 900_000 + Math.floor(Math.random() * 90_000);
   const existingApps = new Map<number, FakeExistingApp>();
@@ -1123,6 +1147,8 @@ export function createFakeGitHubApp(
     commitPulls: Map<string, FakeCommitPull[]>;
     /** Collaborator permissions by lowercase login. */
     collaborators: Map<string, { login: string } & FakeCollaborator>;
+    /** The files of a pull request's diff, by pull request number. */
+    pullFiles: Map<number, FakePullRequestFile[]>;
   };
   /** Read state by repository id; created on first use. */
   const repositoryReads = new Map<number, RepositoryReads>();
@@ -1178,6 +1204,7 @@ export function createFakeGitHubApp(
         events: new Map(),
         commitPulls: new Map(),
         collaborators: new Map(),
+        pullFiles: new Map(),
       };
       repositoryReads.set(repositoryId, reads);
     }
@@ -1295,9 +1322,20 @@ export function createFakeGitHubApp(
       baseSha: seed.baseSha ?? fakeCommitSha(),
       mergedSha: seed.mergedSha ?? (merged ? fakeCommitSha() : null),
       updatedAt,
+      additions: seed.additions ?? 0,
+      deletions: seed.deletions ?? 0,
+      changedFiles: seed.changedFiles ?? 0,
     };
     reads.pullRequests.set(item.number, pullRequest);
     return pullRequest;
+  };
+  /** Sets the files of a pull request's diff, replacing any before. */
+  const seedPullRequestFiles = (
+    repositoryId: number,
+    number: number,
+    files: FakePullRequestFile[],
+  ): void => {
+    readsOf(repositoryId).pullFiles.set(number, files);
   };
   /** Sets the check runs GitHub holds for one commit, replacing any before. */
   const seedCheckRuns = (
@@ -1493,6 +1531,8 @@ export function createFakeGitHubApp(
     "blocked-by": ["issues"],
     "issue-events": ["issues"],
     "commit-pulls": ["pull_requests"],
+    pulls: ["pull_requests"],
+    "pull-files": ["pull_requests"],
     "collaborator-permission": [],
   };
   type ReadTarget = {
@@ -1537,8 +1577,14 @@ export function createFakeGitHubApp(
     ) {
       return { route: "blocked-by", owner, name, key };
     }
+    if (rest[0] === "pulls" && rest.length === 1) {
+      return { route: "pulls", owner, name, key };
+    }
     if (rest[0] === "pulls" && rest.length === 2) {
       return { route: "pull", owner, name, key };
+    }
+    if (rest[0] === "pulls" && rest.length === 3 && rest[2] === "files") {
+      return { route: "pull-files", owner, name, key };
     }
     if (rest[0] === "commits" && rest.length === 3 && rest[2] === "pulls") {
       return { route: "commit-pulls", owner, name, key };
@@ -1726,8 +1772,21 @@ export function createFakeGitHubApp(
     merge_commit_sha: pull.mergedSha ?? fakeCommitSha(),
     created_at: "2026-10-01T00:00:00Z",
     updated_at: pull.updatedAt,
-    head: { label: "o:feature", ref: "feature", sha: pull.headSha },
-    base: { label: "o:main", ref: "main", sha: pull.baseSha },
+    closed_at: pull.state === "closed" ? pull.updatedAt : null,
+    merged_at: pull.merged ? pull.updatedAt : null,
+    additions: pull.additions,
+    deletions: pull.deletions,
+    changed_files: pull.changedFiles,
+    head: {
+      label: `o:${pull.headRef ?? "feature"}`,
+      ref: pull.headRef ?? "feature",
+      sha: pull.headSha,
+    },
+    base: {
+      label: `o:${pull.baseRef ?? "main"}`,
+      ref: pull.baseRef ?? "main",
+      sha: pull.baseSha,
+    },
   });
   /**
    * The answer for an issue path with nothing to list under it: 404 when the
@@ -1980,6 +2039,52 @@ export function createFakeGitHubApp(
           ? notFound()
           : Response.json(collaboratorWire(collaborator));
       }
+      case "pulls": {
+        if (request.method === "POST") {
+          if (grant.permissions["pull_requests"] !== "write") {
+            return Response.json({
+              message: "Resource not accessible by integration",
+            }, { status: 403 });
+          }
+          const wanted = await request.json() as {
+            head: string;
+            base: string;
+            title: string;
+          };
+          const taken = [...reads.pullRequests.values()].some((pull) =>
+            pull.state === "open" && pull.headRef === wanted.head &&
+            pull.baseRef === wanted.base
+          );
+          if (taken) {
+            return Response.json({
+              message: "Validation Failed",
+              errors: [{ message: "A pull request already exists" }],
+            }, { status: 422 });
+          }
+          const opened = seedPullRequest(repository.id, { state: "open" });
+          opened.headRef = wanted.head;
+          opened.baseRef = wanted.base;
+          openedPullRequests.push({
+            repositoryId: repository.id,
+            number: opened.number,
+            ...wanted,
+          });
+          return Response.json(
+            pullRequestWire(installation, repository, opened),
+            { status: 201 },
+          );
+        }
+        const head = url.searchParams.get("head")?.split(":")[1];
+        const base = url.searchParams.get("base");
+        return Response.json(
+          [...reads.pullRequests.values()].filter((pull) =>
+            pull.state === "open" && pull.headRef === head &&
+            pull.baseRef === base
+          ).slice(0, 1).map((pull) =>
+            pullRequestWire(installation, repository, pull)
+          ),
+        );
+      }
       case "pull": {
         const pull = number === null
           ? undefined
@@ -1987,6 +2092,25 @@ export function createFakeGitHubApp(
         return pull === undefined
           ? notFound()
           : Response.json(pullRequestWire(installation, repository, pull));
+      }
+      case "pull-files": {
+        if (number === null || !reads.pullRequests.has(number)) {
+          return notFound();
+        }
+        const files = reads.pullFiles.get(number) ?? [];
+        const { perPage, page } = pageOf(url);
+        return Response.json(
+          files.slice((page - 1) * perPage, page * perPage).map((file) => ({
+            sha: fakeCommitSha(),
+            filename: file.filename,
+            status: file.status,
+            additions: file.additions,
+            deletions: file.deletions,
+            changes: file.additions + file.deletions,
+            ...(file.patch === undefined ? {} : { patch: file.patch }),
+          })),
+          { headers: pageLink(url, page, perPage, files.length) },
+        );
       }
       case "check-runs": {
         const runs = target.key === null
@@ -2125,7 +2249,8 @@ export function createFakeGitHubApp(
       return await tokenRepositories(request);
     }
     if (
-      request.method === "GET" &&
+      (request.method === "GET" ||
+        (request.method === "POST" && /\/pulls$/.test(request.url))) &&
       request.url.startsWith("https://api.github.com/repos/")
     ) {
       return await repositoryRead(request);
@@ -2220,7 +2345,9 @@ export function createFakeGitHubApp(
     deleteIssue,
     transferIssue,
     seedPullRequest,
+    openedPullRequests: () => [...openedPullRequests],
     seedCheckRuns,
+    seedPullRequestFiles,
     seedIssueDetail,
     seedBlockedBy,
     seedIssueEvent,

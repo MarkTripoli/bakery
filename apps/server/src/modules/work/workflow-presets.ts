@@ -81,6 +81,7 @@ const uniformAgentReasons = (reason: AvailabilityReason): AgentReasons =>
 const AGENT_REASONS_BY_ACTION: Readonly<Record<string, AgentReasons>> = Object
   .freeze({
     "harness.implement": CODING_AGENT_REASONS,
+    "agent.freeform": CODING_AGENT_REASONS,
     "harness.repair": uniformAgentReasons("repair_agent_unavailable"),
     "review.independent": uniformAgentReasons("review_agent_unavailable"),
   });
@@ -180,6 +181,37 @@ function authoredNodeAt(
 }
 
 /**
+ * The bounded repeat an action site sits in, read off its path through the
+ * authored document: the nearest enclosing node that carries a `repeat`, with
+ * that node's id and its `max`. Undefined for a site outside every repeat.
+ */
+export function repeatAround(
+  document: WorkflowPresetDocument,
+  path: readonly (string | number)[],
+): { id: string; max: number } | undefined {
+  let found: { id: string; max: number } | undefined;
+  let current: unknown = document;
+  for (const segment of path) {
+    if (typeof current !== "object" || current === null) return found;
+    const node = current as Record<string | number, unknown>;
+    if (segment === "repeat") {
+      const body = node.repeat;
+      const max = typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>).max
+        : undefined;
+      if (
+        typeof node.id === "string" && typeof max === "number" &&
+        Number.isInteger(max) && max >= 1
+      ) {
+        found = { id: node.id, max };
+      }
+    }
+    current = node[segment];
+  }
+  return found;
+}
+
+/**
  * The action steps a preset runs, in authored order, whatever grammar it is
  * published in. A flat spec lists them directly; a document compiles to a plan,
  * and the plan's action sites are the same actions with the containers' ids
@@ -200,6 +232,7 @@ export async function presetActionSteps(
   return actionSites.map((site, position) => {
     const node = authoredNodeAt(source, site.path) ?? {};
     const input = node.with ?? node.input ?? {};
+    const repeat = repeatAround(source, site.path);
     return {
       key: site.qualifiedId,
       action: site.action,
@@ -209,6 +242,7 @@ export async function presetActionSteps(
       workflowAgentVersionId: null,
       stepAgentVersionId: null,
       ...(site.requires.length > 0 ? { requires: site.requires } : {}),
+      ...(repeat === undefined ? {} : { repeat }),
     };
   });
 }
@@ -296,7 +330,8 @@ export async function ensurePresetWorkflowVersion(
   if (version.status !== "published") conflict("workflow_not_published");
   await transaction.query(
     `update bakery.workflow_definitions
-        set active_version_id = $3, updated_at = now(), version = version + 1
+        set active_version_id = $3, active_version_set_at = now(),
+            updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2 and active_version_id is null`,
     [organizationId, workflowId, version.id],
   );
@@ -325,19 +360,11 @@ export async function presetAvailability(
   budgetLimitUsd: string,
   budgetPolicy: BudgetRuntimeConfig | undefined,
 ): Promise<AvailabilityOutput> {
-  const repository = await transaction.query<RepositoryRow>(
-    `select repository.archived_at, repository.active_profile_id,
-            application.archived_at as application_archived_at
-       from bakery.repositories repository
-       join bakery.applications application
-         on application.organization_id = repository.organization_id
-        and application.id = repository.application_id
-      where repository.organization_id = $1 and repository.id = $2`,
-    [organizationId, repositoryId],
+  const { row, config, activeProfile } = await readRepository(
+    transaction,
+    organizationId,
+    repositoryId,
   );
-  const row = repository.rows[0];
-  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-
   const reasons = new Set<AvailabilityReason>();
   let minimumBudgetLimitUsd: string | null = null;
   if (row.archived_at !== null) reasons.add("repository_archived");
@@ -346,28 +373,6 @@ export async function presetAvailability(
     reasons.add("budget_policy_unavailable");
   }
 
-  let config: z.output<typeof RepositoryVersionedProfileConfigSchema> | null =
-    null;
-  let activeProfile: { revision: number; digest: string } | null = null;
-  if (row.active_profile_id !== null) {
-    const profile = await transaction.query<
-      { config: unknown; revision: number; digest: string }
-    >(
-      `select config, revision, digest from bakery.repository_profiles
-        where organization_id = $1 and repository_id = $2 and id = $3`,
-      [organizationId, repositoryId, row.active_profile_id],
-    );
-    const parsed = RepositoryVersionedProfileConfigSchema.safeParse(
-      profile.rows[0]?.config,
-    );
-    if (parsed.success && profile.rows[0]) {
-      config = parsed.data;
-      activeProfile = {
-        revision: profile.rows[0].revision,
-        digest: profile.rows[0].digest,
-      };
-    }
-  }
   if (config === null) {
     reasons.add("no_active_profile");
   } else {
@@ -485,20 +490,56 @@ export async function presetAvailability(
   };
 }
 
-function presetOutput(
+/** One preset as the list read returns it; the repair loop's steps name their repeat. */
+export function presetOutput(
   preset: WorkflowPresetDefinition,
   steps: readonly FixedWorkflowStep[],
   availability: AvailabilityOutput | null,
 ): WorkflowPresetOutput {
   return {
+    definition: preset.spec as unknown as WorkflowPresetOutput["definition"],
     id: preset.id,
     revision: preset.revision,
     digest: preset.digest,
     nameKey: preset.nameKey,
-    steps: steps.map((step) => ({ id: step.key, uses: step.action })),
+    steps: steps.map((step) => ({
+      id: step.key,
+      uses: step.action,
+      ...(step.repeat === undefined
+        ? {}
+        : { repeatId: step.repeat.id, repeatMax: step.repeat.max }),
+    })),
     defaultBudgetLimitUsd: preset.defaultBudgetLimitUsd,
     availability,
   };
+}
+
+function declaredInputs(
+  preset: WorkflowPresetDefinition,
+): Readonly<Record<string, Readonly<{ required: boolean }>>> {
+  return isPresetDocument(preset.spec) ? preset.spec.inputs : {};
+}
+
+export function presetDeclaresGates(
+  preset: WorkflowPresetDefinition,
+): boolean {
+  return Object.hasOwn(declaredInputs(preset), "gates");
+}
+
+export function presetRunInputs(
+  preset: WorkflowPresetDefinition,
+  task: Parameters<typeof presetBriefInputs>[0],
+  approvedPlan: ApprovedPlanForInstructions | null | undefined,
+  gates: "plan" | "none" | undefined,
+): ReturnType<typeof presetBriefInputs> & { gates?: "plan" | "none" } {
+  const inputs = presetBriefInputs(task, approvedPlan);
+  const declared = declaredInputs(preset);
+  const carried = Object.fromEntries(
+    Object.entries(inputs).filter(([name]) => Object.hasOwn(declared, name)),
+  ) as typeof inputs;
+  return presetDeclaresGates(preset)
+    ? { ...carried, gates: gates ?? "plan" }
+    : carried;
 }
 
 /** Run inputs cap is 100000 bytes; the brief plan keeps this much headroom. */
@@ -597,7 +638,10 @@ export function presetBriefInputs(
 }
 
 export function createWorkflowPresetHandlers(
-  options: { budget?: BudgetRuntimeConfig } = {},
+  options: {
+    budget?: BudgetRuntimeConfig;
+    presets?: readonly WorkflowPresetDefinition[];
+  } = {},
 ) {
   return {
     async workflowPresetsList(
@@ -608,7 +652,7 @@ export function createWorkflowPresetHandlers(
       const repositoryId = (input as { repositoryId?: string } | undefined)
         ?.repositoryId;
       const items: WorkflowPresetOutput[] = [];
-      for (const preset of WORKFLOW_PRESETS) {
+      for (const preset of options.presets ?? WORKFLOW_PRESETS) {
         items.push(presetOutput(
           preset,
           await presetActionSteps(preset.spec),
@@ -624,5 +668,70 @@ export function createWorkflowPresetHandlers(
       }
       return { items, nextCursor: null };
     },
+  };
+}
+
+type RepositoryRead = {
+  row: RepositoryRow;
+  config: z.output<typeof RepositoryVersionedProfileConfigSchema> | null;
+  activeProfile: { revision: number; digest: string } | null;
+};
+
+async function readRepository(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<RepositoryRead> {
+  const repository = await transaction.query<RepositoryRow>(
+    `select repository.archived_at, repository.active_profile_id,
+            application.archived_at as application_archived_at
+       from bakery.repositories repository
+       join bakery.applications application
+         on application.organization_id = repository.organization_id
+        and application.id = repository.application_id
+      where repository.organization_id = $1 and repository.id = $2`,
+    [organizationId, repositoryId],
+  );
+  const row = repository.rows[0];
+  if (!row) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+
+  let config: z.output<typeof RepositoryVersionedProfileConfigSchema> | null =
+    null;
+  let activeProfile: { revision: number; digest: string } | null = null;
+  if (row.active_profile_id !== null) {
+    const profile = await transaction.query<
+      { config: unknown; revision: number; digest: string }
+    >(
+      `select config, revision, digest from bakery.repository_profiles
+        where organization_id = $1 and repository_id = $2 and id = $3`,
+      [organizationId, repositoryId, row.active_profile_id],
+    );
+    const parsed = RepositoryVersionedProfileConfigSchema.safeParse(
+      profile.rows[0]?.config,
+    );
+    if (parsed.success && profile.rows[0]) {
+      config = parsed.data;
+      activeProfile = {
+        revision: profile.rows[0].revision,
+        digest: profile.rows[0].digest,
+      };
+    }
+  }
+  return { row, config, activeProfile };
+}
+
+export async function repositoryFacts(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  repositoryId: string,
+): Promise<{ archived: boolean; hasActiveProfile: boolean }> {
+  const { row, config } = await readRepository(
+    transaction,
+    organizationId,
+    repositoryId,
+  );
+  return {
+    archived: row.archived_at !== null || row.application_archived_at !== null,
+    hasActiveProfile: config !== null,
   };
 }

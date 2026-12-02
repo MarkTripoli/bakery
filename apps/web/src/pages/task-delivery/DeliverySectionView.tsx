@@ -2,17 +2,35 @@ import { useEffect, useId, useState } from "react";
 import { focusAfterPaint } from "../../app/focus.ts";
 import { useShellViewport } from "../../app/responsive.ts";
 import * as UI from "@bakery/ui";
+import { REVIEW_LOOP_LIMITS } from "@bakery/contracts/review-evidence";
+import { knownCommits, ReferenceText } from "../../app/ReferenceText.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import type { MessageKey } from "@bakery/i18n";
-import type {
-  ApprovalChoice,
-  ApprovalState,
-  CheckRow,
-  DeliveryModel,
-  FindingRow,
-  NowCard,
+import { RouterLink } from "../../app/router-link.tsx";
+import { DeliveryBody } from "./DeliveryBody.tsx";
+import { MoreTriesDialog } from "./MoreTriesDialog.tsx";
+import type { MoreTriesPhase } from "./use-more-tries.ts";
+import {
+  type ApprovalChoice,
+  type DeliveryModel,
+  type MergeView,
+  type NowCard,
 } from "./model.ts";
 import type { DecisionPhase } from "./use-approval-decision.ts";
+import type { GoBackPhase } from "./use-go-back.ts";
+import { type DeliveryTrace, mayDo } from "./trace.ts";
+import { environmentWord, releaseCopy, releaseTone } from "./release-copy.ts";
+import {
+  MERGE_NOTICE_KEYS,
+  MERGE_REFUSAL_ABOVE,
+  mergeBlockedCopy,
+  type MergeCardAction,
+  mergeNoChecksCopy,
+  mergeReadyCopy,
+  type MergeTarget,
+  mergeWorkingCopy,
+} from "./merge-copy.ts";
+import type { MergePhase } from "./merge-refusal.ts";
 
 export type DeliveryViewState = "loading" | "error" | "forbidden" | "ready";
 
@@ -35,51 +53,118 @@ export type DeliverySectionViewProps = Readonly<{
   ) => Promise<DecisionPhase>;
   /** Reads the approvals again after a failed read. */
   onRetryApprovals: () => void;
+  /** Where a request to merge, or to check an unknown merge, stands. */
+  mergePhase: MergePhase;
+  /** The branch and commit the last merge request named, for its refusal. */
+  mergeTarget: MergeTarget | null;
+  /** Asks Bakery to merge; resolves to how it ended (`idle` when accepted). */
+  onMerge: (view: MergeView) => Promise<MergePhase>;
+  /** Reads GitHub again for an unknown merge; it never sends a second merge. */
+  onCheckAgain: (pullRequestId: string) => Promise<MergePhase>;
+  /** Forgets the last merge notice before a new attempt. */
+  onClearMerge: () => void;
+  goBackPhase: GoBackPhase;
+  onGoBack: (deploymentId: string, reason: string) => Promise<GoBackPhase>;
+  onClearGoBack: () => void;
+  trace: DeliveryTrace | null;
+  mayGiveMoreTries: boolean;
+  moreTriesPhase: MoreTriesPhase;
+  onGiveMoreTries: (tries: number) => Promise<MoreTriesPhase>;
+  onClearMoreTries: () => void;
+  triesOffer: TriesOffer | null;
+  onTriesOffer: (offer: TriesOffer | null) => void;
 }>;
 
 /** The Now card's title takes focus after a decision, so it is announced. */
 const NOW_TITLE_ID = "delivery-now-title";
 const NOTICE_ID = "delivery-approval-notice";
 
-/** At most this many findings or checks show before "Show all". */
-const SHOWN = 5;
-
 type Translate = ReturnType<typeof useI18n>["translate"];
 
 type NowCopy = Readonly<{
   title: string;
   body: string;
-  action: "tell" | "rules" | "decide" | "retryApprovals" | null;
+  action:
+    | "tell"
+    | "rules"
+    | "decide"
+    | "retryApprovals"
+    | Exclude<MergeCardAction, null>
+    | "goBack"
+    | "chooseNext"
+    | "tellAndMoreTries"
+    | "moreTries"
+    | null;
 }>;
 
-function nowCopy(t: Translate, now: NowCard): NowCopy {
+type MoreTriesOffer = "offer" | "ask" | "none";
+
+export type TriesOffer = Readonly<
+  { count: number; max: number; allowed: number | null }
+>;
+
+function nowCopy(
+  t: Translate,
+  now: Exclude<NowCard, Readonly<{ kind: "paused" }>>,
+  context: Readonly<{ model: DeliveryModel; moreTries: MoreTriesOffer }>,
+): NowCopy {
   const next = t("tasks.delivery.now.nextStep");
   switch (now.kind) {
     case "checking":
-      return {
-        title: t("tasks.delivery.now.checking.title"),
-        body: t("tasks.delivery.now.checking.body"),
-        action: null,
-      };
-    case "fixing":
+      // Results for an older commit: one sentence here says so, and no second
+      // banner repeats it (#57 redesign).
+      return context.model.outOfDate
+        ? {
+          title: t("tasks.delivery.now.checking.stale.title"),
+          body: t("tasks.delivery.now.checking.stale.body"),
+          action: null,
+        }
+        : {
+          title: t("tasks.delivery.now.checking.title"),
+          body: t("tasks.delivery.now.checking.body"),
+          action: null,
+        };
+    case "fixing": {
+      // What the running try was asked to fix, when the record says: it is the
+      // one place the headline names it, the list of tries gives each try's own.
+      const running = context.model.fixing?.tries.find((entry) =>
+        entry.running
+      );
+      const checks = running?.checkNames.length ?? 0;
+      const blocking = running?.blocking ?? 0;
+      const what = checks > 0 && blocking > 0
+        ? t("tasks.delivery.now.fixing.whatBoth", { checks, blocking })
+        : checks > 0
+        ? t("tasks.delivery.now.fixing.whatChecks", { checks })
+        : blocking > 0
+        ? t("tasks.delivery.now.fixing.whatFindings", { blocking })
+        : null;
+      const last = now.attempt >= now.max;
       return {
         title: t("tasks.delivery.now.fixing.title", {
           attempt: now.attempt,
           max: now.max,
         }),
-        body: t("tasks.delivery.now.fixing.body"),
+        body: what === null
+          ? t(
+            last
+              ? "tasks.delivery.now.fixing.bodyLast"
+              : "tasks.delivery.now.fixing.body",
+          )
+          : t(
+            last
+              ? "tasks.delivery.now.fixing.bodyWhatLast"
+              : "tasks.delivery.now.fixing.bodyWhat",
+            { what },
+          ),
         action: null,
       };
-    case "paused":
-      return {
-        title: t("tasks.delivery.now.paused.title"),
-        body: t("tasks.delivery.now.paused.body"),
-        action: null,
-      };
+    }
     case "clean":
       return {
         title: t("tasks.delivery.now.clean.title"),
-        body: t("tasks.delivery.now.clean.body"),
+        // The title says it; the two settled lines under it say why (#57).
+        body: "",
         action: null,
       };
     case "approval":
@@ -100,6 +185,47 @@ function nowCopy(t: Translate, now: NowCard): NowCopy {
         body: t("tasks.delivery.now.approved.body"),
         action: null,
       };
+    case "mergeReady":
+      return mergeReadyCopy(t, now);
+    case "mergeNoPermission":
+      return {
+        title: t("tasks.delivery.now.mergeNoPermission.title"),
+        body: t("tasks.delivery.now.mergeNoPermission.body"),
+        action: null,
+      };
+    case "mergeUnknown":
+      return {
+        title: t("tasks.delivery.now.mergeUnknown.title"),
+        body: t("tasks.delivery.now.mergeUnknown.body", { head: now.head }),
+        action: "checkAgain",
+      };
+    case "mergeWorking":
+      return mergeWorkingCopy(t);
+    case "mergeBlocked":
+      return mergeBlockedCopy(t, now);
+    case "mergeNoChecks":
+      return mergeNoChecksCopy(t, now.head);
+    case "mergeRefused":
+      return {
+        title: t("tasks.delivery.now.mergeRefused.title"),
+        body: t("tasks.delivery.now.mergeRefused.body"),
+        action: "refused",
+      };
+    case "mergeMoved":
+      return {
+        title: t(
+          now.tried
+            ? "tasks.delivery.now.mergeMoved.title"
+            : "tasks.delivery.now.mergeMovedUntried.title",
+        ),
+        body: t("tasks.delivery.now.mergeMoved.body", {
+          approved: now.approved,
+          current: now.current,
+        }),
+        action: null,
+      };
+    case "release":
+      return releaseCopy(t, now, (sha) => UI.shortReference("commit", sha));
     case "changesRequested":
       return {
         title: t("tasks.delivery.now.changesRequested.title"),
@@ -114,14 +240,33 @@ function nowCopy(t: Translate, now: NowCard): NowCopy {
       };
     case "checksFailed":
       return {
-        title: t("tasks.delivery.now.checksFailed.title"),
-        body: `${
-          t("tasks.delivery.now.checksFailed.body", { count: now.failed })
-        } ${next}`,
+        title: t("tasks.delivery.now.checksFailed.title", {
+          count: now.failed,
+        }),
+        body: `${t("tasks.delivery.now.checksFailed.body")} ${next}`,
         action: "tell",
       };
     case "stopped":
-      return stoppedCopy(t, now, next);
+      return stoppedCopy(t, now, next, context.moreTries);
+    case "limit": {
+      const body = [
+        t("tasks.delivery.now.stopped.limitBody", {
+          count: now.tried,
+          findings: now.blocking,
+          max: now.max,
+          room: now.room,
+        }),
+        now.merged ? null : t("tasks.delivery.now.stopped.notMerged"),
+        context.moreTries === "ask"
+          ? t("tasks.delivery.now.stopped.askAdmin")
+          : null,
+      ].filter((part) => part !== null).join(" ");
+      return {
+        title: t("tasks.delivery.now.stopped.limitTitle"),
+        body,
+        action: context.moreTries === "offer" ? "moreTries" : null,
+      };
+    }
   }
 }
 
@@ -129,21 +274,38 @@ function stoppedCopy(
   t: Translate,
   now: Extract<NowCard, { kind: "stopped" }>,
   next: string,
+  moreTries: MoreTriesOffer,
 ): NowCopy {
+  // "Nothing was merged." goes after the reason and before what to do next,
+  // unless a merge attempt did merge (#62, folded into the #57 redesign).
   const tell = (title: string, body: string): NowCopy => ({
     title,
-    body: `${body} ${next}`,
+    body: now.merged
+      ? `${body} ${next}`
+      : `${body} ${t("tasks.delivery.now.stopped.notMerged")} ${next}`,
     action: "tell",
   });
   switch (now.reason) {
-    case "repair_cycles_exhausted":
-      return tell(
+    case "repair_cycles_exhausted": {
+      const told = tell(
         t("tasks.delivery.now.stopped.cycles.title"),
         t("tasks.delivery.now.stopped.cycles.body", {
           max: now.max,
           count: now.blocking,
         }),
       );
+      return moreTries === "offer"
+        ? { ...told, action: "tellAndMoreTries" }
+        : moreTries === "ask"
+        ? {
+          ...told,
+          body: `${told.body} ${t("tasks.delivery.now.stopped.askAdmin")}`,
+        }
+        : {
+          ...told,
+          body: `${told.body} ${t("tasks.delivery.now.stopped.allUsed")}`,
+        };
+    }
     case "repair_time_exhausted":
       return tell(
         t("tasks.delivery.now.stopped.time.title"),
@@ -195,8 +357,12 @@ function stoppedCopy(
  * The Now card's tone says whose turn it is: success when nothing is waiting,
  * information while Bakery is working, warning when it is the person's turn.
  */
-function nowTone(now: NowCard): "success" | "information" | "warning" {
+function nowTone(
+  now: NowCard,
+): "success" | "information" | "warning" | "error" {
   switch (now.kind) {
+    case "release":
+      return releaseTone(now);
     case "clean":
     case "approved":
       return "success";
@@ -204,105 +370,47 @@ function nowTone(now: NowCard): "success" | "information" | "warning" {
     case "fixing":
     case "changesRequested":
     case "rejected":
+    case "mergeUnknown":
+    case "mergeWorking":
       return "information";
+    case "mergeBlocked":
+    case "mergeNoChecks":
+    case "mergeReady":
+    case "mergeNoPermission":
+    case "mergeRefused":
+    case "mergeMoved":
     case "approval":
     case "approvalUnknown":
     case "paused":
     case "checksFailed":
     case "stopped":
+    case "limit":
       return "warning";
   }
 }
-
-/** The Approval step's mark and word for each state of the approval. */
-const APPROVAL_STEP: Readonly<
-  Record<
-    ApprovalState,
-    Readonly<{
-      status: "waiting" | "done" | "failed" | "unknown";
-      label: MessageKey | null;
-    }>
-  >
-> = {
-  waiting: { status: "waiting", label: null },
-  approved: {
-    status: "done",
-    label: "tasks.delivery.approval.status.approved",
-  },
-  changesRequested: {
-    status: "failed",
-    label: "tasks.delivery.approval.status.changesRequested",
-  },
-  rejected: {
-    status: "failed",
-    label: "tasks.delivery.approval.status.rejected",
-  },
-  closed: {
-    status: "unknown",
-    label: "tasks.delivery.approval.status.closed",
-  },
-};
-
-const CHECK_TONE = {
-  passed: "success",
-  failed: "danger",
-  pending: "neutral",
-  unavailable: "warning",
-  canceled: "neutral",
-} as const;
-
-const CHECK_LABEL: Readonly<Record<CheckRow["result"], MessageKey>> = {
-  passed: "tasks.delivery.check.passed",
-  failed: "tasks.delivery.check.failed",
-  pending: "tasks.delivery.check.running",
-  unavailable: "tasks.delivery.check.unavailable",
-  canceled: "tasks.delivery.check.canceled",
-};
-
-const OLDER_RESULT_LABEL: Readonly<Record<CheckRow["result"], MessageKey>> = {
-  passed: "tasks.delivery.olderResult.passed",
-  failed: "tasks.delivery.olderResult.failed",
-  pending: "tasks.delivery.olderResult.running",
-  unavailable: "tasks.delivery.olderResult.unavailable",
-  canceled: "tasks.delivery.olderResult.canceled",
-};
-
-const SEVERITY_LABEL: Readonly<Record<FindingRow["severity"], MessageKey>> = {
-  blocker: "tasks.delivery.severity.blocker",
-  major: "tasks.delivery.severity.major",
-  minor: "tasks.delivery.severity.minor",
-  note: "tasks.delivery.severity.note",
-};
-
-const SEVERITY_TONE = {
-  blocker: "danger",
-  major: "warning",
-  minor: "neutral",
-  note: "neutral",
-} as const;
-
-/** The badge beside "Delivery" once the work is approved, and the tone it takes. */
-const AFTER_APPROVAL_TONE = {
-  waitingForMerge: "information",
-  merged: "success",
-  notMerged: "warning",
-  approved: "neutral",
-} as const;
-
-/** A pull request's status in the list of the task's other pull requests. */
-const PULL_REQUEST_TONE = {
-  open: "information",
-  merged: "success",
-  closed: "neutral",
-} as const;
 
 export function DeliverySectionView(
   {
     decisionPhase,
     lastUpdated,
+    mayGiveMoreTries,
+    mergePhase,
+    mergeTarget,
     model,
+    moreTriesPhase,
     offline,
+    trace,
+    onCheckAgain,
+    goBackPhase,
+    onClearGoBack,
+    onClearMoreTries,
+    onGiveMoreTries,
+    onTriesOffer,
+    triesOffer,
+    onClearMerge,
     onDecide,
+    onGoBack,
+    onMerge,
     onOpenRules,
     onRetry,
     onRetryApprovals,
@@ -312,33 +420,17 @@ export function DeliverySectionView(
 ) {
   const { translate: t } = useI18n();
   const heading = t("tasks.delivery.heading");
-  // The badge is the verdict on the whole trace, so it appears with the group
-  // that ends it: never before the work is approved.
-  const approved = model?.approval?.state === "approved";
   return (
     <UI.PaneSection
       aria-label={heading}
       data-testid="delivery-section"
       heading="strong"
       title={heading}
-      trailing={!approved || model === null ? undefined : (
-        <UI.Badge
-          data-testid="delivery-outcome-badge"
-          tone={AFTER_APPROVAL_TONE[model.afterApproval.badge]}
-        >
-          {t(
-            `tasks.delivery.afterApproval.badge.${model.afterApproval.badge}` as MessageKey,
-          )}
-        </UI.Badge>
-      )}
     >
       <UI.Stack>
-        <UI.Text>{t("tasks.delivery.purpose")}</UI.Text>
         {state === "loading" && (
           <UI.Stack aria-label={t("tasks.delivery.loading")} role="status">
             <UI.Skeleton shape="surface" />
-            <UI.Skeleton shape="row" />
-            <UI.Skeleton shape="row" />
             <UI.Skeleton shape="row" />
             <UI.Skeleton shape="row" />
           </UI.Stack>
@@ -364,9 +456,24 @@ export function DeliverySectionView(
           <ReadyView
             decisionPhase={decisionPhase}
             lastUpdated={lastUpdated}
+            mayGiveMoreTries={mayGiveMoreTries}
+            trace={trace}
+            mergePhase={mergePhase}
+            mergeTarget={mergeTarget}
             model={model}
+            moreTriesPhase={moreTriesPhase}
+            onClearMoreTries={onClearMoreTries}
+            onGiveMoreTries={onGiveMoreTries}
+            onTriesOffer={onTriesOffer}
+            triesOffer={triesOffer}
             offline={offline}
+            onCheckAgain={onCheckAgain}
+            goBackPhase={goBackPhase}
+            onClearGoBack={onClearGoBack}
+            onClearMerge={onClearMerge}
             onDecide={onDecide}
+            onGoBack={onGoBack}
+            onMerge={onMerge}
             onOpenRules={onOpenRules}
             onRetryApprovals={onRetryApprovals}
             onTellBakery={onTellBakery}
@@ -386,6 +493,8 @@ const NOTICE_COPY: Readonly<
   unknown: "tasks.delivery.approval.unknown",
 };
 
+const MERGE_NOTICE_ID = "delivery-merge-notice";
+
 type ApprovalDialog = "approve" | "changes" | "reject";
 
 /** The contract's limit for a decision's comment, counted as the server does. */
@@ -398,18 +507,48 @@ const fieldInOpenDialog = (id: string) => () =>
 function ReadyView(
   {
     decisionPhase,
+    goBackPhase,
     lastUpdated,
+    mayGiveMoreTries,
+    mergePhase,
+    mergeTarget,
     model,
+    moreTriesPhase,
     offline,
+    onClearMoreTries,
+    onGiveMoreTries,
+    onTriesOffer,
+    triesOffer,
+    onCheckAgain,
+    onClearGoBack,
+    onClearMerge,
     onDecide,
+    onGoBack,
+    onMerge,
     onOpenRules,
     onRetryApprovals,
     onTellBakery,
+    trace,
   }: Readonly<{
     model: DeliveryModel;
+    trace: DeliveryTrace | null;
     offline: boolean;
     lastUpdated: string | null;
     decisionPhase: DecisionPhase;
+    mergePhase: MergePhase;
+    mergeTarget: MergeTarget | null;
+    goBackPhase: GoBackPhase;
+    onGoBack: (deploymentId: string, reason: string) => Promise<GoBackPhase>;
+    onClearGoBack: () => void;
+    mayGiveMoreTries: boolean;
+    moreTriesPhase: MoreTriesPhase;
+    onGiveMoreTries: (tries: number) => Promise<MoreTriesPhase>;
+    onClearMoreTries: () => void;
+    triesOffer: TriesOffer | null;
+    onTriesOffer: (offer: TriesOffer | null) => void;
+    onMerge: (view: MergeView) => Promise<MergePhase>;
+    onCheckAgain: (pullRequestId: string) => Promise<MergePhase>;
+    onClearMerge: () => void;
     onDecide: (
       choice: ApprovalChoice,
       comment: string,
@@ -424,10 +563,41 @@ function ReadyView(
   const fieldId = useId();
   const changesFieldId = `${fieldId}-changes`;
   const [dialog, setDialog] = useState<ApprovalDialog | null>(null);
+  const [mergeOpen, setMergeOpen] = useState(false);
   const [comment, setComment] = useState("");
+  const [goBackOpen, setGoBackOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [reasonMissing, setReasonMissing] = useState(false);
+  const reasonId = `${fieldId}-reason`;
+  const release = model.release;
+  const goingBack = goBackPhase === "working";
   const deciding = decisionPhase === "deciding";
-  const copy = nowCopy(t, model.now);
-  const head = model.headSha === null ? "" : model.headSha.slice(0, 7);
+  const triesRoom = model.now.kind === "limit"
+    ? model.now.room
+    : model.now.kind === "stopped" &&
+        model.now.reason === "repair_cycles_exhausted"
+    ? REVIEW_LOOP_LIMITS.maxRepairCyclesCeiling - model.now.max
+    : 0;
+  const triesSpent = model.now.kind === "limit"
+    ? model.now.tried
+    : model.now.kind === "stopped"
+    ? model.now.max
+    : null;
+  const moreTries: MoreTriesOffer = triesRoom < 1
+    ? "none"
+    : mayGiveMoreTries
+    ? "offer"
+    : "ask";
+  const nothingDelivered = model.headSha === null &&
+    model.checks.total === 0 && model.review === null;
+  const copy = model.now.kind === "paused"
+    ? null
+    : nowCopy(t, model.now, { model, moreTries });
+  const copyAction = copy?.action ?? null;
+  const head = model.headSha === null
+    ? ""
+    : UI.shortReference("commit", model.headSha);
+  const known = knownCommits(model.commits);
   const note = comment.trim();
   const tooLong = note.length > MAX_NOTE;
   const waiting = model.approval?.state === "waiting";
@@ -465,14 +635,139 @@ function ReadyView(
   const closeDialog = () => {
     if (!deciding) setDialog(null);
   };
+  const merge = model.merge;
+  const mergeWorking = mergePhase === "working";
+  // The merge moved on (someone else merged, the pull request changed, the
+  // outcome became unknown): a dialog asking to merge would only be refused.
+  useEffect(() => {
+    if (mergeOpen && !mergeWorking && merge?.startable !== true) {
+      setMergeOpen(false);
+    }
+  }, [mergeOpen, mergeWorking, merge?.startable]);
+  const openMerge = () => {
+    onClearMerge();
+    setMergeOpen(true);
+  };
+  const confirmMerge = async () => {
+    if (merge === null) return;
+    await onMerge(merge);
+    // The dialog closes with the answer, whatever it was; what happened is said
+    // once, in the card, where the person looks next.
+    setMergeOpen(false);
+    focusAfterPaint(() =>
+      document.querySelector("dialog[open]") !== null ? null : (
+        document.getElementById(MERGE_NOTICE_ID) ??
+          document.getElementById(NOW_TITLE_ID)
+      )
+    );
+  };
+  const checkAgain = async () => {
+    if (merge === null) return;
+    await onCheckAgain(merge.pullRequestId);
+    focusAfterPaint(() => document.getElementById(NOW_TITLE_ID));
+  };
   const openDialog = (next: ApprovalDialog) => {
     setDialog(next);
     // A note is typed straight away, so its field, not the close button, takes focus.
     if (next === "changes") focusAfterPaint(fieldInOpenDialog(changesFieldId));
   };
 
+  const openGoBack = () => {
+    onClearGoBack();
+    setReason("");
+    setReasonMissing(false);
+    setGoBackOpen(true);
+    focusAfterPaint(fieldInOpenDialog(reasonId));
+  };
+  const closeGoBack = () => {
+    if (goingBack) return;
+    setGoBackOpen(false);
+    onClearGoBack();
+    focusAfterPaint(() => document.getElementById(NOW_TITLE_ID));
+  };
+  const confirmGoBack = async () => {
+    if (release === null) return;
+    if (reason.trim() === "") {
+      setReasonMissing(true);
+      focusAfterPaint(fieldInOpenDialog(reasonId));
+      return;
+    }
+    const outcome = await onGoBack(release.id, reason.trim());
+    if (outcome !== "idle") return;
+    setGoBackOpen(false);
+    setReason("");
+    focusAfterPaint(() =>
+      document.querySelector("dialog[open]") !== null
+        ? null
+        : document.getElementById(NOW_TITLE_ID)
+    );
+  };
+  const goBackNotice: MessageKey | null = goBackPhase === "notCurrent"
+    ? "tasks.delivery.release.dialog.notCurrent"
+    : goBackPhase === "outcomeUnknown"
+    ? "tasks.delivery.release.dialog.unknown"
+    : goBackPhase === "forbidden"
+    ? "tasks.delivery.release.dialog.forbidden"
+    : goBackPhase === "noAnswer"
+    ? "tasks.delivery.release.dialog.noAnswer"
+    : goBackPhase === "error"
+    ? "tasks.delivery.release.dialog.error"
+    : null;
+  const goBackDisabled = offline || goingBack;
+  const goBackButton = (variant: "primary" | "outline") => (
+    <UI.Button
+      disabled={goBackDisabled}
+      key="goBack"
+      onClick={openGoBack}
+      variant={variant}
+    >
+      {t("tasks.delivery.release.goBack.button")}
+    </UI.Button>
+  );
+
+  const mergeDisabled = offline || mergeWorking;
+  const mergeButton = (variant: "primary" | "secondary", again = false) =>
+    !mayDo(trace, "merge", true) ? null : (
+      <UI.Button
+        disabled={mergeDisabled}
+        key="merge"
+        onClick={openMerge}
+        variant={variant}
+      >
+        {t(
+          again
+            ? "tasks.delivery.merge.again.button"
+            : "tasks.delivery.merge.button",
+        )}
+      </UI.Button>
+    );
+  const checkAgainButton = !mayDo(trace, "reconcile_merge", true)
+    ? null
+    : (
+      <UI.Button
+        disabled={mergeDisabled}
+        key="checkAgain"
+        loading={mergeWorking}
+        onClick={() => void checkAgain()}
+        variant="primary"
+      >
+        {t("tasks.delivery.merge.checkAgain.button")}
+      </UI.Button>
+    );
+  const openOnGitHub = merge === null ? null : (
+    <UI.Link
+      href={merge.url}
+      key="openOnGitHub"
+      rel="noreferrer"
+      target="_blank"
+      variant="button"
+    >
+      {t("tasks.delivery.afterApproval.openOnGitHub")}
+      <span aria-hidden="true">↗</span>
+    </UI.Link>
+  );
   // A person who was refused cannot decide, so the answers go away for them.
-  const canDecide = copy.action === "decide" && decisionPhase !== "forbidden";
+  const canDecide = copyAction === "decide" && decisionPhase !== "forbidden";
   const answerDisabled = offline || deciding;
   const approveButton = (
     <UI.Button
@@ -510,39 +805,127 @@ function ReadyView(
     </UI.Button>
   );
   // The slice-1 buttons (Tell Bakery, Open rules) keep their place on every screen.
-  const otherButton = copy.action === "tell" || copy.action === "rules"
+  const otherButton = copyAction === "tell" || copyAction === "rules"
     ? (
       <UI.Button
-        disabled={offline && copy.action === "tell"}
-        onClick={copy.action === "tell" ? onTellBakery : onOpenRules}
-        variant={copy.action === "tell" ? "primary" : "text"}
+        disabled={offline && copyAction === "tell"}
+        onClick={copyAction === "tell" ? onTellBakery : onOpenRules}
+        variant={copyAction === "tell" ? "primary" : "text"}
       >
         {t(
-          copy.action === "tell"
+          copyAction === "tell"
             ? "tasks.delivery.now.tell"
             : "tasks.delivery.now.openRules",
         )}
       </UI.Button>
     )
     : null;
+  const moreTriesButton = (
+    <UI.Button
+      disabled={offline}
+      key="moreTries"
+      onClick={() => {
+        onClearMoreTries();
+        onTriesOffer(
+          triesSpent === null ? null : {
+            count: triesSpent,
+            max: triesRoom,
+            allowed: model.now.kind === "limit" ? model.now.allowed : null,
+          },
+        );
+      }}
+      variant="primary"
+    >
+      {t("tasks.delivery.moreTries.button")}
+    </UI.Button>
+  );
+  const tellOutlineButton = (
+    <UI.Button
+      disabled={offline}
+      key="tell"
+      onClick={onTellBakery}
+      variant="outline"
+    >
+      {t("tasks.delivery.now.tell")}
+    </UI.Button>
+  );
+  const chooseNextLink = (
+    <RouterLink
+      key="chooseNext"
+      search={{ repository: model.repositoryId ?? undefined }}
+      to="/issues"
+      variant="button"
+    >
+      {t("tasks.delivery.chooseNext.button")}
+    </RouterLink>
+  );
+  const phoneActions = !phone
+    ? null
+    : copyAction === "goBack"
+    ? [goBackButton("primary")]
+    : copyAction === "chooseNext"
+    ? [chooseNextLink]
+    : copyAction === "tellAndMoreTries"
+    ? [tellOutlineButton, moreTriesButton]
+    : copyAction === "moreTries"
+    ? [moreTriesButton]
+    : copyAction === "merge"
+    ? [mergeButton("primary")]
+    : copyAction === "mergeAgain"
+    ? [mergeButton("primary", true)]
+    : copyAction === "openOnGitHub"
+    ? [openOnGitHub]
+    : copyAction === "checkAgain"
+    ? [checkAgainButton]
+    : copyAction === "refused"
+    ? [
+      openOnGitHub,
+      merge?.startable === true ? mergeButton("secondary") : null,
+    ]
+    : canDecide
+    ? [rejectButton, changesButton, approveButton]
+    : copyAction === "retryApprovals"
+    ? [retryButton]
+    : null;
   // Beside the text where they fit and under it where they do not; on a phone
   // the answers are full width and stacked, with the primary last.
   const action = phone
-    ? otherButton
-    : copy.action === "decide"
+    ? (phoneActions === null ? otherButton : (
+      // In the banner's action slot, so the buttons span the banner, however many.
+      <UI.Inline data-testid="delivery-now-actions" gap="compact">
+        {phoneActions}
+      </UI.Inline>
+    ))
+    : copyAction === "goBack"
+    ? goBackButton("primary")
+    : copyAction === "chooseNext"
+    ? chooseNextLink
+    : copyAction === "tellAndMoreTries"
+    ? <UI.Inline>{tellOutlineButton}{moreTriesButton}</UI.Inline>
+    : copyAction === "moreTries"
+    ? moreTriesButton
+    : copyAction === "merge"
+    ? mergeButton("primary")
+    : copyAction === "mergeAgain"
+    ? mergeButton("primary", true)
+    : copyAction === "openOnGitHub"
+    ? openOnGitHub
+    : copyAction === "checkAgain"
+    ? checkAgainButton
+    : copyAction === "refused"
+    ? (
+      <UI.Inline>
+        {openOnGitHub}
+        {merge?.startable === true ? mergeButton("secondary") : null}
+      </UI.Inline>
+    )
+    : copyAction === "decide"
     ? canDecide
       ? <UI.Inline>{approveButton}{changesButton}{rejectButton}</UI.Inline>
       : null
-    : copy.action === "retryApprovals"
+    : copyAction === "retryApprovals"
     ? retryButton
     : otherButton;
-  const phoneActions = !phone
-    ? null
-    : canDecide
-    ? [rejectButton, changesButton, approveButton]
-    : copy.action === "retryApprovals"
-    ? [retryButton]
-    : null;
 
   const refusal = decisionPhase in NOTICE_COPY
     ? NOTICE_COPY[decisionPhase as keyof typeof NOTICE_COPY]
@@ -570,12 +953,69 @@ function ReadyView(
     )
     : null;
   const confirmDisabled = deciding || offline || decisionPhase === "forbidden";
-  const nowContent = (
+  // Once the re-read lands on Unknown the card says exactly that, so the
+  // notice would only repeat it; on Ready, Refused or Merged it still says
+  // why the page changed.
+  // A stopped merge that GitHub did not merge says so by itself, after a
+  // reload too, until a newer merge replaces it.
+  const settledNotMerged = mergePhase === "idle" &&
+    merge?.afterNotMerged === true;
+  const mergeNotice: MessageKey | null =
+    Object.hasOwn(MERGE_NOTICE_KEYS, mergePhase) &&
+      !(mergePhase === "noAnswer" && merge?.state === "unknown")
+      ? MERGE_NOTICE_KEYS[mergePhase as keyof typeof MERGE_NOTICE_KEYS]
+      : settledNotMerged
+      ? MERGE_NOTICE_KEYS.notMerged
+      : null;
+  const mergeNoticeIsError = mergePhase === "error" ||
+    mergePhase === "unreachable" || MERGE_REFUSAL_ABOVE.has(mergePhase);
+  const mergeNoticeProps = {
+    icon: mergeNoticeIsError ? undefined : ("info" as const),
+    tone: mergeNoticeIsError ? ("error" as const) : ("neutral" as const),
+  };
+  // The sentences that name the branch or the commit take them from the
+  // request, else from the pull request as it now is.
+  const noticeArgs = {
+    branch: mergeTarget?.branch ?? merge?.targetBranch ?? "",
+    head: mergeTarget?.head ??
+      (merge === null ? "" : UI.shortReference("commit", merge.headSha)),
+  };
+  // A lost answer that left no record at all: the card is back to Ready, so the
+  // notice goes above it, where it is read first, and says there is no attempt
+  // to look for. Elsewhere it keeps its place under the card.
+  const noRecord = mergePhase === "noAnswer" &&
+    (merge?.state === "ready" || merge?.state === "noPermission");
+  // A refusal that started nothing is told before the card it leaves unchanged.
+  const noticeAbove = noRecord || MERGE_REFUSAL_ABOVE.has(mergePhase);
+  const mergeNoticeElement = mergeNotice !== null && !mergeOpen
+    ? (
+      <UI.InlineNotice
+        data-testid="delivery-merge-notice"
+        id={MERGE_NOTICE_ID}
+        role="status"
+        tabIndex={-1}
+        {...mergeNoticeProps}
+      >
+        <ReferenceText
+          known={known}
+          text={t(
+            noRecord ? "tasks.delivery.merge.notice.noRecord" : mergeNotice,
+            noticeArgs,
+          )}
+        />
+      </UI.InlineNotice>
+    )
+    : null;
+  const nowContent = copy === null ? null : (
     <>
       <UI.Heading id={NOW_TITLE_ID} level="subsection" tabIndex={-1}>
-        {copy.title}
+        <ReferenceText known={known} text={copy.title} />
       </UI.Heading>
-      <UI.Text>{copy.body}</UI.Text>
+      {copy.body === "" ? null : (
+        <UI.Text>
+          <ReferenceText known={known} text={copy.body} />
+        </UI.Text>
+      )}
       {offline && (
         <UI.Text>
           {t("tasks.delivery.offline")}
@@ -587,24 +1027,18 @@ function ReadyView(
   );
   return (
     <>
-      <UI.AlertBanner
-        action={action}
-        data-testid="delivery-now"
-        tone={nowTone(model.now)}
-      >
-        {phoneActions === null ? nowContent : (
-          // On a phone the answers stack under the text. The heading and text
-          // keep their own gap-free group; one compact stack puts the gap
-          // above the answers that they have between them. No shared banner
-          // style changes.
-          <UI.Stack gap="compact">
-            <UI.Stack gap="none">{nowContent}</UI.Stack>
-            <UI.Stack data-testid="delivery-now-actions" gap="compact">
-              {phoneActions}
-            </UI.Stack>
-          </UI.Stack>
-        )}
-      </UI.AlertBanner>
+      {noticeAbove && mergeNoticeElement}
+      {copy === null || !model.visible ? null : (
+        <UI.AlertBanner
+          action={action}
+          actionLayout="stretch"
+          data-approval-id={model.approval?.id}
+          data-testid="delivery-now"
+          tone={nowTone(model.now)}
+        >
+          {nowContent}
+        </UI.AlertBanner>
+      )}
       {refusal !== null && dialog === null && (
         // Nothing failed when a decision lost or the answer is unknown, and a
         // refusal is an explanation: all three are information. Only a decision
@@ -619,19 +1053,18 @@ function ReadyView(
           {t(refusal)}
         </UI.InlineNotice>
       )}
-      {model.outOfDate && (
-        <UI.InlineNotice
-          data-testid="delivery-out-of-date"
-          icon="refresh"
-          tone="neutral"
-        >
-          <UI.Heading level="subsection">
-            {t("tasks.delivery.outOfDate.title")}
-          </UI.Heading>
-          <UI.Text>{t("tasks.delivery.outOfDate.body")}</UI.Text>
-        </UI.InlineNotice>
+      {!noticeAbove && mergeNoticeElement}
+      {nothingDelivered ? null : (
+        <DeliveryBody
+          goBackButton={release?.status === "healthy" &&
+              release.goBack === "offer"
+            ? goBackButton("outline")
+            : null}
+          model={model}
+          onOpenRules={onOpenRules}
+          trace={trace}
+        />
       )}
-      <Steps model={model} />
       <UI.AlertDialog
         cancelAction={
           <UI.Button
@@ -663,9 +1096,60 @@ function ReadyView(
         variant="security"
       >
         <UI.Text>
-          {t("tasks.delivery.approval.approveDialog.body", { head })}
+          <ReferenceText
+            known={known}
+            text={t("tasks.delivery.approval.approveDialog.body", { head })}
+          />
         </UI.Text>
         {dialog === "approve" && dialogNotice}
+      </UI.AlertDialog>
+      <UI.AlertDialog
+        cancelAction={
+          <UI.Button
+            disabled={mergeWorking}
+            onClick={() => !mergeWorking && setMergeOpen(false)}
+            variant="secondary"
+          >
+            {t("core.actions.cancel")}
+          </UI.Button>
+        }
+        confirmAction={
+          <UI.Button
+            disabled={mergeDisabled || mergePhase === "forbidden"}
+            loading={mergeWorking}
+            onClick={() => void confirmMerge()}
+            variant="primary"
+          >
+            {t("tasks.delivery.merge.confirm.confirm")}
+          </UI.Button>
+        }
+        onOpenChange={(open) => !open && !mergeWorking && setMergeOpen(false)}
+        open={mergeOpen && merge !== null}
+        state={mergeWorking ? "confirming" : "open"}
+        title={t("tasks.delivery.merge.confirm.title", {
+          number: merge?.providerNumber ?? 0,
+        })}
+        variant="security"
+      >
+        <UI.Stack gap="compact">
+          <UI.Text>
+            <ReferenceText
+              known={known}
+              text={t("tasks.delivery.merge.confirm.body", {
+                head: merge === null
+                  ? ""
+                  : UI.shortReference("commit", merge.headSha),
+                method: t(
+                  `tasks.delivery.merge.method.${
+                    merge?.method ?? "squash"
+                  }` as MessageKey,
+                ),
+              })}
+            />
+          </UI.Text>
+          <UI.Text>{t("tasks.delivery.merge.confirm.changed")}</UI.Text>
+          <UI.Text>{t("tasks.delivery.merge.confirm.final")}</UI.Text>
+        </UI.Stack>
       </UI.AlertDialog>
       <UI.Dialog
         dismissLabel={t("core.actions.close")}
@@ -761,403 +1245,118 @@ function ReadyView(
         <UI.Text>{t("tasks.delivery.approval.rejectDialog.body")}</UI.Text>
         {dialog === "reject" && dialogNotice}
       </UI.AlertDialog>
-    </>
-  );
-}
-
-function Steps({ model }: Readonly<{ model: DeliveryModel }>) {
-  const { translate: t } = useI18n();
-  const [showAllChecks, setShowAllChecks] = useState(false);
-  const [showAllFindings, setShowAllFindings] = useState(false);
-  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
-  useEffect(() => {
-    if (copied !== "copied") return;
-    const timer = globalThis.setTimeout(() => setCopied("idle"), 2500);
-    return () => globalThis.clearTimeout(timer);
-  }, [copied]);
-  const phone = useShellViewport() === "phone";
-  const { checks, review, fixing } = model;
-  // The group ends the trace, so it appears once the work is approved and
-  // never before (design rule 5).
-  const after = model.approval?.state === "approved"
-    ? model.afterApproval
-    : null;
-  const pullRequest = after?.pullRequest ?? null;
-  const mergeCommit = pullRequest?.mergedSha ?? null;
-  const copyMergeCommit = async () => {
-    if (mergeCommit === null) return;
-    try {
-      await navigator.clipboard.writeText(mergeCommit);
-      setCopied("copied");
-    } catch {
-      setCopied("failed");
-    }
-  };
-
-  const changesSummary = model.headSha === null
-    ? t("tasks.delivery.changes.preparing")
-    : model.baseSha === null
-    ? t("tasks.delivery.changes.summaryNoBase", {
-      head: model.headSha.slice(0, 7),
-    })
-    : t("tasks.delivery.changes.summary", {
-      head: model.headSha.slice(0, 7),
-      base: model.baseSha.slice(0, 7),
-    });
-
-  const failedAny = checks.failed > 0;
-  const olderRows = checks.rows.filter((row) => row.olderSha !== null);
-  const headShort = model.headSha === null ? null : model.headSha.slice(0, 7);
-  const checksStatus = failedAny
-    ? "failed"
-    : checks.running > 0 || (checks.rows.length > 0 && olderRows.length > 0)
-    ? "running"
-    : checks.unavailable > 0
-    ? "unknown"
-    : checks.total > 0 && checks.passed === checks.total
-    ? "done"
-    : "upcoming";
-  const sortedChecks = [...checks.rows].sort((a, b) =>
-    Number(b.result === "failed") - Number(a.result === "failed")
-  );
-  const shownChecks = showAllChecks
-    ? sortedChecks
-    : sortedChecks.slice(0, SHOWN);
-
-  const reviewStatus = review === null
-    ? "upcoming"
-    : review.status === "approved"
-    ? review.olderSha === null ? "done" : "running"
-    : review.status === "running"
-    ? "running"
-    : "failed";
-  const findings = review?.findings ?? [];
-  const shownFindings = showAllFindings ? findings : findings.slice(0, SHOWN);
-
-  const label = (status: string) =>
-    t(`tasks.delivery.status.${status}` as MessageKey);
-  const helpTip = (
-    key: "checks" | "review" | "fixing" | "approval",
-    args?: Record<string, number>,
-  ) => (
-    <UI.HelpTip label={t(`tasks.delivery.help.${key}.label` as MessageKey)}>
-      {t(`tasks.delivery.help.${key}.text` as MessageKey, args)}
-    </UI.HelpTip>
-  );
-
-  const pullRequestLink = pullRequest === null ? undefined : (
-    <UI.Link
-      href={pullRequest.url}
-      rel="noreferrer"
-      target="_blank"
-      variant="button"
-    >
-      {t("tasks.delivery.afterApproval.openOnGitHub")}
-      <span aria-hidden="true">↗</span>
-    </UI.Link>
-  );
-  // One control that leads somewhere: the task's other pull requests, newest
-  // first, opened in place (design-ux, 2026-11-16).
-  const earlierList = after === null || after.others.length === 0
-    ? null
-    : (
-      <UI.Disclosure
-        data-testid="delivery-earlier-pull-requests"
-        summary={t("tasks.delivery.afterApproval.earlier", {
-          count: after.others.length,
-        })}
-      >
-        <UI.Stack gap="compact" role="list">
-          {after.others.map((other) => (
-            <UI.Inline
-              gap="compact"
-              key={other.providerNumber}
-              role="listitem"
-            >
-              <UI.Text>
-                {t("tasks.delivery.afterApproval.earlierRow", {
-                  number: other.providerNumber,
-                })}
-              </UI.Text>
-              <UI.Badge tone={PULL_REQUEST_TONE[other.status]}>
-                {t(
-                  `tasks.delivery.afterApproval.status.${other.status}` as MessageKey,
-                )}
-              </UI.Badge>
-              <UI.Link
-                href={other.url}
-                rel="noreferrer"
-                target="_blank"
-                variant="quiet"
-              >
-                {t("tasks.delivery.afterApproval.openOnGitHub")}
-                <span aria-hidden="true">↗</span>
-              </UI.Link>
-            </UI.Inline>
-          ))}
-        </UI.Stack>
-      </UI.Disclosure>
-    );
-  return (
-    <>
-      <UI.StepList label={t("tasks.delivery.steps")}>
-        <UI.StepItem
-          status={model.headSha === null ? "running" : "done"}
-          statusLabel={label(model.headSha === null ? "running" : "done")}
-          summary={changesSummary}
-          title={t("tasks.delivery.changes.title")}
+      {triesOffer !== null && (
+        <MoreTriesDialog
+          count={triesOffer.count}
+          max={triesOffer.max}
+          offline={offline}
+          onClose={() => {
+            onTriesOffer(null);
+            onClearMoreTries();
+            focusAfterPaint(() => document.getElementById(NOW_TITLE_ID));
+          }}
+          onGive={onGiveMoreTries}
+          open
+          phase={moreTriesPhase}
         />
-        <UI.StepItem
-          status={checksStatus}
-          statusLabel={label(checksStatus)}
-          summary={checks.rows.length === 0
-            ? t("tasks.delivery.checks.none")
-            : olderRows.length > 0 && headShort !== null
-            ? t("tasks.delivery.checks.runningAgain", { sha: headShort })
-            : failedAny
-            ? t("tasks.delivery.checks.failedOf", {
-              failed: checks.failed,
-              total: checks.total,
-            })
-            : t("tasks.delivery.checks.passedOf", {
-              passed: checks.passed,
-              total: checks.total,
-            })}
-          title={<>{t("tasks.delivery.checks.title")}{helpTip("checks")}</>}
+      )}
+      {goBackOpen && release !== null && (
+        <UI.AlertDialog
+          cancelAction={
+            <UI.Button
+              disabled={goingBack}
+              onClick={closeGoBack}
+              variant="secondary"
+            >
+              {t("tasks.delivery.release.dialog.keep")}
+            </UI.Button>
+          }
+          confirmAction={
+            <UI.Button
+              disabled={goBackDisabled}
+              loading={goingBack}
+              onClick={() => void confirmGoBack()}
+              variant="destructive"
+            >
+              {t("tasks.delivery.release.dialog.confirm")}
+            </UI.Button>
+          }
+          onOpenChange={(open) => !open && closeGoBack()}
+          open
+          state={goingBack
+            ? "confirming"
+            : goBackNotice !== null
+            ? "error"
+            : "open"}
+          title={
+            <ReferenceText
+              known={known}
+              text={t("tasks.delivery.release.dialog.title", {
+                environment: environmentWord(t, release.environment),
+                commit: release.previousCommitSha === null
+                  ? t("tasks.delivery.release.previousFallback")
+                  : UI.shortReference("commit", release.previousCommitSha),
+              })}
+            />
+          }
+          variant="destructive"
         >
-          {checksStatus === "done" || checks.rows.length === 0
-            ? null
-            : (
-              <UI.Stack gap="compact">
-                {shownChecks.map((row) => (
-                  <UI.Text key={row.id}>
-                    {row.name} {row.olderSha === null
-                      ? (
-                        <UI.Badge tone={CHECK_TONE[row.result]}>
-                          {t(CHECK_LABEL[row.result])}
-                        </UI.Badge>
-                      )
-                      : (
-                        <UI.Badge>
-                          {t(OLDER_RESULT_LABEL[row.result], {
-                            sha: row.olderSha,
-                          })}
-                        </UI.Badge>
-                      )}
-                  </UI.Text>
-                ))}
-                {!showAllChecks && sortedChecks.length > SHOWN && (
-                  <UI.Button
-                    onClick={() => setShowAllChecks(true)}
-                    variant="text"
-                  >
-                    {t("tasks.delivery.showAll")}
-                  </UI.Button>
+          <UI.Stack gap="compact">
+            <UI.Text>
+              <ReferenceText
+                known={known}
+                text={release === null ? "" : t(
+                  "tasks.delivery.release.dialog.body",
+                  {
+                    environment: environmentWord(
+                      t,
+                      release.environment,
+                      true,
+                    ),
+                    commit: release.previousCommitSha === null
+                      ? ""
+                      : UI.shortReference("commit", release.previousCommitSha),
+                  },
                 )}
-              </UI.Stack>
-            )}
-        </UI.StepItem>
-        <UI.StepItem
-          status={reviewStatus}
-          statusLabel={label(reviewStatus)}
-          summary={review === null ? t("tasks.delivery.review.none") : (
-            <>
-              {review.status === "approved"
-                ? t("tasks.delivery.review.approved", { count: review.others })
-                : review.status === "running"
-                ? t("tasks.delivery.review.running")
-                : review.status === "failed"
-                ? t("tasks.delivery.review.failed")
-                : review.others === 0
-                ? t("tasks.delivery.review.changesBlockingOnly", {
-                  blocking: review.blocking,
-                })
-                : t("tasks.delivery.review.changes", {
-                  blocking: review.blocking,
-                  others: review.others,
-                })}
-              {review.olderSha !== null && (
-                <>
-                  {" "}
-                  <UI.Badge>
-                    {t("tasks.delivery.olderCommit", { sha: review.olderSha })}
-                  </UI.Badge>
-                </>
-              )}
-            </>
-          )}
-          title={<>{t("tasks.delivery.review.title")}{helpTip("review")}</>}
-        >
-          {findings.length === 0 ? null : (
-            <UI.Stack gap="compact">
-              {shownFindings.map((finding) => (
-                <UI.Text key={finding.id}>
-                  <UI.Badge tone={SEVERITY_TONE[finding.severity]}>
-                    {t(SEVERITY_LABEL[finding.severity])}
-                  </UI.Badge>{" "}
-                  {finding.body}{" "}
-                  <UI.DataText variant="code">
-                    {finding.line === null
-                      ? finding.path
-                      : `${finding.path}:${finding.line}`}
-                  </UI.DataText>
-                </UI.Text>
-              ))}
-              {!showAllFindings && findings.length > SHOWN && (
-                <UI.Button
-                  onClick={() => setShowAllFindings(true)}
-                  variant="text"
-                >
-                  {t("tasks.delivery.showAll")}
-                </UI.Button>
-              )}
-            </UI.Stack>
-          )}
-        </UI.StepItem>
-        {fixing !== null && (
-          <UI.StepItem
-            status={fixing.stopped
-              ? "failed"
-              : fixing.running
-              ? "running"
-              : "done"}
-            statusLabel={label(
-              fixing.stopped ? "failed" : fixing.running ? "running" : "done",
-            )}
-            summary={fixing.stopped
-              ? t("tasks.delivery.fixing.stopped", {
-                attempt: fixing.attempt,
-                count: fixing.blocking,
-              })
-              : fixing.running
-              ? t("tasks.delivery.fixing.running", {
-                attempt: fixing.attempt,
-                max: fixing.max,
-              })
-              : t("tasks.delivery.fixing.done", {
-                attempt: fixing.attempt,
-                max: fixing.max,
-              })}
-            title={
-              <>
-                {t("tasks.delivery.fixing.title")}
-                {helpTip("fixing", { max: fixing.max })}
-              </>
-            }
-          />
-        )}
-        {model.approval !== null && (
-          <UI.StepItem
-            data-testid="delivery-approval-step"
-            status={APPROVAL_STEP[model.approval.state].status}
-            statusLabel={APPROVAL_STEP[model.approval.state].label === null
-              ? label(APPROVAL_STEP[model.approval.state].status)
-              : t(APPROVAL_STEP[model.approval.state].label as MessageKey)}
-            summary={t(
-              `tasks.delivery.approval.step.${model.approval.state}` as MessageKey,
-            )}
-            title={
-              <>
-                {t("tasks.delivery.approval.title")}
-                {helpTip("approval")}
-              </>
-            }
-          />
-        )}
-        {after !== null && (
-          <UI.StepItem
-            action={phone && earlierList !== null
-              // On a phone the action column comes after the step's detail, so
-              // the button and the list are handed over together to keep the
-              // design's order: sentence, button, then the list.
-              ? (
-                // The button keeps its label's width in both states: a column
-                // would stretch it to the opened list's width (design-ux, #482).
-                <UI.Stack gap="compact">
-                  <UI.Inline>{pullRequestLink}</UI.Inline>
-                  {earlierList}
-                </UI.Stack>
-              )
-              : pullRequestLink}
-            data-testid="delivery-pull-request-step"
-            group={t("tasks.delivery.afterApproval.group")}
-            status={pullRequest === null
-              ? "unknown"
-              : pullRequest.status === "closed"
-              ? "failed"
-              : "done"}
-            statusLabel={label(
-              pullRequest === null
-                ? "unknown"
-                : pullRequest.status === "closed"
-                ? "failed"
-                : "done",
-            )}
-            summary={pullRequest === null
-              ? t("tasks.delivery.afterApproval.pullRequest.none")
-              : pullRequest.status === "open"
-              ? t("tasks.delivery.afterApproval.pullRequest.open", {
-                number: pullRequest.providerNumber,
-              })
-              : pullRequest.status === "merged"
-              ? t("tasks.delivery.afterApproval.pullRequest.merged", {
-                number: pullRequest.providerNumber,
-              })
-              : t("tasks.delivery.afterApproval.pullRequest.closed", {
-                number: pullRequest.providerNumber,
-              })}
-            title={t("tasks.delivery.afterApproval.pullRequest.title")}
-          >
-            {phone || after.others.length === 0 ? null : earlierList}
-          </UI.StepItem>
-        )}
-        {after !== null && (
-          <UI.StepItem
-            action={mergeCommit === null ? undefined : (
-              <UI.Button
-                onClick={() => void copyMergeCommit()}
-                type="button"
-                variant="secondary"
+              />
+            </UI.Text>
+            <UI.Field
+              error={reasonMissing
+                ? t("tasks.delivery.release.dialog.reason.empty")
+                : undefined}
+              hint={t("tasks.delivery.release.dialog.reason.help")}
+              htmlFor={reasonId}
+              label={t("tasks.delivery.release.dialog.reason.label")}
+              required
+              state={reasonMissing ? "invalid" : "default"}
+              variant="textarea"
+            >
+              <textarea
+                aria-invalid={reasonMissing || undefined}
+                aria-required="true"
+                id={reasonId}
+                name="reason"
+                onChange={(event) => {
+                  setReason(event.currentTarget.value);
+                  setReasonMissing(false);
+                }}
+                readOnly={goingBack}
+                required
+                rows={3}
+                value={reason}
+              />
+            </UI.Field>
+            {goBackNotice === null ? null : (
+              <UI.InlineNotice
+                data-testid="delivery-go-back-notice"
+                role="alert"
+                tone="error"
               >
-                {t(
-                  copied === "copied"
-                    ? "tasks.delivery.afterApproval.merge.copied"
-                    : copied === "failed"
-                    ? "tasks.delivery.afterApproval.merge.copyFailed"
-                    : "tasks.delivery.afterApproval.merge.copy",
-                )}
-              </UI.Button>
+                {t(goBackNotice)}
+              </UI.InlineNotice>
             )}
-            data-testid="delivery-merge-step"
-            status={mergeCommit !== null
-              ? "done"
-              : pullRequest === null || pullRequest.status === "merged"
-              ? "unknown"
-              : "upcoming"}
-            statusLabel={label(
-              mergeCommit !== null
-                ? "done"
-                : pullRequest === null || pullRequest.status === "merged"
-                ? "unknown"
-                : "upcoming",
-            )}
-            summary={mergeCommit !== null
-              ? t("tasks.delivery.afterApproval.merge.merged", {
-                commit: mergeCommit.slice(0, 7),
-              })
-              : pullRequest === null || pullRequest.status === "merged"
-              ? t("tasks.delivery.afterApproval.merge.unknown")
-              : pullRequest.status === "open"
-              ? t("tasks.delivery.afterApproval.merge.notYet")
-              : t("tasks.delivery.afterApproval.merge.notMerged")}
-            title={t("tasks.delivery.afterApproval.merge.title")}
-          />
-        )}
-      </UI.StepList>
-      {after === null ? null : (
-        <UI.Text variant="muted">
-          {t("tasks.delivery.afterApproval.note")}
-        </UI.Text>
+          </UI.Stack>
+        </UI.AlertDialog>
       )}
     </>
   );

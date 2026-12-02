@@ -1,3 +1,4 @@
+import type { ActionDefinition } from "@bakery/contracts/action-registry";
 import {
   ActionAccess,
   type ActionAccess as ActionAccessValue,
@@ -27,9 +28,12 @@ const minimumRoleByAccess = new Map<
   ],
   [ActionAccess.CurrentMember, OrganizationRole.Developer],
   [ActionAccess.CurrentMemberLinkingSelf, OrganizationRole.Developer],
+  [ActionAccess.AnyMemberLinkingSelf, OrganizationRole.Viewer],
+  // Developer is the floor: the action's own guard raises the bar to Admin for
+  // the organization-scope case, which a single role mapping cannot express.
   [
     ActionAccess.DeveloperForPersonalAdminForOrganization,
-    OrganizationRole.Admin,
+    OrganizationRole.Developer,
   ],
   [ActionAccess.DeveloperAndAdmissionAuthority, OrganizationRole.Developer],
   [ActionAccess.DeveloperAndDeployGrant, OrganizationRole.Developer],
@@ -47,7 +51,11 @@ const minimumRoleByAccess = new Map<
   [ActionAccess.InitiatingPrincipalOrAdmin, OrganizationRole.Developer],
   [ActionAccess.LinkedPrincipalOrAdmin, OrganizationRole.Developer],
   [ActionAccess.OrganizationMember, OrganizationRole.Developer],
-  [ActionAccess.OwnerForPersonalAdminForOrganization, OrganizationRole.Admin],
+  // Developer is the floor; the guard checks ownership per row.
+  [
+    ActionAccess.OwnerForPersonalAdminForOrganization,
+    OrganizationRole.Developer,
+  ],
 ]);
 
 const minimumRoleByPermission = new Map<
@@ -65,10 +73,16 @@ for (const action of catalogActions) {
   minimumRoleByPermission.set(action.permission, minimum);
 }
 
-const developerPermissions = [...minimumRoleByPermission]
-  .filter(([, minimum]) => minimum === OrganizationRole.Developer)
-  .map(([permission]) => permission)
-  .sort();
+const permissionsWithMinimum = (...roles: OrganizationRoleValue[]) =>
+  [...minimumRoleByPermission]
+    .filter(([, minimum]) => roles.includes(minimum))
+    .map(([permission]) => permission)
+    .sort();
+const memberPermissions = permissionsWithMinimum(OrganizationRole.Viewer);
+const developerPermissions = permissionsWithMinimum(
+  OrganizationRole.Viewer,
+  OrganizationRole.Developer,
+);
 const adminPermissions = [...minimumRoleByPermission.keys()].sort();
 
 export const viewerPermissionExclusions = Object.freeze(
@@ -85,9 +99,15 @@ export const viewerPermissionExclusions = Object.freeze(
     "jobAttempt:read": "Job attempts expose worker execution data.",
     "outputStream:read": "Output streams expose live execution data.",
     "pluginState:read": "Plugin state may contain arbitrary owner-scoped data.",
+    "providerIncident:read":
+      "Provider incidents expose operational failure detail across the organization.",
+    "providerRoute:read":
+      "Provider routes expose which integrations are paused and why, an operational view.",
     "secret:read": "Secret reads expose credential metadata.",
     "session:read":
       "Agent sessions expose execution-resumption and harness metadata.",
+    "skillFile:read":
+      "Skill file bytes are the skill itself, and the version record beside them already needs a developer.",
     "sync:read": "Sync snapshots expose broad organization state.",
     "ticketSource:read":
       "A ticket source policy exposes which principal Bakery acts as and which GitHub actors may trigger it.",
@@ -98,9 +118,14 @@ export const viewerPermissionExclusions = Object.freeze(
 const viewerExclusions = new Set<CatalogPermissionKey>(
   Object.keys(viewerPermissionExclusions) as CatalogPermissionKey[],
 );
-const viewerPermissions = developerPermissions.filter((permission) =>
-  permission.endsWith(":read") && !viewerExclusions.has(permission)
-);
+const viewerPermissions = [
+  ...new Set([
+    ...memberPermissions,
+    ...developerPermissions.filter((permission) =>
+      permission.endsWith(":read") && !viewerExclusions.has(permission)
+    ),
+  ]),
+].sort();
 
 export const rolePermissions = Object.freeze(
   {
@@ -110,6 +135,12 @@ export const rolePermissions = Object.freeze(
     guest: Object.freeze([] as CatalogPermissionKey[]),
   } as const satisfies Record<SystemRole, readonly CatalogPermissionKey[]>,
 );
+
+export function accessMinimumRole(
+  access: ActionDefinition["policy"]["access"],
+): OrganizationRoleValue | undefined {
+  return minimumRoleByAccess.get(access as never);
+}
 
 export function permissionMinimumRole(
   permission: CatalogPermissionKey,

@@ -52,8 +52,8 @@
       "packages/ui/scripts/qualification-visible-union.mjs",
       "packages/ui/scripts/image-score.mjs"
     ],
-    "revision": "paper:497c75cc; mock:cdcdcfe0; rendered:2026-10-18",
-    "digest": "cdcdcfe02b289110904289e332504213e7fe0882832c1b6f926e30c27ca331c2"
+    "revision": "paper:497c75cc; mock:8ab10669; rendered:2026-10-18",
+    "digest": "8ab106695815c4749d7d8f8f62d62da19badc5dd98e1007cab0f69a44277352e"
   },
   "render": {
     "entryPath": "worker-readiness/index.html",

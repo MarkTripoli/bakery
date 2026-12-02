@@ -16,8 +16,17 @@ import {
   encodeCursor,
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { allocateConversationFeedSequence } from "./feed-sequence.ts";
+import {
+  queueSlackThreadCopy,
+  SlackOutboundKind,
+} from "../integrations/slack-outbound-queue.ts";
+import { slackQuestionBlocks } from "../integrations/slack-question-buttons.ts";
+import { mayActOnQuestion } from "../auth/application/run-grants.ts";
+import { completeRequestsOnQuestion } from "../work/run-requests.ts";
 import type { CoordinatorEffect } from "./coordinator.ts";
 import {
+  appendMessageCreateAudit,
   hasQueuedTurnCapacity,
   lockConversationScope,
   resolveCoordinatorAgentVersion,
@@ -202,13 +211,13 @@ export async function createQuestionsForTurn(
   );
   for (const question of questions) {
     const options = question.options ?? null;
-    const inserted = await transaction.query<{ id: string }>(
+    const inserted = await transaction.query<{ id: string; version: number }>(
       `insert into bakery.questions (
          organization_id, kind, conversation_id, task_id, turn_id, generation,
          prompt, options, allow_free_text, audience, expires_at
        ) values ($1, 'question', $2, $3, $4, $5, $6, $7::jsonb, $8, $9::jsonb,
          now() + ($10 || ' seconds')::interval)
-       returning id`,
+       returning id, version`,
       [
         facts.organizationId,
         facts.conversationId,
@@ -222,8 +231,22 @@ export async function createQuestionsForTurn(
         String(question.expiresInSeconds ?? DEFAULT_QUESTION_TTL_SECONDS),
       ],
     );
-    const id = inserted.rows[0]?.id;
-    if (!id) throw new Error("QUESTION_INSERT_FAILED");
+    const row = inserted.rows[0];
+    if (row === undefined) throw new Error("QUESTION_INSERT_FAILED");
+    const id = row.id;
+    await queueSlackThreadCopy(transaction, {
+      organizationId: facts.organizationId,
+      conversationId: facts.conversationId,
+      kind: SlackOutboundKind.Question,
+      sourceId: id,
+      body: question.prompt,
+      blocks: slackQuestionBlocks({
+        id,
+        version: row.version,
+        prompt: question.prompt,
+        options: options ?? [],
+      }),
+    });
     await appendDomainEvent(transaction, {
       organizationId: facts.organizationId,
       applicationId: scope.application_id,
@@ -365,10 +388,16 @@ export async function getQuestion(context: ActionContext) {
   const row = await loadQuestion(transaction, organizationId, id);
   // Approvals are read through approvals.get; they are not plain questions.
   if (row.kind !== "question") notFound();
-  // A question private to named principals is invisible to everyone else.
+  // A question private to named principals is invisible to everyone else,
+  // unless they were given the right to answer exactly this one (#456).
   if (
-    row.audience.type === "principals" &&
-    !row.audience.principalIds.includes(principalId)
+    !await mayActOnQuestion(
+      transaction,
+      organizationId,
+      principalId,
+      row,
+      "answer",
+    )
   ) notFound();
   return toQuestion(row);
 }
@@ -437,8 +466,13 @@ export async function answerQuestion(
   // refusal below: a non-audience caller cannot confirm the item exists,
   // whatever its kind or conversation state.
   if (
-    peek.audience.type === "principals" &&
-    !peek.audience.principalIds.includes(principalId)
+    !await mayActOnQuestion(
+      transaction,
+      organizationId,
+      principalId,
+      peek,
+      "answer",
+    )
   ) notFound();
   // Archived conversation, application or repository refuse answers like
   // messages.create; this also takes the conversation lock first, then the
@@ -472,6 +506,14 @@ export async function answerQuestion(
   );
   const answered = updated.rows[0];
   if (!answered) conflict("question_unavailable");
+  // The request that asked for this answer is done, and so is its power.
+  await completeRequestsOnQuestion(
+    transaction,
+    organizationId,
+    principalId,
+    answered.id,
+    "answered",
+  );
 
   const scope = await scopeOf(
     transaction,
@@ -634,23 +676,21 @@ async function resumeAskingTurn(
   return true;
 }
 
-/**
- * Appends a system message with the `agent_request` intent and queues exactly
- * one coordinator turn for it, inside the caller's transaction. Used for
- * question answers, the expiry sweep and approval change requests; every
- * caller holds the conversation row lock (message sequence and queue cap).
- * A full queue refuses like `messages.create` does.
- */
 export async function queueAgentRequest(
   transaction: PgTransactionClient,
   facts: {
     organizationId: string;
     conversationId: string;
     authorId: string;
+    messageType?: "human" | "system";
     body: string;
     clientMessageId: string;
     scope: ScopeFacts;
     traceId: string;
+    audit?: {
+      readonly principalId: string;
+      readonly requestId: string;
+    };
   },
 ): Promise<void> {
   const { organizationId } = facts;
@@ -670,24 +710,22 @@ export async function queueAgentRequest(
     transaction,
     organizationId,
   );
-  const next = await transaction.query<{ sequence: string }>(
-    `select (coalesce(max(sequence), 0) + 1)::text as sequence
-       from bakery.messages
-      where organization_id = $1 and conversation_id = $2`,
-    [organizationId, facts.conversationId],
+  const sequence = await allocateConversationFeedSequence(
+    transaction,
+    organizationId,
+    facts.conversationId,
   );
-  const sequence = next.rows[0]?.sequence;
-  if (!sequence) throw new Error("MESSAGE_SEQUENCE_UNAVAILABLE");
   const message = await transaction.query<{ id: string }>(
     `insert into bakery.messages (
        organization_id, conversation_id, author_id, message_type, body,
        client_message_id, sequence, intent
-     ) values ($1, $2, $3, 'system', $4, $5, $6, 'agent_request')
+     ) values ($1, $2, $3, $4, $5, $6, $7, 'agent_request')
      returning id`,
     [
       organizationId,
       facts.conversationId,
       facts.authorId,
+      facts.messageType ?? "system",
       facts.body,
       facts.clientMessageId,
       sequence,
@@ -747,6 +785,18 @@ export async function queueAgentRequest(
     outboxDeliveryKey:
       `conversation:${facts.conversationId}:turn:${turnId}:version:1`,
   });
+  if (facts.audit) {
+    await appendMessageCreateAudit(transaction, {
+      organizationId,
+      principalId: facts.audit.principalId,
+      conversationId: facts.conversationId,
+      messageId,
+      requestId: facts.audit.requestId,
+      traceId: facts.traceId,
+      intent: "agent_request",
+      sequence,
+    });
+  }
 }
 
 /**

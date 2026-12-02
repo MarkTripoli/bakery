@@ -2,6 +2,8 @@ import { assertEquals } from "@std/assert";
 import type { BakeryApiClient } from "../../apps/web/src/api/client.ts";
 import { protectedQueryKey } from "../../apps/web/src/app/query-scope.ts";
 import {
+  artifactVersionsQueryOptions,
+  readAllPages,
   readinessQueryOptions,
   runControlCapabilitiesQueryOptions,
   runQueryOptions,
@@ -390,4 +392,65 @@ Deno.test("task filter keys isolate pages and every authority generation", () =>
       .queryKey[2],
     "org-b",
   );
+});
+
+Deno.test("readAllPages joins every page and ends on a null cursor", async () => {
+  const pages: Record<string, { items: string[]; nextCursor: string | null }> =
+    {
+      first: { items: ["a", "b"], nextCursor: "second" },
+      second: { items: ["c"], nextCursor: "third" },
+      third: { items: ["d"], nextCursor: null },
+    };
+  const asked: (string | undefined)[] = [];
+  const all = await readAllPages((cursor) => {
+    asked.push(cursor);
+    return Promise.resolve({
+      ok: true as const,
+      data: pages[cursor ?? "first"]!,
+    });
+  });
+  assertEquals(all.items, ["a", "b", "c", "d"]);
+  assertEquals(all.nextCursor, null);
+  assertEquals(asked, [undefined, "second", "third"]);
+});
+
+Deno.test("readAllPages keeps the cursor still owed when its bound cuts the read short", async () => {
+  let reads = 0;
+  const all = await readAllPages(() => {
+    reads += 1;
+    return Promise.resolve({
+      ok: true as const,
+      data: { items: [reads], nextCursor: `cursor-${reads}` },
+    });
+  });
+  assertEquals(reads, 50);
+  assertEquals(all.items.length, 50);
+  assertEquals(all.nextCursor, "cursor-50");
+});
+
+Deno.test("the app's artifact versions query keeps current versions only", async () => {
+  const listed = [
+    { id: "v-current", publicationStatus: "current" },
+    { id: "v-legacy" },
+    { id: "v-staged", publicationStatus: "staged" },
+    { id: "v-refused", publicationStatus: "refused" },
+  ];
+  const versionsClient = {
+    listArtifactVersions: () =>
+      Promise.resolve({
+        ok: true as const,
+        data: { items: listed, nextCursor: "next" },
+      }),
+  } as unknown as Pick<BakeryApiClient, "listArtifactVersions">;
+  const query = artifactVersionsQueryOptions(
+    versionsClient,
+    { sessionGeneration: 1, organizationId: "org-a" },
+    "artifact-a",
+  );
+  if (typeof query.queryFn !== "function") throw new Error("missing query fn");
+  const page = await query.queryFn(
+    { signal: new AbortController().signal } as never,
+  );
+  assertEquals(page.items.map((item) => item.id), ["v-current", "v-legacy"]);
+  assertEquals(page.nextCursor, "next");
 });

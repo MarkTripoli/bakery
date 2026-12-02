@@ -52,6 +52,7 @@ Deno.test("export matches the list for the window, bounds the window and carries
   const f = await openInstallationFixture(true, {
     secretsKey: key.secretsKey,
     githubAppClient: key.githubAppClient,
+    backupDestinationProbe: key.backupDestinationProbe,
   });
   try {
     await runAuditMatrix(f);
@@ -160,6 +161,43 @@ Deno.test("export matches the list for the window, bounds the window and carries
     await cleanup(f);
     await f.finish();
     await key.remove();
+  }
+});
+
+Deno.test("the audit export API downloads 1,000 events from the last 30 days", async () => {
+  const f = await openInstallationFixture(false);
+  try {
+    await f.pgDatabase.query(
+      `insert into bakery.audit_events (organization_id, operation, resource_type,
+         resource_id, outcome, request_id, trace_id, created_at)
+       select $1, 'p15.bulk', 'p15_test', index::text, 'succeeded', 'r', 't',
+         clock_timestamp() - interval '1 day' + index * interval '1 second'
+       from generate_series(1, 1000) as index`,
+      [f.organizationId],
+    );
+    const since = new Date(Date.now() - 30 * DAY).toISOString();
+    const response = await call(
+      f,
+      "GET",
+      `/v1/audit-events/export?since=${
+        encodeURIComponent(since)
+      }&operation=p15.bulk`,
+      f.adminCookie,
+      { headers: headers(f) },
+    );
+    assertEquals(response.status, 200, await response.clone().text());
+    const body = await response.json() as ExportBody;
+    assertEquals(body.lineCount, 1000);
+    assertEquals(body.truncated, false);
+    const lines = body.content.trimEnd().split("\n");
+    assertEquals(lines.length, 1000);
+    assertEquals(
+      new Set(lines.map((line) => JSON.parse(line).id)).size,
+      1000,
+    );
+  } finally {
+    await cleanup(f);
+    await f.finish();
   }
 });
 

@@ -12,7 +12,12 @@ import {
 } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { OrganizationActor } from "./authority.ts";
-import { roleHasPermission, rolePermissions } from "./permissions.ts";
+import {
+  accessMinimumRole,
+  permissionMinimumRole,
+  roleHasPermission,
+  rolePermissions,
+} from "./permissions.ts";
 import { minimalScopes, scopeAllows } from "./scopes.ts";
 
 type PermissionPrincipal = Readonly<{
@@ -22,7 +27,39 @@ type PermissionPrincipal = Readonly<{
   capabilities: readonly string[];
   /** Present only for an access-token request: the token's scope bundles. */
   tokenScopes?: readonly string[];
+  /** A live direct grant on the one document the request is about. */
+  artifactGrant?: OrganizationActor["artifactGrant"];
 }>;
+
+/**
+ * What a direct document grant permits, by level. The grant is for one document;
+ * callers set it only for a request about that document. `read_comment` reads it
+ * and comments; `edit` also works its draft and publishes it. Nothing here
+ * reaches the task, agents, other documents or resharing.
+ */
+const READ_COMMENT_PERMISSIONS: ReadonlySet<CatalogPermissionKey> = new Set([
+  "artifact:read",
+  "artifactVersion:read",
+  "artifactComment:read",
+  "artifactComment:write",
+]);
+const EDIT_PERMISSIONS: ReadonlySet<CatalogPermissionKey> = new Set([
+  ...READ_COMMENT_PERMISSIONS,
+  "draft:read",
+  "draft:write",
+  "draftCheckpoint:read",
+  "draftSlice:read",
+  "artifactVersion:write",
+]);
+
+function documentGrantPermits(
+  grant: OrganizationActor["artifactGrant"],
+  permission: CatalogPermissionKey,
+): boolean {
+  if (grant === undefined) return false;
+  return (grant.level === "edit" ? EDIT_PERMISSIONS : READ_COMMENT_PERMISSIONS)
+    .has(permission);
+}
 
 export type AuthorizationResource = Readonly<{
   action?: CatalogActionName;
@@ -36,6 +73,11 @@ const baseOrganizationPolicies: ReadonlySet<string> = new Set([
   ActionAccess.Admin,
   ActionAccess.Developer,
   ActionAccess.OrganizationMember,
+  // Developer is the role floor for both; the action's handler then decides
+  // per skill (the owner for a personal skill, an Admin for an organization
+  // one), which no single role check can express.
+  ActionAccess.DeveloperForPersonalAdminForOrganization,
+  ActionAccess.OwnerForPersonalAdminForOrganization,
 ]);
 
 function deniedCode(permission: CatalogPermissionKey) {
@@ -62,10 +104,10 @@ export function authorize(
 ): void {
   const roleAllows = principal.role !== undefined &&
     roleHasPermission(principal.role, permission);
-  const customAllows = principal.customRole?.permissions.includes(permission) ??
-    false;
-  const grantAllows = resource.action !== undefined &&
-    principal.capabilities.includes(resource.action);
+  const customAllows = heldCustomPermissions(principal).includes(permission);
+  const grantAllows = (resource.action !== undefined &&
+    principal.capabilities.includes(resource.action)) ||
+    documentGrantPermits(principal.artifactGrant, permission);
   const humanWithoutRole =
     principal.subject.principalType === PrincipalType.Human &&
     principal.role === undefined;
@@ -106,6 +148,21 @@ export function isOrganizationMember(actor: PermissionPrincipal): boolean {
     (actor.role !== OrganizationRole.Guest || actor.customRole !== undefined);
 }
 
+/**
+ * The SQL form of isOrganizationMember's role half, for a membership row
+ * aliased `membership`: a system role, and not a bare guest. Callers add the
+ * human-principal and active-status conditions themselves. Kept here so a
+ * role rule outside auth is never spelled twice.
+ */
+export function organizationMemberRoleSql(membership: string): string {
+  if (!/^[a-z_][a-z0-9_]*$/.test(membership)) {
+    throw new Error("membership alias must be a plain SQL identifier");
+  }
+  return `(${membership}.role is not null
+    and (${membership}.role <> '${OrganizationRole.Guest}'
+      or ${membership}.custom_role_id is not null))`;
+}
+
 export function authorizeOrganizationAction(
   action: ActionDefinition,
   actor: OrganizationActor,
@@ -119,6 +176,36 @@ export function authorizeOrganizationAction(
     );
   }
   authorize(actor, permissionForAction(action.name), { action: action.name });
+  if (viewerReachesDeveloperChange(action, actor)) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
+}
+
+const readMethods = new Set(["GET", "HEAD"]);
+
+function viewerReachesDeveloperChange(
+  action: ActionDefinition,
+  actor: OrganizationActor,
+): boolean {
+  return actor.role === OrganizationRole.Viewer &&
+    !readMethods.has(action.method.toUpperCase()) &&
+    accessMinimumRole(action.policy.access) === OrganizationRole.Developer &&
+    !actor.capabilities.includes(action.name) &&
+    !heldCustomPermissions(actor).includes(permissionForAction(action.name));
+}
+
+export function heldCustomPermissions(
+  principal: Pick<PermissionPrincipal, "role" | "customRole">,
+): readonly CatalogPermissionKey[] {
+  const permissions = principal.customRole?.permissions ?? [];
+  return principal.role === OrganizationRole.Guest
+    ? permissions.filter((permission) => !isAdministratorKey(permission))
+    : permissions;
+}
+
+export function isAdministratorKey(permission: string): boolean {
+  return permissionMinimumRole(permission as CatalogPermissionKey) ===
+    OrganizationRole.Admin;
 }
 
 /** Permission keys the catalog assigns to an exact action, or undefined for an unknown or keyless one. */
@@ -165,7 +252,7 @@ function allPermissions(actor: OrganizationActor): CatalogPermissionKey[] {
     actor.role === undefined
   ) return [];
   const fromRole = actor.role === undefined ? [] : rolePermissions[actor.role];
-  const fromCustom = actor.customRole?.permissions ?? [];
+  const fromCustom = heldCustomPermissions(actor);
   const fromGrants = actor.capabilities.flatMap((action) => {
     const catalog = catalogByName.get(action as CatalogActionName);
     return catalog?.permission === null || catalog?.permission === undefined
@@ -183,6 +270,36 @@ function allPermissions(actor: OrganizationActor): CatalogPermissionKey[] {
  * caller is one of the two roles the policy names. The handlers narrow the
  * reads and refuse a foreign write, which is where ownership is enforced.
  */
+/**
+ * Guard for an action whose policy says "Admin for organization scope".
+ *
+ * The catalog grants the action to Developer by default, because a person may
+ * act on their own records with it; whether this particular call reaches the
+ * whole organization is decided by the input, so the action asks here. Keeping
+ * the role knowledge in this file is what the no-raw-role-checks rail exists to
+ * enforce: an organization module names the authority it needs, never the role.
+ */
+export function authorizeOrganizationAdministrator(
+  actor: OrganizationActor,
+): void {
+  if (actor.role !== OrganizationRole.Admin) {
+    throw new StandardError({ code: "AUTH_FORBIDDEN" });
+  }
+}
+
+/**
+ * The same requirement, for a role read live from the database inside a
+ * transaction rather than taken from the session.
+ *
+ * A session's role can be stale: somebody demoted a minute ago still carries
+ * Admin in their cookie. A write that widens what the whole organization can
+ * use re-reads the membership row and asks here, so the role knowledge stays in
+ * this file and the caller only names the authority it needs.
+ */
+export function isOrganizationAdministratorRole(role: string): boolean {
+  return role === OrganizationRole.Admin;
+}
+
 export function authorizeInitiatingPrincipal(actor: OrganizationActor): void {
   if (
     actor.role !== OrganizationRole.Admin &&

@@ -1,9 +1,18 @@
+import { ticketRef } from "../../../apps/server/src/modules/work/ticket-source-reader.ts";
 /**
  * Issue 82 integration lane: admission on real Postgres. Transactions run as
  * the application role; the reader is in memory and the fake GitHub only
  * backs the connection rows. Each case names the acceptance criterion or the
  * guard it proves.
  */
+function containerOf(repository: string) {
+  return {
+    kind: "repository",
+    externalId: repository,
+    displayName: repository,
+  };
+}
+
 import { assert, assertEquals, assertFalse, assertRejects } from "@std/assert";
 import { StandardError } from "../../../packages/contracts/src/http.ts";
 import type { TicketReadinessReport } from "../../../packages/contracts/src/ticket-admission.ts";
@@ -158,6 +167,45 @@ Deno.test("issue 82 admission AC1: six mixed origins for one issue converge on o
     assertEquals((await fx.counts(sourceId)).tasks, 1);
   }));
 
+Deno.test("issue 409 S5: a source with no repository passes repository readiness; a preset that needs one still waits", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource({
+      policy: automaticPolicy(fx),
+      applicationId: null,
+      repositoryId: null,
+    });
+    fx.reader.setIssue({ number: 11, labels: [EXECUTE_LABEL] });
+    fx.reader.setLabelApplied(11, EXECUTE_LABEL, { appliedAt: AFTER_SINCE });
+    seedLabeler(fx);
+    const deps = fx.automationDeps();
+
+    const attempts = await Promise.allSettled([
+      fx.admit(sourceId, { number: 11, origin: "webhook", deps }),
+      fx.admit(sourceId, { number: 11, origin: "poll", deps }),
+    ]);
+    for (const attempt of attempts) {
+      assertEquals(attempt.status, "fulfilled");
+      const value = attempt.status === "fulfilled" ? attempt.value : null;
+      assertEquals(value?.kind, "unadmitted");
+      const checks = value?.report?.checks ?? [];
+      assertEquals(
+        checks.find((check) => check.id === "repository_ready")?.status,
+        "pass",
+      );
+      assertEquals(
+        checks.filter((check) => check.status === "wait").map((check) => [
+          check.id,
+          check.reason,
+        ]),
+        [["preset_ready", "preset_setup_required"]],
+      );
+    }
+    const counts = await fx.counts(sourceId);
+    assertEquals(counts.requests, 0);
+    assertEquals(counts.tasks, 0);
+    assertEquals(counts.links, 0);
+  }));
+
 Deno.test("issue 82 admission: no provider read happens while an admission transaction is open", () =>
   withTicketFixture(async (fx) => {
     const sourceId = await fx.insertSource({ policy: automaticPolicy(fx) });
@@ -174,7 +222,7 @@ Deno.test("issue 82 admission: no provider read happens while an admission trans
     const blocker = {
       id: "5101",
       number: 3,
-      repositoryFullName: fx.repositoryFullName,
+      container: containerOf(fx.repositoryFullName),
     };
     let number = 130;
     for (const origin of ["webhook", "poll", "manual"] as const) {
@@ -344,9 +392,38 @@ async function prefetchOf(
   return await prefetchTicketReads(
     fx.reader,
     handle,
-    { number, policy: source.policy, origin },
+    { ref: ticketRef(number), policy: source.policy, origin },
     new AbortController().signal,
   );
+}
+
+/**
+ * Runs the real admission for one ticket and returns the report it produced.
+ *
+ * The prefetch and the admission both run for real here: a test that builds
+ * `ReadinessInput` by hand proves the rule and says nothing about the two
+ * layers that decide what the rule is given.
+ */
+async function admitOf(
+  fx: TicketFixture,
+  sourceId: string,
+  number: number,
+): Promise<TicketReadinessReport> {
+  const prefetch = await prefetchOf(fx, sourceId, number);
+  const admin = await fx.actor(fx.adminId);
+  const result = await fx.inTransaction((transaction) =>
+    admitTicket(fx.operationDeps(transaction), {
+      organizationId: fx.organizationId,
+      sourceId,
+      number,
+      intent: "start",
+      origin: "manual",
+      caller: admin,
+      prefetch,
+      signal: new AbortController().signal,
+    })
+  );
+  return result.report;
 }
 
 Deno.test("issue 82 admission AC2: a prefetch writes nothing, and operation mode without answers throws instead of reading", () =>
@@ -822,7 +899,7 @@ Deno.test("issue 82 admission: readiness inputs flow through — hold, closed, b
     const blocker = {
       id: "5001",
       number: 1,
-      repositoryFullName: fx.repositoryFullName,
+      container: containerOf(fx.repositoryFullName),
     };
     fx.reader.setIssue({ number: 64, labels: [EXECUTE_LABEL] });
     fx.reader.setLinks(64, { blockedBy: [blocker] });
@@ -874,6 +951,52 @@ Deno.test("issue 82 admission: a human plan approval leaves a start request wait
     assertEquals(result.request?.workflowRunId, null);
     const task = await taskOf(fx, result.request!.taskId);
     assertEquals(task.approval_policy, { plan: "human_approval" });
+    assertEquals((await fx.counts(sourceId)).runs, 0);
+  }));
+
+Deno.test("issue 60 admission: a start that asks for plan approval waits with no run under an automatic policy, and one that does not starts its run", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource({ policy: fx.policy() });
+    fx.reader.setIssue({ number: 72, labels: [EXECUTE_LABEL] });
+    const waiting = await fx.admit(sourceId, {
+      number: 72,
+      intent: "start",
+      requirePlanApproval: true,
+    });
+    assertEquals(waiting.kind, "admitted");
+    assertEquals(waiting.request?.disposition, "waiting");
+    assertEquals(waiting.request?.workflowRunId, null);
+    const waitingTask = await taskOf(fx, waiting.request!.taskId);
+    assertEquals(waitingTask.approval_policy, { plan: "human_approval" });
+    assertEquals((await fx.counts(sourceId)).runs, 0);
+
+    fx.reader.setIssue({ number: 73, labels: [EXECUTE_LABEL] });
+    const started = await fx.admit(sourceId, {
+      number: 73,
+      intent: "start",
+      requirePlanApproval: false,
+    });
+    assertEquals(started.kind, "admitted");
+    assertEquals(started.request?.disposition, "admitted");
+    assert(started.request?.workflowRunId);
+    const startedTask = await taskOf(fx, started.request!.taskId);
+    assertEquals(startedTask.approval_policy, { plan: "automatic" });
+    assertEquals((await fx.counts(sourceId)).runs, 1);
+  }));
+
+Deno.test("issue 60 admission: declining plan approval never removes one the source policy requires", () =>
+  withTicketFixture(async (fx) => {
+    const sourceId = await fx.insertSource({
+      policy: fx.policy({ approval: "human_approval" }),
+    });
+    fx.reader.setIssue({ number: 74, labels: [EXECUTE_LABEL] });
+    const result = await fx.admit(sourceId, {
+      number: 74,
+      intent: "start",
+      requirePlanApproval: false,
+    });
+    assertEquals(result.request?.disposition, "waiting");
+    assertEquals(result.request?.workflowRunId, null);
     assertEquals((await fx.counts(sourceId)).runs, 0);
   }));
 
@@ -1546,4 +1669,99 @@ Deno.test("issue 82 admission F1: a duplicate with a digest that is not the pin 
       }
       assertEquals(await stateOf(autoSource, auto.request!.id), autoBefore);
     }
+  }));
+
+Deno.test("issue 82 admission AC2: the status read is requested only when the policy names statuses", () =>
+  withTicketFixture(async (fx) => {
+    // The pure rule is pinned elsewhere; this pins the layer that feeds it.
+    // Prefetch deciding not to read is correct for a label-only source and
+    // wrong for one that names statuses, and only a call count can say which.
+    const labelOnly = await fx.insertSource({ policy: fx.policy() });
+    fx.reader.setIssue({ number: 40, labels: [EXECUTE_LABEL] });
+    fx.reader.clearCalls();
+    await prefetchOf(fx, labelOnly, 40);
+    assertEquals(
+      fx.reader.callsOf("readStatuses").length,
+      0,
+      "a source that names no statuses must not pay for a status read",
+    );
+
+    const byStatus = await fx.insertSource({
+      policy: fx.policy({ statuses: ["open"] }),
+    });
+    fx.reader.setIssue({ number: 41, labels: [EXECUTE_LABEL] });
+    fx.reader.clearCalls();
+    const prefetch = await prefetchOf(fx, byStatus, 41);
+    assertEquals(
+      fx.reader.callsOf("readStatuses").length,
+      1,
+      "a source that names statuses must read them exactly once",
+    );
+    assertEquals(prefetch.statuses?.kind, "present");
+  }));
+
+Deno.test("issue 82 admission AC2: the status read reuses the issue already read, rather than asking again", () =>
+  withTicketFixture(async (fx) => {
+    // The unit case pins that a read given a snapshot costs no provider call;
+    // this pins the wiring that gives it one. Dropping the argument at the
+    // prefetch leaves every case above green, because the answer is right either
+    // way - it just costs a second provider read per admission.
+    const sourceId = await fx.insertSource({
+      policy: fx.policy({ statuses: ["open"] }),
+    });
+    fx.reader.setIssue({ number: 44, labels: [EXECUTE_LABEL], state: "open" });
+    fx.reader.clearCalls();
+    await admitOf(fx, sourceId, 44);
+    assertEquals(
+      fx.reader.callsOf("readIssue").length,
+      1,
+      "the issue is read once per admission",
+    );
+    const statusReads = fx.reader.callsOf("readStatuses");
+    assertEquals(statusReads.length, 1, "the statuses are read once");
+    assertEquals(
+      statusReads[0].hadSnapshot,
+      true,
+      "the status read is handed the issue the prefetch already read",
+    );
+  }));
+
+Deno.test("issue 82 admission AC2: admission carries the status answer through, so a status policy waits or is ready", () =>
+  withTicketFixture(async (fx) => {
+    // A prefetch that reads statuses and then drops the answer on the floor
+    // would leave the rule with nothing to look at, and 103 unit cases that
+    // build ReadinessInput by hand cannot see it.
+    const sourceId = await fx.insertSource({
+      policy: fx.policy({ statuses: ["open"] }),
+    });
+    fx.reader.setIssue({
+      number: 42,
+      labels: [EXECUTE_LABEL],
+      state: "closed",
+      stateReason: "completed",
+    });
+    const closed = await admitOf(fx, sourceId, 42);
+    const closedCheck = closed.checks.find((check) =>
+      check.id === "status_ready"
+    );
+    assertEquals(
+      closedCheck?.status,
+      "wait",
+      "a ticket in another status waits",
+    );
+    assertEquals(closedCheck?.reason, "status_missing");
+    const afterWait = await fx.counts(sourceId);
+    assertEquals(
+      [afterWait.requests, afterWait.tasks, afterWait.links],
+      [0, 0, 0],
+      "nothing is admitted",
+    );
+
+    fx.reader.setIssue({ number: 43, labels: [EXECUTE_LABEL], state: "open" });
+    const open = await admitOf(fx, sourceId, 43);
+    assertEquals(
+      open.checks.find((check) => check.id === "status_ready")?.status,
+      "pass",
+      "a ticket in the named status is ready",
+    );
   }));

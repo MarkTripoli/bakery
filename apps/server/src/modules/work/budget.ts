@@ -57,6 +57,22 @@ export type WorkflowBudgetReservationInput = Readonly<{
   policy: BudgetPolicy | undefined;
 }>;
 
+export type ToolCallCostReservation = Readonly<{
+  intentId: string;
+  installationReservationId: string;
+  runReservationId: string;
+}>;
+
+export type ToolCallCostReservationInput = Readonly<{
+  organizationId: string;
+  runId: string;
+  runStepId: string;
+  action: string;
+  maxCostUsd: number;
+  contentDigest: string;
+  policy: BudgetPolicy | undefined;
+}>;
+
 export type UsageReceipt = Readonly<{
   usageFactId: string;
   providerCallId: string;
@@ -145,6 +161,19 @@ type IntentRow = Readonly<{
   installationReservationId: string | null;
   runReservationId: string | null;
   providerCallIntentId: string | null;
+}>;
+
+type ToolCallCostIntentRow = Readonly<{
+  id: string;
+  organizationId: string;
+  runId: string;
+  runStepId: string;
+  action: string;
+  reservedUsd: string;
+  contentDigest: string;
+  status: string;
+  installationReservationId: string | null;
+  runReservationId: string | null;
 }>;
 
 type ReservationRow = Readonly<{
@@ -445,7 +474,7 @@ async function lockAccounts(
   if (result.rows.length !== ids.length) conflict("budget_accounts_missing");
 }
 
-function normalizeReceipt(receipt: ParsedUsageReceipt): UsageReceipt {
+export function normalizeReceipt(receipt: ParsedUsageReceipt): UsageReceipt {
   const inputTokens = receipt.inputTokens ?? null;
   const outputTokens = receipt.outputTokens ?? null;
   const costUsd = receipt.costUsd ?? null;
@@ -865,6 +894,333 @@ export async function reserveWorkflowAction(
     runReservationId,
     providerCallIntentId,
   };
+}
+
+function toolCallCostDedupeKey(runStepId: string, action: string): string {
+  return `tool-cost:${runStepId}:${action}`;
+}
+
+async function loadToolCallCostIntent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  dedupeKey: string,
+): Promise<ToolCallCostIntentRow | undefined> {
+  const result = await transaction.query<ToolCallCostIntentRow>(
+    `select id, organization_id as "organizationId", run_id as "runId",
+            run_step_id as "runStepId", action,
+            reserved_usd as "reservedUsd", content_digest as "contentDigest",
+            dedupe_key as "dedupeKey", status,
+            installation_reservation_id as "installationReservationId",
+            run_reservation_id as "runReservationId"
+       from bakery.tool_call_cost_intents
+      where organization_id = $1 and dedupe_key = $2
+      for update`,
+    [organizationId, dedupeKey],
+  );
+  return result.rows[0];
+}
+
+function replayToolCallCostReservation(
+  current: ToolCallCostIntentRow | undefined,
+  options: ToolCallCostReservationInput,
+  amount: bigint,
+): ToolCallCostReservation | undefined {
+  if (!current) return undefined;
+  if (current.status !== "held" && current.status !== "settled") {
+    conflict("budget_intent_status_invalid");
+  }
+  if (
+    current.runId !== options.runId ||
+    current.runStepId !== options.runStepId ||
+    current.action !== options.action ||
+    current.contentDigest !== options.contentDigest ||
+    parseMicroUsd(current.reservedUsd, "stored_reserved_usd") !== amount
+  ) {
+    conflict("budget_replay_content_mismatch");
+  }
+  if (!current.installationReservationId || !current.runReservationId) {
+    conflict("budget_replay_reservations_missing");
+  }
+  return {
+    intentId: current.id,
+    installationReservationId: current.installationReservationId,
+    runReservationId: current.runReservationId,
+  };
+}
+
+export async function reserveToolCallCost(
+  transaction: PgTransactionClient,
+  options: ToolCallCostReservationInput,
+): Promise<ToolCallCostReservation> {
+  if (options.action !== "tool.call") {
+    conflict("tool_cost_action_invalid");
+  }
+  const policy = requirePolicy(options.policy);
+  if (!SHA256.test(options.contentDigest)) {
+    conflict("budget_content_digest_invalid");
+  }
+  const amount = parseMicroUsd(options.maxCostUsd, "max_cost_usd");
+  const amountText = formatMicroUsd(amount);
+  const dedupeKey = toolCallCostDedupeKey(
+    options.runStepId,
+    options.action,
+  );
+  const existing = replayToolCallCostReservation(
+    await loadToolCallCostIntent(
+      transaction,
+      options.organizationId,
+      dedupeKey,
+    ),
+    options,
+    amount,
+  );
+  if (existing) return existing;
+  const planBudget = await lockPlanBudget(
+    transaction,
+    options.organizationId,
+    options.runId,
+  );
+  const period = await installationPeriod(transaction);
+  const installation = await account(transaction, {
+    scope: "installation",
+    organizationId: null,
+    runId: null,
+    periodStart: period.periodStart,
+    periodEnd: period.periodEnd,
+    limitUsd: policy.installationMonthlyLimitUsd,
+  });
+  const run = await loadRun(transaction, options.organizationId, options.runId);
+  const runAccount = await account(transaction, {
+    scope: "run",
+    organizationId: options.organizationId,
+    runId: options.runId,
+    periodStart: run.createdAt,
+    periodEnd: new Date(
+      run.createdAt.getTime() + policy.maxRunDurationSeconds * 1_000,
+    ),
+    limitUsd: run.limitUsd,
+  });
+  const concurrent = replayToolCallCostReservation(
+    await loadToolCallCostIntent(
+      transaction,
+      options.organizationId,
+      dedupeKey,
+    ),
+    options,
+    amount,
+  );
+  if (concurrent) return concurrent;
+  if (planBudget) {
+    await assertPlanBudget(
+      transaction,
+      options.organizationId,
+      planBudget,
+      amount,
+    );
+  }
+  const intentId = crypto.randomUUID();
+  await transaction.query(
+    `insert into bakery.tool_call_cost_intents (
+       id, organization_id, run_id, run_step_id, action, reserved_usd,
+       content_digest, dedupe_key, status
+     ) values ($1, $2, $3, $4, $5, $6, $7, $8, 'held')`,
+    [
+      intentId,
+      options.organizationId,
+      options.runId,
+      options.runStepId,
+      options.action,
+      amountText,
+      options.contentDigest,
+      dedupeKey,
+    ],
+  );
+  const installationReservationId = crypto.randomUUID();
+  const runReservationId = crypto.randomUUID();
+  for (
+    const [id, budgetAccountId] of [
+      [installationReservationId, installation.id],
+      [runReservationId, runAccount.id],
+    ] as const
+  ) {
+    await transaction.query(
+      `insert into bakery.budget_reservations (
+         id, organization_id, budget_account_id, run_step_id, dedupe_key,
+         reserved_usd, settled_usd, status, expires_at, version
+       ) values ($1, $2, $3, $4, $5, $6, null, 'held',
+                 now() + ($7::integer * interval '1 second'), 1)`,
+      [
+        id,
+        options.organizationId,
+        budgetAccountId,
+        options.runStepId,
+        dedupeKey,
+        amountText,
+        policy.reservationTtlSeconds,
+      ],
+    );
+    const updated = await transaction.query(
+      `update bakery.budget_accounts
+          set reserved_usd = reserved_usd + $2::numeric,
+              updated_at = now(), version = version + 1
+        where id = $1
+          and reserved_usd + settled_usd + $2::numeric <= limit_usd
+        returning id`,
+      [budgetAccountId, amountText],
+    );
+    if (!updated.rows[0]) conflict("budget_cap_exceeded");
+  }
+  await transaction.query(
+    `update bakery.tool_call_cost_intents
+        set installation_reservation_id = $2,
+            run_reservation_id = $3,
+            updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $4`,
+    [
+      options.organizationId,
+      installationReservationId,
+      runReservationId,
+      intentId,
+    ],
+  );
+  return {
+    intentId,
+    installationReservationId,
+    runReservationId,
+  };
+}
+
+async function settleToolCallCostIntent(
+  transaction: PgTransactionClient,
+  intent: ToolCallCostIntentRow,
+): Promise<void> {
+  if (intent.status === "settled") return;
+  if (intent.status !== "held") conflict("budget_reservation_not_held");
+  if (
+    !intent.installationReservationId || !intent.runReservationId
+  ) {
+    conflict("budget_reservations_missing");
+  }
+  const reservationResult = await transaction.query<ReservationRow>(
+    `select id, budget_account_id as "budgetAccountId",
+            reserved_usd as "reservedUsd", settled_usd as "settledUsd", status
+       from bakery.budget_reservations
+      where organization_id = $1 and id = any($2::uuid[])`,
+    [intent.organizationId, [
+      intent.installationReservationId,
+      intent.runReservationId,
+    ]],
+  );
+  const reservations = reservationResult.rows;
+  if (reservations.length !== 2) conflict("budget_reservations_missing");
+  await lockAccounts(
+    transaction,
+    reservations.map((reservation) => reservation.budgetAccountId),
+  );
+  await lockReservations(transaction, intent.organizationId, [
+    intent.installationReservationId,
+    intent.runReservationId,
+  ]);
+  const amountMicros = parseMicroUsd(
+    intent.reservedUsd,
+    "stored_reserved_usd",
+  );
+  const amount = formatMicroUsd(amountMicros);
+  for (const reservation of reservations) {
+    if (
+      reservation.status !== "held" ||
+      parseMicroUsd(reservation.reservedUsd, "stored_reserved_usd") !==
+        amountMicros
+    ) {
+      conflict("budget_reservation_not_held");
+    }
+    const updated = await transaction.query(
+      `update bakery.budget_accounts
+          set reserved_usd = reserved_usd - $2::numeric,
+              settled_usd = settled_usd + $2::numeric,
+              updated_at = now(), version = version + 1
+        where id = $1 and reserved_usd >= $2::numeric
+        returning id`,
+      [reservation.budgetAccountId, amount],
+    );
+    if (!updated.rows[0]) conflict("budget_reservation_balance_invalid");
+    const settled = await transaction.query(
+      `update bakery.budget_reservations
+          set settled_usd = reserved_usd, status = 'settled',
+              updated_at = now(), version = version + 1
+        where organization_id = $1 and id = $2 and status = 'held'
+        returning id`,
+      [intent.organizationId, reservation.id],
+    );
+    if (!settled.rows[0]) conflict("budget_reservation_not_held");
+  }
+  const settledIntent = await transaction.query(
+    `update bakery.tool_call_cost_intents
+        set status = 'settled', updated_at = now(), version = version + 1
+      where organization_id = $1 and id = $2 and status = 'held'
+      returning id`,
+    [intent.organizationId, intent.id],
+  );
+  if (!settledIntent.rows[0]) conflict("budget_reservation_not_held");
+}
+
+export async function settleToolCallCost(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; intentId: string }>,
+): Promise<void> {
+  const result = await transaction.query<ToolCallCostIntentRow>(
+    `select id, organization_id as "organizationId", run_id as "runId",
+            run_step_id as "runStepId", action,
+            reserved_usd as "reservedUsd", content_digest as "contentDigest",
+            dedupe_key as "dedupeKey", status,
+            installation_reservation_id as "installationReservationId",
+            run_reservation_id as "runReservationId"
+       from bakery.tool_call_cost_intents
+      where organization_id = $1 and id = $2
+      for update`,
+    [options.organizationId, options.intentId],
+  );
+  const intent = result.rows[0];
+  if (!intent) conflict("budget_intent_missing");
+  await settleToolCallCostIntent(transaction, intent);
+}
+
+export async function settleExistingToolCallCost(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    runStepId: string;
+    action: string;
+  }>,
+): Promise<void> {
+  const intent = await loadToolCallCostIntent(
+    transaction,
+    options.organizationId,
+    toolCallCostDedupeKey(options.runStepId, options.action),
+  );
+  if (intent) await settleToolCallCostIntent(transaction, intent);
+}
+
+export async function settleRunToolCallCosts(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; runId: string }>,
+): Promise<void> {
+  const result = await transaction.query<ToolCallCostIntentRow>(
+    `select id, organization_id as "organizationId", run_id as "runId",
+            run_step_id as "runStepId", action,
+            reserved_usd as "reservedUsd", content_digest as "contentDigest",
+            dedupe_key as "dedupeKey", status,
+            installation_reservation_id as "installationReservationId",
+            run_reservation_id as "runReservationId"
+       from bakery.tool_call_cost_intents
+      where organization_id = $1 and run_id = $2 and status = 'held'
+      order by id
+      for update`,
+    [options.organizationId, options.runId],
+  );
+  for (const intent of result.rows) {
+    await settleToolCallCostIntent(transaction, intent);
+  }
 }
 
 export const COORDINATOR_TURN_DEDUPE_PREFIX = "coordinator-turn:";
@@ -1418,12 +1774,12 @@ async function settleWithinLockedScope(
          cost_usd, measurement, provider_call_id, pricing_metadata_snapshot,
          dedupe_key, occurred_at, budget_reservation_id,
          original_input_tokens, original_output_tokens, original_cost_usd,
-         original_measurement, original_occurred_at, provenance,
+         original_measurement, original_occurred_at, provenance, kind,
          created_at, updated_at, version
        ) values (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
          $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26,
-         $27, $28, $29, $30, $31, now(), now(), 1
+         $27, $28, $29, $30, $31, 'model', now(), now(), 1
        )`,
       [
         usageRecordId,
@@ -1717,9 +2073,22 @@ export async function releaseWorkflowAction(
     if (intent.status === "released") return;
     conflict("budget_reservation_not_held");
   }
+  await releaseHeldIntent(transaction, options.organizationId, intent);
+}
+
+/**
+ * Gives a held intent's money back: both reservations and the intent become
+ * `released` and both accounts' reserved totals fall by the reserved amount.
+ * The caller has already shown that nothing was or can be spent.
+ */
+async function releaseHeldIntent(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  intent: IntentRow,
+): Promise<void> {
   await assertReservationsFreeOfLiveEffects(
     transaction,
-    options.organizationId,
+    organizationId,
     [intent.installationReservationId, intent.runReservationId],
   );
   const reservations = await loadReservations(transaction, intent);
@@ -1727,7 +2096,7 @@ export async function releaseWorkflowAction(
     reservations.installation.budgetAccountId,
     reservations.run.budgetAccountId,
   ]);
-  await lockReservations(transaction, options.organizationId, [
+  await lockReservations(transaction, organizationId, [
     reservations.installation.id,
     reservations.run.id,
   ]);
@@ -1746,7 +2115,7 @@ export async function releaseWorkflowAction(
     `update bakery.budget_reservations
         set status = 'released', updated_at = now(), version = version + 1
       where organization_id = $1 and id = any($2::uuid[]) and status = 'held'`,
-    [options.organizationId, [
+    [organizationId, [
       reservations.installation.id,
       reservations.run.id,
     ]],
@@ -1755,7 +2124,7 @@ export async function releaseWorkflowAction(
     `update bakery.budget_action_intents
         set status = 'released', updated_at = now(), version = version + 1
       where organization_id = $1 and id = $2 and status = 'held'`,
-    [options.organizationId, intent.id],
+    [organizationId, intent.id],
   );
 }
 
@@ -2455,4 +2824,233 @@ export async function readPersistedUsageFact(
 
 export async function budgetContentDigest(value: unknown): Promise<string> {
   return await sha256Hex(canonicalJson(value));
+}
+
+/**
+ * Releases the reservation held for a job that was canceled before any worker
+ * took it, in the caller's transaction.
+ *
+ * Nothing can have been spent: the job has no attempt and the intent's provider
+ * call is still `pending` with no provider call id. That is the proof the
+ * evidence-gated release asks for, read from the job itself, so it needs no
+ * separate evidence record. A job with attempts is left to the usage
+ * reconciliation that settles what those attempts spent.
+ *
+ * `onUnreleasable` says what to do when the proof does not hold or the release
+ * cannot be made: `"throw"` refuses with the conflict (a person's takeover must
+ * not go on with money in doubt); `"skip"` leaves the reservation held for
+ * reconciliation and returns false, so cancelling a run is never blocked by
+ * the budget. A skipped release is rolled back to a savepoint, so it writes
+ * nothing. Returns whether a reservation was released.
+ */
+export async function releaseCanceledUnclaimedJobReservation(
+  transaction: PgTransactionClient,
+  options: Readonly<{
+    organizationId: string;
+    jobId: string;
+    onUnreleasable: "throw" | "skip";
+  }>,
+): Promise<boolean> {
+  if (options.onUnreleasable === "throw") {
+    return await releaseUnclaimedJob(transaction, options);
+  }
+  await transaction.query("savepoint release_unclaimed_job");
+  try {
+    const released = await releaseUnclaimedJob(transaction, options);
+    await transaction.query("release savepoint release_unclaimed_job");
+    return released;
+  } catch (error) {
+    if (!(error instanceof StandardError)) throw error;
+    await transaction.query("rollback to savepoint release_unclaimed_job");
+    await transaction.query("release savepoint release_unclaimed_job");
+    return false;
+  }
+}
+
+async function releaseUnclaimedJob(
+  transaction: PgTransactionClient,
+  options: Readonly<{ organizationId: string; jobId: string }>,
+): Promise<boolean> {
+  const job = await transaction.query<{
+    status: string;
+    installationReservationId: string | null;
+    attempts: string;
+  }>(
+    `select job.status, job.installation_reservation_id as "installationReservationId",
+            (select count(*)::text from bakery.job_attempts attempt
+              where attempt.organization_id = job.organization_id
+                and attempt.job_id = job.id) as attempts
+       from bakery.jobs job
+      where job.organization_id = $1 and job.id = $2`,
+    [options.organizationId, options.jobId],
+  );
+  const row = job.rows[0];
+  if (
+    !row || row.installationReservationId === null ||
+    row.status !== "canceled" || Number(row.attempts) !== 0
+  ) return false;
+  const intent = await loadIntent(
+    transaction,
+    options.organizationId,
+    row.installationReservationId,
+  );
+  if (intent.status !== "held") return false;
+  const providerCall = await transaction.query<{
+    status: string;
+    providerCallId: string | null;
+  }>(
+    `select call.status, call.provider_call_id as "providerCallId"
+       from bakery.provider_call_intents call
+      where call.organization_id = $1 and call.id = $2
+      for update`,
+    [options.organizationId, intent.providerCallIntentId],
+  );
+  const call = providerCall.rows[0];
+  if (!call || call.status !== "pending" || call.providerCallId !== null) {
+    conflict("budget_release_dispatch_ambiguous");
+  }
+  await releaseHeldIntent(transaction, options.organizationId, intent);
+  return true;
+}
+
+/** A canceled job whose held reservation the sweep may release. */
+export type CanceledJobReleaseCandidate = Readonly<{
+  organizationId: string;
+  installationReservationId: string;
+  jobId: string;
+}>;
+
+/**
+ * Canceled jobs whose reservation is still held and whose provider call never
+ * went out, oldest first.
+ *
+ * The cancel paths release a job that never ran at the moment they cancel it;
+ * this sweep is what releases the rest, so a held reservation cannot outlive
+ * its job. A candidate has no live attempt and no live external effect, and
+ * its provider call is still `pending` with no provider call id (nothing was
+ * dispatched, so nothing can be owed). A job that had attempts waits until the
+ * reservation's own expiry, which gives any usage those attempts published time
+ * to settle the reservation first.
+ */
+export async function findCanceledJobReleaseCandidates(
+  transaction: PgTransactionClient,
+  limit = 50,
+): Promise<CanceledJobReleaseCandidate[]> {
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1_000) {
+    conflict("budget_reconciliation_limit_invalid");
+  }
+  const result = await transaction.query<CanceledJobReleaseCandidate>(
+    `select job.organization_id as "organizationId",
+            intent.installation_reservation_id as "installationReservationId",
+            job.id as "jobId"
+       from bakery.jobs job
+       join bakery.budget_action_intents intent
+         on intent.organization_id = job.organization_id
+        and intent.installation_reservation_id = job.installation_reservation_id
+       join bakery.budget_reservations reservation
+         on reservation.organization_id = intent.organization_id
+        and reservation.id = intent.installation_reservation_id
+       join bakery.provider_call_intents call
+         on call.organization_id = intent.organization_id
+        and call.id = intent.provider_call_intent_id
+      where job.status = 'canceled'
+        and intent.status = 'held'
+        and reservation.status = 'held'
+        and call.status = 'pending'
+        and call.provider_call_id is null
+        and not exists (
+          select 1 from bakery.job_attempts live
+           where live.organization_id = job.organization_id
+             and live.job_id = job.id
+             and live.status in ('leased', 'running', 'canceling'))
+        and (
+          reservation.expires_at <= clock_timestamp()
+          or not exists (
+            select 1 from bakery.job_attempts any_attempt
+             where any_attempt.organization_id = job.organization_id
+               and any_attempt.job_id = job.id)
+        )
+        and ${
+      noLiveEffectOnReservationsSql("intent.organization_id", [
+        "intent.installation_reservation_id",
+        "intent.run_reservation_id",
+      ])
+    }
+        and not exists (
+          select 1 from bakery.budget_reconciliation_failures failure
+           where failure.candidate_kind = 'release'
+             and failure.organization_id = job.organization_id
+             and failure.candidate_id = job.id)
+      order by job.updated_at asc, job.id asc
+      limit $1`,
+    [limit],
+  );
+  return result.rows;
+}
+
+/**
+ * Releases one candidate, after checking again under locks that it still
+ * qualifies. Returns whether a reservation was released; a candidate that
+ * changed since it was found is left alone.
+ */
+export async function releaseCanceledJobReservation(
+  transaction: PgTransactionClient,
+  candidate: CanceledJobReleaseCandidate,
+): Promise<boolean> {
+  const state = await transaction.query<{
+    status: string;
+    live: string;
+    attempts: string;
+    expired: boolean;
+  }>(
+    `select job.status,
+            (select count(*)::text from bakery.job_attempts live
+              where live.organization_id = job.organization_id
+                and live.job_id = job.id
+                and live.status in ('leased', 'running', 'canceling')) as live,
+            (select count(*)::text from bakery.job_attempts a
+              where a.organization_id = job.organization_id
+                and a.job_id = job.id) as attempts,
+            reservation.expires_at <= clock_timestamp() as expired
+       from bakery.jobs job
+       join bakery.budget_reservations reservation
+         on reservation.organization_id = job.organization_id
+        and reservation.id = job.installation_reservation_id
+      where job.organization_id = $1 and job.id = $2
+        and job.installation_reservation_id = $3
+        for update of job`,
+    [
+      candidate.organizationId,
+      candidate.jobId,
+      candidate.installationReservationId,
+    ],
+  );
+  const row = state.rows[0];
+  if (
+    !row || row.status !== "canceled" || Number(row.live) !== 0 ||
+    (Number(row.attempts) > 0 && !row.expired)
+  ) return false;
+  const intent = await loadIntent(
+    transaction,
+    candidate.organizationId,
+    candidate.installationReservationId,
+  );
+  if (intent.status !== "held") return false;
+  const call = await transaction.query<{
+    status: string;
+    providerCallId: string | null;
+  }>(
+    `select status, provider_call_id as "providerCallId"
+       from bakery.provider_call_intents
+      where organization_id = $1 and id = $2
+        for update`,
+    [candidate.organizationId, intent.providerCallIntentId],
+  );
+  const providerCall = call.rows[0];
+  if (
+    !providerCall || providerCall.status !== "pending" ||
+    providerCall.providerCallId !== null
+  ) return false;
+  await releaseHeldIntent(transaction, candidate.organizationId, intent);
+  return true;
 }

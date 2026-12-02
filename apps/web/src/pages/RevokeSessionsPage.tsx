@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type ApiFailure, authProblemCode } from "../api/client.ts";
@@ -19,7 +19,10 @@ import {
   useQueryScopeController,
 } from "../app/query-scope-context.tsx";
 import { useSessionController } from "../app/session-context.tsx";
+import { isUuid } from "@bakery/contracts/contracts";
+import { leaveDeadEnd } from "../app/dead-end.ts";
 import { RevokeSessionsScreen } from "../screens/RevokeSessionsScreen.tsx";
+import { failsWholePage } from "../shell/status-page-kind.ts";
 
 /**
  * `/settings/sessions/revoke`: confirms signing out browser sessions.
@@ -50,7 +53,7 @@ export function RevokeSessionsPage(
 
   const sessions = useQuery({
     ...browserSessionsListQueryOptions(api, scope),
-    throwOnError: (error) => authProblemCode(error) !== null,
+    throwOnError: failsWholePage,
   });
 
   const revoke = useMutation<{ current: boolean }, ApiFailure, void>({
@@ -87,10 +90,11 @@ export function RevokeSessionsPage(
         void navigate({ to: SIGN_IN_PATH });
         return;
       }
-      await sessions.refetch();
       if (sessionId === null) {
         setDone(true);
+        await sessions.refetch();
       } else {
+        await sessions.refetch();
         returnToSessions(true);
       }
     } catch (error) {
@@ -141,24 +145,41 @@ export function RevokeSessionsPage(
 
   const [pending, runConfirm] = useSingleFlightSubmit(handleConfirm);
 
+  const notFound = sessionId !== null && !isUuid(sessionId);
   const count = sessionId !== null
     ? 1
     : sessions.data
     ? otherSessions(sessions.data).length
     : 0;
+  const nothingToRevoke = sessionId === null && revoke.isIdle &&
+    sessions.isSuccess && count === 0;
+
+  useEffect(() => {
+    if (nothingToRevoke) {
+      void navigate({
+        to: SESSIONS_SETTINGS_PATH,
+        search: {},
+        replace: true,
+      });
+    }
+  }, [navigate, nothingToRevoke]);
 
   return (
     <RevokeSessionsScreen
       count={count}
       failed={failed}
+      onBack={() =>
+        void navigate(leaveDeadEnd({ to: SESSIONS_SETTINGS_PATH, search: {} }))}
       onCancel={() => returnToSessions(false)}
       onConfirm={() => void runConfirm()}
       onRetry={() => void sessions.refetch()}
       onReturn={() => returnToSessions(false)}
       pending={pending}
-      state={done
+      state={notFound
+        ? "notFound"
+        : done
         ? "success"
-        : sessionId === null && sessions.isPending
+        : nothingToRevoke || sessionId === null && sessions.isPending
         ? "loading"
         : sessionId === null && sessions.isError
         ? "error"

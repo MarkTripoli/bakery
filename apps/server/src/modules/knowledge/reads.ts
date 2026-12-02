@@ -1,6 +1,7 @@
 import { MAX_ARTIFACT_BYTES } from "@bakery/contracts/contracts";
 import { StandardError } from "@bakery/contracts/http";
 import type { ActionContext } from "@bakery/contracts/action-registry";
+import type { AuthorizedActionContext } from "../auth/application/authority.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import type { PgTransactionClient } from "../../platform/database.ts";
 import {
@@ -9,9 +10,58 @@ import {
   encodeCursor,
 } from "../../platform/cursor.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { readBlobProbe } from "./blob-probes.ts";
 import { storedMediaSafety } from "./media.ts";
 import { assertStoredBytes } from "./stored-bytes.ts";
 import type { OrganizationBlobStore } from "../catalog/storage-port.ts";
+import {
+  hiddenArtifactIds,
+  hiddenFromReviewer,
+  hiddenVersionIds,
+  reviewerIsolationOf,
+} from "./reviewer-isolation.ts";
+
+/** Not found for a reviewer session when the artifact is another step's transcript (O47). */
+async function refuseHiddenArtifact(
+  context: ActionContext,
+  organizationId: string,
+  artifactId: string,
+): Promise<void> {
+  const { transaction } = requireWorkTransaction(context);
+  const isolation = await reviewerIsolationOf(
+    transaction,
+    context,
+    organizationId,
+  );
+  const hidden = await hiddenArtifactIds(
+    transaction,
+    isolation,
+    organizationId,
+    [artifactId],
+  );
+  if (hidden.size) hiddenFromReviewer();
+}
+
+/** Not found for a reviewer session when the version is hidden from it (O47). */
+async function refuseHiddenVersion(
+  context: ActionContext,
+  organizationId: string,
+  versionId: string,
+): Promise<void> {
+  const { transaction } = requireWorkTransaction(context);
+  const isolation = await reviewerIsolationOf(
+    transaction,
+    context,
+    organizationId,
+  );
+  const hidden = await hiddenVersionIds(
+    transaction,
+    isolation,
+    organizationId,
+    [versionId],
+  );
+  if (hidden.size) hiddenFromReviewer();
+}
 
 const ARTIFACT_ORDERING = "createdAt:desc,id:desc";
 const VERSION_ORDERING = "createdAt:desc,id:desc";
@@ -26,6 +76,7 @@ const MAX_BLOB_RANGE_BYTES = 8 * 1024 * 1024;
 
 type ArtifactRow = {
   id: string;
+  task_title?: string | null;
   task_id: string;
   artifact_type: string;
   name: string;
@@ -40,6 +91,7 @@ type ArtifactCursorRow = ArtifactRow & {
   cursor_created_at: string;
 };
 type VersionRow = {
+  author_name?: string | null;
   retention_class: "transient" | "evidence";
   expires_at: Date | string | null;
   purged_at: Date | string | null;
@@ -57,6 +109,10 @@ type VersionRow = {
   sha256: string;
   created_at: Date | string;
   version: number;
+  publication_status: "current" | "staged" | "refused";
+  refused_kind_version_id: string | null;
+  refused_rule_type: string | null;
+  refused_reason: string | null;
 };
 type VersionCursorRow = VersionRow & {
   cursor_created_at: string;
@@ -115,6 +171,12 @@ function versionBinding(
   };
 }
 
+function readsTheTask(context: ActionContext): boolean {
+  const authority = (context as Partial<AuthorizedActionContext>).authority;
+  return authority !== undefined && "organizationId" in authority &&
+    (authority as { artifactGrant?: unknown }).artifactGrant === undefined;
+}
+
 function artifact(row: ArtifactRow) {
   return {
     id: row.id,
@@ -127,6 +189,7 @@ function artifact(row: ArtifactRow) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
     version: Number(row.version),
+    ...(row.task_title === undefined ? {} : { taskTitle: row.task_title }),
   };
 }
 
@@ -149,6 +212,11 @@ function version(row: VersionRow) {
     createdAt: iso(row.created_at),
     updatedAt: iso(row.created_at),
     version: Number(row.version ?? 1),
+    publicationStatus: row.publication_status,
+    refusedKindVersionId: row.refused_kind_version_id,
+    refusedRuleType: row.refused_rule_type,
+    refusedReason: row.refused_reason,
+    ...(row.author_name === undefined ? {} : { authorName: row.author_name }),
   };
 }
 
@@ -166,7 +234,7 @@ async function assertTask(
   }
 }
 
-function parseRange(value: string | null): RangeSpec | null {
+export function parseRange(value: string | null): RangeSpec | null {
   if (value === null) return null;
   if (new TextEncoder().encode(value).byteLength > MAX_RANGE_HEADER_BYTES) {
     throw new StandardError({ code: "UNPROCESSABLE" });
@@ -186,7 +254,7 @@ function parseRange(value: string | null): RangeSpec | null {
   return { start, end };
 }
 
-function resolveRange(
+export function resolveRange(
   range: RangeSpec,
   size: number,
 ): { start: number; end: number } | null {
@@ -205,11 +273,14 @@ function resolveRange(
   return { start, end: Math.min(end, size - 1) };
 }
 
-function ifRangeMatches(value: string | null, sha256: string): boolean {
+export function ifRangeMatches(value: string | null, sha256: string): boolean {
   return value === null || value.trim() === `"${sha256}"`;
 }
 
-function ifNoneMatchMatches(value: string | null, sha256: string): boolean {
+export function ifNoneMatchMatches(
+  value: string | null,
+  sha256: string,
+): boolean {
   if (value === null) return false;
   const etag = `"${sha256}"`;
   return value.split(",").some((candidate) => {
@@ -244,6 +315,9 @@ async function loadContentMetadata(
              on t.organization_id=v.organization_id and t.id=v.task_id
           where v.organization_id=$1
             and v.id=$2
+            -- Only a published version serves bytes: a staged one waits for its
+            -- probe and a refused one failed it (O29), so both read as missing.
+            and v.publication_status='current'
             and (
               v.run_step_id is null or exists (
                 select 1
@@ -295,7 +369,9 @@ async function readInlineBytes(
     // read, and guessing would hide the constraint being dropped.
     throw new StandardError({ code: "ARTIFACT_CONTENT_EXPIRED" });
   }
-  await assertStoredBytes(stored, stored.content);
+  await assertStoredBytes(stored, stored.content, {
+    mismatch: "content-mismatch",
+  });
   return stored.content;
 }
 
@@ -329,7 +405,7 @@ function readInlineRange(
  * version cannot name another organization's bytes even if its row were wrong:
  * the key is built from the organization the caller is already scoped to.
  */
-async function readBlobBytes(
+export async function readBlobBytes(
   store: OrganizationBlobStore | undefined,
   organizationId: string,
   stored: StoredVersion,
@@ -345,7 +421,7 @@ async function readBlobBytes(
     stored.sha256,
     Number(stored.size_bytes),
   );
-  await assertStoredBytes(stored, bytes);
+  await assertStoredBytes(stored, bytes, { mismatch: "content-mismatch" });
   return bytes;
 }
 
@@ -363,7 +439,7 @@ async function readBlobBytes(
  * The ranged read belongs on the port, and it rides the streaming-port row
  * rather than widening this one.
  */
-async function readBlobRange(
+export async function readBlobRange(
   store: OrganizationBlobStore | undefined,
   organizationId: string,
   stored: StoredVersion,
@@ -435,8 +511,17 @@ export function createArtifactReadHandlers(
           limit + 1,
         ],
       );
-      const items = result.rows.slice(0, limit);
-      const last = items.at(-1);
+      const page = result.rows.slice(0, limit);
+      // A reviewer's list leaves out other steps' transcripts (O47); the
+      // cursor follows the unfiltered page.
+      const hidden = await hiddenArtifactIds(
+        transaction,
+        await reviewerIsolationOf(transaction, context, organizationId),
+        organizationId,
+        page.map((row) => row.id),
+      );
+      const items = page.filter((row) => !hidden.has(row.id));
+      const last = page.at(-1);
       return {
         items: items.map(artifact),
         nextCursor: result.rows.length > limit && last
@@ -452,7 +537,8 @@ export function createArtifactReadHandlers(
       const { transaction, organizationId } = requireWorkTransaction(context);
       const result = await transaction.query<ArtifactRow>(
         `select a.id,a.task_id,a.artifact_type,a.name,a.current_version_id,
-                a.created_at,a.updated_at,a.version,a.pinned_at,a.pinned_by
+                a.created_at,a.updated_at,a.version,a.pinned_at,a.pinned_by,
+                t.title as task_title
            from bakery.artifacts a
            join bakery.tasks t
              on t.organization_id=a.organization_id and t.id=a.task_id
@@ -462,7 +548,11 @@ export function createArtifactReadHandlers(
       if (!result.rows[0]) {
         throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
       }
-      return artifact(result.rows[0]);
+      await refuseHiddenArtifact(context, organizationId, result.rows[0].id);
+      const { task_title: taskTitle, ...row } = result.rows[0];
+      return artifact(
+        readsTheTask(context) ? { ...row, task_title: taskTitle } : row,
+      );
     },
 
     async listArtifactVersions(
@@ -482,6 +572,7 @@ export function createArtifactReadHandlers(
       );
       const taskId = parent.rows[0]?.task_id;
       if (!taskId) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+      await refuseHiddenArtifact(context, organizationId, String(artifactId));
       const limit = pageSize(input.limit);
       const binding = versionBinding(organizationId, principalId, artifactId);
       const position = await decodeCursor(secret, input.cursor, binding);
@@ -489,6 +580,9 @@ export function createArtifactReadHandlers(
         `select v.id,v.artifact_id,v.task_id,v.run_step_id,v.author_id,v.revision,
                 v.subject_head_sha,v.subject_base_sha,v.metadata,v.media_type,
                 v.size_bytes,v.sha256,v.created_at,v.retention_class,v.expires_at,v.purged_at,1 as version,
+                v.publication_status,v.refused_kind_version_id,v.refused_rule_type,v.refused_reason,
+                (select left(nullif(btrim(author.display_name), ''), 200) from bakery.principals author
+                  where author.id = v.author_id) as author_name,
                 to_char(
                   v.created_at at time zone 'UTC',
                   'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
@@ -503,6 +597,10 @@ export function createArtifactReadHandlers(
           where v.organization_id=$1
             and v.artifact_id=$2
             and v.task_id=$3
+            -- Staged and refused versions are listed too (O29), with their
+            -- publicationStatus and refusal fields, so a publisher can see why a
+            -- version never became current. Their bytes stay unserved: content,
+            -- preview, extract, comments, handoff and pins read current only.
             and (
               v.run_step_id is null or exists (
                 select 1
@@ -550,11 +648,70 @@ export function createArtifactReadHandlers(
         organizationId,
         context.params.id,
       );
+      await refuseHiddenVersion(context, organizationId, row.id);
       return {
         versionId: row.id,
         sha256: row.sha256,
         sizeBytes: size,
         mediaType: row.media_type,
+      };
+    },
+
+    /**
+     * What the probe learned about this version's bytes, or nulls.
+     *
+     * A flat answer rather than the probe's own union: the wire shape says one
+     * thing per fact and `null` for "not measured", which is what the facts
+     * line needs. Nothing here runs a probe -- an unasked blob reads as null
+     * and the client decides whether to show a state or ask again.
+     */
+    async readArtifactProbe(context: ActionContext) {
+      const { transaction, organizationId } = requireWorkTransaction(context);
+      const { row } = await loadContentMetadata(
+        transaction,
+        organizationId,
+        context.params.id,
+      );
+      // The runner keys a store-less version's answer on the version itself, so
+      // stopping here left every such version reading as never probed.
+      const stored = await readBlobProbe(transaction, {
+        organizationId,
+        ...(row.blob_id === null
+          ? { artifactVersionId: row.id }
+          : { blobId: row.blob_id }),
+      });
+      if (stored === null) {
+        return {
+          status: null,
+          kind: null,
+          mediaType: null,
+          byteLength: null,
+          width: null,
+          height: null,
+          durationMs: null,
+          lineCount: null,
+          utf8: null,
+          code: null,
+          limit: null,
+          probedAt: null,
+        };
+      }
+      const { result, probedAt } = stored;
+      const described = result.status === "described" ? result : null;
+      const refused = result.status === "refused" ? result : null;
+      return {
+        status: result.status,
+        kind: described?.kind ?? null,
+        mediaType: described?.mediaType ?? null,
+        byteLength: described?.byteLength ?? null,
+        width: described?.width ?? null,
+        height: described?.height ?? null,
+        durationMs: described?.durationMs ?? null,
+        lineCount: described?.lineCount ?? null,
+        utf8: described?.utf8 ?? null,
+        code: refused?.code ?? null,
+        limit: refused?.limit ?? null,
+        probedAt: probedAt.toISOString(),
       };
     },
 
@@ -568,6 +725,7 @@ export function createArtifactReadHandlers(
         organizationId,
         context.params.id,
       );
+      await refuseHiddenVersion(context, organizationId, row.id);
       const headers = new Headers({
         "Content-Type": row.media_type,
         "Content-Length": String(size),
@@ -612,6 +770,9 @@ export function createArtifactReadHandlers(
                on t.organization_id=v.organization_id and t.id=v.task_id
             where v.organization_id=$1
               and v.id=$2
+              -- Only a published version serves bytes: a staged one waits for its
+              -- probe and a refused one failed it (O29), so both read as missing.
+              and v.publication_status='current'
               and (
                 v.run_step_id is null or exists (
                   select 1
@@ -670,6 +831,9 @@ export function createArtifactReadHandlers(
              on t.organization_id=v.organization_id and t.id=v.task_id
           where v.organization_id=$1
             and v.id=$2
+            -- Only a published version serves bytes: a staged one waits for its
+            -- probe and a refused one failed it (O29), so both read as missing.
+            and v.publication_status='current'
             and (
               v.run_step_id is null or exists (
                 select 1

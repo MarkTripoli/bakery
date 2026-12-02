@@ -16,12 +16,32 @@
     "path": "/tasks/$taskId/coordination"
   },
   {
+    "id": "delivery",
+    "path": "/delivery"
+  },
+  {
+    "id": "files",
+    "path": "/files"
+  },
+  {
+    "id": "files-version",
+    "path": "/files/versions/$versionId"
+  },
+  {
+    "id": "files-folder",
+    "path": "/files/$"
+  },
+  {
     "id": "library",
     "path": "/library"
   },
   {
     "id": "library-workflow",
     "path": "/library/workflows/$workflowId"
+  },
+  {
+    "id": "library-workflow-editor",
+    "path": "/library/workflows/$workflowId/edit"
   },
   {
     "id": "library-builtin",
@@ -32,12 +52,56 @@
     "path": "/library/agents/$agentId"
   },
   {
+    "id": "library-skill-add",
+    "path": "/library/skills/add"
+  },
+  {
+    "id": "library-skill",
+    "path": "/library/skills/$skillId"
+  },
+  {
+    "id": "library-skill-edit",
+    "path": "/library/skills/$skillId/edit"
+  },
+  {
+    "id": "library-skill-update",
+    "path": "/library/skills/$skillId/update"
+  },
+  {
+    "id": "library-evaluation",
+    "path": "/library/evaluations/$batchId"
+  },
+  {
+    "id": "library-evaluation-compare",
+    "path": "/library/evaluations/$batchId/compare"
+  },
+  {
     "id": "issues",
     "path": "/issues"
   },
   {
+    "id": "batches",
+    "path": "/issues/batches"
+  },
+  {
+    "id": "batch-new",
+    "path": "/issues/batches/new"
+  },
+  {
+    "id": "batch-detail",
+    "path": "/issues/batches/$batchId"
+  },
+  {
     "id": "issue-detail",
     "path": "/issues/$issueId"
+  },
+  {
+    "id": "issue-settings",
+    "path": "/issues/settings"
+  },
+  {
+    "id": "issue-settings-detail",
+    "path": "/issues/settings/$sourceId"
   },
   {
     "id": "machines",
@@ -48,8 +112,40 @@
     "path": "/machines/new"
   },
   {
+    "id": "machine-link",
+    "path": "/machines/link"
+  },
+  {
+    "id": "machine-new-by-hand",
+    "path": "/machines/new/by-hand"
+  },
+  {
     "id": "machine-detail",
     "path": "/machines/$machineId"
+  },
+  {
+    "id": "machine-checks",
+    "path": "/machines/$machineId/checks"
+  },
+  {
+    "id": "machine-accounts",
+    "path": "/machines/$machineId/accounts"
+  },
+  {
+    "id": "machine-work",
+    "path": "/machines/$machineId/work"
+  },
+  {
+    "id": "machine-models",
+    "path": "/machines/$machineId/models"
+  },
+  {
+    "id": "machine-model-new",
+    "path": "/machines/$machineId/models/new"
+  },
+  {
+    "id": "notifications",
+    "path": "/notifications"
   },
   {
     "id": "status",
@@ -92,6 +188,10 @@
     "path": "/sign-in"
   },
   {
+    "id": "forgot-password",
+    "path": "/sign-in/forgot-password"
+  },
+  {
     "id": "totp-challenge",
     "path": "/sign-in/two-factor"
   },
@@ -120,6 +220,38 @@
     "path": "/installation/settings"
   },
   {
+    "id": "installation-monitoring-new",
+    "path": "/installation/monitoring/new"
+  },
+  {
+    "id": "installation-monitoring-destination",
+    "path": "/installation/monitoring/$destinationId"
+  },
+  {
+    "id": "installation-monitoring",
+    "path": "/installation/monitoring"
+  },
+  {
+    "id": "installation-usage",
+    "path": "/installation/usage"
+  },
+  {
+    "id": "installation-restore",
+    "path": "/installation/restore"
+  },
+  {
+    "id": "installation-backups",
+    "path": "/installation/backups"
+  },
+  {
+    "id": "installation-backups-settings",
+    "path": "/installation/backups/settings"
+  },
+  {
+    "id": "installation-updates",
+    "path": "/installation/updates"
+  },
+  {
     "id": "installation-audit",
     "path": "/installation/audit"
   },
@@ -132,8 +264,40 @@
     "path": "/settings/organization/access"
   },
   {
+    "id": "settings-organization-access-invitations",
+    "path": "/settings/organization/access/invitations"
+  },
+  {
+    "id": "settings-organization-service-accounts",
+    "path": "/settings/organization/service-accounts"
+  },
+  {
     "id": "settings-organization-roles",
     "path": "/settings/organization/roles"
+  },
+  {
+    "id": "settings-agent-sign-ins",
+    "path": "/settings/agent-sign-ins"
+  },
+  {
+    "id": "settings-organization-plugins",
+    "path": "/settings/organization/plugins"
+  },
+  {
+    "id": "settings-organization-plugin-create",
+    "path": "/settings/organization/plugins/create"
+  },
+  {
+    "id": "settings-organization-plugin-change",
+    "path": "/settings/organization/plugins/$installId/change"
+  },
+  {
+    "id": "settings-organization-plugin",
+    "path": "/settings/organization/plugins/$installId"
+  },
+  {
+    "id": "plugin-page",
+    "path": "/plugins/$installId/$pageId"
   },
   {
     "id": "settings-organization-repository-rules",
@@ -168,6 +332,10 @@
     "path": "/organization/settings"
   },
   {
+    "id": "organization-storage",
+    "path": "/organization/storage"
+  },
+  {
     "id": "artifact-retrieval",
     "path": "/tasks/$taskId/artifacts/$artifactId"
   },
@@ -190,6 +358,10 @@
   {
     "id": "reauth",
     "path": "/account/reauthenticate"
+  },
+  {
+    "id": "clients-redirect",
+    "path": "/settings/clients"
   },
   {
     "id": "settings-organization-integrations-clients",
@@ -288,6 +460,34 @@
     "path": "/__fixtures__/machines/detail"
   },
   {
+    "id": "fixture-session-thread:default",
+    "path": "/__fixtures__/session-thread/default"
+  },
+  {
+    "id": "fixture-session-thread:loading",
+    "path": "/__fixtures__/session-thread/loading"
+  },
+  {
+    "id": "fixture-session-thread:empty",
+    "path": "/__fixtures__/session-thread/empty"
+  },
+  {
+    "id": "fixture-session-thread:error",
+    "path": "/__fixtures__/session-thread/error"
+  },
+  {
+    "id": "fixture-session-thread:failed",
+    "path": "/__fixtures__/session-thread/failed"
+  },
+  {
+    "id": "fixture-session-thread:complete",
+    "path": "/__fixtures__/session-thread/complete"
+  },
+  {
+    "id": "fixture-session-thread:reconnecting",
+    "path": "/__fixtures__/session-thread/reconnecting"
+  },
+  {
     "id": "fixture-api-boundary",
     "path": "/__fixtures__/api-boundary"
   },
@@ -364,6 +564,14 @@
     "path": "/__fixtures__/auth/login-loading"
   },
   {
+    "id": "fixture-auth:login-rate-limited",
+    "path": "/__fixtures__/auth/login-rate-limited"
+  },
+  {
+    "id": "fixture-auth:login-blocked",
+    "path": "/__fixtures__/auth/login-blocked"
+  },
+  {
     "id": "fixture-auth:login-offline",
     "path": "/__fixtures__/auth/login-offline"
   },
@@ -372,8 +580,8 @@
     "path": "/__fixtures__/auth/login-unavailable"
   },
   {
-    "id": "fixture-auth:login-throttled",
-    "path": "/__fixtures__/auth/login-throttled"
+    "id": "fixture-auth:forgot-default",
+    "path": "/__fixtures__/auth/forgot-default"
   },
   {
     "id": "fixture-auth:expired-default",
@@ -382,6 +590,10 @@
   {
     "id": "fixture-auth:join-default",
     "path": "/__fixtures__/auth/join-default"
+  },
+  {
+    "id": "fixture-auth:join-disabled",
+    "path": "/__fixtures__/auth/join-disabled"
   },
   {
     "id": "fixture-auth:register-default",
@@ -566,18 +778,6 @@
   {
     "id": "fixture-auth:section-index-default",
     "path": "/__fixtures__/auth/section-index-default"
-  },
-  {
-    "id": "fixture-auth:security-default",
-    "path": "/__fixtures__/auth/security-default"
-  },
-  {
-    "id": "fixture-auth:security-saved",
-    "path": "/__fixtures__/auth/security-saved"
-  },
-  {
-    "id": "fixture-auth:security-protected",
-    "path": "/__fixtures__/auth/security-protected"
   },
   {
     "id": "fixture-auth:sessions-default",

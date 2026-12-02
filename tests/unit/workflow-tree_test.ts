@@ -68,6 +68,75 @@ Deno.test("parallel lanes and a repeat draw as one group each", () => {
   );
 });
 
+const fixLoop = (extra: Record<string, unknown> = {}) => ({
+  kind: "repeat",
+  max: 2,
+  seed: { form: "sequence", steps: [step("seed")] },
+  steps: [
+    step("repair", "harness.repair"),
+    step("check", "quality.check"),
+    step("review", "review.independent"),
+  ],
+  ...extra,
+});
+
+const groupOf = (definition: unknown) => {
+  const node = treeOf(definition).nodes[0];
+  if (node.kind !== "group") throw new Error("expected a group");
+  return node;
+};
+
+Deno.test("a repeat that repairs and ends in an independent review is a fix block with its limit", () => {
+  const group = groupOf({ steps: [fixLoop()] });
+  assertEquals(group.label, "fix");
+  assertEquals(group.max, 2);
+  assertEquals(group.editedInCode, true);
+  assertEquals(treeOf({ steps: [fixLoop()] }).stepCount, 4);
+});
+
+Deno.test("every other repeat keeps the word Repeat and carries no limit", () => {
+  const plain = groupOf({
+    steps: [{ kind: "repeat", max: 3, steps: [step("body")] }],
+  });
+  assertEquals(plain.label, "repeat");
+  assertEquals(plain.max, undefined);
+  // A repair with no review at the end, a review with no repair, and a review
+  // that is not last are not the fix block.
+  const noReview = groupOf({
+    steps: [fixLoop({ steps: [step("repair", "harness.repair")] })],
+  });
+  assertEquals(noReview.label, "repeat");
+  const noRepair = groupOf({
+    steps: [fixLoop({ steps: [step("review", "review.independent")] })],
+  });
+  assertEquals(noRepair.label, "repeat");
+  const reviewFirst = groupOf({
+    steps: [fixLoop({
+      steps: [
+        step("review", "review.independent"),
+        step("repair", "harness.repair"),
+      ],
+    })],
+  });
+  assertEquals(reviewFirst.label, "repeat");
+  // The seed does not count as the block's own steps.
+  const seeded = groupOf({
+    steps: [fixLoop({
+      seed: { form: "sequence", steps: [step("repair", "harness.repair")] },
+      steps: [step("review", "review.independent")],
+    })],
+  });
+  assertEquals(seeded.label, "repeat");
+});
+
+Deno.test("a fix block with no readable limit is not named, so it never states a limit it lacks", () => {
+  for (const max of [undefined, 0, -1, 2.5, "3", null]) {
+    const group = groupOf({ steps: [fixLoop({ max })] });
+    assertEquals(group.label, "repeat", String(max));
+    assertEquals(group.max, undefined, String(max));
+  }
+});
+
 Deno.test("a sequence inside a sequence is flattened, not nested needlessly", () => {
   const tree = treeOf({
     steps: [{
@@ -170,4 +239,108 @@ Deno.test("only an unreadable list of steps draws no steps at all", () => {
   assertEquals(empty.unreadable, false);
   assertEquals(empty.nodes.length, 0);
   assertEquals(empty.straightLine, true);
+});
+
+Deno.test("a step that authors sealed or files is drawn as code-only (#448)", () => {
+  const tree = treeOf({
+    steps: [
+      { ...step("sealed", "harness.implement"), sealed: true },
+      { ...step("unsealed", "harness.implement"), sealed: false },
+      {
+        ...step("files", "harness.implement"),
+        files: { read: ["src/**"] },
+      },
+      step("plain", "harness.implement"),
+    ],
+  });
+  assertEquals(
+    stepsOfTree(tree).map((one) => [one.id, one.codeOnly]),
+    [["sealed", true], ["unsealed", true], ["files", true], ["plain", false]],
+  );
+});
+
+const eachLoop = (extra: Record<string, unknown> = {}) => ({
+  kind: "forEach",
+  items: "issues",
+  as: "issue",
+  max: 12,
+  steps: [step("implement"), step("check", "quality.check")],
+  ...extra,
+});
+
+Deno.test("a forEach is a For each item block with its limit and its steps drawn once", () => {
+  const tree = treeOf({ steps: [step("brief"), eachLoop(), step("review")] });
+  const group = tree.nodes[1];
+  if (group.kind !== "group") throw new Error("expected a group");
+  assertEquals(group.label, "each");
+  assertEquals(group.max, 12);
+  assertEquals(group.editedInCode, true);
+  assertEquals(group.children.length, 2);
+  assertEquals(tree.stepCount, 4);
+  assertEquals(tree.straightLine, false);
+});
+
+Deno.test("a forEach with no readable limit is drawn without one, never with an invented one", () => {
+  for (const max of [undefined, 0, -1, 2.5, "12", null]) {
+    const group = groupOf({ steps: [eachLoop({ max })] });
+    assertEquals(group.label, "each");
+    assertEquals(group.max, undefined);
+  }
+});
+
+Deno.test("a forEach with no steps is an empty block, and one inside a repeat nests", () => {
+  const empty = groupOf({ steps: [eachLoop({ steps: [] })] });
+  assertEquals(empty.children.length, 0);
+  const nested = groupOf({
+    steps: [{ kind: "repeat", max: 3, steps: [eachLoop({ max: 1 })] }],
+  });
+  assertEquals(nested.label, "repeat");
+  const inner = nested.children[0];
+  if (inner.kind !== "group") throw new Error("expected a nested group");
+  assertEquals(inner.label, "each");
+  assertEquals(inner.max, 1);
+});
+
+Deno.test("a repeat carries its own numbers and where they live (#419)", () => {
+  const tree = treeOf({
+    steps: [
+      {
+        kind: "repeat",
+        id: "fix",
+        min: 2,
+        max: 4,
+        allow: 3,
+        seed: { form: "literal", value: null },
+        until: { kind: "literal", value: false },
+        steps: [{ kind: "action", id: "repair", uses: "harness.repair" }, {
+          kind: "action",
+          id: "review",
+          uses: "review.independent",
+        }],
+      },
+    ],
+  });
+  const group = tree.nodes[0];
+  if (group.kind !== "group") throw new Error("a repeat is a group");
+  assertEquals(group.label, "fix");
+  assertEquals(group.loop, {
+    min: 2,
+    max: 4,
+    allow: 3,
+    fix: true,
+    path: ["steps", 0],
+  });
+});
+
+Deno.test("a repeat the editor cannot read its max for offers no numbers", () => {
+  const tree = treeOf({
+    steps: [{
+      kind: "repeat",
+      seed: { form: "literal", value: null },
+      steps: [],
+    }],
+  });
+  const group = tree.nodes[0];
+  if (group.kind !== "group") throw new Error("a repeat is a group");
+  assertEquals(group.loop, undefined);
 });

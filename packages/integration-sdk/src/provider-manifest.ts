@@ -60,9 +60,10 @@ export const IntegrationIdSchema = z.string().regex(
  * Which family of ports a provider serves. `chat` is deliberately absent: section
  * 12.3 defers it rather than inventing a shape nothing can fill yet.
  */
-export const ProviderFamilySchema = z.enum(["tickets", "code"]).describe(
-  "Port family the provider serves; a capability requiring a family is only valid when the family is listed.",
-);
+export const ProviderFamilySchema = z.enum(["tickets", "code", "storage"])
+  .describe(
+    "Port family the provider serves; a capability requiring a family is only valid when the family is listed.",
+  );
 
 /**
  * How a provider's app is registered. Separate from connect: registration is
@@ -104,6 +105,14 @@ export const ConnectKindSchema = z.discriminatedUnion("kind", [
     siteSelection: z.boolean().describe(
       "Whether the flow lets a person pick a site or workspace before granting, which changes the redirect handling.",
     ),
+    secretSlots: z.array(
+      z.string().regex(/^[a-z][a-z0-9_]*$/).max(64).describe(
+        "One secret slot name the flow stores; lowercase, so it matches the key the host decrypts into.",
+      ),
+    ).min(1).max(8)
+      .describe(
+        "Secret slot names the OAuth2 flow stores once it completes, such as access_token and refresh_token; the provider's credential strategy mints from these, and declaring them here is what lets the host check that every slot it is asked for can exist.",
+      ),
   }).describe("OAuth2 connect."),
   z.strictObject({
     kind: z.literal("api-token").describe(
@@ -147,6 +156,29 @@ export const ResourceKindSchema = z.strictObject({
   ),
 }).describe("A resource kind a provider discovers.");
 
+export const TicketTriggerSchema = z.enum(["label", "status"]).describe(
+  "What can make a ticket ready on this provider: a label applied to it, or its status by stable id.",
+);
+
+export const TicketFamilyActionSchema = z.enum([
+  "comment.create",
+  "comment.update",
+  "status.set",
+]).describe(
+  "A tickets-family action Bakery performs on a ticket without naming a provider: post a comment, rewrite a comment, or set the ticket's status.",
+);
+
+export const TicketActionRefSchema = z.strictObject({
+  id: z.string().min(1).max(200).describe(
+    "Registered action id of this provider that performs the family action.",
+  ),
+  version: z.number().int().min(1).describe(
+    "Registered version of that action.",
+  ),
+}).describe(
+  "The provider's registered action that performs one tickets-family action.",
+);
+
 export const ProviderManifestSchema = z.strictObject({
   slug: ProviderSlugSchema,
   integrationId: IntegrationIdSchema,
@@ -158,7 +190,7 @@ export const ProviderManifestSchema = z.strictObject({
   nameKey: z.string().min(1).max(200).describe(
     "i18n key for the provider's display name; never a raw English string.",
   ),
-  families: z.array(ProviderFamilySchema).max(2).describe(
+  families: z.array(ProviderFamilySchema).max(3).describe(
     "Port families the provider serves; empty when it only contributes facts.",
   ),
   appRegistration: AppRegistrationSchema.nullable(),
@@ -169,12 +201,26 @@ export const ProviderManifestSchema = z.strictObject({
   resourceKinds: z.array(ResourceKindSchema).max(32).describe(
     "Resource kinds the provider discovers and what facts each can serve.",
   ),
+  ticketTriggers: z.array(TicketTriggerSchema).min(1).max(2).optional()
+    .describe(
+      "For a provider that serves tickets, what can make a ticket ready: label, status or both. A ticket source on this provider may name statuses only when it declares status.",
+    ),
+  ticketActions: z.partialRecord(
+    TicketFamilyActionSchema,
+    TicketActionRefSchema,
+  )
+    .optional().describe(
+      "For a provider that serves tickets, the registered action that performs each tickets-family action it supports; a family action left out is not supported.",
+    ),
 }).describe(
   "Provider manifest: the data the host, the gate and the web bundle read without importing provider code.",
 );
 
 export type ProviderManifest = z.infer<typeof ProviderManifestSchema>;
 export type ProviderFamily = z.infer<typeof ProviderFamilySchema>;
+export type TicketTrigger = z.infer<typeof TicketTriggerSchema>;
+export type TicketFamilyAction = z.infer<typeof TicketFamilyActionSchema>;
+export type TicketActionRef = z.infer<typeof TicketActionRefSchema>;
 export type ResourceKind = z.infer<typeof ResourceKindSchema>;
 export type AppRegistration = z.infer<typeof AppRegistrationSchema>;
 export type ConnectKind = z.infer<typeof ConnectKindSchema>;
@@ -215,6 +261,23 @@ export function manifestDefects(manifest: ProviderManifest): string[] {
   const kindIds = manifest.resourceKinds.map((kind) => kind.id);
   if (new Set(kindIds).size !== kindIds.length) {
     defects.push("resourceKinds repeats a kind id.");
+  }
+  const triggers = manifest.ticketTriggers ?? [];
+  if (manifest.families.includes("tickets") && !triggers.includes("label")) {
+    defects.push(
+      "A provider that serves tickets declares ticketTriggers with label, the trigger every ticket source uses.",
+    );
+  }
+  if (new Set(triggers).size !== triggers.length) {
+    defects.push("ticketTriggers lists the same trigger twice.");
+  }
+  const ticketActions = Object.keys(manifest.ticketActions ?? {});
+  if (ticketActions.length > 0 && !manifest.families.includes("tickets")) {
+    defects.push(
+      `ticketActions declares ${
+        ticketActions.join(", ")
+      } but the provider does not serve the tickets family.`,
+    );
   }
   return defects;
 }

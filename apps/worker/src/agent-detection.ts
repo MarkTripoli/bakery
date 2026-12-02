@@ -1,0 +1,443 @@
+import { join } from "node:path";
+import {
+  ACP_KNOWN_AGENTS,
+  type AcpKnownAgent,
+  acpKnownAgent,
+  agentComponentKey,
+  type AgentDetectionTrigger,
+  type AgentFeatures,
+  type AgentSignInState,
+  type AgentSource,
+  agentVersionFrom,
+  type CodingAgentKey,
+  isCodingAgentKey,
+  type MachineAgentKey,
+  readAcpRegistryAgent,
+  UNREADABLE_AGENT_VERSION,
+} from "@bakery/contracts/coding-agents";
+import { type AcpHandshake, runAcpHandshake } from "./acp-handshake.ts";
+import { installedPath } from "./config.ts";
+import { jobHarnessOf } from "./harness-dispatch.ts";
+import {
+  type HarnessChildEnvironment,
+  probeHarnessCommand,
+} from "./harness-common.ts";
+import type { WorkerInventoryComponent } from "./types.ts";
+
+export const AGENT_DETECTION_INTERVAL_MS = 900_000;
+export const AGENT_DETECTION_JITTER_MS = 60_000;
+export const AGENT_PROBE_TIMEOUT_MS = 5_000;
+const AGENT_DETECTION_ADAPTER_VERSION = "agent-detection-1";
+const VERSION_ARGS: readonly string[] = Object.freeze(["--version"]);
+const PROGRAM_NOT_RUNNABLE_EXIT_CODES: ReadonlySet<number> = new Set([
+  126,
+  127,
+]);
+
+const SIGN_IN_STATUS_ARGS: Readonly<
+  Record<CodingAgentKey, readonly string[] | null>
+> = Object.freeze({
+  claude_code: Object.freeze(["auth", "status"]),
+  codex: Object.freeze(["login", "status"]),
+  pi: null,
+});
+
+const SIGN_IN_BY_EXIT_CODE: ReadonlyMap<number, AgentSignInState> = new Map<
+  number,
+  AgentSignInState
+>([
+  [0, "signed_in"],
+  [1, "signed_out"],
+]);
+
+export type AgentProbeTarget = Readonly<{
+  agentKey: MachineAgentKey;
+  executable: string;
+  cwd: string;
+  environment: HarnessChildEnvironment;
+}>;
+
+export type AgentProgramResult =
+  | Readonly<{ kind: "missing" }>
+  | Readonly<{ kind: "timed_out" }>
+  | Readonly<{
+    kind: "exited";
+    code: number;
+    firstLine: string | null;
+    lastLine?: string | null;
+  }>;
+
+export type AgentProgramRunner = (
+  target: AgentProbeTarget,
+  args: readonly string[],
+  keepFirstLine: boolean,
+  signal: AbortSignal,
+) => Promise<AgentProgramResult>;
+
+export type PlacementSignInTargets = (
+  agentKey: CodingAgentKey,
+) => readonly AgentProbeTarget[] | null;
+
+export type AcpAgentLocations = Readonly<{
+  home: string;
+  probeDirectory?: string;
+  findProgram: (program: string) => string | undefined;
+}>;
+
+export type AgentDetectorOptions = {
+  targets: readonly AgentProbeTarget[];
+  placementTargets?: PlacementSignInTargets;
+  acpAgents?: readonly AcpKnownAgent[];
+  acpLocations?: AcpAgentLocations;
+  handshake?: AcpHandshake;
+  run?: AgentProgramRunner;
+  now?: () => Date;
+  monotonicNow?: () => number;
+  random?: () => number;
+};
+
+type DetectedAgent = Readonly<{
+  agentKey: MachineAgentKey;
+  source: AgentSource;
+  features: AgentFeatures | null;
+  version: string;
+  signIn: AgentSignInState;
+  trigger: AgentDetectionTrigger;
+  observedAt: string;
+}>;
+
+export type AgentHomeLocations = Readonly<{
+  home: string | undefined;
+  claudeConfigDir?: string;
+  codexHome?: string;
+  piAgentDir?: string;
+}>;
+
+function agentEnvironment(
+  agentKey: CodingAgentKey,
+  home: string,
+  locations: AgentHomeLocations,
+): HarnessChildEnvironment {
+  if (agentKey === "claude_code") {
+    const own = locations.claudeConfigDir;
+    return own === undefined || own === join(home, ".claude")
+      ? { HOME: home }
+      : { HOME: home, CLAUDE_CONFIG_DIR: own };
+  }
+  if (agentKey === "codex") {
+    return {
+      HOME: home,
+      CODEX_HOME: locations.codexHome ?? join(home, ".codex"),
+    };
+  }
+  return locations.piAgentDir === undefined
+    ? { HOME: home }
+    : { HOME: home, PI_CODING_AGENT_DIR: locations.piAgentDir };
+}
+
+export function programOnPath(program: string): string | undefined {
+  return installedPath(Deno.env.get("PATH"), program);
+}
+
+export function agentProbeTargets(
+  harnesses: readonly Readonly<
+    { name: string; executable: string; repository: string }
+  >[],
+  locations: AgentHomeLocations,
+): AgentProbeTarget[] {
+  return harnesses.flatMap((harness) => {
+    const agentKey = jobHarnessOf(harness.name);
+    if (agentKey === undefined || !isCodingAgentKey(agentKey)) return [];
+    const home = locations.home ?? harness.repository;
+    return [{
+      agentKey,
+      executable: harness.executable,
+      cwd: home,
+      environment: agentEnvironment(agentKey, home, locations),
+    }];
+  });
+}
+
+export async function runAgentProgram(
+  target: AgentProbeTarget,
+  args: readonly string[],
+  keepFirstLine: boolean,
+  signal: AbortSignal = new AbortController().signal,
+  timeoutMs = AGENT_PROBE_TIMEOUT_MS,
+  keepLastLine = false,
+): Promise<AgentProgramResult> {
+  let probe;
+  try {
+    probe = await probeHarnessCommand({
+      executable: target.executable,
+      args,
+      cwd: target.cwd,
+      environment: target.environment,
+      signal,
+      waitMs: timeoutMs,
+      keepFirstLine,
+      keepLastLine,
+    });
+  } catch {
+    return { kind: "missing" };
+  }
+  if (probe.timedOut) return { kind: "timed_out" };
+  if (probe.code === null || PROGRAM_NOT_RUNNABLE_EXIT_CODES.has(probe.code)) {
+    return { kind: "missing" };
+  }
+  return {
+    kind: "exited",
+    code: probe.code,
+    firstLine: keepFirstLine ? probe.firstLine ?? null : null,
+    ...(keepLastLine ? { lastLine: probe.lastLine ?? null } : {}),
+  };
+}
+
+function readVersion(result: AgentProgramResult): string {
+  if (result.kind !== "exited" || result.code !== 0) {
+    return UNREADABLE_AGENT_VERSION;
+  }
+  return (result.firstLine === null
+    ? null
+    : agentVersionFrom(result.firstLine)) ??
+    UNREADABLE_AGENT_VERSION;
+}
+
+function signInFrom(result: AgentProgramResult): AgentSignInState {
+  return result.kind === "exited"
+    ? SIGN_IN_BY_EXIT_CODE.get(result.code) ?? "unknown"
+    : "unknown";
+}
+
+export type RegistryAgentOffer = Readonly<{
+  agentKey: string;
+  displayName: string;
+  program: string;
+  launchArgs: readonly string[];
+}>;
+
+const REGISTRY_AGENT_LIMIT = 64;
+const REGISTRY_VERSION_ARGS: readonly string[] = Object.freeze(["--version"]);
+const REGISTRY_MINIMUM_VERSION = "0.0.0";
+const REGISTRY_FEATURES: AgentFeatures = Object.freeze({
+  steering: null,
+  toolGateway: null,
+  usage: null,
+});
+
+export class AgentDetector {
+  readonly #targets: readonly AgentProbeTarget[];
+  readonly #run: AgentProgramRunner;
+  readonly #placementTargets: PlacementSignInTargets;
+  readonly #now: () => Date;
+  readonly #monotonicNow: () => number;
+  readonly #random: () => number;
+  readonly #acpAgents: readonly AcpKnownAgent[];
+  readonly #acpLocations: AcpAgentLocations | undefined;
+  readonly #handshake: AcpHandshake;
+  #registryAgents: readonly AcpKnownAgent[] = [];
+  #detected: readonly DetectedAgent[] = [];
+  #tail: Promise<void> = Promise.resolve();
+  #firstRun: Promise<void> | null = null;
+  #runsUnderWay = 0;
+  #nextDueAtMs: number | null = null;
+  readonly #stopped = new AbortController();
+
+  constructor(options: AgentDetectorOptions) {
+    this.#targets = options.targets;
+    this.#run = options.run ?? runAgentProgram;
+    this.#placementTargets = options.placementTargets ?? (() => null);
+    this.#now = options.now ?? (() => new Date());
+    this.#monotonicNow = options.monotonicNow ?? (() => performance.now());
+    this.#random = options.random ?? Math.random;
+    this.#acpAgents = options.acpAgents ?? ACP_KNOWN_AGENTS;
+    this.#acpLocations = options.acpLocations;
+    this.#handshake = options.handshake ?? runAcpHandshake;
+  }
+
+  detect(trigger: AgentDetectionTrigger): Promise<void> {
+    if (this.#stopped.signal.aborted) return Promise.resolve();
+    this.#runsUnderWay += 1;
+    const run = this.#tail.then(() => this.#detectAll(trigger)).finally(() => {
+      this.#runsUnderWay -= 1;
+    });
+    this.#tail = run.catch(() => undefined);
+    this.#firstRun ??= this.#tail;
+    return run;
+  }
+
+  firstDetection(): Promise<void> {
+    return this.#firstRun ?? Promise.resolve();
+  }
+
+  detectWhenDue(): Promise<void> | null {
+    if (this.#runsUnderWay > 0 || this.#stopped.signal.aborted) return null;
+    if (this.#nextDueAtMs === null) return this.detect("start");
+    if (this.#monotonicNow() < this.#nextDueAtMs) return null;
+    return this.detect("schedule");
+  }
+
+  setRegistryAgents(agents: readonly RegistryAgentOffer[]): void {
+    this.#registryAgents = agents
+      .slice(0, REGISTRY_AGENT_LIMIT)
+      .flatMap((offer) => {
+        const agent = readAcpRegistryAgent(offer);
+        return agent === null || acpKnownAgent(agent.agentKey) !== undefined
+          ? []
+          : [agent];
+      })
+      .map((agent) => ({
+        ...agent,
+        versionArgs: REGISTRY_VERSION_ARGS,
+        minimumVersion: REGISTRY_MINIMUM_VERSION,
+        features: REGISTRY_FEATURES,
+      }));
+  }
+
+  async stop(): Promise<void> {
+    this.#stopped.abort();
+    await this.#tail;
+  }
+
+  inventoryComponents(): WorkerInventoryComponent[] {
+    return this.#detected.map((agent) => ({
+      componentKey: agentComponentKey(agent.agentKey),
+      kind: "harness",
+      actualVersion: agent.version,
+      installOwner: "external",
+      adapterVersion: AGENT_DETECTION_ADAPTER_VERSION,
+      observedAt: agent.observedAt,
+      capabilities: [],
+      maintenanceSupport: {
+        remoteLogin: "none",
+        verbs: isCodingAgentKey(agent.agentKey) ? ["update_component"] : [],
+      },
+      agentKey: agent.agentKey,
+      signIn: agent.signIn,
+      detectionTrigger: agent.trigger,
+      source: agent.source,
+      ...(agent.features === null ? {} : {
+        featureSteering: agent.features.steering,
+        featureToolGateway: agent.features.toolGateway,
+        featureUsage: agent.features.usage,
+      }),
+    }));
+  }
+
+  async #detectAll(trigger: AgentDetectionTrigger): Promise<void> {
+    const observedAt = this.#now().toISOString();
+    const found = await Promise.all([
+      ...this.#targets.map((target) =>
+        this.#detectOne(target, trigger, observedAt).catch(() => null)
+      ),
+      ...this.#acpAgents.map((agent) =>
+        this.#detectAcp(agent, "acp_known", trigger, observedAt).catch(() =>
+          null
+        )
+      ),
+      ...this.#registryAgents.map((agent) =>
+        this.#detectAcp(agent, "acp_registry", trigger, observedAt).catch(
+          () => null,
+        )
+      ),
+    ]);
+    if (this.#stopped.signal.aborted) return;
+    this.#detected = found.filter((agent): agent is DetectedAgent =>
+      agent !== null
+    );
+    this.#nextDueAtMs = this.#monotonicNow() + AGENT_DETECTION_INTERVAL_MS +
+      Math.floor(this.#random() * AGENT_DETECTION_JITTER_MS);
+  }
+
+  async #detectOne(
+    target: AgentProbeTarget,
+    trigger: AgentDetectionTrigger,
+    observedAt: string,
+  ): Promise<DetectedAgent | null> {
+    const version = await this.#run(
+      target,
+      VERSION_ARGS,
+      true,
+      this.#stopped.signal,
+    );
+    if (version.kind === "missing") return null;
+    return {
+      agentKey: target.agentKey,
+      source: "builtin",
+      features: null,
+      version: readVersion(version),
+      signIn: await this.#signIn(target),
+      trigger,
+      observedAt,
+    };
+  }
+
+  async #detectAcp(
+    agent: AcpKnownAgent,
+    source: "acp_known" | "acp_registry",
+    trigger: AgentDetectionTrigger,
+    observedAt: string,
+  ): Promise<DetectedAgent | null> {
+    const locations = this.#acpLocations;
+    if (locations === undefined) return null;
+    const cwd = source === "acp_registry"
+      ? locations.probeDirectory
+      : locations.home;
+    if (cwd === undefined) return null;
+    if (
+      source === "acp_registry" &&
+      readAcpRegistryAgent({ ...agent, displayName: agent.agentKey }) === null
+    ) return null;
+    const executable = locations.findProgram(agent.program);
+    if (executable === undefined) return null;
+    const target: AgentProbeTarget = {
+      agentKey: agent.agentKey,
+      executable,
+      cwd,
+      environment: { HOME: locations.home },
+    };
+    const version = await this.#run(
+      target,
+      agent.versionArgs,
+      true,
+      this.#stopped.signal,
+    );
+    if (version.kind === "missing") return null;
+    const answered = await this.#handshake(
+      target,
+      agent.launchArgs,
+      this.#stopped.signal,
+    );
+    if (!answered) return null;
+    return {
+      agentKey: agent.agentKey,
+      source,
+      features: agent.features,
+      version: readVersion(version),
+      signIn: "unknown",
+      trigger,
+      observedAt,
+    };
+  }
+
+  async #signIn(target: AgentProbeTarget): Promise<AgentSignInState> {
+    if (!isCodingAgentKey(target.agentKey)) return "unknown";
+    const args = SIGN_IN_STATUS_ARGS[target.agentKey];
+    if (args === null) return "unknown";
+    const placements = this.#placementTargets(target.agentKey);
+    if (placements === null) {
+      return signInFrom(
+        await this.#run(target, args, false, this.#stopped.signal),
+      );
+    }
+    const states = await Promise.all(
+      placements.map(async (placement) =>
+        signInFrom(
+          await this.#run(placement, args, false, this.#stopped.signal),
+        )
+      ),
+    );
+    if (states.includes("signed_in")) return "signed_in";
+    return states.includes("unknown") ? "unknown" : "signed_out";
+  }
+}

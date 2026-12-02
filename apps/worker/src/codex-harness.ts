@@ -1,4 +1,29 @@
 import { join } from "node:path";
+import { sessionEnvironment } from "./session-credential-file.ts";
+import { withStepNotes } from "./step-notes-prompt.ts";
+import {
+  executeRpiFreeform,
+  executeRpiResearch,
+  isRpiFreeformAction,
+  RPI_FREEFORM_ACTIONS,
+  RPI_RESEARCH_ACTION,
+} from "./harness-rpi.ts";
+import {
+  conservativeCostUsd,
+  createJsonlReader,
+  FREEFORM_ACTION,
+  FREEFORM_MAX_TIMEOUT_MS,
+  freeformOutcome,
+  type FreeformStop,
+  freeformTools,
+  isFreeformFault,
+  readFreeformRequest,
+  renderFreeformAnswer,
+} from "./harness-freeform.ts";
+import {
+  prepareHarnessContext,
+  type ReadAttemptContext,
+} from "./harness-context.ts";
 import { enforceWorkerFixedPolicy, type WorkerExecutor } from "./executor.ts";
 import type { ExecutionOutcome } from "./executor.ts";
 import type { NativeOutputSink } from "./native-output.ts";
@@ -26,11 +51,23 @@ import {
   repairRevisionMismatch,
   requireCleanHarnessWorktree,
   runBoundedHarness,
+  traceEnvironment,
   withHarnessRestore,
 } from "./harness-common.ts";
 import { provenCanceledOutcome, type PublishArtifact } from "./task-brief.ts";
 import type { JobAssignment } from "./types.ts";
+import type { JudgeCallUsage, JudgeTransport } from "./bounded-judge.ts";
 import { RepositoryExecutionContextSchema } from "../../../packages/contracts/src/repository-inspection.ts";
+import {
+  type AccountHomeFor,
+  accountSourceDir,
+  type HarnessCredentials,
+  harnessCredentials,
+  meteredModelKey,
+  type ModelKeyVariables,
+  type ReadModelKey,
+  redactionSourceDir,
+} from "./model-key.ts";
 
 /**
  * The real Codex harness adapter. It runs the pinned,
@@ -78,6 +115,23 @@ export const CODEX_HARNESS_CAPABILITIES: readonly string[] = Object.freeze([]);
 export const CODEX_HARNESS_DEFAULT_TIME_LIMIT_MS = 120_000;
 
 export type CodexHarnessOptions = {
+  /**
+   * Where this worker reaches Bakery (#404).
+   *
+   * The `bakery` command inside a session needs an address, and a session's
+   * child environment carries no secret to find one with: the worker passes this
+   * and the credential *file's* path, nothing more.
+   */
+  readonly gatewayUrl?: string;
+  /**
+   * Whether this worker has the design tool `rpi.design` declares (the
+   * `paper` capability). Off unless set: a worker without it refuses the step as
+   * capability_unavailable rather than doing design work with no tool.
+   */
+  designToolAvailable?: boolean;
+  /** Reads the attempt's pinned inputs; required only when a step declares inputs. */
+  readonly readAttemptContext?: ReadAttemptContext;
+  readonly readModelKey?: ReadModelKey;
   /** Configured output redaction secrets; also withheld from published patches. */
   readonly redactionSecrets?: readonly string[];
   /** Test seam: absolute group-kill helper used when Deno.kill is not granted. */
@@ -99,6 +153,7 @@ export type CodexHarnessOptions = {
    * child. Required: a run without credentials fails closed before spawn.
    */
   readonly authSourceDir: string;
+  readonly accountHomeFor?: AccountHomeFor;
   /**
    * Fixed harness repository. With `stateDir`, a durable restore marker lets a
    * restarted worker recover an interrupted run and report a dirty clone.
@@ -147,7 +202,7 @@ async function sweepCodexAttemptDirectories(stateDir: string): Promise<void> {
  * Codex never resumes, so nothing is retained.
  */
 async function codexAttemptDirectory(
-  options: CodexHarnessOptions,
+  options: Pick<CodexHarnessOptions, "stateDir">,
   assignment: JobAssignment,
 ): Promise<{ root: string; codexHome: string; home: string }> {
   let root: string;
@@ -275,9 +330,12 @@ async function executeCodexHarness(
     : undefined;
   const prompt = repair !== undefined
     ? buildRepairPrompt(repair)
-    : instructions === undefined
-    ? basePrompt
-    : `${basePrompt}\n\nTask instructions:\n${instructions}`;
+    : withStepNotes(
+      instructions === undefined
+        ? basePrompt
+        : `${basePrompt}\n\nTask instructions:\n${instructions}`,
+      input,
+    );
   const commitMessage = repair !== undefined
     ? repairCommitMessage(repair.revision)
     : `bakery: plan artifact ${planArtifact}`;
@@ -285,41 +343,35 @@ async function executeCodexHarness(
   const codexExecutable = options.codexExecutable ?? "codex";
   const dirs = await codexAttemptDirectory(options, assignment);
   try {
-    try {
-      await prepareCodexAuth(options.authSourceDir, dirs.codexHome);
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === "CODEX_HARNESS_AUTH_UNAVAILABLE"
-      ) {
-        return harnessCredentialUnavailable(
-          "CODEX",
-          "Codex",
-          "The Codex harness could not complete the bounded task",
-        );
-      }
+    const context = await prepareHarnessContext({
+      assignment,
+      attemptRoot: dirs.root,
+      goal: repair !== undefined
+        ? "Repair the blocking findings named in the prompt."
+        : basePrompt,
+      workDir: worktree,
+      readAttemptContext: options.readAttemptContext,
+    });
+    if (!context.ok) {
       return codexHarnessFault(
-        "CODEX_HARNESS_INPUT_INVALID",
-        "Codex native authentication preparation was unavailable.",
-        500,
-        false,
+        `CODEX_HARNESS_${context.code}`,
+        context.detail,
+        context.status,
+        context.retryable,
       );
     }
-    // The sandbox restricts writes, not reads: the child can read its auth
-    // copy, so redact every token in it from output and patches.
-    let credentialSecrets: readonly string[];
-    try {
-      credentialSecrets = await harnessCredentialSecrets(
-        join(options.authSourceDir, CODEX_AUTH_FILE),
-      );
-    } catch {
-      return harnessCredentialUnavailable(
-        "CODEX",
-        "Codex",
-        "The Codex harness could not complete the bounded task",
-      );
-    }
-    const childEnvironment = { HOME: dirs.home, CODEX_HOME: dirs.codexHome };
+    const credentials = await codexCredentials(
+      options,
+      dirs.codexHome,
+      assignment,
+    );
+    if (!credentials.ok) return credentials.outcome;
+    const credentialSecrets = credentials.secrets;
+    const childEnvironment = {
+      ...codexChildEnvironment(dirs, assignment),
+      ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
+      ...credentials.environment,
+    };
     const versionProbe = await probeHarnessVersion(
       codexExecutable,
       worktree,
@@ -354,7 +406,7 @@ async function executeCodexHarness(
     const run = await runBoundedHarness({
       executable: codexExecutable,
       cwd: worktree,
-      prompt,
+      prompt: `${prompt}${context.promptSection}`,
       timeLimitMs: options.timeLimitMs ?? CODEX_HARNESS_DEFAULT_TIME_LIMIT_MS,
       signal,
       output,
@@ -434,6 +486,12 @@ async function executeCodexHarness(
       gitFailurePrefix: "CODEX_HARNESS",
       secrets: [
         assignment.leaseToken,
+        // The session credential is a bearer for this attempt and reaches the
+        // child through a file it can read, so anything it prints must be
+        // redacted exactly as the lease token is.
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
         ...(options.redactionSecrets ?? []),
         ...credentialSecrets,
         ...refreshedSecrets,
@@ -457,6 +515,290 @@ async function executeCodexHarness(
   }
 }
 
+/** Read-only tools a freeform session may ask for; Codex realizes them as its read-only sandbox. */
+export const CODEX_FREEFORM_TOOLS = ["Read", "Glob", "Grep"] as const;
+const CODEX_FREEFORM_NAMING = Object.freeze({
+  prefix: "CODEX_HARNESS",
+  title: "The Codex harness could not complete the bounded task",
+});
+
+/**
+ * Runs one `agent.freeform` session through `codex exec` in its read-only
+ * sandbox, in an empty directory beside the step's pinned inputs. Codex has no
+ * turn or cost flag, so both are read from the JSONL stream: a turn is a
+ * completed item that is not reasoning, and cost is the conservative price of
+ * the tokens a completed turn reports. The cost is only known when a turn ends,
+ * so one long turn can pass its ceiling before it is seen; time and turns are
+ * enforced live.
+ */
+async function executeCodexFreeform(
+  assignment: JobAssignment,
+  signal: AbortSignal,
+  output: NativeOutputSink | undefined,
+  options: CodexHarnessOptions,
+  /** A repository to read, for a step that reads one; otherwise an empty directory. */
+  workspace?: string,
+): Promise<ExecutionOutcome> {
+  await enforceWorkerFixedPolicy(assignment);
+  const request = readFreeformRequest(assignment, CODEX_FREEFORM_NAMING);
+  if (isFreeformFault(request)) return request;
+  const tools = freeformTools(
+    request,
+    CODEX_FREEFORM_TOOLS,
+    CODEX_FREEFORM_NAMING,
+  );
+  if (!Array.isArray(tools)) return tools as ExecutionOutcome;
+  if (tools.length === 0) {
+    // Codex always has a shell in its sandbox; a step that asked for no tools
+    // cannot be given none.
+    return codexHarnessFault(
+      "CODEX_HARNESS_FREEFORM_TOOL_REFUSED",
+      "This harness cannot run a freeform step with no tools; it was asked for none.",
+      500,
+      false,
+    );
+  }
+  if (options.stateDir && !safeStateSegment(assignment.attemptId)) {
+    return codexHarnessFault(
+      "CODEX_HARNESS_INPUT_INVALID",
+      "The Codex harness needs a safe attempt identifier.",
+      500,
+      false,
+    );
+  }
+  if (assignment.agentSessionId === undefined) {
+    return codexHarnessFault(
+      "CODEX_HARNESS_INPUT_INVALID",
+      "A freeform step needs the server-created agent session.",
+      500,
+      false,
+    );
+  }
+  if (signal.aborted) return provenCanceledOutcome();
+
+  const dirs = await codexAttemptDirectory(options, assignment);
+  try {
+    const workDir = workspace ?? join(dirs.root, "work");
+    if (workspace === undefined) {
+      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+    }
+    const context = await prepareHarnessContext({
+      assignment,
+      attemptRoot: dirs.root,
+      goal:
+        "Answer the prompt below; the step's inputs are the files listed here.",
+      workDir,
+      readAttemptContext: options.readAttemptContext,
+    });
+    if (!context.ok) {
+      return codexHarnessFault(
+        `CODEX_HARNESS_${context.code}`,
+        context.detail,
+        context.status,
+        context.retryable,
+      );
+    }
+    const credentials = await codexCredentials(
+      options,
+      dirs.codexHome,
+      assignment,
+    );
+    if (!credentials.ok) return credentials.outcome;
+    const credentialSecrets = credentials.secrets;
+    const childEnvironment = {
+      ...codexChildEnvironment(dirs, assignment),
+      ...sessionEnvironment(options.stateDir, options.gatewayUrl, assignment),
+      ...credentials.environment,
+    };
+    const codexExecutable = options.codexExecutable ?? "codex";
+    const versionProbe = await probeHarnessVersion(
+      codexExecutable,
+      workDir,
+      childEnvironment,
+      signal,
+    );
+    if (signal.aborted) return harnessCanceledOutcome(versionProbe.teardown);
+    if (
+      versionProbe.teardown !== "not-needed" &&
+      versionProbe.teardown.status === "unconfirmed"
+    ) {
+      return harnessTeardownFault("CODEX", versionProbe.teardown);
+    }
+    if (versionProbe.timedOut || !versionProbe.version) {
+      return codexHarnessFault(
+        "CODEX_HARNESS_EXIT_NONZERO",
+        "The pinned Codex CLI version probe did not complete successfully.",
+        502,
+        false,
+      );
+    }
+
+    const answerPath = join(dirs.root, "answer.txt");
+    // A turn is what Codex itself delimits, not an item: one turn holds every
+    // command, file read and message the model produces while it works, so
+    // counting items would stop a session after a few real turns. A turn is
+    // counted when it starts (the bound is hit the moment one too many starts,
+    // as on the other harnesses); `turn.completed` also counts, so a stream that
+    // reports only the end of a turn is still counted.
+    let turnsStarted = 0;
+    let turnsCompleted = 0;
+    let turns = 0;
+    let tokens = 0;
+    let stop: FreeformStop | undefined;
+    const stopper = new AbortController();
+    const relay = () => stopper.abort();
+    signal.addEventListener("abort", relay, { once: true });
+    const reader = createJsonlReader((record) => {
+      if (record.type === "turn.started") {
+        turnsStarted++;
+      } else if (record.type === "turn.completed") {
+        turnsCompleted++;
+        const usage = record.usage;
+        if (usage !== null && typeof usage === "object") {
+          for (const value of Object.values(usage as Record<string, unknown>)) {
+            if (typeof value === "number" && Number.isFinite(value)) {
+              tokens += value;
+            }
+          }
+        }
+      }
+      turns = Math.max(turnsStarted, turnsCompleted);
+      if (stop !== undefined) return;
+      if (turns > request.maxTurns) stop = "max_turns";
+      else if (conservativeCostUsd(tokens) > request.maxCostUsd) {
+        stop = "max_cost";
+      }
+      if (stop !== undefined) stopper.abort();
+    });
+    let run;
+    try {
+      run = await runBoundedHarness({
+        executable: codexExecutable,
+        cwd: workDir,
+        prompt: `${request.prompt}${context.promptSection}`,
+        timeLimitMs: Math.min(
+          request.timeoutMs,
+          options.timeLimitMs ?? FREEFORM_MAX_TIMEOUT_MS,
+        ),
+        signal: stopper.signal,
+        output,
+        groupKillExecutable: options.groupKillExecutable,
+        environment: childEnvironment,
+        onOutput: (channel, chunk) => {
+          if (channel === "stdout") reader.feed(chunk);
+        },
+        args: [
+          "exec",
+          "--cd",
+          workDir,
+          "--skip-git-repo-check",
+          "--sandbox",
+          "read-only",
+          "--json",
+          "--output-last-message",
+          answerPath,
+          "--color",
+          "never",
+          "-",
+        ],
+      });
+    } finally {
+      signal.removeEventListener("abort", relay);
+    }
+    reader.finish();
+    if (
+      run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
+    ) return harnessTeardownFault("CODEX", run.teardown);
+    if (signal.aborted) return harnessCanceledOutcome(run.teardown);
+    if (stop === undefined && run.timedOut) stop = "timeout";
+    const answerText = await Deno.readTextFile(answerPath).catch(() => "");
+    if (stop === undefined && (run.code !== 0 || answerText.trim() === "")) {
+      return codexHarnessFault(
+        "CODEX_HARNESS_EXIT_NONZERO",
+        run.code !== 0
+          ? `codex exec exited with code ${run.code}.`
+          : "codex exec finished without a final message.",
+        502,
+        false,
+      );
+    }
+    let answer = answerText;
+    for (
+      const secret of [
+        assignment.leaseToken,
+        // The session credential is a bearer for this attempt and reaches the
+        // child through a file it can read, so anything it prints must be
+        // redacted exactly as the lease token is.
+        ...(assignment.sessionCredential === undefined
+          ? []
+          : [assignment.sessionCredential]),
+        ...credentialSecrets,
+        ...(
+          options.redactionSecrets ?? []
+        ),
+      ]
+    ) {
+      if (secret.length >= 8) answer = answer.replaceAll(secret, "[redacted]");
+    }
+    return await freeformOutcome({
+      assignment,
+      publish: options.publishFor(assignment),
+      signal,
+      bytes: renderFreeformAnswer({ answer, stop, turns, limits: request }),
+      stop,
+      source: "codex-harness",
+      extra: {
+        codexVersion: versionProbe.version,
+        telemetry: { tokens },
+      },
+    });
+  } finally {
+    await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+  }
+}
+
+const CODEX_MODEL_KEY_VARIABLES: ModelKeyVariables = {
+  openai: "CODEX_API_KEY",
+};
+
+function codexCredentials(
+  options: Pick<
+    CodexHarnessOptions,
+    "accountHomeFor" | "authSourceDir" | "readModelKey"
+  >,
+  destination: string,
+  assignment: JobAssignment,
+): Promise<HarnessCredentials> {
+  const source = accountSourceDir(
+    options.accountHomeFor,
+    assignment,
+    options.authSourceDir,
+    "CODEX_HARNESS_AUTH_UNAVAILABLE",
+  );
+  return harnessCredentials({
+    assignment,
+    readModelKey: options.readModelKey,
+    variables: CODEX_MODEL_KEY_VARIABLES,
+    prepareNative: async () => prepareCodexAuth(await source(), destination),
+    nativeSecrets: async () =>
+      harnessCredentialSecrets(join(await source(), CODEX_AUTH_FILE)),
+    unavailable: () =>
+      harnessCredentialUnavailable(
+        "CODEX",
+        "Codex",
+        "The Codex harness could not complete the bounded task",
+      ),
+    nativeUnavailableMessage: "CODEX_HARNESS_AUTH_UNAVAILABLE",
+    nativeFailed: () =>
+      codexHarnessFault(
+        "CODEX_HARNESS_INPUT_INVALID",
+        "Codex native authentication preparation was unavailable.",
+        500,
+        false,
+      ),
+  });
+}
+
 /**
  * Opt-in real harness executor. `harness.implement` runs the pinned
  * `codex exec` batch interface; every other action delegates to the wrapped
@@ -472,13 +814,16 @@ export function createCodexHarnessExecutor(
   // one bounded run stages and commits, another run's `add -A` would sweep
   // the first run's edits into its own commit. Overlapping claims are
   // rejected with a retryable fault, mirroring the spool/capacity codes.
-  const harnessBusy = createHarnessBusyLatch();
+  const harnessBusy = createHarnessBusyLatch(options.repository);
   const guard = harnessWorktreeGuard(options);
   return {
     supportedActions: [
       ...new Set([
         ...(inner?.supportedActions ?? CODEX_HARNESS_SUPPORTED_ACTIONS),
         HARNESS_REPAIR_ACTION,
+        FREEFORM_ACTION,
+        ...RPI_FREEFORM_ACTIONS,
+        RPI_RESEARCH_ACTION,
       ]),
     ],
     capturesNativeOutput: inner?.capturesNativeOutput ?? true,
@@ -487,12 +832,26 @@ export function createCodexHarnessExecutor(
       await initializeHarnessWorktree(guard, harnessBusy);
     },
     async credentialRedactionSecrets(assignment) {
-      if (!isHarnessEditAction(assignment.action)) {
+      if (
+        !isHarnessEditAction(assignment.action) &&
+        assignment.action !== FREEFORM_ACTION &&
+        !isRpiFreeformAction(assignment.action) &&
+        assignment.action !== RPI_RESEARCH_ACTION
+      ) {
         return await inner?.credentialRedactionSecrets?.(assignment) ?? [];
       }
-      return await harnessCredentialSecrets(
-        join(options.authSourceDir, CODEX_AUTH_FILE),
+      const metered = await meteredModelKey(
+        assignment,
+        options.readModelKey,
+        CODEX_MODEL_KEY_VARIABLES,
       );
+      if (metered !== null) return metered.secrets;
+      const source = await redactionSourceDir(
+        options.accountHomeFor,
+        assignment,
+        options.authSourceDir,
+      );
+      return await harnessCredentialSecrets(join(source, CODEX_AUTH_FILE));
     },
     readinessChecks: guard
       ? async () =>
@@ -503,6 +862,47 @@ export function createCodexHarnessExecutor(
         )
       : inner?.readinessChecks?.bind(inner),
     execute(assignment, signal, output, preparedSkills) {
+      if (assignment.action === FREEFORM_ACTION) {
+        // No repository is touched, so the shared worktree latch is not taken.
+        return executeCodexFreeform(assignment, signal, output, options);
+      }
+      if (assignment.action === RPI_RESEARCH_ACTION) {
+        // Research reads the shared repository, so it waits for and holds the
+        // same latch an edit does: no edit runs in the tree while it reads.
+        return harnessBusy.settled().then(() => {
+          if (!harnessBusy.acquire()) {
+            return Promise.resolve(
+              codexHarnessFault(
+                "CODEX_HARNESS_BUSY",
+                "The Codex harness is already running one bounded assignment against this repository; retry later.",
+                503,
+                true,
+              ),
+            );
+          }
+          return (async () =>
+            await executeRpiResearch(assignment, {
+              worktree: await options.repositoryFor(assignment),
+              failurePrefix: "CODEX_HARNESS",
+              runFreeform: (derived, workspace) =>
+                executeCodexFreeform(
+                  derived,
+                  signal,
+                  output,
+                  options,
+                  workspace,
+                ),
+            }))().finally(harnessBusy.release);
+        });
+      }
+      if (isRpiFreeformAction(assignment.action)) {
+        // A design or a plan is a bounded freeform session over a pinned artifact.
+        return executeRpiFreeform(
+          assignment,
+          (derived) => executeCodexFreeform(derived, signal, output, options),
+          { designToolAvailable: options.designToolAvailable },
+        );
+      }
       if (!isHarnessEditAction(assignment.action)) {
         if (!inner) {
           return Promise.resolve(
@@ -535,5 +935,168 @@ export function createCodexHarnessExecutor(
         ).finally(harnessBusy.release);
       });
     },
+  };
+}
+
+/**
+ * The child environment for one Codex turn. Named and exported so a test can
+ * assert what the adapter launches with; inlined, a mutant that dropped the
+ * trace spread passed every test.
+ */
+export function codexChildEnvironment(
+  dirs: { readonly home: string; readonly codexHome: string },
+  assignment: { readonly traceparent?: string },
+): Readonly<{ HOME: string; CODEX_HOME: string }> & Record<string, string> {
+  return {
+    HOME: dirs.home,
+    CODEX_HOME: dirs.codexHome,
+    // The harness continues the trace that caused this work.
+    ...traceEnvironment(assignment),
+  };
+}
+
+export type CodexJudgeOptions =
+  & Pick<
+    CodexHarnessOptions,
+    | "accountHomeFor"
+    | "authSourceDir"
+    | "readModelKey"
+    | "stateDir"
+    | "codexExecutable"
+    | "groupKillExecutable"
+  >
+  & Readonly<{ model?: string }>;
+
+type CodexJudgeStream = {
+  threadId: string | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+
+function addTokens(total: number | null, value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value)
+    ? (total ?? 0) + value
+    : total;
+}
+
+export function createCodexJudgeTransport(
+  options: CodexJudgeOptions,
+): JudgeTransport {
+  return async (call) => {
+    const dirs = await codexAttemptDirectory(options, call.assignment);
+    try {
+      const credentials = await codexCredentials(
+        options,
+        dirs.codexHome,
+        call.assignment,
+      );
+      if (!credentials.ok) {
+        return {
+          kind: "unavailable",
+          reason: "Codex credentials are unavailable to the worker",
+        };
+      }
+      const workDir = join(dirs.root, "work");
+      await Deno.mkdir(workDir, { recursive: true, mode: 0o700 });
+      const schemaPath = join(dirs.root, "answer-schema.json");
+      const answerPath = join(dirs.root, "answer.json");
+      await Deno.writeTextFile(schemaPath, JSON.stringify(call.answerSchema));
+      const stream: CodexJudgeStream = {
+        threadId: null,
+        inputTokens: null,
+        outputTokens: null,
+      };
+      const reader = createJsonlReader((record) => {
+        if (
+          record.type === "thread.started" &&
+          typeof record.thread_id === "string"
+        ) stream.threadId = record.thread_id;
+        if (
+          record.type === "turn.completed" && record.usage !== null &&
+          typeof record.usage === "object"
+        ) {
+          const usage = record.usage as Record<string, unknown>;
+          stream.inputTokens = addTokens(
+            stream.inputTokens,
+            usage.input_tokens,
+          );
+          stream.outputTokens = addTokens(
+            stream.outputTokens,
+            usage.output_tokens,
+          );
+        }
+      });
+      const model = call.assignment.billing?.model ?? options.model;
+      const run = await runBoundedHarness({
+        executable: options.codexExecutable ?? "codex",
+        cwd: workDir,
+        prompt: call.prompt,
+        timeLimitMs: call.timeLimitMs,
+        signal: call.signal,
+        output: undefined,
+        groupKillExecutable: options.groupKillExecutable,
+        environment: {
+          ...codexChildEnvironment(dirs, call.assignment),
+          ...credentials.environment,
+        },
+        onOutput: (channel, chunk) => {
+          if (channel === "stdout") reader.feed(chunk);
+        },
+        args: [
+          "exec",
+          "--cd",
+          workDir,
+          "--skip-git-repo-check",
+          "--sandbox",
+          "read-only",
+          "--json",
+          "--output-schema",
+          schemaPath,
+          "--output-last-message",
+          answerPath,
+          "--color",
+          "never",
+          ...(model ? ["--model", model] : []),
+          "-",
+        ],
+      });
+      reader.finish();
+      if (call.signal.aborted) return { kind: "canceled" };
+      if (run.timedOut) return { kind: "timeout" };
+      const usage: JudgeCallUsage = {
+        providerCallId: stream.threadId ?? call.assignment.attemptId,
+        inputTokens: stream.inputTokens,
+        outputTokens: stream.outputTokens,
+        costUsd: null,
+      };
+      if (
+        run.teardown !== "not-needed" && run.teardown.status === "unconfirmed"
+      ) {
+        return {
+          kind: "failed",
+          reason: "the codex process could not be confirmed stopped",
+          usage,
+        };
+      }
+      if (run.code !== 0) {
+        return {
+          kind: "failed",
+          reason: `codex exited with code ${run.code}`,
+          usage,
+        };
+      }
+      const text = await Deno.readTextFile(answerPath).catch(() => "");
+      try {
+        return { kind: "answered", answer: JSON.parse(text), usage };
+      } catch {
+        return {
+          kind: "failed",
+          reason: "codex finished without a JSON answer",
+          usage,
+        };
+      }
+    } finally {
+      await Deno.remove(dirs.root, { recursive: true }).catch(() => undefined);
+    }
   };
 }

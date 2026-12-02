@@ -1,5 +1,10 @@
-import type { TicketSourceResponse } from "../../api/client.ts";
-import { DEFAULT_HOLD_LABEL, DEFAULT_START_LABEL } from "../issue-sources.ts";
+import type { TicketPresetId, TicketSourceResponse } from "../../api/client.ts";
+import {
+  DEFAULT_HOLD_LABEL,
+  DEFAULT_START_LABEL,
+  presetField,
+  presetOfPolicy,
+} from "../issue-sources.ts";
 import { ageOf, type SourceHealth, troubleOf } from "../issue-state.ts";
 
 /**
@@ -43,6 +48,8 @@ export type SettingsForm = {
   /** The Bakery member automatic starts run as. */
   readonly principalId: string | null;
   readonly people: readonly TriggerPerson[];
+  /** The built-in workflow the repository runs; the Workflow section changes it, and Save sends it with the rest of the policy. */
+  readonly preset: TicketPresetId | null;
 };
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -78,7 +85,7 @@ export function formOf(source: TicketSourceResponse | null): SettingsForm {
     ? null
     : record(policy.delegation);
   const planOnly = typeof labels.planOnly === "string" ? labels.planOnly : null;
-  const actors = delegation === null ? [] : delegation.githubActorIds;
+  const actors = delegation === null ? [] : delegation.externalActorIds;
   return {
     enabled: source?.enabled ?? false,
     start: text(labels.execute) || DEFAULT_START_LABEL,
@@ -98,6 +105,7 @@ export function formOf(source: TicketSourceResponse | null): SettingsForm {
         typeof id === "string" ? [{ id, login: null }] : []
       )
       : [],
+    preset: presetOfPolicy(policy),
   };
 }
 
@@ -119,6 +127,7 @@ export type SettingsProblems = {
   /** Automatic start needs someone to run as and at least one person to trigger it. */
   readonly principal?: "missing";
   readonly people?: "missing";
+  readonly workflow?: "missing";
 };
 
 const labelProblem = (value: string): "empty" | "unsafe" | undefined => {
@@ -149,6 +158,9 @@ export function problemsOf(form: SettingsForm): SettingsProblems {
     ...(form.automatic && form.people.length === 0
       ? { people: "missing" as const }
       : {}),
+    ...(form.automatic && form.preset === null
+      ? { workflow: "missing" as const }
+      : {}),
   };
 }
 
@@ -170,6 +182,7 @@ export function isDirty(
     form.hold !== saved.hold ||
     form.requireAcceptanceCriteria !== saved.requireAcceptanceCriteria ||
     form.approval !== saved.approval ||
+    form.preset !== saved.preset ||
     form.automatic !== saved.automatic ||
     (form.automatic &&
       (form.principalId !== saved.principalId ||
@@ -190,18 +203,18 @@ export function policyOfForm(form: SettingsForm): {
   };
   readonly delegation: {
     readonly principalId: string;
-    readonly githubActorIds: string[];
+    readonly externalActorIds: string[];
   } | null;
   readonly automatic: { readonly enabled: boolean };
   readonly readiness: { readonly requireAcceptanceCriteria: boolean };
   readonly approval: { readonly plan: "human_approval" | "automatic" };
-  readonly preset: "fixed-coding";
+  readonly preset?: TicketPresetId;
 } {
   const delegation = form.automatic && form.principalId !== null &&
       form.people.length > 0
     ? {
       principalId: form.principalId,
-      githubActorIds: form.people.map((person) => person.id),
+      externalActorIds: form.people.map((person) => person.id),
     }
     : null;
   return {
@@ -215,7 +228,7 @@ export function policyOfForm(form: SettingsForm): {
     automatic: { enabled: form.automatic },
     readiness: { requireAcceptanceCriteria: form.requireAcceptanceCriteria },
     approval: { plan: form.approval },
-    preset: "fixed-coding",
+    ...presetField(form.preset),
   };
 }
 
@@ -273,6 +286,11 @@ export type PreviewCounts = {
   readonly canStart: number;
   readonly waiting: number;
   readonly cannotStart: number;
+  /**
+   * Issues that wait only because their label was on before automatic starts
+   * were turned on: a person's Start work admits them (the server's count).
+   */
+  readonly labeledBeforeWindow: number;
   /** The oldest evaluation the counts rest on, or null when nothing was read. */
   readonly evaluatedAt: string | null;
 };
@@ -300,6 +318,7 @@ export function verdictOf(issue: CountableIssue): Verdict | null {
  */
 export function countsOf(
   issues: readonly CountableIssue[],
+  labeledBeforeWindow = 0,
 ): PreviewCounts {
   let canStart = 0;
   let waiting = 0;
@@ -318,5 +337,11 @@ export function countsOf(
       oldest = evaluatedAt;
     }
   }
-  return { canStart, waiting, cannotStart, evaluatedAt: oldest };
+  return {
+    canStart,
+    waiting,
+    cannotStart,
+    labeledBeforeWindow,
+    evaluatedAt: oldest,
+  };
 }

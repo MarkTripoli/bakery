@@ -5,6 +5,7 @@ import type { PreparedSecretInvoker } from "./prepared-secret-invoker.ts";
 import type { SkillMaterializer } from "./skill-materializer.ts";
 import type { RegistrationStore } from "./registration.ts";
 import type { EventSpool } from "./spool.ts";
+import type { RegistryAgentOffer } from "./agent-detection.ts";
 import type {
   ActiveAssignment,
   PendingHeartbeat,
@@ -21,7 +22,32 @@ import {
   createReadinessState,
   type ReadinessState,
 } from "./supervisor-readiness.ts";
-import type { RegistrationState, WorkerCommandOutcomeStatus } from "./types.ts";
+import type {
+  RegistrationState,
+  WorkerCommandOutcomeStatus,
+  WorkerInventoryComponent,
+  WorkerMaintenanceAssignment,
+} from "./types.ts";
+
+/** The part of the maintenance executor the supervisor drives. */
+export type SupervisorMaintenance = {
+  accept(assignments: readonly WorkerMaintenanceAssignment[]): Promise<void>;
+  claimsClosed(): boolean;
+  busy?(): boolean;
+  /** Managed components for the regular inventory report. */
+  inventoryComponents?(observedAt: string): Promise<WorkerInventoryComponent[]>;
+};
+export type SupervisorAgentDetection = {
+  detect(trigger: "refresh"): Promise<void>;
+  inventoryComponents(): WorkerInventoryComponent[];
+  detectWhenDue(): Promise<void> | null;
+  firstDetection(): Promise<void>;
+  setRegistryAgents?(agents: readonly RegistryAgentOffer[]): void;
+};
+export type SupervisorAccountFolders = {
+  sync(signal: AbortSignal): Promise<boolean>;
+};
+
 export type SupervisorState = {
   config: WorkerConfig;
   client: WorkerApiClient;
@@ -31,6 +57,9 @@ export type SupervisorState = {
   preparedSecretInvoker: PreparedSecretInvoker | null;
   skillMaterializer: Pick<SkillMaterializer, "prepare" | "recover"> | null;
   skillRecoveryComplete: boolean;
+  maintenance: SupervisorMaintenance | null;
+  agentDetection: SupervisorAgentDetection | null;
+  accountFolders: SupervisorAccountFolders | null;
   sleep: Sleep;
   processSessionId: string;
   processSessionGeneration: string;
@@ -92,6 +121,9 @@ export function createSupervisorState(options: {
   executor?: WorkerExecutor;
   preparedSecretInvoker?: PreparedSecretInvoker;
   skillMaterializer?: Pick<SkillMaterializer, "prepare" | "recover">;
+  maintenance?: SupervisorMaintenance;
+  agentDetection?: SupervisorAgentDetection;
+  accountFolders?: SupervisorAccountFolders;
   sleep: Sleep;
   monotonicNow?: () => number;
 }): SupervisorState {
@@ -105,6 +137,9 @@ export function createSupervisorState(options: {
     preparedSecretInvoker: options.preparedSecretInvoker ?? null,
     skillMaterializer: options.skillMaterializer ?? null,
     skillRecoveryComplete: false,
+    maintenance: options.maintenance ?? null,
+    agentDetection: options.agentDetection ?? null,
+    accountFolders: options.accountFolders ?? null,
     sleep: options.sleep,
     processSessionId: crypto.randomUUID(),
     processSessionGeneration: "0",

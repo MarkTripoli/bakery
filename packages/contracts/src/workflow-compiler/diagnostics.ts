@@ -16,6 +16,12 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "diagnostics_truncated",
     // The YAML 1.2 subset: what the YAML importer refuses before the JSON rules.
     "yaml_syntax_invalid",
+    "yaml_tab_indent",
+    "yaml_indent_mismatch",
+    "yaml_colon_in_value",
+    "yaml_colon_space_missing",
+    "yaml_quote_unclosed",
+    "yaml_bracket_unclosed",
     "yaml_multiple_documents",
     "yaml_alias_forbidden",
     "yaml_tag_forbidden",
@@ -66,6 +72,12 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "action_limits_invalid",
     "action_skills_invalid",
     "action_role_invalid",
+    "action_tools_invalid",
+    "workflow_tools_invalid",
+    "action_files_invalid",
+    "action_files_write_needs_grant",
+    "action_sealed_invalid",
+    "action_sealed_conflicts_files",
     "action_slots_invalid",
     "action_duplicate_field",
     "action_effect_key_required",
@@ -80,6 +92,7 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "reference_parallel_sibling",
     "reference_parallel_scope",
     "reference_repeat_scope",
+    "reference_each_scope",
     "reference_input_unknown",
     "reference_step_unknown",
     "reference_field_unknown",
@@ -96,9 +109,28 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "retry_exceeds_registry",
     "retry_fault_unsupported",
     "repeat_max_invalid",
+    "repeat_min_invalid",
+    "repeat_allow_invalid",
     "repeat_exceeds_policy",
+    "for_each_max_invalid",
+    "for_each_as_invalid",
+    "for_each_items_invalid",
+    "for_each_parallel_workspace_write",
+    "parallel_lanes_workspace_write",
+    // Calls and declared workflow outputs.
+    "call_shape_invalid",
+    "call_version_unavailable",
+    "call_child_invalid",
+    "call_input_unknown",
+    "call_input_missing",
+    "call_input_unusable",
+    "call_depth_exceeded",
+    "call_action_unsupported",
+    "call_output_unknown",
+    "workflow_outputs_invalid",
     "wait_shape_invalid",
     "wait_timeout_required",
+    "approval_wait_use_step",
     "parallel_lanes_invalid",
     "parallel_join_required",
     "parallel_failure_policy_required",
@@ -107,6 +139,10 @@ export const WORKFLOW_COMPILER_DIAGNOSTIC_CODES = Object.freeze(
     "expansion_attempts_exceeded",
     "expansion_wall_clock_exceeded",
     "expansion_cost_exceeded",
+    // The repair block: it reviews its own result, and nothing merges before a review.
+    "fix_loop_review_missing",
+    "fix_loop_review_not_last",
+    "merge_without_review",
   ] as const,
 );
 
@@ -131,6 +167,16 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   definition_key_forbidden: "An object member name is forbidden.",
   diagnostics_truncated: "Further diagnostics were omitted.",
   yaml_syntax_invalid: "The definition is not valid YAML 1.2.",
+  yaml_tab_indent:
+    "This line starts with a tab. YAML only allows spaces for indenting.",
+  yaml_indent_mismatch:
+    "This line is indented differently from the lines around it.",
+  yaml_colon_in_value:
+    "A colon inside this value starts a new field, so the value stops there.",
+  yaml_colon_space_missing: "This line needs a space after the colon.",
+  yaml_quote_unclosed: "A quote on this line never closes.",
+  yaml_bracket_unclosed:
+    "This value starts with a bracket that never closes, so YAML reads it as a list or a group of fields.",
   yaml_multiple_documents: "The YAML text must hold exactly one document.",
   yaml_alias_forbidden: "A YAML anchor or alias is not allowed.",
   yaml_tag_forbidden: "A YAML tag or directive is not allowed.",
@@ -180,6 +226,17 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   action_skills_invalid:
     "The declared skill versions are invalid or not sorted and unique.",
   action_role_invalid: "The declared step role is invalid.",
+  action_tools_invalid:
+    "The step's tools are not sorted, unique references to entries and allowed tools of the workflow tools section.",
+  workflow_tools_invalid:
+    "The tools section is not a map of named connections, each with sorted, unique allowed tools and seats.",
+  action_files_invalid:
+    "The files section is not a read and write list of known areas without repeats.",
+  action_files_write_needs_grant:
+    "A files section can only narrow the default write areas; writing anywhere else needs a person's grant.",
+  action_sealed_invalid: "The sealed field is true or false.",
+  action_sealed_conflicts_files:
+    "A sealed step reads only inputs and writes only outputs; a files section naming anything else contradicts it, so remove one of them.",
   action_slots_invalid:
     "A named input or output slot is invalid, repeated, or badly bound.",
   action_duplicate_field: "A field is supplied in two locations.",
@@ -196,6 +253,8 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "A reference reads a sibling lane without depending on it.",
   reference_parallel_scope: "A reference reads inside a parallel lane.",
   reference_repeat_scope: "A reference is outside the repeat scope.",
+  reference_each_scope:
+    "A reference reads a forEach item or step from outside that loop.",
   reference_input_unknown: "A reference names an undeclared input.",
   reference_step_unknown: "A reference names an unknown step.",
   reference_field_unknown: "A reference names an unknown field.",
@@ -211,9 +270,40 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
   retry_exceeds_registry: "The retry policy exceeds the registry limit.",
   retry_fault_unsupported: "A retry fault is not supported by the action.",
   repeat_max_invalid: "The repeat max is invalid.",
+  repeat_min_invalid: "The repeat min is invalid.",
+  repeat_allow_invalid: "The repeat allow is invalid.",
   repeat_exceeds_policy: "The repeat max exceeds the repair-cycle policy.",
+  for_each_max_invalid: "The forEach max must be a whole number from 1 to 12.",
+  for_each_as_invalid:
+    "The forEach item name is invalid or repeats an enclosing forEach's name.",
+  for_each_items_invalid: "The forEach items must be a list.",
+  for_each_parallel_workspace_write:
+    "A parallel forEach step cannot write to the workspace. Set maxConcurrency to 1 or narrow the step's files.write paths.",
+  parallel_lanes_workspace_write:
+    "Only one parallel lane can write to the workspace. Narrow this step's files.write, or set the parallel step's maxConcurrency to 1. A step with no files section writes the workspace.",
+  call_shape_invalid:
+    "A call needs a `call` object with a published `workflow` version id and, when the child declares inputs, a `with` object.",
+  call_version_unavailable:
+    "The called workflow version is not a published version of this organization.",
+  call_child_invalid: "The called workflow version does not compile.",
+  call_input_unknown:
+    "The call names an input the called workflow does not declare.",
+  call_input_missing:
+    "The call leaves out a required input of the called workflow.",
+  call_input_unusable:
+    "A value the call passes cannot stand where the called workflow reads that input.",
+  call_depth_exceeded:
+    "Calls nest at most two levels: a workflow, its child and that child's own child.",
+  call_action_unsupported:
+    "A called workflow cannot use `tool.call` yet: a tool pin belongs to the version that holds the step.",
+  call_output_unknown:
+    "Only an output the called workflow declares can be read from a call; its inner steps and its outcome are not readable.",
+  workflow_outputs_invalid:
+    "A workflow output must be a name mapped to a `$step` reference.",
   wait_shape_invalid: "The wait must declare a duration or an event.",
   wait_timeout_required: "An event wait requires a timeout.",
+  approval_wait_use_step:
+    "Wait for a person with a `uses: human.approval` step: Bakery creates the approval and the step waits for the decision.",
   parallel_lanes_invalid: "The parallel lanes are invalid.",
   parallel_join_required: "The parallel join policy must be explicit.",
   parallel_failure_policy_required:
@@ -224,6 +314,31 @@ export const WORKFLOW_COMPILER_MESSAGES: Readonly<
     "The worst-case attempt count exceeds the limit.",
   expansion_wall_clock_exceeded: "The worst-case duration exceeds the limit.",
   expansion_cost_exceeded: "The worst-case cost exceeds the limit.",
+  fix_loop_review_missing:
+    "A block that repairs must contain an independent review.",
+  fix_loop_review_not_last:
+    "The independent review must be the last step of a block that repairs.",
+  merge_without_review:
+    "A merge must come after an independent review in a workflow that repairs.",
+});
+
+export const WORKFLOW_COMPILER_FIXES: Readonly<
+  Partial<Record<WorkflowCompilerDiagnosticCode, string>>
+> = Object.freeze({
+  yaml_syntax_invalid:
+    "Look for a missing colon, quote or bracket just before it.",
+  yaml_tab_indent: "Replace the tabs with spaces.",
+  yaml_indent_mismatch:
+    "Line it up with the other fields at its level. Each level is two spaces.",
+  yaml_colon_in_value: "Put the whole value in quotes.",
+  yaml_colon_space_missing: "Add a space after the colon.",
+  yaml_quote_unclosed: "Add the closing quote at the end of the value.",
+  yaml_bracket_unclosed: "If the value is text, put all of it in quotes.",
+  definition_duplicate_key: "Keep one and delete the other.",
+  yaml_alias_forbidden: "Write the value out in full.",
+  yaml_tag_forbidden: "Write the value out in full.",
+  yaml_multiple_documents:
+    "Keep one document: delete the --- line and everything after it.",
 });
 
 export const WorkflowCompilerDiagnosticSchema = z.object({
@@ -236,6 +351,15 @@ export const WorkflowCompilerDiagnosticSchema = z.object({
   message: z.string().max(200).describe(
     "Fixed prose for the code; never contains a submitted key, value, identifier or expression.",
   ),
+  line: z.number().int().min(1).optional().describe(
+    "One-based line in the submitted text where a text-level fault was found; absent for faults located only by path.",
+  ),
+  column: z.number().int().min(1).optional().describe(
+    "One-based column on that line where the fault starts; present only with line.",
+  ),
+  fix: z.string().max(200).optional().describe(
+    "Fixed prose naming the likely fix for the code; never contains submitted text.",
+  ),
 }).strict().describe(
   "One workflow compiler finding, located by JSON Pointer and explained by fixed prose that never echoes submitted values.",
 );
@@ -244,7 +368,12 @@ export type WorkflowCompilerDiagnostic = {
   readonly path: string;
   readonly code: WorkflowCompilerDiagnosticCode;
   readonly message: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly fix?: string;
 };
+
+export type TextPosition = Readonly<{ line: number; column: number }>;
 
 /** One pointer segment: an array index, or a candidate field name to vet. */
 export type PointerSegment = string | number;
@@ -279,17 +408,27 @@ export function pointerOf(segments: readonly PointerSegment[]): string {
 export function diagnosticOf(
   path: string,
   code: WorkflowCompilerDiagnosticCode,
+  position?: TextPosition,
 ): WorkflowCompilerDiagnostic {
+  const fix = WORKFLOW_COMPILER_FIXES[code];
   return Object.freeze({
     path,
     code,
     message: WORKFLOW_COMPILER_MESSAGES[code],
+    ...(position === undefined
+      ? {}
+      : { line: position.line, column: position.column }),
+    ...(fix === undefined ? {} : { fix }),
   });
 }
 
 export type DiagnosticCollector = {
   /** Adds a diagnostic unless it is a duplicate or the cap was reached. */
-  add(path: string, code: WorkflowCompilerDiagnosticCode): void;
+  add(
+    path: string,
+    code: WorkflowCompilerDiagnosticCode,
+    position?: TextPosition,
+  ): void;
   /** Number of diagnostics held, not counting the truncation marker. */
   readonly size: number;
   /** True once a diagnostic was dropped for exceeding the cap. */
@@ -306,7 +445,7 @@ export function createDiagnosticCollector(
   const seen = new Set<string>();
   let truncated = false;
   return {
-    add(path, code) {
+    add(path, code, position) {
       const key = `${code}\u0000${path}`;
       if (seen.has(key)) return;
       if (held.length >= limit) {
@@ -314,7 +453,7 @@ export function createDiagnosticCollector(
         return;
       }
       seen.add(key);
-      held.push(diagnosticOf(path, code));
+      held.push(diagnosticOf(path, code, position));
     },
     get size() {
       return held.length;

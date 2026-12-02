@@ -11,7 +11,6 @@ function Default() {
     <SignInScreen
       email=""
       onBackToSignIn={() => {}}
-      onReturnToSignIn={() => {}}
       onEmailChange={() => {}}
       onPasswordChange={() => {}}
       onRetry={() => {}}
@@ -20,6 +19,7 @@ function Default() {
       onUseDifferentAccount={() => {}}
       password=""
       registerHref={REGISTER_PATH}
+      returnKept
       state="expired"
       variant="brand"
     />

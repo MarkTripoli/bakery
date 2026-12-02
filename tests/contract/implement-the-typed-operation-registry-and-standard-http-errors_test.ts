@@ -171,13 +171,13 @@ Deno.test("request and trace IDs are reused by action and problem response", asy
   const response = await createApiRouter({ registry }).fetch(
     new Request("http://test/v1/fail", {
       headers: {
-        "x-request-id": "req-fixed",
+        "x-request-id": "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d",
         traceparent: "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01",
       },
     }),
   );
   const body = await response.json();
-  assertEquals(body.requestId, "req-fixed");
+  assertEquals(body.requestId, "6f1c2b9e-3d4a-4f5b-8c7d-0e1f2a3b4c5d");
   assertEquals(body.traceId, "0123456789abcdef0123456789abcdef");
 });
 
@@ -227,6 +227,30 @@ Deno.test("path-only DELETE is bodyless and NoContent is an empty 204", async ()
   assertEquals(response.status, 204);
   assertEquals(await response.text(), "");
   assertEquals(seen, "00000000-0000-4000-8000-000000000001");
+});
+
+Deno.test("a DELETE with no route parameters and no input fields is bodyless too", async () => {
+  let calls = 0;
+  const registry = new ActionRegistry().register({
+    name: "health.delete-self-test" as CatalogActionName,
+    method: HttpMethod.Delete,
+    path: "/v1/health/self",
+    input: contractSchemas.Empty,
+    output: contractSchemas.NoContent,
+    policy: { type: "command", access: "Public" },
+    handler: () => {
+      calls += 1;
+      return null;
+    },
+  });
+  const response = await createApiRouter({ registry }).fetch(
+    new Request("http://test/v1/health/self", {
+      method: "DELETE",
+      headers: { "idempotency-key": "delete-self-1" },
+    }),
+  );
+  assertEquals(response.status, 204);
+  assertEquals(calls, 1);
 });
 
 Deno.test("unknown URLs return resource not found", async () => {
@@ -485,8 +509,9 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
   );
 
   const app = createApiRouter({ registry });
-  for (const [name, request] of httpCases) {
-    request.headers.set("x-request-id", `request-${name}`);
+  for (const [, request] of httpCases) {
+    const requestId = crypto.randomUUID();
+    request.headers.set("x-request-id", requestId);
     request.headers.set("traceparent", traceparent);
     const response = await app.fetch(request);
     const body = await response.json();
@@ -500,7 +525,7 @@ Deno.test("every task action has one fail-closed HTTP case", async () => {
       body.detail,
       englishCatalog["problems.AUTH_FORBIDDEN.description"],
     );
-    assertEquals(body.requestId, `request-${name}`);
+    assertEquals(body.requestId, requestId);
     assertEquals(body.traceId, "0123456789abcdef0123456789abcdef");
     assertEquals(JSON.stringify(body).includes("TASK_HANDLER_INVOKED"), false);
   }

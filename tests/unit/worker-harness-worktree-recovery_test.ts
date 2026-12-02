@@ -87,7 +87,7 @@ async function writeMarker(
   baseSha: string,
 ): Promise<void> {
   await Deno.writeTextFile(
-    harnessRestoreMarkerPath(stateDir),
+    harnessRestoreMarkerPath(stateDir, worktree),
     JSON.stringify({ worktree, baseSha }),
   );
 }
@@ -181,7 +181,9 @@ for (const variant of VARIANTS) {
         scratch.baseSha,
       );
       assertEquals(await porcelain(scratch.dir), "");
-      assertFalse(await exists(harnessRestoreMarkerPath(stateDir)));
+      assertFalse(
+        await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
+      );
       const checks = await executor.readinessChecks!();
       const git = checks.find((check) => check.checkId === "capability:git");
       assertEquals(git?.status, "pass");
@@ -247,7 +249,9 @@ Deno.test({
         await gitText(scratch.dir, ["rev-parse", "HEAD"]),
         scratch.baseSha,
       );
-      assertFalse(await exists(harnessRestoreMarkerPath(stateDir)));
+      assertFalse(
+        await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)),
+      );
       const checks = await executor.readinessChecks!();
       assertEquals(
         checks.find((check) => check.checkId === "capability:git")?.status,
@@ -381,7 +385,7 @@ Deno.test({
     );
     await waitFor(() => exists(`${scratch.dir}/fake-started`));
     const marker = JSON.parse(
-      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir)),
+      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir, scratch.dir)),
     );
     assertEquals(marker, { worktree: scratch.dir, baseSha: scratch.baseSha });
     // Readiness mid-run neither inspects nor resets the live clone.
@@ -394,7 +398,7 @@ Deno.test({
     controller.abort();
     await running;
     assertEquals(await porcelain(scratch.dir), "");
-    assertFalse(await exists(harnessRestoreMarkerPath(stateDir)));
+    assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
   },
 });
 
@@ -412,7 +416,7 @@ Deno.test({
       new AbortController().signal,
     );
     assertEquals(outcome.status, "completed");
-    assertFalse(await exists(harnessRestoreMarkerPath(stateDir)));
+    assertFalse(await exists(harnessRestoreMarkerPath(stateDir, scratch.dir)));
   },
 });
 

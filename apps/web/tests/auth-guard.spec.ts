@@ -1,5 +1,10 @@
-import { expect, test } from "@playwright/test";
-import { mockBootstrappedInstallation } from "./helpers/mock-session.ts";
+import { expect, type Page, test } from "@playwright/test";
+import {
+  mockAuthenticatedSession,
+  mockBootstrappedInstallation,
+} from "./helpers/mock-session.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
+import { shot } from "./helpers/real-api.ts";
 import { revealShellNavigation } from "./helpers/shell-navigation.ts";
 
 const AUTH_REQUIRED_PROBLEM = {
@@ -195,5 +200,134 @@ test.describe("route guard", () => {
 
     await expect(page.getByTestId("forbidden-state")).toBeVisible();
     await expect(page).toHaveURL("/organizations");
+  });
+});
+
+const CURRENT_SESSION = {
+  id: "00000000-0000-4000-8000-000000000002",
+  current: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  expiresAt: "2026-02-01T00:00:00.000Z",
+  userAgent: "Fixture Browser/1.0",
+  ipAddress: "127.0.0.1",
+};
+
+test.describe("sessions and expiry say only what is true", () => {
+  const returnNotice =
+    "After you sign in, Bakery takes you back to the page you were on, if you can still open it.";
+
+  const openExpired = async (page: Page, returnTo: string | null) => {
+    await mockBootstrappedInstallation(page);
+    await page.route(
+      "**/v1/me*",
+      (route) =>
+        route.fulfill({
+          status: 401,
+          headers: { "content-type": "application/problem+json" },
+          body: JSON.stringify(AUTH_REQUIRED_PROBLEM),
+        }),
+    );
+    await page.addInitScript((kept) => {
+      if (kept !== null) {
+        sessionStorage.setItem("bakery.auth.returnTo.v1", kept);
+      }
+    }, returnTo);
+    await page.goto("/sign-in?reason=expired");
+    await expect(page.getByTestId("sign-in-expired")).toBeVisible();
+  };
+
+  test("the expired notice promises a return only when a page was kept", async ({ page }) => {
+    await openExpired(page, "/settings/appearance");
+    await expect(page.getByText(returnNotice)).toBeVisible();
+  });
+
+  test("the expired notice is absent when no page was kept", async ({ page }) => {
+    await openExpired(page, null);
+    await expect(page.getByRole("button", { name: "Sign in again" }))
+      .toBeVisible();
+    await expect(page.getByText(returnNotice)).toHaveCount(0);
+  });
+
+  test("with no other session there is nothing to sign out", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    await page.goto("/settings/sessions");
+    await expect(page.getByText("There are no other active sessions."))
+      .toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Sign out all other sessions" }),
+    ).toHaveCount(0);
+
+    await page.goto("/settings/sessions/revoke");
+    await expect(page).toHaveURL("/settings/sessions");
+    await expect(page.getByText("There are no other active sessions."))
+      .toBeVisible();
+    await expect(page.getByText(/Sign out 0|Other sessions signed out/))
+      .toHaveCount(0);
+  });
+
+  test("signing out the other session stays on its success page", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    let revoked = false;
+    await page.route("**/v1/me/sessions", (route) =>
+      route.fulfill({
+        json: {
+          items: revoked ? [CURRENT_SESSION] : [CURRENT_SESSION, {
+            ...CURRENT_SESSION,
+            id: "00000000-0000-4000-8000-000000000003",
+            current: false,
+          }],
+        },
+      }));
+    await page.route("**/v1/me/sessions/revoke-others", (route) => {
+      revoked = true;
+      return route.fulfill({ json: { revokedCount: 1 } });
+    });
+    await page.goto("/settings/sessions/revoke");
+    await page.getByRole("button", { name: "Sign out 1 session" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Other sessions signed out" }),
+    ).toBeVisible();
+    await expect(page.getByText("Sign out 0 sessions")).toHaveCount(0);
+    await expect(page).toHaveURL("/settings/sessions/revoke");
+  });
+
+  test("an id that cannot be a session says it was not found and revokes nothing", async ({ page }) => {
+    await mockAuthenticatedSession(page);
+    const revokeCalls: string[] = [];
+    await page.route("**/v1/me/sessions", (route) =>
+      route.fulfill({
+        json: {
+          items: [CURRENT_SESSION, {
+            ...CURRENT_SESSION,
+            id: "00000000-0000-4000-8000-000000000003",
+            current: false,
+          }],
+        },
+      }));
+    await page.route("**/v1/me/sessions/**", (route) => {
+      revokeCalls.push(route.request().url());
+      return route.fulfill({ json: { revokedCount: 1 } });
+    });
+    await page.goto("/settings/sessions");
+    await page.goto("/settings/sessions/revoke?session=not-a-session");
+    await expect(page.getByText("This session wasn't found")).toBeVisible();
+    await expect(page.getByText("It may have already signed out."))
+      .toBeVisible();
+    await expect(page.getByText("Sign out other sessions?")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sign out \d/ }))
+      .toHaveCount(0);
+    expect(revokeCalls).toEqual([]);
+    if ((page.viewportSize()?.width ?? 1440) < 600) {
+      const selector = page.getByLabel("Settings sections, Active sessions");
+      const block = page.getByTestId("revoke-sessions-not-found");
+      expect((await block.boundingBox())?.x).toBe(
+        (await selector.boundingBox())?.x,
+      );
+    }
+    await shot(page, "revoke-session-not-found");
+    await page.getByRole("button", { name: "Back to sessions" }).click();
+    await expect(page).toHaveURL("/settings/sessions");
+    await expectBackSkipsDeadEnd(page, /\/settings\/sessions\/revoke/);
   });
 });

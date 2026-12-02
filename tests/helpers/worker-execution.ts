@@ -218,6 +218,31 @@ async function deleteWorkerOrganization(
   organizationId: string,
 ): Promise<void> {
   const organizationIds = [organizationId];
+  // A stored version names the run, step, attempt and agent session that made
+  // it, each by its own set-null foreign key. Deleting the steps below fires
+  // those one after another on the same row, and the second update re-checks
+  // the key the first one's cascade already removed (the row was changed
+  // earlier in this transaction), which Postgres rejects. Which row is hit
+  // first follows the table's physical order, so the failure appeared only in
+  // a long lane. Clear the names in one update first, so no cascade has a row
+  // left to change.
+  await pgDatabase.query(
+    `update bakery.storage_file_versions
+        set run_id = null, run_step_id = null, attempt_id = null,
+            agent_session_id = null
+      where organization_id = any($1::uuid[])
+        and (run_id is not null or run_step_id is not null
+             or attempt_id is not null or agent_session_id is not null)`,
+    [organizationIds],
+  );
+  await pgDatabase.query(
+    `update bakery.artifact_versions
+        set run_id = null, attempt_id = null, agent_session_id = null
+      where organization_id = any($1::uuid[])
+        and (run_id is not null or attempt_id is not null
+             or agent_session_id is not null)`,
+    [organizationIds],
+  );
   // Ledger rows are never deleted by the application; the fixture clears the
   // reservation link and the effects before the steps they reference.
   await pgDatabase.query(
@@ -243,6 +268,12 @@ async function deleteWorkerOrganization(
   );
   await pgDatabase.query(
     `delete from bakery.outbox
+      where organization_id = any($1::uuid[])`,
+    [organizationIds],
+  );
+  // Workflow starts' firings point at workflow versions and at runs.
+  await pgDatabase.query(
+    `delete from bakery.workflow_start_firings
       where organization_id = any($1::uuid[])`,
     [organizationIds],
   );
@@ -367,8 +398,18 @@ async function deleteWorkerOrganization(
 export async function openWorkerFixture(options: {
   skillFileRoot?: string;
   skillFileStore?: SkillFileStoreOperations;
+  pluginBrokerOperations?: NonNullable<
+    Parameters<typeof openAuthFixture>[0]
+  >["pluginBrokerOperations"];
+  pluginAuthoring?: Parameters<typeof openAuthFixture>[0] extends infer O
+    ? O extends { pluginAuthoring?: infer P } ? P : never
+    : never;
   env?: Record<string, string>;
   telemetry?: ExecutionTelemetry;
+  /** Answers remote MCP tool calls without a network (#436). */
+  mcpToolTransport?: Parameters<typeof openAuthFixture>[0] extends infer O
+    ? O extends { mcpToolTransport?: infer T } ? T : never
+    : never;
 } = {}): Promise<WorkerFixture> {
   let releaseFixture!: () => void;
   const turn = new Promise<void>((resolve) => releaseFixture = resolve);
@@ -406,6 +447,21 @@ export async function closeWorkerOrganization(
         where organization_id = $1`,
       [organizationId],
     );
+    // Evaluation rows reference cases, scorers and artifact versions without
+    // cascading; batches take their results and attempts with them.
+    for (
+      const table of [
+        "evaluation_batches",
+        "evaluation_datasets",
+        "evaluation_cases",
+        "evaluation_definitions",
+      ]
+    ) {
+      await pgDatabase.query(
+        `delete from bakery.${table} where organization_id = $1`,
+        [organizationId],
+      );
+    }
     await pgDatabase.query(
       `delete from bakery.artifact_versions
         where organization_id = $1`,
@@ -520,12 +576,53 @@ export async function closeWorkerScope(
 
 export async function closeWorkerFixture(
   fixture: WorkerFixture,
+  options: { failed?: boolean } = {},
 ): Promise<void> {
   try {
     await closeWorkerScope(fixture, fixture);
-    await fixture.close();
+    // A failing test must fail for its own reason, not for the pool's. When the
+    // body threw, a claim may still hold a transaction, and `pool.end()` waits
+    // for that client to come back - so teardown inherits whatever the
+    // database's statement timeout is and a quick assertion turns into a
+    // multi-minute hang with a database error at the end of it. Teardown is
+    // therefore bounded when the test already failed: the original error is the
+    // signal, and a teardown that cannot finish in time says so rather than
+    // pretending the slowness was the test.
+    await (options.failed
+      ? boundedClose(fixture, TEARDOWN_BUDGET_MS)
+      : fixture.close());
   } finally {
     fixture.releaseFixture();
+  }
+}
+
+/** Teardown is not allowed to outlive the failure it is cleaning up after. */
+const TEARDOWN_BUDGET_MS = 10_000;
+
+async function boundedClose(
+  fixture: WorkerFixture,
+  budgetMs: number,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const budget = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      resolve();
+    }, budgetMs);
+  });
+  const closed = fixture.close().catch(() => undefined);
+  try {
+    await Promise.race([closed, budget]);
+    if (timedOut) {
+      console.error(
+        `worker fixture teardown gave up after ${budgetMs}ms: a client is still checked out, so the pool was left open`,
+      );
+    }
+  } finally {
+    clearTimeout(timer);
+    // Let a close that finished late settle without holding the fixture lock.
+    void closed;
   }
 }
 
@@ -576,6 +673,8 @@ export async function workerRequest(
     idempotencyKey?: string;
     headers?: HeadersInit;
     includeWorkerSession?: boolean;
+    /** Defaults to POST; read routes (the tool gateway) need GET. */
+    method?: string;
   } = {},
 ): Promise<Response> {
   const headers = jsonHeaders({
@@ -588,9 +687,8 @@ export async function workerRequest(
   let requestBody = body;
   const mutationPath = path === "/v1/worker/claims" ||
     path === "/v1/worker/heartbeat" ||
-    /^\/v1\/worker\/attempts\/[^/]+\/(events|lease-renewals|result)$/.test(
-      path,
-    );
+    /^\/v1\/worker\/attempts\/[^/]+\/(events|lease-renewals|previews|handoff-manifests|result|session-tools|session-call|effective-tools|tool-invocations|local-tool-calls|local-tool-calls\/[^/]+\/outcome)$/
+      .test(path);
   if (mutationPath) {
     const host = await fixture.pgDatabase.query<{
       workerSessionId: string | null;
@@ -634,7 +732,7 @@ export async function workerRequest(
   }
   return await fixture.app.fetch(
     new Request(`${authTestOrigin}${path}`, {
-      method: "POST",
+      method: options.method ?? "POST",
       headers,
       body: JSON.stringify(requestBody),
     }),
@@ -649,6 +747,8 @@ export async function enrollWorker(
     slots?: number;
     idempotencyKey?: string;
     scope?: WorkerScope;
+    os?: string;
+    architecture?: string;
   } = {},
 ): Promise<Response> {
   return await adminRequest(
@@ -656,8 +756,8 @@ export async function enrollWorker(
     "/v1/worker-enrollments",
     {
       name: options.name ?? `issue39-host-${crypto.randomUUID()}`,
-      os: "linux",
-      architecture: "x64",
+      os: options.os ?? "linux",
+      architecture: options.architecture ?? "x64",
       capabilities: options.capabilities ?? ["git"],
       slots: options.slots ?? 1,
     },
@@ -678,6 +778,8 @@ export async function registerWorker(
     slots?: number;
     idempotencyKey?: string;
     protocolVersion?: number;
+    os?: string;
+    architecture?: string;
   } = {},
 ): Promise<Response> {
   const headers = jsonHeaders({
@@ -694,8 +796,8 @@ export async function registerWorker(
         enrollmentToken,
         workerCredential: credential,
         name: options.name ?? `issue39-worker-${crypto.randomUUID()}`,
-        os: "linux",
-        architecture: "x64",
+        os: options.os ?? "linux",
+        architecture: options.architecture ?? "x64",
         capabilities: options.capabilities ?? ["git"],
         toolchainVersions: { deno: "2.x" },
         slots: options.slots ?? 1,
@@ -713,6 +815,9 @@ export async function registeredWorker(
     enrollmentIdempotencyKey?: string;
     registrationIdempotencyKey?: string;
     scope?: WorkerScope;
+    /** Enrolled and registered OS; linux unless a test needs another host. */
+    os?: string;
+    architecture?: string;
   } = {},
 ): Promise<{
   enrollment: WorkerEnrollment;
@@ -727,6 +832,8 @@ export async function registeredWorker(
     slots: options.slots,
     idempotencyKey: options.enrollmentIdempotencyKey,
     scope: options.scope,
+    os: options.os,
+    architecture: options.architecture,
   });
   assertEquals(enrollmentResponse.status, 201);
   const enrollment = await enrollmentResponse.json() as WorkerEnrollment;
@@ -741,6 +848,8 @@ export async function registeredWorker(
       slots: options.slots,
       idempotencyKey: options.registrationIdempotencyKey,
       protocolVersion: 2,
+      os: options.os,
+      architecture: options.architecture,
     },
   );
   assertEquals(registrationResponse.status, 200);
@@ -788,6 +897,15 @@ export async function seedEligibleJob(
     action?: string;
     input?: Record<string, unknown>;
     legacy?: boolean;
+    /**
+     * Publish a workflow document the plan compiler accepts, declaring the
+     * `taskId` input a spawn supplies. The default keeps the flat-era
+     * `workflow: { kind: "fixed" }` marker, which the compiler rejects as an
+     * unknown field, so a run admitted from that version (a spawn) would be
+     * refused as not compilable, and a plan with no declared `taskId` refuses
+     * the spawn's inputs.
+     */
+    compilable?: boolean;
     skillRefs?: readonly { versionId: string; digest: string }[];
     agentConfig?: AgentVersionCreateConfig;
   } = {},
@@ -863,7 +981,12 @@ export async function seedEligibleJob(
     apiVersion: "bakery.dev/v1",
     kind: "workflow",
     name: `issue39-${suffix}`,
-    ...(options.legacy ? {} : { workflow: { kind: "fixed" } }),
+    ...(options.legacy || options.compilable
+      ? {}
+      : { workflow: { kind: "fixed" } }),
+    ...(options.compilable
+      ? { inputs: { taskId: { type: "uuid", required: true } } }
+      : {}),
     ...(fixtureAgentConfig === null
       ? {}
       : { agents: { [action]: ids.agentVersionId } }),

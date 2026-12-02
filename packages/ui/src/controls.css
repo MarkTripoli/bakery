@@ -9,7 +9,7 @@
 .ui-search-field__input,
 select,
 textarea,
-input:not([type="hidden"]) {
+input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
   min-block-size: var(--target-min);
   min-inline-size: var(--target-min);
 }
@@ -33,6 +33,10 @@ input:not([type="hidden"]) {
 .ui-segmented-control__item,
 .ui-tabs__tab {
   font: inherit;
+}
+
+.ui-tabs__tab > [data-ui-component="badge"] {
+  margin-inline-start: var(--space-2);
 }
 
 .ui-button,
@@ -102,6 +106,7 @@ input:not([type="hidden"]) {
   padding-inline: var(--space-3-5);
 }
 .ui-button:disabled,
+.ui-button[aria-disabled="true"],
 .ui-icon-button:disabled {
   cursor: not-allowed;
   opacity: .55;
@@ -118,7 +123,8 @@ input:not([type="hidden"]) {
    the three. --color-fg-muted would also clear the floor (7.29:1) but it is the
    token for text that is really pressable, so it made a disabled primary
    out-shout a disabled secondary and read as available. */
-[data-theme="dark"] .ui-button--primary:disabled {
+[data-theme="dark"] .ui-button--primary:disabled,
+[data-theme="dark"] .ui-button--primary[aria-disabled="true"] {
   background: var(--color-surface-subtle);
   border-color: var(--color-border);
   color: var(--color-fg-tertiary);
@@ -159,10 +165,55 @@ input:not([type="hidden"]) {
   display: grid;
   gap: var(--space-1);
 }
+.ui-combobox-field {
+  display: grid;
+  gap: var(--space-1);
+}
+/* A short field holds a short value: from the desktop width on. A phone gives every field the column. */
+@media (min-width: 744px) {
+  .ui-field--short,
+  .ui-combobox--short {
+    max-inline-size: var(--layout-field-short);
+  }
+}
 .ui-field--inline {
   align-items: center;
   column-gap: var(--space-6);
   grid-template-columns: var(--layout-field-label) minmax(0, 1fr);
+}
+/* A label-end action sits on the label's row, after the control in the DOM. */
+.ui-field--label-end {
+  column-gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.ui-field--label-end > label {
+  grid-column: 1;
+  grid-row: 1;
+}
+.ui-field--label-end > .ui-field__label-end {
+  align-self: baseline;
+  grid-column: 2;
+  grid-row: 1;
+  line-height: inherit;
+}
+.ui-field--label-end > :not(label):not(.ui-field__label-end) {
+  grid-column: 1 / -1;
+}
+/* On a touch screen the action is a full-size target; label and action then
+   share the row's centre line instead of the text baseline. */
+@media (pointer: coarse) {
+  .ui-field--label-end > label,
+  .ui-field--label-end > .ui-field__label-end {
+    align-self: center;
+  }
+  .ui-field__label-end .ui-link {
+    align-items: center;
+    display: inline-flex;
+    min-block-size: var(--target-coarse);
+    /* The touch target overhangs the row (less than the gap to the control)
+       so this row is no taller than the other labels. */
+    margin-block: calc((1lh - var(--target-coarse)) / 2);
+  }
 }
 .ui-field__heading {
   display: grid;
@@ -187,9 +238,18 @@ input:not([type="hidden"]) {
   color: var(--color-fg-muted);
   font: var(--type-hint);
 }
+.ui-field__counter {
+  color: var(--color-fg-muted);
+  font: var(--type-hint);
+  text-align: end;
+}
+.ui-field__counter[data-over] {
+  color: var(--color-destructive);
+}
 .ui-field__error {
   color: var(--color-destructive);
   font: var(--type-hint);
+  overflow-wrap: anywhere;
 }
 .ui-search-field {
   position: relative;
@@ -215,6 +275,9 @@ input:not([type="hidden"]) {
   gap: var(--space-2);
   font: var(--type-body);
   max-inline-size: 100%;
+}
+.ui-switch {
+  flex-wrap: nowrap;
 }
 .ui-checkbox input,
 .ui-radio input,
@@ -267,7 +330,8 @@ input:not([type="hidden"]) {
 /* A disabled switch reads as disabled at a glance: the track takes the disabled
    foreground instead of fading the whole control, and the label stays in the
    muted text colour so it can still be read. */
-.ui-switch[data-state="disabled"] {
+.ui-switch[data-state="disabled"],
+.ui-checkbox[data-state="disabled"] {
   color: var(--color-fg-muted);
 }
 .ui-switch input:disabled {
@@ -321,6 +385,38 @@ input:not([type="hidden"]) {
   gap: var(--space-1);
   max-inline-size: 100%;
   overflow-x: auto;
+  /* One row that scrolls sideways, with no scrollbar drawn: the fades below say
+     there is more. */
+  scrollbar-width: none;
+}
+.ui-tabs__list::-webkit-scrollbar {
+  display: none;
+}
+.ui-tabs__list[data-fade-left="true"],
+.ui-markdown__code[data-fade-left="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--space-6)
+  );
+}
+.ui-tabs__list[data-fade-right="true"],
+.ui-markdown__code[data-fade-right="true"] {
+  mask-image: linear-gradient(
+    to left,
+    transparent,
+    black var(--space-6)
+  );
+}
+.ui-tabs__list[data-fade-left="true"][data-fade-right="true"],
+.ui-markdown__code[data-fade-left="true"][data-fade-right="true"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--space-6),
+    black calc(100% - var(--space-6)),
+    transparent
+  );
 }
 .ui-tabs__tab {
   background: transparent;
@@ -393,9 +489,9 @@ input.ui-one-time-code-input[data-kind="totp"] {
   cursor: not-allowed;
   opacity: .55;
 }
-/* auth.css:8 `input[readonly]` — the attribute, not `:read-only`, which
-   would also tint a disabled input Paper leaves on the plain surface. */
-.ui-text-input[readonly] {
+.ui-text-input[readonly],
+.ui-field--textarea textarea[readonly]:not(.ui-text-input) {
+  border-color: var(--color-border);
   background: var(--color-surface-subtle);
 }
 .ui-password-input {
@@ -560,63 +656,12 @@ input.ui-password-input__field {
 .ui-task-composer textarea.ui-text-input {
   resize: vertical;
 }
-/* Its selects draw like the text fields beside them: the field font, the same
-   height and padding, and a drawn chevron in place of the browser's own. */
-.ui-task-composer .ui-combobox {
-  position: relative;
-}
-.ui-task-composer .ui-combobox select {
-  appearance: none;
-  box-sizing: border-box;
-  font: var(--type-field);
-  min-block-size: max(var(--size-control), var(--target-coarse));
-  padding-block: var(--space-2);
-  padding-inline: var(--space-3) var(--space-8);
-}
-.ui-task-composer .ui-combobox > .ui-icon {
-  display: block;
-  inset-block-end: var(--space-3);
-  inset-inline-end: var(--space-3);
-  pointer-events: none;
-  position: absolute;
-}
-.ui-task-composer__plan-first {
+.ui-task-composer__plan-first,
+.ui-task-composer__approval {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-inline-size: 0;
-}
-.ui-task-composer__presets {
-  border: var(--border-none);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: var(--space-0);
-  min-inline-size: 0;
-  padding: var(--space-0);
-}
-.ui-task-composer__presets legend {
-  font: var(--type-control);
-  margin-block-end: var(--space-2);
-  overflow-wrap: anywhere;
-  padding: var(--space-0);
-}
-.ui-task-composer__setup {
-  background: var(--color-status-warning-surface);
-  border-radius: var(--radius-control);
-  color: var(--color-status-warning);
-  font: var(--type-hint);
-  margin: var(--space-0);
-  overflow-wrap: anywhere;
-  padding: var(--space-3) var(--space-4);
-}
-.ui-task-composer__setup p {
-  font: var(--type-control);
-  margin: var(--space-0);
-}
-.ui-task-composer__setup ul {
-  margin: var(--space-2) var(--space-0) var(--space-0);
-  padding-inline-start: var(--space-5);
 }
 .ui-task-composer__actions {
   display: flex;
@@ -736,6 +781,10 @@ input.ui-password-input__field {
   list-style: none;
   min-block-size: max(var(--size-control), var(--target-min));
 }
+.ui-disclosure[data-variant="row"] > .ui-disclosure__summary {
+  display: flex;
+  justify-content: space-between;
+}
 .ui-disclosure__summary::-webkit-details-marker {
   display: none;
 }
@@ -748,4 +797,9 @@ input.ui-password-input__field {
 }
 .ui-disclosure__body {
   padding-block-start: var(--space-2);
+}
+/* Disclosures that sit side by side share one row; the one that opens takes the
+   whole row, so what it shows has the width of the section. */
+.ui-inline > .ui-disclosure[open] {
+  flex: 1 1 100%;
 }

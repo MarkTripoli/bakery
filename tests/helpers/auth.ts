@@ -9,6 +9,7 @@ import { integrationsBakeryMigrationSource } from "../../apps/server/src/modules
 import { deliveryBakeryMigrationSource } from "../../apps/server/src/modules/delivery/migrations.ts";
 import { mcpBakeryMigrationSource } from "../../apps/server/src/modules/mcp/migrations.ts";
 import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/knowledge/migrations.ts";
+import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
 import {
   authBakeryMigrationSource,
   betterAuthMigrationSource,
@@ -27,6 +28,7 @@ import {
   openDatabase,
   openPgDatabase,
   type PgDatabase,
+  SERVER_POOL_MAX,
 } from "../../apps/server/src/platform/database.ts";
 import { migrateData } from "../../apps/server/src/platform/data-migrate.ts";
 import {
@@ -38,7 +40,9 @@ import {
 import {
   readRuntimeConfig,
   readTestDatabaseConfig,
+  readTestDatabaseResetOptions,
 } from "../../packages/config/src/env.ts";
+import { resetToMigratedBaseline } from "./migrated-database.ts";
 import { parseTotpSecret, totpCode } from "./totp.ts";
 
 export const authTestOrigin = "http://127.0.0.1:8788";
@@ -121,12 +125,15 @@ export function nextClientEnv(): SyntheticClientEnv {
   return { remoteAddr: { transport: "tcp", hostname, port: 1 } };
 }
 
+let openAuthFixtureCount = 0;
+
 export async function openAuthFixture(options: {
   databaseConfig?: ReturnType<typeof readTestDatabaseConfig>;
   secretsKey?: Parameters<typeof createApp>[0]["config"]["secretsKey"];
   secretsFetch?: typeof fetch;
   /** GitHub App API port; tests pass the fake from fake-github-app.ts. */
   githubAppClient?: Parameters<typeof createApp>[0]["githubAppClient"];
+  oauth2Fetch?: Parameters<typeof createApp>[0]["oauth2Fetch"];
   /** Telemetry the execution routes tell about renewals, completions and settlements. */
   telemetry?: Parameters<typeof createApp>[0]["telemetry"];
   /** Token broker the app's API and a test's reconcile share. */
@@ -136,6 +143,8 @@ export async function openAuthFixture(options: {
   /** Ticket reads and fact index of the ticket routes; tests pass in-memory ones. */
   ticketReader?: Parameters<typeof createApp>[0]["ticketReader"];
   ticketFactIndex?: Parameters<typeof createApp>[0]["ticketFactIndex"];
+  ticketNoteWriter?: Parameters<typeof createApp>[0]["ticketNoteWriter"];
+  ticketCreator?: Parameters<typeof createApp>[0]["ticketCreator"];
   publicOrigin?: string;
   secret?: string;
   installationPolicy?: InstallationSettingsUpdate;
@@ -145,8 +154,31 @@ export async function openAuthFixture(options: {
   draftIsolation?: Parameters<typeof createApp>[0]["draftIsolation"];
   skillFileRoot?: string;
   skillFileStore?: SkillFileStoreOperations;
+  pluginBrokerOperations?: Parameters<
+    typeof createApp
+  >[0]["pluginBrokerOperations"];
+  /** Plugin generator and preview runtime for authoring runs (#45); tests script both. */
+  pluginAuthoring?: Parameters<typeof createApp>[0]["pluginAuthoring"];
+  /** Where a skill source is read again for an update; tests inject a fake so none reaches the network. */
+  skillSourceAdapter?: Parameters<typeof createApp>[0]["skillSourceAdapter"];
   /** Skill storage verification probe; tests inject one so none reaches R2. */
   skillStorageProbe?: Parameters<typeof createApp>[0]["skillStorageProbe"];
+  emailSend?: Parameters<typeof createApp>[0]["emailSend"];
+  mcpToolTransport?: Parameters<typeof createApp>[0]["mcpToolTransport"];
+  /** Backup destination test; tests inject one so none reaches a real bucket. */
+  backupDestinationProbe?: Parameters<
+    typeof createApp
+  >[0]["backupDestinationProbe"];
+  /** Destination host resolver; tests inject one so none touches real DNS. */
+  backupDestinationResolver?: Parameters<
+    typeof createApp
+  >[0]["backupDestinationResolver"];
+  /** Telemetry destinations the Monitoring routes manage; tests share a fan-out. */
+  telemetryDestinations?: Parameters<
+    typeof createApp
+  >[0]["telemetryDestinations"];
+  /** Alert channel dependencies; tests share a fetch and an address policy. */
+  alertChannels?: Parameters<typeof createApp>[0]["alertChannels"];
   /** Extra runtime environment, such as the server budget policy. */
   env?: Record<string, string>;
 } = {}) {
@@ -181,6 +213,7 @@ export async function openAuthFixture(options: {
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ]);
     await migrateData(database, [
       ...bakeryDataMigrations,
@@ -216,7 +249,8 @@ export async function openAuthFixture(options: {
       );
     }
     runtimeDatabase = openDatabase(appUrl);
-    runtimePgDatabase = openPgDatabase(appUrl);
+    // The in-process server pool is sized like the real server's.
+    runtimePgDatabase = openPgDatabase(appUrl, SERVER_POOL_MAX);
     const config = readRuntimeConfig({
       BAKERY_ENV: "test",
       BAKERY_APP_DATABASE_URL: appUrl,
@@ -250,13 +284,25 @@ export async function openAuthFixture(options: {
       collaborationSocket: options.collaborationSocket,
       secretsFetch: options.secretsFetch,
       githubAppClient: options.githubAppClient,
+      oauth2Fetch: options.oauth2Fetch,
       telemetry: options.telemetry,
       installationTokenBroker: options.installationTokenBroker,
       ticketReader: options.ticketReader,
       ticketFactIndex: options.ticketFactIndex,
+      ticketNoteWriter: options.ticketNoteWriter,
+      ticketCreator: options.ticketCreator,
       draftIsolation: options.draftIsolation,
       skillFileStore: options.skillFileStore,
+      pluginBrokerOperations: options.pluginBrokerOperations,
+      pluginAuthoring: options.pluginAuthoring,
+      skillSourceAdapter: options.skillSourceAdapter,
       skillStorageProbe: options.skillStorageProbe,
+      backupDestinationProbe: options.backupDestinationProbe,
+      backupDestinationResolver: options.backupDestinationResolver,
+      emailSend: options.emailSend,
+      mcpToolTransport: options.mcpToolTransport,
+      telemetryDestinations: options.telemetryDestinations,
+      alertChannels: options.alertChannels,
     });
     const originalFetch = app.fetch.bind(app);
     app.fetch = (
@@ -276,6 +322,7 @@ export async function openAuthFixture(options: {
       headers.set(REMOTE_ADDRESS_HEADER, nextClientEnv().remoteAddr.hostname);
       return originalHandler(new Request(request, { headers }));
     };
+    openAuthFixtureCount += 1;
     return {
       app,
       auth,
@@ -297,12 +344,23 @@ export async function openAuthFixture(options: {
             ],
           );
         }
-        await Promise.all([
-          closePgDatabase(runtimePgDatabase!),
-          closeDatabase(runtimeDatabase!),
-          closePgDatabase(pgDatabase),
-          closeDatabase(database),
-        ]);
+        openAuthFixtureCount -= 1;
+        try {
+          const resetOptions = readTestDatabaseResetOptions();
+          if (openAuthFixtureCount === 0 && resetOptions.confirmation) {
+            await resetToMigratedBaseline(database, pgDatabase, {
+              targetUrl: url,
+              ...resetOptions,
+            });
+          }
+        } finally {
+          await Promise.all([
+            closePgDatabase(runtimePgDatabase!),
+            closeDatabase(runtimeDatabase!),
+            closePgDatabase(pgDatabase),
+            closeDatabase(database),
+          ]);
+        }
       },
     };
   } catch (error) {
@@ -409,6 +467,18 @@ export async function cleanupAuthFixture(
     [userIds],
   );
   await pgDatabase.query(
+    `delete from bakery.password_reset_links
+     where principal_id = any(
+       select id from bakery.principals
+       where provider_user_id = any($1::uuid[])
+     )
+        or issued_by_principal_id = any(
+          select id from bakery.principals
+          where provider_user_id = any($1::uuid[])
+        )`,
+    [userIds],
+  );
+  await pgDatabase.query(
     `delete from bakery.permission_grants
      where principal_id = any(
        select id from bakery.principals
@@ -470,6 +540,16 @@ export async function cleanupAuthFixture(
     [userIds],
   );
   await deleteSkillStorageRows(
+    pgDatabase,
+    `select id from bakery.principals where provider_user_id = any($1::uuid[])`,
+    [userIds],
+  );
+  await deleteBackupSettingsRows(
+    pgDatabase,
+    `select id from bakery.principals where provider_user_id = any($1::uuid[])`,
+    [userIds],
+  );
+  await deleteAlertChannelRows(
     pgDatabase,
     `select id from bakery.principals where provider_user_id = any($1::uuid[])`,
     [userIds],
@@ -632,6 +712,101 @@ export async function deleteSkillStorageRows(
     ...deleted.rows.flatMap((row) => row.secretId ? [row.secretId] : []),
     ...stray.rows.map((row) => row.id),
   ];
+  if (secretIds.length === 0) return;
+  await pgDatabase.query(
+    "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",
+    [secretIds],
+  );
+  await pgDatabase.query(
+    "delete from bakery.secret_versions where secret_id = any($1::uuid[])",
+    [secretIds],
+  );
+  await pgDatabase.query(
+    "delete from bakery.secrets where id = any($1::uuid[])",
+    [secretIds],
+  );
+}
+
+/**
+ * Removes the installation backup settings and the sealed off-site credential
+ * secrets that principals the subquery selects wrote, so those principals can
+ * be deleted (#80 S1b; `bakery.secret_versions.created_by` references them).
+ */
+export async function deleteBackupSettingsRows(
+  pgDatabase: Awaited<ReturnType<typeof openAuthFixture>>["pgDatabase"],
+  principals: string,
+  values: unknown[],
+): Promise<void> {
+  await pgDatabase.query(
+    `delete from bakery.backup_schedule_settings
+      where updated_by in (${principals})`,
+    values,
+  );
+  const deleted = await pgDatabase.query<{ secretId: string | null }>(
+    `delete from bakery.backup_offsite_settings
+      where updated_by in (${principals})
+         or secret_id in (
+           select secret_id from bakery.secret_versions
+            where created_by in (${principals}))
+      returning secret_id as "secretId"`,
+    values,
+  );
+  const stray = await pgDatabase.query<{ id: string }>(
+    `select distinct secret_id as id from bakery.secret_versions
+      where created_by in (${principals})
+        and secret_id in (select id from bakery.secrets
+          where organization_id is null and provider = 's3-backup')`,
+    values,
+  );
+  const secretIds = [
+    ...deleted.rows.flatMap((row) => row.secretId ? [row.secretId] : []),
+    ...stray.rows.map((row) => row.id),
+  ];
+  if (secretIds.length === 0) return;
+  await pgDatabase.query(
+    "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",
+    [secretIds],
+  );
+  await pgDatabase.query(
+    "delete from bakery.secret_versions where secret_id = any($1::uuid[])",
+    [secretIds],
+  );
+  await pgDatabase.query(
+    "delete from bakery.secrets where id = any($1::uuid[])",
+    [secretIds],
+  );
+}
+
+/**
+ * Removes alert channels and their installation-owned signing secrets that
+ * reference a principal the subquery selects, so those principals can be
+ * deleted. Deleting a channel leaves its sealed secret behind (the application
+ * role cannot delete it), so the secrets go by provider and author.
+ */
+export async function deleteAlertChannelRows(
+  pgDatabase: Awaited<ReturnType<typeof openAuthFixture>>["pgDatabase"],
+  principals: string,
+  values: unknown[],
+): Promise<void> {
+  await pgDatabase.query(
+    `delete from bakery.alert_channels
+      where created_by in (${principals}) or updated_by in (${principals})`,
+    values,
+  );
+  // A rule an administrator changed names that principal; the rule stays.
+  await pgDatabase.query(
+    `update bakery.alert_rules set updated_by = null
+      where updated_by in (${principals})`,
+    values,
+  );
+  const stray = await pgDatabase.query<{ id: string }>(
+    `select distinct secret_id as id from bakery.secret_versions
+      where created_by in (${principals})
+        and secret_id in (select id from bakery.secrets
+          where organization_id is null and provider = 'alerts')`,
+    values,
+  );
+  const secretIds = stray.rows.map((row) => row.id);
   if (secretIds.length === 0) return;
   await pgDatabase.query(
     "update bakery.secrets set active_version_id = null where id = any($1::uuid[])",

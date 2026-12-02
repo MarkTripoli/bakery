@@ -1,22 +1,6 @@
-/**
- * The workflow as the editor draws it (#67, slice 1 of the owner's spec): a
- * definition's nodes turned into the cards and groups a person sees, top to
- * bottom. One model, two renderings — the diagram and the phone outline — so
- * the two cannot drift.
- *
- * The definition is the server's own node tree (`WorkflowNode`): a sequence of
- * nodes, each an action, a branch with two arms, a parallel with lanes, a
- * repeat, or a wait. Slice 1 draws all of them and edits only the actions in a
- * straight line; a group a person cannot change says "Edited in code".
- *
- * Nothing is ever left out of the drawing (design-ux's ruling on #67, comment
- * 6917906748): a step Bakery knows but can only change in code is drawn as its
- * own card marked "Edited in code", a step it cannot read is drawn as a card
- * that needs setup, and a group holds its place even when it is empty. The only
- * case that draws no steps is a definition whose list of steps cannot be read
- * at all, and the page says so in a notice rather than showing an empty editor.
- */
-
+import { APPROVAL_ACTION, approvalOfNode } from "./approval-step.ts";
+import { NOTIFY_ACTION, notifyOfNode } from "./notify-step.ts";
+import { TASK_ACTION, taskOfNode } from "./task-step.ts";
 import { ACTION_TITLES, PICKER_STEPS } from "./workflow-state.ts";
 
 /**
@@ -43,6 +27,18 @@ export type TreeStep = {
    * "Add a step" list does not offer, or a setting the panel cannot show.
    */
   readonly codeOnly?: boolean;
+  readonly name?: string;
+  readonly description?: string;
+  readonly role?: string;
+  readonly end?: true;
+};
+
+export type TreeLoop = {
+  readonly min: number | null;
+  readonly max: number;
+  readonly allow: number | null;
+  readonly fix: boolean;
+  readonly path: readonly (string | number)[];
 };
 
 /** A group the editor draws but does not let anyone change in slice 1. */
@@ -50,15 +46,25 @@ export type TreeGroup = {
   readonly kind: "group";
   /** A stable id for the group, so selecting it opens its panel. */
   readonly id: string;
-  /** What the group is called: "Yes", "Otherwise", "At the same time", "Repeat", "Wait". */
   readonly label: GroupLabel;
+  readonly max?: number;
+  readonly loop?: TreeLoop;
   /** The nodes inside it, drawn under the label. */
   readonly children: readonly TreeNode[];
+  readonly lanes?: readonly (readonly TreeNode[])[];
   /** How the definition states it, so the page can say it is code-only. */
   readonly editedInCode: true;
 };
 
-export type GroupLabel = "yes" | "otherwise" | "together" | "repeat" | "wait";
+export type GroupLabel =
+  | "yes"
+  | "otherwise"
+  | "together"
+  | "repeat"
+  | "fix"
+  | "each"
+  | "call"
+  | "wait";
 
 export type TreeNode = TreeStep | TreeGroup;
 
@@ -83,6 +89,76 @@ const record = (value: unknown): Record<string, unknown> =>
 
 const text = (value: unknown): string => typeof value === "string" ? value : "";
 
+function withKind(node: Record<string, unknown>): Record<string, unknown> {
+  if (text(node.kind) !== "" || typeof node.uses === "string") return node;
+  if (node.branch !== undefined) {
+    const branch = record(node.branch);
+    return {
+      ...node,
+      kind: "branch",
+      when: branch.when,
+      then: branch.then,
+      else: branch.else,
+    };
+  }
+  if (node.repeat !== undefined) {
+    const repeat = record(node.repeat);
+    return {
+      ...node,
+      kind: "repeat",
+      min: repeat.min,
+      max: repeat.max,
+      allow: repeat.allow,
+      seed: repeat.seed,
+      steps: repeat.steps,
+    };
+  }
+  if (node.parallel !== undefined) {
+    const parallel = record(node.parallel);
+    return {
+      ...node,
+      kind: "parallel",
+      lanes: parallel.branches ?? parallel.lanes,
+    };
+  }
+  if (node.forEach !== undefined) {
+    const each = record(node.forEach);
+    return { ...node, kind: "forEach", max: each.max, steps: each.steps };
+  }
+  if (node.call !== undefined) return { ...node, kind: "call" };
+  if (node.wait !== undefined) return { ...node, kind: "wait" };
+  if (Array.isArray(node.steps)) return { ...node, kind: "sequence" };
+  return node;
+}
+
+function presentation(
+  node: Record<string, unknown>,
+): Pick<TreeStep, "name" | "description" | "role"> {
+  const name = text(node.name);
+  const description = text(node.description);
+  const role = text(node.role);
+  return {
+    ...(name === "" ? {} : { name }),
+    ...(description === "" ? {} : { description }),
+    ...(role === "" ? {} : { role }),
+  };
+}
+
+const PLAN_GATE = '$input.gates == "plan"';
+
+function planGateApproval(
+  node: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (typeof node.when !== "string" || node.when.trim() !== PLAN_GATE) {
+    return undefined;
+  }
+  const then = Array.isArray(node.then) ? node.then : [];
+  const other = Array.isArray(node.else) ? node.else : [];
+  if (then.length !== 1 || other.length !== 0) return undefined;
+  const only = record(then[0]);
+  return only.uses === "human.approval" ? only : undefined;
+}
+
 /** Every action the shared registry knows, by the name a step runs it under. */
 const KNOWN_ACTIONS: ReadonlySet<string> = new Set(Object.keys(ACTION_TITLES));
 
@@ -99,6 +175,9 @@ const DEFAULT_RETRY = { maxAttempts: 1, backoffMs: 0, on: [] as unknown[] };
 function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
   if (!KNOWN_ACTIONS.has(uses)) return false;
   if (!ADDABLE_ACTIONS.has(uses)) return true;
+  if (uses === APPROVAL_ACTION && approvalOfNode(node) === null) return true;
+  if (uses === NOTIFY_ACTION && notifyOfNode(node) === null) return true;
+  if (uses === TASK_ACTION && taskOfNode(node) === null) return true;
   if (node.if !== undefined) return true;
   if (node.retry !== undefined) {
     const retry = record(node.retry);
@@ -112,9 +191,88 @@ function isCodeOnly(node: Record<string, unknown>, uses: string): boolean {
     }
   }
   if (node.limits !== undefined) return true;
+  // A step that says what it may read and write (#448) is changed in code: the
+  // panel cannot show it, so a visual edit must never drop the key.
+  if (node.sealed !== undefined || node.files !== undefined) return true;
   if (node.effectKey !== undefined) return true;
   if (Array.isArray(node.checks) && node.checks.length > 0) return true;
   return Array.isArray(node.needs) && node.needs.length > 0;
+}
+
+/** The actions a repeat must run to be named "Fix until it passes" (#62). */
+const FIX_ACTION = "harness.repair";
+const REVIEW_ACTION = "review.independent";
+
+export type BlockKind =
+  | "approval"
+  | "if"
+  | "fix"
+  | "repeat"
+  | "together"
+  | "each"
+  | "call"
+  | "wait"
+  | "sequence";
+
+export function planGateOf(
+  raw: unknown,
+): Record<string, unknown> | undefined {
+  const node = withKind(record(raw));
+  return text(node.kind) === "branch" ? planGateApproval(node) : undefined;
+}
+
+export function blockKindOf(raw: unknown): BlockKind | null {
+  const node = withKind(record(raw));
+  const kind = text(node.kind);
+  if (kind === "branch") {
+    return planGateApproval(node) === undefined ? "if" : "approval";
+  }
+  if (kind === "repeat") {
+    return fixLimitOf(node) === undefined ? "repeat" : "fix";
+  }
+  if (kind === "parallel") return "together";
+  if (kind === "forEach") return "each";
+  if (kind === "call" || kind === "wait" || kind === "sequence") return kind;
+  return null;
+}
+
+/**
+ * The most tries of a repeat that fixes and then reviews, or undefined for any
+ * other repeat (#62). Its own steps must include a repair and end with an
+ * independent review; a repeat with no readable limit keeps the word "Repeat",
+ * because the block would otherwise name a limit it cannot state.
+ */
+function fixLimitOf(node: Record<string, unknown>): number | undefined {
+  const body = Array.isArray(node.steps) ? node.steps : [];
+  const uses = body.map((step) => text(record(step).uses));
+  if (!uses.includes(FIX_ACTION)) return undefined;
+  if (uses[uses.length - 1] !== REVIEW_ACTION) return undefined;
+  return maxOf(node);
+}
+
+function maxOf(node: Record<string, unknown>): number | undefined {
+  const max = node.max;
+  return typeof max === "number" && Number.isInteger(max) && max >= 1
+    ? max
+    : undefined;
+}
+
+function wholeOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1
+    ? value
+    : null;
+}
+
+function loopOf(
+  node: Record<string, unknown>,
+  path: readonly (string | number)[],
+  fix: boolean,
+): TreeLoop | undefined {
+  const max = maxOf(node);
+  if (max === undefined) return undefined;
+  const min = wholeOrNull(node.min);
+  const allow = wholeOrNull(node.allow);
+  return { min, max, allow, fix, path };
 }
 
 /**
@@ -133,7 +291,12 @@ export function treeOf(definition: unknown): Tree {
     });
   }
   const counter = { next: 0 };
-  const drawn = spec.steps.flatMap((node) => drawNode(node, counter));
+  const flat = drawNodes(spec.steps, counter, ["steps"]);
+  const last = flat[flat.length - 1];
+  const drawn = last !== undefined && last.kind === "step" &&
+      last.uses === "workflow.stop" && last.problem === undefined
+    ? [...flat.slice(0, -1), { ...last, end: true as const }]
+    : flat;
   return Object.freeze({
     nodes: drawn,
     stepCount: drawn.reduce((all, node) => all + countSteps(node), 0),
@@ -146,8 +309,11 @@ export function treeOf(definition: unknown): Tree {
 function drawNodes(
   nodes: readonly unknown[],
   counter: { next: number },
+  path: readonly (string | number)[],
 ): readonly TreeNode[] {
-  return nodes.flatMap((node) => drawNode(node, counter));
+  return nodes.flatMap((node, index) =>
+    drawNode(node, counter, [...path, index])
+  );
 }
 
 /** The id a node the editor cannot name still needs, so it can be drawn. */
@@ -164,6 +330,7 @@ function anonymousId(counter: { next: number }, held: string): string {
 function drawNode(
   raw: unknown,
   counter: { next: number },
+  path: readonly (string | number)[],
 ): readonly TreeNode[] {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return [{
@@ -175,7 +342,7 @@ function drawNode(
       code: JSON.stringify(raw).slice(0, 120),
     }];
   }
-  const node = record(raw);
+  const node = withKind(record(raw));
   const kind = text(node.kind);
   if (kind === "action" || kind === "") {
     const id = text(node.id);
@@ -199,64 +366,115 @@ function drawNode(
       uses,
       agentVersionId: agentVersionId === "" ? null : agentVersionId,
       codeOnly: isCodeOnly(node, uses),
+      ...presentation(node),
     }];
   }
   if (kind === "sequence") {
-    return drawNodes(Array.isArray(node.steps) ? node.steps : [], counter);
+    return drawNodes(
+      Array.isArray(node.steps) ? node.steps : [],
+      counter,
+      [...path, "steps"],
+    );
   }
   if (kind === "branch") {
+    const approval = planGateApproval(node);
+    if (approval !== undefined) {
+      const id = text(node.id);
+      return [{
+        kind: "step",
+        id: id === "" ? anonymousId(counter, "approval") : id,
+        uses: "human.approval",
+        agentVersionId: null,
+        ...presentation(approval),
+      }];
+    }
     // Both arms are always drawn, even the one with no steps in it: a person
     // who cannot see an empty arm cannot tell it apart from a missing one.
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
       label: "yes",
-      children: drawNodes(Array.isArray(node.then) ? node.then : [], counter),
+      children: drawNodes(Array.isArray(node.then) ? node.then : [], counter, [
+        ...path,
+        "then",
+      ]),
       editedInCode: true,
     }, {
       kind: "group",
       id: anonymousId(counter, "group"),
       label: "otherwise",
-      children: drawNodes(Array.isArray(node.else) ? node.else : [], counter),
+      children: drawNodes(Array.isArray(node.else) ? node.else : [], counter, [
+        ...path,
+        "else",
+      ]),
       editedInCode: true,
     }];
   }
   if (kind === "parallel") {
     const lanes = Array.isArray(node.lanes) ? node.lanes : [];
-    const children = lanes.flatMap((lane) => {
+    const drawn = lanes.map((lane, index) => {
       const held = record(lane).steps;
-      return drawNodes(Array.isArray(held) ? held : [], counter);
+      return drawNodes(
+        Array.isArray(held) ? held : [],
+        counter,
+        [...path, "lanes", index, "steps"],
+      );
     });
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
       label: "together",
-      children,
+      children: drawn.flat(),
+      ...(drawn.length > 1 ? { lanes: drawn } : {}),
       editedInCode: true,
     }];
   }
   if (kind === "repeat") {
     const seed = record(node.seed);
     const seedNodes = seed.form === "sequence"
-      ? drawNodes(Array.isArray(seed.steps) ? seed.steps : [], counter)
+      ? drawNodes(
+        Array.isArray(seed.steps) ? seed.steps : [],
+        counter,
+        [...path, "seed", "steps"],
+      )
       : [];
     const body = drawNodes(
       Array.isArray(node.steps) ? node.steps : [],
       counter,
+      [...path, "steps"],
     );
+    const fix = fixLimitOf(node);
+    const loop = loopOf(node, path, fix !== undefined);
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
-      label: "repeat",
+      label: fix === undefined ? "repeat" : "fix",
+      ...(fix === undefined ? {} : { max: fix }),
+      ...(loop === undefined ? {} : { loop }),
       children: [...seedNodes, ...body],
       editedInCode: true,
     }];
   }
-  if (kind === "wait") {
+  if (kind === "forEach") {
+    const max = maxOf(node);
     return [{
       kind: "group",
       id: anonymousId(counter, "group"),
-      label: "wait",
+      label: "each",
+      ...(max === undefined ? {} : { max }),
+      children: drawNodes(
+        Array.isArray(node.steps) ? node.steps : [],
+        counter,
+        [...path, "steps"],
+      ),
+      editedInCode: true,
+    }];
+  }
+  if (kind === "call" || kind === "wait") {
+    return [{
+      kind: "group",
+      id: anonymousId(counter, "group"),
+      label: kind,
       children: [],
       editedInCode: true,
     }];
@@ -279,7 +497,7 @@ function drawNode(
 /** How many steps a node holds, counting the ones inside a group. */
 export function countSteps(node: TreeNode): number {
   return node.kind === "step"
-    ? 1
+    ? (node.end === true ? 0 : 1)
     : node.children.reduce((all, child) => all + countSteps(child), 0);
 }
 

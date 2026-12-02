@@ -163,6 +163,10 @@ export const DECISION_LEDGER_KINDS = Object.freeze(
     "limit_change",
     "accept_with_reason",
     "stop",
+    "request",
+    "request_reminded",
+    "request_withdrawn",
+    "request_handled",
   ] as const,
 );
 export type DecisionLedgerKind = typeof DECISION_LEDGER_KINDS[number];
@@ -186,8 +190,8 @@ export const DecisionLedgerEntrySchema = z.object({
   subjectId: z.string().uuid().describe(
     "The exact run, step, approval or question the decision is about. A decision never applies to more than the one thing it names.",
   ),
-  decidedBy: z.string().uuid().describe(
-    "Principal who decided: a person, or an agent where the workflow grants that decision.",
+  decidedBy: z.string().uuid().nullable().describe(
+    "Principal who decided: a person, or an agent where the workflow grants that decision. Null when the system ended the entry, such as an approval that expired with nobody answering; the reason then says why.",
   ),
   decidedAt: z.string().datetime().describe(
     "UTC instant of the decision.",

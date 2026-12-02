@@ -18,7 +18,7 @@ const billing = {
   // Shape-only values; this test does not claim a funded reservation or execution.
   provider: "openai",
   billingAccountId: "shape-only-billing-account",
-  model: "gpt-5.6",
+  model: "gpt-6.2-sol",
   billingRoute: "api" as const,
   maxTokens: 1000,
   maxUsdReservation: 1,

@@ -14,14 +14,22 @@ import {
   createConversationsListHandler,
   getConversation,
   getConversationTurn,
+  retryConversationTurn,
   updateConversation,
 } from "./conversations.ts";
 import { createConversationQueryHandlers } from "./queries.ts";
+import {
+  createConversationAccessListHandler,
+  createConversationAccessSharersHandler,
+  createConversationMentionCandidatesHandler,
+  revokeConversationAccess,
+} from "./access.ts";
 import {
   answerQuestion,
   createQuestionsListHandler,
   getQuestion,
 } from "./questions.ts";
+import { createConversationProposalsListHandler } from "../workflows/definition-proposals.ts";
 
 function createConversationCommandRunner(): CommandRunner {
   const commands = createPostgresCommandRunner();
@@ -73,6 +81,16 @@ export function createConversationRegistry(options: {
       questionsAnswer: answerQuestion,
       turnsGet: getConversationTurn,
       turnsCancel: cancelConversationTurn,
+      turnsRetry: retryConversationTurn,
+      mentionCandidates: createConversationMentionCandidatesHandler(
+        options.cursorSecret,
+      ),
+      accessList: createConversationAccessListHandler(options.cursorSecret),
+      accessRevoke: revokeConversationAccess,
+      accessSharers: createConversationAccessSharersHandler(),
+      proposalsList: createConversationProposalsListHandler(
+        options.cursorSecret,
+      ),
     },
     {
       authorityRunner: new PostgresAuthorityRunner(options.database),

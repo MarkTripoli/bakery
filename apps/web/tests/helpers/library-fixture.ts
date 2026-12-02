@@ -1,3 +1,4 @@
+import { presetRead } from "./preset-read.ts";
 import type { Page } from "@playwright/test";
 import {
   MOCK_ORGANIZATION_ID,
@@ -28,12 +29,24 @@ export type VersionRow = {
   workflowId: string;
   revision: number;
   status: "draft" | "published" | "retired";
-  steps: { id: string; uses: string; agentVersionId?: string }[];
+  steps: {
+    id: string;
+    uses: string;
+    agentVersionId?: string;
+    skills?: string[];
+    /** A step that waits for others is written in code: the panel cannot show it. */
+    needs?: string[];
+  }[];
   /** The definition's own `steps` value, when a test needs nodes beyond plain actions. */
   spec?: unknown;
   /** The workflow's agent bindings by action. */
   agents?: Record<string, string>;
   createdAt?: string;
+  origin?: {
+    kind: "person" | "definition_proposal" | "edit_proposal";
+    proposalId: string | null;
+    conversationId: string | null;
+  };
 };
 export type AgentVersionRow = {
   id: string;
@@ -68,7 +81,7 @@ export type Options = {
   /** Every workflow versions page says there is another, two versions to a page. */
   endlessVersions?: boolean;
   /** What the checker says about a definition: fine (default), with problems, with only warnings, or it cannot answer. */
-  validation?: "ok" | "errors" | "named" | "warnings" | "fail";
+  validation?: "ok" | "errors" | "named" | "warnings" | "unbound" | "fail";
   /** A copy whose workflow cannot be made, or whose steps cannot be added (always, or on the first try). */
   copy?:
     | "workflow-fails"
@@ -90,6 +103,27 @@ export type Options = {
   offline?: boolean;
   /** Every workflows page says there is another, so the list is cut short. */
   endless?: boolean;
+  /** What the skills read answers for any version: its items, or "fail" for a read that cannot be answered. */
+  skills?: { items: unknown[] } | "fail";
+  /** The skills the picker may offer (the skills list read): the skills, or "fail". Empty by default. */
+  catalog?: unknown[] | "fail";
+  /** Milliseconds the draft save takes to answer, so a test can edit while one is in flight. */
+  saveDelayMs?: number;
+  revisions?: DraftRevisionRow[];
+  revisionReads?: "fail" | "hold";
+  undo?: "stale" | "fail";
+};
+
+export type DraftRevisionRow = {
+  id: string;
+  steps: { id: string; uses: string }[];
+  replacedAt: string;
+  replacedBy: string;
+  origin?: {
+    kind: "definition_proposal" | "edit_proposal";
+    proposalId: string;
+    conversationId: string | null;
+  };
 };
 
 const json = (body: unknown, status = 200) => ({
@@ -122,6 +156,30 @@ const body = (item: Definition) => ({
   updatedAt: STAMP,
   version: item.version ?? 1,
 });
+/** A workflow also says where it came from; an agent has no origin. */
+const workflowBody = (item: Definition) => ({
+  ...body(item),
+  origin: {
+    kind: "authored",
+    catalogKey: null,
+    catalogVersion: null,
+    sourceWorkflowId: null,
+    sourceVersionId: null,
+    sourceDigest: null,
+  },
+});
+const digestOf = (steps: unknown): string => {
+  const text = JSON.stringify(steps);
+  let hash = 2166136261;
+  const parts: string[] = [];
+  for (let round = 0; round < 8; round += 1) {
+    for (let index = 0; index < text.length; index += 1) {
+      hash = Math.imul(hash ^ text.charCodeAt(index) ^ round, 16777619) >>> 0;
+    }
+    parts.push(hash.toString(16).padStart(8, "0"));
+  }
+  return parts.join("");
+};
 const versionBody = (row: VersionRow) => ({
   id: row.id,
   workflowId: row.workflowId,
@@ -137,16 +195,25 @@ const versionBody = (row: VersionRow) => ({
     steps: row.spec ?? row.steps,
     ...(row.agents ? { agents: row.agents } : {}),
   },
-  digest: String(row.revision).padStart(2, "0").repeat(32),
+  originKind: row.origin?.kind ?? "person",
+  originProposalId: row.origin?.proposalId ?? null,
+  originConversationId: row.origin?.conversationId ?? null,
+  digest: row.status === "draft"
+    ? digestOf(row.steps)
+    : String(row.revision).padStart(2, "0").repeat(32),
   status: row.status,
   createdBy: uuid(1),
   createdAt: row.createdAt ?? "2026-02-0" + Math.min(row.revision, 9) +
       "T10:00:00.000Z",
   updatedAt: STAMP,
   version: 1,
+  // The version's own starts (#406): none, in these fixtures.
+  starts: [],
 });
 
 /** Stubs the session, the role and the three Library reads; returns what it saw and a switch to stop failing. */
+export const SAVED_DIGEST = "ab".repeat(32);
+
 export async function libraryFixture(page: Page, options: Options = {}) {
   await mockAuthenticatedSession(page);
   const workflows = (options.workflows ?? []).map((item) => ({ ...item }));
@@ -200,6 +267,8 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       sourceYaml?: string;
     }[],
     stepWrites: 0,
+    undos: [] as { versionId: string; ifMatch: string | null }[],
+    revisionReads: 0,
     validations: [] as { definition: unknown }[],
     /** The Idempotency-Key of each workflow write and each version write, in order. */
     workflowKeys: [] as (string | undefined)[],
@@ -208,6 +277,13 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     workflowReads: 0,
     agentReads: 0,
     presetReads: 0,
+    /** Reads of a version's skills, and what the next one answers (a test may change it). */
+    skillReads: 0,
+    releaseRevisions: (): void => undefined,
+    skillsAnswer: options.skills as Options["skills"],
+    /** Reads of the skills catalog, and what the next one answers. */
+    catalogReads: 0,
+    catalogAnswer: options.catalog as Options["catalog"],
     failing: options.failing ?? null as Options["failing"] | null,
   };
   await page.route(
@@ -267,14 +343,14 @@ export async function libraryFixture(page: Page, options: Options = {}) {
           slug: input.slug,
         });
         workflows.push(made);
-        return route.fulfill({ ...json(body(made)), status: 201 });
+        return route.fulfill({ ...json(workflowBody(made)), status: 201 });
       }
       seen.workflowReads += 1;
       if (options.offline) return route.abort("failed");
       if (options.endless) {
         return route.fulfill(json({
           items: [
-            body(
+            workflowBody(
               definition(
                 300 + seen.workflowReads,
                 `Page ${seen.workflowReads}`,
@@ -285,7 +361,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         }));
       }
       if (options.hold) await held;
-      return answer("workflows", workflows.map(body))(route);
+      return answer("workflows", workflows.map(workflowBody))(route);
     },
   );
   const conflict = (route: import("@playwright/test").Route) =>
@@ -308,12 +384,39 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         if (typeof patch.enabled === "boolean") target.enabled = patch.enabled;
         target.version = (target.version ?? 1) + 1;
       }
-      return route.fulfill(json(body(target)));
+      return route.fulfill(json(workflowBody(target)));
+    },
+  );
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/edit-proposals$/.test(url.pathname),
+    (route) => route.fulfill(json({ items: [], nextCursor: null })),
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/skills",
+    (route) => {
+      seen.catalogReads += 1;
+      if (seen.catalogAnswer === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      return route.fulfill(
+        json({ items: seen.catalogAnswer ?? [], nextCursor: null }),
+      );
+    },
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/skills$/.test(url.pathname),
+    (route) => {
+      seen.skillReads += 1;
+      if (seen.skillsAnswer === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      return route.fulfill(json(seen.skillsAnswer ?? { items: [] }));
     },
   );
   await page.route(
     (url) => /^\/v1\/workflows\/[^/]+\/versions\/[^/]+$/.test(url.pathname),
-    (route) => {
+    async (route) => {
       const parts = new URL(route.request().url()).pathname.split("/");
       seen.draftSaves.push({
         versionId: parts[5] ?? "",
@@ -321,25 +424,126 @@ export async function libraryFixture(page: Page, options: Options = {}) {
         body: route.request().postDataJSON() as Record<string, unknown>,
       });
       const row = versions.find((one) => one.id === parts[5]);
+      // As the server does: a slot the save settled is gone from the next read of the skills.
+      const settled = (route.request().postDataJSON() as {
+        resolveSkillSlots?: string[];
+      }).resolveSkillSlots;
+      if (
+        settled !== undefined && typeof seen.skillsAnswer === "object" &&
+        seen.skillsAnswer !== null
+      ) {
+        seen.skillsAnswer = {
+          items: seen.skillsAnswer.items.filter((item) => {
+            const held = item as {
+              skillVersionId?: unknown;
+              stepPath?: string;
+            };
+            return !(held.skillVersionId === null &&
+              settled.includes(held.stepPath ?? ""));
+          }),
+        };
+      }
       const saved = {
         id: parts[5] ?? "",
         workflowId: parts[3] ?? "",
         revision: row?.revision ?? 1,
-        sourceYaml: "",
+        sourceYaml: (route.request().postDataJSON() as { sourceYaml?: string })
+          .sourceYaml ?? "",
         normalizedSpec: {
           kind: "fixed",
           steps: (route.request().postDataJSON() as {
             definition?: { steps?: unknown };
           }).definition?.steps ?? [],
         },
-        digest: "sha256:0",
+        originKind: "person",
+        originProposalId: null,
+        originConversationId: null,
+        digest: SAVED_DIGEST,
         status: "draft",
         createdBy: uuid(9000),
         createdAt: "2026-01-01T00:00:00.000Z",
         updatedAt: "2026-01-01T00:00:00.000Z",
         version: 2,
+        starts: [],
       };
+      if (options.saveDelayMs) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, options.saveDelayMs)
+        );
+      }
       return route.fulfill(json(saved));
+    },
+  );
+  const revisions = (options.revisions ?? []).map((row) => ({ ...row }));
+  const revisionsHeld = new Promise<void>((resolve) => {
+    seen.releaseRevisions = resolve;
+  });
+  const revisionBody = (row: DraftRevisionRow, version: number) => ({
+    id: row.id,
+    workflowId: versions[0]?.workflowId ?? "",
+    draftId: versions[0]?.id ?? "",
+    draftVersion: version,
+    sourceYaml: "",
+    definition: { kind: "fixed", steps: row.steps },
+    digest: digestOf(row.steps),
+    starts: [],
+    writtenBy: row.replacedBy,
+    originKind: row.origin?.kind ?? "person",
+    originProposalId: row.origin?.proposalId ?? null,
+    originConversationId: row.origin?.conversationId ?? null,
+    replacedBy: row.replacedBy,
+    replacedAt: row.replacedAt,
+  });
+  await page.route(
+    (url) => /^\/v1\/workflows\/[^/]+\/draft-revisions$/.test(url.pathname),
+    async (route) => {
+      seen.revisionReads += 1;
+      if (options.revisionReads === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      if (options.revisionReads === "hold") await revisionsHeld;
+      const url = new URL(route.request().url());
+      const from = Number(url.searchParams.get("cursor") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? 25);
+      const page = revisions.slice(from, from + limit);
+      return route.fulfill(json({
+        items: page.map((row, index) =>
+          revisionBody(row, revisions.length - from - index)
+        ),
+        nextCursor: from + limit < revisions.length
+          ? String(from + limit)
+          : null,
+      }));
+    },
+  );
+  await page.route(
+    (url) =>
+      /^\/v1\/workflows\/[^/]+\/versions\/[^/]+\/undo$/.test(url.pathname),
+    (route) => {
+      const parts = new URL(route.request().url()).pathname.split("/");
+      seen.undos.push({
+        versionId: parts[5] ?? "",
+        ifMatch: route.request().headers()["if-match"] ?? null,
+      });
+      if (options.undo === "stale") {
+        return route.fulfill(problem(412, "PRECONDITION_FAILED"));
+      }
+      if (options.undo === "fail") {
+        return route.fulfill(problem(500, "INTERNAL_ERROR"));
+      }
+      const back = revisions[0];
+      const row = versions.find((one) => one.id === parts[5]);
+      if (back === undefined || row === undefined) {
+        return route.fulfill(problem(409, "STATE_CONFLICT"));
+      }
+      revisions.unshift({
+        id: uuid(9000 + seen.undos.length),
+        steps: row.steps,
+        replacedAt: new Date().toISOString(),
+        replacedBy: back.replacedBy,
+      });
+      row.steps = back.steps;
+      return route.fulfill(json(versionBody(row)));
     },
   );
   await page.route(
@@ -407,7 +611,7 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       if (!target) return route.fulfill(problem(404, "RESOURCE_NOT_FOUND"));
       target.activeVersionId = request.versionId;
       target.version = (target.version ?? 1) + 1;
-      return route.fulfill(json(body(target)));
+      return route.fulfill(json(workflowBody(target)));
     },
   );
   await page.route(
@@ -543,6 +747,12 @@ export async function libraryFixture(page: Page, options: Options = {}) {
       const warnings = options.validation === "warnings"
         ? [{
           path: "/steps/0/uses",
+          code: "action_not_executable",
+          message: "The step's action cannot run yet.",
+        }]
+        : options.validation === "unbound"
+        ? [{
+          path: "/steps/0/uses",
           code: "model_agent_unbound",
           message: "The step runs a model but no agent is bound.",
         }]
@@ -561,33 +771,36 @@ export async function libraryFixture(page: Page, options: Options = {}) {
     (url) => url.pathname === "/v1/workflow-presets",
     (route) => {
       seen.presetReads += 1;
-      return answer("presets", [
-        {
-          id: "fixed-coding",
-          revision: 2,
-          digest: "a".repeat(64),
-          nameKey: "workflowPresets.fixedCoding.name",
-          steps: [{ id: "brief", uses: "task.brief" }, {
-            id: "implement",
-            uses: "harness.implement",
-          }],
-          defaultBudgetLimitUsd: "5.00",
-          availability: null,
-        },
-        {
-          id: "fixed-coding-reviewed",
-          revision: 3,
-          digest: "b".repeat(64),
-          nameKey: "workflowPresets.fixedCodingReviewed.name",
-          steps: [
-            { id: "brief", uses: "task.brief" },
-            { id: "implement", uses: "harness.implement" },
-            { id: "review", uses: "agent.review" },
-          ],
-          defaultBudgetLimitUsd: "8.00",
-          availability: null,
-        },
-      ])(route);
+      return answer(
+        "presets",
+        [
+          {
+            id: "fixed-coding",
+            revision: 2,
+            digest: "a".repeat(64),
+            nameKey: "workflowPresets.fixedCoding.name",
+            steps: [{ id: "brief", uses: "task.brief" }, {
+              id: "implement",
+              uses: "harness.implement",
+            }],
+            defaultBudgetLimitUsd: "5.00",
+            availability: null,
+          },
+          {
+            id: "fixed-coding-reviewed",
+            revision: 3,
+            digest: "b".repeat(64),
+            nameKey: "workflowPresets.fixedCodingReviewed.name",
+            steps: [
+              { id: "brief", uses: "task.brief" },
+              { id: "implement", uses: "harness.implement" },
+              { id: "review", uses: "agent.review" },
+            ],
+            defaultBudgetLimitUsd: "8.00",
+            availability: null,
+          },
+        ].map((preset) => presetRead(preset)),
+      )(route);
     },
   );
   return seen;

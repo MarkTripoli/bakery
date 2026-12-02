@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertStringIncludes } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertMatch,
+  assertStringIncludes,
+} from "@std/assert";
 
 const root = Deno.cwd();
 const serverRoot = `${root}/apps/server`;
@@ -74,6 +79,7 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     assertEquals(await Deno.readTextFile(capture.unrelatedPath), "absent");
     assert(args.includes(`--allow-read=${skillRoot}`));
     assert(args.includes(`--allow-write=${skillRoot}`));
+    assert(args.includes("--allow-read=src/modules/catalog/bundled-skills"));
     assert(args.includes(`--allow-read=${secretsKeyFile}`));
     assert(args.includes(`--allow-read=${providerFixtureFile}`));
     assert(!args.includes(`--allow-write=${secretsKeyFile}`));
@@ -112,15 +118,20 @@ Deno.test("production launcher preserves only validated scoped skill storage", a
     const absentArgs = await capturedArgs(capture.argsPath);
     assertEquals(await Deno.readTextFile(capture.rootPath), "");
     assertEquals(await Deno.readTextFile(capture.unrelatedPath), "absent");
-    // Without a skill root there is no read grant: never a skill, storage or
-    // unrelated path.
-    assertEquals(
-      absentArgs.filter((argument) => argument.startsWith("--allow-read=")),
-      [],
+    const reads = absentArgs.filter((argument) =>
+      argument.startsWith("--allow-read=")
     );
-    assert(
-      !absentArgs.some((argument) => argument.startsWith("--allow-write=")),
+    const writes = absentArgs.filter((argument) =>
+      argument.startsWith("--allow-write=")
     );
+    assertEquals(reads.length, 2, reads.join(" "));
+    assertEquals(reads[0], "--allow-read=src/modules/catalog/bundled-skills");
+    const runFolder = reads[1].slice("--allow-read=".length);
+    assertMatch(
+      runFolder,
+      /\/bakery-repository-checks-\d+\/run-\d+\.[A-Za-z0-9]+$/,
+    );
+    assertEquals(writes, [`--allow-write=${runFolder}`]);
     assertEquals(absentArgs.at(-1), "src/main.ts");
   } finally {
     await Deno.remove(fixture, { recursive: true });

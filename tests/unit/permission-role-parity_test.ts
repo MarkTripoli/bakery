@@ -56,3 +56,16 @@ Deno.test("attempt-level worker control stays admin-only", () => {
     assertEquals(roleHasPermission(role, "worker:manage"), false, role);
   }
 });
+
+Deno.test("every member who can build signs in their own provider accounts", () => {
+  assertEquals(
+    permissionMinimumRole("providerAccount:manageOwn"),
+    OrganizationRole.Developer,
+  );
+  for (const role of ["admin", "developer"] as const) {
+    assertEquals(roleHasPermission(role, "providerAccount:manageOwn"), true);
+  }
+  for (const role of ["viewer", "guest"] as const) {
+    assertEquals(roleHasPermission(role, "providerAccount:manageOwn"), false);
+  }
+});

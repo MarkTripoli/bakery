@@ -47,6 +47,13 @@ export type HeartbeatRepository = {
     protocolVersion: number;
     metadata: RequestMetadata;
     makeResponse: (value: unknown) => unknown;
+    /**
+     * Maintenance hand-off for this heartbeat (issue #25), run after the host
+     * receipt is written and inside the same transaction; its list is stored
+     * with the response so a duplicate delivery replays the same assignments.
+     */
+    maintenanceAssignments?: (heartbeatTime: Date) => Promise<unknown[]>;
+    acpRegistryAgents?: () => Promise<unknown[]>;
   }): Promise<HeartbeatResult>;
 };
 
@@ -513,7 +520,8 @@ export function createHeartbeatRepository(
         `update bakery.worker_hosts
        set last_heartbeat_at = $2,
            status = case when status = 'offline' then 'online' else status end,
-           updated_at = $2, version = version + 1
+           updated_at = $2,
+           version = version + case when status = 'offline' then 1 else 0 end
        where id = $1
        returning inventory_revision`,
         [identity.host.id, heartbeatTime],
@@ -522,6 +530,12 @@ export function createHeartbeatRepository(
       if (inventoryRevision === undefined) {
         throw new Error("WORKER_HEARTBEAT_HOST_MISSING");
       }
+      const maintenanceAssignments = options.maintenanceAssignments
+        ? await options.maintenanceAssignments(heartbeatTime)
+        : undefined;
+      const acpRegistryAgents = options.acpRegistryAgents
+        ? await options.acpRegistryAgents()
+        : undefined;
       const response = options.makeResponse({
         workerHostId: identity.host.id,
         status: "accepted",
@@ -538,6 +552,10 @@ export function createHeartbeatRepository(
         ...(protocolVersion >= 2 ? { reconciledAttemptIds } : {}),
         serverTime: new Date(heartbeatTime).toISOString(),
         inventoryRevision: Number(inventoryRevision),
+        ...(maintenanceAssignments === undefined
+          ? {}
+          : { maintenanceAssignments }),
+        ...(acpRegistryAgents === undefined ? {} : { acpRegistryAgents }),
       });
       await transaction.query(
         `insert into bakery.worker_heartbeat_replays (

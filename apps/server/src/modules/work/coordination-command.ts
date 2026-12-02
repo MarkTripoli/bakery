@@ -1,3 +1,4 @@
+import { loadCalledWorkflows } from "../workflows/called-workflows.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
 import { compileWorkflowDocumentDetailed } from "@bakery/contracts/workflow-compiler";
 import { defaultWorkflowCompilerCatalog } from "@bakery/contracts/workflow-compiler/default-catalog";
@@ -24,7 +25,7 @@ import {
 import { decideLaneReuse } from "./coordination-reuse.ts";
 import {
   findParallelNode,
-  mapParallelNodeToPlanSpec,
+  lowerParallelNode,
   WorkflowMappingError,
 } from "./coordination-workflow.ts";
 import {
@@ -45,10 +46,12 @@ import {
   requestDependencyRelease,
   setLaneStatus,
 } from "./coordination-projection.ts";
+import { requestLaneDispatch } from "./coordination-dispatch-request.ts";
 import {
   createTaskCommand,
   loadTaskScope,
   lockApplication,
+  requireTaskApplication,
 } from "./postgres.ts";
 import { requireWorkTransaction } from "./work-transaction.ts";
 
@@ -236,16 +239,17 @@ export async function setTaskRepositoryCommand(
     undefined,
     false,
   );
+  const ownerApplicationId = requireTaskApplication(owner);
   await lockApplication(
     transaction,
     facts.organizationId,
-    owner.application_id,
+    ownerApplicationId,
   );
   const repository = await transaction.query(
     `select 1 from bakery.repositories
       where organization_id = $1 and application_id = $2 and id = $3
         and archived_at is null`,
-    [facts.organizationId, owner.application_id, input.repositoryId],
+    [facts.organizationId, ownerApplicationId, input.repositoryId],
   );
   if (repository.rows.length !== 1) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
@@ -269,7 +273,7 @@ export async function setTaskRepositoryCommand(
       input.required,
       input.provenance,
       facts.principalId,
-      owner.application_id,
+      ownerApplicationId,
     ],
   );
   const row = upserted.rows[0] as Record<string, unknown>;
@@ -279,7 +283,7 @@ export async function setTaskRepositoryCommand(
     resourceId: row.id as string,
     eventType: "taskRepository.updated",
     version: row.version as number,
-    applicationId: owner.application_id,
+    applicationId: ownerApplicationId,
     repositoryId: input.repositoryId,
     taskId,
     details: { role: input.role, required: input.required },
@@ -410,7 +414,14 @@ export async function createCoordinationPlanFromWorkflowCommand(
   // admission reads it. Compile once here; published rows are not rewritten.
   const { result: compiled } = await compileWorkflowDocumentDetailed(
     version.normalized_spec,
-    { catalog: defaultWorkflowCompilerCatalog() },
+    {
+      catalog: defaultWorkflowCompilerCatalog(),
+      workflows: await loadCalledWorkflows(
+        transaction,
+        facts.organizationId,
+        version.normalized_spec,
+      ),
+    },
   );
   if (!compiled.ok) {
     throw workflowMappingInvalid(
@@ -421,7 +432,7 @@ export async function createCoordinationPlanFromWorkflowCommand(
   }
   let spec: CoordinationPlanSpec;
   try {
-    spec = mapParallelNodeToPlanSpec(
+    spec = lowerParallelNode(
       findParallelNode(compiled.document, input.nodeId),
     );
   } catch (error) {
@@ -443,6 +454,24 @@ export async function createCoordinationPlanFromWorkflowCommand(
   });
 }
 
+/**
+ * The plan a parent run's own step owns (`coordination.split`): created through
+ * the same boundary as every other origin, with the step as its origin so a step
+ * looked at again is the same request and replays its plan. Only the engine's
+ * step runner calls it; a caller cannot claim this origin on a request.
+ */
+export async function createStepPlanCommand(
+  context: ActionContext,
+  input: {
+    parentTaskId: string;
+    spec: unknown;
+    budgetLimitUsd: string | undefined;
+    origin: Extract<CoordinationPlanOrigin, { kind: "saved_workflow" }>;
+  },
+) {
+  return await createPlan(context, input);
+}
+
 async function createPlan(
   context: ActionContext,
   input: {
@@ -462,16 +491,17 @@ async function createPlan(
     undefined,
     false,
   );
+  const parentApplicationId = requireTaskApplication(parent);
   await lockApplication(
     transaction,
     facts.organizationId,
-    parent.application_id,
+    parentApplicationId,
   );
   const lockedParent = await loadTaskScope(
     transaction,
     facts.organizationId,
     input.parentTaskId,
-    parent.application_id,
+    parentApplicationId,
   );
   if (lockedParent.archived_at !== null) {
     throw new StandardError({
@@ -483,7 +513,7 @@ async function createPlan(
   const scope = await loadScope(
     transaction,
     facts.organizationId,
-    parent.application_id,
+    parentApplicationId,
     input.parentTaskId,
   );
   let lanes;
@@ -492,6 +522,35 @@ async function createPlan(
   } catch (error) {
     if (error instanceof CoordinationPlanInvalidError) throw planInvalid(error);
     throw error;
+  }
+  // A lane that names what it runs must name a workflow the organization has and
+  // has published: a plan is refused now, not when its lane is ready to start.
+  const named = [
+    ...new Set(
+      spec.lanes.flatMap((lane) =>
+        lane.run === undefined ? [] : [lane.run.workflowId]
+      ),
+    ),
+  ];
+  if (named.length > 0) {
+    const known = await transaction.query<{ id: string }>(
+      `select id from bakery.workflow_definitions
+        where organization_id = $1 and id = any($2::uuid[])
+          and enabled and active_version_id is not null`,
+      [facts.organizationId, named],
+    );
+    const published = new Set(known.rows.map((row) => row.id));
+    const missing = spec.lanes.flatMap((lane, index) =>
+      lane.run !== undefined && !published.has(lane.run.workflowId)
+        ? [{
+          path: ["lanes", index, "run", "workflowId"] as const,
+          code: "lane_workflow_unknown" as const,
+        }]
+        : []
+    );
+    if (missing.length > 0) {
+      throw planInvalid(new CoordinationPlanInvalidError(missing));
+    }
   }
   const budget = normalizeBudget(input.budgetLimitUsd);
   const digest = await coordinationPlanDigest(spec);
@@ -556,7 +615,7 @@ async function createPlan(
      returning id, version`,
     [
       facts.organizationId,
-      parent.application_id,
+      parentApplicationId,
       input.parentTaskId,
       revision,
       JSON.stringify(spec),
@@ -583,7 +642,7 @@ async function createPlan(
         lane.spec.prerequisites,
         JSON.stringify(lane.spec.outputs),
         lane.laneDigest,
-        parent.application_id,
+        parentApplicationId,
       ],
     );
   }
@@ -593,7 +652,7 @@ async function createPlan(
     resourceId: plan.id,
     eventType: "coordinationPlan.created",
     version: plan.version,
-    applicationId: parent.application_id,
+    applicationId: parentApplicationId,
     taskId: input.parentTaskId,
     details: {
       revision,
@@ -918,6 +977,13 @@ export async function materializeCoordinationPlanCommand(
     details: { revision: plan.revision, children: pending.length },
   });
   await reconcileCoordinationPlan(transaction, facts, planId);
+  // The lanes that name what they run are started by the engine, not by whoever
+  // materialized the plan: ask for the dispatcher in this same transaction.
+  await requestLaneDispatch(transaction, {
+    organizationId: facts.organizationId,
+    planId,
+    traceId: facts.traceId,
+  });
   return await loadPlanOutput(transaction, facts.organizationId, planId);
 }
 
@@ -970,7 +1036,12 @@ async function supersedeEarlierRevisions(
 
 // A blocked run (never started) is canceled with its task, so a canceled lane
 // child never keeps a blocked current run that no release can reach.
-const TERMINAL_RUN = ["completed", "failed", "canceled"] as const;
+const TERMINAL_RUN = [
+  "completed",
+  "failed",
+  "canceled",
+  "needs_human",
+] as const;
 
 async function cancelChildTask(
   transaction: PgTransactionClient,
@@ -1046,7 +1117,7 @@ async function cancelChildTask(
               updated_at = current_timestamp, version = version + 1
         where organization_id = $1 and run_id = $2
           and status not in ('completed', 'failed', 'canceled', 'skipped',
-                             'blocked')`,
+                             'blocked', 'needs_human')`,
       [facts.organizationId, runId],
     );
     const runUpdate = await transaction.query<{ version: number }>(

@@ -204,7 +204,6 @@ const CONTENT_SHA256 = createHash("sha256").update(CONTENT).digest("hex");
 const AUTHENTICATED_IDENTITY = {
   principalId: "00000000-0000-4000-8000-000000000001",
   principalType: "human",
-  createdByPrincipalId: null,
   displayName: "Fixture Admin",
   locale: "en",
   timeZone: null,
@@ -230,6 +229,7 @@ const ORGANIZATION_STUB = {
 const ARTIFACT = {
   id: ARTIFACT_ID,
   taskId: TASK_ID,
+  taskTitle: "Retrieval task",
   artifactType: "log",
   name: "Bounded retrieval stub",
   currentVersionId: VERSION_ID,
@@ -447,7 +447,8 @@ test.describe("artifact retrieval states", () => {
     const descriptor = page.locator('[data-ui-component="artifactDescriptor"]');
     await expect(descriptor).toBeVisible();
     await expect(descriptor).toContainText(CONTENT_SHA256);
-    await expect(descriptor).toContainText(`${VERSION.sizeBytes} bytes`);
+    // The size reads in the files browser's units ("13 B"), not "13 bytes".
+    await expect(descriptor).toContainText(`${VERSION.sizeBytes} B`);
     await expect(descriptor).toContainText(VERSION.mediaType);
     // The revision the provenance, download and extraction sections describe
     // is identified to sighted users, not only through `aria-pressed`.
@@ -861,9 +862,11 @@ test.describe("artifact retrieval states", () => {
         password: true,
         submit: /Sign in/,
         nextPath: "/register",
+        arrived: () =>
+          page.getByRole("heading", { name: "You need an invitation" }),
         transition: async () => {
           await page.getByRole("link", {
-            name: "Join through an invitation",
+            name: "How to get one",
             exact: true,
           }).click();
         },
@@ -876,6 +879,7 @@ test.describe("artifact retrieval states", () => {
         password: false,
         submit: /Verify and sign in/,
         nextPath: "/sign-in",
+        arrived: () => page.getByRole("heading", { name: "Welcome back" }),
         transition: async () => {
           await page.getByRole("link", {
             name: "Back to sign in",
@@ -891,6 +895,7 @@ test.describe("artifact retrieval states", () => {
         password: false,
         submit: /Verify and sign in/,
         nextPath: "/sign-in/two-factor",
+        arrived: () => page.getByLabel("Authentication code"),
         transition: async () => {
           await page.getByRole("link", {
             name: "Use authenticator instead",
@@ -958,8 +963,7 @@ test.describe("artifact retrieval states", () => {
 
           await flow.transition();
           await expect(page).toHaveURL(flow.nextPath);
-          // Requests caused by the completed transition are the baseline; only
-          // an increment after the delayed mutation is released is stale work.
+          await expect(flow.arrived()).toBeVisible();
           const identityRequestsBeforeRelease = identityRequests;
 
           releaseResponse();

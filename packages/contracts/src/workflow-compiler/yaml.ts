@@ -5,6 +5,8 @@ import {
   isMap,
   isScalar,
   isSeq,
+  LineCounter,
+  parseDocument,
   Parser,
   Scalar,
   visit,
@@ -15,8 +17,11 @@ import {
   type DiagnosticCollector,
   pointerOf,
   type PointerSegment,
+  type TextPosition,
   type WorkflowCompilerDiagnostic,
+  type WorkflowCompilerDiagnosticCode,
 } from "./diagnostics.ts";
+import { classifyYamlFault, type YamlFault } from "./yaml-faults.ts";
 import {
   isExactNumberText,
   type SnapshotOptions,
@@ -78,6 +83,10 @@ function isNonPrintable(text: string, index: number): boolean {
 
 const BYTE_ORDER_MARK = 0xfeff;
 
+function withoutLeadingMark(text: string): string {
+  return text.charCodeAt(0) === BYTE_ORDER_MARK ? text.slice(1) : text;
+}
+
 /**
  * Whether the text holds a code unit the exporter writes as an escape: a
  * non-printable one (see `isNonPrintable`), and a BOM when asked.
@@ -113,8 +122,9 @@ function failed(
   collector: DiagnosticCollector,
   path: string,
   code: Parameters<DiagnosticCollector["add"]>[1],
+  position?: TextPosition,
 ): WorkflowJsonResult {
-  collector.add(path, code);
+  collector.add(path, code, position);
   return { ok: false, diagnostics: collector.list() };
 }
 
@@ -133,6 +143,25 @@ function segmentsOf(path: PathNode | null): PointerSegment[] {
   return segments.reverse();
 }
 
+type Marker = Readonly<{ kind: "anchor" | "tag"; offset: number }>;
+
+function collectMarkers(token: unknown, markers: Marker[]): void {
+  if (Array.isArray(token)) {
+    for (const item of token) collectMarkers(item, markers);
+    return;
+  }
+  if (token === null || typeof token !== "object") return;
+  const { type, offset } = token as { type?: unknown; offset?: unknown };
+  if ((type === "anchor" || type === "tag") && typeof offset === "number") {
+    markers.push({ kind: type, offset });
+  }
+  for (const value of Object.values(token)) {
+    if (value !== null && typeof value === "object") {
+      collectMarkers(value, markers);
+    }
+  }
+}
+
 /**
  * Walks the parsed document without recursion and reports every fault of the
  * kinds the parser would otherwise resolve silently: a tag changing a
@@ -143,26 +172,38 @@ function segmentsOf(path: PathNode | null): PointerSegment[] {
 function inspect(
   document: Document.Parsed,
   collector: DiagnosticCollector,
+  at: (offset: number | undefined) => TextPosition | undefined,
+  markers: readonly Marker[],
 ): boolean {
   const start = collector.size;
   const stack: Frame[] = [{ node: document.contents, path: null }];
   const fail = (
     path: PathNode | null,
     code: Parameters<DiagnosticCollector["add"]>[1],
-  ) => collector.add(pointerOf(segmentsOf(path)), code);
+    node?: unknown,
+    kind?: Marker["kind"],
+  ) => {
+    const start = (node as { range?: readonly number[] } | null | undefined)
+      ?.range?.[0];
+    const offset = start === undefined || kind === undefined
+      ? start
+      : markers.filter((mark) => mark.kind === kind && mark.offset <= start)
+        .at(-1)?.offset ?? start;
+    collector.add(pointerOf(segmentsOf(path)), code, at(offset));
+  };
   while (stack.length > 0) {
     const { node, path } = stack.pop()!;
     if (isAlias(node)) {
-      fail(path, "yaml_alias_forbidden");
+      fail(path, "yaml_alias_forbidden", node);
       continue;
     }
     const { anchor, tag } = node as { anchor?: unknown; tag?: unknown };
     if (anchor !== undefined && anchor !== null) {
-      fail(path, "yaml_alias_forbidden");
+      fail(path, "yaml_alias_forbidden", node, "anchor");
       continue;
     }
     if (tag !== undefined && tag !== null) {
-      fail(path, "yaml_tag_forbidden");
+      fail(path, "yaml_tag_forbidden", node, "tag");
       continue;
     }
     if (isScalar(node)) {
@@ -188,14 +229,14 @@ function inspect(
       continue;
     }
     if (isMap(node)) {
-      const seen = new Set<string>();
+      const seen = new Map<string, unknown>();
       for (let index = node.items.length - 1; index >= 0; index -= 1) {
         const pair = node.items[index]!;
         const key = pair.key;
         // Only the plain `<<` is a merge key; a quoted one is an ordinary
         // string, and export quotes every `<<` so it stays one.
         if (isScalar(key) && key.value === "<<" && key.type === "PLAIN") {
-          fail(path, "yaml_merge_key_forbidden");
+          fail(path, "yaml_merge_key_forbidden", key);
           continue;
         }
         if (!isScalar(key) || typeof key.value !== "string") {
@@ -203,17 +244,23 @@ function inspect(
           continue;
         }
         if (key.anchor || key.tag) {
-          fail(path, key.tag ? "yaml_tag_forbidden" : "yaml_alias_forbidden");
+          fail(
+            path,
+            key.tag ? "yaml_tag_forbidden" : "yaml_alias_forbidden",
+            key,
+            key.tag ? "tag" : "anchor",
+          );
           continue;
         }
         if (seen.has(key.value)) {
           fail(
             { parent: path, segment: key.value },
             "definition_duplicate_key",
+            seen.get(key.value),
           );
           continue;
         }
-        seen.add(key.value);
+        seen.set(key.value, key);
         stack.push({
           node: pair.value,
           path: { parent: path, segment: key.value },
@@ -243,7 +290,7 @@ export function decodeWorkflowYaml(
     }
   }
   try {
-    return decodeParsed(text, options, collector);
+    return decodeParsed(withoutLeadingMark(text), options, collector);
   } catch (error) {
     // The parser and `toJS` compose nested collections recursively: a text
     // of the permitted size can nest deeper than the stack allows.
@@ -257,6 +304,21 @@ export function decodeWorkflowYaml(
   }
 }
 
+const YAML_FAULT_CODES: Readonly<
+  Record<YamlFault["kind"], WorkflowCompilerDiagnosticCode>
+> = Object.freeze({
+  bracket_unclosed: "yaml_bracket_unclosed",
+  tab_indent: "yaml_tab_indent",
+  duplicate_key: "definition_duplicate_key",
+  colon_in_value: "yaml_colon_in_value",
+  colon_space_missing: "yaml_colon_space_missing",
+  quote_unclosed: "yaml_quote_unclosed",
+  indent_mismatch: "yaml_indent_mismatch",
+  alias_unsupported: "yaml_alias_forbidden",
+  tag_unsupported: "yaml_tag_forbidden",
+  unreadable: "yaml_syntax_invalid",
+});
+
 function decodeParsed(
   text: string,
   options: SnapshotOptions,
@@ -265,27 +327,60 @@ function decodeParsed(
   // The parse `parseAllDocuments` makes, with one addition: a directive of any
   // kind (`%YAML`, `%TAG`, an unknown one, even one that restates a default) is
   // seen in the token stream, where the document no longer says it was there.
-  let directive = false;
-  const tokens = new Parser().parse(text);
+  let directiveAt: number | undefined;
+  const documentStarts: number[] = [];
+  const markers: Marker[] = [];
+  const lineCounter = new LineCounter();
+  const tokens = new Parser(lineCounter.addNewLine).parse(text);
   const watched = (function* () {
     for (const token of tokens) {
-      if (token.type === "directive") directive = true;
+      if (token.type === "directive") directiveAt ??= token.offset;
+      if (token.type === "document") documentStarts.push(token.offset);
+      collectMarkers(token, markers);
       yield token;
     }
   })();
+  markers.sort((a, b) => a.offset - b.offset);
+  const at = (offset: number | undefined): TextPosition | undefined =>
+    offset === undefined ? undefined : {
+      line: lineCounter.linePos(offset).line,
+      column: lineCounter.linePos(offset).col,
+    };
   const documents = Array.from(
     new Composer(PARSE_OPTIONS).compose(watched),
   ) as Document.Parsed[];
-  if (directive) return failed(collector, "", "yaml_tag_forbidden");
+  if (directiveAt !== undefined) {
+    return failed(collector, "", "yaml_tag_forbidden", at(directiveAt));
+  }
   if (documents.length > 1) {
-    return failed(collector, "", "yaml_multiple_documents");
+    return failed(
+      collector,
+      "",
+      "yaml_multiple_documents",
+      at(documentStarts[1]),
+    );
   }
   const document = documents[0];
-  // No document at all: the text is empty or only comments.
-  if (document === undefined || document.errors.length > 0) {
+  if (
+    document?.errors.some((error) => error.code === "RESOURCE_EXHAUSTION")
+  ) {
+    return failed(collector, "", "definition_too_deep");
+  }
+  if (document === undefined) {
     return failed(collector, "", "yaml_syntax_invalid");
   }
-  if (!inspect(document, collector)) {
+  if (document.errors.length > 0) {
+    const [error] = document.errors;
+    if (error !== undefined && error.linePos === undefined) {
+      error.linePos = [lineCounter.linePos(error.pos[0])];
+    }
+    const fault = classifyYamlFault(error, text.split(/\r?\n/));
+    return failed(collector, "", YAML_FAULT_CODES[fault.kind], {
+      line: fault.line,
+      column: fault.column,
+    });
+  }
+  if (!inspect(document, collector, at, markers)) {
     return { ok: false, diagnostics: collector.list() };
   }
   if (document.warnings.length > 0) {
@@ -374,4 +469,81 @@ export function encodeWorkflowYaml(value: unknown): WorkflowYamlEncodeResult {
 
 function isPlainObject(value: WorkflowJsonValue): boolean {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function rewriteWorkflowYaml(
+  source: string,
+  definition: unknown,
+): string | null {
+  const plain = encodeWorkflowYaml(definition);
+  if (!plain.ok) return null;
+  const wanted = decodeWorkflowYaml(plain.text);
+  if (!wanted.ok) return null;
+  if (!source.trim().includes("\n") || !decodeWorkflowYaml(source).ok) {
+    return plain.text;
+  }
+  const document = parseDocument(source, PARSE_OPTIONS) as Document;
+  document.contents = reconciled(
+    document,
+    document.contents,
+    wanted.value,
+  ) as Document["contents"];
+  const text = document.toString({ lineWidth: 0 });
+  const written = decodeWorkflowYaml(text);
+  return written.ok &&
+      canonicalJson(written.value) === canonicalJson(wanted.value)
+    ? text
+    : plain.text;
+}
+
+function reconciled(
+  document: Document,
+  node: unknown,
+  value: WorkflowJsonValue,
+): unknown {
+  if (isMap(node) && value !== null && isPlainObject(value)) {
+    const record = value as { readonly [key: string]: WorkflowJsonValue };
+    const keyOf = (key: unknown) => String(isScalar(key) ? key.value : key);
+    node.items = node.items.filter((pair) =>
+      Object.hasOwn(record, keyOf(pair.key))
+    );
+    for (const [key, next] of Object.entries(record)) {
+      const held = node.items.find((pair) => keyOf(pair.key) === key);
+      if (held === undefined) node.items.push(document.createPair(key, next));
+      else held.value = reconciled(document, held.value, next);
+    }
+    return node;
+  }
+  if (isSeq(node) && Array.isArray(value)) {
+    const first = node.items[0];
+    if (node.commentBefore && (isMap(first) || isScalar(first))) {
+      first.commentBefore = node.commentBefore;
+      node.commentBefore = null;
+    }
+    const spare = node.items.map((item) => ({
+      item,
+      name: nameOf(isMap(item) ? item.toJSON() : item),
+    }));
+    node.items = value.map((next) => {
+      const at = spare.findIndex((held) => held.name === nameOf(next));
+      if (at === -1) return document.createNode(next);
+      return reconciled(document, spare.splice(at, 1)[0]!.item, next);
+    });
+    return node;
+  }
+  if (isScalar(node) && node.value === value) return node;
+  const fresh = document.createNode(value);
+  if (isScalar(node) && isScalar(fresh)) {
+    fresh.comment = node.comment;
+    fresh.commentBefore = node.commentBefore;
+  }
+  return fresh;
+}
+
+function nameOf(value: unknown): string {
+  const plain = isScalar(value) ? value.value : value;
+  const id = typeof plain === "object" && plain !== null
+    ? (plain as { readonly id?: unknown }).id
+    : undefined;
+  return typeof id === "string" ? `id:${id}` : `value:${JSON.stringify(plain)}`;
 }

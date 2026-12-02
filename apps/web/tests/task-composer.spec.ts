@@ -1,4 +1,11 @@
-import { expect, type Page, type Route, test } from "@playwright/test";
+import { presetRead } from "./helpers/preset-read.ts";
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+  test,
+} from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
   mockAuthenticatedSession,
@@ -41,18 +48,19 @@ const preset = (
     status: "ready",
     reasons: [],
   },
-) => ({
-  id: "fixed-coding",
-  revision: 1,
-  digest: "a".repeat(64),
-  nameKey: "workflowPresets.fixedCoding.name",
-  steps: [{ id: "brief", uses: "task.brief" }, {
-    id: "implement",
-    uses: "harness.implement",
-  }],
-  defaultBudgetLimitUsd: "5.00",
-  availability: { minimumBudgetLimitUsd: null, ...availability },
-});
+) =>
+  presetRead({
+    id: "fixed-coding",
+    revision: 1,
+    digest: "a".repeat(64),
+    nameKey: "workflowPresets.fixedCoding.name",
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "implement",
+      uses: "harness.implement",
+    }],
+    defaultBudgetLimitUsd: "5.00",
+    availability: { minimumBudgetLimitUsd: null, ...availability },
+  });
 const task = {
   id: taskId,
   applicationId,
@@ -90,6 +98,8 @@ const run = {
   workspaceBaseSha: null,
   requestedBy: principalId,
   inngestRunId: null,
+  // Required since #921: the run's pinned environment.
+  environment: "live",
   status: "queued",
   budgetLimitUsd: "5.00",
   startedAt: null,
@@ -158,6 +168,7 @@ const REASON_COPY: Record<string, string> = {
 type Seen = {
   tasks: { key: string | undefined; body: unknown }[];
   runs: { key: string | undefined; body: unknown; taskId: string }[];
+  messages: { key: string | undefined; body: unknown }[];
 };
 
 /**
@@ -170,10 +181,12 @@ async function mockComposer(
     availability?: ComposerAvailability;
     taskReply?: (route: Route, attempt: number) => Promise<void> | void;
     runReply?: (route: Route, attempt: number) => Promise<void> | void;
+    messageReply?: (route: Route, attempt: number) => Promise<void> | void;
     taskAfterRun?: () => unknown;
+    presets?: unknown[];
   } = {},
 ): Promise<Seen> {
-  const seen: Seen = { tasks: [], runs: [] };
+  const seen: Seen = { tasks: [], runs: [], messages: [] };
   let created = false;
   await page.route(
     "**/v1/repositories?*",
@@ -183,7 +196,7 @@ async function mockComposer(
   await page.route("**/v1/workflow-presets*", (route) =>
     route.fulfill({
       json: {
-        items: [preset(options.availability)],
+        items: options.presets ?? [preset(options.availability)],
         nextCursor: null,
       },
     }));
@@ -208,6 +221,43 @@ async function mockComposer(
     created = true;
     return route.fulfill({ status: 201, json: task });
   });
+  await page.route(
+    `**/v1/conversations/${task.conversationId}/messages`,
+    (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      seen.messages.push({
+        key: route.request().headers()["idempotency-key"],
+        body: route.request().postDataJSON(),
+      });
+      if (options.messageReply) {
+        return options.messageReply(route, seen.messages.length);
+      }
+      const sent = route.request().postDataJSON() as {
+        body: string;
+        clientMessageId: string;
+        intent: string;
+      };
+      return route.fulfill({
+        status: 201,
+        json: {
+          id: "00000000-0000-4000-8000-0000000001c1",
+          conversationId: task.conversationId,
+          authorId: principalId,
+          agentSessionId: null,
+          messageType: "user",
+          body: sent.body,
+          clientMessageId: sent.clientMessageId,
+          replyToId: null,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          version: 1,
+          sequence: "1",
+          intent: sent.intent,
+          commentContext: null,
+        },
+      });
+    },
+  );
   await page.route(`**/v1/tasks/${taskId}/runs`, (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const headers = route.request().headers();
@@ -273,13 +323,14 @@ const field = {
     page.getByRole("textbox", { name: /^Description/ }),
   budget: (page: Page) =>
     page.getByRole("textbox", { name: /^Budget limit \(USD\)/ }),
-  // One preset is one choice, so it is a line of text, not a radio group.
-  preset: (page: Page) =>
-    page.getByText(
-      "Workflow: write the brief, then run the coding agent once.",
-    ),
+  preset: (page: Page) => page.getByRole("combobox", { name: /^Workflow/ }),
   start: (page: Page) =>
-    page.getByRole("button", { name: "Start task", exact: true }),
+    page.getByRole("button", {
+      name: "Create task and start run",
+      exact: true,
+    }),
+  create: (page: Page) =>
+    page.getByRole("button", { name: "Create task", exact: true }),
   retry: (page: Page) =>
     page.getByRole("button", { name: "Retry submission", exact: true }),
   discard: (page: Page) =>
@@ -288,7 +339,7 @@ const field = {
 
 async function fill(page: Page) {
   await field.repository(page).selectOption(repositoryId);
-  await expect(field.preset(page)).toBeVisible();
+  await field.preset(page).selectOption("fixed-coding");
   await field.title(page).fill(task.title);
   await field.description(page).fill(task.description);
 }
@@ -334,10 +385,11 @@ test(
     }
     await expect(field.repository(page)).toBeVisible();
     await expect(field.preset(page)).toBeVisible();
+    await expect(field.preset(page)).toHaveValue("");
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(field.type(page)).toBeVisible();
-    await expect(field.budget(page)).toBeVisible();
-    await expect(field.start(page)).toBeDisabled();
+    await expect(field.budget(page)).toHaveCount(0);
+    await expect(field.create(page)).toBeDisabled();
     await fill(page);
     await expect(field.budget(page)).toHaveValue("5.00");
     await expect(field.start(page)).toBeEnabled();
@@ -382,6 +434,21 @@ test(
   },
 );
 
+test(
+  "opening New task on desktop puts focus in Title; the phone page does not",
+  async ({ page }, testInfo) => {
+    await mockComposer(page);
+    await page.goto("/tasks/new");
+    await expect(form(page)).toBeVisible();
+    if (testInfo.project.name === "mobile") {
+      await expect(field.title(page)).not.toBeFocused();
+    } else {
+      await expect(field.title(page)).toBeFocused();
+    }
+    await still(page, "new-task-title-focused");
+  },
+);
+
 test("still: the New task panel", async ({ page }) => {
   test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
   await mockComposer(page);
@@ -392,8 +459,8 @@ test("still: the New task panel", async ({ page }) => {
   await still(page, "new-task-panel");
 });
 
-test("a setup-required preset names every missing requirement and blocks submit", async ({ page }) => {
-  await mockComposer(page, {
+test("a setup-required preset names every missing requirement and a press sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page, {
     availability: {
       status: "setup_required",
       reasons: Object.keys(REASON_COPY),
@@ -403,8 +470,20 @@ test("a setup-required preset names every missing requirement and blocks submit"
   });
   await page.goto("/tasks/new");
   await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("fixed-coding");
   await field.title(page).fill("Needs setup");
-  const list = form(page).getByRole("listitem");
+  const setupNotice = form(page).locator(
+    "[data-ui-component='inlineNotice'][tabindex='-1']",
+  );
+  await expect(setupNotice).toBeVisible();
+  await expect(setupNotice.getByRole("list")).toHaveCount(1);
+  await expect(setupNotice.getByRole("listitem")).toHaveCount(
+    Object.keys(REASON_COPY).length,
+  );
+  await expect(setupNotice.getByText(
+    "You can still create the task without a run: choose No workflow.",
+  )).toBeVisible();
+  const list = setupNotice.getByRole("listitem");
   await expect(list).toHaveCount(Object.keys(REASON_COPY).length);
   for (const [reason, copy] of Object.entries(REASON_COPY)) {
     // The budget reason also names the smallest budget that works ($6.00).
@@ -413,10 +492,15 @@ test("a setup-required preset names every missing requirement and blocks submit"
       : copy;
     await expect(form(page).getByText(text, { exact: true })).toBeVisible();
   }
-  await expect(field.start(page)).toBeDisabled();
+  await expect(field.start(page)).toBeEnabled();
   await expect(field.start(page)).toHaveAccessibleDescription(
     /This workflow cannot start here yet/,
   );
+  await field.start(page).click();
+  await expect(setupNotice).toBeFocused();
+  await expect(setupNotice).toHaveCSS("outline-style", "solid");
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
   // The rule it names is a link to the page where it is changed.
   await expect(form(page).getByRole("link", { name: "Repository rules" }))
     .toHaveAttribute("href", "/settings/organization/repository-rules");
@@ -432,7 +516,32 @@ test("a setup-required preset names every missing requirement and blocks submit"
   await still(page, "composer-setup", form(page));
 });
 
-test("Start is disabled for a budget below the reservation", async ({ page }) => {
+test("still: the composer pressed with one requirement missing", async ({ page }) => {
+  test.skip(!process.env.BAKERY_STILLS_DIR, "BAKERY_STILLS_DIR is not set");
+  await mockComposer(page, {
+    availability: {
+      status: "setup_required",
+      reasons: ["coding_agent_unbound"],
+    },
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("fixed-coding");
+  await field.title(page).fill("Needs a coding agent");
+  const setupNotice = form(page).locator(
+    "[data-ui-component='inlineNotice'][tabindex='-1']",
+  );
+  await expect(setupNotice.getByRole("listitem")).toHaveCount(0);
+  await expect(
+    form(page).getByText(REASON_COPY.coding_agent_unbound, { exact: true }),
+  ).toBeVisible();
+  await field.start(page).click();
+  await expect(setupNotice).toBeFocused();
+  await expect(setupNotice).toHaveCSS("outline-style", "solid");
+  await still(page, "composer-not-ready-pressed");
+});
+
+test("a budget below the reservation names the smallest one that works and sends nothing", async ({ page }) => {
   const seen = await mockComposer(page, {
     availability: {
       status: "ready",
@@ -444,7 +553,7 @@ test("Start is disabled for a budget below the reservation", async ({ page }) =>
   await fill(page);
   await expect(field.start(page)).toBeEnabled();
   await field.budget(page).fill("0.5");
-  await expect(field.start(page)).toBeDisabled();
+  await expect(field.start(page)).toBeEnabled();
   await expect(form(page)).toHaveAttribute(
     "data-reasons",
     /budget_below_reservation/,
@@ -455,16 +564,34 @@ test("Start is disabled for a budget below the reservation", async ({ page }) =>
       { exact: true },
     ),
   ).toBeVisible();
-  await field.budget(page).fill("2");
-  await expect(field.start(page)).toBeEnabled();
-  await field.budget(page).fill("1.5");
-  await expect(field.start(page)).toBeEnabled();
+  await field.start(page).click();
+  await expect(
+    form(page).locator(
+      "[data-ui-component='inlineNotice'][tabindex='-1']",
+    ),
+  ).toBeFocused();
   expect(seen.tasks).toHaveLength(0);
   expect(seen.runs).toHaveLength(0);
+  await field.budget(page).fill("2");
+  await expect(form(page)).not.toHaveAttribute(
+    "data-reasons",
+    /budget_below_reservation/,
+  );
+  await expect(
+    form(page).locator(
+      "[data-ui-component='inlineNotice'][tabindex='-1']",
+    ),
+  ).toHaveCount(0);
+  await field.budget(page).fill("1.5");
+  await expect(form(page)).not.toHaveAttribute(
+    "data-reasons",
+    /budget_below_reservation/,
+  );
+  await expect(field.start(page)).toBeEnabled();
 });
 
 test("the default-budget server reason clears when the user raises the budget", async ({ page }) => {
-  await mockComposer(page, {
+  const seen = await mockComposer(page, {
     availability: {
       status: "setup_required",
       reasons: ["budget_below_reservation"],
@@ -473,9 +600,95 @@ test("the default-budget server reason clears when the user raises the budget", 
   });
   await page.goto("/tasks/new");
   await fill(page);
-  await expect(field.start(page)).toBeDisabled();
-  await field.budget(page).fill("6");
+  await expect(form(page)).toHaveAttribute(
+    "data-reasons",
+    /budget_below_reservation/,
+  );
   await expect(field.start(page)).toBeEnabled();
+  await field.start(page).click();
+  await expect(
+    form(page).locator(
+      "[data-ui-component='inlineNotice'][tabindex='-1']",
+    ),
+  ).toBeFocused();
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await field.budget(page).fill("6");
+  await expect(form(page)).not.toHaveAttribute(
+    "data-reasons",
+    /budget_below_reservation/,
+  );
+  await expect(
+    form(page).locator(
+      "[data-ui-component='inlineNotice'][tabindex='-1']",
+    ),
+  ).toHaveCount(0);
+  await expect(field.start(page)).toBeEnabled();
+});
+
+test("a title over 500 characters shows a field error with the count and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.title(page).fill("t".repeat(501));
+  await field.start(page).click();
+  await expect(
+    form(page).getByText("Use 500 characters or fewer. This title has 501."),
+  ).toBeVisible();
+  await expect(field.title(page)).toBeFocused();
+  await expect(field.title(page)).toBeEditable();
+  await expect(field.description(page)).toBeEditable();
+  await expect(
+    page.getByText("The server did not confirm the submission."),
+  ).toHaveCount(0);
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await field.description(page).click();
+  await expect(field.title(page)).not.toBeFocused();
+  await field.start(page).click();
+  await expect(field.title(page)).toBeFocused();
+  expect(seen.tasks).toHaveLength(0);
+  await field.title(page).fill(task.title);
+  await expect(form(page).getByText(/Use 500 characters or fewer/))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+});
+
+test("a description over 20000 characters shows a field error with the count and sends nothing", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.description(page).fill("d".repeat(20_001));
+  await field.start(page).click();
+  await expect(
+    form(page).getByText(
+      "Use 20,000 characters or fewer. This has 20,001.",
+    ),
+  ).toBeVisible();
+  await expect(field.description(page)).toBeFocused();
+  await expect(field.description(page)).toHaveAttribute("aria-invalid", "true");
+  expect(seen.tasks).toHaveLength(0);
+  expect(seen.runs).toHaveLength(0);
+  await still(page, "task-description-too-long");
+  await field.description(page).fill(task.description);
+  await expect(form(page).getByText(/Use 20,000 characters or fewer/))
+    .toHaveCount(0);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+});
+
+test("the description counts its characters from 18,000", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.description(page).fill("d".repeat(17_999));
+  await expect(form(page).getByText(/ characters$/)).toHaveCount(0);
+  await field.description(page).fill("d".repeat(18_000));
+  await expect(form(page).getByText("18,000 of 20,000 characters"))
+    .toBeVisible();
+  await still(page, "task-description-counter");
 });
 
 test("submit sends one task then one preset run on one scoped intent and opens the task", async ({ page }) => {
@@ -627,6 +840,41 @@ test("a refused task shows the definitive copy and keeps no stale intent", async
     .toBeNull();
 });
 
+test("a task refused because the default branch changed names the cause, keeps the draft and links to the settings", async ({ page }) => {
+  let refused = 0;
+  await mockComposer(page, {
+    taskReply: (route) => {
+      refused += 1;
+      return route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(409, "STATE_CONFLICT"),
+          reason: "default_branch_changed",
+        },
+      });
+    },
+  });
+  await page.goto("/tasks/new");
+  await fill(page);
+  await field.start(page).click();
+  const notice = page.getByTestId("default-branch-changed");
+  await expect(notice).toContainText(
+    "The default branch of example/web changed. Save its Working settings again, then create the task. Your draft is kept.",
+  );
+  await expect(page.getByText("This draft conflicts")).toHaveCount(0);
+  await expect(field.retry(page)).toHaveCount(0);
+  await expect(notice).toBeFocused();
+  await expect(notice).toBeInViewport();
+  await expect(field.title(page)).toHaveValue(task.title);
+  await expect(field.start(page)).toBeEnabled();
+  expect(refused).toBe(1);
+  await notice.getByRole("link", { name: "Open Working settings" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/projects/repositories/${repositoryId}\\?settings=true`),
+  );
+});
+
 test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup copy", async ({ page }) => {
   let refused = false;
   const seen = await mockComposer(page, {
@@ -665,9 +913,12 @@ test("a run refused with STATE_CONFLICT leaves a draft that shows the same setup
   expect(seen.runs).toHaveLength(1);
   const start = page.getByText("Start a run", { exact: true });
   await expect(start).toBeVisible();
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
   await expect(page.getByText(REASON_COPY.coding_agent_unbound)).toBeVisible();
   await expect(page.getByRole("button", { name: "Start run", exact: true }))
-    .toBeDisabled();
+    .toBeEnabled();
   // Nothing was duplicated: the task exists once, as a draft.
   expect(seen.tasks).toHaveLength(1);
 });
@@ -714,11 +965,14 @@ test("Start run on a draft task uses its own scoped intent and replays it after 
   await expect(page.getByText("Start a run", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      "This task has no run yet. Start a run to see its timeline.",
+      "This task has no run yet. Choose a workflow to start one.",
     ),
   ).toBeVisible();
   const startRun = page.getByRole("button", { name: "Start run", exact: true });
   await expect(startRun).toBeEnabled();
+  await page.getByRole("combobox", { name: /^Workflow/ }).selectOption({
+    label: "Fixed coding",
+  });
   await startRun.click();
   await expect(page.getByText("The server did not confirm the run."))
     .toBeVisible();
@@ -821,6 +1075,7 @@ for (const locale of ["en-XA", "ar-XB"]) {
     );
     await expect(page.getByRole("form")).toBeVisible();
     await page.getByRole("combobox").first().selectOption(repositoryId);
+    await page.getByRole("combobox").nth(1).selectOption("fixed-coding");
     await expect(page.getByRole("listitem")).toHaveCount(2);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     expect(
@@ -851,19 +1106,20 @@ test("keyboard order follows the form", async ({ page }) => {
       }`;
     });
   order.push(await label());
-  for (let step = 0; step < 5; step++) {
+  for (let step = 0; step < 6; step++) {
     await page.keyboard.press("Tab");
     order.push(await label());
   }
   expect(order.map((entry) => entry.split(":")[0])).toEqual([
     "select",
-    "input", // title
-    "select", // task type
+    "select",
+    "input",
+    "input",
+    "select",
     "textarea",
-    "input", // budget
     "button",
   ]);
-  expect(order[5]).toContain("Start task");
+  expect(order[6]).toContain("Create task and start run");
 });
 
 // Coarse-pointer floor: 44px. The iPhone project is the coarse pointer.
@@ -933,4 +1189,260 @@ test("reduced motion removes composer transitions", async ({ page }) => {
     // The design system collapses motion to 1ms, not 0, so it still ends.
     expect(parseFloat(duration)).toBeLessThanOrEqual(0.001);
   }
+});
+
+test("the composer opens with No workflow chosen; nothing is preselected or recommended (#429, built-ins are optional)", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await expect(field.preset(page)).toHaveValue("");
+  await expect(field.preset(page).locator("option:checked")).toHaveText(
+    "No workflow",
+  );
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(form(page).getByText(/recommended|default workflow/i))
+    .toHaveCount(0);
+  await expect(field.budget(page)).toHaveCount(0);
+  await expect(field.create(page)).toBeVisible();
+  await expect(field.start(page)).toHaveCount(0);
+});
+
+test("a task is created with no run when no workflow is chosen, and choosing one then going back to none sends no run (#429)", async ({ page }) => {
+  const seen = await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("fixed-coding");
+  await expect(field.budget(page)).toHaveValue("5.00");
+  await field.preset(page).selectOption("");
+  await expect(field.budget(page)).toHaveCount(0);
+  await field.title(page).fill(task.title);
+  await field.description(page).fill(task.description);
+  await field.create(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks).toHaveLength(1);
+  expect(seen.runs).toHaveLength(0);
+});
+
+test("a budget the person typed stays when they switch workflow (#429)", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("fixed-coding");
+  await field.budget(page).fill("7.50");
+  await field.preset(page).selectOption("");
+  await field.preset(page).selectOption("fixed-coding");
+  await expect(field.budget(page)).toHaveValue("7.50");
+});
+
+test("Start run stays enabled with no workflow chosen: pressing it asks for one and sends nothing (#429)", async ({ page }) => {
+  const seen = await mockComposer(page, { taskAfterRun: undefined });
+  await page.goto(`/tasks/${taskId}`);
+  const workflow = page.getByRole("combobox", { name: /^Workflow/ });
+  const startRun = page.getByRole("button", { name: "Start run", exact: true });
+  await expect(workflow).toHaveValue("");
+  await expect(startRun).toBeEnabled();
+  await startRun.click();
+  await expect(page.getByText("Choose a workflow first.")).toBeVisible();
+  expect(seen.runs).toHaveLength(0);
+  await workflow.selectOption({ label: "Fixed coding" });
+  await expect(page.getByText("Choose a workflow first.")).toHaveCount(0);
+});
+
+const GATES_INPUTS = {
+  repositoryId: { type: "uuid", required: true },
+  brief: { type: "TaskBrief", required: true },
+  gates: { type: "string", enum: ["plan", "none"], required: true },
+};
+const deliver = (id: string) =>
+  presetRead({
+    id,
+    revision: 1,
+    digest: "c".repeat(64),
+    nameKey: `workflowPresets.${id}.name`,
+    steps: [{ id: "brief", uses: "task.brief" }, {
+      id: "plan",
+      uses: "rpi.plan",
+    }],
+    defaultBudgetLimitUsd: "5.00",
+    availability: { minimumBudgetLimitUsd: null, status: "ready", reasons: [] },
+  }, GATES_INPUTS);
+const WITH_DELIVER = [
+  preset(),
+  deliver("deliver-oneshot"),
+  deliver("deliver-lean"),
+];
+const approval = (page: Page) =>
+  page.getByRole("checkbox", { name: "Wait for my approval before building" });
+
+test("the approval box is not drawn with no workflow, nor for a workflow with no approval steps", async ({ page }) => {
+  await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await expect(field.preset(page)).toHaveValue("");
+  await expect(approval(page)).toHaveCount(0);
+  await field.preset(page).selectOption("fixed-coding");
+  await expect(field.budget(page)).toBeVisible();
+  await expect(approval(page)).toHaveCount(0);
+  await still(page, "task-composer-no-approval");
+});
+
+test("a Deliver template draws the approval box ticked, between Workflow and Budget, with its help text", async ({ page }) => {
+  await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await expect(approval(page)).toBeChecked();
+  await expect(
+    form(page).getByText(
+      "This workflow has approval steps before it builds. Ticked: the run waits at each one until you approve it. Cleared: it skips them and builds straight away.",
+    ),
+  ).toBeVisible();
+  const at = async (locator: Locator) => (await locator.boundingBox())!.y;
+  expect(await at(field.preset(page))).toBeLessThan(await at(approval(page)));
+  expect(await at(approval(page))).toBeLessThan(await at(field.budget(page)));
+  await page.mouse.move(5, 5);
+  await still(page, "task-composer-approval");
+});
+
+test("ticked sends gates plan; cleared sends gates none and the choice survives a switch of template", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await approval(page).uncheck();
+  await field.preset(page).selectOption("deliver-lean");
+  await expect(approval(page)).not.toBeChecked();
+  await field.title(page).fill(task.title);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toEqual({
+    presetId: "deliver-lean",
+    repositoryProfileId: profileId,
+    executionMode: "repository",
+    budgetLimitUsd: "5.00",
+    gates: "none",
+  });
+});
+
+test("left ticked, a Deliver template run is sent with gates plan", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await field.title(page).fill(task.title);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).toMatchObject({
+    presetId: "deliver-oneshot",
+    gates: "plan",
+  });
+});
+
+test("switching from a Deliver template to Fixed coding sends no gates", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await approval(page).uncheck();
+  await field.preset(page).selectOption("fixed-coding");
+  await expect(approval(page)).toHaveCount(0);
+  await field.title(page).fill(task.title);
+  await field.start(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[0].body).not.toHaveProperty("gates");
+});
+
+test("Plan first and no workflow send no run, so no approval choice", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await expect(approval(page)).toBeVisible();
+  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await expect(approval(page)).toHaveCount(0);
+  await field.title(page).fill(task.title);
+  await form(page).getByRole("button", { name: "Create task and plan" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs).toHaveLength(0);
+});
+
+test("Plan first asks the agent for a plan with the brief as the first message", async ({ page }) => {
+  const seen = await mockComposer(page, { presets: WITH_DELIVER });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await field.title(page).fill("Add onboarding");
+  await field.description(page).fill(
+    "Walk a new person through the first run.",
+  );
+  await form(page).getByRole("button", { name: "Create task and plan" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.tasks[0].body).toMatchObject({
+    approvalPolicy: { plan: "human_approval" },
+  });
+  expect(seen.runs).toHaveLength(0);
+  expect(seen.messages).toHaveLength(1);
+  const intent = seen.tasks[0].key!.replace(/:task$/, "");
+  expect(seen.messages[0].key).toBe(`${intent}:message`);
+  expect(seen.messages[0].body).toMatchObject({
+    body: "Add onboarding\n\nWalk a new person through the first run.",
+    intent: "agent_request",
+  });
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), intentKey))
+    .toBeNull();
+});
+
+test("Plan first whose message could not be sent opens the task with the run-start error", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: WITH_DELIVER,
+    messageReply: (route) =>
+      route.fulfill({
+        status: 409,
+        contentType: "application/problem+json",
+        json: {
+          ...problem(409, "STATE_CONFLICT"),
+          title: "The agent is not available.",
+        },
+      }),
+    taskAfterRun: () => task,
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await form(page).getByRole("checkbox", { name: "Plan first" }).check();
+  await field.title(page).fill(task.title);
+  await form(page).getByRole("button", { name: "Create task and plan" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.messages).toHaveLength(1);
+  await expect(
+    page.locator('[data-ui-region="start-run"]').getByRole("status"),
+  ).toContainText("The agent is not available.");
+});
+
+test("an unknown outcome locks the approval box showing what was sent; a reload restores it", async ({ page }) => {
+  const seen = await mockComposer(page, {
+    presets: WITH_DELIVER,
+    runReply: (route, attempt) =>
+      attempt === 1
+        ? route.abort("failed")
+        : route.fulfill({ status: 201, json: run }),
+  });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("deliver-oneshot");
+  await approval(page).uncheck();
+  await field.title(page).fill(task.title);
+  await field.start(page).click();
+  await expect(field.retry(page)).toBeVisible();
+  await expect(approval(page)).toBeDisabled();
+  await expect(approval(page)).not.toBeChecked();
+  await page.reload();
+  await expect(field.retry(page)).toBeVisible();
+  await expect(approval(page)).toBeDisabled();
+  await expect(approval(page)).not.toBeChecked();
+  await field.retry(page).click();
+  await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}$`));
+  expect(seen.runs[1]).toEqual(seen.runs[0]);
+  expect(seen.runs[1].body).toMatchObject({ gates: "none" });
 });

@@ -1,5 +1,15 @@
+import { LOCAL_SERVER_HOST, LOCAL_SERVER_PORT } from "./local-server.ts";
 import { z } from "zod";
 import { readSentryConfig, type SentryConfig } from "./sentry.ts";
+import {
+  DESKTOP_UPDATE_FEED_FILE,
+  type DesktopUpdateFeed,
+  readDesktopUpdateFeed,
+} from "./desktop-update-feed.ts";
+import {
+  readTelemetrySinkConfig,
+  type TelemetrySinkConfig,
+} from "./telemetry-sink.ts";
 import {
   readTrustedProxyCidrs,
   type TrustedProxies,
@@ -35,10 +45,27 @@ export function availableLocalesFor(
   return environment === "production" ? ["en"] : ["en", "en-XA", "ar-XB"];
 }
 
+/**
+ * The origins a desktop web view loads its pages from: Tauri 2 serves the bundled pages as
+ * `tauri://localhost` on macOS and Linux, and as `http://tauri.localhost` (or the https form)
+ * on Windows. They are not network addresses: the host name is answered inside the app.
+ * Only these three can be configured, so an operator can narrow the list and never widen it.
+ */
+export const DESKTOP_WEB_VIEW_ORIGINS: readonly string[] = [
+  "tauri://localhost",
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+];
+
 export type ServerAuthConfig = {
   secret: string;
   publicOrigin: string;
   trustedOrigins: readonly string[];
+  /**
+   * Origins whose pages may call the API cross-origin with a bearer credential (CORS). Absent
+   * or empty means none. Never used for cookie sessions: those stay on `trustedOrigins`.
+   */
+  desktopOrigins?: readonly string[];
   github?: { clientId: string; clientSecret: string };
 };
 
@@ -241,13 +268,184 @@ export function readSkillFileRootConfig(
   return parsed.data;
 }
 
+export const ProbeSpoolDirConfigSchema = z.object({
+  root: z.string().min(1).max(4096).regex(/^\//).refine(
+    (value) =>
+      Array.from(value).every((character) =>
+        character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127
+      ),
+    "Invalid artifact-probe spool path.",
+  ).describe(
+    "Absolute Linux path where the server writes the one bounded copy of a blob that a sandboxed probe reads.",
+  ),
+}).strict().describe(
+  "Server-only directory the artifact probe spools to when the blob store cannot hand over a path.",
+);
+export type ProbeSpoolDirConfig = z.infer<typeof ProbeSpoolDirConfigSchema>;
+
+/**
+ * The spool directory, which is never created here.
+ *
+ * Whether it exists and is writable is a question about the running host, and
+ * the probe asks it at use time so the answer is `sandbox-unavailable` -- a
+ * version with no preview -- rather than a server that refuses to start because
+ * one optional directory is missing.
+ */
+export function readProbeSpoolDirConfig(
+  value: string | undefined,
+): ProbeSpoolDirConfig | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = ProbeSpoolDirConfigSchema.safeParse({ root: value.trim() });
+  if (!parsed.success) throw new Error("PROBE_SPOOL_DIR_INVALID");
+  return parsed.data;
+}
+
+export const StorageLocalRootConfigSchema = z.object({
+  root: z.string().min(1).max(4096).regex(/^\//).refine(
+    (value) =>
+      Array.from(value).every((character) =>
+        character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127
+      ),
+    "Invalid local storage root.",
+  ).describe(
+    "Absolute Linux path under which each local-disk storage connection reads and writes its own folder, <root>/<organization>/<connection>.",
+  ),
+}).strict().describe(
+  "Server-only root of the local-disk storage provider; absent, the provider is not deployed.",
+);
+export type StorageLocalRootConfig = z.infer<
+  typeof StorageLocalRootConfigSchema
+>;
+
+export function readStorageLocalRootConfig(
+  value: string | undefined,
+): StorageLocalRootConfig | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = StorageLocalRootConfigSchema.safeParse({ root: value.trim() });
+  if (!parsed.success) throw new Error("STORAGE_LOCAL_ROOT_INVALID");
+  return parsed.data;
+}
+
+const ABSOLUTE_PATH = z.string().min(1).max(4096).regex(/^\//).refine(
+  (value) =>
+    Array.from(value).every((character) =>
+      character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127
+    ),
+  "Invalid absolute path.",
+).describe("An absolute Linux path without control characters.");
+
+export const DeliveryTargetConfigSchema = z.object({
+  releaseRoot: ABSOLUTE_PATH.describe(
+    "Absolute directory the local deployment target owns: its immutable releases, effect journal and the pointer to the release that serves.",
+  ),
+  artifactsDir: ABSOLUTE_PATH.describe(
+    "Absolute directory holding the built artifact of each merged commit, one file named <commit sha>.artifact.",
+  ),
+  healthUrl: z.url().describe(
+    "Address of the running app's readiness endpoint, which reports the revision it serves and its state.",
+  ),
+  environment: z.enum(["preview", "staging", "production"]).describe(
+    "The one environment this target serves.",
+  ),
+  address: z.url().optional().describe(
+    "Absolute address a person opens to see the release this environment serves; absent when the install has no page to open.",
+  ),
+}).strict().describe(
+  "Server-only settings of the local deployment target the delivery steps deploy to.",
+);
+export type DeliveryTargetConfig = z.infer<typeof DeliveryTargetConfigSchema>;
+
+export const DELIVERY_TARGET_VARIABLES = [
+  "BAKERY_DELIVERY_RELEASE_ROOT",
+  "BAKERY_DELIVERY_ARTIFACTS_DIR",
+  "BAKERY_DELIVERY_HEALTH_URL",
+  "BAKERY_DELIVERY_ENVIRONMENT",
+] as const;
+
+export const DELIVERY_TARGET_ADDRESS_VARIABLE = "BAKERY_DELIVERY_ADDRESS";
+
+/**
+ * The local deployment target, from four variables that come together or not
+ * at all (`BAKERY_DELIVERY_*`). Absent means delivery steps fail with a stable
+ * code instead of deploying; a partial or malformed set fails start-up.
+ */
+export function readDeliveryTargetConfig(
+  env: Record<string, string | undefined>,
+): DeliveryTargetConfig | undefined {
+  const [releaseRoot, artifactsDir, healthUrl, environment] =
+    DELIVERY_TARGET_VARIABLES.map((name) => env[name]?.trim() || undefined);
+  if (
+    [releaseRoot, artifactsDir, healthUrl, environment].every((value) =>
+      value === undefined
+    )
+  ) return undefined;
+  const address = env[DELIVERY_TARGET_ADDRESS_VARIABLE]?.trim() || undefined;
+  const parsed = DeliveryTargetConfigSchema.safeParse({
+    releaseRoot,
+    artifactsDir,
+    healthUrl,
+    environment,
+    ...(address === undefined ? {} : { address }),
+  });
+  if (!parsed.success) throw new Error("DELIVERY_TARGET_INVALID");
+  return parsed.data;
+}
+
 export type BudgetRuntimeConfig = {
   installationMonthlyLimitUsd: string;
   reservationTtlSeconds: number;
   maxRunDurationSeconds: number;
 };
 
+/**
+ * The bounds on what an agent may spawn (issue #413, chapter 25 section 18.1).
+ * An agent that starts runs can recurse, so depth and the live children of one
+ * run are limits an operator can see and set, not literals in code.
+ */
+export type AgentSpawnConfig = {
+  /** Deepest a spawn chain may go; a run started by a person is depth 0. */
+  maxDepth: number;
+  /** Most live (not finished) runs one run may have spawned at once. */
+  maxChildren: number;
+  /** Most steers one run's agent may send to the runs it spawned, in total. */
+  maxSteers: number;
+};
+
+export const DEFAULT_AGENT_SPAWN: AgentSpawnConfig = Object.freeze({
+  maxDepth: 3,
+  maxChildren: 5,
+  maxSteers: 20,
+});
+
+const AGENT_SPAWN_MAX_DEPTH = "BAKERY_AGENT_SPAWN_MAX_DEPTH";
+const AGENT_SPAWN_MAX_CHILDREN = "BAKERY_AGENT_SPAWN_MAX_CHILDREN";
+const AGENT_SPAWN_MAX_STEERS = "BAKERY_AGENT_SPAWN_MAX_STEERS";
+
+/** Reads the spawn bounds, falling back to the defaults for what is unset. */
+export function readAgentSpawnConfig(
+  env: Record<string, string | undefined> = Deno.env.toObject(),
+): AgentSpawnConfig {
+  const read = (name: string, fallback: number) => {
+    const raw = env[name]?.trim();
+    if (raw === undefined || raw === "") return fallback;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 1 || value > 100) {
+      throw new Error("AGENT_SPAWN_POLICY_INVALID");
+    }
+    return value;
+  };
+  return {
+    maxDepth: read(AGENT_SPAWN_MAX_DEPTH, DEFAULT_AGENT_SPAWN.maxDepth),
+    maxChildren: read(
+      AGENT_SPAWN_MAX_CHILDREN,
+      DEFAULT_AGENT_SPAWN.maxChildren,
+    ),
+    maxSteers: read(AGENT_SPAWN_MAX_STEERS, DEFAULT_AGENT_SPAWN.maxSteers),
+  };
+}
+
 export type RuntimeConfig = {
+  agentSpawn?: AgentSpawnConfig;
   sentry?: SentryConfig;
   environment: RuntimeEnvironment;
   host: string;
@@ -261,6 +459,15 @@ export type RuntimeConfig = {
   secretsKey?: SecretsKeyConfig;
   secretIdentityProviderFixture?: SecretIdentityProviderFixtureConfig;
   skillFileRoot?: SkillFileRootConfig;
+  /**
+   * Where the artifact probe spools bytes the store cannot hand over as a path
+   * (`BAKERY_PROBE_SPOOL_DIR`); server only. Absent means those blobs are
+   * reported `sandbox-unavailable` rather than described by other means.
+   */
+  probeSpoolDir?: ProbeSpoolDirConfig;
+  storageLocalRoot?: StorageLocalRootConfig;
+  /** The local deployment target of the delivery steps (`BAKERY_DELIVERY_*`); server only. Absent means delivery steps fail with a stable code. */
+  deliveryTarget?: DeliveryTargetConfig;
   auth?: ServerAuthConfig;
   /**
    * Separate origin that serves artifact previews (`BAKERY_ARTIFACT_PREVIEW_ORIGIN`).
@@ -281,6 +488,17 @@ export type RuntimeConfig = {
    * reads the environment itself (#306).
    */
   draftIsolationLauncher?: DraftIsolationLauncher;
+  /**
+   * Where the server writes its rotated telemetry log (`BAKERY_TELEMETRY_LOG_DIR`);
+   * server only. Absent means no log is written. Destinations that receive
+   * measurements are saved in the app, not configured here.
+   */
+  telemetry?: TelemetrySinkConfig;
+  /**
+   * Signed desktop builds the server offers (`BAKERY_DESKTOP_UPDATE_FEED_FILE`,
+   * #77); server only. Absent means this server offers no app updates.
+   */
+  desktopUpdateFeed?: DesktopUpdateFeed;
 };
 
 const BUDGET_INSTALLATION_LIMIT =
@@ -576,6 +794,24 @@ export function readTestDatabaseResetOptions(
   };
 }
 
+/**
+ * `BAKERY_DESKTOP_ORIGINS`: unset allows every desktop web view origin, an empty value allows
+ * none, and a comma list may name only the origins in `DESKTOP_WEB_VIEW_ORIGINS`.
+ */
+function readDesktopOrigins(
+  value: string | undefined,
+): { origins: readonly string[]; valid: boolean } {
+  if (value === undefined) {
+    return { origins: DESKTOP_WEB_VIEW_ORIGINS, valid: true };
+  }
+  if (value.trim() === "") return { origins: [], valid: true };
+  const named = value.split(",").map((entry) => entry.trim());
+  if (!named.every((entry) => DESKTOP_WEB_VIEW_ORIGINS.includes(entry))) {
+    return { origins: DESKTOP_WEB_VIEW_ORIGINS, valid: false };
+  }
+  return { origins: [...new Set(named)], valid: true };
+}
+
 function normalizeOrigin(value: string | undefined): string | undefined {
   if (!value?.trim()) return undefined;
   try {
@@ -662,11 +898,11 @@ export function readRuntimeConfig(
   const host = readRequiredText(
     env[kind === "server" ? "BAKERY_SERVER_HOST" : "BAKERY_WORKER_HOST"],
     "HOST_INVALID",
-    "127.0.0.1",
+    LOCAL_SERVER_HOST,
   );
   const port = readPort(
     env[kind === "server" ? "BAKERY_SERVER_PORT" : "BAKERY_WORKER_PORT"],
-    kind === "server" ? 8000 : 8001,
+    kind === "server" ? LOCAL_SERVER_PORT : 8001,
   );
   const databaseEnvironmentName = kind === "server"
     ? "BAKERY_APP_DATABASE_URL"
@@ -716,6 +952,16 @@ export function readRuntimeConfig(
     BUDGET_RUN_DURATION,
   ];
   const budgetConfigured = budgetNames.some((name) => env[name]?.trim());
+  let agentSpawn: AgentSpawnConfig | undefined;
+  try {
+    agentSpawn = readAgentSpawnConfig(env);
+  } catch {
+    invalidConfig.push(
+      AGENT_SPAWN_MAX_DEPTH,
+      AGENT_SPAWN_MAX_CHILDREN,
+      AGENT_SPAWN_MAX_STEERS,
+    );
+  }
   let budget: BudgetRuntimeConfig | undefined;
   if (budgetConfigured) {
     const missingBudget = budgetNames.filter((name) => !env[name]?.trim());
@@ -772,6 +1018,11 @@ export function readRuntimeConfig(
   const trustedOrigins = trustedOriginsAreValid
     ? [...new Set(normalizedTrustedOrigins as string[])]
     : [publicOrigin];
+
+  const desktop = readDesktopOrigins(env.BAKERY_DESKTOP_ORIGINS);
+  if (kind === "server" && !desktop.valid) {
+    invalidConfig.push("BAKERY_DESKTOP_ORIGINS");
+  }
 
   let artifactPreviewOrigin: string | undefined;
   const configuredPreviewOrigin = env.BAKERY_ARTIFACT_PREVIEW_ORIGIN?.trim();
@@ -832,6 +1083,43 @@ export function readRuntimeConfig(
       invalidConfig.push("BAKERY_SKILL_FILE_ROOT");
     }
   }
+  let desktopUpdateFeed: DesktopUpdateFeed | undefined;
+  if (kind === "server" && env[DESKTOP_UPDATE_FEED_FILE] !== undefined) {
+    try {
+      desktopUpdateFeed = readDesktopUpdateFeed(env[DESKTOP_UPDATE_FEED_FILE]);
+    } catch {
+      invalidConfig.push(DESKTOP_UPDATE_FEED_FILE);
+    }
+  }
+  let probeSpoolDir: ProbeSpoolDirConfig | undefined;
+  if (kind === "server" && env.BAKERY_PROBE_SPOOL_DIR !== undefined) {
+    try {
+      probeSpoolDir = readProbeSpoolDirConfig(env.BAKERY_PROBE_SPOOL_DIR);
+    } catch {
+      invalidConfig.push("BAKERY_PROBE_SPOOL_DIR");
+    }
+  }
+  let storageLocalRoot: StorageLocalRootConfig | undefined;
+  if (kind === "server" && env.BAKERY_STORAGE_LOCAL_ROOT !== undefined) {
+    try {
+      storageLocalRoot = readStorageLocalRootConfig(
+        env.BAKERY_STORAGE_LOCAL_ROOT,
+      );
+    } catch {
+      invalidConfig.push("BAKERY_STORAGE_LOCAL_ROOT");
+    }
+  }
+  let deliveryTarget: DeliveryTargetConfig | undefined;
+  if (
+    kind === "server" &&
+    DELIVERY_TARGET_VARIABLES.some((name) => env[name] !== undefined)
+  ) {
+    try {
+      deliveryTarget = readDeliveryTargetConfig(env);
+    } catch {
+      invalidConfig.push(...DELIVERY_TARGET_VARIABLES);
+    }
+  }
   // An invalid size fails start-up (DRAFT_WORKER_POOL_SIZE_INVALID).
   const draftWorkerPoolSize = kind === "server"
     ? readDraftWorkerPoolSize(env)
@@ -846,6 +1134,7 @@ export function readRuntimeConfig(
     ...(draftIsolationLauncher ? { draftIsolationLauncher } : {}),
     ...(draftWorkerPoolSize === undefined ? {} : { draftWorkerPoolSize }),
     ...(budget ? { budget } : {}),
+    ...(agentSpawn ? { agentSpawn } : {}),
     ...(configuredSecretsKey?.success
       ? { secretsKey: configuredSecretsKey.data }
       : {}),
@@ -853,6 +1142,10 @@ export function readRuntimeConfig(
       ? { secretIdentityProviderFixture: configuredProviderFixture.data }
       : {}),
     ...(skillFileRoot ? { skillFileRoot } : {}),
+    ...(probeSpoolDir ? { probeSpoolDir } : {}),
+    ...(storageLocalRoot ? { storageLocalRoot } : {}),
+    ...(desktopUpdateFeed ? { desktopUpdateFeed } : {}),
+    ...(deliveryTarget ? { deliveryTarget } : {}),
     ...(artifactPreviewOrigin ? { artifactPreviewOrigin } : {}),
     environment,
     host,
@@ -876,6 +1169,7 @@ export function readRuntimeConfig(
       secret,
       publicOrigin,
       trustedOrigins,
+      desktopOrigins: desktop.origins,
       ...(githubClientId && githubClientSecret
         ? {
           github: {
@@ -897,6 +1191,13 @@ export function readRuntimeConfig(
   ) {
     config.inngest = readInngestRuntimeConfig(env);
   }
+  if (kind === "server") {
+    // Read here with the rest of the configuration, so the app never reads the
+    // environment itself (#306). A malformed value throws at boot rather than
+    // silently disabling export.
+    const telemetry = readTelemetrySinkConfig(env);
+    if (telemetry !== undefined) config.telemetry = telemetry;
+  }
   return config;
 }
 
@@ -914,6 +1215,9 @@ export const REPOSITORY_INSPECTION_LIMITS = Object.freeze({
   decodedBytes: 4 * 1024 * 1024,
   fileBytes: 1024 * 1024,
   entries: 1024,
+  treeEntries: 200_000,
+  trees: 20_000,
+  treeBytes: 64 * 1024 * 1024,
   pathBytes: 512,
   pathSegments: 16,
   chunkBytes: 32 * 1024,

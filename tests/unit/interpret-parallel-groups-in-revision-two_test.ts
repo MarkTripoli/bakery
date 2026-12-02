@@ -67,9 +67,10 @@ const keysOf = (next: NextStep): string[] =>
 
 const asRevision2 = { interpreter: nextStepWithGroups };
 
-Deno.test("revision 1 still refuses a group by name; new runs are pinned to revision 2", async () => {
-  assertEquals(CURRENT_INTERPRETER_REVISION, "2");
-  assertEquals(Object.keys(INTERPRETER_REVISIONS), ["1", "2"]);
+Deno.test("revision 1 still refuses a group by name; revision 2 stays deployed", async () => {
+  // still resume on it.
+  assertEquals(CURRENT_INTERPRETER_REVISION, "5");
+  assertEquals(Object.keys(INTERPRETER_REVISIONS), ["1", "2", "3", "4", "5"]);
   assert(INTERPRETER_REVISIONS["1"] === nextStep);
   assert(INTERPRETER_REVISIONS["2"] === nextStepWithGroups);
   const document = await compiled([

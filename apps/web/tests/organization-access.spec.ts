@@ -3,12 +3,16 @@ import {
   MOCK_ORGANIZATION_ID,
   mockAuthenticatedSession,
 } from "./helpers/mock-session.ts";
+import { still } from "./helpers/stills.ts";
 
 const ORG = MOCK_ORGANIZATION_ID;
 const ADMIN_PRINCIPAL = "00000000-0000-4000-8000-000000000001";
 const DEVELOPER_PRINCIPAL = "00000000-0000-4000-8000-0000000000d1";
 const VIEWER_PRINCIPAL = "00000000-0000-4000-8000-0000000000e1";
 const BOT_PRINCIPAL = "00000000-0000-4000-8000-0000000000b1";
+const SECOND_BOT = "00000000-0000-4000-8000-0000000000b9";
+const TOK_MINE = "00000000-0000-4000-8000-000000000281";
+const TOK_THEIRS = "00000000-0000-4000-8000-000000000282";
 const APP_ID = "00000000-0000-4000-8000-0000000000a1";
 const REPO_ID = "00000000-0000-4000-8000-0000000000c1";
 const M_ADMIN = "00000000-0000-4000-8000-000000000257";
@@ -65,14 +69,22 @@ type World = {
   /** The caller's connected clients (any organization). */
   clients: Body[];
   lastAdminConflict: boolean;
+  inviteConflict: string | null;
+  roleConflict: boolean;
   seen: Seen[];
 };
 
-function membership(id: string, principalId: string, role: string): Body {
+function membership(
+  id: string,
+  principalId: string,
+  role: string,
+  displayName = "Fixture member",
+): Body {
   return {
     id,
     organizationId: ORG,
     principalId,
+    displayName,
     role,
     status: "active",
     joinedAt: STAMP,
@@ -93,6 +105,24 @@ function principal(
     createdByPrincipalId,
     displayName,
     disabledAt: null,
+    createdAt: STAMP,
+    updatedAt: STAMP,
+    version: 1,
+  };
+}
+
+function personalToken(id: string, principalId: string, name: string): Body {
+  return {
+    id,
+    organizationId: ORG,
+    principalId,
+    createdByPrincipalId: principalId,
+    name,
+    prefix: "bk_…a11c",
+    scopes: ["bakery:read"],
+    expiresAt: "2026-12-01T00:00:00.000Z",
+    lastUsedAt: null,
+    revokedAt: null,
     createdAt: STAMP,
     updatedAt: STAMP,
     version: 1,
@@ -159,10 +189,14 @@ function fullWorld(): World {
       organizationId: ORG,
       organizationName: "Fixture Org",
       scopes: ["bakery:read"],
-      authorizedAt: "2026-10-02T00:00:00.000Z",
+      // Midday UTC, so the day reads 1 Oct in every realistic time zone, not
+      // only on a host behind UTC.
+      authorizedAt: "2026-10-01T12:00:00.000Z",
       lastUsedAt: null,
     }],
     lastAdminConflict: false,
+    inviteConflict: null,
+    roleConflict: false,
     seen: [],
   };
 }
@@ -225,6 +259,12 @@ async function accessFixture(page: Page, world: World) {
         ? route.fulfill(page_(world.memberships))
         : route.fulfill(problem(world.membersStatus, "INTERNAL_ERROR"));
     }
+    if (
+      world.roleConflict &&
+      key.startsWith(`PATCH /v1/organizations/${ORG}/memberships/`)
+    ) {
+      return route.fulfill(problem(409, "STATE_CONFLICT"));
+    }
     if (key === `PATCH /v1/organizations/${ORG}/memberships/${M_DEV}`) {
       const row = world.memberships.find((item) => item.id === M_DEV)!;
       Object.assign(row, body, { version: Number(row.version) + 1 });
@@ -242,6 +282,16 @@ async function accessFixture(page: Page, world: World) {
       return route.fulfill(page_(world.invitations));
     }
     if (key === `POST /v1/organizations/${ORG}/invitations`) {
+      if (world.inviteConflict !== null) {
+        const refusal = problem(409, "STATE_CONFLICT");
+        return route.fulfill({
+          ...refusal,
+          body: JSON.stringify({
+            ...JSON.parse(refusal.body),
+            reason: world.inviteConflict,
+          }),
+        });
+      }
       const created = {
         id: world.invitations.length === 1 ? INV_2 : INV_9,
         organizationId: ORG,
@@ -286,7 +336,7 @@ async function accessFixture(page: Page, world: World) {
       const created = {
         id: TOK_2,
         organizationId: ORG,
-        principalId: body!.principalId,
+        principalId: body!.principalId ?? ADMIN_PRINCIPAL,
         createdByPrincipalId: ADMIN_PRINCIPAL,
         name: body!.name,
         prefix: "bk_…e07a",
@@ -491,10 +541,12 @@ for (
         .toHaveText("Service accounts & tokens");
       await expect(page.getByTestId("org-access-account-" + BOT_PRINCIPAL))
         .toContainText("ci-deployer");
-      // A token reads as a labelled value, never a bare prefix
-      // (issue 233, fix 7).
       await expect(page.getByTestId(`org-access-token-${TOK_1}`))
         .toContainText("ending 9d2f");
+      await expect(
+        page.getByTestId(`org-access-token-${TOK_1}`).getByText("ending 9d2f")
+          .filter({ visible: true }).first(),
+      ).toBeVisible();
       await page.goto("/settings/organization/access");
       await expect(page.getByTestId("org-access-clients"))
         .toContainText("Bakery CLI");
@@ -570,7 +622,7 @@ for (
         .toContainText("Ada Rivera");
     });
 
-    test("the page waits for connected clients before it shows the client section", async ({ page }) => {
+    test("connected clients load on their own while the members show", async ({ page }) => {
       const world = { ...emptyWorld(), clients: fullWorld().clients };
       await accessFixture(page, world);
       // Registered last, so it takes the client read before the fixture does.
@@ -593,13 +645,48 @@ for (
           "/v1/access-bindings",
         ].every((path) => sent(world, "GET", path).length > 0)
       ).toBe(true);
-      await expect(page.getByTestId("org-access-loading")).toBeVisible();
+      await expect(page.getByTestId("org-access-clients-loading"))
+        .toBeVisible();
+      await expect(page.getByTestId("org-access-members"))
+        .toContainText("Ada Rivera");
+      await expect(page.getByTestId("org-access-loading")).toHaveCount(0);
+      await still(page, "org-access-clients-loading");
       release();
       await expect(page.getByTestId("org-access-clients")).toContainText(
         "Bakery CLI",
       );
+      await expect(page.getByTestId("org-access-clients-loading")).toHaveCount(
+        0,
+      );
+    });
+
+    test("the members wait on their own while the connected clients show", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        `**/v1/organizations/${ORG}/memberships*`,
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto("/settings/organization/access");
+      await expect(page.getByTestId("org-access-members-loading"))
+        .toBeVisible();
+      await expect(page.getByTestId("org-access-clients")).toContainText(
+        "Bakery CLI",
+      );
+      await expect(page.getByTestId("org-access-loading")).toHaveCount(0);
+      release();
       await expect(page.getByTestId("org-access-members"))
         .toContainText("Ada Rivera");
+      await expect(page.getByTestId("org-access-members-loading")).toHaveCount(
+        0,
+      );
     });
 
     test("a non-admin gets a notice and no admin data is read", async ({ page }) => {
@@ -665,6 +752,76 @@ for (
         .toBeVisible();
     });
 
+    test("Invite member on the Invitations tab opens the form above the list and sends", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const form = page.getByTestId("org-access-invite-form");
+      await expect(form).toBeVisible();
+      await expect(page.getByLabel("Email address")).toBeFocused();
+      const formBox = await form.boundingBox();
+      const listBox = await page.getByTestId("org-access-invitations")
+        .boundingBox();
+      expect(formBox!.y).toBeLessThan(listBox!.y);
+      await page.getByLabel("Email address").fill("guest@example.test");
+      await page.getByLabel("Organization role").selectOption("guest");
+      await page.getByTestId("org-access-invite-send").click();
+      await expect(page.getByTestId(`org-access-invitation-${INV_2}`))
+        .toContainText("guest@example.test");
+      await expect(form).toHaveCount(0);
+      expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
+        .toHaveLength(1);
+    });
+
+    test("the open invite form leaves space before the invitation list", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const form = await page.getByTestId("org-access-invite-form")
+        .boundingBox();
+      const columns = page.getByTestId("org-access-invitations-columns");
+      const next = (await columns.isVisible())
+        ? columns
+        : page.getByTestId(`org-access-invitation-${INV_1}`);
+      const head = await next.boundingBox();
+      expect(head!.y - (form!.y + form!.height)).toBeGreaterThanOrEqual(16);
+    });
+
+    test("the invite form spaces Email, Role and Send apart", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access/invitations");
+      await page.getByTestId("org-access-invite").click();
+      const email = await page.getByLabel("Email address").boundingBox();
+      const roleLabel = await page.getByTestId("org-access-invite-form")
+        .locator("label", { hasText: "Organization role" }).boundingBox();
+      const role = await page.getByLabel("Organization role").boundingBox();
+      const send = await page.getByTestId("org-access-invite-send")
+        .boundingBox();
+      expect(roleLabel!.y - (email!.y + email!.height)).toBeGreaterThanOrEqual(
+        16,
+      );
+      expect(send!.y - (role!.y + role!.height)).toBeGreaterThanOrEqual(24);
+    });
+
+    test("an open invite form follows the tab and keeps its text", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId("org-access-invite").click();
+      await expect(page.getByLabel("Email address")).toBeFocused();
+      await page.getByLabel("Email address").fill("draft@example.test");
+      await page.getByRole("tab", { name: /Invitations/ }).click();
+      await expect(page.getByTestId("org-access-invite-form")).toBeVisible();
+      await expect(page.getByLabel("Email address"))
+        .toHaveValue("draft@example.test");
+      await page.getByRole("tab", { name: "Members", exact: true }).click();
+      await expect(page.getByLabel("Email address"))
+        .toHaveValue("draft@example.test");
+    });
+
     test("a service account token is shown once, then revoked", async ({ page }) => {
       const world = fullWorld();
       await accessFixture(page, world);
@@ -714,6 +871,147 @@ for (
       );
       const revoke = sent(world, "DELETE", `/v1/access-tokens/${TOK_1}`)[0];
       expect(revoke.headers["if-match"]).toBe('"v1"');
+    });
+
+    test("a personal token form has no service account box", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      const sectionOf = (testId: string) =>
+        page.locator("section").filter({ has: page.getByTestId(testId) });
+      const form = sectionOf("org-access-personal-tokens").getByTestId(
+        "org-access-token-form",
+      );
+      await expect(form).toBeVisible();
+      await expect(
+        sectionOf("org-access-accounts").getByTestId("org-access-token-form"),
+      ).toHaveCount(0);
+      await expect(form.getByLabel("Service account")).toHaveCount(0);
+      await form.getByLabel("Token name").fill("laptop");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      const posted = sent(world, "POST", "/v1/access-tokens")[0];
+      expect(posted.body).not.toHaveProperty("principalId");
+    });
+
+    test("a new token form takes focus, and Cancel closes it and returns focus to its button", async ({ page }) => {
+      await accessFixture(page, fullWorld());
+      await page.goto("/settings/organization/service-accounts");
+      const form = page.getByTestId("org-access-token-form");
+      const personal = page.getByTestId("org-access-new-personal-token");
+      await personal.click();
+      await expect(form.getByLabel("Token name")).toBeFocused();
+      await still(page, "personal-token-form");
+      await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(personal).toBeFocused();
+      const service = page.getByTestId("org-access-new-token-action");
+      await service.click();
+      await expect(form.getByLabel("Service account")).toBeFocused();
+      await form.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(form).toHaveCount(0);
+      await expect(service).toBeFocused();
+    });
+
+    test("New token after a personal token starts reset", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      const form = page.getByTestId("org-access-token-form");
+      await form.getByLabel("Token name").fill("laptop");
+      await page.getByTestId("org-access-new-token-action").click();
+      await expect(form).toBeVisible();
+      await expect(form.getByLabel("Service account")).toHaveValue(
+        BOT_PRINCIPAL,
+      );
+      await expect(form.getByLabel("Token name")).toHaveValue("");
+    });
+
+    test("a token is created for the service account the form shows", async ({ page }) => {
+      const world = fullWorld();
+      world.principals.push(
+        principal(SECOND_BOT, "nightly-runner", "service", ADMIN_PRINCIPAL),
+      );
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await page.getByTestId("org-access-new-personal-token").click();
+      await page.getByTestId("org-access-new-token-action").click();
+      const form = page.getByTestId("org-access-token-form");
+      const account = form.getByLabel("Service account");
+      const shown = await account.inputValue();
+      expect(shown).toBe(BOT_PRINCIPAL);
+      await form.getByLabel("Token name").fill("release");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      await page.getByTestId("org-access-new-token").getByRole("button", {
+        name: /dismiss/i,
+      }).click();
+      await page.getByTestId("org-access-new-token-action").click();
+      await account.selectOption(SECOND_BOT);
+      await form.getByLabel("Token name").fill("nightly");
+      await page.getByTestId("org-access-token-create").click();
+      await expect(page.getByTestId("org-access-token-secret")).toBeVisible();
+      const posts = sent(world, "POST", "/v1/access-tokens");
+      expect(
+        posts.map((item) =>
+          (item.body as { principalId?: string }).principalId
+        ),
+      )
+        .toEqual([BOT_PRINCIPAL, SECOND_BOT]);
+    });
+
+    test("an Admin sees everyone's personal tokens with their owner", async ({ page }) => {
+      const world = fullWorld();
+      world.tokens.push(
+        personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"),
+        personalToken(TOK_THEIRS, DEVELOPER_PRINCIPAL, "jon-cli"),
+      );
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(
+        page.getByRole("heading", { name: "Personal tokens", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Your personal tokens" }),
+      ).toHaveCount(0);
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .toContainText("You");
+      const theirs = page.getByTestId(
+        `org-access-personal-token-${TOK_THEIRS}`,
+      );
+      await expect(theirs).toContainText("Jon Okafor");
+      await page.getByTestId(`org-access-revoke-personal-${TOK_THEIRS}`)
+        .click();
+      const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+      await expect(dialog).toContainText("Revoke Jon Okafor's token jon-cli?");
+      await expect(dialog).toContainText(
+        "Scripts using it stop working at once.",
+      );
+    });
+
+    test("a member sees only their own personal tokens under their own heading", async ({ page }) => {
+      const world = fullWorld();
+      world.role = "developer";
+      world.tokens.push(personalToken(TOK_MINE, ADMIN_PRINCIPAL, "laptop"));
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/service-accounts");
+      await expect(
+        page.getByRole("heading", { name: "Your personal tokens" }),
+      ).toBeVisible();
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .toContainText("laptop");
+      await expect(page.getByTestId(`org-access-personal-token-${TOK_MINE}`))
+        .not.toContainText("You");
+      await expect(
+        page.getByTestId("org-access-personal-tokens-columns").locator(
+          ":scope > div",
+        ),
+      ).toHaveText(["Token", "Expires", "", ""]);
+      await expect(
+        page.getByTestId("org-access-accounts-columns").locator(":scope > div"),
+      ).toHaveText(["Account", "Role", "Token", ""]);
     });
 
     test("changing a role and adding then removing a scoped role sends the right requests", async ({ page }) => {
@@ -769,6 +1067,87 @@ for (
         sent(world, "DELETE", `/v1/access-bindings/${BIND_2}`)[0]
           .headers["if-match"],
       ).toBe('"v1"');
+    });
+
+    for (
+      const [reason, message] of [
+        [
+          "already_invited",
+          "sam@example.test already has an invitation. It's under Invitations.",
+        ],
+        ["already_member", "sam@example.test is already a member."],
+      ] as const
+    ) {
+      test(`an address refused as ${reason} gets a field error that keeps the address and focus`, async ({ page }) => {
+        const world = fullWorld();
+        await accessFixture(page, world);
+        await page.goto("/settings/organization/access");
+        await page.getByTestId("org-access-invite").click();
+        await page.getByLabel("Email address").fill("first@example.test");
+        await page.getByTestId("org-access-invite-send").click();
+        await expect(page.getByTestId("org-access-notice")).toContainText(
+          "Invitation sent.",
+        );
+        world.inviteConflict = reason;
+        await page.getByTestId("org-access-invite").click();
+        await page.getByLabel("Email address").fill("sam@example.test");
+        await page.getByTestId("org-access-invite-send").click();
+        const form = page.getByTestId("org-access-invite-form");
+        await expect(form).toContainText(message);
+        await expect(page.getByLabel("Email address")).toBeFocused();
+        await expect(page.getByLabel("Email address")).toHaveValue(
+          "sam@example.test",
+        );
+        await expect(page.getByTestId("org-access-notice")).toHaveCount(0);
+        await expect(page.getByText("Invitation sent.")).toHaveCount(0);
+        await page.mouse.move(700, 700);
+        await still(page, `invite-${reason}`);
+      });
+    }
+
+    test("an invitation email over 254 characters is refused before anything is sent", async ({ page }) => {
+      const world = fullWorld();
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId("org-access-invite").click();
+      await page.getByLabel("Email address").fill(
+        `${"a".repeat(250)}@example.test`,
+      );
+      await page.getByTestId("org-access-invite-send").click();
+      await expect(page.getByTestId("org-access-invite-form")).toContainText(
+        "An email address can be at most 254 characters.",
+      );
+      expect(sent(world, "POST", `/v1/organizations/${ORG}/invitations`))
+        .toHaveLength(0);
+    });
+
+    test("an invitation's cancel button is named Cancel invitation and described by its email", async ({ page }) => {
+      await accessFixture(page, fullWorld());
+      await page.goto("/settings/organization/access");
+      await page.getByRole("tab", { name: /Invitations/ }).click();
+      const cancel = page.getByTestId(`org-access-cancel-${INV_1}`);
+      await expect(cancel).toHaveAccessibleName("Cancel invitation");
+      await expect(cancel).toHaveAccessibleDescription("sam@example.test");
+    });
+
+    test("making the only admin something else is a field error and the dialog stays open", async ({ page }) => {
+      const world = fullWorld();
+      world.roleConflict = true;
+      await accessFixture(page, world);
+      await page.goto("/settings/organization/access");
+      await page.getByTestId(`org-access-edit-${M_ADMIN}`).click();
+      const dialog = page.getByTestId("org-access-edit-dialog");
+      await dialog.getByLabel("Organization role").selectOption("viewer");
+      await dialog.getByTestId("org-access-role-save").click();
+      await expect(dialog).toContainText(
+        /is the only admin\. Make someone else an admin first\./,
+      );
+      await expect(dialog.getByLabel("Organization role")).toHaveValue(
+        "viewer",
+      );
+      await expect(dialog.getByTestId("org-access-notice")).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await still(page, "role-only-admin");
     });
 
     test("removing the last admin is refused and nothing changes", async ({ page }) => {

@@ -1,19 +1,27 @@
 {
   "name": "@bakery/contracts",
   "private": true,
+  "license": "Apache-2.0",
   "version": "0.0.0",
   "type": "module",
   "exports": {
     ".": "./src/health.ts",
     "./action-registry": "./src/action-registry.ts",
     "./artifact-kinds": "./src/artifact-kinds.ts",
+    "./artifact-probe": "./src/artifact-probe.ts",
     "./auth-provider-client": "./src/auth-provider-client.ts",
     "./check-evidence": "./src/check-evidence.ts",
     "./client": "./src/client.ts",
+    "./skill-md-rules": "./src/skill-md-rules.ts",
+    "./skill-storage-reasons": "./src/skill-storage-reasons.ts",
+    "./source-reasons": "./src/source-reasons.ts",
     "./client-manifest": "./generated/client-manifest.ts",
     "./contracts": "./src/contracts.ts",
+    "./coding-agents": "./src/coding-agents.ts",
     "./coordinator-turn": "./src/coordinator-turn.ts",
     "./description-quality": "./src/description-quality.ts",
+    "./evaluation-scoring": "./src/evaluation-scoring.ts",
+    "./model-scorer-config": "./src/model-scorer-config.ts",
     "./events": "./src/events.ts",
     "./exceptions": "./src/exceptions.ts",
     "./health-app": "./src/health-app.ts",
@@ -23,11 +31,14 @@
     "./installation-settings": "./src/installation-settings.ts",
     "./integrations": "./src/integrations.ts",
     "./mcp-capabilities": "./src/mcp-capabilities.ts",
+    "./organization-invitations": "./src/organization-invitations.ts",
     "./output": "./src/output.ts",
+    "./plugin-sdk": "./src/plugin-sdk.ts",
     "./repository-inspection": "./src/repository-inspection.ts",
     "./repository-profile-config": "./src/repository-profile-config.ts",
     "./repository-rule-preview": "./src/repository-rule-preview.ts",
     "./repository-rules": "./src/repository-rules.ts",
+    "./workspace-contract": "./src/workspace-contract.ts",
     "./review-evidence": "./src/review-evidence.ts",
     "./scope-profiles": "./src/scope-profiles.ts",
     "./secret-identity": "./src/secret-identity.ts",
@@ -37,16 +48,18 @@
     "./workflow-compiler": "./src/workflow-compiler/mod.ts",
     "./workflow-compiler/default-catalog": "./src/workflow-compiler/default-catalog.ts",
     "./workflow-interpreter": "./src/workflow-interpreter/mod.ts",
-    "./workflow-presets": "./src/workflow-presets.ts"
+    "./workflow-presets": "./src/workflow-presets.ts",
+    "./library-packages": "./src/library-packages.ts",
+    "./workflow-starts": "./src/workflow-starts.ts"
   },
   "scripts": {
-    "typecheck": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts",
-    "build": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts"
+    "typecheck": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts src/model-scorer-config.ts src/coding-agents.ts src/organization-invitations.ts src/skill-md-rules.ts",
+    "build": "deno check src/health.ts src/health-app.ts src/shutdown.ts src/contracts.ts src/client.ts src/auth-provider-client.ts src/implemented-actions.ts src/check-evidence.ts src/review-evidence.ts src/ticket-admission.ts src/action-registry.ts src/workflow-action-registry.ts src/events.ts src/http.ts src/exceptions.ts src/secret-identity.ts src/workflow-presets.ts src/workflow-starts.ts src/library-packages.ts src/integrations.ts src/description-quality.ts src/workflow-compiler/mod.ts src/workflow-interpreter/mod.ts src/workflow-compiler/expression.ts src/workflow-compiler/default-catalog.ts generated/client-manifest.ts src/human-approval.ts src/scope-profiles.ts src/evaluation-scoring.ts src/model-scorer-config.ts src/coding-agents.ts src/organization-invitations.ts src/skill-md-rules.ts"
   },
   "dependencies": {
     "@bakery/i18n": "workspace:*",
-    "hono": "4.13.7",
-    "yaml": "2.8.1",
-    "zod": "4.5.4"
+    "hono": "4.13.23",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
   }
 }

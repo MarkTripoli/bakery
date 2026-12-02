@@ -64,9 +64,88 @@
   flex: none;
 }
 
+/* On a phone a banner's action takes its own row under the text, so a short
+   label never squeezes the message into a narrow column. */
+@media (max-width: 743px) {
+  .ui-alert-banner__action {
+    flex-basis: 100%;
+  }
+}
+
+/* A banner whose buttons are its next step: on a phone they sit under the text, full width. */
+@media (max-width: 743px) {
+  .ui-alert-banner[data-action-layout="stretch"] {
+    flex-wrap: wrap;
+  }
+  .ui-alert-banner[data-action-layout="stretch"] .ui-alert-banner__action {
+    flex: 1 1 100%;
+  }
+  .ui-alert-banner[data-action-layout="stretch"] .ui-alert-banner__action .ui-inline {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ui-alert-banner[data-action-layout="stretch"] .ui-alert-banner__action .ui-inline > * {
+    flex: none;
+  }
+  .ui-alert-banner[data-action-layout="stretch"] .ui-alert-banner__action .ui-button {
+    inline-size: 100%;
+  }
+}
+
+/* A notice that opts in to its action below: on a phone it wraps, and the
+   action takes its own full-width row under the text. */
+@media (max-width: 743px) {
+  .ui-inline-notice[data-action-layout="below"] {
+    flex-wrap: wrap;
+  }
+  .ui-inline-notice[data-action-layout="below"] > .ui-inline-notice__action {
+    flex: 1 1 100%;
+  }
+}
+
 .ui-inline-notice__icon,
 .ui-alert-banner__icon {
   flex: none;
+}
+
+/* From a tablet up, a notice with an action is one line of text beside its
+   button: icon, text and action share a centre line, so a one-line notice is not
+   a tall box with the text at the top. A phone keeps the top alignment, where
+   the text can wrap under the icon. The bar layout has its own alignment. */
+@media (min-width: 744px) {
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-inline-notice__action) {
+    align-items: center;
+  }
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-inline-notice__action) > .ui-inline-notice__icon {
+    margin-block-start: 0;
+  }
+}
+
+/* A notice with an action: at a very narrow width (a 320px screen at 200%
+   zoom) the action drops to its own row instead of pushing past the edge. */
+.ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-inline-notice__action) {
+  flex-wrap: wrap;
+}
+
+/* A dismissible notice at a very narrow width (a 320px screen, or a phone at
+   200% zoom): the icon and the dismiss button share the first row and the text
+   takes the full width under them, so a word is never broken to fit beside
+   the two. An action, when there is one, follows the text. */
+@media (max-width: 20rem) {
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-feedback-dismiss) {
+    flex-wrap: wrap;
+  }
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-feedback-dismiss) > .ui-feedback-dismiss {
+    margin-inline-start: auto;
+    order: 1;
+  }
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-feedback-dismiss) > .ui-inline-notice__content {
+    flex-basis: 100%;
+    order: 2;
+  }
+  .ui-inline-notice:not(.ui-inline-notice--bar):has(> .ui-feedback-dismiss) > .ui-inline-notice__action {
+    order: 3;
+  }
 }
 
 .ui-inline-notice__icon {
@@ -120,7 +199,25 @@
   color: var(--color-destructive);
 }
 
+.ui-inline-notice[tabindex="-1"]:focus {
+  outline: var(--border-emphasis) solid var(--color-selection);
+  outline-offset: var(--space-0-5);
+}
+
+.ui-task-setup-notice__content {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.ui-task-setup-notice__reasons {
+  color: var(--color-fg);
+  margin: var(--space-0);
+  padding-inline-start: var(--space-5);
+}
+
 .ui-toast {
+  /* One line of text sits on the middle of the dismiss button's row, not above empty space. */
+  align-items: center;
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-subtle);
 }
@@ -168,6 +265,10 @@
   justify-items: start;
   max-inline-size: var(--layout-content);
   padding: var(--space-6);
+}
+
+.ui-empty-state[data-span="column"] {
+  max-inline-size: none;
 }
 
 .ui-empty-state--page,
@@ -232,6 +333,7 @@
   color: var(--color-fg);
   display: none;
   font: var(--type-caption);
+  inline-size: max-content;
   inset-block-end: calc(100% + var(--space-2));
   inset-inline-start: 50%;
   max-inline-size: 32ch;
@@ -250,13 +352,14 @@
 .ui-tooltip[data-dismissed="true"] .ui-tooltip__content {
   display: none;
 }
+.ui-tooltip[data-state] .ui-tooltip__content:empty {
+  display: none;
+}
+.ui-tooltip__content[data-align="start"] {
+  inset-inline-start: 0;
+  transform: none;
+}
 
-/* HelpTip: the information button after a label. Its box is the pointer
-   target (28px fine, 44px coarse); the glyph stays 16px and muted until the
-   button is hovered or focused. From 744px the text is a tooltip anchored to
-   the start of the button, up to 320px wide; below that it is a panel pinned
-   to the bottom of the screen with the label as its first line and a close
-   button (design-ux). It is help, not a dialog: no backdrop. */
 .ui-help-tip {
   display: inline-flex;
   margin-inline-start: var(--space-1);
@@ -279,6 +382,11 @@
 .ui-help-tip .ui-icon-button:focus-visible {
   color: var(--color-fg);
 }
+/* On a line of text the 44px target hangs out of the line box, so a name with a
+   tip keeps the same height as one without: rows keep one rhythm. */
+[data-hung-tip] > .ui-help-tip {
+  margin-block: calc(var(--space-2-5) * -1);
+}
 .ui-help-tip__panel {
   background: var(--color-surface-raised);
   border: var(--border-default) solid var(--color-border);
@@ -289,9 +397,6 @@
   display: none;
   font: var(--type-caption);
   inline-size: max-content;
-  /* Placed against the window by HelpTip, which sets its start edge and its
-     top or bottom edge from the button, so no scroll container clips it; the
-     margin is the gap to the button. */
   margin-block: var(--space-2);
   max-inline-size: min(var(--layout-inspector), calc(100dvi - var(--space-8)));
   padding: var(--space-2) var(--space-3);
@@ -423,6 +528,11 @@
   min-inline-size: 0;
 }
 
+/* A sheet's close button sits on the title line, not below it. */
+.ui-sheet .ui-dialog__header {
+  align-items: center;
+}
+
 .ui-dialog__title {
   flex: 1 1 min(12rem, 100%);
   min-inline-size: 0;
@@ -443,6 +553,22 @@
 
 .ui-alert-dialog__safe-action {
   margin-inline-end: auto;
+}
+/* Opt-in (`data-actions-layout="stack"`): on a phone the two actions share a line
+   only when both fit; otherwise each takes a full-width line, the destructive
+   one first, so Cancel is never left alone on the left. */
+@media (max-width: 743px) {
+  .ui-alert-dialog[data-actions-layout="stack"] .ui-alert-dialog__actions {
+    flex-wrap: wrap-reverse;
+  }
+  .ui-alert-dialog[data-actions-layout="stack"] .ui-alert-dialog__actions > * {
+    flex: 1 1 auto;
+    margin-inline-end: var(--space-0);
+  }
+  .ui-alert-dialog[data-actions-layout="stack"] .ui-alert-dialog__actions .ui-button {
+    inline-size: 100%;
+    min-block-size: var(--target-coarse);
+  }
 }
 
 .ui-sheet {
@@ -472,6 +598,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ui-skeleton {
+    animation: none;
+  }
+}
+
+.ui-spinner {
+  animation: ui-spinner-turn calc(var(--duration-transition) * 3.5) linear
+    infinite;
+  block-size: var(--space-3-5);
+  border: var(--border-default) solid var(--color-border);
+  border-block-start-color: var(--color-fg-muted);
+  border-radius: var(--radius-circle);
+  box-sizing: border-box;
+  display: inline-block;
+  flex: none;
+  inline-size: var(--space-3-5);
+}
+
+@keyframes ui-spinner-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-spinner {
     animation: none;
   }
 }
@@ -523,6 +674,10 @@
   padding: var(--space-0);
   text-align: center;
 }
+.ui-empty-state--centered[data-align="start"] {
+  justify-items: start;
+  text-align: start;
+}
 .ui-empty-state--centered .ui-empty-state__icon {
   color: var(--color-fg-muted);
   display: flex;
@@ -536,6 +691,10 @@
   color: var(--color-fg-muted);
   font: var(--type-notice);
   max-inline-size: calc(var(--layout-inspector) + var(--space-10));
+}
+.ui-empty-state--centered[data-title-style="heading"] .ui-feedback-title {
+  color: var(--color-fg);
+  font: var(--type-heading-section);
 }
 .ui-inline-notice--bar {
   align-items: flex-start;
@@ -679,4 +838,28 @@
 [data-needs-setup="true"] {
   outline: var(--border-emphasis) solid var(--color-destructive);
   outline-offset: var(--space-1);
+}
+
+.ui-toast[data-placement="floating"] {
+  inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
+  inset-inline: var(--space-4);
+  margin-inline: auto;
+  max-inline-size: var(--layout-dialog);
+  position: fixed;
+  z-index: var(--layer-tooltip);
+}
+
+@media (max-width: 743px) {
+  .ui-toast[data-placement="floating"] .ui-toast__content {
+    flex-basis: 0;
+  }
+
+  .ui-toast[data-placement="floating"] .ui-toast__action {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
+.ui-toast-room {
+  flex: none;
 }

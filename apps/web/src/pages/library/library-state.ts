@@ -3,13 +3,22 @@ import type {
   WorkflowDefinitionResponse,
   WorkflowPresetResponse,
 } from "../../api/client.ts";
+import { treeOf } from "./workflow-tree.ts";
 
-/** The two lists the Library offers. */
-export type LibraryTab = "workflows" | "agents";
+/** The lists the Library offers. */
+export type LibraryTab =
+  | "workflows"
+  | "agents"
+  | "skills"
+  | "memory"
+  | "evaluations";
 
 /** The tab a `?tab=` value names; anything else is Workflows. */
 export function libraryTab(value: unknown): LibraryTab {
-  return value === "agents" ? "agents" : "workflows";
+  return value === "agents" || value === "skills" || value === "memory" ||
+      value === "evaluations"
+    ? value
+    : "workflows";
 }
 
 /** What a workflow or agent of the organization is doing now, in one badge. */
@@ -40,5 +49,13 @@ export function byName<
 
 /** The built-in presets in the order the server gives them, with how many steps each runs. */
 export function presetSteps(preset: WorkflowPresetResponse): number {
-  return preset.steps.length;
+  return treeOf(preset.definition).stepCount;
+}
+
+export function presetDeclaresGates(definition: unknown): boolean {
+  const inputs = typeof definition === "object" && definition !== null
+    ? (definition as { readonly inputs?: unknown }).inputs
+    : undefined;
+  return typeof inputs === "object" && inputs !== null &&
+    Object.hasOwn(inputs, "gates");
 }

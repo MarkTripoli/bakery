@@ -1,6 +1,7 @@
 import type {
   IntegrationResource,
   RepositoryResponse,
+  TicketPresetId,
   TicketSourceResponse,
 } from "../api/client.ts";
 
@@ -21,6 +22,16 @@ const text = (value: unknown): string => typeof value === "string" ? value : "";
 /** The label names the sheet starts with the first time a repository is turned on. */
 export const DEFAULT_START_LABEL = "bakery";
 export const DEFAULT_HOLD_LABEL = "hold";
+
+export const TICKET_PRESETS = [
+  "fixed-coding",
+  "fixed-coding-reviewed",
+] as const satisfies readonly TicketPresetId[];
+
+export function presetOfPolicy(policy: unknown): TicketPresetId | null {
+  const preset = record(policy).preset;
+  return TICKET_PRESETS.find((id) => id === preset) ?? null;
+}
 
 /**
  * The repositories (not archived) in name order, each with its resource
@@ -157,8 +168,12 @@ export type SourcePolicy = {
   readonly automatic: { readonly enabled: boolean };
   readonly readiness: unknown;
   readonly approval: unknown;
-  readonly preset: "fixed-coding";
+  readonly preset?: TicketPresetId;
 };
+
+export const presetField = (
+  preset: TicketPresetId | null,
+): { readonly preset?: TicketPresetId } => preset === null ? {} : { preset };
 
 export function policyOf(draft: SourceDraft, existing: unknown): SourcePolicy {
   const current = record(existing);
@@ -180,6 +195,6 @@ export function policyOf(draft: SourceDraft, existing: unknown): SourcePolicy {
     approval: Object.keys(approval).length > 0
       ? approval
       : { plan: "human_approval" as const },
-    preset: "fixed-coding" as const,
+    ...presetField(presetOfPolicy(existing)),
   };
 }

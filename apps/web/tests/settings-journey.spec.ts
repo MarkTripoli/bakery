@@ -47,13 +47,6 @@ function randomToken(): string {
   return crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 }
 
-async function returnToSignInFormIfThrottled(page: Page): Promise<void> {
-  if (await page.getByTestId("sign-in-throttled").isVisible()) {
-    await page.getByRole("button", { name: "Return to sign in", exact: true })
-      .click();
-  }
-}
-
 async function signIn(
   page: Page,
   email: string,
@@ -61,7 +54,6 @@ async function signIn(
 ): Promise<void> {
   await page.goto("/sign-in");
   await submitUntilAccepted(page, "/api/auth/sign-in/email", async () => {
-    await returnToSignInFormIfThrottled(page);
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -557,12 +549,17 @@ test.describe("settings journey", () => {
         // Surface any JS errors that would prevent the join form from rendering.
         expect(anonymousErrors, "anonymous page JS errors").toEqual([]);
         await expect(anonymousPage).not.toHaveURL(/\/sign-in/);
-        await expect(anonymousPage.getByTestId("join")).toBeVisible();
+        // One heading carries the state: "join" while signups are open,
+        // "registration-paused" when they are switched off.
+        await expect(anonymousPage.getByTestId("join"))
+          .toHaveCount(signups ? 1 : 0);
         await expect(anonymousPage.getByTestId("registration-paused"))
           .toHaveCount(signups ? 0 : 1);
-        if (!signups) {
+        if (signups) {
+          await expect(anonymousPage.getByTestId("join")).toBeVisible();
+        } else {
           await expect(anonymousPage.getByTestId("registration-paused"))
-            .toContainText("Registration paused");
+            .toContainText("New accounts are paused");
         }
       };
       await signIn(page, ADMIN_EMAIL, ADMIN_PASSWORD);

@@ -24,12 +24,10 @@ import {
   readAppCredentials,
 } from "./callbacks.ts";
 import { getConnection, resourceColumns } from "./connections.ts";
+import { followConnectionStatus } from "./slack-receipts.ts";
 import type { GitHubAppClient } from "./github-app.ts";
-import {
-  GITHUB_PROVIDER,
-  type IntegrationsDependencies,
-  isSelectionTaken,
-} from "./postgres.ts";
+import { type IntegrationsDependencies, isSelectionTaken } from "./postgres.ts";
+import { CHANNEL_KIND, SLACK_PROVIDER } from "./slack-channels.ts";
 
 type Connection = z.output<typeof contractSchemas.IntegrationConnection>;
 type Resource = z.output<typeof contractSchemas.IntegrationResource>;
@@ -40,7 +38,7 @@ type ResourceUpdate = z.output<
   typeof contractSchemas.IntegrationResourceUpdate
 >;
 
-const CONNECTION_UPDATED = "integrationConnections.updated";
+export const CONNECTION_UPDATED = "integrationConnections.updated";
 const RESOURCES_CHANGED = "integration.resources_changed";
 
 /**
@@ -81,7 +79,9 @@ async function isReservedElsewhere(
 
 type LockedConnection = {
   id: string;
+  provider: string;
   status: string;
+  privateChannels: boolean;
   version: number;
   installationExternalId: string;
   installationStatus: string;
@@ -102,7 +102,10 @@ async function lockConnection(
   lock: boolean,
 ): Promise<LockedConnection> {
   const result = await transaction.query<LockedConnection>(
-    `select connection.id, connection.status, connection.version,
+    `select connection.id, connection.provider, connection.status,
+       connection.version,
+       coalesce((connection.config->>'privateChannels')::boolean, false)
+         as "privateChannels",
        connection.secret_id as "secretId",
        connection.external_authorization_id as "installationExternalId",
        installation.status as "installationStatus"
@@ -153,14 +156,16 @@ async function hasSelection(
   organizationId: string,
   connectionId: string,
   except: string | null,
+  kind: string | null = null,
 ): Promise<boolean> {
   const selected = await transaction.query(
     `select 1 from bakery.integration_resources
       where organization_id = $1 and connection_id = $2 and selected
         and available and archived_at is null
         and ($3::uuid is null or id <> $3)
+        and ($4::text is null or kind = $4)
       limit 1`,
-    [organizationId, connectionId, except],
+    [organizationId, connectionId, except, kind],
   );
   return selected.rows.length > 0;
 }
@@ -194,23 +199,39 @@ function resourcePath(context: ActionContext): string {
   return parsed.data.id;
 }
 
-/**
- * Fields this child does not implement are refused rather than ignored:
- * provider settings have no config schema yet, and resource dispatch and
- * renaming belong to later children.
- */
+const SlackConnectionSettings = z.object({
+  privateChannels: z.boolean().describe(
+    "Whether an administrator may tick private channels and Bakery may use the ticked ones; off keeps them ticked but unused.",
+  ),
+}).strict().describe(
+  "The settings a Slack connection accepts: only the private-channels switch.",
+);
+
 function connectionChange(input: ConnectionUpdate) {
-  if (input.settings !== undefined) {
-    throw unprocessable(["settings"], "settings_not_supported");
-  }
   const label = input.name?.trim();
   if (label !== undefined && label.length === 0) {
     throw unprocessable(["name"], "name_blank");
   }
-  if (label === undefined && input.enabled === undefined) {
+  if (
+    label === undefined && input.enabled === undefined &&
+    input.settings === undefined
+  ) {
     throw unprocessable([], "no_change_requested");
   }
-  return { label, enabled: input.enabled };
+  return { label, enabled: input.enabled, settings: input.settings };
+}
+
+function settingsFor(
+  provider: string,
+  settings: unknown,
+): z.infer<typeof SlackConnectionSettings> | undefined {
+  if (settings === undefined) return undefined;
+  if (provider !== SLACK_PROVIDER) {
+    throw unprocessable(["settings"], "settings_not_supported");
+  }
+  const parsed = SlackConnectionSettings.safeParse(settings);
+  if (!parsed.success) throw unprocessable(["settings"], "settings_invalid");
+  return parsed.data;
 }
 
 function resourceChange(input: ResourceUpdate): boolean {
@@ -249,6 +270,7 @@ export async function updateConnection(
     expectedVersion,
     true,
   );
+  const settings = settingsFor(current.provider, change.settings);
   let status = current.status;
   if (change.enabled === true) {
     requireActiveInstallation(current);
@@ -269,14 +291,30 @@ export async function updateConnection(
   const updated = await transaction.query<{ version: number }>(
     `update bakery.integration_connections
         set label = coalesce($4, label), status = $5,
+            config = case when $6::jsonb is null then config
+              else config || $6::jsonb end,
             version = version + 1, updated_at = now()
       where organization_id = $1 and id = $2 and version = $3
       returning version`,
-    [actor.organizationId, id, expectedVersion, change.label ?? null, status],
+    [
+      actor.organizationId,
+      id,
+      expectedVersion,
+      change.label ?? null,
+      status,
+      settings === undefined ? null : JSON.stringify(settings),
+    ],
   );
   const version = updated.rows[0]?.version;
   if (version === undefined) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
+  }
+  if (status !== current.status) {
+    await followConnectionStatus(transaction, {
+      organizationId: actor.organizationId,
+      connectionId: id,
+      status: status === "enabled" ? "active" : "disabled",
+    });
   }
   await recordAuthAudit(transaction, value, {
     organizationId: actor.organizationId,
@@ -285,10 +323,16 @@ export async function updateConnection(
     resourceType: "integration_connection",
     resourceId: id,
     details: {
-      provider: GITHUB_PROVIDER,
+      provider: current.provider,
       from: current.status,
       to: status,
       labelChanged: change.label !== undefined,
+      ...(settings === undefined ? {} : {
+        privateChannels: {
+          from: current.privateChannels,
+          to: settings.privateChannels,
+        },
+      }),
     },
   });
   await appendDomainEvent(transaction, {
@@ -336,9 +380,11 @@ type CheckedContext = ActionContext & { [preparationSlot]?: SelectionCheck };
 
 type LockedResource = {
   id: string;
+  kind: string;
   externalId: string;
   available: boolean;
   selected: boolean;
+  isPrivate: boolean;
 };
 
 async function readResource(
@@ -349,7 +395,9 @@ async function readResource(
   lock: boolean,
 ): Promise<LockedResource> {
   const result = await transaction.query<LockedResource>(
-    `select id, external_id as "externalId", available, selected
+    `select id, kind, external_id as "externalId", available, selected,
+       coalesce((capability_snapshot->>'private')::boolean, false)
+         as "isPrivate"
        from bakery.integration_resources
       where organization_id = $1 and connection_id = $2 and id = $3
         and archived_at is null
@@ -361,6 +409,32 @@ async function readResource(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   return resource;
+}
+
+function requireSelectableKind(
+  connection: LockedConnection,
+  resource: LockedResource,
+): void {
+  if (
+    connection.provider === SLACK_PROVIDER && resource.kind !== CHANNEL_KIND
+  ) {
+    throw unprocessable(["selected"], "resource_not_selectable");
+  }
+}
+
+function requirePrivateChannelsAllowed(
+  connection: LockedConnection,
+  resource: LockedResource,
+): void {
+  if (
+    resource.kind === CHANNEL_KIND && resource.isPrivate &&
+    !connection.privateChannels
+  ) {
+    throw new StandardError({
+      code: "STATE_CONFLICT",
+      params: { reason: "private_channels_off" },
+    });
+  }
 }
 
 /**
@@ -404,6 +478,11 @@ export async function removeConnection(
   if (version === undefined) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });
   }
+  await followConnectionStatus(transaction, {
+    organizationId: actor.organizationId,
+    connectionId: id,
+    status: "disabled",
+  });
   await recordAuthAudit(transaction, value, {
     organizationId: actor.organizationId,
     principalId: actor.subject.principalId,
@@ -411,7 +490,7 @@ export async function removeConnection(
     resourceType: "integration_connection",
     resourceId: id,
     details: {
-      provider: GITHUB_PROVIDER,
+      provider: current.provider,
       from: current.status,
       to: "revoked",
       releasedResources: released.rowCount ?? 0,
@@ -459,9 +538,13 @@ export async function updateResource(
     resourceId,
     true,
   );
+  requireSelectableKind(connection, resource);
   if (selected) {
     requireActiveInstallation(connection);
     if (!resource.available) throw resourceUnavailable();
+    requirePrivateChannelsAllowed(connection, resource);
+  }
+  if (selected && connection.provider !== SLACK_PROVIDER) {
     const check = (context as CheckedContext)[preparationSlot];
     if (
       check === undefined || check.expires < Date.now() ||
@@ -474,12 +557,13 @@ export async function updateResource(
       throw resourceUnavailable();
     }
   } else if (
-    connection.status === "enabled" && resource.selected &&
+    !selected && connection.status === "enabled" && resource.selected &&
     !await hasSelection(
       transaction,
       actor.organizationId,
       connectionId,
       resourceId,
+      resource.kind === CHANNEL_KIND ? CHANNEL_KIND : null,
     )
   ) {
     // An enabled connection keeps at least one selection; disable it first.
@@ -516,7 +600,7 @@ export async function updateResource(
     resourceType: "integration_resource",
     resourceId,
     details: {
-      provider: GITHUB_PROVIDER,
+      provider: connection.provider,
       connectionId,
       externalId: resource.externalId,
       selected,
@@ -615,10 +699,13 @@ export function createResourceUpdateRunner(
           resourceId,
           false,
         );
+        requireSelectableKind(connection, resource);
         if (!selected) return { probe: null };
         requireActiveInstallation(connection);
+        if (!resource.available) throw resourceUnavailable();
+        requirePrivateChannelsAllowed(connection, resource);
+        if (connection.provider === SLACK_PROVIDER) return { probe: null };
         if (
-          !resource.available ||
           await isReservedElsewhere(
             value.transaction,
             actor.organizationId,

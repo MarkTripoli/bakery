@@ -1,5 +1,6 @@
 import type { WorkflowVersionCreate } from "../../api/client.ts";
 import { clip, NAME_LIMIT } from "./copy-workflow.ts";
+import { countSteps, treeOf } from "./workflow-tree.ts";
 
 /** Where in the file a problem is, in terms a person can find. */
 export type ProblemWhere =
@@ -23,6 +24,9 @@ export type ImportProblem = {
   readonly field?: string;
   /** Where inside the step it is, when it is not the step's own field (in then, step 2). */
   readonly inside?: readonly ProblemPart[];
+  readonly line?: number;
+  readonly column?: number;
+  readonly fix?: string;
 };
 
 /** One part of the way into a step: a name as written in the file, or the nth step or branch of a list. */
@@ -106,6 +110,9 @@ export function problemsOf(
     readonly path: string;
     readonly message: string;
     readonly code?: string;
+    readonly line?: number;
+    readonly column?: number;
+    readonly fix?: string;
   }[],
   definition?: unknown,
 ): ImportProblem[] {
@@ -128,6 +135,9 @@ export function problemsOf(
       ...(typeof used === "string" && used !== "" ? { detail: used } : {}),
       ...(field !== "" ? { field } : {}),
       ...(inside.length > 0 ? { inside } : {}),
+      ...(issue.line === undefined ? {} : { line: issue.line }),
+      ...(issue.column === undefined ? {} : { column: issue.column }),
+      ...(issue.fix === undefined ? {} : { fix: issue.fix }),
     };
   });
 }
@@ -175,7 +185,9 @@ export async function readImport(text: string): Promise<ImportRead> {
   return {
     ok: true,
     definition: value as WorkflowVersionCreate["definition"],
-    steps: Array.isArray(record.steps) ? record.steps.length : null,
+    steps: Array.isArray(record.steps)
+      ? treeOf(value).nodes.reduce((all, node) => all + countSteps(node), 0)
+      : null,
     name: typeof record.name === "string" && record.name.trim() !== ""
       ? clip(record.name.trim(), NAME_LIMIT)
       : null,

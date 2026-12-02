@@ -55,6 +55,18 @@
   margin: var(--space-0);
   overflow-wrap: anywhere;
 }
+.ui-heading[data-tone="muted"] {
+  color: var(--color-fg-muted);
+}
+.ui-heading[data-tone="danger"] {
+  align-items: flex-start;
+  color: var(--color-destructive);
+  display: flex;
+  gap: var(--space-2);
+}
+.ui-heading[data-tone="danger"] > .ui-icon {
+  block-size: 1lh;
+}
 .ui-heading--page {
   font: var(--type-heading-page);
   letter-spacing: var(--tracking-heading-page);
@@ -91,6 +103,15 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+/* Opt-in (the fingerprint beside Copy): the value's own width, not the line's. */
+/* A value and the punctuation after it in a sentence stay on one line. */
+.ui-data-text-keep {
+  white-space: nowrap;
+}
+.ui-data-text--fit {
+  flex: 0 1 auto;
+  inline-size: auto;
+}
 .ui-data-text--timestamp {
   color: var(--color-fg-muted);
   font: var(--type-time);
@@ -109,11 +130,60 @@
   flex-direction: column;
   min-inline-size: 0;
 }
+.ui-stack[hidden] {
+  display: none;
+}
 .ui-inline {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
   min-inline-size: 0;
+}
+/* A status line is an icon and one sentence: a long sentence wraps beside the
+   icon, lined up with its own text, never under the icon. */
+.ui-inline[data-line="status"] {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.ui-inline[data-line="status"] > .ui-icon {
+  flex: none;
+}
+.ui-inline[data-line="status"] > .ui-text {
+  flex: 1 1 0%;
+  min-inline-size: 0;
+}
+.ui-inline[data-line="row-action"] {
+  padding-block-end: var(--space-3);
+}
+.ui-inline[data-line="help"] {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+.ui-inline[data-line="help"] > .ui-text {
+  min-inline-size: 0;
+}
+.ui-inline[data-line="help"] > .ui-help-tip {
+  flex: none;
+  margin-block: calc(var(--space-2-5) * -1);
+}
+/* On a wide screen an item marked for the end of the line sits there (the run
+   actions at the end of the run line); on a phone the row wraps as before. */
+@media (min-width: 744px) {
+  .ui-inline > [data-placement="end"] {
+    margin-inline-start: auto;
+  }
+}
+/* On a phone a lone button at the end sits at the end of the first row, and the
+   line of text goes under it on a row of its own. */
+@media (max-width: 743px) {
+  .ui-inline > [data-placement="end"][data-buttons="one"] {
+    margin-inline-start: auto;
+    order: 1;
+  }
+  .ui-inline:has(> [data-buttons="one"]) > [data-placement="line"] {
+    flex-basis: 100%;
+    order: 2;
+  }
 }
 .ui-stack--none {
   gap: var(--space-0);
@@ -124,6 +194,13 @@
 .ui-stack--compact,
 .ui-inline--compact {
   gap: var(--space-2);
+}
+/* 12px: the blocks of one open step, between compact (8px) and standard (16px). */
+.ui-stack--comfortable {
+  gap: var(--space-3);
+}
+.ui-stack--indent {
+  padding-inline-start: var(--space-4);
 }
 .ui-stack--standard,
 .ui-inline--standard {
@@ -165,11 +242,53 @@
     inline-size: 100%;
   }
 }
+.ui-inline--trailing {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+.ui-inline--trailing > :first-child {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+@media (max-width: 743px) {
+  .ui-inline--trailing {
+    align-items: stretch;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .ui-inline--trailing > .ui-button {
+    inline-size: 100%;
+  }
+}
+@media (max-width: 743px) {
+  .ui-inline--stack {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .ui-inline--stack > .ui-button {
+    inline-size: 100%;
+  }
+}
 .ui-inline--split {
   align-items: start;
   display: grid;
   gap: var(--space-4);
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* A list to pick from (12.5rem) beside what it picks, such as providers beside
+   their models; one column on phones. */
+.ui-inline--aside {
+  align-items: start;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+}
+@media (max-width: 743px) {
+  .ui-inline--aside {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ui-inline--thirds {
   align-items: stretch;
@@ -180,6 +299,19 @@
 @media (max-width: 743px) {
   .ui-inline--thirds {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Four figures across a page; two by two where four would be too narrow to
+   read a number. */
+.ui-inline--quarters {
+  align-items: stretch;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 743px) {
+  .ui-inline--quarters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .ui-spacer {
@@ -275,4 +407,96 @@
   .ui-heading[data-inset="row"] {
     padding-inline: var(--space-4);
   }
+}
+
+/* A provider's mark: a fixed square slot, so every name starts at one x. The
+   art is the vendor's own file and is only ever scaled to fit. */
+.ui-provider-mark {
+  align-items: center;
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+}
+.ui-provider-mark--row {
+  block-size: var(--space-6);
+  inline-size: var(--space-6);
+}
+.ui-provider-mark--header {
+  block-size: var(--space-8);
+  inline-size: var(--space-8);
+}
+.ui-provider-mark__art {
+  block-size: var(--space-5);
+  inline-size: var(--space-5);
+  object-fit: contain;
+}
+.ui-provider-mark--header .ui-provider-mark__art {
+  block-size: calc(var(--space-6) + var(--space-0-5));
+  inline-size: calc(var(--space-6) + var(--space-0-5));
+}
+/* A vendor file that carries its own clear space (OpenAI): the whole file is
+   drawn at twice the art size and overflows the slot, centred, so the glyph
+   reads at the normal size. The slot keeps its size; the overflow is
+   transparent clear space and takes no pointer events. */
+.ui-provider-mark[data-clear-space="true"] {
+  overflow: visible;
+  pointer-events: none;
+  position: relative;
+}
+/* Out of flow, so the overflow never widens the line it sits in; the insets
+   centre the file on the slot on both axes (logical, so right to left too). */
+.ui-provider-mark[data-clear-space="true"] .ui-provider-mark__art {
+  block-size: calc(var(--space-5) * 2);
+  inline-size: calc(var(--space-5) * 2);
+  inset-block-start: calc((100% - var(--space-5) * 2) / 2);
+  inset-inline-start: calc((100% - var(--space-5) * 2) / 2);
+  position: absolute;
+}
+.ui-provider-mark--header[data-clear-space="true"] .ui-provider-mark__art {
+  block-size: calc((var(--space-6) + var(--space-0-5)) * 2);
+  inline-size: calc((var(--space-6) + var(--space-0-5)) * 2);
+  inset-block-start: calc((100% - (var(--space-6) + var(--space-0-5)) * 2) / 2);
+  inset-inline-start: calc(
+    (100% - (var(--space-6) + var(--space-0-5)) * 2) / 2
+  );
+}
+.ui-provider-mark__tile {
+  align-items: center;
+  background: var(--color-surface-subtle);
+  border: var(--border-default) solid var(--color-border);
+  border-radius: var(--radius-control);
+  box-sizing: border-box;
+  color: var(--color-fg);
+  display: inline-flex;
+  font: var(--type-label);
+  justify-content: center;
+  block-size: 100%;
+  inline-size: 100%;
+}
+/* In a heading the mark leads the name, on the name's own line. */
+/* A mark beside its name keeps to one line: the name wraps, never drops under
+   the mark. */
+.ui-inline:has(> .ui-provider-mark) {
+  flex-wrap: nowrap;
+}
+.ui-heading .ui-provider-mark {
+  margin-inline-end: var(--space-3);
+  vertical-align: middle;
+}
+
+/* A plugin's own page: a frame that fills its parent and scrolls inside. The
+   frame has no border of its own; Bakery's strip above it draws the edge. */
+.ui-sealed-frame {
+  background: var(--color-canvas);
+  block-size: 100%;
+  /* It fills the rest of the window, on a phone as on a desktop. */
+  min-block-size: 70dvh;
+  border: var(--border-none);
+  display: block;
+  inline-size: 100%;
+}
+
+/* A row whose buttons keep full touch targets wherever it is placed. */
+.ui-inline[data-touch-targets="coarse"] {
+  --target-min: var(--target-coarse);
 }

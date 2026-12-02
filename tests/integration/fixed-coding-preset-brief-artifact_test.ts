@@ -89,9 +89,8 @@ Deno.test("the server byte boundary accepts rendered briefs for tag-like input a
             description: tag.repeat(300),
             taskType: "feature",
           },
-          repositoryId: crypto.randomUUID(),
         },
-        profile,
+        { repositoryId: crypto.randomUUID(), profile },
       );
       const key = `brief:${crypto.randomUUID()}:1`;
       const ref = await client.publishArtifact(assignment.attemptId, {
@@ -156,9 +155,8 @@ Deno.test("a reclaimed attempt republishes its brief under its own fence-named a
     const rendered = renderTaskBrief(
       {
         brief: { title: "Retry", description: "<form>", taskType: "feature" },
-        repositoryId: crypto.randomUUID(),
       },
-      profile,
+      { repositoryId: crypto.randomUUID(), profile },
     );
     const publishFrom = async (
       assignment: Awaited<ReturnType<typeof claimAssignment>>,

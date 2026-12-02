@@ -1,4 +1,6 @@
+import { boundedPostgresMutation } from "../../platform/bounded-mutation.ts";
 import type { ActionContext } from "@bakery/contracts/action-registry";
+import { WorkflowStartsSchema } from "@bakery/contracts/workflow-starts";
 import type { JsonValue } from "@bakery/contracts/contracts";
 import type {
   WorkflowActionCapability,
@@ -16,12 +18,24 @@ import {
   decodeCursor,
   encodeCursor,
 } from "../../platform/cursor.ts";
-import {
-  POSTGRES_UNIQUE_VIOLATION,
-  postgresErrorCode,
-} from "../../platform/postgres-errors.ts";
 import { canonicalJson, sha256Hex } from "../../platform/canonical-json.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { reconcilePersonalSkillUse } from "../catalog/skill-use-grants.ts";
+import {
+  readWorkflowVersionSkills,
+  stepSkillIssues,
+} from "./version-skills.ts";
+import {
+  checkToolCallPins,
+  checkToolSectionPins,
+  writeToolCallBindings,
+  writeToolSectionBindings,
+} from "./version-tool-bindings.ts";
+import {
+  insertSkillSlots,
+  resolveSkillSlots,
+  stripPersonalSkills,
+} from "./skill-slots.ts";
 import {
   assertCompilerPinTogether,
   compilerPinOf,
@@ -32,13 +46,20 @@ import {
   validateWorkflowSourceYaml,
   type WorkflowValidationIssue,
 } from "./validation.ts";
+import { createPackageHandlers, type PackageDependencies } from "./packages.ts";
 import { assertWorkflowSatisfiesRepositoryRules } from "./rule-guard.ts";
+import { loadCalledWorkflows } from "./called-workflows.ts";
+import { readStarts } from "./start-read.ts";
 import { attributeAction } from "../auth/application/action-attribution.ts";
 import {
   assertMayPublishDefinition,
   DefinitionKind,
 } from "../auth/application/definition-publish-grants.ts";
 import { supersedeWaitingProposals } from "./proposal-supersession.ts";
+import {
+  createAgentPowerGrant,
+  deleteAgentPowerGrant,
+} from "./agent-power-grants.ts";
 import {
   createDefinitionPublishGrant,
   deleteDefinitionPublishGrant,
@@ -48,6 +69,16 @@ import {
   decideWorkflowDefinitionProposal,
   getWorkflowDefinitionProposal,
 } from "./definition-proposals.ts";
+import {
+  createWorkflowEditProposal,
+  createWorkflowEditProposalsListHandler,
+  decideWorkflowEditProposal,
+  getWorkflowEditProposal,
+} from "./edit-proposals.ts";
+import {
+  createWorkflowDraftRevisionsListHandler,
+  undoWorkflowDraft,
+} from "./draft-history.ts";
 
 const DEFINITIONS_ORDERING = "createdAt:desc,id:desc";
 const VERSIONS_ORDERING = "revision:desc,id:desc";
@@ -84,6 +115,7 @@ export type WorkflowVisibility =
 
 /** Origin kind written for a definition a coordinator proposal created. */
 export const COORDINATOR_ORIGIN_KIND = "coordinator";
+export const CATALOG_ORIGIN_KIND = "catalog";
 
 /** Who and what a write is attributed to; the handlers' and proposals' shared facts. */
 export type WorkflowWriteFacts = Readonly<{
@@ -97,7 +129,7 @@ export type WorkflowWriteFacts = Readonly<{
   accessTokenId?: string | null;
 }>;
 
-function writeFactsOf(context: ActionContext): WorkflowWriteFacts {
+export function writeFactsOf(context: ActionContext): WorkflowWriteFacts {
   const { organizationId, principalId } = requireWorkTransaction(context);
   const attribution = attributeAction(context, principalId);
   return {
@@ -122,6 +154,8 @@ export type WorkflowVersionRow = {
   created_at: Date | string;
   updated_at: Date | string;
   version: number;
+  /** The version's starts as stored (jsonb), read back through the contract. */
+  starts: unknown;
 };
 
 type CursorQueryInput = { cursor?: string; limit?: number };
@@ -203,7 +237,42 @@ function originOf(row: WorkflowDefinitionRow) {
   };
 }
 
-export function toWorkflowVersion(row: WorkflowVersionRow) {
+export type DraftOriginRow = Readonly<{
+  origin_definition_proposal_id?: string | null;
+  origin_edit_proposal_id?: string | null;
+  origin_conversation_id?: string | null;
+}>;
+
+export function draftOriginOf(row: DraftOriginRow) {
+  const conversation = row.origin_conversation_id ?? null;
+  if (row.origin_definition_proposal_id) {
+    return {
+      originKind: "definition_proposal" as const,
+      originProposalId: row.origin_definition_proposal_id,
+      originConversationId: conversation,
+    };
+  }
+  if (row.origin_edit_proposal_id) {
+    return {
+      originKind: "edit_proposal" as const,
+      originProposalId: row.origin_edit_proposal_id,
+      originConversationId: conversation,
+    };
+  }
+  return {
+    originKind: "person" as const,
+    originProposalId: null,
+    originConversationId: null,
+  };
+}
+
+const NO_DRAFT_ORIGIN = Object.freeze({
+  originKind: null,
+  originProposalId: null,
+  originConversationId: null,
+});
+
+export function toWorkflowVersion(row: WorkflowVersionRow & DraftOriginRow) {
   let normalizedSpec: JsonValue;
   try {
     normalizedSpec = JSON.parse(JSON.stringify(row.spec)) as JsonValue;
@@ -222,23 +291,13 @@ export function toWorkflowVersion(row: WorkflowVersionRow) {
     createdAt: toIso(row.created_at),
     updatedAt: toIso(row.updated_at),
     version: row.version,
+    starts: WorkflowStartsSchema.parse(row.starts),
+    ...(row.status === "draft" ? draftOriginOf(row) : NO_DRAFT_ORIGIN),
   };
 }
 
-async function boundedMutation<T>(work: () => Promise<T>): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (error instanceof StandardError) throw error;
-    const code = postgresErrorCode(error);
-    if (code === POSTGRES_UNIQUE_VIOLATION) {
-      throw new StandardError({ code: "STATE_CONFLICT", cause: error });
-    }
-    if (["22001", "22P02", "23502", "23503"].includes(code ?? "")) {
-      throw new StandardError({ code: "UNPROCESSABLE", cause: error });
-    }
-    throw error;
-  }
+function boundedMutation<T>(work: () => Promise<T>): Promise<T> {
+  return boundedPostgresMutation(work);
 }
 
 /** Audit and event facts carry ids and versions only, never definition text. */
@@ -547,7 +606,15 @@ export async function insertWorkflowCopy(
       params: { reason: "digest_mismatch" },
     });
   }
-  const canonical = requireDraftDefinition(content.definition);
+  // A copy never carries a personal skill: it is visible to its owner alone and
+  // a use grant belongs to the workflow it was given to. Each step that named one
+  // keeps an open slot instead.
+  const stripped = await stripPersonalSkills(
+    transaction,
+    facts.organizationId,
+    content.definition,
+  );
+  const canonical = requireDraftDefinition(stripped.definition);
   const draftDigest = await sha256Hex(canonical);
   const workflowId = crypto.randomUUID();
   const inserted = await boundedMutation(() =>
@@ -572,6 +639,12 @@ export async function insertWorkflowCopy(
   );
   const row = inserted.rows[0];
   if (!row) throw new Error("WORKFLOW_DEFINITION_INSERT_FAILED");
+  await insertSkillSlots(
+    transaction,
+    facts.organizationId,
+    workflowId,
+    stripped.slots,
+  );
   const draftId = crypto.randomUUID();
   await boundedMutation(() =>
     transaction.query(
@@ -583,7 +656,9 @@ export async function insertWorkflowCopy(
         draftId,
         facts.organizationId,
         workflowId,
-        content.source_yaml,
+        // The YAML the source was authored from still names the personal skill,
+        // so a copy that dropped one stores the canonical JSON of what it kept.
+        stripped.slots.length > 0 ? canonical : content.source_yaml,
         canonical,
         draftDigest,
         facts.principalId,
@@ -626,7 +701,12 @@ export async function updateWorkflowDefinition(
   );
   const target = locked.rows[0];
   if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  requireOrganizationMayEdit(target.origin_kind);
+  await requireOrganizationMayEdit(
+    transaction,
+    organizationId,
+    workflowId,
+    target.origin_kind,
+  );
   // Switching a workflow on or off is an off-by-default power for an agent
   // (O52), granted with publishing; renaming and describing are authoring.
   const attribution = value.enabled === undefined
@@ -643,6 +723,10 @@ export async function updateWorkflowDefinition(
           set name = case when $4::boolean then $5 else name end,
               description = case when $6::boolean then $7 else description end,
               enabled = case when $8::boolean then $9 else enabled end,
+              enabled_at = case
+                when $8::boolean and $9::boolean and not enabled then now()
+                else enabled_at
+              end,
               updated_at = now(),
               version = version + 1
         where organization_id = $1 and id = $2 and version = $3
@@ -678,19 +762,35 @@ export async function updateWorkflowDefinition(
   return toWorkflowDefinition(row);
 }
 
+const DRAFT_ORIGIN_COLUMNS =
+  `origin_definition_proposal_id, origin_edit_proposal_id,
+          coalesce(
+            (select dp.conversation_id
+               from bakery.workflow_definition_proposals dp
+              where dp.organization_id = workflow_drafts.organization_id
+                and dp.id = workflow_drafts.origin_definition_proposal_id),
+            (select ep.conversation_id
+               from bakery.workflow_edit_proposals ep
+              where ep.organization_id = workflow_drafts.organization_id
+                and ep.id = workflow_drafts.origin_edit_proposal_id)
+          ) as origin_conversation_id`;
+
 const PUBLISHED_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, normalized_spec as spec,
-          digest, status, created_by, created_at, updated_at, version
+          digest, status, created_by, created_at, updated_at, version, starts,
+          null::uuid as origin_definition_proposal_id,
+          null::uuid as origin_edit_proposal_id,
+          null::uuid as origin_conversation_id
      from bakery.workflow_versions
     where organization_id = $1 and workflow_id = $2`;
 const DRAFT_VERSION_SELECT =
   `select id, workflow_id, revision, source_yaml, definition as spec,
           digest, 'draft'::text as status, created_by, created_at, updated_at,
-          version
+          version, starts, ${DRAFT_ORIGIN_COLUMNS}
      from bakery.workflow_drafts
     where organization_id = $1 and workflow_id = $2`;
 
-async function requireWorkflowVisible(
+export async function requireWorkflowVisible(
   transaction: PgTransactionClient,
   organizationId: string,
   workflowId: string,
@@ -776,15 +876,60 @@ export async function getWorkflowVersion(context: ActionContext) {
   return toWorkflowVersion(row);
 }
 
+export type DraftOrigin = Readonly<{
+  definitionProposalId: string | null;
+  editProposalId: string | null;
+}>;
+
+export const WRITTEN_BY_PERSON: DraftOrigin = {
+  definitionProposalId: null,
+  editProposalId: null,
+};
+
 export type DraftContentInput = {
   definition: JsonValue;
   sourceYaml?: string;
   revision?: number;
   digest?: string;
+  /** Personal skill versions the author confirms letting this workflow use. */
+  confirmPersonalSkillUse?: string[];
+  /** Steps whose missing-skill slot the author settled with this save. */
+  resolveSkillSlots?: string[];
+  /**
+   * The draft's whole starts list; omitted keeps the stored one. Checked on
+   * save by the same readers publish uses, so an author hears about a start
+   * that could never run now and not only when publishing.
+   */
+  starts?: unknown;
 };
 
+/** Settles the personal skills a draft's steps name before the draft is written. */
+async function settlePersonalSkillUse(
+  transaction: PgTransactionClient,
+  facts: WorkflowWriteFacts,
+  workflowId: string,
+  value: DraftContentInput,
+): Promise<void> {
+  await resolveSkillSlots(
+    transaction,
+    facts.organizationId,
+    workflowId,
+    value.resolveSkillSlots,
+  );
+  await reconcilePersonalSkillUse(transaction, {
+    organizationId: facts.organizationId,
+    principalId: facts.principalId,
+    actorKind: facts.actorKind ?? "person",
+    requestId: facts.requestId,
+    traceId: facts.traceId,
+    workflowId,
+    definition: value.definition,
+    confirmed: value.confirmPersonalSkillUse,
+  });
+}
+
 /** Structural guard only: a JSON object within the size bound. */
-function requireDraftDefinition(definition: unknown): string {
+export function requireDraftDefinition(definition: unknown): string {
   if (
     definition === null || typeof definition !== "object" ||
     Array.isArray(definition)
@@ -806,9 +951,28 @@ function requireDraftDefinition(definition: unknown): string {
   return canonical;
 }
 
+/**
+ * The canonical JSON of a save's starts, or null when the save names none (the
+ * stored list is kept). A list the contract refuses, or a schedule the
+ * scheduler cannot read, is refused here, where the author can fix it.
+ */
+function readDraftStarts(starts: unknown): string | null {
+  if (starts === undefined) return null;
+  const parsed = WorkflowStartsSchema.safeParse(starts);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    throw unprocessable(
+      ["starts", ...(issue?.path ?? []).map(String)],
+      "start_invalid",
+    );
+  }
+  return canonicalJson(readStarts(parsed.data));
+}
+
 const DRAFT_RETURNING =
   `id, workflow_id, revision, source_yaml, definition as spec, digest,
-   'draft'::text as status, created_by, created_at, updated_at, version`;
+   'draft'::text as status, created_by, created_at, updated_at, version,
+   starts, ${DRAFT_ORIGIN_COLUMNS}`;
 
 /**
  * A definition installed from the code-owned catalog is system managed: only
@@ -818,17 +982,32 @@ const DRAFT_RETURNING =
  * person can also type. An organization that wants its own version copies the
  * definition; the copy's origin is not `catalog`.
  */
-function requireOrganizationMayEdit(originKind: string): void {
-  if (originKind === "catalog") {
-    throw new StandardError({
-      code: "STATE_CONFLICT",
-      params: { reason: "workflow_locked" },
-    });
-  }
+async function requireOrganizationMayEdit(
+  transaction: PgTransactionClient,
+  organizationId: string,
+  workflowId: string,
+  originKind: string,
+): Promise<void> {
+  if (originKind !== CATALOG_ORIGIN_KIND) return;
+  const copy = await transaction.query<{ id: string }>(
+    `select id from bakery.workflow_definitions
+      where organization_id = $1 and origin_kind = $2
+        and origin_source_workflow_id = $3
+      order by created_at desc, id desc
+      limit 1`,
+    [organizationId, COPY_ORIGIN_KIND, workflowId],
+  );
+  const existingResourceId = copy.rows[0]?.id;
+  throw new StandardError({
+    code: "STATE_CONFLICT",
+    params: {
+      reason: "workflow_locked",
+      ...(existingResourceId ? { existingResourceId } : {}),
+    },
+  });
 }
 
-/** Locks the definition row; a system-managed definition rejects every authoring mutation. */
-async function lockAuthoringDefinition(
+export async function lockAuthoringDefinition(
   transaction: PgTransactionClient,
   organizationId: string,
   workflowId: string,
@@ -841,7 +1020,12 @@ async function lockAuthoringDefinition(
   );
   const target = locked.rows[0];
   if (!target) throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
-  requireOrganizationMayEdit(target.origin_kind);
+  await requireOrganizationMayEdit(
+    transaction,
+    organizationId,
+    workflowId,
+    target.origin_kind,
+  );
 }
 
 export async function createWorkflowVersion(
@@ -871,10 +1055,12 @@ export async function createWorkflowDraft(
   facts: WorkflowWriteFacts,
   workflowId: string,
   value: DraftContentInput,
+  origin: DraftOrigin = WRITTEN_BY_PERSON,
 ): Promise<WorkflowVersionRow> {
   const { organizationId, principalId } = facts;
   const canonical = requireDraftDefinition(value.definition);
   await lockAuthoringDefinition(transaction, organizationId, workflowId);
+  await settlePersonalSkillUse(transaction, facts, workflowId, value);
   const existing = await transaction.query(
     `select 1 from bakery.workflow_drafts
       where organization_id = $1 and workflow_id = $2`,
@@ -907,8 +1093,9 @@ export async function createWorkflowDraft(
     transaction.query<WorkflowVersionRow>(
       `insert into bakery.workflow_drafts (
          id, organization_id, workflow_id, revision, source_yaml, definition,
-         digest, created_by, updated_by
-       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8)
+         digest, created_by, updated_by, origin_definition_proposal_id,
+         origin_edit_proposal_id
+       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $8, $9, $10)
        returning ${DRAFT_RETURNING}`,
       [
         id,
@@ -919,6 +1106,8 @@ export async function createWorkflowDraft(
         canonical,
         digest,
         principalId,
+        origin.definitionProposalId,
+        origin.editProposalId,
       ],
     )
   );
@@ -972,11 +1161,14 @@ export async function updateWorkflowDraft(
     { workflowId: string; versionId: string; expectedVersion: number }
   >,
   value: DraftContentInput,
+  origin: DraftOrigin = WRITTEN_BY_PERSON,
 ): Promise<WorkflowVersionRow> {
   const { organizationId, principalId } = facts;
   const { workflowId, versionId, expectedVersion } = target;
   const canonical = requireDraftDefinition(value.definition);
+  const starts = readDraftStarts(value.starts);
   await lockAuthoringDefinition(transaction, organizationId, workflowId);
+  await settlePersonalSkillUse(transaction, facts, workflowId, value);
   const draft = await transaction.query(
     `select 1 from bakery.workflow_drafts
       where organization_id = $1 and workflow_id = $2 and id = $3`,
@@ -997,11 +1189,15 @@ export async function updateWorkflowDraft(
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
   }
   const digest = await sha256Hex(canonical);
+  await recordReplacedDraftRevision(transaction, facts, target);
   const updated = await boundedMutation(() =>
     transaction.query<WorkflowVersionRow>(
       `update bakery.workflow_drafts
           set source_yaml = $5, definition = $6::jsonb, digest = $7,
-              updated_by = $8, updated_at = now(), version = version + 1
+              updated_by = $8, starts = coalesce($9::jsonb, starts),
+              origin_definition_proposal_id = $10,
+              origin_edit_proposal_id = $11,
+              updated_at = now(), version = version + 1
         where organization_id = $1 and workflow_id = $2 and id = $3
           and version = $4
         returning ${DRAFT_RETURNING}`,
@@ -1014,6 +1210,9 @@ export async function updateWorkflowDraft(
         canonical,
         digest,
         principalId,
+        starts,
+        origin.definitionProposalId,
+        origin.editProposalId,
       ],
     )
   );
@@ -1035,6 +1234,37 @@ export async function updateWorkflowDraft(
   return row;
 }
 
+async function recordReplacedDraftRevision(
+  transaction: PgTransactionClient,
+  facts: WorkflowWriteFacts,
+  target: Readonly<
+    { workflowId: string; versionId: string; expectedVersion: number }
+  >,
+): Promise<void> {
+  await boundedMutation(() =>
+    transaction.query(
+      `insert into bakery.workflow_draft_revisions (
+         organization_id, workflow_id, draft_id, draft_version, source_yaml,
+         definition, digest, starts, written_by, replaced_by,
+         origin_definition_proposal_id, origin_edit_proposal_id
+       )
+       select organization_id, workflow_id, id, version, source_yaml,
+              definition, digest, starts, updated_by, $5,
+              origin_definition_proposal_id, origin_edit_proposal_id
+         from bakery.workflow_drafts
+        where organization_id = $1 and workflow_id = $2 and id = $3
+          and version = $4`,
+      [
+        facts.organizationId,
+        target.workflowId,
+        target.versionId,
+        target.expectedVersion,
+        facts.principalId,
+      ],
+    )
+  );
+}
+
 /** The columns of one published workflow version, as the single insert binds them. */
 export type WorkflowVersionInsert = Readonly<{
   id: string;
@@ -1049,6 +1279,12 @@ export type WorkflowVersionInsert = Readonly<{
   /** The compiler pin: both set or both null, enforced here, not by the database. */
   compilerVersion: string | null;
   semanticDigest: string | null;
+  /**
+   * Canonical JSON text of the version's starts. Beside the specification, not
+   * inside it, so the digest a version was published under is unchanged by a
+   * start, and a start is switched on by publishing rather than by editing.
+   */
+  starts: string;
 }>;
 
 /**
@@ -1068,11 +1304,12 @@ export async function insertWorkflowVersion(
       `insert into bakery.workflow_versions (
          id, organization_id, workflow_id, revision, source_yaml,
          normalized_spec, digest, status, created_by,
-         compiler_version, semantic_digest
-       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, 'published', $8, $9, $10)
+         compiler_version, semantic_digest, starts
+       ) values ($1, $2, $3, $4, $5, $6::jsonb, $7, 'published', $8, $9, $10,
+                 $11::jsonb)
        returning id, workflow_id, revision, source_yaml,
                  normalized_spec as spec, digest, status, created_by,
-                 created_at, updated_at, version`,
+                 created_at, updated_at, version, starts`,
       [
         row.id,
         row.organizationId,
@@ -1084,6 +1321,7 @@ export async function insertWorkflowVersion(
         row.createdBy,
         row.compilerVersion,
         row.semanticDigest,
+        row.starts,
       ],
     )
   );
@@ -1126,9 +1364,11 @@ export async function publishWorkflowVersion(
       digest: string;
       created_by: string;
       version: number;
+      starts: unknown;
     }
   >(
-    `select id, revision, source_yaml, definition, digest, created_by, version
+    `select id, revision, source_yaml, definition, digest, created_by, version,
+            starts
        from bakery.workflow_drafts
       where organization_id = $1 and workflow_id = $2 and id = $3
       for update`,
@@ -1159,7 +1399,16 @@ export async function publishWorkflowVersion(
       params: { reason: "validation_stale" },
     });
   }
-  const report = await validateWorkflowDefinitionStatic(draft.definition);
+  // The published versions this draft calls, from its own organization only.
+  const calls = await loadCalledWorkflows(
+    transaction,
+    organizationId,
+    draft.definition,
+  );
+  const report = await validateWorkflowDefinitionStatic(
+    draft.definition,
+    calls,
+  );
   const bindingErrors: readonly WorkflowValidationIssue[] = report.valid
     ? (await validateWorkflowBindings(
       transaction,
@@ -1173,7 +1422,43 @@ export async function publishWorkflowVersion(
     draft.source_yaml,
     draft.definition,
   );
-  const issues = [...report.errors, ...bindingErrors, ...sourceErrors];
+  // A step must not be published naming a skill nobody can use at it.
+  const skillErrors = report.valid
+    ? await stepSkillIssues(transaction, {
+      organizationId,
+      principalId,
+      workflowId,
+      definition: draft.definition,
+    })
+    : [];
+  // A tool.call step over an MCP connection is pinned to the connection's
+  // current snapshot and the exact tool, or the version is refused.
+  const toolPins = report.valid
+    ? await checkToolCallPins(transaction, {
+      organizationId,
+      principalId,
+      workflowId,
+      definition: draft.definition,
+      calls,
+    })
+    : { issues: [], pins: [] };
+  // The workflow tools section: its steps and seats are pinned the same way.
+  const sectionPins = report.valid
+    ? await checkToolSectionPins(transaction, {
+      organizationId,
+      principalId,
+      workflowId,
+      definition: draft.definition,
+    })
+    : { issues: [], pins: [] };
+  const issues = [
+    ...report.errors,
+    ...bindingErrors,
+    ...skillErrors,
+    ...toolPins.issues,
+    ...sectionPins.issues,
+    ...sourceErrors,
+  ];
   if (!report.valid || issues.length > 0 || report.normalizedDigest === null) {
     throw new StandardError({
       code: "UNPROCESSABLE",
@@ -1207,6 +1492,22 @@ export async function publishWorkflowVersion(
     createdBy: draft.created_by,
     compilerVersion: pin?.compilerVersion ?? null,
     semanticDigest: pin?.semanticDigest ?? null,
+    // Validated on the way in, because the column is jsonb and the database
+    // can say nothing about its shape: a version that published a start the
+    // contract refuses would be one no matcher could ever read back.
+    starts: canonicalJson(
+      readStarts(WorkflowStartsSchema.parse(draft.starts)),
+    ),
+  });
+  await writeToolCallBindings(transaction, {
+    organizationId,
+    workflowVersionId: draft.id,
+    pins: toolPins.pins,
+  });
+  await writeToolSectionBindings(transaction, {
+    organizationId,
+    workflowVersionId: draft.id,
+    pins: sectionPins.pins,
   });
   await transaction.query(
     `delete from bakery.workflow_drafts
@@ -1314,10 +1615,12 @@ export async function activateWorkflowVersion(
   const updated = await boundedMutation(() =>
     transaction.query<WorkflowDefinitionRow>(
       `update bakery.workflow_definitions
-          set active_version_id = $4, updated_at = now(), version = version + 1
+          set active_version_id = $4, active_version_set_by = $5,
+              active_version_set_at = now(), updated_at = now(), version = version + 1
         where organization_id = $1 and id = $2 and version = $3
         returning ${DEFINITION_COLUMNS}`,
-      [organizationId, workflowId, expectedVersion, versionId],
+      // The principal who uses the version is who its starts run as.
+      [organizationId, workflowId, expectedVersion, versionId, principalId],
     )
   );
   const row = updated.rows[0];
@@ -1459,13 +1762,67 @@ export async function validateWorkflow(
   context: ActionContext,
   input: unknown,
 ) {
-  const { transaction, organizationId } = requireWorkTransaction(context);
+  const { transaction, organizationId, principalId } = requireWorkTransaction(
+    context,
+  );
   const { definition } = input as { definition: JsonValue };
-  const report = await validateWorkflowDefinitionStatic(definition);
+  return await validateWorkflowDocument(transaction, {
+    organizationId,
+    principalId,
+    definition,
+  });
+}
+
+export async function validateWorkflowDocument(
+  transaction: PgTransactionClient,
+  facts: Readonly<{
+    organizationId: string;
+    principalId: string;
+    definition: JsonValue;
+  }>,
+) {
+  const { organizationId, principalId, definition } = facts;
+  const calls = await loadCalledWorkflows(
+    transaction,
+    organizationId,
+    definition,
+  );
+  const report = await validateWorkflowDefinitionStatic(definition, calls);
   const bindingResult = report.valid
     ? await validateWorkflowBindings(transaction, organizationId, definition)
     : { errors: [] as readonly WorkflowValidationIssue[], bindings: [] };
-  const bindingErrors = bindingResult.errors;
+  const skillErrors = report.valid
+    ? await stepSkillIssues(transaction, {
+      organizationId,
+      principalId,
+      workflowId: null,
+      definition,
+    })
+    : [];
+  // The dry run says what publish would say about a tool.call step's MCP pin.
+  const toolErrors = report.valid
+    ? (await checkToolCallPins(transaction, {
+      organizationId,
+      principalId,
+      workflowId: null,
+      definition,
+      calls,
+    })).issues
+    : [];
+  const sectionErrors = report.valid
+    ? (await checkToolSectionPins(transaction, {
+      organizationId,
+      principalId,
+      workflowId: null,
+      definition,
+    })).issues
+    : [];
+  const bindingErrors = [
+    ...bindingResult.errors,
+    ...skillErrors,
+    ...toolErrors,
+    ...sectionErrors,
+  ];
   const failed = !report.valid || bindingErrors.length > 0;
   const { graph, requiresRepository, registryVersion, registryDigest } = report;
   return {
@@ -1495,15 +1852,20 @@ export async function validateWorkflow(
 
 export function createWorkflowsHandlers(
   secret: string,
+  packageDependencies: PackageDependencies = {},
 ): WorkflowsActionHandlers {
+  const packages = createPackageHandlers(packageDependencies);
   return {
     listWorkflows: createWorkflowDefinitionsListHandler(secret),
     getWorkflow: getWorkflowDefinition,
     createWorkflow: createWorkflowDefinition,
     updateWorkflow: updateWorkflowDefinition,
     copyWorkflow: copyWorkflowDefinition,
+    exportPackage: packages.exportPackage,
+    importPackage: packages.importPackage,
     listVersions: createWorkflowVersionsListHandler(secret),
     getVersion: getWorkflowVersion,
+    getVersionSkills: readWorkflowVersionSkills,
     createVersion: createWorkflowVersion,
     updateVersion: updateWorkflowVersion,
     publishVersion: publishWorkflowVersion,
@@ -1512,7 +1874,15 @@ export function createWorkflowsHandlers(
     createListing: createWorkflowListing,
     getProposal: getWorkflowDefinitionProposal,
     decideProposal: decideWorkflowDefinitionProposal,
+    listDraftRevisions: createWorkflowDraftRevisionsListHandler(secret),
+    undoDraft: undoWorkflowDraft,
+    createEditProposal: createWorkflowEditProposal,
+    listEditProposals: createWorkflowEditProposalsListHandler(secret),
+    getEditProposal: getWorkflowEditProposal,
+    decideEditProposal: decideWorkflowEditProposal,
     createPublishGrant: createDefinitionPublishGrant,
     deletePublishGrant: deleteDefinitionPublishGrant,
+    createAgentPowerGrant,
+    deleteAgentPowerGrant,
   };
 }

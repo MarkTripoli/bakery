@@ -69,6 +69,7 @@ export type Options = {
   offered?: Offered[] | null;
   /** What creating a repository answers: ok, or a 409 without a reason. */
   create?: "ok" | "conflict";
+  applicationSlugTaken?: boolean;
   pageSize?: number;
   /** The repositories read answers 500 until a test sets `repositoriesDown` false. */
   repositoriesDown?: boolean;
@@ -84,7 +85,7 @@ const applicationBody = (app: App) => ({
   updatedAt: STAMP,
   version: app.version,
 });
-const repositoryBody = (repo: Repo) => ({
+export const repositoryBody = (repo: Repo) => ({
   id: repo.id,
   applicationId: repo.applicationId,
   slug: repo.name.toLowerCase(),
@@ -139,6 +140,23 @@ export async function projectsFixture(page: Page, options: Options = {}) {
       if (request.method() === "POST") {
         const body = request.postDataJSON() as Record<string, unknown>;
         seen.createdApplications.push(body);
+        if (options.applicationSlugTaken === true) {
+          return route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/test",
+              title: "Conflict",
+              detail: "Conflict.",
+              status: 409,
+              code: "STATE_CONFLICT",
+              reason: "application_slug_taken",
+              retryable: false,
+              requestId: crypto.randomUUID(),
+              traceId: crypto.randomUUID(),
+            }),
+          });
+        }
         const created = application(apps.length + 50, String(body.name), {
           slug: String(body.slug),
           description: String(body.description ?? ""),
@@ -250,8 +268,13 @@ export async function projectsFixture(page: Page, options: Options = {}) {
           provider: "github",
           label: "acme-org",
           externalAccountId: "7000001",
+          installationSettingsUrl:
+            "https://github.com/organizations/acme-org/settings/installations/7000001",
           config: {},
           secretId: null,
+          health: "healthy",
+          grantedScopeNames: null,
+          removedBy: null,
           grantedScopes: { metadata: "read", contents: "write" },
           createdBy: uuid(1),
           status: "enabled",

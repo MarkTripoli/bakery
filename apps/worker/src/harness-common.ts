@@ -1,4 +1,5 @@
 import type { ArtifactRef } from "./client.ts";
+import { createHash } from "node:crypto";
 import { GIT_EXECUTABLE } from "./git-executable.ts";
 import {
   defaultGitSpawn,
@@ -162,11 +163,35 @@ export function harnessFault(
   };
 }
 
-/**
- * A single fixed worktree cannot safely service overlapping coding runs.
- * Adapters use this latch around their full bounded execution.
- */
-export function createHarnessBusyLatch(): {
+type HarnessBusyLatch = {
+  readonly isBusy: () => boolean;
+  readonly acquire: () => boolean;
+  readonly release: () => void;
+  readonly track: (pass: Promise<unknown>) => void;
+  readonly settled: () => Promise<void>;
+};
+
+const checkoutBusyLatches = new Map<string, HarnessBusyLatch>();
+
+export function harnessCheckoutKey(repository: string): string {
+  try {
+    return Deno.realPathSync(repository);
+  } catch {
+    return repository;
+  }
+}
+
+export function createHarnessBusyLatch(repository?: string): HarnessBusyLatch {
+  if (repository === undefined) return newHarnessBusyLatch();
+  const key = harnessCheckoutKey(repository);
+  const shared = checkoutBusyLatches.get(key);
+  if (shared) return shared;
+  const latch = newHarnessBusyLatch();
+  checkoutBusyLatches.set(key, latch);
+  return latch;
+}
+
+function newHarnessBusyLatch(): {
   readonly isBusy: () => boolean;
   readonly acquire: () => boolean;
   readonly release: () => void;
@@ -177,8 +202,6 @@ export function createHarnessBusyLatch(): {
   let pass: Promise<unknown> | undefined;
   return {
     isBusy: () => busy,
-    // A readiness or recovery pass registers its promise so an execute that
-    // lands inside it can wait for the pass instead of failing as busy.
     track: (next) => {
       const tracked: Promise<unknown> = next.then(
         () => undefined,
@@ -224,6 +247,24 @@ export function harnessTeardownFault(
     500,
     false,
   );
+}
+
+/**
+ * The trace context a harness subprocess should continue.
+ *
+ * The W3C convention is `TRACEPARENT` in the child's environment, and following
+ * it is what lets a harness's own spans join the trace that caused the work
+ * rather than starting an unrelated one. A harness that ignores the variable
+ * loses correlation, not correctness, so this is never a reason to refuse work.
+ *
+ * Returns an empty map when the assignment carried no context, so callers can
+ * spread it unconditionally.
+ */
+export function traceEnvironment(
+  assignment: { readonly traceparent?: string },
+): Readonly<Record<string, string>> {
+  const traceparent = assignment.traceparent;
+  return traceparent === undefined ? {} : { TRACEPARENT: traceparent };
 }
 
 function childEnvironment(
@@ -359,28 +400,43 @@ export async function pumpHarnessOutput(
   }
 }
 
-/**
- * Probes `<executable> --version` under the shared harness boundary: cleared
- * environment, own process group, 2 KiB stdout cap, first line only, at most
- * 128 characters. Teardown is awaited so callers can report it truthfully.
- */
-export async function probeHarnessVersion(
-  executable: string,
-  cwd: string,
-  environment: HarnessChildEnvironment,
-  signal: AbortSignal,
-  waitMs = 2_000,
-): Promise<{
-  version?: string;
+export type HarnessCommandProbe = {
+  code: number | null;
+  firstLine?: string;
+  lastLine?: string;
   timedOut: boolean;
   teardown: HarnessGroupTeardown | "not-needed";
-}> {
-  if (signal.aborted) return { timedOut: false, teardown: "not-needed" };
+};
+
+export const HARNESS_LAST_LINE_MAX_LENGTH = 300;
+
+function lastOutputLine(bytes: Uint8Array): string | undefined {
+  const line = new TextDecoder().decode(bytes).split(/\r?\n/)
+    .map((text) => text.trim())
+    .filter((text) => text.length > 0)
+    .at(-1);
+  return line?.slice(0, HARNESS_LAST_LINE_MAX_LENGTH);
+}
+
+export async function probeHarnessCommand(options: {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly cwd: string;
+  readonly environment: HarnessChildEnvironment;
+  readonly signal: AbortSignal;
+  readonly waitMs: number;
+  readonly keepFirstLine: boolean;
+  readonly keepLastLine?: boolean;
+}): Promise<HarnessCommandProbe> {
+  const { signal } = options;
+  if (signal.aborted) {
+    return { code: null, timedOut: false, teardown: "not-needed" };
+  }
   const child = await spawnHarnessProcess({
-    executable,
-    args: ["--version"],
-    cwd,
-    environment,
+    executable: options.executable,
+    args: options.args,
+    cwd: options.cwd,
+    environment: options.environment,
   });
   const kills = new HarnessKillTracker();
   void child.status.then(() => kills.markExited(), () => undefined);
@@ -397,21 +453,36 @@ export async function probeHarnessVersion(
     );
     stdout = next;
   };
+  const tails = { stdout: new Uint8Array(0), stderr: new Uint8Array(0) };
+  const keepTail = (channel: "stdout" | "stderr", chunk: Uint8Array) => {
+    const joined = new Uint8Array(tails[channel].byteLength + chunk.byteLength);
+    joined.set(tails[channel]);
+    joined.set(chunk, tails[channel].byteLength);
+    tails[channel] = joined.slice(Math.max(0, joined.byteLength - 2_048));
+  };
   const output = pumpHarnessOutput(
     child.stdout,
     "stdout",
     undefined,
     kills.cutLiveLeader,
-    (channel, chunk) => {
-      if (channel === "stdout") append(chunk);
-    },
+    options.keepFirstLine || options.keepLastLine
+      ? (channel, chunk) => {
+        if (channel !== "stdout") return;
+        if (options.keepFirstLine) append(chunk);
+        if (options.keepLastLine) keepTail("stdout", chunk);
+      }
+      : undefined,
   );
   const stderr = pumpHarnessOutput(
     child.stderr,
     "stderr",
     undefined,
     kills.cutLiveLeader,
-    undefined,
+    options.keepLastLine
+      ? (channel, chunk) => {
+        if (channel === "stderr") keepTail("stderr", chunk);
+      }
+      : undefined,
   );
   let timedOut = false;
   let teardownPromise: Promise<HarnessGroupTeardown> | undefined;
@@ -419,26 +490,63 @@ export async function probeHarnessVersion(
     timedOut = true;
     kills.markKilled();
     teardownPromise ??= killHarnessProcessGroup(child);
-  }, waitMs);
+  }, options.waitMs);
   const abort = () => {
     kills.markKilled();
     teardownPromise ??= killHarnessProcessGroup(child);
   };
   signal.addEventListener("abort", abort, { once: true });
+  if (signal.aborted) abort();
   const status = await child.status;
   clearTimeout(timer);
   signal.removeEventListener("abort", abort);
   await Promise.allSettled([output, stderr]);
   const teardown = teardownPromise ? await teardownPromise : "not-needed";
-  if (timedOut) return { timedOut: true, teardown };
-  if (signal.aborted || !status.success) return { timedOut: false, teardown };
-  const value = new TextDecoder().decode(stdout).trim().split(/\r?\n/, 1)[0]
-    ?.trim();
+  if (timedOut) return { code: null, timedOut: true, teardown };
+  if (signal.aborted) return { code: null, timedOut: false, teardown };
+  const firstLine = new TextDecoder().decode(stdout).trim().split(
+    /\r?\n/,
+    1,
+  )[0]?.trim();
+  const lastLine = options.keepLastLine
+    ? lastOutputLine(tails.stderr) ?? lastOutputLine(tails.stdout)
+    : undefined;
   return {
+    code: status.code,
     timedOut: false,
     teardown,
-    ...(value && value.length <= HARNESS_VERSION_MAX_LENGTH
-      ? { version: value }
+    ...(firstLine && firstLine.length <= HARNESS_VERSION_MAX_LENGTH
+      ? { firstLine }
+      : {}),
+    ...(lastLine ? { lastLine } : {}),
+  };
+}
+
+export async function probeHarnessVersion(
+  executable: string,
+  cwd: string,
+  environment: HarnessChildEnvironment,
+  signal: AbortSignal,
+  waitMs = 2_000,
+): Promise<{
+  version?: string;
+  timedOut: boolean;
+  teardown: HarnessGroupTeardown | "not-needed";
+}> {
+  const probe = await probeHarnessCommand({
+    executable,
+    args: ["--version"],
+    cwd,
+    environment,
+    signal,
+    waitMs,
+    keepFirstLine: true,
+  });
+  return {
+    timedOut: probe.timedOut,
+    teardown: probe.teardown,
+    ...(probe.code === 0 && probe.firstLine !== undefined
+      ? { version: probe.firstLine }
       : {}),
   };
 }
@@ -683,7 +791,6 @@ export const HARNESS_WORKTREE_DIRTY_REASON =
 export const HARNESS_WORKTREE_UNREADABLE_REASON =
   "HARNESS_WORKTREE_UNREADABLE: git could not read the harness repository state.";
 
-const HARNESS_RESTORE_MARKER_FILE = "harness-restore.json";
 const HARNESS_BASE_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const HARNESS_STATUS_ARGS = [
   "status",
@@ -716,18 +823,23 @@ export function harnessWorktreeGuard(
     : undefined;
 }
 
-/** Path of the durable restore marker inside the worker state root. */
-export function harnessRestoreMarkerPath(stateDir: string): string {
-  return `${stateDir}/${HARNESS_RESTORE_MARKER_FILE}`;
+export function harnessRestoreMarkerPath(
+  stateDir: string,
+  repository: string,
+): string {
+  const checkout = createHash("sha256").update(harnessCheckoutKey(repository))
+    .digest("hex").slice(0, 32);
+  return `${stateDir}/harness-restore-${checkout}.json`;
 }
 
 async function readHarnessRestoreMarker(
   stateDir: string,
+  repository: string,
 ): Promise<{ worktree: string; baseSha: string } | null> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(
-      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir)),
+      await Deno.readTextFile(harnessRestoreMarkerPath(stateDir, repository)),
     );
   } catch {
     return null;
@@ -741,8 +853,13 @@ async function readHarnessRestoreMarker(
   return { worktree, baseSha };
 }
 
-async function clearHarnessRestoreMarker(stateDir: string): Promise<void> {
-  await Deno.remove(harnessRestoreMarkerPath(stateDir)).catch(() => undefined);
+async function clearHarnessRestoreMarker(
+  stateDir: string,
+  repository: string,
+): Promise<void> {
+  await Deno.remove(harnessRestoreMarkerPath(stateDir, repository)).catch(() =>
+    undefined
+  );
 }
 
 /**
@@ -758,7 +875,7 @@ export async function recordHarnessRestoreTarget(
   stateDir?: string,
 ): Promise<void> {
   if (stateDir) {
-    const path = harnessRestoreMarkerPath(stateDir);
+    const path = harnessRestoreMarkerPath(stateDir, worktree);
     const temporary = `${path}.${crypto.randomUUID()}.tmp`;
     try {
       await Deno.writeTextFile(
@@ -812,7 +929,10 @@ function logHarnessWorktreeState(
 export async function recoverHarnessWorktree(
   guard: HarnessWorktreeGuard,
 ): Promise<HarnessWorktreeState> {
-  const marker = await readHarnessRestoreMarker(guard.stateDir);
+  const marker = await readHarnessRestoreMarker(
+    guard.stateDir,
+    guard.repository,
+  );
   const usable = marker !== null && marker.worktree === guard.repository;
   if (usable) await restoreHarnessWorktree(marker);
   const clean = await harnessWorktreeIsClean(guard.repository);
@@ -822,7 +942,9 @@ export async function recoverHarnessWorktree(
   } else if (!clean) {
     state = "dirty";
   } else {
-    if (usable) await clearHarnessRestoreMarker(guard.stateDir);
+    if (usable) {
+      await clearHarnessRestoreMarker(guard.stateDir, guard.repository);
+    }
     state = usable ? "restored" : "clean";
   }
   logHarnessWorktreeState(guard.repository, state);
@@ -927,12 +1049,10 @@ async function restoreAndClearMarker(
   stateDir: string | undefined,
 ): Promise<void> {
   await restoreHarnessWorktree(target);
-  // Keep the marker while the clone is still dirty so startup and readiness
-  // retry the restore.
   if (
     stateDir && target.worktree && await harnessWorktreeIsClean(target.worktree)
   ) {
-    await clearHarnessRestoreMarker(stateDir);
+    await clearHarnessRestoreMarker(stateDir, target.worktree);
   }
 }
 
@@ -959,7 +1079,7 @@ export async function withHarnessRestore(
   if (outcome.status !== "completed") {
     await restoreAndClearMarker(target, stateDir);
   } else if (stateDir && target.worktree) {
-    await clearHarnessRestoreMarker(stateDir);
+    await clearHarnessRestoreMarker(stateDir, target.worktree);
   }
   return outcome;
 }

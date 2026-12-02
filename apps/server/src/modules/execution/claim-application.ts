@@ -1,9 +1,26 @@
+import { hostAllowedCapabilities } from "@bakery/contracts/workflow-action-registry";
 import { z } from "zod";
-import { StandardError } from "@bakery/contracts/http";
+import type { PgTransactionClient } from "@bakery/persistence";
+import { sha256Hex } from "../../platform/canonical-json.ts";
+import {
+  issueCredentialForAttempt,
+  type MintedSessionCredential,
+} from "./session-claim-credential.ts";
+import {
+  attemptCredentialPrincipal,
+  revokeAttemptCredentials,
+} from "./session-credential-store.ts";
+import { StandardError, suppliedCorrelationId } from "@bakery/contracts/http";
 import { workerActionOutputCarriesSession } from "@bakery/contracts/contracts";
 import { DEFAULT_LEASE_SECONDS } from "@bakery/persistence";
 import { canonicalExecutionInputDigest } from "@bakery/persistence/repository-admission";
 import type { SealedCredentialOperation } from "@bakery/contracts/secret-identity";
+import {
+  childTraceContext,
+  formatTraceparent,
+  newTraceContext,
+  parseTraceparent,
+} from "@bakery/config/telemetry-trace";
 import type {
   ClaimableJob,
   ClaimIdentity,
@@ -31,6 +48,7 @@ import {
   sessionGeneration,
   unprotect,
 } from "./shared.ts";
+import { meteredModelWorkOnly } from "@bakery/persistence/model-key-coverage";
 
 export type ClaimInput = z.output<typeof contractSchemas.WorkerClaim>;
 
@@ -41,6 +59,12 @@ export type ClaimResult =
 export type ClaimUnitOfWorkContext = {
   readonly identity: ClaimIdentity;
   readonly persistence: ClaimsRepository;
+  /**
+   * The claim's own transaction, so work that must commit with the lease can.
+   * The session credential is minted here: a credential written outside this
+   * transaction could name an attempt that was never leased.
+   */
+  readonly transaction: PgTransactionClient;
 };
 
 export type ClaimUnitOfWork = {
@@ -59,12 +83,46 @@ export type ClaimApplicationOptions = {
 };
 
 function requestMetadata(headers: Headers): RequestMetadata {
-  const requestId = headers.get("x-request-id")?.trim() || crypto.randomUUID();
-  const traceId = headers.get("x-trace-id")?.trim() || requestId;
+  const requestId = suppliedCorrelationId(headers.get("x-request-id")) ??
+    crypto.randomUUID();
+  const traceId = suppliedCorrelationId(headers.get("x-trace-id")) ?? requestId;
   return { requestId, traceId };
 }
 
-function assignmentFromJob(
+/**
+ * The W3C context a worker's envelope should carry: the trace of the request
+ * that caused this work.
+ *
+ * The claim request itself comes from the worker and carries no context of its
+ * own, so reading the inbound headers would give every assignment a fresh root
+ * trace and the originating request would vanish at the process boundary. The
+ * durable source is the job's run: the `run.requested` event recorded the
+ * caller's span context (0151). Continuation is a child of that span, so the
+ * worker's span is a distinguishable leg of the same trace.
+ *
+ * Precedence: the run's originating context, then an explicit inbound
+ * `traceparent` (a worker that wants to parent its own claim), then a fresh
+ * root. A malformed candidate never refuses work - it is replaced - because
+ * failing a claim over a tracing header is a worse outcome than a broken trace.
+ */
+export function assignmentTraceparent(
+  headers: Headers,
+  original?: string | null,
+): string {
+  const parent = parseTraceparent(original ?? "") ??
+    parseTraceparent(headers.get("traceparent") ?? "");
+  return formatTraceparent(
+    parent === undefined ? newTraceContext() : childTraceContext(parent),
+  );
+}
+
+/**
+ * Builds the envelope a worker receives. Exported so a test can assert the
+ * context actually reaches the wire, rather than only that a helper computes
+ * one: QA found that deleting the field here passed every test. The same holds
+ * for the session credential added alongside it - the envelope carries both.
+ */
+export function assignmentFromJob(
   job: ClaimableJob,
   attemptId: string,
   hostId: string,
@@ -76,6 +134,8 @@ function assignmentFromJob(
   leaseDurationSeconds: number,
   serverTime: Date | string,
   sealedCredentialOperation: SealedCredentialOperation | null,
+  sessionCredential: MintedSessionCredential | null,
+  traceparent: string,
 ): Assignment {
   const assignment = {
     jobId: job.id,
@@ -90,6 +150,11 @@ function assignmentFromJob(
     currentCheckpoints: jsonValue(job.currentCheckpoints, []),
     agentConfig: jsonValue(job.agentConfig, {}),
     skillRefs: jsonValue(job.skillRefs, []),
+    // Omitted when the step declared no slots, so such an assignment is the
+    // same bytes it was before slots existed.
+    ...(Array.isArray(job.contextInputs) && job.contextInputs.length > 0
+      ? { contextInputs: jsonValue(job.contextInputs, []) }
+      : {}),
     agentVersionId: job.agentVersionId,
     billing: jsonValue(job.billing, null),
     installationReservationId: job.installationReservationId,
@@ -101,6 +166,14 @@ function assignmentFromJob(
     leaseDurationSeconds,
     serverTime: iso(serverTime),
     sealedCredentialOperation,
+    traceparent,
+    // Handed back once, here, and never stored in the clear. Omitted rather
+    // than null when there is none: the contract types this field as a string,
+    // so a null is a shape the schema rejects - and a claim that fails to parse
+    // is a worse outcome than a claim without a credential.
+    ...(sessionCredential === null
+      ? {}
+      : { sessionCredential: sessionCredential.token }),
     // Only actions whose result names a session receive the server-created one.
     ...(job.agentSessionId === null ||
         !workerActionOutputCarriesSession(job.action)
@@ -136,7 +209,8 @@ export async function executeClaim(
   return await options.unitOfWork.run(
     options.headers,
     input.workerHostId,
-    async ({ identity, persistence }) => {
+    async (context) => {
+      const { identity, persistence } = context;
       await persistence.acquireClaimLock(
         identity.host.id,
         input.claimKey,
@@ -187,17 +261,61 @@ export async function executeClaim(
           }
           await persistence.rebindLiveAttempt(replay.attemptId);
           await persistence.rebindPreparedIdentityOperation(replay.attemptId);
-          const response = contractSchemas.JobAssignment.parse(
+          const replayed = contractSchemas.JobAssignment.parse(
             await unprotect(options.secret, replay.responseCiphertext),
           ) as Assignment;
+          // The stored ciphertext carries the token the first claim minted, so
+          // re-serving it would make "returned once" false. The old credential
+          // is revoked and a fresh one minted for the response alone: a worker
+          // whose first response was lost keeps working tools, and the new
+          // token is never written to the replay store (only its digest is
+          // stored, in the credential row).
+          const {
+            sessionCredential: _withheld,
+            ...withoutCredential
+          } = replayed;
+          let response = withoutCredential as Assignment;
+          await revokeAttemptCredentials(context.transaction, {
+            organizationId: identity.host.organizationId,
+            attemptId: replay.attemptId,
+          });
+          const priorPrincipal = await attemptCredentialPrincipal(
+            context.transaction,
+            {
+              organizationId: identity.host.organizationId,
+              attemptId: replay.attemptId,
+            },
+          );
+          if (
+            priorPrincipal !== null && replayed.workerSessionId != null &&
+            replayed.sessionCredential !== undefined
+          ) {
+            const fresh = await issueCredentialForAttempt(context.transaction, {
+              organizationId: identity.host.organizationId,
+              attemptId: replay.attemptId,
+              actsForPrincipalId: priorPrincipal.principalId,
+              actsForPrincipalType: priorPrincipal.principalType,
+              workerSessionId: replayed.workerSessionId,
+              workerSessionGeneration: BigInt(
+                replayed.workerSessionGeneration ?? "1",
+              ),
+              fence: BigInt(replayed.fence),
+              leaseTokenHash: await sha256Hex(replayed.leaseToken),
+              leaseExpiresAt: new Date(replayed.leaseExpiresAt),
+            });
+            response = { ...response, sessionCredential: fresh.token };
+          }
           return { status: 200 as const, response, replayed: true };
         }
         throw new Error("WORKER_CLAIM_REPLAY_INVALID");
       }
 
-      const hostCapabilities = asStringArray(identity.host.capabilities).map((
-        entry,
-      ) => entry.toLowerCase());
+      const hostCapabilities = hostAllowedCapabilities(
+        asStringArray(identity.host.capabilities).map((entry) =>
+          entry.toLowerCase()
+        ),
+        requestedCapabilities,
+      );
       if (!isSubset(requestedCapabilities, hostCapabilities)) {
         throw new StandardError({ code: "AUTH_FORBIDDEN" });
       }
@@ -231,20 +349,26 @@ export async function executeClaim(
       // checks all come from dispatchGate. Old or expired check generations
       // are ignored by the shared freshness rule.
       const gate = await persistence.readinessGate();
+      const keyCoversModel = gate.blockedCapabilities.includes("model") &&
+        meteredModelWorkOnly(gate, await persistence.holdsModelKey());
       if (
         gate.allBlocked ||
         requestedCapabilities.some((capability) =>
-          gate.blockedCapabilities.includes(capability)
+          gate.blockedCapabilities.includes(capability) &&
+          !(capability === "model" && keyCoversModel)
         )
       ) {
         return await saveNoAssignmentReplay();
       }
       const job = await persistence.findClaimableJob({
         organizationId: identity.host.organizationId,
-        requestedCapabilities,
+        requestedCapabilities: keyCoversModel
+          ? [...new Set([...requestedCapabilities, "model"])]
+          : requestedCapabilities,
         supportedActions,
         metadata,
         principalId: identity.host.principalId,
+        meteredModelOnly: keyCoversModel,
       });
       if (!job) {
         return await saveNoAssignmentReplay();
@@ -269,6 +393,7 @@ export async function executeClaim(
           attemptNo,
           fence,
           leaseToken,
+          claimCapabilities: requestedCapabilities,
           metadata,
         },
       );
@@ -281,6 +406,36 @@ export async function executeClaim(
         }
         throw new Error("JOB_ATTEMPT_INSERT_FAILED");
       }
+      // The session operation credential is minted in this transaction, so the
+      // attempt and the credential it authorises appear together or not at all.
+      // A credential issued outside the claim could name an attempt that was
+      // never leased, which is authority for work that does not exist.
+      // No run, no person, no credential. A job with no run - a coordinator
+      // turn, an onboarding job - has no requester, and falling back to the
+      // worker host's principal would mint a credential that acts for the
+      // machine's owner. That is the one thing this must never do: the audit
+      // would name someone who did not ask for the work, and a host principal
+      // is usually the widest one in the organisation. Refusing to mint costs
+      // the session its tools; minting for the wrong person costs the audit its
+      // meaning.
+      const sessionCredential = identity.host.workerSessionId === null ||
+          job.actsForPrincipalId === null
+        ? null
+        : await issueCredentialForAttempt(context.transaction, {
+          organizationId: identity.host.organizationId,
+          attemptId: lease.attemptId,
+          // The person the agent acts for is the run's requester, never the
+          // host that picked the job up: O50 audits the principal.
+          actsForPrincipalType: job.actsForPrincipalType ?? "worker",
+          actsForPrincipalId: job.actsForPrincipalId,
+          workerSessionId: identity.host.workerSessionId,
+          workerSessionGeneration: BigInt(
+            identity.host.workerSessionGeneration ?? "1",
+          ),
+          fence,
+          leaseTokenHash: await sha256Hex(leaseToken),
+          leaseExpiresAt: lease.expiresAt,
+        });
       let sealedCredentialOperation: SealedCredentialOperation | null = null;
       if (job.action === "secret.identity.read") {
         if (identity.host.workerSessionId === null) {
@@ -299,6 +454,10 @@ export async function executeClaim(
           inputDigest: await canonicalExecutionInputDigest(job.input),
         });
       }
+      const claimTraceparent = assignmentTraceparent(
+        options.headers,
+        job.originalTraceparent,
+      );
       const response = assignmentFromJob(
         job,
         lease.attemptId,
@@ -311,6 +470,8 @@ export async function executeClaim(
         DEFAULT_LEASE_SECONDS,
         lease.serverTime,
         sealedCredentialOperation,
+        sessionCredential,
+        claimTraceparent,
       );
       await persistence.recordAssignment({
         organizationId: identity.host.organizationId,
@@ -323,6 +484,7 @@ export async function executeClaim(
         principalId: identity.host.principalId,
         requestId: metadata.requestId,
         traceId: metadata.traceId,
+        traceparent: claimTraceparent,
         fence,
         encryptReplay: () => protect(options.secret, response),
       });

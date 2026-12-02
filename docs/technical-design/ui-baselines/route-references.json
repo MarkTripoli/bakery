@@ -243,6 +243,13 @@
       "frames": []
     },
     {
+      "routeId": "forgot-password",
+      "path": "/sign-in/forgot-password",
+      "status": "no-mock",
+      "rationale": "Designed by design-ux on #241 (the UX design comment of 2026-11-19); Paper has no frame for it.",
+      "frames": []
+    },
+    {
       "routeId": "sign-in",
       "path": "/sign-in",
       "status": "baselined",
@@ -411,38 +418,6 @@
         {
           "fileId": "01M1X504XVC45FC0VDK857A37D",
           "pageId": "V-0",
-          "frameId": "KY8-0",
-          "device": "desktop",
-          "theme": "light",
-          "state": "throttled"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "KZS-0",
-          "device": "phone",
-          "theme": "light",
-          "state": "throttled"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "XD9-0",
-          "device": "desktop",
-          "theme": "dark",
-          "state": "throttled"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
-          "frameId": "XEL-0",
-          "device": "phone",
-          "theme": "dark",
-          "state": "throttled"
-        },
-        {
-          "fileId": "01M1X504XVC45FC0VDK857A37D",
-          "pageId": "V-0",
           "frameId": "KU3-0",
           "device": "desktop",
           "theme": "light",
@@ -494,10 +469,6 @@
         "expired.default.light.phone",
         "expired.default.dark.desktop",
         "expired.default.dark.phone",
-        "login.throttled.light.desktop",
-        "login.throttled.light.phone",
-        "login.throttled.dark.desktop",
-        "login.throttled.dark.phone",
         "login.loading.light.desktop",
         "login.loading.light.phone",
         "login.loading.dark.desktop",
@@ -1577,6 +1548,62 @@
       "path": "/organization/settings",
       "status": "no-mock",
       "rationale": "Organization administration page (default language with a compare-and-swap save, read-only feature availability). Searched the paper-manifest.json files of auth-mocks, settings-mocks, enterprise-mocks and worker-readiness (2026-10-09) for organization settings, default language, default locale and feature availability: none has an organization-settings artboard. settings-mocks/SETTINGS.md assigns organization administration to a separate Organization page and defines no frame for it. Built only from catalog components in the settings composition and covered by the web-shell, axe and Storybook lanes.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-monitoring",
+      "path": "/installation/monitoring",
+      "status": "no-mock",
+      "rationale": "Monitoring page (where Bakery sends its measurements). The design is the UX design comments on issue 739 (revision 2 and the first design, mock at design-739); Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-monitoring spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-monitoring-new",
+      "path": "/installation/monitoring/new",
+      "status": "no-mock",
+      "rationale": "One Monitoring destination on its own page (/installation/monitoring/new). The design is the UX design comments on issue 739 (revision 2 and the first design, mock at design-739); Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-monitoring spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-monitoring-destination",
+      "path": "/installation/monitoring/$destinationId",
+      "status": "no-mock",
+      "rationale": "One Monitoring destination on its own page (/installation/monitoring/$destinationId). The design is the UX design comments on issue 739 (revision 2 and the first design, mock at design-739); Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-monitoring spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alerts",
+      "path": "/installation/monitoring/alerts",
+      "status": "no-mock",
+      "rationale": "The Monitoring alert tabs: the alerts, the alert channels and the alert history. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-rule",
+      "path": "/installation/monitoring/alerts/$rule",
+      "status": "no-mock",
+      "rationale": "One alert on its own page, where its limit and wording are changed. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-channel-new",
+      "path": "/installation/monitoring/alerts/channels/new",
+      "status": "no-mock",
+      "rationale": "Adding an alert channel on its own page. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-alert-channel",
+      "path": "/installation/monitoring/alerts/channels/$channelId",
+      "status": "no-mock",
+      "rationale": "One alert channel on its own page, with its settings, test and signing secret in tabs. The design is the UX design comments on issue 739 and the tabs design on PR 1277; Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition and covered by the installation-alerts spec.",
+      "frames": []
+    },
+    {
+      "routeId": "organization-storage",
+      "path": "/organization/storage",
+      "status": "no-mock",
+      "rationale": "Storage settings page (how full storage is, the limits and retention, saved with a compare-and-swap version). The design is the UX design comment on issue 447 (settings mock at design-447/storage-settings); Paper is no longer the source of truth, so there is no Paper artboard. Built from catalog components in the settings composition plus UsageMeter, and covered by the organization-storage spec.",
       "frames": []
     },
     {
@@ -5055,6 +5082,48 @@
       "frames": []
     },
     {
+      "routeId": "settings-agent-sign-ins",
+      "path": "/settings/agent-sign-ins",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #1137 addendum (every sign-in on every machine): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/agent-sign-ins.spec.ts on desktop and phone.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-organization-plugins",
+      "path": "/settings/organization/plugins",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 3 (design-76/v3 on the pr-evidence branch): token-value mocks, not Paper frames, so there is no Paper artboard to score. Not searched against the Paper artboard list; the page is judged against those mocks in the PR's visual evidence and by the Storybook component lanes.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-organization-plugin-create",
+      "path": "/settings/organization/plugins/create",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 7 (Create with AI, issue comment 7311370330): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/plugin-authoring.spec.ts.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-organization-plugin-change",
+      "path": "/settings/organization/plugins/$installId/change",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 7 (Create with AI, issue comment 7311370330): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against that design in the PR's visual evidence and by apps/web/tests/plugin-authoring.spec.ts.",
+      "frames": []
+    },
+    {
+      "routeId": "settings-organization-plugin",
+      "path": "/settings/organization/plugins/$installId",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 3 (design-76/v3 on the pr-evidence branch): token-value mocks, not Paper frames, so there is no Paper artboard to score. Not searched against the Paper artboard list; the page is judged against those mocks in the PR's visual evidence and by the Storybook component lanes.",
+      "frames": []
+    },
+    {
+      "routeId": "plugin-page",
+      "path": "/plugins/$installId/$pageId",
+      "status": "no-mock",
+      "rationale": "Designed in design-ux's #76 revision 5 (design-76/v5 on the pr-evidence branch): token-value mocks, not Paper frames, so there is no Paper artboard to score. The page is judged against those mocks in the PR's visual evidence and by the Storybook component lanes.",
+      "frames": []
+    },
+    {
       "routeId": "settings-organization-repository-rules",
       "path": "/settings/organization/repository-rules",
       "status": "no-mock",
@@ -5104,6 +5173,27 @@
       "frames": []
     },
     {
+      "routeId": "batches",
+      "path": "/issues/batches",
+      "status": "no-mock",
+      "rationale": "The list of batches, one row per batch, is designed with mocks in design-ux's UX design, revision 2, on #58; the mocks are PNGs on the pr-evidence branch, and Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "batch-new",
+      "path": "/issues/batches/new",
+      "status": "no-mock",
+      "rationale": "The start page, with its plain summary beside the form, is designed with a mock in design-ux's UX design, revision 2, on #58; Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "batch-detail",
+      "path": "/issues/batches/$batchId",
+      "status": "no-mock",
+      "rationale": "A batch's page, with its banner, three meters and issues table, is designed with mocks in design-ux's UX design, revision 2, on #58; Paper has no frame for it.",
+      "frames": []
+    },
+    {
       "routeId": "issue-detail",
       "path": "/issues/$issueId",
       "status": "no-mock",
@@ -5135,7 +5225,21 @@
       "routeId": "machine-new",
       "path": "/machines/new",
       "status": "no-mock",
-      "rationale": "The add-a-machine wizard (#70): three steps (name and system, coding agent, install) that create one setup and then wait for the machine to connect. Its design is the UX design on #70 (design-ux, 2026-11-12 and 2026-11-13) and the Paper worker-readiness K-0 manifest has no wizard frame, so none is invented. Organization-scoped API data and a setup code shown once make it real-API only; it is not scored against synthetic records.",
+      "rationale": "The one-command add page (#70, UX design revision 2 on comment 7087868212): the settings, then one command to paste, and one status line that follows the machine to ready. No Paper frame names it, so none is invented. Organization-scoped API data and a command shown once make it real-API only; it is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-link",
+      "path": "/machines/link",
+      "status": "no-mock",
+      "rationale": "The approve-a-machine page the link command prints (#70, UX design revision 2 on comment 7087868212 and the states on 7068595506): an Admin types the code a terminal shows, checks the computer, and approves or declines it. No Paper frame names it, so none is invented. It reads one waiting link request, so it stays real-API only and is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-new-by-hand",
+      "path": "/machines/new/by-hand",
+      "status": "no-mock",
+      "rationale": "The add-a-machine wizard (#70), kept as the by-hand way: three steps (name and system, coding agent, install) that create one setup and then wait for the machine to connect. Its design is the UX design on #70 (design-ux, 2026-11-12 and 2026-11-13) and the Paper worker-readiness K-0 manifest has no wizard frame, so none is invented. Organization-scoped API data and a setup code shown once make it real-API only.",
       "frames": []
     },
     {
@@ -5143,6 +5247,62 @@
       "path": "/machines/$machineId",
       "status": "no-mock",
       "rationale": "Live machine detail includes server-derived readiness, bounded dispatch blockers and Admin-only provider auth state. The approved worker-readiness K-0 detail Paper reference remains available through /__fixtures__/machines/detail for deterministic template coverage; this production route intentionally stays real-API only and is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-checks",
+      "path": "/machines/$machineId/checks",
+      "status": "no-mock",
+      "rationale": "The Checks and software tab shows the failed checks and the software inventory served for one machine. It was designed in the #70 slice 3 to 6 comment (design-70/fleet images), not as a Paper frame, and stays real-API only; it is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-accounts",
+      "path": "/machines/$machineId/accounts",
+      "status": "no-mock",
+      "rationale": "The Accounts tab lists the signed-in person's own coding agent accounts on one machine, with a Sign in that opens the who-can-read-it step first. It was designed by design-ux on #1137 (mocks at pr-evidence design-1137/), not as a Paper frame, and stays real-API only; it is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-work",
+      "path": "/machines/$machineId/work",
+      "status": "no-mock",
+      "rationale": "The Work tab shows the attempts a machine holds, has lost or has finished, and its slot count, as the server serves them (#70 slice 6). The slot and work wording is mine, since design-ux is parked and its older words (a slot per task) are false; the tab stays real-API only and is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-models",
+      "path": "/machines/$machineId/models",
+      "status": "no-mock",
+      "rationale": "The Models tab lists the models served by providerRoutes for one machine, with server-derived health and an administrator-only switch. It was designed in the #70 slice 3 to 6 comment (design-70/fleet images), not as a Paper frame, and stays real-API only; it is not scored against synthetic records.",
+      "frames": []
+    },
+    {
+      "routeId": "machine-model-new",
+      "path": "/machines/$machineId/models/new",
+      "status": "no-mock",
+      "rationale": "Adding a model is an administrator-only form over providerRoutes.create with the server's own refusal of an address. It was designed in the #70 slice 3 to 6 comment (design-70/fleet images), not as a Paper frame, and stays real-API only.",
+      "frames": []
+    },
+    {
+      "routeId": "files",
+      "path": "/files",
+      "status": "no-mock",
+      "rationale": "The files browser's top of the tree (#445) is designed by design-ux on #445 (mocks at pr-evidence design-445/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "files-version",
+      "path": "/files/versions/$versionId",
+      "status": "no-mock",
+      "rationale": "A link to one saved version (a memory's source) finds its file and opens it in its folder at that version (#445); there is no screen of its own, so no Paper frame.",
+      "frames": []
+    },
+    {
+      "routeId": "files-folder",
+      "path": "/files/$",
+      "status": "no-mock",
+      "rationale": "One folder of the files browser, with a file's details beside it (#445), is designed by design-ux on #445 (mocks at pr-evidence design-445/); Paper has no frame for it.",
       "frames": []
     },
     {
@@ -5181,10 +5341,108 @@
       "frames": []
     },
     {
+      "routeId": "library-skill-add",
+      "path": "/library/skills/add",
+      "status": "no-mock",
+      "rationale": "Adding a skill from a Git repository or a saved source (the form with what will happen beside it, and its failures) is designed by design-ux on #74 (revision 4, mocks at design-74/v4/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-skill",
+      "path": "/library/skills/$skillId",
+      "status": "no-mock",
+      "rationale": "One skill, read only (its files as the version in use lists them, its versions, what uses it, who may use a private one, where it came from) is designed by design-ux on #74 (revision 3, mocks at design-74/v3/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-skill-edit",
+      "path": "/library/skills/$skillId/edit",
+      "status": "no-mock",
+      "rationale": "Editing one skill (its files, saved by themselves, the check that names problems, Publish) is designed by design-ux on #74 (revisions 2 to 4 and the slice 3 build sheet, mocks at design-74/v2/editing.png); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-skill-update",
+      "path": "/library/skills/$skillId/update",
+      "status": "no-mock",
+      "rationale": "Reviewing what a skill's source changed, file by file, before taking it is designed by design-ux on #74 (revision 4 section 2, mocks at design-74/v4/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-evaluation",
+      "path": "/library/evaluations/$batchId",
+      "status": "no-mock",
+      "rationale": "One evaluation run (its quality gate, results by test case, attempts, what it used, Stop run) is designed by design-ux on #75 (revision 4, mocks at pr-evidence design-75/v4/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "library-evaluation-compare",
+      "path": "/library/evaluations/$batchId/compare",
+      "status": "no-mock",
+      "rationale": "Two evaluation runs set side by side (pass rates per scorer, then what changed, or the reason they cannot be compared) is designed by design-ux on #75 (revision 5, mocks at pr-evidence design-75/v5/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
       "routeId": "notifications",
       "path": "/notifications",
       "status": "no-mock",
       "rationale": "Notification inbox page (NotificationsPage). No Paper artboard depicts a notifications list: the shipped design is design-ux's UX design comment on issue #455 (comment 6961347054), which specifies the bell, the popover and this page, and supersedes Paper as the source of truth for this surface.",
+      "frames": []
+    },
+    {
+      "routeId": "shared-document",
+      "path": "/shared/documents/$artifactId",
+      "status": "no-mock",
+      "rationale": "Shared document page (SharedDocumentPage): the landing for someone whose access to one document comes from a mention grant. Searched the in-repo Paper baseline manifests and mocks on 2026-11-24 for mention, shared, grant, access and landing frames: entitlements-baselines.json holds only the organization access page (/organization/access) and nothing depicts a grant-only document. The design source is design-ux's UX design comment on issue #73 (2026-11-24, slice 2, landings for someone with only a grant), which supersedes Paper for this surface.",
+      "frames": []
+    },
+    {
+      "routeId": "shared-conversation",
+      "path": "/shared/conversations/$conversationId",
+      "status": "no-mock",
+      "rationale": "Shared conversation page (SharedConversationPage): the landing for someone mentioned in a conversation they may read and reply in, with no access to the task. The same search on 2026-11-24 found no Paper frame for a conversation read outside its task; the design source is design-ux's UX design comment on issue #73 (2026-11-24, slice 2), whose later ruling fixes the header and the notice copy.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-usage",
+      "path": "/installation/usage",
+      "status": "no-mock",
+      "rationale": "The installation usage page (#75) is designed by design-ux on #75 (revision 2, mock at pr-evidence design-75/v2/usage.png); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-updates",
+      "path": "/installation/updates",
+      "status": "no-mock",
+      "rationale": "The Updates page (#59 slice 4) is designed by design-ux on #59 (revisions 3 and 4, mock at pr-evidence design-59/v3/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-backups",
+      "path": "/installation/backups",
+      "status": "no-mock",
+      "rationale": "The Backups page (#64 slice 1) is designed by design-ux on #64 (comment 7071834654, mocks at design-64/backups/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-backups-settings",
+      "path": "/installation/backups/settings",
+      "status": "no-mock",
+      "rationale": "The Backup settings page (#64 slice 2) is designed by design-ux on #64 (comment 7071834654, section 3, mock settings-desktop-light at design-64/backups/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "installation-restore",
+      "path": "/installation/restore",
+      "status": "no-mock",
+      "rationale": "The Finish the restore page (#64 E4) is designed by design-ux on #64 (E3 design, mocks at pr-evidence design-64/e3/); Paper has no frame for it.",
+      "frames": []
+    },
+    {
+      "routeId": "delivery",
+      "path": "/delivery",
+      "status": "no-mock",
+      "rationale": "The Delivery page (#75) is designed by design-ux on #75 (revision 3 and its two later changes, mocks at pr-evidence design-75/v3/); Paper has no frame for it.",
       "frames": []
     }
   ]

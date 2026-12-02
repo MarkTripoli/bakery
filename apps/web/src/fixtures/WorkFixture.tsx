@@ -190,7 +190,10 @@ export function WorkQueueFixture() {
           layout={layout}
           repository={repository}
           onRepository={setRepository}
-          repositoryValid
+          repositories={[
+            { id: "bakery", name: "example/bakery" },
+            { id: "web", name: "example/web" },
+          ]}
           search={search}
           onSearch={setSearch}
           status={status}
@@ -248,7 +251,7 @@ export function WorkSessionFixture() {
           versions={[]}
           version={version}
           onVersionChange={setVersion}
-          previewText={brief}
+          preview={<UI.CodeBlock code={brief} />}
         />
       }
     >

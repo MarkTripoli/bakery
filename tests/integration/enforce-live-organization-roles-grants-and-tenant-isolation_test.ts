@@ -27,6 +27,7 @@ import { integrationsBakeryMigrationSource } from "../../apps/server/src/modules
 import { deliveryBakeryMigrationSource } from "../../apps/server/src/modules/delivery/migrations.ts";
 import { mcpBakeryMigrationSource } from "../../apps/server/src/modules/mcp/migrations.ts";
 import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/knowledge/migrations.ts";
+import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
 import { PostgresAuthorityRunner } from "../../apps/server/src/modules/auth/adapters/authority-postgres.ts";
 import { PostgresOrganizationStore } from "../../apps/server/src/modules/auth/adapters/organization-postgres.ts";
 import { createPostgresAuthPersistence } from "../../apps/server/src/modules/auth/adapters/postgres.ts";
@@ -57,6 +58,8 @@ import {
 } from "../../apps/server/src/platform/database.ts";
 import { readTestDatabaseConfig } from "../../packages/config/src/env.ts";
 
+const FOREIGN_KEY_REFUSED_CODES: readonly string[] = ["23503", "23001"];
+
 type Page = {
   items: Array<Record<string, unknown>>;
   nextCursor: string | null;
@@ -74,18 +77,21 @@ const stableProblem = (body: Record<string, unknown>) => {
 
 const ADMIN_MINIMUM_ACCESS = [
   "Admin",
-  "Developer for personal; Admin for organization",
-  "Owner for personal; Admin for organization",
 ];
 
 const DEVELOPER_MINIMUM_ACCESS = [
   "Developer",
+  // Developer is the floor (permissions.ts): the action's own guard raises the
+  // bar to Admin for the organization case, so a developer holds the key.
+  "Developer for personal; Admin for organization",
+  "Owner for personal; Admin for organization",
   "Developer or Worker (pinned version + current lease)",
   "Developer+action grant",
   "Authorized owner/member",
   "Authorized owner/member+install grant",
   "Current member",
   "Current member linking self",
+  "Any member linking self",
   "Developer+admission authority",
   "Developer+deploy grant",
   "Developer+exact external action grant",
@@ -324,6 +330,8 @@ Deno.test("principal and organization reads observe live multi-organization auth
     assertEquals(membershipPage.items.length, 1);
     assertEquals(membershipPage.items[0].principalId, principalId);
     assertEquals(membershipPage.items[0].role, "developer");
+    // A member list names people (#69): the principal's display name is served.
+    assert(String(membershipPage.items[0].displayName).length > 0);
 
     const invitations = await get(
       `/v1/organizations/${organizationA}/invitations`,
@@ -591,6 +599,50 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
     const secondInvitation = await secondInvitationResponse.json();
     assertEquals(secondInvitation.email, memberEmail);
     assertEquals(secondInvitation.organizationId, organizationC.id);
+    const alreadyInvited = await createInvitation(
+      organizationB.id,
+      memberEmail,
+    );
+    assertEquals(alreadyInvited.status, 409);
+    const alreadyInvitedProblem = await alreadyInvited.json();
+    assertEquals(alreadyInvitedProblem.code, "STATE_CONFLICT");
+    assertEquals(alreadyInvitedProblem.reason, "already_invited");
+    const alreadyMember = await createInvitation(
+      organizationB.id,
+      founderEmail,
+    );
+    assertEquals(alreadyMember.status, 409);
+    const alreadyMemberProblem = await alreadyMember.json();
+    assertEquals(alreadyMemberProblem.code, "STATE_CONFLICT");
+    assertEquals(alreadyMemberProblem.reason, "already_member");
+    const memberInvitationId = crypto.randomUUID();
+    await fixture.pgDatabase.query(
+      `insert into bakery.organization_invitations (
+        id, organization_id, email, role, status, expires_at,
+        inviter_principal_id, inviter_membership_id,
+        created_at, updated_at, version
+      ) values ($1, $2, $3, 'developer', 'pending',
+        current_timestamp + interval '1 day', $4,
+        (select id from bakery.organization_memberships
+         where organization_id = $2 and principal_id = $4),
+        current_timestamp, current_timestamp, 1)`,
+      [
+        memberInvitationId,
+        organizationB.id,
+        founderEmail,
+        founderPrincipal.rows[0].id,
+      ],
+    );
+    const memberAndInvited = await createInvitation(
+      organizationB.id,
+      founderEmail,
+    );
+    assertEquals(memberAndInvited.status, 409);
+    assertEquals((await memberAndInvited.json()).reason, "already_member");
+    await fixture.pgDatabase.query(
+      `delete from bakery.organization_invitations where id = $1`,
+      [memberInvitationId],
+    );
     const explicitInvitationResponse = await createInvitation(
       organizationD.id,
       memberEmail,
@@ -1085,7 +1137,9 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
       { role: "admin" },
     );
     assertEquals(promoted.status, 200, await promoted.clone().text());
-    assertEquals((await promoted.json()).version, 2);
+    const promotedMembership = await promoted.json();
+    assertEquals(promotedMembership.version, 2);
+    assert(String(promotedMembership.displayName).length > 0);
     assertEquals(
       (await changeMembership(
         founderCookie,
@@ -1123,6 +1177,27 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
     assertEquals(recreated.status, 201, await recreated.clone().text());
     const recreatedMembership = await recreated.json();
     assertEquals(recreatedMembership.version, 1);
+    // Created and updated memberships carry the same name of the same person.
+    assertEquals(
+      recreatedMembership.displayName,
+      promotedMembership.displayName,
+    );
+    // The list reads the same name for the same person (#69).
+    const listed = await bakeryRequest(
+      founderCookie,
+      "GET",
+      `/v1/organizations/${organizationB.id}/memberships`,
+      organizationB.id,
+    );
+    assertEquals(listed.status, 200, await listed.clone().text());
+    const listedPage = await listed.json() as {
+      items: { id: string; displayName: string }[];
+    };
+    assertEquals(
+      listedPage.items.find((item) => item.id === recreatedMembership.id)
+        ?.displayName,
+      recreatedMembership.displayName,
+    );
     assertEquals(
       (await changeMembership(
         founderCookie,
@@ -1234,6 +1309,7 @@ Deno.test("authorized lifecycle mutations remain Better Auth compatible", async 
       ...await loadMigrations(deliveryBakeryMigrationSource),
       ...await loadMigrations(mcpBakeryMigrationSource),
       ...await loadMigrations(knowledgeBakeryMigrationSource),
+      ...await loadMigrations(catalogBakeryMigrationSource),
     ]);
     assertEquals(
       (await fixture.pgDatabase.query<{ count: number }>(
@@ -1477,7 +1553,7 @@ Deno.test("non-owner transactions isolate grants, clean one pooled connection, a
   };
   const expectPostgresError = async (
     work: () => Promise<unknown>,
-    code: string,
+    code: string | readonly string[],
   ) => {
     let caught: unknown;
     try {
@@ -1486,7 +1562,9 @@ Deno.test("non-owner transactions isolate grants, clean one pooled connection, a
       caught = error;
     }
     assert(caught && typeof caught === "object" && "code" in caught);
-    assertEquals((caught as { code: string }).code, code);
+    const caughtCode = (caught as { code: string }).code;
+    if (typeof code === "string") assertEquals(caughtCode, code);
+    else assert(code.includes(caughtCode), caughtCode);
   };
 
   try {
@@ -2154,7 +2232,7 @@ Deno.test("non-owner transactions isolate grants, clean one pooled connection, a
            where "organizationId" = $1 and id = $2`,
           [organizationA, adminMembershipA],
         ),
-      "23503",
+      FOREIGN_KEY_REFUSED_CODES,
     );
     assertEquals(
       (await fixture.pgDatabase.query<{

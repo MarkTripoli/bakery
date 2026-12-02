@@ -1,13 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
+  chooseFilter,
   issuesFixture,
   type Options,
   ready,
   type Seed,
   uuid,
 } from "./helpers/issues-fixture.ts";
+import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { still } from "./helpers/stills.ts";
 
 registerPageHealth(test);
 
@@ -144,7 +147,7 @@ for (
       await expect(side.getByText("3 other checks passed")).toBeVisible();
       await expect(side.getByText(/^Checked \d+ minutes ago$/)).toBeVisible();
       await expect(side.getByText(
-        "Uses the standard coding workflow in acme/web.",
+        "Uses Fixed coding in acme/web.",
       )).toBeVisible();
       await expect(side.getByRole("button", { name: "Start work" }))
         .toBeVisible();
@@ -189,8 +192,8 @@ for (
       await open(page, WAITING);
       const side = card(page).first();
       await expect(side.getByText("Waiting", { exact: true })).toBeVisible();
-      await expect(side.getByText("Depends on #201, which is still open."))
-        .toBeVisible();
+      // The dependency is said once, by the caption below; not again as "Depends on".
+      await expect(side.getByText(/Depends on #201/)).toHaveCount(0);
       await expect(side.getByRole("button", { name: "Start when ready" }))
         .toBeVisible();
       // Nothing is promised before the press.
@@ -216,6 +219,73 @@ for (
         .toHaveAttribute("href", "https://github.com/acme/web/issues/202");
       await page.mouse.move(700, 700);
       await shot(page, "issue-waiting");
+    });
+
+    test("a waiting issue whose dependency is not known yet never prints a hole in the caption", async ({ page }) => {
+      // The check says it waits on a dependency but names none, and no link is read.
+      const unknown: Seed = {
+        ...WAITING,
+        checks: [
+          ...ready,
+          {
+            id: "dependencies_satisfied",
+            status: "wait",
+            reason: "predecessor_open",
+          },
+        ],
+        links: {
+          parent: null,
+          subIssuesTotal: 0,
+          blockedBy: [],
+          blockingTotal: 0,
+        },
+      };
+      await open(page, unknown, { open: [unknown] });
+      const side = card(page).first();
+      await expect(side.getByRole("button", { name: "Start when ready" }))
+        .toBeVisible();
+      await expect(side.getByText(/by itself when/)).toHaveCount(0);
+      // The Start when ready note already says it: no "Depends on" sentence,
+      // and no empty "#" anywhere on the card (revision 10).
+      await expect(side.getByText(/Depends on/)).toHaveCount(0);
+      await expect(side.getByText(/#,|#\./)).toHaveCount(0);
+      await expect(side.getByText(/Uses .* in acme\/web\./)).toBeVisible();
+    });
+
+    test("a waiting issue with no dependency number and no Start when ready note says an issue, never an empty number", async ({ page }) => {
+      // Two things are in the way, so there is no note; the dependency check names no issue.
+      const unnamed: Seed = {
+        ...WAITING,
+        checks: [
+          ...ready,
+          {
+            id: "dependencies_satisfied",
+            status: "wait",
+            reason: "predecessor_open",
+          },
+          {
+            id: "acceptance_present",
+            status: "wait",
+            reason: "acceptance_missing",
+          },
+        ],
+        links: {
+          parent: null,
+          subIssuesTotal: 0,
+          blockedBy: [],
+          blockingTotal: 0,
+        },
+      };
+      await open(page, unnamed, { open: [unnamed] });
+      const side = card(page).first();
+      await expect(
+        side.getByText("Only what this issue depends on is in the way."),
+      ).toHaveCount(0);
+      await expect(side.getByText("Depends on an issue that is still open."))
+        .toBeVisible();
+      await expect(side.getByText(/#,|#\./)).toHaveCount(0);
+      await page.mouse.move(700, 700);
+      await shot(page, "issue-card-no-number");
     });
 
     test("an issue that cannot start gives every reason with where to fix it and no button", async ({ page }) => {
@@ -314,7 +384,7 @@ for (
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText("Start work on #201?");
       await expect(dialog).toContainText(
-        "Bakery creates a task and runs the standard coding workflow in acme/web. You can follow it in Work.",
+        "Bakery creates a task in acme/web. You can follow it in Work.",
       );
       await page.mouse.move(700, 700);
       await shot(page, "issue-start-dialog", [], { windowOnly: true });
@@ -325,6 +395,95 @@ for (
       expect(seen.starts).toEqual([
         { intent: "start", revision: 1, digest: "0".repeat(64) },
       ]);
+    });
+
+    test("Start work offers both built-in workflows with the repository's chosen, and sends no choice when it is kept", async ({ page }) => {
+      const seen = await open(page, READY);
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      const workflow = dialog.getByLabel("Workflow");
+      await expect(workflow).toBeFocused();
+      await expect(workflow.getByRole("option")).toHaveCount(2);
+      await expect(workflow).toHaveValue("fixed-coding");
+      await expect(dialog).toContainText(
+        "acme/web is set to Fixed coding. Choosing another applies to this issue only.",
+      );
+      await page.mouse.move(700, 700);
+      await still(page, "issue-start-dialog-workflow");
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts).toHaveLength(1);
+      expect(seen.starts[0]!.preset).toBeUndefined();
+    });
+
+    test("choosing the other workflow starts this issue with it", async ({ page }) => {
+      const seen = await open(page, READY);
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByLabel("Workflow").selectOption("fixed-coding-reviewed");
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts[0]!.preset).toBe("fixed-coding-reviewed");
+    });
+
+    test("a repository set to the reviewed workflow starts with it, and the standard one can be chosen for one issue", async ({ page }) => {
+      const seen = await open(page, READY, {
+        sourcePreset: "fixed-coding-reviewed",
+      });
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog.getByLabel("Workflow")).toHaveValue(
+        "fixed-coding-reviewed",
+      );
+      await expect(dialog).toContainText(
+        "acme/web is set to Coding with independent review. Choosing another applies to this issue only.",
+      );
+      await dialog.getByLabel("Workflow").selectOption("fixed-coding");
+      await expect(dialog).toContainText(
+        "acme/web is set to Coding with independent review.",
+      );
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts[0]!.preset).toBe("fixed-coding");
+    });
+
+    test("a repository with no workflow opens Start work with nothing chosen, sends nothing until one is chosen, then starts with it", async ({ page }) => {
+      const seen = await open(page, READY, { sourcePreset: null });
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      const workflow = dialog.getByLabel("Workflow");
+      await expect(workflow).toHaveValue("");
+      await expect(dialog).toContainText(
+        "acme/web has no workflow set. Your choice applies to this issue only.",
+      );
+      const start = dialog.getByRole("button", { name: "Start work" });
+      await expect(start).toBeEnabled();
+      await page.mouse.move(700, 700);
+      await still(page, "issue-start-dialog-no-workflow");
+      await start.click();
+      await expect(dialog).toContainText("Choose a workflow first.");
+      await expect(workflow).toBeFocused();
+      await page.mouse.move(700, 700);
+      await still(page, "issue-start-dialog-no-workflow-error");
+      expect(seen.starts).toHaveLength(0);
+      await workflow.selectOption("fixed-coding");
+      await expect(dialog).not.toContainText("Choose a workflow first.");
+      await start.click();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      expect(seen.starts).toHaveLength(1);
+      expect(seen.starts[0]!.preset).toBe("fixed-coding");
+    });
+
+    test("the issue card says no workflow is set for a repository without one", async ({ page }) => {
+      await open(page, READY, { sourcePreset: null });
+      await expect(card(page).first()).toContainText(
+        "No workflow is set for acme/web. You choose one when you start work.",
+      );
+      await still(page, "issue-card-no-workflow");
     });
 
     test("Plan first is a visible button beside Start work and changes what the confirmation says", async ({ page }) => {
@@ -602,6 +761,7 @@ for (
       )).toBeVisible();
       await page.getByRole("button", { name: "Back to issues" }).click();
       await expect(page).toHaveURL(/\/issues$/);
+      await expectBackSkipsDeadEnd(page, new RegExp(uuid(999)));
     });
 
     test("from the list, closing the confirmation returns focus to that row's Start work", async ({ page }) => {
@@ -632,13 +792,42 @@ for (
       }).click();
       await expect(page.getByRole("alertdialog")).toHaveCount(0);
       expect(seen.starts).toEqual([]);
-      await page.getByRole("radio", { name: "All open" }).click({
-        force: true,
-      });
+      await chooseFilter(page, "All open");
       await page.getByRole("button", {
         name: "Open #203 Archive old invoices",
       }).click();
       await expect(page).toHaveURL(new RegExp(`/issues/${uuid(203)}$`));
+    });
+
+    test("the issue shows at once while the card waits for the source", async ({ page }) => {
+      await issuesFixture(page, { open: SEEDS });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.goto(`/issues/${uuid(READY.number)}`);
+      await expect(
+        page.getByRole("heading", {
+          name: `#${READY.number} ${READY.title}`,
+          level: 1,
+        }),
+      ).toBeVisible();
+      await expect(page.getByText(BODY.split("\n\n")[0])).toBeVisible();
+      await expect(page.getByTestId("issue-card-loading")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toHaveCount(0);
+      await still(page, "issue-card-loading");
+      release();
+      await expect(page.getByTestId("issue-card-loading")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toBeVisible();
     });
   });
 }

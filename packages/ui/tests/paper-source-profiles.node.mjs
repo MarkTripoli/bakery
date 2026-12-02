@@ -4,9 +4,15 @@ import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { createServer } from "node:http";
 import { chromium } from "@playwright/test";
+
+const ambientEvent = process.env.GITHUB_EVENT_NAME;
+delete process.env.GITHUB_EVENT_NAME;
+after(() => {
+  if (ambientEvent !== undefined) process.env.GITHUB_EVENT_NAME = ambientEvent;
+});
 const {
   buildDesignCase,
   closeServer,
@@ -60,7 +66,7 @@ test("optional K-0 preserves V-0 bytes, digest, URL, lookup, selectors, inputs a
   assert.deepEqual(await computeSourceIdentity(mixed), identity);
   assert.equal(
     identity.digest,
-    "e37a1558e812c9c76e0e00aa759d74ab1192e0a2be047891fe29108845b8c71d",
+    "6931f806eafd0d0fb96d5ef7e76e832070334eaa9870b2f1dd8473e99c53e4bd",
   );
   assert.deepEqual(resolveSourceProfile(mixed), resolveSourceProfile(baseline));
   assert.deepEqual(resolveSourceProfile(mixed).render, {
