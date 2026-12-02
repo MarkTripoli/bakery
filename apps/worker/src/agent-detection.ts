@@ -58,7 +58,12 @@ export type AgentProbeTarget = Readonly<{
 export type AgentProgramResult =
   | Readonly<{ kind: "missing" }>
   | Readonly<{ kind: "timed_out" }>
-  | Readonly<{ kind: "exited"; code: number; firstLine: string | null }>;
+  | Readonly<{
+    kind: "exited";
+    code: number;
+    firstLine: string | null;
+    lastLine?: string | null;
+  }>;
 
 export type AgentProgramRunner = (
   target: AgentProbeTarget,
@@ -156,6 +161,7 @@ export async function runAgentProgram(
   keepFirstLine: boolean,
   signal: AbortSignal = new AbortController().signal,
   timeoutMs = AGENT_PROBE_TIMEOUT_MS,
+  keepLastLine = false,
 ): Promise<AgentProgramResult> {
   let probe;
   try {
@@ -167,6 +173,7 @@ export async function runAgentProgram(
       signal,
       waitMs: timeoutMs,
       keepFirstLine,
+      keepLastLine,
     });
   } catch {
     return { kind: "missing" };
@@ -179,6 +186,7 @@ export async function runAgentProgram(
     kind: "exited",
     code: probe.code,
     firstLine: keepFirstLine ? probe.firstLine ?? null : null,
+    ...(keepLastLine ? { lastLine: probe.lastLine ?? null } : {}),
   };
 }
 
@@ -263,7 +271,10 @@ export class AgentDetector {
       adapterVersion: AGENT_DETECTION_ADAPTER_VERSION,
       observedAt: agent.observedAt,
       capabilities: [],
-      maintenanceSupport: { remoteLogin: "none", verbs: [] },
+      maintenanceSupport: {
+        remoteLogin: "none",
+        verbs: isCodingAgentKey(agent.agentKey) ? ["update_component"] : [],
+      },
       agentKey: agent.agentKey,
       signIn: agent.signIn,
       detectionTrigger: agent.trigger,
