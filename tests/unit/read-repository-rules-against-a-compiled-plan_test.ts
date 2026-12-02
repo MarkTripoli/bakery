@@ -228,7 +228,7 @@ Deno.test("the lanes of a parallel group have no order: a check beside a revisio
       lanes: lanes.map((steps, index) => ({
         id: `lane_${index}`,
         needs: [],
-        repository: "main",
+        workspace: "main",
         steps,
       })),
       outputs: {},
@@ -287,7 +287,7 @@ Deno.test("a lane that cannot revise does not undo the check a revising lane run
       lanes: lanes.map((steps, index) => ({
         id: `lane_${index}`,
         needs: [],
-        repository: "main",
+        workspace: "main",
         steps,
       })),
       outputs: {},

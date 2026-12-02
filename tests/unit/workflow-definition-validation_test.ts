@@ -575,10 +575,10 @@ const NESTED_CONTAINERS: [string, unknown][] = [
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "main", steps: [noopNode("work_a")] },
+        { id: "lane_a", workspace: "main", steps: [noopNode("work_a")] },
         {
           id: "lane_b",
-          repository: "main",
+          workspace: "main",
           steps: [{
             ...noopNode("work_b"),
             files: { read: ["inputs"], write: ["outputs"] },
@@ -603,10 +603,26 @@ for (const [kind, node] of NESTED_CONTAINERS) {
     );
     assertEquals(report.registryVersion, 1);
     assert(report.graph !== undefined);
-    // A parallel lane that names a repository needs one; no other node does.
     assertEquals(report.requiresRepository, kind === "parallel");
   });
 }
+
+Deno.test("lanes that name no workspace need no repository (#438)", async () => {
+  const report = await validateWorkflowDefinitionStatic(compilerGrammar([{
+    id: "fan",
+    parallel: {
+      maxConcurrency: 1,
+      join: "all-required",
+      failurePolicy: "stop-dependent",
+      branches: [
+        { id: "lane_a", steps: [noopNode("work_a")] },
+        { id: "lane_b", steps: [noopNode("work_b")] },
+      ],
+    },
+  }]));
+  assertEquals(report.errors, []);
+  assertEquals(report.requiresRepository, false);
+});
 
 Deno.test("a flat compiler-grammar list still validates unchanged", async () => {
   const report = await validateWorkflowDefinitionStatic(

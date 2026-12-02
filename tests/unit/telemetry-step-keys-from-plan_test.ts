@@ -67,7 +67,7 @@ const nested = workflow([
             : { files: { read: ["inputs"], write: ["outputs"] } };
           return {
             id,
-            repository: "main",
+            workspace: "main",
             steps: [
               repeat("inner", {
                 max: 3,
@@ -209,7 +209,7 @@ function nestedWorkflow(shape: string, width: number): Def {
             failurePolicy: "stop-dependent",
             branches: [{
               id: named("l", width),
-              repository: "main",
+              workspace: "main",
               steps: [inner],
             }],
           },
