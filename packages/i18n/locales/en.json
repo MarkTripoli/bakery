@@ -5792,6 +5792,7 @@
   "library.skill.usedBy.title": "Used by",
   "library.skill.usedBy.agents": "Agents",
   "library.skill.usedBy.workflows": "Workflows",
+  "library.skill.usedBy.workflowsBehind": "A workflow changes its skill versions in its own editor.",
   "library.skill.usedBy.line": "Version {revision}",
   "library.skill.usedBy.linePins": "Version {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}}",
   "library.skill.usedBy.empty": "Nothing uses this skill yet.",

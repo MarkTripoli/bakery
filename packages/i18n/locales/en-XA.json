@@ -8951,5 +8951,6 @@
   "tasks.conversation.proposal.locked.hasCopy": "⟦{organization} àļŕëàðÿ ĥàš à çôþÿ: “{copy}”. ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.conversation.proposal.locked.hasCopyLoading": "⟦{organization} àļŕëàðÿ ĥàš à çôþÿ. ŧëšŧ çôþÿ⟧",
   "tasks.conversation.proposal.locked.openCopy": "⟦Ôþëñ ŧĥë çôþÿ ŧë⟧",
-  "tasks.conversation.proposal.locked.loadFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŧô çôþÿ çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧë⟧"
+  "tasks.conversation.proposal.locked.loadFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŧô çôþÿ çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧë⟧",
+  "library.skill.usedBy.workflowsBehind": "⟦À ŵôŕķƒļôŵ çĥàñĝëš ïŧš šķïļļ ṽëŕšïôñš ïñ ïŧš ôŵñ ëðïŧôŕ. ŧëšŧ çôþÿ ŧëšŧ çô⟧"
 }
