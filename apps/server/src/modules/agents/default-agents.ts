@@ -31,6 +31,21 @@ async function choice(
   return { agentId, name: verdict.name, state: verdict.state };
 }
 
+export async function defaultChoices(
+  rows: readonly Readonly<{ id: string }>[],
+  transaction: PgTransactionClient,
+  organizationId: string,
+) {
+  const choices = [];
+  for (const { id } of rows) {
+    const verdict = await judgeDefaultAgent(transaction, organizationId, id);
+    if (verdict !== null) {
+      choices.push({ agentId: id, name: verdict.name, state: verdict.state });
+    }
+  }
+  return choices;
+}
+
 async function projection(
   transaction: PgTransactionClient,
   organizationId: string,

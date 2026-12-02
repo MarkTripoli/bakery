@@ -284,6 +284,7 @@ export const AgentImplementedAction = Object.freeze(
     AgentVersionsList: "agentVersions.list",
     AgentDefaultsGet: "agentDefaults.get",
     AgentDefaultsPut: "agentDefaults.put",
+    AgentDefaultsListOptions: "agentDefaults.listOptions",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const agentImplementedActions = Object.freeze(

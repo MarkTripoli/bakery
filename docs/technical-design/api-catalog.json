@@ -2454,6 +2454,26 @@
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/agent-defaults/options",
+      "action": "agentDefaults.listOptions",
+      "access": "Developer",
+      "permission": "agent:read",
+      "organizationContext": "required_authenticated_context",
+      "input": "CursorQuery",
+      "output": "Page<AgentDefaultChoice>",
+      "event": "",
+      "mcp": null,
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ]
+    },
+    {
+      "group": "Definitions",
       "method": "PUT",
       "path": "/v1/agent-defaults",
       "action": "agentDefaults.put",

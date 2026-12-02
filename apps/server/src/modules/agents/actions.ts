@@ -29,6 +29,10 @@ export type AgentsActionHandlers = {
     context: ActionContext,
     input: z.output<typeof contractSchemas.IdPath>,
   ) => Promise<z.output<typeof contractSchemas.AgentDefinition>>;
+  listDefaultOptions: (
+    context: ActionContext,
+    input: z.output<typeof contractSchemas.CursorQuery>,
+  ) => Promise<z.output<typeof contractSchemas["Page<AgentDefaultChoice>"]>>;
   getDefaults: (
     context: ActionContext,
     input: z.output<typeof contractSchemas.Empty>,
@@ -144,6 +148,15 @@ export function createAgentsActionRegistry(
     handler: handlers.listVersions,
   });
 
+  registry.register({
+    name: AgentImplementedAction.AgentDefaultsListOptions,
+    method: HttpMethod.Get,
+    path: "/v1/agent-defaults/options",
+    input: contractSchemas.CursorQuery,
+    output: contractSchemas["Page<AgentDefaultChoice>"],
+    policy: queryPolicy,
+    handler: handlers.listDefaultOptions,
+  });
   registry.register({
     name: AgentImplementedAction.AgentDefaultsGet,
     method: HttpMethod.Get,

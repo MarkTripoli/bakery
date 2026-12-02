@@ -71,6 +71,35 @@ const defaults = async (fixture: WorkerFixture) =>
     200,
   );
 
+async function options(fixture: WorkerFixture, limit: number) {
+  const items: NonNullable<Choice>[] = [];
+  let cursor: string | null = null;
+  do {
+    const page: { items: NonNullable<Choice>[]; nextCursor: string | null } =
+      await expectJson(
+        await apiCall(
+          fixture,
+          fixture,
+          "GET",
+          `/v1/agent-defaults/options?limit=${limit}${
+            cursor === null ? "" : `&cursor=${encodeURIComponent(cursor)}`
+          }`,
+        ),
+        200,
+      );
+    assert(page.items.length <= limit);
+    items.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return items;
+}
+
+const agentName = async (fixture: WorkerFixture, agentId: string) =>
+  (await fixture.pgDatabase.query<{ name: string }>(
+    "select name from bakery.agent_definitions where id = $1",
+    [agentId],
+  )).rows[0]!.name;
+
 const save = (
   fixture: WorkerFixture,
   writerAgentId: string | null,
@@ -260,6 +289,27 @@ Deno.test("a repository-free content run is admitted with the organization's def
       [["draft", writer.versionId], ["review", reviewer.versionId]],
     );
 
+    const loose = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", "/v1/tasks", {
+        body: {
+          taskType: "content",
+          title: "Newsletter",
+          description: "One paragraph about the release for operators.",
+        },
+      }),
+      201,
+    );
+    await expectJson(
+      await apiCall(fixture, fixture, "POST", `/v1/tasks/${loose.id}/runs`, {
+        body: {
+          presetId: "content-factory",
+          executionMode: "cloud_only",
+          budgetLimitUsd: "5",
+        },
+      }),
+      201,
+    );
+
     const engine = createBakeryPostgresWorkflowRepository({
       database: fixture.pgDatabase,
       maxAttempts: 1,
@@ -308,6 +358,15 @@ Deno.test("a repository-free content run is admitted with the organization's def
       200,
     );
     assertEquals((await defaults(fixture)).reviewer?.state, "turned_off");
+    assertEquals(
+      (await options(fixture, 1)).map((option) => [option.name, option.state])
+        .sort(),
+      [
+        [await agentName(fixture, writer.agentId), "ready"],
+        [await agentName(fixture, reviewer.agentId), "turned_off"],
+        ["No version", "cannot_run_model"],
+      ].sort(),
+    );
     assertEquals((await contentAvailability(fixture)).reasons, [
       "default_reviewer_agent_unusable",
     ]);

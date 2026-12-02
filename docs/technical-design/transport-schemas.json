@@ -22450,6 +22450,10 @@
       "pageOf": "WorkflowVersion",
       "description": "Cursor page of one workflow's pinned, validated executable versions, returned by GET /v1/workflows/{id}/versions. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers, totalPages or offsets."
     },
+    "Page<AgentDefaultChoice>": {
+      "pageOf": "AgentDefaultChoice",
+      "description": "Cursor page of every agent definition judged as a default for work without a repository, returned by GET /v1/agent-defaults/options. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."
+    },
     "Page<AgentDefinition>": {
       "pageOf": "AgentDefinition",
       "description": "Cursor page of the organization's named agent definitions, each pointing at its current active version; a definition existing implies no always-running agent process. items and nextCursor are always present, with nextCursor=null marking the last page; there are no page numbers or offsets."

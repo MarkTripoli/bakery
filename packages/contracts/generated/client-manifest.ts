@@ -2468,6 +2468,27 @@ export const clientManifest = {
     },
     {
       "group": "Definitions",
+      "method": "GET",
+      "path": "/v1/agent-defaults/options",
+      "action": "agentDefaults.listOptions",
+      "access": "Developer",
+      "permission": "agent:read",
+      "input": "CursorQuery",
+      "output": "Page<AgentDefaultChoice>",
+      "event": "",
+      "mcp": "",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "SCOPE_REQUIRED",
+        "MALFORMED_REQUEST"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Definitions",
       "method": "PUT",
       "path": "/v1/agent-defaults",
       "action": "agentDefaults.put",
@@ -21511,6 +21532,7 @@ export const clientManifest = {
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
@@ -47726,6 +47748,99 @@ export const clientManifest = {
         }
       }
     },
+    "Page<AgentDefaultChoice>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Chosen agent definition."
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "The agent's display name."
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "ready",
+                  "turned_off",
+                  "cannot_run_model"
+                ],
+                "description": "ready when runs can use it; turned_off when the agent is disabled; cannot_run_model when it has no active version, no priced way to pay for a model, or may not use one."
+              }
+            },
+            "required": [
+              "agentId",
+              "name",
+              "state"
+            ],
+            "additionalProperties": false,
+            "description": "One chosen default agent and whether it can run a model step now."
+          },
+          "description": "AgentDefaultChoice items in this cursor page. Page<AgentDefaultChoice>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<AgentDefaultChoice>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<AgentDefaultChoice>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<AgentDefaultChoice>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<AgentDefaultChoice>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of AgentDefaultChoice."
+    },
     "Page<AgentDefinition>": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -53503,6 +53618,7 @@ export const clientManifest = {
                   "agents.create",
                   "agents.update",
                   "agentDefaults.get",
+                  "agentDefaults.listOptions",
                   "agentDefaults.put",
                   "agentVersions.create",
                   "agents.activateVersion",
@@ -80964,6 +81080,7 @@ export const clientManifest = {
             "agents.create",
             "agents.update",
             "agentDefaults.get",
+            "agentDefaults.listOptions",
             "agentDefaults.put",
             "agentVersions.create",
             "agents.activateVersion",
