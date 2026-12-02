@@ -8899,8 +8899,10 @@
   "library.skill.usedBy.updateAll.body": "⟦Ɓàķëŕÿ šàṽëš à ñëŵ ṽëŕšïôñ ôƒ ëàçĥ àñð þûŧš ïŧ ïñ ûšë: {names}. Ŕûñš àļŕëàðÿ ĝôïñĝ ķëëþ ŧĥë ṽëŕšïôñ ŧĥëÿ šŧàŕŧëð ŵïŧĥ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
   "library.skill.usedBy.updateAll.confirm": "⟦Ûþðàŧë {count} àĝëñŧš ŧëšŧŧ⟧",
   "library.skill.usedBy.updated": "⟦Ûþðàŧëð {count, plural, one {# agent} other {# agents}}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
-  "library.skill.usedBy.partial.before": "⟦Ûþðàŧëð {done} ôƒ {count}. ŧëšŧ çô⟧",
-  "library.skill.usedBy.partial.after": "⟦{count, plural, one {changed} other {changed}} šôɱëŵĥëŕë ëļšë, šô {count, plural, one {it was} other {they were}} ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧë⟧",
-  "library.skill.usedBy.line": "⟦, ṽëŕšïôñ {revision} ŧëšŧ⟧",
-  "library.skill.usedBy.linePins": "⟦, ṽëŕšïôñ {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧"
+  "library.skill.usedBy.line": "⟦Ṽëŕšïôñ {revision} ŧëšŧ⟧",
+  "library.skill.usedBy.linePins": "⟦Ṽëŕšïôñ {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
+  "library.skill.usedBy.partial.summary": "⟦Ûþðàŧëð {done} ôƒ {count}. ŧëšŧ çô⟧",
+  "library.skill.usedBy.partial.changed": "⟦Çĥàñĝëð šôɱëŵĥëŕë ëļšë, šô ïŧ ŵàš ñôŧ ûþðàŧëð. ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "library.skill.usedBy.partial.failed": "⟦Çôûļð ñôŧ ƀë ûþðàŧëð. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ⟧",
+  "library.skill.usedBy.partial.notTried": "⟦Ñôŧ ûþðàŧëð: ŧĥë çôññëçŧïôñ ŵàš ļôšŧ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ⟧"
 }

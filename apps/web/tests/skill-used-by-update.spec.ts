@@ -175,6 +175,7 @@ async function stubAgents(page: Page, failures: Failures = {}): Promise<Stub> {
           key: route.request().headers()["idempotency-key"],
         });
         const status = failures.create?.[agent.id];
+        if (status === 0) return route.abort("failed");
         if (status !== undefined) {
           return route.fulfill(problem(status, "SERVER_ERROR"));
         }
@@ -240,8 +241,7 @@ for (
       const stub = await stubAgents(page, options.failures);
       await page.goto(PAGE);
       const used = page.getByTestId("skill-used-by");
-      await expect(used.getByText("Reviewer, version 4, uses version 1"))
-        .toBeVisible();
+      await expect(used.getByText("Version 4, uses version 1")).toBeVisible();
       return { stub, used };
     };
 
@@ -266,7 +266,7 @@ for (
       test("a row links its agent and keeps Update on the same line, at the right", async ({ page }) => {
         const { used } = await open(page);
         const row = used.getByRole("listitem").filter({
-          hasText: "Reviewer, version 4",
+          hasText: "Version 4, uses version 1",
         });
         const link = row.getByRole("link", { name: "Reviewer" });
         await expect(link).toHaveAttribute(
@@ -320,7 +320,7 @@ for (
         const row = rows.nth(index);
         const button = row.getByRole("button", { name: /^Update/ });
         if (await button.count() === 0) continue;
-        const text = await row.locator("p, span").first().boundingBox();
+        const text = await row.getByText(/^Version/).first().boundingBox();
         const action = await button.boundingBox();
         const next = await rows.nth(index + 1).boundingBox();
         if (text === null || action === null || next === null) {
@@ -406,12 +406,13 @@ for (
       await page.getByRole("alertdialog").getByRole("button", {
         name: "Update 2 agents",
       }).click();
-      await expect(used.getByText(
-        "Updated 1 of 2. Planner changed somewhere else, so it was not updated.",
-      )).toBeVisible();
-      await expect(
-        used.getByRole("status").getByRole("link", { name: "Planner" }),
-      ).toHaveAttribute("href", `/library/agents/${PLANNER}`);
+      const notice = used.getByRole("status");
+      await expect(notice).toContainText("Updated 1 of 2.");
+      await expect(notice).toContainText(
+        "Changed somewhere else, so it was not updated.",
+      );
+      await expect(notice.getByRole("link", { name: "Planner" }))
+        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
       expect(stub.created).toHaveLength(2);
       await still(page, `skill-used-by-update-partial-${viewport.name}`);
     });
@@ -423,10 +424,48 @@ for (
       await page.getByRole("alertdialog").getByRole("button", {
         name: "Save and use",
       }).click();
-      await expect(used.getByText(
-        "Updated 0 of 1. Reviewer changed somewhere else, so it was not updated.",
-      )).toBeVisible();
+      await expect(used.getByRole("status")).toContainText("Updated 0 of 1.");
+      await expect(used.getByRole("status")).toContainText(
+        "Changed somewhere else, so it was not updated.",
+      );
       expect(stub.created).toEqual([]);
+    });
+
+    test("one agent updated and one that failed are both said", async ({ page }) => {
+      const { stub, used } = await open(page, {
+        failures: { create: { [REVIEWER]: 500 } },
+      });
+      await used.getByRole("button", { name: "Update both to version 3" })
+        .click();
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Update 2 agents",
+      }).click();
+      const notice = used.getByRole("status");
+      await expect(notice).toContainText("Updated 1 of 2.");
+      await expect(notice.getByRole("link", { name: "Reviewer" }))
+        .toHaveAttribute("href", `/library/agents/${REVIEWER}`);
+      await expect(notice).toContainText("Could not be updated. Try again.");
+      expect(stub.activated.map((row) => row.agentId)).toEqual([PLANNER]);
+      await still(page, `skill-used-by-update-mixed-${viewport.name}`);
+    });
+
+    test("a lost connection names the agents it left alone", async ({ page }) => {
+      const { stub, used } = await open(page, {
+        failures: { create: { [PLANNER]: 0 } },
+      });
+      await used.getByRole("button", { name: "Update both to version 3" })
+        .click();
+      await page.getByRole("alertdialog").getByRole("button", {
+        name: "Update 2 agents",
+      }).click();
+      const notice = used.getByRole("status");
+      await expect(notice).toContainText("Updated 1 of 2.");
+      await expect(notice.getByRole("link", { name: "Planner" }))
+        .toHaveAttribute("href", `/library/agents/${PLANNER}`);
+      await expect(notice).toContainText(
+        "Not updated: the connection was lost. Try again.",
+      );
+      expect(stub.activated.map((row) => row.agentId)).toEqual([REVIEWER]);
     });
 
     test("a failed save keeps the dialog open and says so", async ({ page }) => {

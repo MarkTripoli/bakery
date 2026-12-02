@@ -8899,8 +8899,10 @@
   "library.skill.usedBy.updateAll.body": "⟪Bakery saves a new version of each and puts it in use: {names}. Runs already going keep the version they started with.⟫",
   "library.skill.usedBy.updateAll.confirm": "⟪Update {count} agents⟫",
   "library.skill.usedBy.updated": "⟪Updated {count, plural, one {# agent} other {# agents}}.⟫",
-  "library.skill.usedBy.partial.before": "⟪Updated {done} of {count}.⟫",
-  "library.skill.usedBy.partial.after": "⟪{count, plural, one {changed} other {changed}} somewhere else, so {count, plural, one {it was} other {they were}} not updated.⟫",
-  "library.skill.usedBy.line": "⟪, version {revision}⟫",
-  "library.skill.usedBy.linePins": "⟪, version {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}}⟫"
+  "library.skill.usedBy.line": "⟪Version {revision}⟫",
+  "library.skill.usedBy.linePins": "⟪Version {revision}, {count, plural, one {uses version {list}} other {uses versions {list}}}⟫",
+  "library.skill.usedBy.partial.summary": "⟪Updated {done} of {count}.⟫",
+  "library.skill.usedBy.partial.changed": "⟪Changed somewhere else, so it was not updated.⟫",
+  "library.skill.usedBy.partial.failed": "⟪Could not be updated. Try again.⟫",
+  "library.skill.usedBy.partial.notTried": "⟪Not updated: the connection was lost. Try again.⟫"
 }

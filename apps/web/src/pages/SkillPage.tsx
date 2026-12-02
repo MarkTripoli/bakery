@@ -469,10 +469,28 @@ function UsedByCard(
     setAsked(rows);
   };
   const given = skill.activeRevision ?? 0;
-  const group = (label: string, rows: SkillUsage[]) =>
-    rows.length === 0 ? null : (
+  const detailOf = (row: SkillUsage) => {
+    const pinned = pinnedRevisions(row, versions);
+    return pinned.length === 0
+      ? translate("library.skill.usedBy.line", { revision: row.revision })
+      : translate("library.skill.usedBy.linePins", {
+        revision: row.revision,
+        count: pinned.length,
+        list: new Intl.ListFormat(locale, {
+          style: "long",
+          type: "conjunction",
+        }).format(pinned.map(String)),
+      });
+  };
+  const group = (kind: "agents" | "workflows", rows: SkillUsage[]) => {
+    const label = translate(
+      kind === "agents"
+        ? "library.skill.usedBy.agents"
+        : "library.skill.usedBy.workflows",
+    );
+    return rows.length === 0 ? null : (
       <UI.DescriptionItem
-        title={label === translate("library.skill.usedBy.agents") &&
+        title={kind === "agents" &&
             behind.length >= 2
           ? (
             <UI.Inline gap="compact">
@@ -494,24 +512,12 @@ function UsedByCard(
             {rows.map((row) => (
               <div key={row.versionId} role="listitem">
                 <UI.Inline variant="trailing">
-                  <UI.Text>
-                    <UsedByName row={row} />
-                    {(() => {
-                      const pinned = pinnedRevisions(row, versions);
-                      return pinned.length === 0
-                        ? translate("library.skill.usedBy.line", {
-                          revision: row.revision,
-                        })
-                        : translate("library.skill.usedBy.linePins", {
-                          revision: row.revision,
-                          count: pinned.length,
-                          list: new Intl.ListFormat(locale, {
-                            style: "long",
-                            type: "conjunction",
-                          }).format(pinned.map(String)),
-                        });
-                    })()}
-                  </UI.Text>
+                  <UI.Stack gap="tight">
+                    <UI.Text>
+                      <UsedByName row={row} />
+                    </UI.Text>
+                    <UI.Text variant="muted">{detailOf(row)}</UI.Text>
+                  </UI.Stack>
                   {behind.includes(row)
                     ? (
                       <UI.Button
@@ -533,6 +539,7 @@ function UsedByCard(
         }
       />
     );
+  };
   return (
     <Card id="skill-used-by" title={translate("library.skill.usedBy.title")}>
       {outcome === null ? null : (
@@ -558,11 +565,8 @@ function UsedByCard(
         )
         : (
           <UI.DescriptionList>
-            {group(translate("library.skill.usedBy.agents"), groups.agents)}
-            {group(
-              translate("library.skill.usedBy.workflows"),
-              groups.workflows,
-            )}
+            {group("agents", groups.agents)}
+            {group("workflows", groups.workflows)}
           </UI.DescriptionList>
         )}
       {usedBy.hasNextPage && !usedBy.isError

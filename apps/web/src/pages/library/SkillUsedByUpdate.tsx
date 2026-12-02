@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import {
   useMutation,
   useQueries,
@@ -29,6 +28,8 @@ type AgentOutcome = "updated" | "changed" | "offline" | "failed";
 export type UpdateOutcome = {
   readonly updated: readonly SkillUsage[];
   readonly changed: readonly SkillUsage[];
+  readonly failed: readonly SkillUsage[];
+  readonly notTried: readonly SkillUsage[];
   readonly problem: "offline" | "failed" | null;
 };
 
@@ -114,17 +115,23 @@ export function useUpdateAgents(skill: SkillResponse) {
     mutationFn: async (rows: readonly SkillUsage[]): Promise<UpdateOutcome> => {
       const updated: SkillUsage[] = [];
       const changed: SkillUsage[] = [];
+      const failed: SkillUsage[] = [];
+      const notTried: SkillUsage[] = [];
       let problem: UpdateOutcome["problem"] = null;
-      for (const row of rows) {
+      for (const [index, row] of rows.entries()) {
         const outcome = await updateOne(row);
         if (outcome === "updated") updated.push(row);
         else if (outcome === "changed") changed.push(row);
-        else {
+        else if (outcome === "failed") {
           problem = outcome;
-          if (outcome === "offline") break;
+          failed.push(row);
+        } else {
+          problem = outcome;
+          notTried.push(...rows.slice(index));
+          break;
         }
       }
-      return { updated, changed, problem };
+      return { updated, changed, failed, notTried, problem };
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
@@ -272,52 +279,50 @@ export function UsedByName({ row }: { readonly row: SkillUsage }) {
   );
 }
 
+const REASON = {
+  changed: "library.skill.usedBy.partial.changed",
+  failed: "library.skill.usedBy.partial.failed",
+  notTried: "library.skill.usedBy.partial.notTried",
+} as const;
+
 export function UpdateOutcomeNotice(
   { outcome, total }: {
     readonly outcome: UpdateOutcome;
     readonly total: number;
   },
 ) {
-  const { translate, locale } = useI18n();
-  const navigate = useNavigate();
-  const { updated, changed } = outcome;
-  if (changed.length === 0) {
+  const { translate } = useI18n();
+  const { updated, changed, failed, notTried } = outcome;
+  const left = [
+    ...changed.map((row) => ({ row, reason: "changed" as const })),
+    ...failed.map((row) => ({ row, reason: "failed" as const })),
+    ...notTried.map((row) => ({ row, reason: "notTried" as const })),
+  ];
+  if (left.length === 0) {
     return (
       <UI.InlineNotice role="status" tone="success">
         {translate("library.skill.usedBy.updated", { count: updated.length })}
       </UI.InlineNotice>
     );
   }
-  const links: ReactNode[] = new Intl.ListFormat(locale, {
-    style: "long",
-    type: "conjunction",
-  }).formatToParts(changed.map((row) => row.definitionId)).map((part, index) =>
-    part.type === "literal" ? <span key={index}>{part.value}</span> : (
-      <UI.Link
-        variant="sentence"
-        key={part.value}
-        href={`/library/agents/${part.value}`}
-        onClick={(event) => {
-          event.preventDefault();
-          void navigate({
-            to: "/library/agents/$agentId",
-            params: { agentId: part.value },
-          });
-        }}
-      >
-        {changed.find((row) => row.definitionId === part.value)
-          ?.definitionName}
-      </UI.Link>
-    )
-  );
   return (
     <UI.InlineNotice role="status" tone="warning">
-      {translate("library.skill.usedBy.partial.before", {
-        done: updated.length,
-        count: total,
-      })} {links} {translate("library.skill.usedBy.partial.after", {
-        count: changed.length,
-      })}
+      <UI.Stack gap="compact">
+        <UI.Text>
+          {translate("library.skill.usedBy.partial.summary", {
+            done: updated.length,
+            count: total,
+          })}
+        </UI.Text>
+        {left.map(({ row, reason }) => (
+          <UI.Stack gap="tight" key={row.versionId}>
+            <UI.Text>
+              <UsedByName row={row} />
+            </UI.Text>
+            <UI.Text variant="muted">{translate(REASON[reason])}</UI.Text>
+          </UI.Stack>
+        ))}
+      </UI.Stack>
     </UI.InlineNotice>
   );
 }
