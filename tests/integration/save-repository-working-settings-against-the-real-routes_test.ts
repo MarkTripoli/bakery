@@ -282,7 +282,7 @@ Deno.test("the page's save sequence against the real routes", async () => {
           commands: [{ id: "test.required", argv: ["pnpm", "test"] }],
           allowedEffects: [
             "artifact_only",
-            "repository_revision",
+            "workspace_revision",
             "evidence_only",
             "projection_only",
           ],

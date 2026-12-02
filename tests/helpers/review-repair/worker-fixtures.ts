@@ -34,7 +34,7 @@ export const REVIEW_SESSION_ID = "00000000-0000-4000-8000-0000000000a1";
 export const REVIEW_REPAIR_EFFECTS = Object.freeze(
   [
     "artifact_only",
-    "repository_revision",
+    "workspace_revision",
     "evidence_only",
     "review_evidence",
   ] as const,

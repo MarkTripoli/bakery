@@ -94,8 +94,8 @@ Deno.test("review.independent runs only under a policy that allows the review_ev
   // The effect is its own grant: the other effects do not imply it.
   for (
     const allowed of [
-      ["artifact_only", "repository_revision", "evidence_only"],
-      ["repository_revision"],
+      ["artifact_only", "workspace_revision", "evidence_only"],
+      ["workspace_revision"],
       ["evidence_only"],
     ]
   ) {

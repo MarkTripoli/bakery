@@ -7,8 +7,8 @@ import {
 export const REPOSITORY_FIXED_POLICY_ACTION_EFFECTS = Object.freeze(
   {
     "rpi.design": "artifact_only",
-    "harness.implement": "repository_revision",
-    "harness.repair": "repository_revision",
+    "harness.implement": "workspace_revision",
+    "harness.repair": "workspace_revision",
     "quality.check": "evidence_only",
     "review.independent": "review_evidence",
     "agent.freeform": "artifact_only",
@@ -39,7 +39,7 @@ const RepositoryAgentBindingsSchema = z.record(
 
 export const RepositoryPolicyEffectSchema = z.enum([
   "artifact_only",
-  "repository_revision",
+  "workspace_revision",
   "evidence_only",
   "review_evidence",
   "projection_only",
