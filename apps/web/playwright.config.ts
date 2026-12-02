@@ -176,6 +176,10 @@ export const REAL_LIBRARY_SPECS: readonly string[] = [
   "**/library-real-api.spec.ts",
 ];
 
+export const REAL_MACHINE_TABS_SPECS: readonly string[] = [
+  "**/machine-tabs-real-api.spec.ts",
+];
+
 export default defineConfig({
   testDir: "./tests",
   ...(mode === "affected"
@@ -227,6 +231,7 @@ export default defineConfig({
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
         ...REAL_LIBRARY_SPECS,
+        ...REAL_MACHINE_TABS_SPECS,
       ],
       ...consumerSelection("desktop"),
     },
@@ -241,6 +246,7 @@ export default defineConfig({
         ...REAL_RULES_SPECS,
         ...REAL_SSO_SPECS,
         ...REAL_LIBRARY_SPECS,
+        ...REAL_MACHINE_TABS_SPECS,
       ],
       ...consumerSelection("mobile"),
     },
@@ -294,6 +300,16 @@ export default defineConfig({
       testMatch: process.env.BAKERY_REAL_API === "1" &&
           process.env.BAKERY_REAL_API_LIBRARY === "1"
         ? [...REAL_LIBRARY_SPECS]
+        : [],
+      workers: 1,
+      fullyParallel: false,
+    },
+    {
+      name: "desktop-real-machine-tabs",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: process.env.BAKERY_REAL_API === "1" &&
+          process.env.BAKERY_REAL_API_MACHINE_TABS === "1"
+        ? [...REAL_MACHINE_TABS_SPECS]
         : [],
       workers: 1,
       fullyParallel: false,
