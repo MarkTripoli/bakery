@@ -121,6 +121,7 @@ async function currentSecretVersion(
        join bakery.secret_versions as version
          on version.id = secret.active_version_id
       where secret.organization_id = $1 and secret.id = $2
+        and secret.provider = 'signing'
         and secret.revoked_at is null
         and (secret.expires_at is null or secret.expires_at > now())
         and (version.expires_at is null or version.expires_at > now())`,
@@ -130,7 +131,7 @@ async function currentSecretVersion(
   if (id === undefined) {
     throw unprocessable(
       ["secretId"],
-      "Choose a stored secret in this organization that has a current value.",
+      "Choose a signing secret in this organization that has a current value.",
     );
   }
   return id;

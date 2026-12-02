@@ -19,6 +19,7 @@ import {
 import { requireWorkTransaction } from "../work/work-transaction.ts";
 import {
   MODEL_KEY_PROVIDERS,
+  SIGNING_SECRET_KIND,
   VerifiedSecretIdentitySchema,
   verifySecretCredential,
 } from "./broker.ts";
@@ -34,6 +35,7 @@ import { rejectCredentialMetadataFields } from "./redaction.ts";
 const ROTATABLE_PROVIDERS: ReadonlySet<string> = new Set([
   "github",
   ...MODEL_KEY_PROVIDERS,
+  SIGNING_SECRET_KIND,
 ]);
 
 const preparationSlot = Symbol("private secret preparation");

@@ -2,17 +2,18 @@ import { assertEquals } from "@std/assert";
 import { openSecretsFixture } from "../helpers/secrets.ts";
 import { createDestinationSecretReader } from "../../apps/server/src/modules/integrations/event-export-secret.ts";
 
-Deno.test("an organization secret made through the secrets API opens for the export signer", async () => {
+Deno.test("a signing secret made through the secrets API is never sent to a provider and opens for the export signer", async () => {
   const f = await openSecretsFixture();
   try {
-    const value = crypto.randomUUID();
+    const value = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const created = await f.request("/v1/secrets", {
       applicationId: f.applicationId,
       name: "Export signing key",
-      provider: "github",
+      provider: "signing",
       value,
     }, crypto.randomUUID());
     assertEquals(created.status, 201, await created.clone().text());
+    assertEquals(f.calls(), 0);
     const { id } = await created.json() as { id: string };
     const version = await f.fixture.pgDatabase.query<{ id: string }>(
       `select active_version_id as id from bakery.secrets where id = $1`,
@@ -31,7 +32,7 @@ async function storedFor(f: Awaited<ReturnType<typeof openSecretsFixture>>) {
   const created = await f.request("/v1/secrets", {
     applicationId: f.applicationId,
     name: `Export signing key ${crypto.randomUUID().slice(0, 8)}`,
-    provider: "github",
+    provider: "signing",
     value,
   }, crypto.randomUUID());
   assertEquals(created.status, 201, await created.clone().text());
@@ -100,6 +101,30 @@ Deno.test("a revoked or expired secret no longer opens for the export signer", a
       [versionExpired.id],
     );
     assertEquals(await read(versionExpired.pinned), "");
+  } finally {
+    await f.cleanup();
+  }
+});
+
+Deno.test("a signing secret shorter than 32 bytes is refused before anything is stored", async () => {
+  const f = await openSecretsFixture();
+  try {
+    const refused = await f.request("/v1/secrets", {
+      applicationId: f.applicationId,
+      name: "Short signing key",
+      provider: "signing",
+      value: "too-short",
+    }, crypto.randomUUID());
+    assertEquals(refused.status, 422, await refused.clone().text());
+    const problem = await refused.json() as { issues?: { code: string }[] };
+    assertEquals(problem.issues?.map((issue) => issue.code), [
+      "signing_secret_too_short",
+    ]);
+    assertEquals(f.calls(), 0);
+    const stored = await f.fixture.pgDatabase.query(
+      `select 1 from bakery.secrets where name = 'Short signing key'`,
+    );
+    assertEquals(stored.rows.length, 0);
   } finally {
     await f.cleanup();
   }

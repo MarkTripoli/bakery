@@ -5,8 +5,8 @@
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:de00cc6ed9ea27d6d0d4df0234e813aae68bef61317e2c8493f87c5b9c7941fb",
-  "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
+  "targetCompatibilityDigest": "sha256:e0514486f575238059c660319bf073871f34d12801a198443eb7c7f5b5dd3de2",
+  "reason": "Installation administrators approve Bakery scopes per installation (#21): IntegrationInstallation gains approvedScopes and integrationInstallations.update is added, and SecretCreate.provider gains signing, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
   "priorApprovals": [
     {
       "id": "v1-unreleased-principal-organization-contracts",
