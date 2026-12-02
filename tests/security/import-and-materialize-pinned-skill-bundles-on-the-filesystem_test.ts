@@ -131,16 +131,24 @@ Deno.test("authenticated publication rejects hostile callers and bundle boundari
       path: "SKILL.md",
       content: new TextEncoder().encode("changed license\n"),
     }], { revision: 2, license: "Apache-2.0" });
-    await assertProblem(
-      await context.publish(
-        licenseSkill.id,
-        changed,
-        "phase3-license-changed",
-      ),
-      409,
-      "STATE_CONFLICT",
-      [root, changed.digest],
+    const relicensed = await context.publish(
+      licenseSkill.id,
+      changed,
+      "phase3-license-changed",
     );
+    assertEquals(relicensed.status, 201, await relicensed.clone().text());
+    const source = await context.fixture.pgDatabase.query<
+      { license: string }
+    >(
+      `select source.license
+         from bakery.skills as skill
+         join bakery.skill_sources as source
+           on source.organization_id = skill.organization_id
+          and source.id = skill.source_id
+        where skill.organization_id = $1 and skill.id = $2`,
+      [context.organizationId, licenseSkill.id],
+    );
+    assertEquals(source.rows[0]?.license, "Apache-2.0");
   } finally {
     await context?.close(true);
     await Deno.remove(root, { recursive: true });

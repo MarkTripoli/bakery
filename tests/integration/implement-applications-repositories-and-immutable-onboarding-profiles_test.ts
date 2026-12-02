@@ -191,6 +191,11 @@ function columnsOf(
   );
 }
 
+function underItsLaterName(row: unknown): Record<string, unknown> {
+  const { base_sha: baseRevision, ...rest } = row as Record<string, unknown>;
+  return { ...rest, base_revision: baseRevision };
+}
+
 const JOBS_COLUMNS_ADDED_AFTER_0049 = [
   "conversation_turn_id",
   "context_inputs",
@@ -6370,7 +6375,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       join bakery.run_steps step on step.organization_id = run.organization_id and step.run_id = run.id
       join bakery.jobs job on job.organization_id = step.organization_id and job.run_step_id = step.id
       where run.id = ${cloudRunId}`,
-    );
+    ).map((row) => ({ ...row, job: underItsLaterName(row.job) }));
 
     const workerPrincipalId = crypto.randomUUID();
     const workerHostId = crypto.randomUUID();
@@ -6521,8 +6526,8 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       where job.id in ${owner(corruptJobIds)} order by job.id`).map((
       { run, job },
     ) => ({
-      run,
-      job,
+      run: underItsLaterName(run),
+      job: underItsLaterName(job),
     }));
     const expandedContext = {
       ...context,
@@ -6656,7 +6661,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     const deniedBefore = (await owner`
       select (to_jsonb(job) - ${JOBS_COLUMNS_ADDED_AFTER_0049}::text[]) as job from bakery.jobs job
       where job.id in ${owner(deniedJobIds)} order by job.id`).map((row) =>
-      row.job
+      underItsLaterName(row.job)
     );
     const reserved = await owner.reserve();
     try {
