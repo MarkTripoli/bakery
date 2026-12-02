@@ -7,6 +7,7 @@ import {
 } from "./agent-detection.ts";
 import { AccountFolders } from "./account-folders.ts";
 import { workerMaintenanceAdapters } from "./maintenance-release.ts";
+import { agentUpdateAdapters } from "./agent-maintenance.ts";
 import {
   type AttemptProof,
   attemptProofOf,
@@ -592,7 +593,10 @@ export async function main(
       new SkillCache(config.stateDir),
       client,
     );
-    const maintenanceAdapters = workerMaintenanceAdapters(config);
+    const maintenanceAdapters = [
+      ...workerMaintenanceAdapters(config),
+      ...agentUpdateAdapters(probeTargets),
+    ];
     if (maintenanceAdapters.length === 0) {
       console.warn(JSON.stringify({
         component: "worker-maintenance",

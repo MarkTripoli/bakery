@@ -22,6 +22,7 @@ export async function reportMaintenanceInventory(
     registration: { registrationGeneration: number };
   },
   expectedInventoryRevision = 1,
+  extraComponents: readonly Record<string, unknown>[] = [],
 ): Promise<void> {
   const component = (componentKey: string, installOwner: string) => ({
     componentKey,
@@ -44,6 +45,7 @@ export async function reportMaintenanceInventory(
       components: [
         component("harness.bakery", "bakery"),
         component("harness.external", "external"),
+        ...extraComponents,
       ],
       checks: [{
         checkId: "capability:git",
