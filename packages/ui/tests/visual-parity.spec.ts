@@ -2569,6 +2569,9 @@ test.describe("dark disabled primary keeps its label readable", () => {
     expect(muted).toBeGreaterThan(disabledSecondary);
   });
 
+  const darkDisabledPrimaryRule =
+    /\[data-theme="dark"\] \.ui-button--primary:disabled,\s*\[data-theme="dark"\] \.ui-button--primary\[aria-disabled="true"\] \{[^}]*\}/;
+
   test("only the dark disabled primary rule changes ink", async () => {
     // A replace-all of --color-fg-muted with --color-fg-tertiary in this file
     // would dim field hints, tab labels and quiet links app-wide - text people
@@ -2580,10 +2583,7 @@ test.describe("dark disabled primary keeps its label readable", () => {
     );
     const tertiaryUses = controls.match(/color:\s*var\(--color-fg-tertiary\)/g);
     expect(tertiaryUses).toHaveLength(1);
-    const rule = /\[data-theme="dark"\] \.ui-button--primary:disabled \{[^}]*\}/
-      .exec(
-        controls,
-      );
+    const rule = darkDisabledPrimaryRule.exec(controls);
     expect(rule![0]).toContain("color: var(--color-fg-tertiary)");
   });
 
@@ -2592,10 +2592,7 @@ test.describe("dark disabled primary keeps its label readable", () => {
       join(import.meta.dirname, "..", "src", "controls.css"),
       "utf8",
     );
-    const rule = /\[data-theme="dark"\] \.ui-button--primary:disabled \{[^}]*\}/
-      .exec(
-        controls,
-      );
+    const rule = darkDisabledPrimaryRule.exec(controls);
     expect(rule, "the dark disabled primary rule is missing").not.toBeNull();
     expect(rule![0]).toContain("color: var(--color-fg-tertiary)");
     expect(rule![0]).not.toContain("--color-fg-muted");

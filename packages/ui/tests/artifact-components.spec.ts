@@ -140,12 +140,12 @@ test("selects immutable versions and excludes unavailable versions", async ({ pa
   await page.screenshot({ path: resolve(evidenceDir, "selected-version.png") });
 });
 
-test("preserves patch markers and the original final newline", async ({ page }) => {
+test("shows a patch as a diff with its path, counts and changed lines", async ({ page }) => {
   await page.goto(story("artifactviewer"));
   const patch = page.getByRole("region", { name: "Preview · Patch" });
   await expect(patch.locator("code")).toHaveJSProperty(
     "textContent",
-    "--- a/evidence.ts\n+++ b/evidence.ts\n-volatile\n+durable",
+    "evidence.ts+1\u22121\u2212volatile\n+durable\n",
   );
 });
 
