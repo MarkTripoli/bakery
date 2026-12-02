@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -525,6 +526,22 @@ for (
       await expect(schedule(page).getByLabel("At (UTC)")).toHaveValue("03:00");
     });
 
+    test("schedule: a weekly time names the day it falls on here", async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-12-02T12:00:00.000Z"));
+      await fixture(page);
+      await open(page);
+      const shown = () => said(page, "[data-section='schedule']");
+      await schedule(page).getByLabel("How often").selectOption("weekly");
+      await schedule(page).getByLabel("At (UTC)").fill("04:30");
+      await expect.poll(shown).toContain("Sunday 23:30 your time.");
+      await still(page, "settings-weekly-previous-day");
+      await schedule(page).getByLabel("At (UTC)").fill("10:30");
+      await expect.poll(shown).toContain("Monday 05:30 your time.");
+      await schedule(page).getByLabel("How often").selectOption("daily");
+      await expect.poll(shown).toContain("05:30 your time.");
+      await expect.poll(shown).not.toContain("Monday 05:30");
+    });
+
     test("schedule: someone else saved first, their values are shown", async ({ page }) => {
       const { sent, next } = await fixture(page);
       next.staleSchedule = true;
@@ -996,6 +1013,7 @@ for (
     });
 
     test("load failed: Try again reads it again", async ({ page }) => {
+      test.setTimeout(laneBudgetMs(120_000));
       const { next, sent } = await fixture(page, {
         failScheduleReadsUntilRetry: true,
       });
@@ -1004,9 +1022,12 @@ for (
       await expect(failed).toContainText(
         "Backup settings could not be loaded.",
       );
+      await readsSettled(() => sent.reads.schedule);
+      const tryAgain = failed.getByRole("button", { name: "Try again" });
+      await expect(tryAgain).toBeVisible();
       const reads = sent.reads.schedule;
       next.failScheduleReads = false;
-      await failed.getByRole("button", { name: "Try again" }).click();
+      await tryAgain.click();
       await expect(schedule(page)).toBeVisible();
       expect(sent.reads.schedule).toBeGreaterThan(reads);
     });

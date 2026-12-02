@@ -232,8 +232,14 @@
   font: inherit;
 }
 
+.ui-feedback-dismiss:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 .ui-feedback-dismiss {
   block-size: max(var(--size-dismiss), var(--target-min));
+  flex-shrink: 0;
   font: var(--type-dismiss);
   padding: var(--space-0);
   text-align: center;
@@ -520,21 +526,15 @@
 }
 
 .ui-dialog__header {
-  align-items: start;
+  align-items: center;
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-4);
   justify-content: space-between;
   min-inline-size: 0;
 }
 
-/* A sheet's close button sits on the title line, not below it. */
-.ui-sheet .ui-dialog__header {
-  align-items: center;
-}
-
 .ui-dialog__title {
-  flex: 1 1 min(12rem, 100%);
+  flex: 1 1 auto;
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

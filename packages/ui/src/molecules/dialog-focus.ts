@@ -1,5 +1,5 @@
 import type { KeyboardEvent as ReactKeyboardEvent, RefObject } from "react";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const NO_INITIAL_FOCUS: readonly string[] = [];
 
@@ -8,6 +8,7 @@ export function useNativeDialogOpen(
   isOpen: boolean,
   initialFocusSelectors: readonly string[] = NO_INITIAL_FOCUS,
 ) {
+  const [nativeCloses, setNativeCloses] = useState(0);
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -38,7 +39,8 @@ export function useNativeDialogOpen(
 
     syncOpenState();
     return () => observer?.disconnect();
-  }, [dialogRef, initialFocusSelectors, isOpen]);
+  }, [dialogRef, initialFocusSelectors, isOpen, nativeCloses]);
+  return useCallback(() => setNativeCloses((count) => count + 1), []);
 }
 
 function isSequentiallyFocusable(element: HTMLElement) {

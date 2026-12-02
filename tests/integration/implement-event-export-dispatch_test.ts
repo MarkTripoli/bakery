@@ -217,6 +217,33 @@ function recordingTransport(
   };
 }
 
+async function grantSender(admin: Db, destination: string): Promise<void> {
+  await q(
+    admin,
+    `insert into bakery.integration_resources (
+       id, organization_id, connection_id, installation_id, kind, external_id,
+       display_name, last_discovery_generation, created_at, updated_at, version
+     ) values ($1::uuid, $2, $3, $4, 'webhook_endpoint', $1::text, 'receiver', 0,
+       now(), now(), 1)`,
+    [destination, organizationId, connectionId, installationId],
+  );
+  await q(
+    admin,
+    `insert into bakery.integration_grants (
+       id, organization_id, connection_id, subject_type, subject_principal_id,
+       direction, capability, action_version, resource_id, granted_by
+     ) values ($1, $2, $3, 'principal', $4, 'out_of_bakery',
+       'webhooks.event.deliver', 1, $5, $4)`,
+    [
+      crypto.randomUUID(),
+      organizationId,
+      connectionId,
+      principalId,
+      destination,
+    ],
+  );
+}
+
 async function seed(admin: Db): Promise<void> {
   await q(
     admin,
@@ -227,6 +254,14 @@ async function seed(admin: Db): Promise<void> {
     admin,
     "insert into bakery.principals (id, display_name, principal_type) values ($1, 'Event export', 'service')",
     [principalId],
+  );
+  await q(
+    admin,
+    `insert into bakery.organization_memberships (
+       id, organization_id, principal_id, role, status, joined_at, created_at,
+       updated_at
+     ) values ($1, $2, $3, 'admin', 'active', now(), now(), now())`,
+    [crypto.randomUUID(), organizationId, principalId],
   );
   await q(
     admin,
@@ -323,14 +358,25 @@ async function seed(admin: Db): Promise<void> {
       `probe-${token}`,
     ],
   );
+  await grantSender(admin, destinationId);
   await q(
     admin,
-    `insert into bakery.integration_event_subscriptions (
-       id, organization_id, connection_id, installation_id, destination_id,
-       source_resource_id, event_kinds, authorization_revision, status,
-       created_at, updated_at, version
-     ) values ($1, $2, $3, $4, $5, $6, '{issue.opened}', 1, 'active',
-       now(), now(), 1)`,
+    `with subscription as (
+       insert into bakery.integration_event_subscriptions (
+         id, organization_id, connection_id, installation_id, destination_id,
+         event_kinds, authorization_revision, status, projection_id,
+         action_id, action_version, sender_principal_id,
+         created_at, updated_at, version
+       ) select $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{issue.opened}', 1,
+         'active', 'default', 'webhooks.event.deliver', 1, connection.created_by,
+         now(), now(), 1
+           from bakery.integration_connections as connection
+          where connection.organization_id = $2::uuid and connection.id = $3::uuid
+       returning organization_id, id, connection_id
+     )
+     insert into bakery.integration_event_subscription_sources (
+       organization_id, subscription_id, connection_id, source_resource_id
+     ) select organization_id, id, connection_id, $6::uuid from subscription`,
     [
       subscriptionId,
       organizationId,
@@ -439,6 +485,11 @@ async function cleanup(admin: Db): Promise<void> {
     [registrationId],
   );
   await q(admin, "delete from bakery.secrets where id = $1", [secretId]);
+  await q(
+    admin,
+    "delete from bakery.organization_memberships where organization_id = $1",
+    [organizationId],
+  );
   await q(admin, "delete from bakery.principals where id = $1", [principalId]);
   await q(admin, "delete from bakery.organizations where id = $1", [
     organizationId,
@@ -484,6 +535,7 @@ async function dispatch(
     payloadDigest: "digest-1",
     sign,
     reloadAuthority: () => Promise.resolve(snapshot(options.snapshot)),
+    senderAuthorized: () => Promise.resolve(true),
     resolve: () => Promise.resolve(options.addresses ?? ["93.184.216.34"]),
     ledger,
     transport,
@@ -644,6 +696,7 @@ Deno.test("an uncertain acknowledgement keeps the delivery and retries under the
       payloadDigest: "digest-1",
       sign,
       reloadAuthority: () => Promise.resolve(snapshot()),
+      senderAuthorized: () => Promise.resolve(true),
       resolve: () => Promise.resolve(["93.184.216.34"]),
       ledger: recordingLedger(app),
       transport: recordingTransport({
@@ -1200,12 +1253,22 @@ Deno.test("a retry goes only to the subscription whose attempt is uncertain", as
     const other = crypto.randomUUID();
     await q(
       h.admin,
-      `insert into bakery.integration_event_subscriptions (
+      `with subscription as (
+       insert into bakery.integration_event_subscriptions (
          id, organization_id, connection_id, installation_id, destination_id,
-         source_resource_id, event_kinds, authorization_revision, status,
+         event_kinds, authorization_revision, status, projection_id,
+         action_id, action_version, sender_principal_id,
          created_at, updated_at, version
-       ) values ($1, $2, $3, $4, $5, $6, '{issue.opened}', 1, 'active',
-         now(), now(), 1)`,
+       ) select $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{issue.opened}', 1,
+         'active', 'default', 'webhooks.event.deliver', 1, connection.created_by,
+         now(), now(), 1
+           from bakery.integration_connections as connection
+          where connection.organization_id = $2::uuid and connection.id = $3::uuid
+       returning organization_id, id, connection_id
+     )
+     insert into bakery.integration_event_subscription_sources (
+       organization_id, subscription_id, connection_id, source_resource_id
+     ) select organization_id, id, connection_id, $6::uuid from subscription`,
       [
         other,
         organizationId,
@@ -1531,14 +1594,25 @@ async function secondDestination(admin: Db): Promise<string> {
       `other-${otherDestination}`,
     ],
   );
+  await grantSender(admin, otherDestination);
   await q(
     admin,
-    `insert into bakery.integration_event_subscriptions (
-       id, organization_id, connection_id, installation_id, destination_id,
-       source_resource_id, event_kinds, authorization_revision, status,
-       created_at, updated_at, version
-     ) values ($1, $2, $3, $4, $5, $6, '{issue.closed}', 1, 'active',
-       now(), now(), 1)`,
+    `with subscription as (
+       insert into bakery.integration_event_subscriptions (
+         id, organization_id, connection_id, installation_id, destination_id,
+         event_kinds, authorization_revision, status, projection_id,
+         action_id, action_version, sender_principal_id,
+         created_at, updated_at, version
+       ) select $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{issue.closed}', 1,
+         'active', 'default', 'webhooks.event.deliver', 1, connection.created_by,
+         now(), now(), 1
+           from bakery.integration_connections as connection
+          where connection.organization_id = $2::uuid and connection.id = $3::uuid
+       returning organization_id, id, connection_id
+     )
+     insert into bakery.integration_event_subscription_sources (
+       organization_id, subscription_id, connection_id, source_resource_id
+     ) select organization_id, id, connection_id, $6::uuid from subscription`,
     [
       otherSubscription,
       organizationId,
@@ -1807,3 +1881,113 @@ for (const { bound, limit, perDestination } of oldestFirstBounds) {
     }
   });
 }
+
+async function workerRun(sourceEventId: string) {
+  const app = openPgDatabase(appUrl);
+  const transport = recordingTransport();
+  try {
+    const result = await exportSourceEvent(
+      {
+        database: app,
+        authority: { load: () => Promise.resolve(snapshot()) },
+        registry: {} as never,
+        transport,
+        resolve: () => Promise.resolve(["93.184.216.34"]),
+        secretFor: () => Promise.resolve("a".repeat(32)),
+      },
+      {
+        organizationId,
+        sourceEventId,
+        eventKind: "issue.opened",
+        sourceResourceId: resourceId,
+        payload: '{"event": "issue.opened"}',
+      },
+    );
+    return { result, sent: transport.sent };
+  } finally {
+    await app.end();
+  }
+}
+
+Deno.test("the worker sends nothing once the sender's grant is revoked", async () => {
+  const admin = openPgDatabase(adminUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    const granted = await workerRun("evt-sender-granted");
+    assertEquals(granted.sent, 1);
+    await q(
+      admin,
+      "update bakery.integration_grants set revoked_at = now(), revoked_by = $2 where organization_id = $1",
+      [organizationId, principalId],
+    );
+    const revoked = await workerRun("evt-sender-revoked");
+    assertEquals(revoked.sent, 0);
+    assertEquals(Object.keys(revoked.result.reasons), [
+      "sender_not_authorized",
+    ]);
+    assertEquals(await settledRefusals(admin, "evt-sender-revoked"), [
+      "sender_not_authorized",
+    ]);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+  }
+});
+
+Deno.test("the worker sends nothing once the sender is no longer an active member", async () => {
+  const admin = openPgDatabase(adminUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    await q(
+      admin,
+      "update bakery.organization_memberships set status = 'inactive' where organization_id = $1",
+      [organizationId],
+    );
+    const inactive = await workerRun("evt-sender-inactive");
+    assertEquals(inactive.sent, 0);
+    assertEquals(Object.keys(inactive.result.reasons), [
+      "sender_not_authorized",
+    ]);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+  }
+});
+
+Deno.test("the worker sends nothing for a grant on another action version", async () => {
+  const admin = openPgDatabase(adminUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    await q(
+      admin,
+      "update bakery.integration_event_subscriptions set action_version = 7 where organization_id = $1",
+      [organizationId],
+    );
+    const other = await workerRun("evt-sender-version");
+    assertEquals(other.sent, 0);
+    assertEquals(Object.keys(other.result.reasons), ["sender_not_authorized"]);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+  }
+});
+
+Deno.test("a retry after the sender's grant is revoked settles and sends nothing", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await h.makeDue();
+    await q(
+      h.admin,
+      "update bakery.integration_grants set revoked_at = now(), revoked_by = $2 where organization_id = $1",
+      [organizationId, principalId],
+    );
+    assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    const rows = await h.rows();
+    assertEquals(rows.length, 1);
+    assertEquals(rows[0]!.status, "failed");
+    assertEquals(rows[0]!.outcome_code, "sender_not_authorized");
+  });
+});

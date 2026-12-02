@@ -184,6 +184,10 @@ export const REAL_LIBRARY_SPECS: readonly string[] = [
   "**/library-real-api.spec.ts",
 ];
 
+export const REAL_BACKUPS_SPECS: readonly string[] = [
+  "**/backups-real-api.spec.ts",
+];
+
 export const REAL_MACHINE_TABS_SPECS: readonly string[] = [
   "**/machine-tabs-real-api.spec.ts",
 ];
@@ -242,6 +246,7 @@ export default defineConfig({
         ...REAL_INSTALLATION_SPECS,
         ...REAL_LIBRARY_SPECS,
         ...REAL_MACHINE_TABS_SPECS,
+        ...REAL_BACKUPS_SPECS,
       ],
       ...consumerSelection("desktop"),
     },
@@ -259,6 +264,7 @@ export default defineConfig({
         ...REAL_INSTALLATION_SPECS,
         ...REAL_LIBRARY_SPECS,
         ...REAL_MACHINE_TABS_SPECS,
+        ...REAL_BACKUPS_SPECS,
       ],
       ...consumerSelection("mobile"),
     },
@@ -302,6 +308,16 @@ export default defineConfig({
       testMatch: process.env.BAKERY_REAL_API === "1" &&
           process.env.BAKERY_REAL_API_SSO === "1"
         ? [...REAL_SSO_SPECS]
+        : [],
+      workers: 1,
+      fullyParallel: false,
+    },
+    {
+      name: "desktop-real-backups",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: process.env.BAKERY_REAL_API === "1" &&
+          process.env.BAKERY_REAL_API_BACKUPS === "1"
+        ? [...REAL_BACKUPS_SPECS]
         : [],
       workers: 1,
       fullyParallel: false,

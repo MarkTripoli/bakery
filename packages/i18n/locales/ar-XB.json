@@ -5760,7 +5760,6 @@
   "installation.restore.finished.title": "⟪Restore finished⟫",
   "installation.restore.finished.body": "⟪The hold has ended. Bakery is taking and running work again.⟫",
   "installation.restore.finished.nextTitle": "⟪What to do next⟫",
-  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}. This page will not show the restore again; it is kept in the audit trail.⟫",
   "installation.restore.finished.openMachines": "⟪Open Machines⟫",
   "installation.restore.steps.label": "⟪Turn Bakery back on, in this order⟫",
   "installation.restore.step.status.done": "⟪Done⟫",
@@ -6789,7 +6788,6 @@
   "installation.backups.notice.running.started": "⟪The backup service has started it.⟫",
   "installation.backups.notice.running.waiting": "⟪Waiting for the backup service to start it.⟫",
   "installation.backups.notice.waiting.title": "⟪Backup requested⟫",
-  "installation.backups.notice.waiting.starts": "⟪It starts when the backup service picks it up.⟫",
   "installation.backups.notice.notCopied.title": "⟪Backed up, but not copied off-site⟫",
   "installation.backups.notice.notCopied.cause": "⟪The off-site copy failed: {cause}. {fix}.⟫",
   "installation.backups.notice.notCopied.causeOnly": "⟪The off-site copy failed: {cause}.⟫",
@@ -8998,5 +8996,7 @@
   "issues.neverRead.askAdmin": "⟪Ask an organization administrator to read them with Refresh.⟫",
   "issues.card.repositoryOff": "⟪Bakery isn't taking issues from {repository}.⟫",
   "tasks.composer.setup.defaultAgentsPage": "⟪Default agents⟫",
-  "issues.sourcesUnread": "⟪Bakery could not read your repository settings, so it won't start work from here yet. Try again.⟫"
+  "issues.sourcesUnread": "⟪Bakery could not read your repository settings, so it won't start work from here yet. Try again.⟫",
+  "installation.backups.settings.schedule.localWeekly": "⟪{day} {time} your time.⟫",
+  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}.⟫"
 }

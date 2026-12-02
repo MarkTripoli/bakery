@@ -174,6 +174,7 @@ export async function dispatchEventExport(input: {
    * prepared, so pretending it never happened would lose that fact.
    */
   readonly reloadAuthority: () => Promise<AuthoritySnapshot>;
+  readonly senderAuthorized: () => Promise<boolean>;
   readonly ledger: DeliveryLedger;
   readonly transport: DeliveryTransport;
   readonly now: () => Date;
@@ -187,6 +188,9 @@ export async function dispatchEventExport(input: {
 
   // A refusal ends here. Nothing is written and nothing is sent.
   if (!decision.ok) return { ok: false, reason: decision.reason };
+  if (!await input.senderAuthorized()) {
+    return { ok: false, reason: "sender_not_authorized" };
+  }
 
   const shape = checkDestinationUrl(
     input.destination.origin,
@@ -233,12 +237,17 @@ export async function dispatchEventExport(input: {
   // Between authorizing and sending, the authority can change. Re-reading it here
   // is what makes the earlier check a decision about now rather than about a
   // moment that has passed.
-  const current = authorizeEventExport({
+  const reloaded = authorizeEventExport({
     snapshot: await input.reloadAuthority(),
     subscription: input.subscription,
     destination: input.destination,
     eventKind: input.eventKind,
   });
+  const current: ExportDecision = !reloaded.ok
+    ? reloaded
+    : await input.senderAuthorized()
+    ? reloaded
+    : { ok: false, reason: "sender_not_authorized" };
   if (!current.ok) {
     await input.ledger.settle({
       deliveryId,

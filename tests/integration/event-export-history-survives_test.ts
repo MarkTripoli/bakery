@@ -300,12 +300,22 @@ async function cleanup(admin: Db): Promise<void> {
   ]);
 }
 
-const SUBSCRIPTION_INSERT =
-  `insert into bakery.integration_event_subscriptions (
-   id, organization_id, connection_id, installation_id, destination_id,
-   source_resource_id, event_kinds, authorization_revision, status,
-   created_at, updated_at, version
- ) values ($1, $2, $3, $4, $5, $6, '{issue.opened}', 1, 'active', now(), now(), 1)`;
+const SUBSCRIPTION_INSERT = `with subscription as (
+       insert into bakery.integration_event_subscriptions (
+         id, organization_id, connection_id, installation_id, destination_id,
+         event_kinds, authorization_revision, status, projection_id,
+         action_id, action_version, sender_principal_id,
+         created_at, updated_at, version
+       ) select $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, '{issue.opened}', 1,
+         'active', 'default', 'webhooks.event.deliver', 1, connection.created_by,
+         now(), now(), 1
+           from bakery.integration_connections as connection
+          where connection.organization_id = $2::uuid and connection.id = $3::uuid
+       returning organization_id, id, connection_id
+     )
+     insert into bakery.integration_event_subscription_sources (
+       organization_id, subscription_id, connection_id, source_resource_id
+     ) select organization_id, id, connection_id, $6::uuid from subscription`;
 
 const DELIVERY_INSERT = `insert into bakery.integration_deliveries (
    id, organization_id, subscription_id, destination_id, source_event_id,
