@@ -3,8 +3,7 @@ export type DestinationRefusal =
   | "unsafe_url_shape"
   | "private_address"
   | "resolves_to_private_address"
-  | "unresolved"
-  | "redirect_not_allowed";
+  | "unresolved";
 
 export type DestinationDecision =
   | { readonly ok: true }
@@ -15,8 +14,6 @@ const refuse = (reason: DestinationRefusal): DestinationDecision => ({
   ok: false,
   reason,
 });
-
-export const MAX_REDIRECTS = 0;
 
 export function parseIpv4(value: string): readonly number[] | null {
   const parts = value.split(".");
@@ -197,30 +194,6 @@ export function checkResolvedAddresses(
       return refuse("resolves_to_private_address");
     }
     if (isPrivateAddress(address)) return refuse("resolves_to_private_address");
-  }
-  return allow;
-}
-
-export function checkRedirect(input: {
-  readonly registeredOrigin: string;
-  readonly registeredPath: string;
-  readonly target: string;
-  readonly redirectsFollowed: number;
-}): DestinationDecision {
-  if (input.redirectsFollowed > MAX_REDIRECTS) {
-    return refuse("redirect_not_allowed");
-  }
-  let target: URL;
-  try {
-    target = new URL(input.target);
-  } catch {
-    return refuse("redirect_not_allowed");
-  }
-  if (target.origin !== input.registeredOrigin) {
-    return refuse("redirect_not_allowed");
-  }
-  if (!target.pathname.startsWith(input.registeredPath)) {
-    return refuse("redirect_not_allowed");
   }
   return allow;
 }
