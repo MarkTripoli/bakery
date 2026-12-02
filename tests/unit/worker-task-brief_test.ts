@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
+import { registeredWorkerActionInputSchema } from "../../packages/contracts/src/contracts.ts";
 import {
   canonicalJson,
   sha256Hex,
@@ -321,3 +322,73 @@ Deno.test("task brief renders the approved plan and stays byte-stable", () => {
 function forbiddenByteCount(bytes: Uint8Array): number {
   return [...bytes].filter(forbiddenByte).length;
 }
+
+const repositoryFreeInput = {
+  brief: { title: "Brief", description: "Write a post.", taskType: "feature" },
+};
+
+Deno.test("a brief without a repository is a valid task.brief input and renders without repository fields (#442)", () => {
+  assert(
+    registeredWorkerActionInputSchema("task.brief").safeParse(
+      repositoryFreeInput,
+    ).success,
+  );
+  const parsed = JSON.parse(
+    decoder.decode(renderTaskBrief(repositoryFreeInput, null).bytes),
+  );
+  assertEquals(parsed, {
+    schema: "bakery.task-brief/v1",
+    title: "Brief",
+    taskType: "feature",
+    description: "Write a post.",
+  });
+});
+
+Deno.test("a repository-free brief reaches the worker and is published once (#442)", async () => {
+  const value = {
+    jobId: crypto.randomUUID(),
+    attemptId: crypto.randomUUID(),
+    leaseToken: "lease",
+    fence: "2",
+    action: "task.brief",
+    skillRefs: [],
+    input: repositoryFreeInput,
+  } as unknown as JobAssignment;
+  const requests: Parameters<PublishArtifact>[0][] = [];
+  const outcome = await executeTaskBrief(
+    value,
+    new AbortController().signal,
+    async (request) => {
+      requests.push(request);
+      return {
+        artifactId: crypto.randomUUID(),
+        versionId: crypto.randomUUID(),
+        sha256: await bytesDigest(request.bytes),
+      };
+    },
+  );
+  assertEquals(outcome.status, "completed");
+  assertEquals(requests.length, 1);
+  assertEquals(
+    Object.keys(JSON.parse(decoder.decode(requests[0].bytes))),
+    ["description", "schema", "taskType", "title"],
+  );
+});
+
+Deno.test("a brief that names a repository without its profile, or a profile without a repository, is refused (#442)", async () => {
+  const bound = await assignment();
+  delete (bound.input as Record<string, unknown>).repositoryProfile;
+  const unbound = await assignment();
+  delete (unbound.input as Record<string, unknown>).repositoryId;
+  for (const value of [bound, unbound]) {
+    const outcome = await executeTaskBrief(
+      value,
+      new AbortController().signal,
+      () => Promise.reject(new Error("must not publish")),
+    );
+    assert(
+      outcome.status === "failed" &&
+        (outcome.fault as { code: string }).code === "TASK_BRIEF_INPUT_INVALID",
+    );
+  }
+});

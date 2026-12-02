@@ -136,6 +136,8 @@ Deno.test("workflowPresets.list is a Developer read route with the generated que
     repositoryId: ID,
   });
   assertEquals(seen, [{ repositoryId: ID }]);
+  await client.actions["workflowPresets.list"]({});
+  assertEquals(seen, [{ repositoryId: ID }, {}]);
   assertEquals(page.items[0].digest, FIXED_CODING_PRESET.digest);
   assertEquals(page.items[0].availability?.status, "ready");
   assertEquals(page.nextCursor, null);

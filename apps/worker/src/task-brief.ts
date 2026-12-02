@@ -32,7 +32,7 @@ type BriefInput = Readonly<{
       >[];
     }>;
   }>;
-  repositoryId: string;
+  repositoryId?: string;
 }>;
 
 type BriefProfile = Readonly<{
@@ -104,7 +104,7 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 /** Deterministic canonical JSON for the frozen brief and its profile pin. */
 export function renderTaskBrief(
   input: BriefInput,
-  profile: BriefProfile,
+  profile: BriefProfile | null,
 ): RenderedTaskBrief {
   const text = encodeValue({
     schema: TASK_BRIEF_SCHEMA,
@@ -114,13 +114,15 @@ export function renderTaskBrief(
     ...(input.brief.approvedPlan === undefined
       ? {}
       : { approvedPlan: input.brief.approvedPlan }),
-    repositoryId: input.repositoryId,
-    profile: {
-      id: profile.id,
-      revision: profile.revision,
-      digest: profile.digest,
-    },
-    baseSha: profile.baseSha,
+    ...(input.repositoryId === undefined || profile === null ? {} : {
+      repositoryId: input.repositoryId,
+      profile: {
+        id: profile.id,
+        revision: profile.revision,
+        digest: profile.digest,
+      },
+      baseSha: profile.baseSha,
+    }),
   });
   return Object.freeze({
     bytes: encoder.encode(text),
@@ -250,18 +252,24 @@ export async function executeTaskBrief(
     : registeredWorkerActionInputSchema("task.brief").safeParse(registered);
   const input = parsed?.success ? parsed.data as BriefInput : null;
   const profile = RepositoryExecutionContextSchema.safeParse(rawProfile);
-  if (input === null || !profile.success) {
+  const bound = input?.repositoryId !== undefined;
+  if (input === null || (bound ? !profile.success : rawProfile !== undefined)) {
     return briefFault(
       "TASK_BRIEF_INPUT_INVALID",
       "The task brief input or repository profile was not valid.",
     );
   }
-  const rendered = renderTaskBrief(input, {
-    id: profile.data.id,
-    revision: profile.data.revision,
-    digest: profile.data.digest,
-    baseSha: profile.data.baseSha,
-  });
+  const rendered = renderTaskBrief(
+    input,
+    bound && profile.success
+      ? {
+        id: profile.data.id,
+        revision: profile.data.revision,
+        digest: profile.data.digest,
+        baseSha: profile.data.baseSha,
+      }
+      : null,
+  );
   const localDigest = await sha256Hex(rendered.bytes);
   if (signal.aborted) return provenCanceledOutcome();
   let artifact: ArtifactRef;
