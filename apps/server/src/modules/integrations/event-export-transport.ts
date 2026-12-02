@@ -38,6 +38,8 @@ export function pinnedLookup(addresses: readonly string[]) {
 
 export function outcomeFor(status: number): DeliveryOutcome {
   if (status >= 200 && status < 300) return { kind: "acknowledged", status };
+  if (status === 408) return { kind: "uncertain", reason: "request_timeout" };
+  if (status === 429) return { kind: "uncertain", reason: "rate_limited" };
   if (status >= 300 && status < 500) return { kind: "refused", status };
   return { kind: "uncertain", reason: "server_error" };
 }
@@ -50,7 +52,6 @@ export type DrainableResponse = {
   ): void;
   on(event: "end", listener: () => void): void;
   on(event: "error", listener: () => void): void;
-  on(event: "close", listener: () => void): void;
   destroy(): void;
   resume(): void;
 };
@@ -79,9 +80,6 @@ export function createResponseHandler(
       "error",
       () => settle({ kind: "uncertain", reason: "response_failed" }),
     );
-    response.on("close", () => {
-      if (!response.resume) return;
-    });
     response.resume();
   };
 }

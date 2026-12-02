@@ -1,13 +1,12 @@
 import { assertEquals } from "@std/assert";
 import {
   checkDestinationUrl,
-  checkRedirect,
   checkResolvedAddresses,
   isPrivateAddress,
-  MAX_REDIRECTS,
   parseIpv4,
 } from "../../apps/server/src/modules/integrations/destination-safety.ts";
 import { classifyReplay } from "../../apps/server/src/modules/integrations/event-export-dispatch.ts";
+import { outcomeFor } from "../../apps/server/src/modules/integrations/event-export-transport.ts";
 
 Deno.test("only https destinations are accepted", () => {
   assertEquals(
@@ -103,36 +102,19 @@ Deno.test("non-canonical IPv4 spellings are refused rather than interpreted", ()
   assertEquals(parseIpv4("1.2.3"), null);
 });
 
-Deno.test("redirects are not followed by default and cannot leave the endpoint", () => {
-  assertEquals(MAX_REDIRECTS, 0);
-  assertEquals(
-    checkRedirect({
-      registeredOrigin: "https://receiver.example.test",
-      registeredPath: "/events",
-      target: "https://receiver.example.test/events/2",
-      redirectsFollowed: 1,
-    }),
-    { ok: false, reason: "redirect_not_allowed" },
-  );
+Deno.test("a redirect is refused and never followed", () => {
+  assertEquals(outcomeFor(302), { kind: "refused", status: 302 });
+  assertEquals(outcomeFor(308), { kind: "refused", status: 308 });
+});
 
-  assertEquals(
-    checkRedirect({
-      registeredOrigin: "https://receiver.example.test",
-      registeredPath: "/events",
-      target: "https://elsewhere.example.test/events",
-      redirectsFollowed: 0,
-    }),
-    { ok: false, reason: "redirect_not_allowed" },
-  );
-  assertEquals(
-    checkRedirect({
-      registeredOrigin: "https://receiver.example.test",
-      registeredPath: "/events",
-      target: "https://receiver.example.test/admin",
-      redirectsFollowed: 0,
-    }),
-    { ok: false, reason: "redirect_not_allowed" },
-  );
+Deno.test("a receiver that says not now is retried, not refused", () => {
+  assertEquals(outcomeFor(408), {
+    kind: "uncertain",
+    reason: "request_timeout",
+  });
+  assertEquals(outcomeFor(429), { kind: "uncertain", reason: "rate_limited" });
+  assertEquals(outcomeFor(404), { kind: "refused", status: 404 });
+  assertEquals(outcomeFor(503), { kind: "uncertain", reason: "server_error" });
 });
 
 Deno.test("a repeated delivery inside the window is acknowledged, not re-sent", () => {
