@@ -55,9 +55,14 @@ export function createDestinationSecretReader(
                 as installation_owned,
               version.revision, version.key_id,
               version.ciphertext, version.nonce
-         from bakery.secret_versions as version
-         join bakery.secrets as secret on secret.id = version.secret_id
-        where version.id = $1`,
+         from bakery.secret_versions as pinned
+         join bakery.secrets as secret on secret.id = pinned.secret_id
+         join bakery.secret_versions as version
+           on version.id = secret.active_version_id
+        where pinned.id = $1
+          and secret.revoked_at is null
+          and (secret.expires_at is null or secret.expires_at > now())
+          and (version.expires_at is null or version.expires_at > now())`,
       [secretVersionId],
     );
     const row = result.rows[0];

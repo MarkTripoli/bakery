@@ -63,6 +63,13 @@ export function isPrivateIpv6(value: string): boolean {
   if (parsed[0] === 0xfe && (parsed[1]! & 0xc0) === 0xc0) return true;
   if ((parsed[0]! & 0xfe) === 0xfc) return true;
   if (parsed[0] === 0xff) return true;
+  if (parsed[0] === 0x01 && parsed[1] === 0x00 && isAllZero(parsed, 2, 8)) {
+    return true;
+  }
+  if (parsed[0] === 0x3f && parsed[1] === 0xff && (parsed[2]! & 0xf0) === 0) {
+    return true;
+  }
+  if (parsed[0] === 0x5f && parsed[1] === 0x00) return true;
 
   if (
     parsed[0] === 0x00 && parsed[1] === 0x64 && parsed[2] === 0xff &&

@@ -119,11 +119,11 @@ async function currentSecretVersion(
     `select version.id
        from bakery.secrets as secret
        join bakery.secret_versions as version
-         on version.secret_id = secret.id
+         on version.id = secret.active_version_id
       where secret.organization_id = $1 and secret.id = $2
-        and (version.expires_at is null or version.expires_at > now())
-      order by version.revision desc
-      limit 1`,
+        and secret.revoked_at is null
+        and (secret.expires_at is null or secret.expires_at > now())
+        and (version.expires_at is null or version.expires_at > now())`,
     [organizationId, secretId],
   );
   const id = result.rows[0]?.id;

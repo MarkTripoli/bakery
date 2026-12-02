@@ -96,6 +96,10 @@ export function armDeadline(
 
 export const EXPORT_TIMEOUT_MS = 10_000;
 
+export function connectHostname(url: URL): string {
+  return url.hostname.replace(/^\[(.*)\]$/, "$1");
+}
+
 export function createPinnedHttpsTransport(
   options: { readonly timeoutMs?: number } = {},
 ): DeliveryTransport {
@@ -119,7 +123,7 @@ export function createPinnedHttpsTransport(
         const outgoing = request(
           {
             protocol: plain ? "http:" : "https:",
-            hostname: url.hostname,
+            hostname: connectHostname(url),
             port: url.port === "" ? (plain ? 80 : 443) : Number(url.port),
             path: `${url.pathname}${url.search}`,
             method: "POST",

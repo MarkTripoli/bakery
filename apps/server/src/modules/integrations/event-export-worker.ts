@@ -160,6 +160,9 @@ export async function exportSourceEvent(
 
   const dispatchOne = async (row: SubscriptionRow, attempt: number) => {
     const secret = await dependencies.secretFor(row.secret_version_id);
+    if (secret === "") {
+      return { ok: false as const, reason: "signing_failed" as const };
+    }
     return await dispatchEventExport({
       snapshot: await loadAuthority(dependencies, event, row),
       subscription: {
