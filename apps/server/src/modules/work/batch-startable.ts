@@ -134,7 +134,8 @@ export function createBatchStartableHandler(
           and not exists (
             select 1 from jsonb_array_elements(report.checks) as pass_check
              where pass_check ->> 'status' <> 'pass'
-               and pass_check ->> 'id' not in ('intent_authorized', 'authority_live')
+               and pass_check ->> 'id'
+                 not in ('source_live', 'intent_authorized', 'authority_live')
           )
           and not exists (
             select 1 from bakery.ticket_requests as open_request

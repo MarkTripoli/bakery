@@ -67,20 +67,22 @@ async function readyIssue(fx: TicketFixture) {
   return { sourceId, id, seen };
 }
 
+async function readSource(fx: TicketFixture, sourceId: string) {
+  return await read<SourceView & { policyRevision: number }>(
+    await ticketCall(fx, "GET", `/v1/ticket-sources/${sourceId}`),
+    200,
+  );
+}
+
 async function switchSource(
   fx: TicketFixture,
   sourceId: string,
   enabled: boolean,
 ) {
-  const path = `/v1/ticket-sources/${sourceId}`;
-  const source = await read<SourceView>(
-    await ticketCall(fx, "GET", path),
-    200,
-  );
   await read(
-    await ticketCall(fx, "PATCH", path, {
+    await ticketCall(fx, "PATCH", `/v1/ticket-sources/${sourceId}`, {
       body: { enabled },
-      ifMatch: source.version,
+      ifMatch: (await readSource(fx, sourceId)).version,
     }),
     200,
   );
@@ -121,6 +123,48 @@ Deno.test("a ready issue stops reading ready while its repository is switched of
     await switchSource(fx, sourceId, true);
     assertEquals(await seen(), READY);
     assertEquals((await fx.counts(sourceId)).reports, reports);
+  }, { budget: true });
+});
+
+Deno.test("a check made while the repository is off does not keep blaming it once it is on", async () => {
+  await withTicketFixture(async (fx) => {
+    const { sourceId, id, seen } = await readyIssue(fx);
+    const source = () => readSource(fx, sourceId);
+    const ticket = async () =>
+      await read<TicketView>(
+        await ticketCall(fx, "GET", `/v1/external-tickets/${id}`),
+        200,
+      );
+
+    await switchSource(fx, sourceId, false);
+    await read(
+      await ticketCall(
+        fx,
+        "POST",
+        `/v1/external-tickets/${id}/readiness-checks`,
+        {
+          body: {
+            expectedSourcePolicyRevision: (await source()).policyRevision,
+          },
+        },
+      ),
+      201,
+    );
+    assertEquals(await seen(), { ...blockedBy("source_disabled"), version: 3 });
+
+    await switchSource(fx, sourceId, true);
+    assertEquals(await seen(), { ...READY, version: 3 });
+    const started = await read<{ disposition: string }>(
+      await ticketCall(fx, "POST", `/v1/external-tickets/${id}/requests`, {
+        body: {
+          intent: "start",
+          expectedSourcePolicyRevision: (await source()).policyRevision,
+          requirementsDigest: (await ticket()).requirementsDigest,
+        },
+      }),
+      201,
+    );
+    assertEquals(started.disposition, "admitted");
   }, { budget: true });
 });
 

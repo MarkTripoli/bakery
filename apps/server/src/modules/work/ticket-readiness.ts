@@ -332,13 +332,10 @@ export function takesIssues(source: SourceLiveness): boolean {
 }
 
 export function withSourceLiveness(
-  report: Pick<TicketReadinessReport, "verdict" | "checks">,
+  report: Pick<TicketReadinessReport, "checks">,
   source: SourceLiveness,
 ): Pick<TicketReadinessReport, "verdict" | "checks"> {
   const live = sourceLive(source);
-  if (live.status === "pass") {
-    return { verdict: report.verdict, checks: report.checks };
-  }
   const checks = report.checks.map((check) =>
     check.id === "source_live" ? { id: check.id, ...live } : check
   );
