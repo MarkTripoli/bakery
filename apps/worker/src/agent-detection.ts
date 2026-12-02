@@ -75,6 +75,7 @@ export type PlacementSignInTargets = (
 
 export type AcpAgentLocations = Readonly<{
   home: string;
+  probeDirectory?: string;
   findProgram: (program: string) => string | undefined;
 }>;
 
@@ -368,12 +369,20 @@ export class AgentDetector {
   ): Promise<DetectedAgent | null> {
     const locations = this.#acpLocations;
     if (locations === undefined) return null;
+    const cwd = source === "acp_registry"
+      ? locations.probeDirectory
+      : locations.home;
+    if (cwd === undefined) return null;
+    if (
+      source === "acp_registry" &&
+      readAcpRegistryAgent({ ...agent, displayName: agent.agentKey }) === null
+    ) return null;
     const executable = locations.findProgram(agent.program);
     if (executable === undefined) return null;
     const target: AgentProbeTarget = {
       agentKey: agent.agentKey,
       executable,
-      cwd: locations.home,
+      cwd,
       environment: { HOME: locations.home },
     };
     const version = await this.#run(

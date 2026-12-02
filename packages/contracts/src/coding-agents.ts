@@ -164,7 +164,46 @@ const ACP_REGISTRY_PLATFORMS = Object.freeze([
   "darwin-x86_64",
 ]);
 const ACP_PROGRAM_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
-const ACP_ARG_PATTERN = /^-{0,2}[A-Za-z0-9][A-Za-z0-9._=-]{0,62}$/;
+const ACP_REGISTRY_LAUNCH_ARGS: ReadonlySet<string> = new Set([
+  "acp",
+  "--acp",
+  "--experimental-acp",
+  "--stdio",
+]);
+const ACP_REFUSED_PROGRAMS: ReadonlySet<string> = new Set([
+  "sh",
+  "bash",
+  "zsh",
+  "dash",
+  "ksh",
+  "fish",
+  "csh",
+  "tcsh",
+  "env",
+  "node",
+  "nodejs",
+  "deno",
+  "bun",
+  "npx",
+  "npm",
+  "pnpm",
+  "yarn",
+  "uv",
+  "uvx",
+  "pip",
+  "pipx",
+  "ruby",
+  "perl",
+  "php",
+  "lua",
+  "java",
+  "sudo",
+  "su",
+  "xargs",
+  "busybox",
+  "osascript",
+]);
+const ACP_REFUSED_PROGRAM_PATTERN = /^(python|pypy|ruby|perl|php|lua)[0-9.]*$/;
 const ACP_DISPLAY_NAME_LIMIT = 80;
 
 function objectField(value: unknown, key: string): unknown {
@@ -173,7 +212,27 @@ function objectField(value: unknown, key: string): unknown {
     : undefined;
 }
 
+function registryProgramAllowed(agentSlug: string, program: string): boolean {
+  return ACP_PROGRAM_PATTERN.test(program) &&
+    !ACP_REFUSED_PROGRAMS.has(program) &&
+    !ACP_REFUSED_PROGRAM_PATTERN.test(program) &&
+    (program === agentSlug || `${program}-acp` === agentSlug ||
+      program === `${agentSlug}-acp`);
+}
+
+export function registryLaunchAllowed(
+  agentSlug: string,
+  program: string,
+  launchArgs: readonly string[],
+): boolean {
+  return registryProgramAllowed(agentSlug, program) &&
+    launchArgs.length <= 2 &&
+    new Set(launchArgs).size === launchArgs.length &&
+    launchArgs.every((arg) => ACP_REGISTRY_LAUNCH_ARGS.has(arg));
+}
+
 function registryLaunch(
+  agentSlug: string,
   distribution: unknown,
 ): { program: string; launchArgs: string[] } | null {
   const binary = objectField(distribution, "binary");
@@ -183,11 +242,8 @@ function registryLaunch(
     const args = objectField(target, "args") ?? [];
     if (typeof command !== "string" || !Array.isArray(args)) continue;
     const program = command.replace(/^\.\//, "");
-    if (!ACP_PROGRAM_PATTERN.test(program)) continue;
-    if (
-      args.length > 8 ||
-      !args.every((arg) => typeof arg === "string" && ACP_ARG_PATTERN.test(arg))
-    ) continue;
+    if (!args.every((arg) => typeof arg === "string")) continue;
+    if (!registryLaunchAllowed(agentSlug, program, args as string[])) continue;
     return { program, launchArgs: args as string[] };
   }
   return null;
@@ -212,9 +268,11 @@ export function readAcpRegistryAgent(value: {
 }): AcpRegistryAgent | null {
   if (
     !isAcpAgentKey(value.agentKey) ||
-    !ACP_PROGRAM_PATTERN.test(value.program) ||
-    value.launchArgs.length > 8 ||
-    !value.launchArgs.every((arg) => ACP_ARG_PATTERN.test(arg))
+    !registryLaunchAllowed(
+      value.agentKey.slice("acp:".length),
+      value.program,
+      value.launchArgs,
+    )
   ) return null;
   return Object.freeze({
     agentKey: value.agentKey,
@@ -234,7 +292,7 @@ export function acpRegistryAgents(registry: unknown): AcpRegistryAgent[] {
     const agentKey = `acp:${id}`;
     if (!isAcpAgentKey(agentKey) || found.has(agentKey)) continue;
     if (acpKnownAgent(agentKey) !== undefined) continue;
-    const launch = registryLaunch(objectField(entry, "distribution"));
+    const launch = registryLaunch(id, objectField(entry, "distribution"));
     if (launch === null) continue;
     found.set(
       agentKey,

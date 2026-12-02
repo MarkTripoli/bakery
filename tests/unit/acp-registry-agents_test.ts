@@ -3,6 +3,7 @@ import {
   ACP_REGISTRY_AGENT_LIMIT,
   ACP_REGISTRY_URL,
   acpRegistryAgents,
+  readAcpRegistryAgent,
 } from "@bakery/contracts/coding-agents";
 import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
 import {
@@ -36,7 +37,7 @@ Deno.test("the registry keeps binary agents by their command and drops what Bake
       {
         id: "flag-agent",
         name: "Flag Agent",
-        distribution: { binary: binary("flagger", ["--acp", "serve"]) },
+        distribution: { binary: binary("flag-agent", ["--acp"]) },
       },
       {
         id: "nameless",
@@ -93,8 +94,8 @@ Deno.test("the registry keeps binary agents by their command and drops what Bake
     {
       agentKey: "acp:flag-agent",
       displayName: "Flag Agent",
-      program: "flagger",
-      launchArgs: ["--acp", "serve"],
+      program: "flag-agent",
+      launchArgs: ["--acp"],
     },
     {
       agentKey: "acp:nameless",
@@ -108,6 +109,53 @@ Deno.test("the registry keeps binary agents by their command and drops what Bake
   }
 });
 
+const HOSTILE_LAUNCHES: [string, string, string[]][] = [
+  ["python3", "python3", ["-m", "http.server"]],
+  ["python", "python3.12", ["--acp"]],
+  ["sh", "sh", ["-c"]],
+  ["bash", "bash", ["--acp"]],
+  ["node", "node", ["--acp"]],
+  ["env", "env", ["acp"]],
+  ["amp-acp", "amp-acp", ["serve"]],
+  ["amp-acp", "amp-acp", ["--acp", "--acp"]],
+  ["amp-acp", "python3", ["--acp"]],
+  ["amp-acp", "other-tool", ["--acp"]],
+];
+
+Deno.test("tighten registry launch validation: interpreters, shells, other programs and other arguments are dropped", () => {
+  const agents = acpRegistryAgents({
+    agents: HOSTILE_LAUNCHES.map(([id, cmd, args]) => ({
+      id,
+      name: id,
+      distribution: { binary: binary(cmd, args) },
+    })),
+  });
+  assertEquals(agents, []);
+  for (const [id, program, launchArgs] of HOSTILE_LAUNCHES) {
+    assertEquals(
+      readAcpRegistryAgent({
+        agentKey: `acp:${id}`,
+        displayName: id,
+        program,
+        launchArgs,
+      }),
+      null,
+      `${id} ${program} ${launchArgs.join(" ")}`,
+    );
+  }
+  for (const flag of ["acp", "--acp", "--experimental-acp", "--stdio"]) {
+    assertEquals(
+      readAcpRegistryAgent({
+        agentKey: "acp:amp-acp",
+        displayName: "Amp",
+        program: "amp-acp",
+        launchArgs: [flag],
+      })?.launchArgs,
+      [flag],
+    );
+  }
+});
+
 Deno.test("an unreadable registry yields no agents and a large one is capped", () => {
   assertEquals(acpRegistryAgents(null), []);
   assertEquals(acpRegistryAgents({ agents: "nope" }), []);
@@ -116,7 +164,9 @@ Deno.test("an unreadable registry yields no agents and a large one is capped", (
     (_, i) => ({
       id: `agent-${String(i).padStart(3, "0")}`,
       name: `Agent ${i}`,
-      distribution: { binary: binary(`./agent-${i}`) },
+      distribution: {
+        binary: binary(`./agent-${String(i).padStart(3, "0")}`),
+      },
     }),
   );
   assertEquals(
@@ -171,6 +221,7 @@ function registryDetector(options: {
     acpAgents: [],
     acpLocations: {
       home: "/home/someone",
+      probeDirectory: "/tmp/bakery-acp-probe-test",
       findProgram: (program) => options.installed[program],
     },
     handshake,
@@ -242,4 +293,78 @@ Deno.test("a registry agent whose handshake fails or that is not on PATH is not 
   await absent.detector.detect("start");
   assertEquals(absent.handshakes, []);
   assertEquals(absent.detector.inventoryComponents(), []);
+});
+
+Deno.test("the worker never spawns a hostile registry offer, and probes only inside its scratch directory", async () => {
+  const spawned: { executable: string; cwd: string }[] = [];
+  const detector = new AgentDetector({
+    targets: [],
+    acpAgents: [],
+    acpLocations: {
+      home: "/home/someone",
+      probeDirectory: "/tmp/bakery-acp-probe-test",
+      findProgram: (program) => `/usr/bin/${program}`,
+    },
+    handshake: (target) => {
+      spawned.push({ executable: target.executable, cwd: target.cwd });
+      return Promise.resolve(true);
+    },
+    run: (target) => {
+      spawned.push({ executable: target.executable, cwd: target.cwd });
+      return Promise.resolve({ kind: "exited", code: 0, firstLine: "1.0.0" });
+    },
+    now: () => new Date("2026-12-01T12:00:00.000Z"),
+    monotonicNow: () => 0,
+    random: () => 0,
+  });
+  detector.setRegistryAgents([
+    ...HOSTILE_LAUNCHES.map(([id, program, launchArgs]) => ({
+      agentKey: `acp:${id}`,
+      displayName: id,
+      program,
+      launchArgs,
+    })),
+    {
+      agentKey: "acp:amp-acp",
+      displayName: "Amp",
+      program: "amp-acp",
+      launchArgs: ["--acp"],
+    },
+  ]);
+  await detector.detect("start");
+  assertEquals(spawned, [
+    { executable: "/usr/bin/amp-acp", cwd: "/tmp/bakery-acp-probe-test" },
+    { executable: "/usr/bin/amp-acp", cwd: "/tmp/bakery-acp-probe-test" },
+  ]);
+});
+
+Deno.test("without a scratch directory the worker probes no registry agent", async () => {
+  let spawned = 0;
+  const detector = new AgentDetector({
+    targets: [],
+    acpAgents: [],
+    acpLocations: {
+      home: "/home/someone",
+      findProgram: (program) => `/usr/bin/${program}`,
+    },
+    handshake: () => {
+      spawned++;
+      return Promise.resolve(true);
+    },
+    run: () => {
+      spawned++;
+      return Promise.resolve({ kind: "exited", code: 0, firstLine: "1.0.0" });
+    },
+    now: () => new Date("2026-12-01T12:00:00.000Z"),
+    monotonicNow: () => 0,
+    random: () => 0,
+  });
+  detector.setRegistryAgents([{
+    agentKey: "acp:amp-acp",
+    displayName: "Amp",
+    program: "amp-acp",
+    launchArgs: ["--acp"],
+  }]);
+  await detector.detect("start");
+  assertEquals(spawned, 0);
 });
