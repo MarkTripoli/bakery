@@ -93,6 +93,18 @@ export function withBinding(
   return { ...bindings, [name]: versionId };
 }
 
+export function rebindSkill(
+  bindings: SkillBindings,
+  fromVersionIds: readonly string[],
+  toVersionId: string,
+): SkillBindings {
+  return Object.fromEntries(
+    Object.entries(bindings).map((
+      [name, id],
+    ) => [name, fromVersionIds.includes(id) ? toVersionId : id]),
+  );
+}
+
 export function withoutBinding(
   bindings: SkillBindings,
   name: string,

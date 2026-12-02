@@ -261,6 +261,21 @@ export function usedByGroups(items: readonly SkillUsage[]): {
   };
 }
 
+export function agentsBehind(
+  items: readonly SkillUsage[],
+  versionInUse: ReadonlyMap<string, string | null>,
+  skill: Pick<SkillResponse, "enabled" | "activeRevision">,
+  versions: readonly Pick<SkillVersionResponse, "id" | "revision">[],
+): SkillUsage[] {
+  const given = skill.activeRevision;
+  if (!skill.enabled || given === null) return [];
+  return items.filter((item) =>
+    item.kind === "agent" &&
+    versionInUse.get(item.definitionId) === item.versionId &&
+    pinnedRevisions(item, versions).some((revision) => revision < given)
+  );
+}
+
 /**
  * The revisions of this skill that a usage row pins, once each and in order.
  * One the page cannot name is left out, so the line never shows a guess.

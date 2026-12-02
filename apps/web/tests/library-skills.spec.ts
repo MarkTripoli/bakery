@@ -590,14 +590,19 @@ for (
       const usedBy = page.getByTestId("skill-used-by");
       await expect(usedBy.getByText("Agents")).toBeVisible();
       // Each row says which version of this skill it pins.
-      await expect(usedBy.getByText("Reviewer, version 4 · uses version 1"))
+      await expect(usedBy.getByText("Version 4, uses version 1"))
+        .toBeVisible();
+      await expect(usedBy.getByRole("link", { name: "Reviewer" }).first())
         .toBeVisible();
       await expect(usedBy.getByText("Workflows")).toBeVisible();
       await expect(
-        usedBy.getByText("Nightly build, version 7 · uses versions 1 and 2"),
+        usedBy.getByText("Version 7, uses versions 1 and 2"),
       ).toBeVisible();
-      await expect(usedBy.getByText("Release, version 2 · uses version 1"))
-        .toBeVisible();
+      await expect(
+        usedBy.getByRole("listitem").filter({ hasText: "Release" }).getByText(
+          "Version 2, uses version 1",
+        ),
+      ).toBeVisible();
       await expect(page.getByTestId("skill-access")).toHaveCount(0);
       await expect(page.getByTestId("skill-origin").getByText("Written here"))
         .toBeVisible();
