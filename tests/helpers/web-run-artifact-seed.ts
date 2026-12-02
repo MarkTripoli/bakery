@@ -204,7 +204,7 @@ async function seed(database: PgDatabase, email: string) {
       await transaction.query(
         `insert into bakery.artifact_versions
            (id, organization_id, artifact_id, task_id, run_step_id, revision, author_id,
-            subject_head_sha, subject_base_sha, step_key, metadata, content, sha256,
+            subject_revision, subject_base_revision, step_key, metadata, content, sha256,
             size_bytes, media_type, retention_class, expires_at)
          values ($1, $2, $3, $4, $5, 1, $6, $7, $8, 'implement',
                  '{"seeded":"fs06-db-seeded"}'::jsonb, $9, $10, $11, $12,

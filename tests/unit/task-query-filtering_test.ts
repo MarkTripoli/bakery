@@ -35,7 +35,7 @@ function row(id: string, title = "Inbox task") {
     repository_profile_digest: null,
     observation_id: null,
     observation_digest: null,
-    base_sha: null,
+    base_revision: null,
     cursor_created_at: "2026-01-02T00:00:00.000000Z",
   };
 }

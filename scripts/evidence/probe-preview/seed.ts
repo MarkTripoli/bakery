@@ -358,7 +358,7 @@ async function writeArtifact(input: {
   const versionId = (await q<{ id: string }>(
     `insert into bakery.artifact_versions
        (organization_id, artifact_id, task_id, run_step_id, revision, author_id,
-        subject_head_sha, subject_base_sha, step_key, metadata, content, sha256,
+        subject_revision, subject_base_revision, step_key, metadata, content, sha256,
         size_bytes, media_type)
      values ($1, $2, $3, $4, 1, $5, null, null, null, '{}'::jsonb, $6, $7, $8, $9)
      returning id`,

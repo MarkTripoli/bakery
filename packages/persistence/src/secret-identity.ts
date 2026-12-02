@@ -83,7 +83,7 @@ type OperationRow = {
   current_profile_digest: string | null;
   current_observation_id: string | null;
   current_observation_digest: string | null;
-  current_base_sha: string | null;
+  current_base_revision: string | null;
   job_action: string;
   job_input: unknown;
   job_fence: string | number;
@@ -296,7 +296,7 @@ async function loadOperation(
             run.repository_profile_digest as current_profile_digest,
             run.observation_id as current_observation_id,
             run.observation_digest as current_observation_digest,
-            run.base_sha as current_base_sha,
+            run.base_revision as current_base_revision,
             job.action as job_action, job.input as job_input,
             job.current_fence as job_fence,
             attempt.worker_host_id as attempt_worker_host_id,
@@ -410,7 +410,7 @@ function bindingCode(
     row.current_profile_digest !== row.repository_profile_digest ||
     row.current_observation_id !== row.observation_id ||
     row.current_observation_digest !== row.observation_digest ||
-    row.current_base_sha !== row.base_sha ||
+    row.current_base_revision !== row.base_sha ||
     row.job_action !== WORKER_ACTION || row.provider !== PROVIDER ||
     row.action !== POLICY_ACTION
   ) return "INPUT_DIGEST_MISMATCH";
@@ -534,7 +534,7 @@ export async function prepareIdentityOperation(
     `select job.application_id, job.repository_id,
             job.repository_profile_id, job.repository_profile_revision,
             job.repository_profile_digest, job.observation_id,
-            job.observation_digest, job.base_sha,
+            job.observation_digest, job.base_revision as base_sha,
             run.id as run_id, step.id as run_step_id,
             run.requested_by, job.action, job.input as job_input,
             attempt.worker_host_id as attempt_worker_host_id,

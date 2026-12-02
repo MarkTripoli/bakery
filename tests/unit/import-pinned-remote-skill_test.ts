@@ -251,7 +251,7 @@ Deno.test("Run projection preserves workflow compatibility and import null owner
     repository_profile_digest: null,
     observation_id: null,
     observation_digest: null,
-    base_sha: null,
+    base_revision: null,
     workspace_base_sha: null,
     requested_by: "00000000-0000-4000-8000-000000000004",
     inngest_run_id: null,

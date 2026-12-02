@@ -2867,7 +2867,7 @@ Deno.test("artifact import ignores Git replacement refs for pinned provenance", 
       }>(
         `select version.sha256,
                 encode(version.content, 'hex') as "contentHex",
-                version.subject_head_sha as "subjectHeadSha",
+                version.subject_revision as "subjectHeadSha",
                 version.metadata->>'commitSha' as "metadataCommitSha",
                 audit.details->>'blobSha' as "auditBlobSha"
            from bakery.artifact_versions as version
@@ -2935,7 +2935,7 @@ Deno.test("artifact import normalizes uppercase pinned commit replay metadata", 
       subjectHeadSha: string;
       metadataCommitSha: string;
     }>(
-      `select version.subject_head_sha as "subjectHeadSha",
+      `select version.subject_revision as "subjectHeadSha",
               version.metadata->>'commitSha' as "metadataCommitSha"
          from bakery.artifact_versions as version
         where version.organization_id=$1 and version.artifact_id=$2`,
@@ -3397,7 +3397,7 @@ Deno.test("authenticated content and extraction preserve bytes, validators, rang
       const malformedVersion = await fixture.pgDatabase.query<{ id: string }>(
         `insert into bakery.artifact_versions (
            organization_id, artifact_id, task_id, run_step_id, revision,
-           author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+           author_id, subject_revision, subject_base_revision, step_key, metadata,
            content, sha256, size_bytes, media_type
          ) values ($1, $2, $3, null, 1, $4, null, null, null, $5, $6, $7, $8, $9)
          returning id`,
@@ -3441,7 +3441,7 @@ Deno.test("authenticated content and extraction preserve bytes, validators, rang
       >(
         `insert into bakery.artifact_versions (
            organization_id, artifact_id, task_id, run_step_id, revision,
-           author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+           author_id, subject_revision, subject_base_revision, step_key, metadata,
            content, sha256, size_bytes, media_type
          ) values ($1, $2, $3, null, 1, $4, null, null, null, $5, $6, $7, $8, $9)
          returning id`,

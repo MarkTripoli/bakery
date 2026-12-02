@@ -607,8 +607,14 @@ compile-time one-writer check across parallel lanes are the next slices.
 | Other packs, later                        | For example a media pack: media kinds, a render check, a publish family                                                                                                                                                                            |
 
 The boundary test: no kernel module imports the delivery pack, and no kernel
-table has a column that only means something for git (today `tasks.base_sha` and
-`artifact_versions.subject_head_sha` fail it).
+table has a column that only means something for git.
+
+**As shipped (#438).** Tasks, runs and jobs name the pinned starting revision
+`base_revision`, artifact versions `subject_revision` and
+`subject_base_revision`, and previews `revision`. The commit columns that remain
+belong to repository, delivery and release tables.
+`tests/integration/workspace-revision-chain_test.ts` fails when any other table
+gains a column named for git.
 
 The review loop module landed in `apps/server/src/modules/review-loop/` (#440):
 the findings convention, the progress rule and caps, the rounds a decision

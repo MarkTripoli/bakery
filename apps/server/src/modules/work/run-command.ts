@@ -128,7 +128,7 @@ type TaskAdmissionRow = {
   repository_profile_digest: string | null;
   observation_id: string | null;
   observation_digest: string | null;
-  base_sha: string | null;
+  base_revision: string | null;
   approval_policy: unknown;
   planning_only: boolean;
 };
@@ -182,15 +182,6 @@ const HARNESS_ACTIONS: readonly string[] = Object.freeze(
     }),
 );
 
-/**
- * SQL column `workspace_base_sha` for the run row `runRef` (a table alias or
- * name already in scope, such as `run` or `workflow_runs`): the commit the
- * run's first completed harness step started from, as its worker reported it
- * in the step output. The first completed harness step decides; a base that is
- * not a git SHA yields null rather than a later step's base. `base_sha` stays
- * the admission pin of the inspected observation, so this is read, never
- * written to `workflow_runs`.
- */
 export function runWorkspaceBaseShaColumn(runRef: string): string {
   if (!/^[a-z][a-z0-9_]*$/.test(runRef)) {
     throw new Error("WORK_RUN_REFERENCE_INVALID");
@@ -220,7 +211,7 @@ type RunBaseRow = {
   repository_profile_digest: string | null;
   observation_id: string | null;
   observation_digest: string | null;
-  base_sha: string | null;
+  base_revision: string | null;
   workspace_base_sha: string | null;
   requested_by: string;
   inngest_run_id: string | null;
@@ -587,7 +578,7 @@ export function toRun(
     repositoryProfileDigest: row.repository_profile_digest,
     observationId: row.observation_id,
     observationDigest: row.observation_digest,
-    baseSha: row.base_sha,
+    baseSha: row.base_revision,
     workspaceBaseSha: row.workspace_base_sha,
     requestedBy: row.requested_by,
     inngestRunId: row.inngest_run_id,
@@ -698,7 +689,7 @@ async function loadTaskForAdmission(
             parent_task_id, priority, created_by, created_at, updated_at,
             description, task_type, status, archived_at, current_run_id, version,
             repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha,
+            repository_profile_digest, observation_id, observation_digest, base_revision,
             approval_policy, planning_only
        from bakery.tasks
       where organization_id = $1 and id = $2
@@ -876,7 +867,7 @@ async function loadProfile(
       repositoryProfileDigest: task.repository_profile_digest,
       observationId: task.observation_id,
       observationDigest: task.observation_digest,
-      baseSha: task.base_sha,
+      baseSha: task.base_revision,
     },
   );
   return {
@@ -1378,7 +1369,7 @@ export async function createRunCommand(
        repository_profile_id, requested_by, status, snapshot,
        budget_limit_usd, application_id, repository_id,
        repository_profile_revision, repository_profile_digest,
-       observation_id, observation_digest, base_sha, environment, placement,
+       observation_id, observation_digest, base_revision, environment, placement,
        version
      ) values (
        $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11, $12, $13, $14, $15, $16, $17,
@@ -1386,7 +1377,7 @@ export async function createRunCommand(
      )
      returning id, kind, task_id, workflow_version_id, skill_source_id,
        repository_profile_id, repository_profile_revision,
-       repository_profile_digest, observation_id, observation_digest, base_sha,
+       repository_profile_digest, observation_id, observation_digest, base_revision,
        null::text as workspace_base_sha,
        requested_by, inngest_run_id, status, budget_limit_usd, environment,
        started_at, finished_at, created_at, updated_at, version`,

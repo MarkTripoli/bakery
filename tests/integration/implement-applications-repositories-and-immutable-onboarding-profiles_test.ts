@@ -549,13 +549,13 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
   const { owner, appPg, legacyJob } = fixture;
   try {
     const legacyJobRows = await owner`
-      select repository_id, observation_id, observation_digest, base_sha
+      select repository_id, observation_id, observation_digest, base_revision
         from bakery.jobs
        where id = ${legacyJob.jobId}`;
     assertEquals(legacyJobRows[0]?.repository_id, legacyJob.repositoryId);
     assertEquals(legacyJobRows[0]?.observation_id, null);
     assertEquals(legacyJobRows[0]?.observation_digest, null);
-    assertEquals(legacyJobRows[0]?.base_sha, null);
+    assertEquals(legacyJobRows[0]?.base_revision, null);
     const legacyProfileRows = await owner`
       select p.application_id, p.config, p.digest, p.revision,
              r.active_profile_id
@@ -1490,7 +1490,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         id, organization_id, application_id, repository_id, conversation_id,
         title, description, task_type, status, priority, created_by,
         repository_profile_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${completeTaskId}, ${organizationAId}, ${applicationA.id},
         ${repositoryA.id}, ${completeConversationId}, 'Complete pin task',
@@ -1512,7 +1512,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         id, organization_id, application_id, repository_id, conversation_id,
         title, description, task_type, status, priority, created_by,
         repository_profile_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${v1TaskId}, ${organizationAId}, ${applicationA.id}, ${repositoryA.id},
         ${v1ConversationId}, 'Unobserved v1 task', '', 'feature', 'draft', 50,
@@ -1589,7 +1589,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, application_id, repository_id, conversation_id,
             title, description, task_type, status, priority, created_by,
             repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${applicationA.id},
             ${repositoryA.id}, ${completeConversationId}, 'Wrong task profile digest',
@@ -1612,7 +1612,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, application_id, repository_id, conversation_id,
             title, description, task_type, status, priority, created_by,
             repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${applicationA.id},
             ${repositoryA.id}, ${completeConversationId},
@@ -1635,7 +1635,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, application_id, repository_id, conversation_id,
             title, description, task_type, status, priority, created_by,
             repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${applicationA.id},
             ${repositoryA.id}, ${completeConversationId}, 'Wrong task base SHA',
@@ -1667,7 +1667,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           title, description, task_type, status, priority, created_by,
           repository_profile_id, repository_profile_revision,
           repository_profile_digest, observation_id, observation_digest,
-          base_sha
+          base_revision
         ) values (
           ${crypto.randomUUID()}, ${organizationAId}, ${applicationA.id},
           ${repositoryA.id}, ${partialConversationId}, 'Partial profile task',
@@ -1687,7 +1687,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           title, description, task_type, status, priority, created_by,
           repository_profile_id, repository_profile_revision,
           repository_profile_digest, observation_id, observation_digest,
-          base_sha
+          base_revision
         ) values (
           ${partialTaskId}, ${organizationAId}, ${applicationA.id},
           ${repositoryA.id}, ${partialConversationId}, 'Partial pin task',
@@ -1719,7 +1719,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             title, description, task_type, status, priority, created_by,
             repository_profile_id, repository_profile_revision,
             repository_profile_digest, observation_id, observation_digest,
-            base_sha
+            base_revision
           ) values (
             ${mismatchedTaskId}, ${organizationAId}, ${applicationA.id},
             ${repositoryA.id}, ${mismatchedConversationId}, 'Mismatched pin task',
@@ -1759,7 +1759,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         id, organization_id, task_id, workflow_version_id,
         repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
         application_id, repository_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${completeRunId}, ${organizationAId}, ${completeTaskId},
         ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1773,7 +1773,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         id, organization_id, task_id, workflow_version_id,
         repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
         application_id, repository_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${v1RunId}, ${organizationAId}, ${v1TaskId}, ${workflowVersionId},
         ${profileA.id}, ${principalAId}, 'queued', ${owner.json({})}, 0,
@@ -1787,7 +1787,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, task_id, workflow_version_id,
             repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
             application_id, repository_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeTaskId},
             ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1810,7 +1810,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, task_id, workflow_version_id,
             repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
             application_id, repository_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeTaskId},
             ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1833,7 +1833,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, task_id, workflow_version_id,
             repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
             application_id, repository_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeTaskId},
             ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1855,7 +1855,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           id, organization_id, task_id, workflow_version_id,
           repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
           application_id, repository_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${crypto.randomUUID()}, ${organizationAId}, ${completeTaskId},
           ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1875,7 +1875,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           id, organization_id, task_id, workflow_version_id,
           repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
           application_id, repository_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${partialRunId}, ${organizationAId}, ${completeTaskId},
           ${workflowVersionId}, ${v2ProfileId}, ${principalAId}, 'queued',
@@ -1897,7 +1897,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
             id, organization_id, task_id, workflow_version_id,
             repository_profile_id, requested_by, status, snapshot, budget_limit_usd,
             application_id, repository_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeTaskId},
             ${workflowVersionId}, ${blockedProfileId}, ${principalAId}, 'queued',
@@ -1926,7 +1926,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       insert into bakery.jobs (
         id, organization_id, run_step_id, repository_id, action,
         application_id, repository_profile_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${completeJobId}, ${organizationAId}, ${completeRunStepId},
         ${repositoryA.id}, 'complete', ${applicationA.id}, ${v2ProfileId}, 3,
@@ -1946,7 +1946,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
       insert into bakery.jobs (
         id, organization_id, run_step_id, repository_id, action,
         application_id, repository_profile_id, repository_profile_revision,
-        repository_profile_digest, observation_id, observation_digest, base_sha
+        repository_profile_digest, observation_id, observation_digest, base_revision
       ) values (
         ${v1JobId}, ${organizationAId}, ${v1RunStepId}, ${repositoryA.id},
         'v1', ${applicationA.id}, ${profileA.id}, 1, ${profileADigest},
@@ -1958,7 +1958,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           insert into bakery.jobs (
             id, organization_id, run_step_id, repository_id, action,
             application_id, repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeRunStepId},
             ${repositoryA.id}, 'wrong-profile-digest', ${applicationA.id},
@@ -1979,7 +1979,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           insert into bakery.jobs (
             id, organization_id, run_step_id, repository_id, action,
             application_id, repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeRunStepId},
             ${repositoryA.id}, 'wrong-observation-digest', ${applicationA.id},
@@ -2000,7 +2000,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           insert into bakery.jobs (
             id, organization_id, run_step_id, repository_id, action,
             application_id, repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${completeRunStepId},
             ${repositoryA.id}, 'wrong-base-sha', ${applicationA.id},
@@ -2029,7 +2029,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         insert into bakery.jobs (
           id, organization_id, run_step_id, repository_id, action,
           application_id, repository_profile_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${crypto.randomUUID()}, ${organizationAId}, ${partialRunStepId},
           ${repositoryA.id}, 'partial-profile', ${applicationA.id},
@@ -2046,7 +2046,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
         insert into bakery.jobs (
           id, organization_id, run_step_id, repository_id, action,
           application_id, repository_profile_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${partialJobId}, ${organizationAId}, ${partialRunStepId},
           ${repositoryA.id}, 'partial', ${applicationA.id}, ${v2ProfileId}, 3,
@@ -2074,7 +2074,7 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
           insert into bakery.jobs (
             id, organization_id, run_step_id, repository_id, action,
             application_id, repository_profile_id, repository_profile_revision,
-            repository_profile_digest, observation_id, observation_digest, base_sha
+            repository_profile_digest, observation_id, observation_digest, base_revision
           ) values (
             ${crypto.randomUUID()}, ${organizationAId}, ${mismatchedRunStepId},
             ${repositoryA.id}, 'mismatched', ${applicationA.id},
@@ -2091,9 +2091,9 @@ Deno.test("Projects Phase 1 persists tenant-safe identity and rejects manual obs
 
     const completePinRows = await owner`
       select
-        (select base_sha from bakery.tasks where id = ${completeTaskId}) as task_base_sha,
-        (select base_sha from bakery.workflow_runs where id = ${completeRunId}) as run_base_sha,
-        (select base_sha from bakery.jobs where id = ${completeJobId}) as job_base_sha`;
+        (select base_revision from bakery.tasks where id = ${completeTaskId}) as task_base_sha,
+        (select base_revision from bakery.workflow_runs where id = ${completeRunId}) as run_base_sha,
+        (select base_revision from bakery.jobs where id = ${completeJobId}) as job_base_sha`;
     assertEquals(completePinRows[0]?.task_base_sha, pinBaseSha);
     assertEquals(completePinRows[0]?.run_base_sha, pinBaseSha);
     assertEquals(completePinRows[0]?.job_base_sha, pinBaseSha);
@@ -2415,7 +2415,7 @@ Deno.test(
           repository_profile_digest as "profileDigest",
           observation_id as "observationId",
           observation_digest as "observationDigest",
-          base_sha as "baseSha",
+          base_revision as "baseSha",
           action, input, status, max_attempts as "maxAttempts"
           from bakery.jobs
          where organization_id = ${legacyJob.organizationId}
@@ -2820,7 +2820,7 @@ Deno.test(
           repository_profile_digest as "profileDigest",
           observation_id as "observationId",
           observation_digest as "observationDigest",
-          base_sha as "baseSha",
+          base_revision as "baseSha",
           action, input, status, max_attempts as "maxAttempts"
           from bakery.jobs
          where organization_id = ${legacyJob.organizationId}
@@ -2904,7 +2904,7 @@ Deno.test(
       const cloudRunRows = await owner`
         select application_id, repository_id, repository_profile_id,
           repository_profile_revision, repository_profile_digest,
-          observation_id, observation_digest, base_sha, status,
+          observation_id, observation_digest, base_revision, status,
           snapshot->>'executionMode' as execution_mode,
           snapshot->'repositoryProfile' as repository_profile
           from bakery.workflow_runs where id = ${cloudRun.id}`;
@@ -2916,7 +2916,7 @@ Deno.test(
         repository_profile_digest: null,
         observation_id: null,
         observation_digest: null,
-        base_sha: null,
+        base_revision: null,
         status: "queued",
         execution_mode: "cloud_only",
         repository_profile: null,
@@ -2976,7 +2976,7 @@ Deno.test(
           id, organization_id, application_id, repository_id, conversation_id,
           title, description, task_type, status, priority, created_by,
           repository_profile_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${v2TaskId}, ${legacyJob.organizationId}, ${legacyJob.applicationId},
           ${legacyJob.repositoryId}, ${v2ConversationId}, 'Issue 46 observed v2',
@@ -3006,7 +3006,7 @@ Deno.test(
           repository_profile_id, requested_by, status, snapshot,
           budget_limit_usd, application_id, repository_id,
           repository_profile_revision, repository_profile_digest,
-          observation_id, observation_digest, base_sha
+          observation_id, observation_digest, base_revision
         ) values (
           ${v2RunId}, ${legacyJob.organizationId}, ${v2TaskId},
           ${workflowVersionId}, ${v2ProfileId}, ${legacyJob.principalId},
@@ -3075,7 +3075,7 @@ Deno.test(
           repository_profile_digest as "profileDigest",
           observation_id as "observationId",
           observation_digest as "observationDigest",
-          base_sha as "baseSha",
+          base_revision as "baseSha",
           action, input, status, max_attempts as "maxAttempts"
           from bakery.jobs
          where organization_id = ${legacyJob.organizationId}
@@ -3102,7 +3102,7 @@ Deno.test(
         insert into bakery.jobs (
           id, organization_id, run_step_id, repository_id, action, input,
           application_id, repository_profile_id, repository_profile_revision,
-          repository_profile_digest, observation_id, observation_digest, base_sha
+          repository_profile_digest, observation_id, observation_digest, base_revision
         ) values (
           ${seededJobId}, ${legacyJob.organizationId}, ${v2RunStepId}, ${legacyJob.repositoryId},
           'quality.check', ${
@@ -5612,7 +5612,7 @@ Deno.test("Observed task/run/job pins survive reinspection and incapable authent
         job.repository_profile_digest,
         job.observation_id,
         job.observation_digest,
-        job.base_sha,
+        job.base_revision,
       ], [
         pins.repositoryProfileId,
         pins.repositoryProfileRevision,
@@ -6773,7 +6773,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
     };
     const [run] = await owner`
       select snapshot, repository_profile_id as "profileId", repository_profile_revision as revision,
-        repository_profile_digest as digest, observation_id as observation, observation_digest as observation_digest, base_sha
+        repository_profile_digest as digest, observation_id as observation, observation_digest as observation_digest, base_revision
       from bakery.workflow_runs where id = ${legacyJob.runId}`;
     assertEquals(run.snapshot, {
       ...oldSnapshot,
@@ -6785,7 +6785,7 @@ Deno.test("Data migration 0049 preserves frozen v1 execution, replay bytes and c
       run.digest,
       run.observation,
       run.observation_digest,
-      run.base_sha,
+      run.base_revision,
     ], [legacyJob.profileId, 1, profileDigest, null, null, null]);
     const [job] = await owner`
       select input, requirements, application_id as "applicationId", repository_profile_id as "profileId",

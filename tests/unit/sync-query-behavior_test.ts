@@ -268,7 +268,7 @@ function taskRow(description: string, id = taskId): TaskRow {
     repository_profile_digest: null,
     observation_id: null,
     observation_digest: null,
-    base_sha: null,
+    base_revision: null,
     approval_policy: null,
     planning_only: false,
   };
