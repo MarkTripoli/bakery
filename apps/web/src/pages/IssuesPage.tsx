@@ -11,6 +11,7 @@ import {
   connectionRepositoriesQueryOptions,
   effectiveAccessQueryOptions,
   externalTicketsPagesQueryOptions,
+  repositoriesAllQueryOptions,
   ticketSourcesListQueryOptions,
 } from "../api/query.ts";
 import { asyncKindForError, isForbiddenFailure } from "../app/async-state.ts";
@@ -102,6 +103,7 @@ export function IssuesPage() {
     }),
   );
   const sources = useQuery(ticketSourcesListQueryOptions(api, scope));
+  const projectRepositories = useQuery(repositoriesAllQueryOptions(api, scope));
   const access = useQuery(effectiveAccessQueryOptions(api, scope));
   const isAdmin = access.data?.role === "admin";
   // Batches (#58): a live batch in the repository in view is said under the
@@ -126,8 +128,14 @@ export function IssuesPage() {
   );
   const batchRepositories = new Map<string, string>();
   for (const source of sources.data?.items ?? []) {
-    if (source.repositoryId !== null) {
-      batchRepositories.set(source.repositoryId, source.externalContainerId);
+    const repository = projectRepositories.data?.find((entry) =>
+      entry.id === source.repositoryId
+    );
+    if (repository !== undefined) {
+      batchRepositories.set(
+        repository.id,
+        `${repository.owner}/${repository.name}`,
+      );
     }
   }
   // Name the repository only when the list shows more than one.

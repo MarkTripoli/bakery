@@ -891,6 +891,37 @@ export async function issuesFixture(page: Page, options: Options = {}) {
     },
   );
   await page.route(
+    (url) => url.pathname === "/v1/repositories",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            { id: uuid(903), name: "web" },
+            ...(options.secondSource ? [{ id: uuid(913), name: "api" }] : []),
+          ].map(({ id, name }) => ({
+            id,
+            applicationId: uuid(904),
+            slug: null,
+            integrationConnectionId: uuid(901),
+            providerRepoId: id,
+            owner: "acme",
+            name,
+            defaultBranch: "main",
+            activeProfileId: null,
+            archivedAt: null,
+            createdAt: stamp,
+            updatedAt: stamp,
+            nextProfileRevision: 1,
+            standing: "ready",
+            version: 1,
+          })),
+          nextCursor: null,
+        }),
+      }),
+  );
+  await page.route(
     (url) => /^\/v1\/repositories\/[^/]+$/.test(url.pathname),
     (route) => {
       const id = new URL(route.request().url()).pathname.split("/")[3]!;

@@ -87,8 +87,7 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
                 resourceId: change.row.resource!.id,
                 applicationId: change.row.repository.applicationId,
                 repositoryId: change.row.repository.id,
-                externalContainerId:
-                  `${change.row.repository.owner}/${change.row.repository.name}`,
+                externalContainerId: change.row.resource!.externalId,
                 policy: policyOf(change.draft, null),
               },
               idempotencyKey: crypto.randomUUID(),
