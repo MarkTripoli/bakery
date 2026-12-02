@@ -318,6 +318,9 @@ async function migrateBatch(
 export const frozenExecutionContextBackfill: DataMigration = {
   version: "0049_issue46_frozen_execution_context",
   source: new URL(import.meta.url),
+  replacedSourceChecksums: [
+    "e994061283f131da01f951f22b9f2e1124317495bf895783c093d7d302e70d3e",
+  ],
   async run(connection, options): Promise<boolean> {
     let progress = progressByConnection.get(connection) ??
       { phase: "runs" as const, cursor: null };
