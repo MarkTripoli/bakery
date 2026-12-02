@@ -436,14 +436,13 @@ export function ageOf(
 /** The health of a repository's GitHub connection, as the sources report it. */
 export type SourceHealth = "unknown" | "healthy" | "degraded" | "auth_required";
 
-/** What the page tells about GitHub: the worst trouble among the repositories read. */
-export type GitHubTrouble = "authRequired" | "degraded" | "unknown";
+export type SourceTrouble = "authRequired" | "degraded" | "unknown";
 
-export type UnreadableGitHub = Exclude<GitHubTrouble, "unknown">;
+export type UnreadableTrouble = Exclude<SourceTrouble, "unknown">;
 
 export function unreadableOf(
-  trouble: GitHubTrouble | null,
-): UnreadableGitHub | null {
+  trouble: SourceTrouble | null,
+): UnreadableTrouble | null {
   return trouble === "unknown" ? null : trouble;
 }
 
@@ -453,7 +452,7 @@ export function unreadableOf(
  */
 export function troubleOf(
   healths: readonly SourceHealth[],
-): GitHubTrouble | null {
+): SourceTrouble | null {
   if (healths.includes("auth_required")) return "authRequired";
   if (healths.includes("degraded")) return "degraded";
   if (healths.length > 0 && !healths.includes("healthy")) return "unknown";

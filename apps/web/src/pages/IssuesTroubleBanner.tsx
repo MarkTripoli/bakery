@@ -1,14 +1,14 @@
 import { useNavigate } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import type { UnreadableGitHub } from "./issue-state.ts";
+import type { UnreadableTrouble } from "./issue-state.ts";
 
 export function IssuesTroubleBanner(
   { admin, refreshRefused, subject = "list", trouble }: {
     readonly admin: boolean;
     readonly refreshRefused: boolean;
     readonly subject?: "list" | "issue";
-    readonly trouble: UnreadableGitHub;
+    readonly trouble: UnreadableTrouble;
   },
 ) {
   const { translate } = useI18n();
