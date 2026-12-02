@@ -904,6 +904,7 @@ export function MachineDetailPage(
                                 bannerAgent={agentBannerRow?.agent ?? null}
                                 signIn={signIn}
                                 checkNow={checkNow}
+                                change={softwareChange}
                                 formatTime={formatDate}
                                 translate={translate}
                               />

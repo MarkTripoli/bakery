@@ -144,6 +144,25 @@ export function SoftwareOperationCard(
   );
 }
 
+export function SoftwareNotice(
+  { change }: Readonly<{ change: SoftwareChange }>,
+) {
+  const { translate } = useI18n();
+  if (change.notice === null) return null;
+  return (
+    <UI.Text variant="error" role="alert">
+      {message(
+        translate,
+        change.notice === "inProgress"
+          ? "machines.software.notice.inProgress"
+          : change.notice === "readFailed"
+          ? "machines.software.notice.readFailed"
+          : "machines.software.notice.failed",
+      )}
+    </UI.Text>
+  );
+}
+
 export function SoftwareConfirm(
   { change, machine, offline }: Readonly<{
     change: SoftwareChange;
@@ -183,6 +202,15 @@ export function SoftwareConfirm(
         <UI.Text>
           {message(translate, "machines.software.confirm.body", { machine })}
         </UI.Text>
+        {pending?.external
+          ? (
+            <UI.Text>
+              {message(translate, "machines.software.confirm.external", {
+                name,
+              })}
+            </UI.Text>
+          )
+          : null}
         {offline
           ? (
             <UI.Text>

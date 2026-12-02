@@ -40,9 +40,12 @@ export type ComponentFacts = Readonly<{
   support?: AgentSupportState | null;
   supportedRange?: string | null;
   observedAt?: string;
+  installOwner?: string | null;
 }>;
 
 export type AgentDetection = Readonly<{
+  componentKey: string;
+  external: boolean;
   version: string | null;
   latest: string | null;
   supported: boolean;
@@ -141,6 +144,8 @@ function detectionOf(
     : component.actualVersion ?? null;
   const latest = component.availableVersion || null;
   return {
+    componentKey: component.componentKey,
+    external: component.installOwner === "external",
     version,
     latest: latest === version ? null : latest,
     supported: component.support !== "unsupported",

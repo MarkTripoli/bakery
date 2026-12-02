@@ -6,18 +6,26 @@ import type { AgentSignIn } from "./CodingAgents.tsx";
 import {
   type AgentStatus,
   agentStatus,
+  canTakeWork,
   lastDetectedAt,
 } from "./machine-agent-status.ts";
 import type { AgentRow } from "./machine-agents.ts";
+import { type AgentUpdate, agentUpdateOf } from "./machine-maintenance.ts";
+import type { SoftwareChange } from "./machine-software-change.ts";
+import { SoftwareConfirm, SoftwareNotice } from "./MachineSoftwareChange.tsx";
 import type { CodingAgent } from "./machine-state.ts";
 import { MachineLoading } from "./MachineLoading.tsx";
 
+type RowStatus = AgentStatus | "updating" | "updateFailed";
+
 const BADGE_TONE: Readonly<
   Record<
-    AgentStatus,
+    RowStatus,
     "success" | "warning" | "information" | "danger" | "neutral"
   >
 > = {
+  updating: "neutral",
+  updateFailed: "danger",
   ready: "success",
   signIn: "warning",
   updateAvailable: "information",
@@ -47,6 +55,7 @@ export function MachineAgents(
     bannerAgent,
     signIn,
     checkNow,
+    change,
     formatTime,
     translate,
   }: {
@@ -61,6 +70,7 @@ export function MachineAgents(
     bannerAgent: CodingAgent | null;
     signIn: AgentSignIn;
     checkNow: CheckNow;
+    change: SoftwareChange;
     formatTime: (value: string) => string;
     translate: Translator;
   },
@@ -86,13 +96,57 @@ export function MachineAgents(
       )}
     </UI.Button>
   );
+  const now = Date.now();
+  const updateOf = (row: AgentRow): AgentUpdate | null => {
+    const detected = row.detected;
+    if (detected === null) return null;
+    const update = agentUpdateOf(change.operations, detected.componentKey, now);
+    return update?.kind === "failed" && update.target === detected.version
+      ? null
+      : update;
+  };
+  const rowStatus = (row: AgentRow): RowStatus => {
+    const update = updateOf(row);
+    return update?.kind === "waiting" || update?.kind === "running"
+      ? "updating"
+      : update?.kind === "failed"
+      ? "updateFailed"
+      : agentStatus(row);
+  };
   const badge = (row: AgentRow) => {
-    const status = agentStatus(row);
+    const status = rowStatus(row);
     return (
       <UI.Badge tone={BADGE_TONE[status]}>
+        {status === "updating" ? <UI.Spinner /> : null}
         {say(`machines.agents.status.${status}`)}
       </UI.Badge>
     );
+  };
+  const failureLine = (
+    row: AgentRow,
+    update: Extract<AgentUpdate, { kind: "failed" }>,
+  ) => {
+    const agent = nameOf(row);
+    const version = row.detected?.version ?? "";
+    switch (update.reason) {
+      case "updateFailed":
+        return update.message === null
+          ? say("machines.agents.line.updateFailed")
+          : say("machines.agents.line.updateFailedWhy", {
+            message: update.message,
+          });
+      case "versionMismatch":
+        return say("machines.agents.line.versionMismatch", { version });
+      case "unsupportedAfterUpdate":
+        return say("machines.agents.line.unsupportedAfterUpdate", {
+          version,
+          minimum: row.detected?.minimumVersion ?? "",
+        });
+      case "agentBusy":
+        return say("machines.agents.line.agentBusy", { agent });
+      case "other":
+        return say("machines.agents.line.updateOther", { agent });
+    }
   };
   const version = (row: AgentRow) =>
     row.detected?.version ??
@@ -102,9 +156,32 @@ export function MachineAgents(
       ? say("machines.agents.line.latest", { latest: row.detected!.latest! })
       : null;
   const lines = (row: AgentRow): string[] => {
+    const update = updateOf(row);
+    const agent = nameOf(row);
+    if (update?.kind === "waiting") {
+      return [
+        say("machines.agents.line.updateWaiting", {
+          agent,
+          target: update.target,
+        }),
+      ];
+    }
+    if (update?.kind === "running") {
+      return [
+        say("machines.agents.line.updateRunning", { target: update.target }),
+      ];
+    }
+    if (update?.kind === "failed") {
+      return [
+        failureLine(row, update),
+        canTakeWork(row)
+          ? say("machines.agents.line.stillTakes", { agent })
+          : null,
+      ].filter((line): line is string => line !== null);
+    }
     const status = agentStatus(row);
     const values = {
-      agent: nameOf(row),
+      agent,
       minimum: row.detected?.minimumVersion ?? "",
     };
     const needs = status === "ready" || status === "updateAvailable"
@@ -119,7 +196,49 @@ export function MachineAgents(
     lines(row).map((line) => (
       <UI.Text key={line} variant="caption">{line}</UI.Text>
     ));
-  const action = (row: AgentRow): ReactNode =>
+  const updateAction = (row: AgentRow): ReactNode => {
+    const detected = row.detected;
+    if (!isAdmin || offline || detected === null) return null;
+    if (agentStatus(row) === "signIn") return null;
+    const update = updateOf(row);
+    const agent = nameOf(row);
+    if (update?.kind === "failed") {
+      return (
+        <UI.Button
+          variant="secondary"
+          data-agent-update-retry={row.agent}
+          aria-label={say("machines.agents.tryAgainLabel", { agent })}
+          onClick={() =>
+            change.ask({
+              name: detected.componentKey,
+              version: update.target,
+              external: detected.external,
+              replaces: update.stuck ? update.operationId : undefined,
+            })}
+        >
+          {say("machines.agents.tryAgain")}
+        </UI.Button>
+      );
+    }
+    if (update !== null || detected.latest === null) return null;
+    const version = detected.latest;
+    return (
+      <UI.Button
+        variant="secondary"
+        data-agent-update={row.agent}
+        aria-label={say("machines.agents.updateLabel", { agent, version })}
+        onClick={() =>
+          change.ask({
+            name: detected.componentKey,
+            version,
+            external: detected.external,
+          })}
+      >
+        {say("machines.agents.update")}
+      </UI.Button>
+    );
+  };
+  const signInAction = (row: AgentRow): ReactNode =>
     canSignIn && !offline && agentStatus(row) === "signIn" &&
       row.agent !== bannerAgent &&
       (row.binding !== null || row.componentKey !== null)
@@ -133,6 +252,8 @@ export function MachineAgents(
         </UI.Button>
       )
       : null;
+  const action = (row: AgentRow): ReactNode =>
+    updateAction(row) ?? signInAction(row);
 
   const list = phone
     ? (
@@ -285,6 +406,12 @@ export function MachineAgents(
           )
           : null}
         {body}
+        <SoftwareNotice change={change} />
+        <SoftwareConfirm
+          change={change}
+          machine={machineName}
+          offline={offline}
+        />
         {checkNow.failed && canCheck
           ? (
             <UI.InlineNotice tone="error">

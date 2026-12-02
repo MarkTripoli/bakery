@@ -11,6 +11,7 @@ import type { SoftwareChange } from "./machine-software-change.ts";
 import {
   SoftwareConfirm,
   softwareName,
+  SoftwareNotice,
   SoftwareOperationCard,
 } from "./MachineSoftwareChange.tsx";
 
@@ -390,18 +391,7 @@ function SoftwareSection(
         : components.isSuccess
         ? <UI.Text>{message(translate, "machines.software.empty")}</UI.Text>
         : <MachineLoading label={message(translate, "machines.loading")} />}
-      {change.notice === null ? null : (
-        <UI.Text variant="error" role="alert">
-          {message(
-            translate,
-            change.notice === "inProgress"
-              ? "machines.software.notice.inProgress"
-              : change.notice === "readFailed"
-              ? "machines.software.notice.readFailed"
-              : "machines.software.notice.failed",
-          )}
-        </UI.Text>
-      )}
+      <SoftwareNotice change={change} />
       <SoftwareConfirm change={change} machine={machine} offline={offline} />
       {componentContinuation.isError
         ? (

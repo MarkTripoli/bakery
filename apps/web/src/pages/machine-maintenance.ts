@@ -106,6 +106,94 @@ export function operationCard(
   }
 }
 
+export type AgentUpdateFailure =
+  | "updateFailed"
+  | "versionMismatch"
+  | "unsupportedAfterUpdate"
+  | "agentBusy"
+  | "other";
+
+export type AgentUpdate =
+  & Readonly<{ operationId: string; target: string }>
+  & (
+    | Readonly<{ kind: "waiting" }>
+    | Readonly<{ kind: "running" }>
+    | Readonly<{ kind: "unknown" }>
+    | Readonly<{
+      kind: "failed";
+      reason: AgentUpdateFailure;
+      message: string | null;
+      stuck: boolean;
+    }>
+  );
+
+function agentFailureOf(reason: string | null): AgentUpdateFailure {
+  switch (reason) {
+    case "update_failed":
+      return "updateFailed";
+    case "version_mismatch":
+      return "versionMismatch";
+    case "unsupported_after_update":
+      return "unsupportedAfterUpdate";
+    case "idle_wait_exceeded":
+      return "agentBusy";
+    default:
+      return "other";
+  }
+}
+
+function diagnosticOf(result: unknown): string | null {
+  if (typeof result !== "object" || result === null) return null;
+  const diagnostic = (result as { diagnostic?: unknown }).diagnostic;
+  return typeof diagnostic === "string" && diagnostic !== ""
+    ? diagnostic
+    : null;
+}
+
+export function agentUpdateOf(
+  operations: readonly WorkerMaintenanceResponse[],
+  componentKey: string,
+  now: number,
+): AgentUpdate | null {
+  const newest = operations.find((operation) =>
+    isUpdate(operation) && operation.componentKey === componentKey
+  );
+  if (newest === undefined) return null;
+  const base = { operationId: newest.id, target: newest.targetVersion ?? "" };
+  switch (newest.phase) {
+    case "queued":
+    case "waiting_for_idle":
+      return { ...base, kind: "waiting" };
+    case "assigned":
+    case "applying":
+      return { ...base, kind: "running" };
+    case "reconciling":
+      return { ...base, kind: "unknown" };
+    case "needs_attention":
+      return reasonOf(newest.result) === "idle_wait_exceeded"
+        ? {
+          ...base,
+          kind: "failed",
+          reason: "agentBusy",
+          message: null,
+          stuck: true,
+        }
+        : { ...base, kind: "unknown" };
+    case "failed":
+      return now - Date.parse(newest.updatedAt) < MAINTENANCE_VISIBLE_MS
+        ? {
+          ...base,
+          kind: "failed",
+          reason: agentFailureOf(reasonOf(newest.result)),
+          message: diagnosticOf(newest.result),
+          stuck: false,
+        }
+        : null;
+    default:
+      return null;
+  }
+}
+
 export function isCancelable(card: OperationCard): boolean {
   return card.kind === "waitingForIdle" || card.kind === "waitedTooLong" ||
     card.kind === "working" && card.canCancel;

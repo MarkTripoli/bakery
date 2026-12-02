@@ -45,6 +45,8 @@ type World = {
   reports: Record<string, Record<string, unknown>>;
   maintenance: string[];
   maintenanceCreates: unknown[];
+  maintenanceCancels: string[];
+  operations: unknown[];
   role: "admin" | "developer";
   canManageOwn: boolean;
   accounts: Account[];
@@ -98,6 +100,38 @@ function script(over: Partial<Script> = {}): Script {
   };
 }
 
+const updateOperation = (
+  phase: string,
+  over: Record<string, unknown> = {},
+  key = "harness.claude",
+) => ({
+  id: "00000000-0000-4000-8000-00000000e0a1",
+  workerHostId: MACHINE_ID,
+  verb: "update_component",
+  componentKey: key,
+  targetVersion: "2.2.0",
+  targetDigest: null,
+  requestedBy: "00000000-0000-4000-8000-0000000000a2",
+  expectedInventoryRevision: 1,
+  expectedCredentialGeneration: 1,
+  capturedDesiredMode: "accepting",
+  phase,
+  deadlineAt: inMinutes(30),
+  expiresAt: inMinutes(60),
+  result: null,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  version: 1,
+  ...over,
+});
+
+const behind = {
+  signIn: "signed_in",
+  actualVersion: "2.1.50",
+  availableVersion: "2.2.0",
+  installOwner: "bakery",
+};
+
 function world(over: Partial<World> = {}): World {
   return {
     capabilities: ["git", "shell", "web", "model", "claude"],
@@ -106,6 +140,8 @@ function world(over: Partial<World> = {}): World {
     reports: {},
     maintenance: ["succeeded"],
     maintenanceCreates: [],
+    maintenanceCancels: [],
+    operations: [],
     role: "admin",
     canManageOwn: false,
     accounts: [],
@@ -264,8 +300,14 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         nextCursor: null,
       }));
     }
+    const canceled = path.match(/\/maintenance\/([^/]+)\/cancel/);
+    if (method === "GET" && path.endsWith("/maintenance")) {
+      return route.fulfill(json({ items: w.operations, nextCursor: null }));
+    }
     if (path.includes("/maintenance")) {
-      if (method === "POST") {
+      if (canceled && method === "POST") {
+        w.maintenanceCancels.push(canceled[1]!);
+      } else if (method === "POST") {
         w.maintenanceCreates.push(route.request().postDataJSON());
       }
       const phase = w.maintenance.length > 1
@@ -603,7 +645,11 @@ test.describe("the Coding agents rows", () => {
     await expect(
       page.getByTestId("machine-agents").getByRole("table")
         .getByRole("button"),
-    ).toHaveCount(0);
+    ).toHaveCount(1);
+    await expect(
+      row(page, "pi").getByRole("button", { name: "Update Pi to 1.1.0" }),
+    )
+      .toBeVisible();
     await shot(page, "machine-agents-cannot-work");
   });
 
@@ -661,7 +707,7 @@ test.describe("the Coding agents rows", () => {
     const w = world({ role: "developer" });
     await open(page, w);
     await expect(page.getByTestId("machine-agents")).toContainText(
-      "Only administrators can sign coding agents in.",
+      "Only administrators can sign coding agents in or update them.",
     );
     await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(
@@ -669,6 +715,175 @@ test.describe("the Coding agents rows", () => {
     );
     await expect(banner(page)).toHaveCount(0);
     expect(w.listReads).toBe(0);
+  });
+
+  test("an agent with a newer version offers Update; the dialog says what waits, and Update asks for it", async ({ page }) => {
+    const w = world({ reports: { "harness.claude": behind } });
+    await open(page, w);
+    await expect(row(page, "claude")).toContainText("Update available");
+    await row(page, "claude").getByRole("button", {
+      name: "Update Claude Code to 2.2.0",
+    }).click();
+    const confirm = page.getByRole("alertdialog", {
+      name: "Update Claude Code to 2.2.0?",
+    });
+    await expect(confirm).toContainText("No new work starts on");
+    await expect(confirm).not.toContainText(
+      "installed on this machine without Bakery",
+    );
+    await shot(page, "machine-agents-update-confirm");
+    await confirm.getByRole("button", { name: "Update", exact: true }).click();
+    await expect.poll(() => w.maintenanceCreates).toEqual([{
+      verb: "update_component",
+      componentKey: "harness.claude",
+      targetVersion: "2.2.0",
+    }]);
+  });
+
+  test("an agent Bakery did not install says so in the dialog before it updates it", async ({ page }) => {
+    await open(
+      page,
+      world({
+        reports: { "harness.claude": { ...behind, installOwner: "external" } },
+      }),
+    );
+    await row(page, "claude").getByRole("button", {
+      name: "Update Claude Code to 2.2.0",
+    }).click();
+    await expect(page.getByRole("alertdialog")).toContainText(
+      "Claude Code was installed on this machine without Bakery. Updating it lets Bakery update this copy from now on.",
+    );
+  });
+
+  test("a queued update says it waits for running work and offers nothing else", async ({ page }) => {
+    await open(
+      page,
+      world({
+        reports: { "harness.claude": behind },
+        operations: [updateOperation("waiting_for_idle")],
+      }),
+    );
+    await expect(row(page, "claude")).toContainText("Updating");
+    await expect(row(page, "claude")).toContainText(
+      "Installs 2.2.0 once Claude Code work here finishes. New Claude Code work waits; other agents keep working.",
+    );
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+    await shot(page, "machine-agents-updating-waiting");
+  });
+
+  test("an update that is running says what it installs", async ({ page }) => {
+    await open(
+      page,
+      world({
+        reports: { "harness.claude": behind },
+        operations: [updateOperation("applying")],
+      }),
+    );
+    await expect(row(page, "claude")).toContainText("Updating");
+    await expect(row(page, "claude")).toContainText("Installing 2.2.0…");
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
+  });
+
+  test("a failed update says why, that the agent still takes work, and Try again asks for it once more", async ({ page }) => {
+    const w = world({
+      reports: { "harness.claude": behind },
+      operations: [
+        updateOperation("failed", {
+          result: { reason: "update_failed", diagnostic: "disk is full" },
+        }),
+      ],
+    });
+    await open(page, w);
+    await expect(row(page, "claude")).toContainText("Update failed");
+    await expect(row(page, "claude")).toContainText(
+      "The updater stopped: disk is full",
+    );
+    await expect(row(page, "claude")).toContainText(
+      "Claude Code still takes work.",
+    );
+    await shot(page, "machine-agents-update-failed");
+    await row(page, "claude").getByRole("button", {
+      name: "Try updating Claude Code again",
+    }).click();
+    await page.getByRole("alertdialog").getByRole("button", {
+      name: "Update",
+      exact: true,
+    }).click();
+    await expect.poll(() => w.maintenanceCreates).toEqual([{
+      verb: "update_component",
+      componentKey: "harness.claude",
+      targetVersion: "2.2.0",
+    }]);
+    expect(w.maintenanceCancels).toEqual([]);
+  });
+
+  test("each way an update ends is told in its own words", async ({ page }) => {
+    const reasons: [string, string][] = [
+      ["version_mismatch", "After the update it still reads 2.1.50."],
+      [
+        "unsupported_after_update",
+        "The new version, 2.1.50, is not supported. Bakery supports 1.0.0 and later.",
+      ],
+      ["something_else", "Claude Code was not updated."],
+    ];
+    for (const [reason, sentence] of reasons) {
+      await open(
+        page,
+        world({
+          reports: {
+            "harness.claude": { ...behind, supportedRange: ">=1.0.0" },
+          },
+          operations: [updateOperation("failed", { result: { reason } })],
+        }),
+      );
+      await expect(row(page, "claude")).toContainText(sentence);
+    }
+  });
+
+  test("an update that waited 30 minutes for a busy agent is stuck, and Try again cancels it first", async ({ page }) => {
+    const w = world({
+      reports: { "harness.claude": behind },
+      operations: [
+        updateOperation("needs_attention", {
+          result: { reason: "idle_wait_exceeded" },
+        }),
+      ],
+    });
+    await open(page, w);
+    await expect(row(page, "claude")).toContainText(
+      "Claude Code was still busy after 30 minutes, so nothing changed.",
+    );
+    await row(page, "claude").getByRole("button", {
+      name: "Try updating Claude Code again",
+    }).click();
+    await page.getByRole("alertdialog").getByRole("button", {
+      name: "Update",
+      exact: true,
+    }).click();
+    await expect.poll(() => w.maintenanceCancels).toEqual([
+      "00000000-0000-4000-8000-00000000e0a1",
+    ]);
+    await expect.poll(() => w.maintenanceCreates).toHaveLength(1);
+  });
+
+  test("an update of one agent leaves the other's row with its own Update", async ({ page }) => {
+    await open(
+      page,
+      world({
+        capabilities: ["git", "claude", "codex"],
+        components: ["harness.claude", "harness.codex"],
+        reports: { "harness.claude": behind, "harness.codex": behind },
+        operations: [updateOperation("applying", {}, "harness.codex")],
+      }),
+    );
+    await expect(
+      row(page, "claude").getByRole("button", {
+        name: "Update Claude Code to 2.2.0",
+      }),
+    ).toBeVisible();
+    await expect(row(page, "claude")).not.toContainText("Installing");
+    await expect(row(page, "codex")).toContainText("Installing 2.2.0…");
+    await expect(row(page, "codex").getByRole("button")).toHaveCount(0);
   });
 
   test("a retired machine draws no coding agents and nothing is asked of the administrators' list", async ({ page }) => {

@@ -140,6 +140,8 @@ Deno.test("the version a person reads comes from the report", () => {
     detected("claude_code", { availableVersion: "2.2.0" }),
   ]);
   assertEquals(row!.detected, {
+    componentKey: "harness.claude",
+    external: false,
     version: "2.1.50",
     latest: "2.2.0",
     supported: true,

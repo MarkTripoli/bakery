@@ -1,6 +1,7 @@
 import { assertEquals } from "@std/assert";
 import type { WorkerMaintenanceResponse } from "../../apps/web/src/api/client.ts";
 import {
+  agentUpdateOf,
   currentOperation,
   isCancelable,
   isUnderway,
@@ -123,4 +124,66 @@ Deno.test("the machine counts as updating while the change is open, not once it 
   assertEquals(underway("succeeded"), false);
   assertEquals(underway("canceled"), false);
   assertEquals(isUnderway(null), false);
+});
+
+Deno.test("an agent's update row follows its newest update and names why it failed", () => {
+  const id = crypto.randomUUID();
+  const forAgent = (
+    fields: Partial<WorkerMaintenanceResponse>,
+    key = "harness.claude",
+  ) =>
+    agentUpdateOf(
+      [operation({ id, componentKey: key, ...fields })],
+      "harness.claude",
+      NOW,
+    );
+  assertEquals(forAgent({ phase: "waiting_for_idle" })?.kind, "waiting");
+  assertEquals(forAgent({ phase: "applying" })?.kind, "running");
+  assertEquals(forAgent({ phase: "reconciling" })?.kind, "unknown");
+  assertEquals(forAgent({ phase: "succeeded" }), null);
+  assertEquals(forAgent({ phase: "applying" }, "harness.codex"), null);
+  assertEquals(
+    forAgent({
+      phase: "needs_attention",
+      result: { reason: "idle_wait_exceeded" },
+    }),
+    {
+      operationId: id,
+      target: "3.1.0",
+      kind: "failed",
+      reason: "agentBusy",
+      message: null,
+      stuck: true,
+    },
+  );
+  const failed = (result: unknown, updatedAt = "2026-02-03T09:50:00.000Z") =>
+    forAgent({ phase: "failed", result, updatedAt } as never);
+  assertEquals(
+    failed({ reason: "update_failed", diagnostic: "EACCES" }),
+    {
+      operationId: id,
+      target: "3.1.0",
+      kind: "failed",
+      reason: "updateFailed",
+      message: "EACCES",
+      stuck: false,
+    },
+  );
+  const reasonOf = (result: unknown) => {
+    const update = failed(result);
+    return update?.kind === "failed" ? update.reason : null;
+  };
+  assertEquals(reasonOf({ reason: "version_mismatch" }), "versionMismatch");
+  assertEquals(
+    reasonOf({ reason: "unsupported_after_update" }),
+    "unsupportedAfterUpdate",
+  );
+  assertEquals(reasonOf({ reason: "rolled_back" }), "other");
+  assertEquals(
+    failed(
+      { reason: "update_failed" },
+      new Date(NOW - MAINTENANCE_VISIBLE_MS - 1).toISOString(),
+    ),
+    null,
+  );
 });

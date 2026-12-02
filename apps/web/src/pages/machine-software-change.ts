@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useBakeryApi } from "../api/context.tsx";
+import type { WorkerMaintenanceResponse } from "../api/client.ts";
 import { workerMaintenanceListQueryOptions } from "../api/query.ts";
 import { useProtectedScope } from "../app/query-scope-context.tsx";
 import {
@@ -10,12 +11,18 @@ import {
   operationCard,
 } from "./machine-maintenance.ts";
 
-export type PendingChange = Readonly<{ name: string; version: string }>;
+export type PendingChange = Readonly<{
+  name: string;
+  version: string;
+  replaces?: string;
+  external?: boolean;
+}>;
 
 export type ChangeNotice = "inProgress" | "failed" | "readFailed" | null;
 
 export type SoftwareChange = Readonly<{
   card: OperationCard | null;
+  operations: readonly WorkerMaintenanceResponse[];
   pending: PendingChange | null;
   notice: ChangeNotice;
   busy: boolean;
@@ -78,7 +85,7 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
       setNotice("readFailed");
       return;
     }
-    if (isBusy) {
+    if (isBusy && operation?.id !== change.replaces) {
       setNotice("inProgress");
       return;
     }
@@ -88,6 +95,21 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
   const confirm = async () => {
     if (!organizationId || pending === null) return;
     setBusy(true);
+    if (pending.replaces !== undefined) {
+      const canceled = await api.workerMaintenance.cancel({
+        organizationId,
+        id: machineId,
+        operationId: pending.replaces,
+        idempotencyKey: crypto.randomUUID(),
+      });
+      if (!canceled.ok) {
+        setBusy(false);
+        setPending(null);
+        setNotice("failed");
+        await refresh();
+        return;
+      }
+    }
     const result = await api.workerMaintenance.changeSoftware({
       organizationId,
       id: machineId,
@@ -130,6 +152,7 @@ export function useSoftwareChange(machineId: string): SoftwareChange {
   };
   return {
     card,
+    operations: list.data?.items ?? [],
     pending,
     notice,
     busy,
