@@ -236,6 +236,7 @@ export function AgentWaiting(
         variant="interactive"
         open={menuOpen}
         onOpenChange={setMenuOpen}
+        align="end"
         triggerAppearance="toolbar"
         trigger={t("tasks.agentWait.turnOnMenu", { agent })}
       >

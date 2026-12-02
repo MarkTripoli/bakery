@@ -230,15 +230,12 @@ type Waiting = {
   reply?: (route: Route) => Promise<void>;
   /** The offers read answers 500 while this is true. */
   failRead?: boolean;
-  /** Fields merged over the run the page reads. */
   runOver: Record<string, unknown>;
-  /** Every agent settings change the page sent, in order. */
   agentChanges: {
     host: string;
     ifMatch: string | undefined;
     enabled: unknown;
   }[];
-  /** What changing an agent answers instead of the default success. */
   agentReply?: (route: Route) => Promise<void>;
   role: string;
 };
@@ -1143,6 +1140,13 @@ test("with several machines the first three are named, the rest are counted, and
   await page.getByRole("button", { name: "Turn on Claude Code on…" }).click();
   await expect(page.getByRole("button", { name: "Old laptop", exact: true }))
     .toBeVisible();
+  const card = await agentCard(page).boundingBox();
+  const item = await page.getByRole("button", {
+    name: "Old laptop",
+    exact: true,
+  }).boundingBox();
+  expect(item!.x + item!.width).toBeLessThanOrEqual(card!.x + card!.width);
+  expect(item!.x).toBeGreaterThanOrEqual(card!.x);
   await page.mouse.move(700, 700);
   await still(page, "agent-wait-menu");
   await page.getByRole("button", { name: "Old laptop", exact: true }).click();
