@@ -27,6 +27,7 @@
     "@sentry/deno": "npm:@sentry/deno@11.20.0",
     "@bakery/contracts/artifact-probe": "./packages/contracts/src/artifact-probe.ts",
     "@bakery/contracts/repository-rules": "./packages/contracts/src/repository-rules.ts",
+    "@bakery/contracts/workspace-contract": "./packages/contracts/src/workspace-contract.ts",
     "@bakery/contracts/repository-inspection": "./packages/contracts/src/repository-inspection.ts",
     "@bakery/contracts/coordinator-turn": "./packages/contracts/src/coordinator-turn.ts",
     "@bakery/contracts/coding-agents": "./packages/contracts/src/coding-agents.ts",
