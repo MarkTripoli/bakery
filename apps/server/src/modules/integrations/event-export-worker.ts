@@ -119,7 +119,12 @@ export async function exportSourceEvent(
          on connection.organization_id = subscription.organization_id
         and connection.id = subscription.connection_id
       where subscription.organization_id = $1
-        and subscription.source_resource_id = $2
+        and exists (
+          select 1 from bakery.integration_event_subscription_sources as source
+           where source.organization_id = subscription.organization_id
+             and source.subscription_id = subscription.id
+             and source.source_resource_id = $2
+        )
         and subscription.status = 'active'
         and $3 = any(subscription.event_kinds)
         and ($5::uuid is null or subscription.id = $5::uuid)
@@ -311,9 +316,12 @@ export async function exportPendingIntakeEvents(
        from bakery.inbound_event_routes as route
        join bakery.inbound_events as receipt
          on receipt.id = route.inbound_event_id
+       join bakery.integration_event_subscription_sources as source
+         on source.organization_id = route.organization_id
+        and source.source_resource_id = route.resource_id
        join bakery.integration_event_subscriptions as subscription
-         on subscription.organization_id = route.organization_id
-        and subscription.source_resource_id = route.resource_id
+         on subscription.organization_id = source.organization_id
+        and subscription.id = source.subscription_id
         and subscription.status = 'active'
         and receipt.event_kind = any(subscription.event_kinds)
       where route.status = 'completed'
@@ -378,7 +386,16 @@ export async function retryDueUncertainAttempts(
             latest.event_kind,
             latest.payload_digest,
             coalesce(receipt.normalized_projection::text, '{}') as payload,
-            subscription.source_resource_id,
+            (select source.source_resource_id
+               from bakery.inbound_event_routes as route
+               join bakery.integration_event_subscription_sources as source
+                 on source.organization_id = route.organization_id
+                and source.source_resource_id = route.resource_id
+              where route.inbound_event_id = receipt.id
+                and route.organization_id = latest.organization_id
+                and source.subscription_id = subscription.id
+              order by source.source_resource_id
+              limit 1) as source_resource_id,
             latest.id as delivery_id,
             latest.attempt,
             case latest.status
@@ -400,9 +417,12 @@ export async function retryDueUncertainAttempts(
          on receipt.id::text = latest.source_event_id
       where exists (
         select 1 from bakery.inbound_event_routes as route
+          join bakery.integration_event_subscription_sources as source
+            on source.organization_id = route.organization_id
+           and source.source_resource_id = route.resource_id
          where route.inbound_event_id = receipt.id
            and route.organization_id = latest.organization_id
-           and route.resource_id = subscription.source_resource_id
+           and source.subscription_id = subscription.id
       )
         and (
           (latest.status in ('uncertain', 'deferred')
