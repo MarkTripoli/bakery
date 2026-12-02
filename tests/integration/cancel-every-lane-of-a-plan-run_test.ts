@@ -18,7 +18,7 @@ import { requestRunPause } from "../../apps/server/src/modules/work/ticket-run-p
 
 const lane = (id: string, steps: Step[]): Step => ({
   id,
-  repository: "repo",
+  workspace: "repo",
   steps,
 });
 const check = (id: string): Step => ({

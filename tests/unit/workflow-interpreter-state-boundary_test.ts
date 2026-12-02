@@ -186,7 +186,7 @@ Deno.test("revision 2 keeps the same choice for the steps of a parallel group (#
         branches: [
           {
             id: "la",
-            repository: "repo_a",
+            workspace: "repo_a",
             steps: [noop("ua", {
               with: {
                 whole: "$step.xx.payload",
@@ -194,7 +194,7 @@ Deno.test("revision 2 keeps the same choice for the steps of a parallel group (#
               },
             })],
           },
-          { id: "lb", repository: "repo_b", steps: [noop("ub")] },
+          { id: "lb", workspace: "repo_b", steps: [noop("ub")] },
         ],
       },
     },

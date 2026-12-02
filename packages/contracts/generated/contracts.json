@@ -13320,7 +13320,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -13346,7 +13346,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -13372,7 +13372,7 @@
         "SCOPE_REQUIRED"
       ],
       "organizationContext": "required_authenticated_context",
-      "implemented": false
+      "implemented": true
     },
     {
       "group": "Integrations",
@@ -16350,6 +16350,9 @@
     "integrationGrants.delete",
     "integrationConnections.remove",
     "integrationResources.update",
+    "integrationDestinations.create",
+    "integrationDestinations.list",
+    "integrationDestinations.update",
     "integrationConnections.check",
     "integrationConnections.invoke",
     "integrationDiscoveries.create",

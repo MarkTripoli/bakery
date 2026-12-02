@@ -830,7 +830,7 @@ Deno.test("a repeat that pauses inside a parallel lane pauses the run, not the l
       branches: [
         {
           id: "la",
-          repository: "repo_la",
+          workspace: "repo_la",
           steps: [{
             id: "fix",
             repeat: {
@@ -847,7 +847,7 @@ Deno.test("a repeat that pauses inside a parallel lane pauses the run, not the l
             },
           }],
         },
-        { id: "lb", repository: "repo_lb", steps: [noop("other")] },
+        { id: "lb", workspace: "repo_lb", steps: [noop("other")] },
       ],
     },
   }, noop("after", { needs: ["fan"] })]);
@@ -1337,8 +1337,8 @@ Deno.test("a parallel group is refused by name, not run wrongly", async () => {
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "repo_a", steps: [noop("work_a")] },
-        { id: "lane_b", repository: "repo_b", steps: [noop("work_b")] },
+        { id: "lane_a", workspace: "repo_a", steps: [noop("work_a")] },
+        { id: "lane_b", workspace: "repo_b", steps: [noop("work_b")] },
       ],
     },
   }]);

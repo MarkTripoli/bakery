@@ -2562,7 +2562,7 @@ are distinct questions.
 
 | Group field | Required meaning |
 | --- | --- |
-| `branches` | Bounded list of named lanes. Each has a stable ID, repository alias, sequential steps and explicit prerequisite lane IDs where needed. IDs are unique within the group; dependencies must be acyclic. |
+| `branches` | Bounded list of named lanes. Each has a stable ID, an optional workspace alias, sequential steps and explicit prerequisite lane IDs where needed. IDs are unique within the group; dependencies must be acyclic. |
 | `maxConcurrency` | Positive integer, at most the organization limit. Admission also respects actual worker capacity and the shared parent budget; available lanes can remain queued. |
 | `join` | Initially `all-required`: downstream work starts only after every required lane completes and its typed outputs are available. No “first result wins” default. |
 | `failurePolicy` | Initially `stop-dependent`: failed or blocked lanes stop their dependants; already admitted independent work may finish. The group cannot report success while required work is incomplete. |

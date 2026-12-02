@@ -109,17 +109,6 @@ export function planActionAgentBindings(
   return bindings;
 }
 
-/**
- * Whether the plan holds a node the engine cannot run: an event wait, or a
- * parallel group whose lanes name more than one repository alias, wherever it
- * is nested. Such a plan is refused at admission, as the fixed executor
- * refused it, rather than started and failed when the interpreter reaches the
- * node. A duration wait is run (issue #30, E4a). A parallel group is run by
- * interpreter revision 2 (E4c), but a run executes against one repository and
- * a lane's alias has no other binding, so every lane of every group must name
- * the same alias: the run's repository. A forEach is run by interpreter
- * revision 3; what it holds is checked like any other nesting.
- */
 export function planHoldsUnsupportedNodes(
   document: WorkflowSemanticDocument,
 ): boolean {
@@ -131,7 +120,9 @@ export function planHoldsUnsupportedNodes(
         case "wait":
           return node.wait.kind === "event";
         case "parallel":
-          for (const lane of node.lanes) aliases.add(lane.repository);
+          for (const { workspace } of node.lanes) {
+            if (workspace !== undefined) aliases.add(workspace);
+          }
           return node.lanes.some((lane) => unsupported(lane.steps));
         case "sequence":
           return unsupported(node.steps);

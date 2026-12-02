@@ -394,7 +394,7 @@ export type WorkflowWaitNode = {
 export type WorkflowLane = {
   id: string;
   needs: string[];
-  repository: string;
+  workspace?: string | undefined;
   steps: WorkflowNode[];
 };
 export type WorkflowParallelNode = {
@@ -598,8 +598,8 @@ const waitNodeSchema = z.object({
 const laneSchema: z.ZodType<WorkflowLane> = z.object({
   id: identifierSchema,
   needs: needsSchema,
-  repository: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).describe(
-    "Repository alias the lane runs against.",
+  workspace: z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/).optional().describe(
+    "Workspace alias the lane runs against; absent when the lane names none.",
   ),
   steps: stepsSchema(),
 }).strict().describe("Named parallel lane with sequential steps.");
