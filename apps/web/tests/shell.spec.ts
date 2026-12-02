@@ -726,6 +726,7 @@ test.describe("settings routes and navigation", () => {
       navigation.getByRole("list", { name: "Organization" }).getByRole("link"),
     ).toHaveText([
       "Members & access",
+      "Agent sign-ins",
       "Service accounts & tokens",
       "Custom roles",
       "Plugins",
@@ -763,8 +764,8 @@ test.describe("settings routes and navigation", () => {
     )
       .toHaveCount(0);
     const links = sheet.getByRole("link");
-    await expect(links).toHaveCount(15);
-    for (let index = 0; index < 15; index += 1) {
+    await expect(links).toHaveCount(16);
+    for (let index = 0; index < 16; index += 1) {
       const clipped = await links.nth(index).evaluate((node) =>
         node.scrollWidth > node.clientWidth + 1
       );
