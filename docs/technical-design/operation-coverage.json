@@ -650,6 +650,10 @@
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0138_integration_discoveries.sql"
       },
+      "integration_event_subscription_sources": {
+        "module": "integrations",
+        "migration": "apps/server/src/modules/integrations/migrations/bakery/0409_event_subscription_admin.sql"
+      },
       "integration_grants": {
         "module": "integrations",
         "migration": "apps/server/src/modules/integrations/migrations/bakery/0155_integration_grants.sql"
