@@ -41,6 +41,7 @@ Deno.test("the content factory uses only actions a run can admit (#442)", () => 
     "agent.freeform",
     "agent.freeform",
     "human.approval",
+    "artifact.publish",
   ]);
   for (const action of new Set(actionsOf())) {
     workflowActionBinding(action);
