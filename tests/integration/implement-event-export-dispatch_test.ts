@@ -1510,6 +1510,172 @@ Deno.test("refused deliveries leave the due set, so a later event still goes out
   }
 });
 
+async function secondDestination(admin: Db): Promise<string> {
+  const otherDestination = crypto.randomUUID();
+  const otherSubscription = crypto.randomUUID();
+  await q(
+    admin,
+    `insert into bakery.integration_destinations (
+       id, organization_id, connection_id, installation_id, kind, origin, path,
+       secret_version_id, recovery_identity, status, health,
+       acknowledgement_state, created_at, updated_at, version
+     ) values ($1, $2, $3, $4, 'https', $5, '/other', $6, $7, 'active',
+       'healthy', 'pending', now(), now(), 1)`,
+    [
+      otherDestination,
+      organizationId,
+      connectionId,
+      installationId,
+      destination.origin,
+      secretId,
+      `other-${otherDestination}`,
+    ],
+  );
+  await q(
+    admin,
+    `insert into bakery.integration_event_subscriptions (
+       id, organization_id, connection_id, installation_id, destination_id,
+       source_resource_id, event_kinds, authorization_revision, status,
+       created_at, updated_at, version
+     ) values ($1, $2, $3, $4, $5, $6, '{issue.closed}', 1, 'active',
+       now(), now(), 1)`,
+    [
+      otherSubscription,
+      organizationId,
+      connectionId,
+      installationId,
+      otherDestination,
+      resourceId,
+    ],
+  );
+  return otherSubscription;
+}
+
+async function eventsWithLastForOther(admin: Db, count: number) {
+  const route = { resourceId, status: "completed" };
+  const ids: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    ids.push(await recordEvent(admin, route));
+  }
+  ids.sort();
+  const other = ids.pop()!;
+  await q(
+    admin,
+    "update bakery.inbound_events set event_kind = 'issue.closed', received_at = now() where id = $1",
+    [other],
+  );
+  await q(
+    admin,
+    "update bakery.inbound_events set received_at = now() - interval '1 hour' where id = any($1::uuid[])",
+    [ids],
+  );
+  return { busy: ids, other };
+}
+
+Deno.test("first sends take the oldest events first and no destination fills the batch", async () => {
+  const admin = openPgDatabase(adminUrl);
+  const app = openPgDatabase(appUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    const otherSubscription = await secondDestination(admin);
+    const { other } = await eventsWithLastForOther(admin, 6);
+    const transport = recordingTransport();
+    const tick = await exportPendingIntakeEvents(
+      {
+        database: app,
+        authority: { load: () => Promise.resolve(snapshot()) },
+        registry: {} as never,
+        transport,
+        resolve: () => Promise.resolve(["93.184.216.34"]),
+        secretFor: () => Promise.resolve("a".repeat(32)),
+      },
+      3,
+      2,
+    );
+    assertEquals(tick.events, 3);
+    const sent = await q<{ subscription_id: string }>(
+      app,
+      `select subscription_id from bakery.integration_deliveries
+        where organization_id = $1 and source_event_id = $2`,
+      [organizationId, other],
+    );
+    assertEquals(sent.map((row) => row.subscription_id), [otherSubscription]);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+    await app.end();
+  }
+});
+
+Deno.test("retries take the oldest due first and no destination fills the batch", async () => {
+  const admin = openPgDatabase(adminUrl);
+  const app = openPgDatabase(appUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    const otherSubscription = await secondDestination(admin);
+    const { busy, other } = await eventsWithLastForOther(admin, 6);
+    const dependencies = (transport: DeliveryTransport) => ({
+      database: app,
+      authority: { load: () => Promise.resolve(snapshot()) },
+      registry: {} as never,
+      transport,
+      resolve: () => Promise.resolve(["93.184.216.34"]),
+      secretFor: () => Promise.resolve("a".repeat(32)),
+    });
+    const uncertain = recordingTransport({
+      kind: "uncertain",
+      reason: "no_response",
+    });
+    for (const eventId of busy) {
+      await exportSourceEvent(dependencies(uncertain), {
+        organizationId,
+        sourceEventId: eventId,
+        eventKind: "issue.opened",
+        sourceResourceId: resourceId,
+        payload: '{"event": "issue.opened"}',
+      });
+    }
+    await exportSourceEvent(dependencies(uncertain), {
+      organizationId,
+      sourceEventId: other,
+      eventKind: "issue.closed",
+      sourceResourceId: resourceId,
+      payload: '{"event": "issue.opened"}',
+    });
+    await q(
+      admin,
+      `update bakery.integration_deliveries
+          set not_before = case when subscription_id = $2
+                then now() - interval '1 minute'
+                else now() - interval '10 minutes' end
+        where organization_id = $1`,
+      [organizationId, otherSubscription],
+    );
+    const result = await retryDueUncertainAttempts(
+      dependencies(recordingTransport()),
+      3,
+      2,
+    );
+    assertEquals(result.retried, 3);
+    const statuses = await q<{ status: string }>(
+      app,
+      `select status from bakery.integration_deliveries
+        where subscription_id = $1 order by attempt`,
+      [otherSubscription],
+    );
+    assertEquals(statuses.map((row) => row.status), [
+      "superseded",
+      "delivered",
+    ]);
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+    await app.end();
+  }
+});
+
 async function deliveryRowsFor(database: Db, sourceEventId: string) {
   const rows = await q<{ count: string }>(
     database,
