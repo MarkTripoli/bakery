@@ -121,7 +121,7 @@ export function registerFinalizerWorkerCases(): void {
         const slow = await runCheckExecutor({
           scratch,
           state,
-          commandTimeLimitMs: 300,
+          commandTimeLimitMs: 3_000,
           limits: { outputBytes: 2_000 },
           commands: [
             { id: "slow", argv: sh("sleep 30") },

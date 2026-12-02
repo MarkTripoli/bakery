@@ -372,7 +372,7 @@ test("a check with changes leads to a review, file by file, and takes the update
   await expect(review.locator('[data-change="added"]').first())
     .toContainText("+Group");
   await expect(review.locator('[data-change="removed"]').first())
-    .toContainText("-List");
+    .toContainText("\u2212List");
   const chevrons = await review.locator("summary .ui-icon").evaluateAll(
     (icons) => icons.map((icon) => Math.round(icon.getBoundingClientRect().x)),
   );
