@@ -7,6 +7,7 @@ import { createRemoteMcpToolTransport } from "./modules/mcp/tool-transport.ts";
 import { httpsMcpTransport } from "./modules/mcp/discovery-transport.ts";
 import { composeEngineStepRunners } from "./modules/workflow-adapter/engine-steps.ts";
 import { createSplitStepRunner } from "./modules/work/coordination-split-step.ts";
+import { createArtifactPublishStepRunner } from "./modules/work/artifact-publish-step.ts";
 import { createPeopleTagStepRunner } from "./modules/work/people-tag-step.ts";
 import { createLocalDeliveryTargets } from "./modules/delivery/local-delivery-targets.ts";
 import {
@@ -851,6 +852,7 @@ export function createApp(options: {
         // started the run (#422).
         createSplitStepRunner({ database: options.pgDatabase }),
         createPeopleTagStepRunner({ database: options.pgDatabase }),
+        createArtifactPublishStepRunner({ database: options.pgDatabase }),
         createToolCallStepRunner({
           database: options.pgDatabase,
           registry: integrationRegistry,

@@ -67,5 +67,11 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
           prompt: "Approve the reviewed draft for publication.",
         }),
       }),
+      Object.freeze({
+        id: "publish",
+        needs: Object.freeze(["approve"]),
+        uses: "artifact.publish",
+        with: Object.freeze({ artifact: "$step.draft.outputs.draft" }),
+      }),
     ]),
   });
