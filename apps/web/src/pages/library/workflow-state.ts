@@ -172,6 +172,7 @@ export const ACTION_ICONS: Readonly<Record<string, string>> = {
   "review.independent": "shield",
   "delivery.merge": "integration",
   "agent.freeform": "document",
+  "artifact.publish": "file",
   "human.approval": "person",
   "people.tag": "person",
   "workflow.stop": "close",
