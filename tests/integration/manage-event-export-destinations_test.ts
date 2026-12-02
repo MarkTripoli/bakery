@@ -151,6 +151,31 @@ Deno.test("an Admin creates, lists, renames, disables and archives an export des
       enabled: true,
     });
     assertEquals(again.status, 409, await again.clone().text());
+
+    const readded = await call(f, "POST", path, f.adminCookie, {
+      body,
+      headers: headers(),
+    });
+    assertEquals(readded.status, 201, await readded.clone().text());
+    const replacement = await readded.json();
+    assertEquals(replacement.enabled, true);
+    assertEquals(replacement.id === destination.id, false);
+
+    const developerPatch = await call(
+      f,
+      "PATCH",
+      `${path}/${replacement.id}`,
+      f.developerCookie,
+      {
+        body: { enabled: false },
+        headers: headers({ "If-Match": versionTag(replacement.version) }),
+      },
+    );
+    assertEquals(
+      developerPatch.status,
+      403,
+      await developerPatch.clone().text(),
+    );
   });
 });
 
@@ -166,6 +191,11 @@ Deno.test("a destination address that is not a fixed public https endpoint is re
         "https://receiver.example.com/hook#part",
         "https://receiver.example.com:8443/hook",
         "https://receiver.example.com/hook?token=1",
+        "https://receiver.example.com/hook?",
+        "https://receiver.example.com/hook#",
+        "https://receiver.example.com/100%",
+        "https://receiver.example.com/%E0%A4%A",
+        "https://receiver.example.com/%7Bevent%7D",
         "https://receiver.example.com/{event}",
         "https://127.0.0.1/hook",
         "https://10.1.2.3/hook",
@@ -188,6 +218,35 @@ Deno.test("a destination address that is not a fixed public https endpoint is re
       [connectionId],
     );
     assertEquals(rows.rows[0]!.count, 0);
+  });
+});
+
+Deno.test("a removed connection takes no new destination", async () => {
+  await withFixture(async (f) => {
+    const { connectionId } = await pendingConnection(f);
+    const secretId = await storedSecret(f, f.organizationId);
+    await f.pgDatabase.query(
+      "update bakery.integration_connections set status = 'revoked' where id = $1",
+      [connectionId],
+    );
+    const refused = await call(
+      f,
+      "POST",
+      `${connectionsPath}/${connectionId}/destinations`,
+      f.adminCookie,
+      {
+        body: {
+          displayName: "Receiver",
+          url: "https://receiver.example.com/hook",
+          secretId,
+        },
+        headers: {
+          "Bakery-Organization-Id": f.organizationId,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      },
+    );
+    assertEquals(refused.status, 404, await refused.clone().text());
   });
 });
 

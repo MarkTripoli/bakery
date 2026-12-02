@@ -41,19 +41,25 @@ export function parseDestinationUrl(raw: string): DestinationAddress {
   } catch {
     throw unprocessable(["url"], "Enter a full https:// address.");
   }
-  if (/[{}]/.test(decodeURI(raw))) {
+  if (/%(?![0-9a-fA-F]{2})/.test(raw)) {
+    throw unprocessable(["url"], "The address has a broken % escape.");
+  }
+  if (/[{}]|%7[bd]/i.test(raw)) {
     throw unprocessable(
       ["url"],
       "The address must be fixed: no {placeholders} that change per event.",
     );
   }
-  if (url.username !== "" || url.password !== "" || url.hash !== "") {
+  if (
+    url.username !== "" || url.password !== "" || url.hash !== "" ||
+    raw.includes("#")
+  ) {
     throw unprocessable(
       ["url"],
       "The address cannot hold a user name, password or #fragment.",
     );
   }
-  if (url.search !== "") {
+  if (url.search !== "" || raw.includes("?")) {
     throw unprocessable(["url"], "The address cannot carry a query string.");
   }
   const checked = checkDestinationUrl(url.origin, url.pathname);
@@ -80,11 +86,13 @@ async function requireLiveConnection(
   transaction: PgTransactionClient,
   organizationId: string,
   connectionId: string,
+  lock: "for share" | "for update" = "for share",
 ): Promise<{ installationId: string }> {
   const result = await transaction.query<{ installation_id: string }>(
     `select installation_id from bakery.integration_connections
       where organization_id = $1 and id = $2 and archived_at is null
-      for share`,
+        and status <> 'revoked'
+      ${lock}`,
     [organizationId, connectionId],
   );
   const row = result.rows[0];
@@ -160,7 +168,17 @@ export async function createDestination(
     transaction,
     actor.organizationId,
     connectionId,
+    "for update",
   );
+  const live = await transaction.query(
+    `select 1 from bakery.integration_resources
+      where organization_id = $1 and connection_id = $2 and kind = $3
+        and safe_url = $4 and archived_at is null`,
+    [actor.organizationId, connectionId, WEBHOOK_ENDPOINT_KIND, address.url],
+  );
+  if (live.rows.length > 0) {
+    throw new StandardError({ code: "STATE_CONFLICT" });
+  }
   const secretVersionId = await currentSecretVersion(
     transaction,
     actor.organizationId,
@@ -173,7 +191,7 @@ export async function createDestination(
        id, organization_id, connection_id, installation_id, kind, external_id,
        display_name, safe_url, selected, available, enabled,
        last_discovery_generation, secret_id
-     ) values ($1, $2, $3, $4, $5, $6, $7, $6, false, true, $8, 0, $9)`,
+     ) values ($1::uuid, $2, $3, $4, $5, $1::text, $7, $6, false, true, $8, 0, $9)`,
     [
       id,
       actor.organizationId,
