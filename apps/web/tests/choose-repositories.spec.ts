@@ -37,6 +37,11 @@ const WORLD: ProjectsOptions = {
   ],
 };
 
+const OFFERED_IDS: Record<string, string> = {
+  "acme/ledger": "5001",
+  "acme/billing": "5002",
+};
+
 type Source = {
   id: string;
   repositoryId: string;
@@ -53,7 +58,7 @@ const sourceBody = (source: Source) => ({
   integrationResourceId: source.resourceId,
   applicationId: PAYMENTS.id,
   repositoryId: source.repositoryId,
-  externalContainerId: "acme/ledger",
+  externalContainerId: "5001",
   enabled: source.enabled,
   policy: {
     version: 1,
@@ -113,7 +118,7 @@ async function fixture(page: Page, setup: Setup = {}) {
         const body = request.postDataJSON() as Record<string, unknown>;
         seen.created.push(body);
         const refused = seen.refuse !== null &&
-          body.externalContainerId === seen.refuse.name;
+          body.externalContainerId === OFFERED_IDS[seen.refuse.name];
         if (setup.save === "conflict" || refused) {
           const status = refused ? seen.refuse!.status : 409;
           return route.fulfill({
@@ -302,7 +307,7 @@ for (
         connectionId: CONNECTION_ID,
         applicationId: PAYMENTS.id,
         repositoryId: repository(2, PAYMENTS.id, "billing").id,
-        externalContainerId: "acme/billing",
+        externalContainerId: "5002",
         policy: {
           version: 1,
           labels: { execute: "bakery", planOnly: null, hold: "hold" },
@@ -359,6 +364,34 @@ for (
       });
     });
 
+    test("reopened after a save, the sheet shows what is saved now, not the switches from before", async ({ page }) => {
+      await fixture(page, { sources: [LEDGER_SOURCE] });
+      const sheet = await openSheet(page);
+      const ledger = sheet.getByRole("group", { name: "acme/ledger" })
+        .getByRole("switch");
+      await ledger.click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(
+        page.getByText("Bakery isn't taking issues from any repository"),
+      ).toBeVisible();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => release = resolve);
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.getByRole("button", { name: "Choose repositories" }).first()
+        .click();
+      await expect(sheet.getByRole("status")).toBeVisible();
+      await expect(sheet.getByRole("switch")).toHaveCount(0);
+      release();
+      await expect(ledger).not.toBeChecked();
+    });
+
     test("a refused save says so in warning tone, keeps the sheet and shows what is there now", async ({ page }) => {
       await fixture(page, { save: "conflict" });
       const sheet = await openSheet(page);
@@ -400,8 +433,8 @@ for (
       await sheet.getByRole("button", { name: "Save" }).click();
       await expect.poll(() => seen.created.length).toBe(2);
       expect(seen.created.map((body) => body.externalContainerId)).toEqual([
-        "acme/billing",
-        "acme/ledger",
+        "5002",
+        "5001",
       ]);
       const billing = sheet.getByRole("group", { name: "acme/billing" });
       const ledger = sheet.getByRole("group", { name: "acme/ledger" });
@@ -441,7 +474,7 @@ for (
       seen.refuse = null;
       await sheet.getByRole("button", { name: "Save" }).click();
       await expect.poll(() => seen.created.length).toBe(3);
-      expect(seen.created[2]?.externalContainerId).toBe("acme/ledger");
+      expect(seen.created[2]?.externalContainerId).toBe("5001");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
 
@@ -527,8 +560,9 @@ for (
     test("with no repository in use, an administrator is offered Choose repositories, or Connect GitHub when there is no connection", async ({ page }) => {
       await fixture(page);
       await page.goto("/issues");
-      await expect(page.getByText("Choose where Bakery takes issues from"))
-        .toBeVisible();
+      await expect(
+        page.getByText("Bakery isn't taking issues from any repository"),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Choose repositories" }).first()
         .click();
       await expect(page.getByRole("dialog", { name: "Choose repositories" }))

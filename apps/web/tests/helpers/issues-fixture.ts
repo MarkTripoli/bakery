@@ -220,7 +220,11 @@ export type Options = {
    */
   batches?: readonly { repositoryId: string }[];
   /** A second repository that is taking issues (acme/api, repository uuid(913)), with no issues of its own. */
-  secondSource?: boolean;
+  secondSource?: boolean | "unread";
+  sourcesOff?: boolean;
+  firstSourceOff?: boolean;
+  secondSourceOff?: boolean;
+  firstSourceReadMinutesAgo?: number;
   work?: WorkSeed;
   /** The work that exists once somebody else's start has been refused (start: "alreadyRunning"). */
   workWhenRunning?: WorkSeed;
@@ -285,6 +289,8 @@ export async function issuesFixture(page: Page, options: Options = {}) {
     stops: [] as { key: string | undefined; body: unknown }[],
     /** Set by a test once the server reports the stopped work as ended. */
     stopEnded: false,
+    sourcesOff: options.sourcesOff === true,
+    firstSourceOff: options.firstSourceOff === true,
   };
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
@@ -334,12 +340,16 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 integrationResourceId: uuid(911),
                 applicationId: uuid(904),
                 repositoryId: uuid(913),
-                externalContainerId: "acme/api",
-                enabled: true,
+                externalContainerId: "5002",
+                enabled: !seen.sourcesOff && options.secondSourceOff !== true,
                 policy: {},
                 policyRevision: 1,
-                syncHealth: "healthy",
-                lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+                syncHealth: options.secondSource === "unread"
+                  ? "unknown"
+                  : "healthy",
+                lastSyncedAt: options.secondSource === "unread"
+                  ? null
+                  : new Date(Date.now() - 5 * 60_000).toISOString(),
                 lastProblemCode: null,
                 createdAt: "2026-01-01T00:00:00.000Z",
                 updatedAt: "2026-01-01T00:00:00.000Z",
@@ -353,8 +363,8 @@ export async function issuesFixture(page: Page, options: Options = {}) {
               integrationResourceId: uuid(902),
               applicationId: uuid(904),
               repositoryId: uuid(903),
-              externalContainerId: "acme/web",
-              enabled: true,
+              externalContainerId: "5001",
+              enabled: !seen.sourcesOff && !seen.firstSourceOff,
               policy: options.sourcePreset === null
                 ? {}
                 : { preset: options.sourcePreset ?? "fixed-coding" },
@@ -366,7 +376,9 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 : sourcesMode === "unknown"
                 ? "unknown"
                 : "healthy",
-              lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+              lastSyncedAt: sourcesMode === "unknown" ? null : new Date(
+                Date.now() - (options.firstSourceReadMinutesAgo ?? 5) * 60_000,
+              ).toISOString(),
               lastProblemCode: null,
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",
@@ -889,6 +901,37 @@ export async function issuesFixture(page: Page, options: Options = {}) {
           : problem(404, "NOT_FOUND"),
       );
     },
+  );
+  await page.route(
+    (url) => url.pathname === "/v1/repositories",
+    (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [
+            { id: uuid(903), name: "web" },
+            ...(options.secondSource ? [{ id: uuid(913), name: "api" }] : []),
+          ].map(({ id, name }) => ({
+            id,
+            applicationId: uuid(904),
+            slug: null,
+            integrationConnectionId: uuid(901),
+            providerRepoId: id,
+            owner: "acme",
+            name,
+            defaultBranch: "main",
+            activeProfileId: null,
+            archivedAt: null,
+            createdAt: stamp,
+            updatedAt: stamp,
+            nextProfileRevision: 1,
+            standing: "ready",
+            version: 1,
+          })),
+          nextCursor: null,
+        }),
+      }),
   );
   await page.route(
     (url) => /^\/v1\/repositories\/[^/]+$/.test(url.pathname),

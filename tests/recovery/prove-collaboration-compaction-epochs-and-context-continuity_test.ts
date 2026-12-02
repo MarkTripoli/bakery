@@ -110,7 +110,7 @@ async function restart(
   fixture: DraftFixture,
   secret: string,
 ): Promise<DraftFixture> {
-  await fixture.close();
+  await fixture.close({ resetToBaseline: false });
   const next = await openAuthFixture({ secret });
   return {
     ...next,

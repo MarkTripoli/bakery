@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   chooseFilter,
   issuesFixture,
@@ -108,6 +108,16 @@ const NO_PROFILE: Seed = {
   links: { parent: null, subIssuesTotal: 0, blockedBy: [], blockingTotal: 0 },
 };
 
+const expectReasonButton = async (button: Locator, reason: Locator) => {
+  await expect(button).toHaveAttribute("data-variant", "secondary");
+  const [buttonBox, reasonBox] = await Promise.all([
+    button.boundingBox(),
+    reason.boundingBox(),
+  ]);
+  expect(Math.round(buttonBox!.x)).toBe(Math.round(reasonBox!.x));
+  expect(buttonBox!.width).toBeLessThan(reasonBox!.width);
+};
+
 for (
   const viewport of [
     { name: "desktop", width: 1280, height: 800 },
@@ -131,6 +141,29 @@ for (
     const card = (page: Page) =>
       page.getByRole("complementary", { name: "Can Bakery start this?" })
         .or(page.getByRole("region", { name: "Can Bakery start this?" }));
+
+    test("a failed read of the repositories offers Try again and claims no workflow or start", async ({ page }) => {
+      await issuesFixture(page, { open: SEEDS });
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        (route) =>
+          route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "INTERNAL" } }),
+          }),
+      );
+      await page.goto(`/issues/${uuid(READY.number)}`);
+      await expect(page.getByText(
+        "Bakery could not read your repository settings",
+        { exact: false },
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Try again" }))
+        .toBeVisible();
+      await expect(page.getByRole("button", { name: "Start work" }))
+        .toHaveCount(0);
+      await expect(page.getByText(/No workflow is set/)).toHaveCount(0);
+    });
 
     test("an issue that can start shows its description, what it depends on and Start work", async ({ page }) => {
       await open(page, READY);
@@ -344,6 +377,7 @@ for (
         name: "Open acme/web's setup",
       });
       await expect(button).toBeVisible();
+      await expect(button).toHaveAttribute("data-variant", "secondary");
       await page.mouse.move(700, 700);
       await shot(page, "issue-cannot-start-known-repository");
       await button.click();
@@ -711,6 +745,11 @@ for (
         side.getByText("Bakery is not taking issues from this repository."),
       )
         .toBeVisible();
+      await expectReasonButton(
+        side.getByRole("button", { name: "Choose repositories" }),
+        side.getByText("Bakery is not taking issues from this repository."),
+      );
+      await shot(page, "issue-repository-off-reason");
       await side.getByRole("button", { name: "Choose repositories" }).click();
       await expect(page).toHaveURL(/\/issues\?choose=true$/);
       await expect(page.getByRole("dialog", { name: "Choose repositories" }))
@@ -750,21 +789,88 @@ for (
       await expect.poll(() => seen.checks).toBe(1);
     });
 
-    test("trouble reading GitHub says so, shows the answer as not checked and offers no Start work", async ({ page }) => {
+    test("when GitHub cannot be read the issue says it once, shows Not checked and offers no Start work or Check again", async ({ page }) => {
       await open(page, READY, { sources: "degraded" });
       await expect(page.getByText(
-        "Bakery is having trouble reading GitHub. This issue may be out of date.",
+        "Bakery can't read GitHub right now, so this issue may be out of date.",
       )).toBeVisible();
       await expect(page.getByRole("button", { name: "Refresh" }))
-        .toBeVisible();
+        .toHaveCount(1);
       const side = card(page).first();
       await expect(side.getByText("Not checked", { exact: true }))
         .toBeVisible();
+      await expect(side.getByText("GitHub is not answering right now."))
+        .toHaveCount(0);
       await expect(side.getByText(/^Checked /)).toHaveCount(0);
+      await expect(side.getByRole("button", { name: "Check again" }))
+        .toHaveCount(0);
       await expect(side.getByRole("button", { name: "Start work" }))
         .toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "issue-github-trouble");
+    });
+
+    for (const role of ["admin", "developer"] as const) {
+      test(`a switched-off repository's issue reads Repository off with no Start work (${role})`, async ({ page }) => {
+        await open(page, READY, {
+          sources: "degraded",
+          sourcesOff: true,
+          role,
+        });
+        const side = card(page).first();
+        await expect(side.getByText("Repository off", { exact: true }))
+          .toBeVisible();
+        await expect(
+          side.getByText("Bakery isn't taking issues from acme/web."),
+        ).toBeVisible();
+        await expect(side.getByRole("button", { name: "Choose repositories" }))
+          .toHaveCount(role === "admin" ? 1 : 0);
+        await expect(side.getByText("Ask an organization administrator."))
+          .toHaveCount(role === "admin" ? 0 : 1);
+        await expect(side.getByRole("button", { name: "Start work" }))
+          .toHaveCount(0);
+        await expect(side.getByRole("button", { name: "Check again" }))
+          .toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Refresh" }))
+          .toHaveCount(0);
+        await expect(page.getByText(/can't read GitHub/)).toHaveCount(0);
+        await page.mouse.move(700, 700);
+        await shot(page, `issue-repository-off-${role}`);
+      });
+    }
+
+    test("a refused Refresh on an unreadable issue rewords the one banner", async ({ page }) => {
+      await open(page, READY, { sources: "degraded" });
+      await page.route(
+        (url) => /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname),
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/test",
+              title: "Request refused",
+              detail: "Request refused.",
+              status: 409,
+              code: "STATE_CONFLICT",
+              retryable: false,
+              requestId: uuid(999),
+            }),
+          }),
+      );
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(
+        page.getByText(
+          "Bakery still can't read GitHub. Try Refresh again in a few minutes.",
+        ),
+      ).toBeVisible();
+      await expect(
+        page.getByText(
+          "Bakery could not ask GitHub for new issues. Try again.",
+        ),
+      ).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+      await shot(page, "issue-refresh-refused");
     });
 
     test("an access GitHub no longer accepts offers Reconnect GitHub", async ({ page }) => {
