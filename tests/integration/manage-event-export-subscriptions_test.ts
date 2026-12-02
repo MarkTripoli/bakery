@@ -19,6 +19,12 @@ async function withFixture(run: (f: GitHubAppFixture) => Promise<void>) {
     await run(f);
   } finally {
     const owned = connections.splice(0);
+    await f.pgDatabase.query(
+      `delete from bakery.integration_deliveries where subscription_id in (
+         select id from bakery.integration_event_subscriptions
+          where connection_id = any($1::uuid[]))`,
+      [owned],
+    );
     for (
       const table of [
         "integration_event_subscription_sources",
@@ -341,5 +347,73 @@ Deno.test("another organization cannot read or change a connection's subscriptio
       { headers: { "Bakery-Organization-Id": other } },
     );
     assertEquals(read.status, 404, await read.clone().text());
+  });
+});
+
+Deno.test("activation needs a grant on the subscription's action version", async () => {
+  await withFixture(async (f) => {
+    const s = await setup(f);
+    const created = await call(f, "POST", s.path, f.adminCookie, {
+      body: { ...createBody(s, f.adminId), actionVersion: 7 },
+      headers: s.headers(),
+    });
+    assertEquals(created.status, 201, await created.clone().text());
+    const subscription = await created.json();
+    await makeExportable(f, s);
+    await grantSender(f, s);
+    const refused = await call(
+      f,
+      "PATCH",
+      `${s.path}/${subscription.id}`,
+      f.adminCookie,
+      {
+        body: { enabled: true },
+        headers: s.headers({ "If-Match": versionTag(subscription.version) }),
+      },
+    );
+    assertEquals(refused.status, 422, await refused.clone().text());
+  });
+});
+
+Deno.test("a subscription with delivery history keeps its destination", async () => {
+  await withFixture(async (f) => {
+    const s = await setup(f);
+    const second = await call(
+      f,
+      "POST",
+      `${connectionsPath}/${s.connectionId}/destinations`,
+      f.adminCookie,
+      {
+        body: {
+          displayName: "Second receiver",
+          url: "https://second.example.com/hooks/bakery",
+          secretId: await storedSecret(f, f.organizationId),
+        },
+        headers: s.headers(),
+      },
+    );
+    assertEquals(second.status, 201, await second.clone().text());
+    const otherDestination = (await second.json()).id;
+    const created = await call(f, "POST", s.path, f.adminCookie, {
+      body: createBody(s, f.adminId),
+      headers: s.headers(),
+    });
+    const subscription = await created.json();
+    const move = (version: number) =>
+      call(f, "PATCH", `${s.path}/${subscription.id}`, f.adminCookie, {
+        body: { destinationResourceId: otherDestination },
+        headers: s.headers({ "If-Match": versionTag(version) }),
+      });
+    await f.pgDatabase.query(
+      `insert into bakery.integration_deliveries (
+         id, organization_id, subscription_id, destination_id, source_event_id,
+         event_kind, attempt, delivery_identity, payload_digest, status,
+         acknowledgement_state, created_at, updated_at, version
+       ) values ($1::uuid, $2, $3, $4, 'evt-history', 'issue.opened', 1, $1::text,
+         'digest', 'confirmed', 'acknowledged', now(), now(), 1)`,
+      [crypto.randomUUID(), f.organizationId, subscription.id, s.destinationId],
+    );
+    const refused = await move(subscription.version);
+    assertEquals(refused.status, 409, await refused.clone().text());
   });
 });

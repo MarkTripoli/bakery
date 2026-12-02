@@ -1,5 +1,6 @@
 import type { Inngest } from "inngest";
 import type { PgDatabase } from "../../platform/database.ts";
+import { holdsExternalActionGrant } from "./invoke.ts";
 import type {
   ActiveIntegrationRegistry,
   AuthoritySnapshotPort,
@@ -78,6 +79,8 @@ type SubscriptionRow = {
   path: string;
   destination_status: string;
   sender_principal_id: string;
+  action_id: string;
+  action_version: number;
   secret_version_id: string;
 };
 
@@ -110,6 +113,8 @@ export async function exportSourceEvent(
             destination.path,
             destination.status as destination_status,
             subscription.sender_principal_id,
+            subscription.action_id,
+            subscription.action_version,
             destination.secret_version_id
        from bakery.integration_event_subscriptions as subscription
        join bakery.integration_destinations as destination
@@ -189,6 +194,8 @@ export async function exportSourceEvent(
       },
       resolve: dependencies.resolve,
       reloadAuthority: () => loadAuthority(dependencies, event, row),
+      senderAuthorized: () =>
+        senderAuthorized(dependencies.database, event.organizationId, row),
       ledger: createPostgresDeliveryLedger(dependencies.database),
       transport: dependencies.transport,
       now: () => new Date(),
@@ -241,6 +248,33 @@ export async function exportSourceEvent(
     refused,
     reasons,
   };
+}
+
+async function senderAuthorized(
+  database: PgDatabase,
+  organizationId: string,
+  row: SubscriptionRow,
+): Promise<boolean> {
+  const member = await database.query<{ role: string | null }>(
+    `select membership.role
+       from bakery.organization_memberships as membership
+       join bakery.principals as principal
+         on principal.id = membership.principal_id
+      where membership.organization_id = $1 and membership.principal_id = $2
+        and membership.status = 'active' and principal.disabled_at is null`,
+    [organizationId, row.sender_principal_id],
+  );
+  const sender = member.rows[0];
+  if (sender === undefined) return false;
+  return await holdsExternalActionGrant(database, {
+    organizationId,
+    connectionId: row.connection_id,
+    capability: row.action_id,
+    actionVersion: row.action_version,
+    resourceId: row.destination_id,
+    principalId: row.sender_principal_id,
+    role: sender.role,
+  });
 }
 
 async function loadAuthority(

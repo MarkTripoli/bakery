@@ -220,6 +220,7 @@ type Activation = Readonly<{
   subscriptionId: string;
   destinationId: string;
   actionId: string;
+  actionVersion: number;
   senderPrincipalId: string;
 }>;
 
@@ -277,6 +278,7 @@ async function requireActivation(
     resourceId: activation.destinationId,
     principalId: activation.senderPrincipalId,
     role,
+    actionVersion: activation.actionVersion,
   });
   if (!granted) {
     throw refuse(
@@ -474,6 +476,7 @@ type CurrentRow = {
   version: number;
   destination_id: string;
   action_id: string;
+  action_version: number;
   sender_principal_id: string;
 };
 
@@ -501,7 +504,7 @@ export async function updateSubscription(
   );
   const current = await transaction.query<CurrentRow>(
     `select status, revoked_at is not null as archived, version,
-            destination_id, action_id, sender_principal_id
+            destination_id, action_id, action_version, sender_principal_id
        from bakery.integration_event_subscriptions
       where organization_id = $1 and connection_id = $2 and id = $3
       for update`,
@@ -531,6 +534,19 @@ export async function updateSubscription(
       sourceIds,
     );
   }
+  if (
+    input.destinationResourceId !== undefined &&
+    input.destinationResourceId !== row.destination_id
+  ) {
+    const history = await transaction.query(
+      `select 1 from bakery.integration_deliveries
+        where organization_id = $1 and subscription_id = $2 limit 1`,
+      [actor.organizationId, subscriptionId],
+    );
+    if (history.rows.length > 0) {
+      throw new StandardError({ code: "STATE_CONFLICT" });
+    }
+  }
   if (input.destinationResourceId !== undefined) {
     await requireDestination(
       transaction,
@@ -555,6 +571,7 @@ export async function updateSubscription(
       subscriptionId,
       destinationId: input.destinationResourceId ?? row.destination_id,
       actionId: input.actionId ?? row.action_id,
+      actionVersion: input.actionVersion ?? row.action_version,
       senderPrincipalId: input.senderPrincipalId ?? row.sender_principal_id,
     });
   }
