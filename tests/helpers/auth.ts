@@ -330,7 +330,9 @@ export async function openAuthFixture(options: {
       pgDatabase,
       runtimePgDatabase,
       config,
-      close: async () => {
+      close: async (
+        options: Readonly<{ resetToBaseline?: boolean }> = {},
+      ) => {
         if (priorPolicy) {
           await pgDatabase.query(
             `update bakery.installation_settings set registration_mode = $1,
@@ -347,7 +349,10 @@ export async function openAuthFixture(options: {
         openAuthFixtureCount -= 1;
         try {
           const resetOptions = readTestDatabaseResetOptions();
-          if (openAuthFixtureCount === 0 && resetOptions.confirmation) {
+          if (
+            openAuthFixtureCount === 0 && resetOptions.confirmation &&
+            options.resetToBaseline !== false
+          ) {
             await resetToMigratedBaseline(database, pgDatabase, {
               targetUrl: url,
               ...resetOptions,

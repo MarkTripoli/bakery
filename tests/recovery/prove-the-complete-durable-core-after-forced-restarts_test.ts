@@ -1,3 +1,4 @@
+import { DF_EXECUTABLE } from "../../apps/worker/src/machine-checks.ts";
 import { assert, assertEquals } from "@std/assert";
 import {
   createDurableArtifactClients,
@@ -239,6 +240,7 @@ function spawnRealWorker(scenario: RealWorkerScenario): Deno.ChildProcess {
       "--allow-write",
       "--allow-net",
       "--allow-sys=uid",
+      `--allow-run=${DF_EXECUTABLE}`,
       "tests/helpers/durable-core/worker-action.child.ts",
     ],
     cwd: Deno.cwd(),

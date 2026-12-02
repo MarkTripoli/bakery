@@ -53,7 +53,7 @@ const source = (over: Record<string, unknown> = {}) => ({
   integrationResourceId: uuid(902),
   applicationId: uuid(904),
   repositoryId: WEB_REPOSITORY,
-  externalContainerId: "acme/web",
+  externalContainerId: "7001",
   enabled: true,
   policy: policy(),
   policyRevision: 3,

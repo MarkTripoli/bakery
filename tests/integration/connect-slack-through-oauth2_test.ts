@@ -396,7 +396,9 @@ Deno.test("connecting Slack records the workspace, one delivery principal and it
       channels: "read",
       chat: "write",
       commands: "read",
+      groups: "read",
       im: "write",
+      mpim: "read",
     });
 
     slack.issued.token = "xoxb-refreshed-token";
@@ -538,7 +540,11 @@ Deno.test("a connected Slack workspace reads back through the connection list, g
       o.fixture.adminCookie,
       { headers: { ...headers, "Idempotency-Key": crypto.randomUUID() } },
     );
-    assertEquals(scan.status, 404, await scan.clone().text());
+    assertEquals(scan.status, 202, await scan.clone().text());
+    assertEquals(
+      (await scan.json() as { status: string }).status,
+      "queued",
+    );
     const current = await call(
       o.fixture,
       "GET",

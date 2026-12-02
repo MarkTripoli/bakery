@@ -95745,7 +95745,7 @@ export const clientManifest = {
                   "description": "JSON object value."
                 }
               ],
-              "description": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. Omitted by servers that predate it."
+              "description": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. While the source cannot take issues, the source_live check and the verdict say why. Omitted by servers that predate it."
             },
             {
               "type": "null",
@@ -96637,7 +96637,7 @@ export const clientManifest = {
                         "description": "JSON object value."
                       }
                     ],
-                    "description": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. Omitted by servers that predate it."
+                    "description": "The most recent immutable readiness report for this ticket as a JSON object (id, version, verdict, checks with reason codes, digests and evaluation time), or null when none has been recorded. Read from the report table, not stored on the ticket. While the source cannot take issues, the source_live check and the verdict say why. Omitted by servers that predate it."
                   },
                   {
                     "type": "null",

@@ -141,7 +141,7 @@ export async function openPublicationTestContext(
     idempotencyKey?: string,
     headers?: Record<string, string>,
   ) => Promise<Response>;
-  close: (cleanup?: boolean) => Promise<void>;
+  close: (cleanup?: boolean, resetToBaseline?: boolean) => Promise<void>;
 }> {
   const fixture = await openAuthFixture({
     skillFileRoot: options.root,
@@ -231,11 +231,11 @@ export async function openPublicationTestContext(
     headers,
     createSkill,
     publish,
-    async close(cleanup = false) {
+    async close(cleanup = false, resetToBaseline = true) {
       if (cleanup) {
         await cleanupAuthFixture(fixture.pgDatabase, [identity.email]);
       }
-      await fixture.close();
+      await fixture.close({ resetToBaseline });
     },
   };
 }

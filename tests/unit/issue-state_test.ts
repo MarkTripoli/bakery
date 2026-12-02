@@ -11,6 +11,7 @@ import {
   reasonMessage,
   referencedNumber,
   startOffer,
+  unreadableOf,
 } from "../../apps/web/src/pages/issue-state.ts";
 
 const check = (
@@ -138,6 +139,28 @@ Deno.test("a request already running outranks the verdict, and closed issues are
   });
   assertEquals(issueMatchesFilter(closed, "closed"), true);
   assertEquals(issueMatchesFilter(closed, "open"), false);
+});
+
+Deno.test("in a switched-off repository an open issue reads Repository off and cannot start, while running and closed work keep their status", () => {
+  const ready = ticket({ latestReadiness: readiness("ready", []) });
+  assertEquals(issueStatus(ready, true), {
+    status: "repositoryOff",
+    reason: null,
+  });
+  assertEquals(issueMatchesFilter(ready, "canStart", true), false);
+  assertEquals(issueMatchesFilter(ready, "open", true), true);
+  assertEquals(issueStatus(ready, false).status, "canStart");
+  const running = ticket({ activeRequest: { disposition: "active" } });
+  assertEquals(issueStatus(running, true).status, "inProgress");
+  const closed = ticket({ state: "closed", snapshot: { state: "closed" } });
+  assertEquals(issueStatus(closed, true).status, "closed");
+});
+
+Deno.test("only trouble that stops a read counts as GitHub being unreadable", () => {
+  assertEquals(unreadableOf("degraded"), "degraded");
+  assertEquals(unreadableOf("authRequired"), "authRequired");
+  assertEquals(unreadableOf("unknown"), null);
+  assertEquals(unreadableOf(null), null);
 });
 
 Deno.test("the filters sort issues into can start, open, in progress and closed", () => {
