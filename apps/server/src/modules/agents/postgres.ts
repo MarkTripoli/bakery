@@ -20,6 +20,7 @@ import {
 } from "../../platform/cursor.ts";
 import { resolveAgentSkillBindings } from "../catalog/agent-skill-bindings.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import { getAgentDefaults, putAgentDefaults } from "./default-agents.ts";
 import {
   assertMayPublishDefinition,
   DefinitionKind,
@@ -575,6 +576,8 @@ export function createAgentsHandlers(secret: string): AgentsActionHandlers {
   return {
     listAgents: createAgentDefinitionsListHandler(secret),
     getAgent: getAgentDefinition,
+    getDefaults: getAgentDefaults,
+    putDefaults: putAgentDefaults,
     createAgent: createAgentDefinition,
     updateAgent: updateAgentDefinition,
     activateVersion: activateAgentVersion,

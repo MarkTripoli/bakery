@@ -763,13 +763,13 @@ User-visible work and parent epic.
 | `archived_at`                 | `timestamp?`                                                                | yes      | none                              |
 | `observation_id`              | `uuid?`                                                                     | yes      | `repository_profile_observations` |
 | `observation_digest`          | `text?`                                                                     | yes      | none                              |
-| `base_sha`                    | `text?`                                                                     | yes      | none                              |
+| `base_revision`                    | `text?`                                                                     | yes      | none                              |
 
 **Integrity:** repository required before executable kickoff; priority 0..100;
 versioned CAS edits; parent and repository must belong to application;
 repository profile ID, revision and digest are jointly nullable and, when
 present, identify one repository profile; an observation pin may be absent only
-with observation_id, observation_digest and base_sha all null, otherwise
+with observation_id, observation_digest and base_revision all null, otherwise
 application, repository, profile ID, profile revision, profile digest,
 observation ID, observation digest and base SHA are all required; base SHA is 40
 or 64 lowercase hexadecimal characters; task observation and profile identity
@@ -779,7 +779,7 @@ exact observation-pin composite foreign keys with ON DELETE NO ACTION DEFERRABLE
 INITIALLY DEFERRED; existing profile pins are checked against their complete
 tenant-scoped identity and the profile-identity foreign key is validated before
 migration commit. Strict-v1 tasks may carry a complete profile identity without
-an observation; observation_id, observation_digest and base_sha are
+an observation; observation_id, observation_digest and base_revision are
 independently all null or a complete matching evidence pin. A direct delete of a
 referenced observation fails at commit under the new deferred pin; pre-0046 ON
 DELETE RESTRICT profile references can reject a direct profile delete at the
@@ -1954,7 +1954,7 @@ Pinned run and domain-visible execution state.
 | `repository_profile_digest`   | `text?`                                                                                                              | yes      | none                              |
 | `observation_id`              | `uuid?`                                                                                                              | yes      | `repository_profile_observations` |
 | `observation_digest`          | `text?`                                                                                                              | yes      | none                              |
-| `base_sha`                    | `text?`                                                                                                              | yes      | none                              |
+| `base_revision`                    | `text?`                                                                                                              | yes      | none                              |
 | `requested_by`                | `uuid`                                                                                                               | no       | `principals`                      |
 | `inngest_run_id`              | `text?`                                                                                                              | yes      | none                              |
 | `status`                      | `enum(queued,running,waiting_input,waiting_capacity,paused,canceling,canceled,completed,failed,blocked,needs_human)` | no       | none                              |
@@ -1977,7 +1977,7 @@ pre-0046 ON DELETE RESTRICT profile references can reject a direct profile
 delete at the DELETE statement. Both referenced rows remain protected by the end
 of the transaction; whole-organization cascade may remove tenant rows together.
 Strict-v1 runs may carry complete application, repository, profile ID, revision
-and digest identity with observation_id, observation_digest and base_sha all
+and digest identity with observation_id, observation_digest and base_revision all
 null; null-profile non-repository runs retain null identity fields. Profile
 identity is all absent or all present; a v2 observation pin requires the
 complete application, repository, profile ID, revision, digest, observation ID,
@@ -2045,7 +2045,7 @@ Work waiting for compatible worker capacity.
 | `repository_profile_digest`   | `text?`                                                                         | yes      | none                              |
 | `observation_id`              | `uuid?`                                                                         | yes      | `repository_profile_observations` |
 | `observation_digest`          | `text?`                                                                         | yes      | none                              |
-| `base_sha`                    | `text?`                                                                         | yes      | none                              |
+| `base_revision`                    | `text?`                                                                         | yes      | none                              |
 | `action`                      | `text`                                                                          | no       | none                              |
 | `requirements`                | `jsonb`                                                                         | no       | none                              |
 | `status`                      | `enum(queued,leased,running,awaiting_reconciliation,completed,failed,canceled)` | no       | none                              |
@@ -2068,7 +2068,7 @@ delete at the DELETE statement. Both referenced rows remain protected by the end
 of the transaction; whole-organization cascade may remove tenant rows together.
 Legacy repository-only jobs may retain repository_id while application_id,
 repository_profile_id, repository_profile_revision, repository_profile_digest,
-observation_id, observation_digest and base_sha remain null; strict-v1 jobs may
+observation_id, observation_digest and base_revision remain null; strict-v1 jobs may
 carry complete application, repository, profile ID, revision and digest identity
 without an observation. Profile identity is all absent or all present; an
 observation pin is independently all absent or the exact complete matching
@@ -2260,7 +2260,7 @@ attempt.
 | `run_id`          | `uuid`                                                                   | no       | `workflow_runs` |
 | `job_id`          | `uuid`                                                                   | no       | `jobs`          |
 | `attempt_id`      | `uuid`                                                                   | no       | `job_attempts`  |
-| `head_sha`        | `text`                                                                   | no       | none            |
+| `revision`        | `text`                                                                   | no       | none            |
 | `route_key`       | `text`                                                                   | no       | none            |
 | `upstream_port`   | `int`                                                                    | no       | none            |
 | `status`          | `enum(starting,ready,stopped,expired)`                                   | no       | none            |
@@ -2323,8 +2323,8 @@ Immutable evidence bytes and source revision.
 | `content`          | `bytea?`                   | yes      | none            |
 | `size_bytes`       | `int`                      | no       | none            |
 | `sha256`           | `text`                     | no       | none            |
-| `subject_head_sha` | `text?`                    | yes      | none            |
-| `subject_base_sha` | `text?`                    | yes      | none            |
+| `subject_revision` | `text?`                    | yes      | none            |
+| `subject_base_revision` | `text?`                    | yes      | none            |
 | `metadata`         | `jsonb`                    | no       | none            |
 | `retention_class`  | `enum(transient,evidence)` | no       | none            |
 | `expires_at`       | `timestamp?`               | yes      | none            |

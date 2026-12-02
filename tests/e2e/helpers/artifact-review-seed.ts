@@ -107,7 +107,7 @@ export async function seedReviewFixtures(
       await database.query(
         `insert into bakery.artifact_versions
            (id, organization_id, artifact_id, task_id, run_step_id, revision,
-            author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+            author_id, subject_revision, subject_base_revision, step_key, metadata,
             content, sha256, size_bytes, media_type)
          values ($1, $2, $3, $4, null, $5, $6, null, null, null, '{}'::jsonb,
                  $7, $8, $9, 'text/plain')`,
@@ -160,7 +160,7 @@ export async function seedReviewFixtures(
     await database.query(
       `insert into bakery.artifact_versions
          (id, organization_id, artifact_id, task_id, run_step_id, revision,
-          author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+          author_id, subject_revision, subject_base_revision, step_key, metadata,
           content, sha256, size_bytes, media_type, retention_class)
        values ($1, $2, $3, $4, null, 1, $5, null, null, null, '{}'::jsonb,
                $6, $7, $8, 'text/plain', 'transient')`,
@@ -232,7 +232,7 @@ export async function seedReviewFixtures(
     await database.query(
       `insert into bakery.artifact_versions
          (id, organization_id, artifact_id, task_id, run_step_id, revision,
-          author_id, subject_head_sha, subject_base_sha, step_key, metadata,
+          author_id, subject_revision, subject_base_revision, step_key, metadata,
           content, sha256, size_bytes, media_type)
        values ($1, $2, $3, $4, null, 1, $5, null, null, null, '{}'::jsonb,
                $6, $7, $8, 'text/html')`,

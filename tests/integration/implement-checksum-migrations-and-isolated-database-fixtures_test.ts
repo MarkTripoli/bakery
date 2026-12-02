@@ -35,6 +35,7 @@ import { knowledgeBakeryMigrationSource } from "../../apps/server/src/modules/kn
 import { catalogBakeryMigrationSource } from "../../apps/server/src/modules/catalog/migrations.ts";
 import { withPgTransaction } from "../../apps/server/src/platform/database.ts";
 import { readUsageSummary } from "../../apps/server/src/modules/work/usage.ts";
+import { loadAllTestMigrations } from "../helpers/migrated-database.ts";
 import {
   readTestDatabaseConfig,
   readTestDatabaseResetOptions,
@@ -68,6 +69,55 @@ async function waitForAdvisoryMigrationLock(
   }
   throw new Error("MIGRATION_LOCK_NOT_OBSERVED");
 }
+
+const FIRST_0049_SOURCE_CHECKSUM =
+  "e994061283f131da01f951f22b9f2e1124317495bf895783c093d7d302e70d3e";
+
+Deno.test("a database that ran the first 0049 backfill upgrades past the column rename (#438)", async () => {
+  const db = openDatabase(url);
+  const pg = openPgDatabase(url);
+  const version = "0049_issue46_frozen_execution_context";
+  const record = (checksum: string) =>
+    db`update bakery.data_migrations set checksum = ${checksum} where version = ${version}`;
+  const recorded = async () => {
+    const [row] = await db`
+      select checksum from bakery.data_migrations where version = ${version}`;
+    return row.checksum;
+  };
+  const reset = () =>
+    resetTestDatabase(db, {
+      targetUrl: url,
+      ...readTestDatabaseResetOptions(),
+    });
+  try {
+    const migrations = await loadAllTestMigrations();
+    await reset();
+    await migrateProvider(pg, migrations.provider, {
+      beforeApply: preserveProviderInvitationState,
+    });
+    await migrate(
+      db,
+      migrations.bakery.filter((migration) => migration.version < "0408_"),
+    );
+    await migrateData(db, bakeryDataMigrations);
+    await record(FIRST_0049_SOURCE_CHECKSUM);
+
+    await migrate(db, migrations.bakery);
+    await migrateData(db, bakeryDataMigrations);
+    assertEquals(await recorded(), FIRST_0049_SOURCE_CHECKSUM);
+
+    await record("f".repeat(64));
+    await assertRejects(
+      () => migrateData(db, bakeryDataMigrations),
+      Error,
+      `DATA_MIGRATION_CHECKSUM_MISMATCH:${version}`,
+    );
+  } finally {
+    await reset();
+    await closeDatabase(db);
+    await closePgDatabase(pg);
+  }
+});
 
 Deno.test("checksum migrations and tenant context use real Postgres", async () => {
   const db = openDatabase(url);

@@ -282,6 +282,8 @@ export const AgentImplementedAction = Object.freeze(
     AgentsActivateVersion: "agents.activateVersion",
     AgentVersionsCreate: "agentVersions.create",
     AgentVersionsList: "agentVersions.list",
+    AgentDefaultsGet: "agentDefaults.get",
+    AgentDefaultsPut: "agentDefaults.put",
   } as const satisfies Record<string, CatalogActionName>,
 );
 export const agentImplementedActions = Object.freeze(
@@ -394,6 +396,9 @@ export const IntegrationsImplementedAction = Object.freeze(
     IntegrationGrantsDelete: "integrationGrants.delete",
     IntegrationConnectionsRemove: "integrationConnections.remove",
     IntegrationResourcesUpdate: "integrationResources.update",
+    IntegrationDestinationsCreate: "integrationDestinations.create",
+    IntegrationDestinationsList: "integrationDestinations.list",
+    IntegrationDestinationsUpdate: "integrationDestinations.update",
     IntegrationConnectionsCheck: "integrationConnections.check",
     IntegrationConnectionsInvoke: "integrationConnections.invoke",
     IntegrationDiscoveriesCreate: "integrationDiscoveries.create",

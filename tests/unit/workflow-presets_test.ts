@@ -105,6 +105,7 @@ Deno.test("the fixed coding preset digest pins its canonical specification", asy
     "deliver-lean",
     "deliver-full",
     "deliver-prd",
+    "content-factory",
   ]);
   assertEquals(workflowPresetById("fixed-coding"), FIXED_CODING_PRESET);
   assertEquals(workflowPresetById("unknown"), undefined);

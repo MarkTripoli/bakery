@@ -47,7 +47,7 @@ type PreviewRow = {
   id: string;
   run_id: string;
   attempt_id: string;
-  head_sha: string;
+  revision: string;
   status: PreviewStatus;
   stop_reason: PreviewStopReason | null;
   stopped_by: string | null;
@@ -108,7 +108,7 @@ const STOPPED_AT = `
 
 /** Never selects the route key or the port: they stay on the server. */
 const PREVIEW_COLUMNS = `
-  p.id, p.run_id, p.attempt_id, p.head_sha,
+  p.id, p.run_id, p.attempt_id, p.revision,
   ${STATE} as status,
   ${STOP_REASON} as stop_reason,
   p.stopped_by, who.display_name as stopped_by_name,
@@ -131,7 +131,7 @@ function toPreview(row: PreviewRow): PreviewView {
     id: row.id,
     runId: row.run_id,
     attemptId: row.attempt_id,
-    headSha: row.head_sha,
+    headSha: row.revision,
     status: row.status,
     stopReason: row.stop_reason,
     // Only a person's stop names a person.
@@ -242,10 +242,10 @@ export async function registerPreview(
       organization_id: string;
       attempt_id: string;
       upstream_port: number;
-      head_sha: string;
+      revision: string;
     }
   >(
-    `select id, organization_id, attempt_id, upstream_port, head_sha
+    `select id, organization_id, attempt_id, upstream_port, revision
        from bakery.previews where route_key = $1 for update`,
     [input.routeKey],
   );
@@ -254,7 +254,7 @@ export async function registerPreview(
     const same = taken.organization_id === input.organizationId &&
       taken.attempt_id === input.attemptId &&
       taken.upstream_port === input.upstreamPort &&
-      taken.head_sha === input.headSha;
+      taken.revision === input.headSha;
     if (!same) return { kind: "conflict" };
     const preview = await readPreview(
       transaction,
@@ -273,7 +273,7 @@ export async function registerPreview(
   );
   const inserted = await transaction.query<{ id: string }>(
     `insert into bakery.previews
-       (organization_id, run_id, job_id, attempt_id, head_sha, route_key,
+       (organization_id, run_id, job_id, attempt_id, revision, route_key,
         upstream_port, status, expires_at)
      values ($1, $2, $3, $4, $5, $6, $7, 'ready',
              now() + make_interval(secs => $8))

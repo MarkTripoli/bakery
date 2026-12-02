@@ -172,21 +172,14 @@ function parallelNeedsRepository(parallel: RecordValue): boolean {
     if (!isRecord(lane)) {
       throw invalidWorkflowVersion();
     }
-    if (containerNamesRepository(lane)) repositoryRequired = true;
+    if (containerNamesRepository(lane) || Object.hasOwn(lane, "workspace")) {
+      repositoryRequired = true;
+    }
     assertStepSequence(lane.steps);
   }
   return repositoryRequired;
 }
 
-/**
- * The software-delivery pack's answer for one step: true when its action
- * declares the `git` capability, it requires `git`, names a repository, or
- * reads a repository id from its inputs, a repeat seed, a forEach's items or a
- * parallel lane. It
- * also refuses container shapes the producer would never emit. The kernel's
- * `deriveWorkspaceRequirement` walks the nesting and calls this once per step,
- * so admission has one derivation of what a run needs.
- */
 function stepNeedsRepository(value: RecordValue): boolean {
   const registration = Object.entries(WORKFLOW_ACTION_METADATA).find(([name]) =>
     name === value.uses

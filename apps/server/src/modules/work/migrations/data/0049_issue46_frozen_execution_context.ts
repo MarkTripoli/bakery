@@ -124,11 +124,11 @@ async function migrateBatch(
       jsonb_build_object('organizationId', run.organization_id, 'applicationId', run.application_id,
         'repositoryId', run.repository_id, 'id', run.repository_profile_id,
         'revision', run.repository_profile_revision, 'digest', run.repository_profile_digest,
-        'observationId', run.observation_id, 'observationDigest', run.observation_digest, 'baseSha', run.base_sha) as "runIdentity",
+        'observationId', run.observation_id, 'observationDigest', run.observation_digest, 'baseSha', coalesce(to_jsonb(run)->>'base_revision', to_jsonb(run)->>'base_sha')) as "runIdentity",
       jsonb_build_object('organizationId', task.organization_id, 'applicationId', task.application_id,
         'repositoryId', task.repository_id, 'id', task.repository_profile_id,
         'revision', task.repository_profile_revision, 'digest', task.repository_profile_digest,
-        'observationId', task.observation_id, 'observationDigest', task.observation_digest, 'baseSha', task.base_sha) as "taskIdentity",
+        'observationId', task.observation_id, 'observationDigest', task.observation_digest, 'baseSha', coalesce(to_jsonb(task)->>'base_revision', to_jsonb(task)->>'base_sha')) as "taskIdentity",
       jsonb_build_object('organizationId', profile.organization_id, 'applicationId', profile.application_id,
         'repositoryId', profile.repository_id, 'id', profile.id, 'revision', profile.revision, 'digest', profile.digest,
         'observationId', null, 'observationDigest', null, 'baseSha', null) as "profileIdentity",
@@ -150,7 +150,7 @@ async function migrateBatch(
           jsonb_build_object('organizationId', job.organization_id, 'applicationId', job.application_id,
             'repositoryId', job.repository_id, 'id', job.repository_profile_id,
             'revision', job.repository_profile_revision, 'digest', job.repository_profile_digest,
-            'observationId', job.observation_id, 'observationDigest', job.observation_digest, 'baseSha', job.base_sha) as "jobIdentity"
+            'observationId', job.observation_id, 'observationDigest', job.observation_digest, 'baseSha', coalesce(to_jsonb(job)->>'base_revision', to_jsonb(job)->>'base_sha')) as "jobIdentity"
         from bakery.jobs job
         join bakery.run_steps step on step.organization_id = job.organization_id and step.id = job.run_step_id
         join bakery.workflow_runs run on run.organization_id = step.organization_id and run.id = step.run_id
@@ -318,6 +318,9 @@ async function migrateBatch(
 export const frozenExecutionContextBackfill: DataMigration = {
   version: "0049_issue46_frozen_execution_context",
   source: new URL(import.meta.url),
+  replacedSourceChecksums: [
+    "e994061283f131da01f951f22b9f2e1124317495bf895783c093d7d302e70d3e",
+  ],
   async run(connection, options): Promise<boolean> {
     let progress = progressByConnection.get(connection) ??
       { phase: "runs" as const, cursor: null };

@@ -794,7 +794,7 @@ Deno.test("admit tasks and keep fixed-workflow run snapshots immutable", async (
              repository_profile_digest as "repositoryProfileDigest",
              observation_id as "observationId",
              observation_digest as "observationDigest",
-             base_sha as "baseSha"
+             base_revision as "baseSha"
         from bakery.workflow_runs
        where organization_id = ${organizationId}
          and id = ${cloudOnlyBody.id}`;
@@ -1377,7 +1377,7 @@ Deno.test("admit tasks and keep fixed-workflow run snapshots immutable", async (
              repository_profile_digest as "repositoryProfileDigest",
              observation_id as "observationId",
              observation_digest as "observationDigest",
-             base_sha as "baseSha"
+             base_revision as "baseSha"
         from bakery.workflow_runs
        where organization_id = ${organizationId} and id = ${runId}`;
     assertEquals(admittedIdentityRows[0], {

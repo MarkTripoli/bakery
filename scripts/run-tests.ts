@@ -114,9 +114,9 @@ const permissions = lane === "native" ? ["--allow-all"] : [
   ...(lane === "e2e" || lane === "connected"
     ? ["--allow-sys=uid,statfs,osRelease"]
     : []),
-  ...(lane === "integration"
+  ...(lane === "integration" || lane === "security"
     ? ["--allow-sys=uid,statfs,osRelease,networkInterfaces"]
-    : lane === "unit" || lane === "security"
+    : lane === "unit"
     ? ["--allow-sys=uid,statfs,osRelease"]
     : lane === "rails" || lane === "recovery"
     ? ["--allow-sys=uid,statfs"]

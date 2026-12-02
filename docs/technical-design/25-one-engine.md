@@ -595,7 +595,10 @@ from the host's `workspaces` state and refuses with `workspace_unresolved` while
 the host has not resolved it. The contract rules (`judgeCapture`, the files
 manifest and revision, `conflictingWriters`) live in
 `packages/contracts/src/workspace-contract.ts`. The revision chain table and the
-compile-time one-writer check across parallel lanes are the next slices.
+compile-time one-writer check across parallel lanes shipped next. A parallel
+lane names a `workspace` alias or none. For the one-writer rule a lane that names
+none may share every workspace, and such a lane cannot be split into a child
+task.
 
 ### 15.3 Kernel, review loop module and packs
 
@@ -607,8 +610,14 @@ compile-time one-writer check across parallel lanes are the next slices.
 | Other packs, later                        | For example a media pack: media kinds, a render check, a publish family                                                                                                                                                                            |
 
 The boundary test: no kernel module imports the delivery pack, and no kernel
-table has a column that only means something for git (today `tasks.base_sha` and
-`artifact_versions.subject_head_sha` fail it).
+table has a column that only means something for git.
+
+**As shipped (#438).** Tasks, runs and jobs name the pinned starting revision
+`base_revision`, artifact versions `subject_revision` and
+`subject_base_revision`, and previews `revision`. The commit columns that remain
+belong to repository, delivery and release tables.
+`tests/integration/workspace-revision-chain_test.ts` fails when any other table
+gains a column named for git.
 
 The review loop module landed in `apps/server/src/modules/review-loop/` (#440):
 the findings convention, the progress rule and caps, the rounds a decision
