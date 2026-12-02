@@ -131,26 +131,6 @@
       "owner": "#3",
       "reason": "The provider registry read is part of the native integrations epic."
     },
-    "integrationSubscriptions.create": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export subscriptions arrive with signed webhooks and exports."
-    },
-    "integrationSubscriptions.get": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export subscriptions arrive with signed webhooks and exports."
-    },
-    "integrationSubscriptions.list": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export subscriptions arrive with signed webhooks and exports."
-    },
-    "integrationSubscriptions.update": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export subscriptions arrive with signed webhooks and exports."
-    },
     "jobs.list": {
       "state": "unbuilt",
       "owner": "#2",

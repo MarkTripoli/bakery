@@ -77,7 +77,7 @@ type SubscriptionRow = {
   origin: string;
   path: string;
   destination_status: string;
-  created_by: string;
+  sender_principal_id: string;
   secret_version_id: string;
 };
 
@@ -109,7 +109,7 @@ export async function exportSourceEvent(
             destination.origin,
             destination.path,
             destination.status as destination_status,
-            connection.created_by,
+            subscription.sender_principal_id,
             destination.secret_version_id
        from bakery.integration_event_subscriptions as subscription
        join bakery.integration_destinations as destination
@@ -250,7 +250,7 @@ async function loadAuthority(
 ) {
   const snapshot = await dependencies.authority.load({
     organizationId: event.organizationId,
-    actorRef: row.created_by,
+    actorRef: row.sender_principal_id,
     connectionId: row.connection_id,
     resourceId: event.sourceResourceId,
   });
