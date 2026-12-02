@@ -92,7 +92,7 @@ export type TaskRow = {
   repository_profile_digest: string | null;
   observation_id: string | null;
   observation_digest: string | null;
-  base_sha: string | null;
+  base_revision: string | null;
   approval_policy: TaskApprovalPolicy | null;
   planning_only: boolean;
 };
@@ -131,7 +131,7 @@ export const TASK_COLUMNS = `id, application_id, repository_id, conversation_id,
   parent_task_id, title, description, task_type, status, priority, created_by,
   current_run_id, archived_at, created_at, updated_at, version,
   repository_profile_id, repository_profile_revision, repository_profile_digest,
-  observation_id, observation_digest, base_sha, approval_policy, planning_only`;
+  observation_id, observation_digest, base_revision, approval_policy, planning_only`;
 
 export function toIso(value: Date | string): string {
   return value instanceof Date
@@ -165,7 +165,7 @@ export function toTask(row: TaskRow) {
     repositoryProfileDigest: row.repository_profile_digest,
     observationId: row.observation_id,
     observationDigest: row.observation_digest,
-    baseSha: row.base_sha,
+    baseSha: row.base_revision,
     approvalPolicy: row.approval_policy ?? null,
     planningOnly: row.planning_only,
   };
@@ -424,7 +424,7 @@ export const createTaskCommand = async (
        id, organization_id, application_id, repository_id, conversation_id,
        parent_task_id, title, description, task_type, status, priority,
        created_by, version, repository_profile_id, repository_profile_revision,
-       repository_profile_digest, observation_id, observation_digest, base_sha,
+       repository_profile_digest, observation_id, observation_digest, base_revision,
        approval_policy, planning_only
      ) values (
        $1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10, $11, 1, $12, $13, $14, $15, $16, $17,

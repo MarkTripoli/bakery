@@ -1644,7 +1644,7 @@ export async function admitRepositoryExecutionJob(
     repository_profile_digest: string | null;
     observation_id: string | null;
     observation_digest: string | null;
-    base_sha: string | null;
+    base_revision: string | null;
     snapshot: {
       executionMode?: unknown;
       repositoryProfile?: unknown;
@@ -1666,7 +1666,7 @@ export async function admitRepositoryExecutionJob(
             run.repository_id as run_repository_id,
             job.application_id, job.repository_id, job.repository_profile_id,
             job.repository_profile_revision, job.repository_profile_digest,
-            job.observation_id, job.observation_digest, job.base_sha,
+            job.observation_id, job.observation_digest, job.base_revision,
             run.snapshot, task.repository_id as task_repository_id,
             step.step_key, step.dispatch as step_dispatch,
             coalesce(outputs.step_outputs, '{}'::jsonb) as step_outputs,
@@ -1697,7 +1697,7 @@ export async function admitRepositoryExecutionJob(
         and job.repository_profile_digest is not distinct from run.repository_profile_digest
         and job.observation_id is not distinct from run.observation_id
         and job.observation_digest is not distinct from run.observation_digest
-        and job.base_sha is not distinct from run.base_sha
+        and job.base_revision is not distinct from run.base_revision
         and (run.repository_profile_id is null or (
           run.application_id = task.application_id and run.repository_id = task.repository_id
           and run.repository_profile_id = task.repository_profile_id
@@ -1705,7 +1705,7 @@ export async function admitRepositoryExecutionJob(
           and run.repository_profile_digest = task.repository_profile_digest
           and run.observation_id is not distinct from task.observation_id
           and run.observation_digest is not distinct from task.observation_digest
-          and run.base_sha is not distinct from task.base_sha))`,
+          and run.base_revision is not distinct from task.base_revision))`,
     [organizationId, jobId],
   );
   const row = result.rows[0];
@@ -1775,7 +1775,7 @@ export async function admitRepositoryExecutionJob(
       row.repository_profile_revision !== null ||
       row.repository_profile_digest !== null ||
       row.observation_id !== null || row.observation_digest !== null ||
-      row.base_sha !== null ||
+      row.base_revision !== null ||
       Object.hasOwn(input, "repositoryProfile") ||
       Object.hasOwn(input, "repositoryId")
     ) unavailable();
@@ -1793,7 +1793,7 @@ export async function admitRepositoryExecutionJob(
       context.data.digest !== row.repository_profile_digest ||
       context.data.observationId !== row.observation_id ||
       context.data.observationDigest !== row.observation_digest ||
-      context.data.baseSha !== row.base_sha ||
+      context.data.baseSha !== row.base_revision ||
       canonical(
           (input as Record<string, unknown>).repositoryProfile ?? null,
         ) !== canonical(context.data)

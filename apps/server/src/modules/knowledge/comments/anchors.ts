@@ -8,8 +8,8 @@ export type AnchorVersion = {
   readonly content: Uint8Array | null;
   readonly media_type: string;
   readonly sha256: string;
-  readonly subject_head_sha: string | null;
-  readonly subject_base_sha: string | null;
+  readonly subject_revision: string | null;
+  readonly subject_base_revision: string | null;
 };
 
 export function invalidAnchor(): never {
@@ -70,8 +70,8 @@ function validatePatch(
   version: AnchorVersion,
 ) {
   if (
-    anchor.headSha !== version.subject_head_sha ||
-    anchor.baseSha !== version.subject_base_sha
+    anchor.headSha !== version.subject_revision ||
+    anchor.baseSha !== version.subject_base_revision
   ) invalidAnchor();
   let path: string | undefined;
   let left = 0;

@@ -582,7 +582,7 @@ export function createRealInngestStack(
         id, organization_id, task_id, workflow_version_id, requested_by,
         status, snapshot, budget_limit_usd, application_id, repository_id, repository_profile_id,
         repository_profile_revision, repository_profile_digest,
-        observation_id, observation_digest, base_sha
+        observation_id, observation_digest, base_revision
       ) values (
         :'run_id'::uuid, :'organization_id'::uuid, :'task_id'::uuid,
         :'workflow_version_id'::uuid, :'principal_id'::uuid, 'running',
@@ -660,7 +660,7 @@ export function createRealInngestStack(
         id, organization_id, application_id, conversation_id, parent_task_id,
         title, description, task_type, status, created_by, repository_id,
         repository_profile_id, repository_profile_revision, repository_profile_digest,
-        observation_id, observation_digest, base_sha
+        observation_id, observation_digest, base_revision
       ) values (
         :'task_id'::uuid, :'organization_id'::uuid, :'application_id'::uuid,
         :'conversation_id'::uuid, null, 'Issue 40 recovery', '', 'feature',

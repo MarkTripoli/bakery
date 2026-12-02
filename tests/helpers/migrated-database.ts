@@ -35,7 +35,7 @@ import {
 } from "../../apps/server/src/platform/migrated-baseline.ts";
 
 /** The migrations the server runs, in boot order: provider first, then Bakery's own. */
-async function loadAllTestMigrations(): Promise<
+export async function loadAllTestMigrations(): Promise<
   { provider: Migration[]; bakery: Migration[] }
 > {
   return {

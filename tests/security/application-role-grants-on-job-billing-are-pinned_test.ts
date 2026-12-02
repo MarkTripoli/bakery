@@ -25,7 +25,7 @@ const EXPECTED: Record<string, Record<Privilege, readonly string[]>> = {
       "agent_version_id",
       "application_id",
       "available_at",
-      "base_sha",
+      "base_revision",
       "billing",
       "context_inputs",
       "conversation_turn_id",

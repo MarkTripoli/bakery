@@ -101,8 +101,8 @@ type VersionRow = {
   run_step_id: string | null;
   author_id: string;
   revision: number;
-  subject_head_sha: string | null;
-  subject_base_sha: string | null;
+  subject_revision: string | null;
+  subject_base_revision: string | null;
   metadata: unknown;
   media_type: string;
   size_bytes: number;
@@ -206,8 +206,8 @@ function version(row: VersionRow) {
     mediaType: row.media_type,
     sizeBytes: Number(row.size_bytes),
     sha256: row.sha256,
-    subjectHeadSha: row.subject_head_sha,
-    subjectBaseSha: row.subject_base_sha,
+    subjectHeadSha: row.subject_revision,
+    subjectBaseSha: row.subject_base_revision,
     metadata: row.metadata,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.created_at),
@@ -578,7 +578,7 @@ export function createArtifactReadHandlers(
       const position = await decodeCursor(secret, input.cursor, binding);
       const result = await transaction.query<VersionCursorRow>(
         `select v.id,v.artifact_id,v.task_id,v.run_step_id,v.author_id,v.revision,
-                v.subject_head_sha,v.subject_base_sha,v.metadata,v.media_type,
+                v.subject_revision,v.subject_base_revision,v.metadata,v.media_type,
                 v.size_bytes,v.sha256,v.created_at,v.retention_class,v.expires_at,v.purged_at,1 as version,
                 v.publication_status,v.refused_kind_version_id,v.refused_rule_type,v.refused_reason,
                 (select left(nullif(btrim(author.display_name), ''), 200) from bakery.principals author
