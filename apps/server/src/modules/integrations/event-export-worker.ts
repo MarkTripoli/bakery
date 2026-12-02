@@ -1,5 +1,6 @@
 import type { Inngest } from "inngest";
 import type { PgDatabase } from "../../platform/database.ts";
+import { holdsExternalActionGrant } from "./invoke.ts";
 import type {
   ActiveIntegrationRegistry,
   AuthoritySnapshotPort,
@@ -77,7 +78,9 @@ type SubscriptionRow = {
   origin: string;
   path: string;
   destination_status: string;
-  created_by: string;
+  sender_principal_id: string;
+  action_id: string;
+  action_version: number;
   secret_version_id: string;
 };
 
@@ -109,7 +112,9 @@ export async function exportSourceEvent(
             destination.origin,
             destination.path,
             destination.status as destination_status,
-            connection.created_by,
+            subscription.sender_principal_id,
+            subscription.action_id,
+            subscription.action_version,
             destination.secret_version_id
        from bakery.integration_event_subscriptions as subscription
        join bakery.integration_destinations as destination
@@ -119,7 +124,12 @@ export async function exportSourceEvent(
          on connection.organization_id = subscription.organization_id
         and connection.id = subscription.connection_id
       where subscription.organization_id = $1
-        and subscription.source_resource_id = $2
+        and exists (
+          select 1 from bakery.integration_event_subscription_sources as source
+           where source.organization_id = subscription.organization_id
+             and source.subscription_id = subscription.id
+             and source.source_resource_id = $2
+        )
         and subscription.status = 'active'
         and $3 = any(subscription.event_kinds)
         and ($5::uuid is null or subscription.id = $5::uuid)
@@ -184,6 +194,8 @@ export async function exportSourceEvent(
       },
       resolve: dependencies.resolve,
       reloadAuthority: () => loadAuthority(dependencies, event, row),
+      senderAuthorized: () =>
+        senderAuthorized(dependencies.database, event.organizationId, row),
       ledger: createPostgresDeliveryLedger(dependencies.database),
       transport: dependencies.transport,
       now: () => new Date(),
@@ -238,6 +250,33 @@ export async function exportSourceEvent(
   };
 }
 
+async function senderAuthorized(
+  database: PgDatabase,
+  organizationId: string,
+  row: SubscriptionRow,
+): Promise<boolean> {
+  const member = await database.query<{ role: string | null }>(
+    `select membership.role
+       from bakery.organization_memberships as membership
+       join bakery.principals as principal
+         on principal.id = membership.principal_id
+      where membership.organization_id = $1 and membership.principal_id = $2
+        and membership.status = 'active' and principal.disabled_at is null`,
+    [organizationId, row.sender_principal_id],
+  );
+  const sender = member.rows[0];
+  if (sender === undefined) return false;
+  return await holdsExternalActionGrant(database, {
+    organizationId,
+    connectionId: row.connection_id,
+    capability: row.action_id,
+    actionVersion: row.action_version,
+    resourceId: row.destination_id,
+    principalId: row.sender_principal_id,
+    role: sender.role,
+  });
+}
+
 async function loadAuthority(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   event: SourceEventRecorded,
@@ -245,7 +284,7 @@ async function loadAuthority(
 ) {
   const snapshot = await dependencies.authority.load({
     organizationId: event.organizationId,
-    actorRef: row.created_by,
+    actorRef: row.sender_principal_id,
     connectionId: row.connection_id,
     resourceId: event.sourceResourceId,
   });
@@ -311,9 +350,12 @@ export async function exportPendingIntakeEvents(
        from bakery.inbound_event_routes as route
        join bakery.inbound_events as receipt
          on receipt.id = route.inbound_event_id
+       join bakery.integration_event_subscription_sources as source
+         on source.organization_id = route.organization_id
+        and source.source_resource_id = route.resource_id
        join bakery.integration_event_subscriptions as subscription
-         on subscription.organization_id = route.organization_id
-        and subscription.source_resource_id = route.resource_id
+         on subscription.organization_id = source.organization_id
+        and subscription.id = source.subscription_id
         and subscription.status = 'active'
         and receipt.event_kind = any(subscription.event_kinds)
       where route.status = 'completed'
@@ -378,7 +420,16 @@ export async function retryDueUncertainAttempts(
             latest.event_kind,
             latest.payload_digest,
             coalesce(receipt.normalized_projection::text, '{}') as payload,
-            subscription.source_resource_id,
+            (select source.source_resource_id
+               from bakery.inbound_event_routes as route
+               join bakery.integration_event_subscription_sources as source
+                 on source.organization_id = route.organization_id
+                and source.source_resource_id = route.resource_id
+              where route.inbound_event_id = receipt.id
+                and route.organization_id = latest.organization_id
+                and source.subscription_id = subscription.id
+              order by source.source_resource_id
+              limit 1) as source_resource_id,
             latest.id as delivery_id,
             latest.attempt,
             case latest.status
@@ -400,9 +451,12 @@ export async function retryDueUncertainAttempts(
          on receipt.id::text = latest.source_event_id
       where exists (
         select 1 from bakery.inbound_event_routes as route
+          join bakery.integration_event_subscription_sources as source
+            on source.organization_id = route.organization_id
+           and source.source_resource_id = route.resource_id
          where route.inbound_event_id = receipt.id
            and route.organization_id = latest.organization_id
-           and route.resource_id = subscription.source_resource_id
+           and source.subscription_id = subscription.id
       )
         and (
           (latest.status in ('uncertain', 'deferred')

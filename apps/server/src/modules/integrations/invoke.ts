@@ -220,7 +220,7 @@ export async function authorizeActionGrant(
  * is the guard that runs before it.
  */
 export async function holdsExternalActionGrant(
-  transaction: PgTransactionClient,
+  transaction: Pick<PgTransactionClient, "query">,
   grant: Readonly<{
     organizationId: string;
     connectionId: string;
@@ -228,6 +228,7 @@ export async function holdsExternalActionGrant(
     resourceId: string;
     principalId: string;
     role: string | null;
+    actionVersion?: number;
   }>,
 ): Promise<boolean> {
   const granted = await transaction.query(
@@ -235,6 +236,7 @@ export async function holdsExternalActionGrant(
       where organization_id = $1 and connection_id = $2
         and direction = 'out_of_bakery'
         and capability = $3 and resource_id = $4
+        and ($7::integer is null or action_version = $7)
         and revoked_at is null
         and (expires_at is null or expires_at > now())
         and (
@@ -248,6 +250,7 @@ export async function holdsExternalActionGrant(
       grant.resourceId,
       grant.principalId,
       grant.role,
+      grant.actionVersion ?? null,
     ],
   );
   return granted.rows.length > 0;

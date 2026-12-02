@@ -215,10 +215,7 @@ Deno.test("a running backup shows its percent, or says it waits for the service"
     waiting.lines[0]?.key,
     "installation.backups.notice.running.waiting",
   );
-  assertEquals(
-    waiting.lines[1]?.key,
-    "installation.backups.notice.waiting.starts",
-  );
+  assertEquals(waiting.lines.length, 1);
   assertEquals(started.lines.length, 1);
   assertEquals(isBackingUp(status({ waitingRunId: "w" })), true);
   assertEquals(isBackingUp(status()), false);

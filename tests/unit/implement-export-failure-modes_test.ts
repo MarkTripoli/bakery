@@ -107,6 +107,7 @@ Deno.test("a signing failure is terminal, not an uncertain delivery", async () =
     sign: () => Promise.reject(new Error("key unavailable")),
     resolve: () => Promise.resolve(["93.184.216.34"]),
     reloadAuthority: () => Promise.resolve(snapshot()),
+    senderAuthorized: () => Promise.resolve(true),
     ledger,
     transport,
     now: () => new Date("2026-01-01T00:00:00Z"),
@@ -134,6 +135,7 @@ Deno.test("a signing failure sends nothing and records nothing", async () => {
     },
     resolve: () => Promise.resolve(["93.184.216.34"]),
     reloadAuthority: () => Promise.resolve(snapshot()),
+    senderAuthorized: () => Promise.resolve(true),
     ledger: {
       record: () => {
         recorded += 1;
@@ -173,6 +175,7 @@ Deno.test("authority revoked between the snapshot and the send is not sent", asy
     // a snapshot is a value, not a lock.
     resolve: () => Promise.resolve(["93.184.216.34"]),
     reloadAuthority: () => Promise.resolve(snapshot({ revoked: true })),
+    senderAuthorized: () => Promise.resolve(true),
     ledger,
     transport,
     now: () => new Date("2026-01-01T00:00:00Z"),
@@ -196,6 +199,7 @@ Deno.test("the abandoned attempt is settled rather than left due", async () => {
     sign: () => Promise.resolve({ "x-bakery-delivery": "d" }),
     resolve: () => Promise.resolve(["93.184.216.34"]),
     reloadAuthority: () => Promise.resolve(snapshot({ revoked: true })),
+    senderAuthorized: () => Promise.resolve(true),
     ledger: {
       record: () => Promise.resolve({ deliveryId: "delivery-1" }),
       settle: (input) => {

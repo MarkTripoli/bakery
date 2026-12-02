@@ -12510,6 +12510,104 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Integrations",
+      "method": "GET",
+      "path": "/v1/integration-connections/{id}/subscriptions",
+      "action": "integrationSubscriptions.list",
+      "access": "Developer+source read",
+      "permission": "integrationSubscription:read",
+      "input": "CursorQuery",
+      "output": "Page<IntegrationEventSubscription>",
+      "event": "",
+      "mcp": "bakery_integrationSubscriptions_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integrations",
+      "method": "POST",
+      "path": "/v1/integration-connections/{id}/subscriptions",
+      "action": "integrationSubscriptions.create",
+      "access": "Admin",
+      "permission": "integrationSubscription:manage",
+      "input": "IntegrationSubscriptionCreate",
+      "output": "IntegrationEventSubscription",
+      "event": "integration.subscription_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integrations",
+      "method": "GET",
+      "path": "/v1/integration-connections/{id}/subscriptions/{subscriptionId}",
+      "action": "integrationSubscriptions.get",
+      "access": "Developer+source read",
+      "permission": "integrationSubscription:read",
+      "input": "IdPath",
+      "output": "IntegrationEventSubscription",
+      "event": "",
+      "mcp": "bakery_integrationSubscriptions_get",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integrations",
+      "method": "PATCH",
+      "path": "/v1/integration-connections/{id}/subscriptions/{subscriptionId}",
+      "action": "integrationSubscriptions.update",
+      "access": "Admin",
+      "permission": "integrationSubscription:manage",
+      "input": "IntegrationSubscriptionUpdate",
+      "output": "IntegrationEventSubscription",
+      "event": "integration.subscription_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Integration identity",
       "method": "GET",
       "path": "/v1/integration-connections/{id}/identity-links",
@@ -27891,6 +27989,141 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Renames, enables/disables or archives an existing webhook destination; its URL and external identity cannot change here, since a new URL requires creating a new destination."
+    },
+    "IntegrationSubscriptionCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "sourceResourceIds": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The integration resources, 1 to 100, whose events this subscription watches; the caller must have read access to each one. Each array item follows this format."
+          },
+          "description": "The integration resources, 1 to 100, whose events this subscription watches; the caller must have read access to each one. IntegrationSubscriptionCreate.sourceResourceIds must contain at least 1 items. IntegrationSubscriptionCreate.sourceResourceIds must contain at most 100 items."
+        },
+        "eventTypes": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "The event type names, 1 to 100, this subscription reacts to; only these types are delivered. Each array item follows this format."
+          },
+          "description": "The event type names, 1 to 100, this subscription reacts to; only these types are delivered. IntegrationSubscriptionCreate.eventTypes must contain at least 1 items. IntegrationSubscriptionCreate.eventTypes must contain at most 100 items."
+        },
+        "projectionId": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Identifies the safe event projection profile applied before delivery; determines which fields of the source event are ever included, since bodies need separate grants beyond IDs and status. IntegrationSubscriptionCreate.projectionId must contain at most 200 characters."
+        },
+        "destinationResourceId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The registered destination, a webhook endpoint or a discovered chat channel/thread, that receives matching deliveries; must be an approved resource, never an arbitrary URL."
+        },
+        "actionId": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The registered delivery action invoked for each matching event, for example webhooks.event.deliver@1 or slack.message.send@1. IntegrationSubscriptionCreate.actionId must contain at most 200 characters."
+        },
+        "actionVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991,
+          "description": "Pins the exact version of the delivery action this subscription invokes. IntegrationSubscriptionCreate.actionVersion must be at least 1."
+        },
+        "senderPrincipalId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "The principal whose authority is checked when this subscription dispatches; activation rechecks that this sender still holds the exact destination action grant."
+        }
+      },
+      "required": [
+        "sourceResourceIds",
+        "eventTypes",
+        "projectionId",
+        "destinationResourceId",
+        "actionId",
+        "actionVersion",
+        "senderPrincipalId"
+      ],
+      "additionalProperties": false,
+      "description": "Creates a disabled event subscription: which source resources and event types to watch, where to project matching events, and which destination and action delivers them. Activation is a separate step that rechecks source read access, the destination action grant, sender authority and provider permissions."
+    },
+    "IntegrationSubscriptionUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "sourceResourceIds": {
+          "description": "Replaces the set of source resources, 1 to 100, this subscription watches, when present; the caller must still have read access to every new resource. IntegrationSubscriptionUpdate.sourceResourceIds must contain at least 1 items. IntegrationSubscriptionUpdate.sourceResourceIds must contain at most 100 items.",
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Replaces the set of source resources, 1 to 100, this subscription watches, when present; the caller must still have read access to every new resource. Each array item follows this format."
+          }
+        },
+        "eventTypes": {
+          "description": "Replaces which event types, 1 to 100, this subscription reacts to, when present. IntegrationSubscriptionUpdate.eventTypes must contain at least 1 items. IntegrationSubscriptionUpdate.eventTypes must contain at most 100 items.",
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Replaces which event types, 1 to 100, this subscription reacts to, when present. Each array item follows this format."
+          }
+        },
+        "projectionId": {
+          "description": "Switches this subscription to a different safe event projection profile; any delivery already queued under the old projection is discarded rather than reused. IntegrationSubscriptionUpdate.projectionId must contain at most 200 characters.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "destinationResourceId": {
+          "description": "Retargets this subscription to a different registered destination resource; the new destination's own action grant is rechecked before any delivery resumes.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "actionId": {
+          "description": "Changes which registered delivery action this subscription invokes for matching events. IntegrationSubscriptionUpdate.actionId must contain at most 200 characters.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "actionVersion": {
+          "description": "Repins this subscription to a different exact version of its delivery action. IntegrationSubscriptionUpdate.actionVersion must be at least 1.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "senderPrincipalId": {
+          "description": "Changes which principal's authority is checked when this subscription dispatches; the new sender's destination action grant is rechecked before dispatch resumes.",
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "enabled": {
+          "description": "Turns delivery on or off for this subscription; disabling blocks new deliveries while any already-submitted effect still resolves through reconciliation.",
+          "type": "boolean"
+        },
+        "archived": {
+          "description": "Retires the subscription: no further deliveries are queued from it.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Edits an existing subscription's selection or lifecycle; at least one field is required. Any change increments the subscription's policy revision, discards deliveries queued under the old projection, and can never retarget effects already dispatched."
     },
     "TicketSourceQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -94848,6 +95081,358 @@ export const clientManifest = {
           "description": "JSON value node."
         }
       }
+    },
+    "IntegrationEventSubscription": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "Stable UUID identifying this integration event subscription record."
+        },
+        "organizationId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID of the organization that owns this record."
+        },
+        "integrationConnectionId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID identifying the related integration connection resource."
+        },
+        "sourceResourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Internal resource IDs whose events this subscription exports; only events originating from these selected resources are delivered to the destination. Chosen by the Admin when configuring the subscription and rechecked against current read authority on activation. Each array item follows this format."
+          },
+          "description": "Internal resource IDs whose events this subscription exports; only events originating from these selected resources are delivered to the destination. Chosen by the Admin when configuring the subscription and rechecked against current read authority on activation."
+        },
+        "eventTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 65536,
+            "description": "Bounded list of event type associated with this integration event subscription record. Each array item follows this format."
+          },
+          "description": "Bounded list of event type associated with this integration event subscription record."
+        },
+        "projectionId": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "UUID identifying the related projection resource."
+        },
+        "destinationResourceId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID identifying the related destination resource resource."
+        },
+        "actionId": {
+          "type": "string",
+          "maxLength": 65536,
+          "description": "UUID identifying the related action resource."
+        },
+        "actionVersion": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Pinned version of the destination action (for example \"slack.interaction.respond@1\") approved when the destination action grant was authorized for this subscription. Delivery always uses exactly this action/version; if the destination's action moves to a new version, the subscription must be reauthorized rather than silently following it."
+        },
+        "senderPrincipalId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "UUID of the principal associated with this integration event subscription record."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this integration event subscription record is currently enabled."
+        },
+        "policyRevision": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Monotonic revision used to order or conditionally update this integration event subscription record."
+        },
+        "lastDeliveryStatus": {
+          "type": "string",
+          "enum": [
+            "none",
+            "pending",
+            "confirmed",
+            "failed",
+            "uncertain"
+          ],
+          "description": "Outcome of the most recent delivery attempt to the destination: \"none\" before any delivery has been attempted, \"pending\" while one is in flight, \"confirmed\" once the destination accepted it, \"failed\" on an authoritative rejection, or \"uncertain\" when the outcome could not be determined (timeout, crash, or unparseable response) and awaits reconciliation."
+        },
+        "archivedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+              "description": "Timestamp recording when the archived event occurred for this integration event subscription record. May be null when unavailable."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ],
+          "description": "IntegrationEventSubscription.archivedAt may be null in this transport value."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "Timestamp recording when the created event occurred for this integration event subscription record."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "description": "Timestamp recording the last update to this integration event subscription record."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991,
+          "description": "Monotonic revision used to order or conditionally update this integration event subscription record."
+        }
+      },
+      "required": [
+        "id",
+        "organizationId",
+        "integrationConnectionId",
+        "sourceResourceIds",
+        "eventTypes",
+        "projectionId",
+        "destinationResourceId",
+        "actionId",
+        "actionVersion",
+        "senderPrincipalId",
+        "enabled",
+        "policyRevision",
+        "lastDeliveryStatus",
+        "archivedAt",
+        "createdAt",
+        "updatedAt",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "One organization-configured export of approved domain events from selected source resources to a destination resource, such as a registered webhook endpoint or a native Slack channel; edits increment policyRevision, disabling blocks further deliveries without affecting effects already submitted, and lastDeliveryStatus reports the most recent delivery outcome."
+    },
+    "Page<IntegrationEventSubscription>": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "items": {
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Stable UUID identifying this integration event subscription record."
+              },
+              "organizationId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the organization that owns this record."
+              },
+              "integrationConnectionId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID identifying the related integration connection resource."
+              },
+              "sourceResourceIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Internal resource IDs whose events this subscription exports; only events originating from these selected resources are delivered to the destination. Chosen by the Admin when configuring the subscription and rechecked against current read authority on activation. Each array item follows this format."
+                },
+                "description": "Internal resource IDs whose events this subscription exports; only events originating from these selected resources are delivered to the destination. Chosen by the Admin when configuring the subscription and rechecked against current read authority on activation."
+              },
+              "eventTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 65536,
+                  "description": "Bounded list of event type associated with this integration event subscription record. Each array item follows this format."
+                },
+                "description": "Bounded list of event type associated with this integration event subscription record."
+              },
+              "projectionId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "UUID identifying the related projection resource."
+              },
+              "destinationResourceId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID identifying the related destination resource resource."
+              },
+              "actionId": {
+                "type": "string",
+                "maxLength": 65536,
+                "description": "UUID identifying the related action resource."
+              },
+              "actionVersion": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Pinned version of the destination action (for example \"slack.interaction.respond@1\") approved when the destination action grant was authorized for this subscription. Delivery always uses exactly this action/version; if the destination's action moves to a new version, the subscription must be reauthorized rather than silently following it."
+              },
+              "senderPrincipalId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the principal associated with this integration event subscription record."
+              },
+              "enabled": {
+                "type": "boolean",
+                "description": "Whether this integration event subscription record is currently enabled."
+              },
+              "policyRevision": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Monotonic revision used to order or conditionally update this integration event subscription record."
+              },
+              "lastDeliveryStatus": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "pending",
+                  "confirmed",
+                  "failed",
+                  "uncertain"
+                ],
+                "description": "Outcome of the most recent delivery attempt to the destination: \"none\" before any delivery has been attempted, \"pending\" while one is in flight, \"confirmed\" once the destination accepted it, \"failed\" on an authoritative rejection, or \"uncertain\" when the outcome could not be determined (timeout, crash, or unparseable response) and awaits reconciliation."
+              },
+              "archivedAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                    "description": "Timestamp recording when the archived event occurred for this integration event subscription record. May be null when unavailable."
+                  },
+                  {
+                    "type": "null",
+                    "description": "Null indicates that the value is unavailable."
+                  }
+                ],
+                "description": "IntegrationEventSubscription.archivedAt may be null in this transport value."
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "Timestamp recording when the created event occurred for this integration event subscription record."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                "description": "Timestamp recording the last update to this integration event subscription record."
+              },
+              "version": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Monotonic revision used to order or conditionally update this integration event subscription record."
+              }
+            },
+            "required": [
+              "id",
+              "organizationId",
+              "integrationConnectionId",
+              "sourceResourceIds",
+              "eventTypes",
+              "projectionId",
+              "destinationResourceId",
+              "actionId",
+              "actionVersion",
+              "senderPrincipalId",
+              "enabled",
+              "policyRevision",
+              "lastDeliveryStatus",
+              "archivedAt",
+              "createdAt",
+              "updatedAt",
+              "version"
+            ],
+            "additionalProperties": false,
+            "description": "One organization-configured export of approved domain events from selected source resources to a destination resource, such as a registered webhook endpoint or a native Slack channel; edits increment policyRevision, disabling blocks further deliveries without affecting effects already submitted, and lastDeliveryStatus reports the most recent delivery outcome."
+          },
+          "description": "IntegrationEventSubscription items in this cursor page. Page<IntegrationEventSubscription>.items must contain at most 100 items."
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 512,
+              "description": "Opaque continuation cursor value."
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that no continuation page remains."
+            }
+          ],
+          "description": "Opaque continuation cursor, or null at the end."
+        },
+        "prevCursor": {
+          "description": "Page<IntegrationEventSubscription>.prevCursor may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 65536,
+              "description": "Opaque token for paging backward to the previous page, present only when one exists. Like nextCursor it is bound to this exact operation, scope, and filter set and must be treated as an opaque value, never parsed or constructed by the client. Page<IntegrationEventSubscription>.prevCursor must contain at most 512 UTF-8 bytes.",
+              "x-utf8-max-bytes": 512
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        },
+        "highwater": {
+          "description": "Page<IntegrationEventSubscription>.highwater may be null in this transport value.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]*)$",
+              "description": "Page<IntegrationEventSubscription>.highwater is a bounded decimal string.",
+              "x-bigint-minimum": "0"
+            },
+            {
+              "type": "null",
+              "description": "Null indicates that the value is unavailable."
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "nextCursor"
+      ],
+      "additionalProperties": false,
+      "description": "Cursor page of IntegrationEventSubscription."
     },
     "IdentityLinkedPeople": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

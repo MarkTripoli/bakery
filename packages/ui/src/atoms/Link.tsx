@@ -1,6 +1,7 @@
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import type { SemanticNativeProps } from "../foundations/semantic-native-props.ts";
 import "../controls.css";
+import { VisuallyHidden } from "./VisuallyHidden.tsx";
 
 export type LinkProps =
   & SemanticNativeProps<AnchorHTMLAttributes<HTMLAnchorElement>>
@@ -27,7 +28,10 @@ export type LinkProps =
        * occupying a block of its own (#475 design review).
        */
       | "sentence";
+    newTabHint?: "shown" | "spoken";
   };
+
+const NEW_TAB_HINT = " (opens in a new tab)";
 
 export function Link({
   children,
@@ -35,8 +39,11 @@ export function Link({
   target,
   state = "default",
   variant = "internal",
+  newTabHint = "shown",
   ...props
 }: LinkProps) {
+  const external = variant === "external";
+  const spoken = external && newTabHint === "spoken";
   return (
     <a
       className={`ui-link ui-link--${variant}`}
@@ -46,9 +53,11 @@ export function Link({
       data-state={state}
       data-ui-component="link"
       data-variant={variant}
+      data-new-tab={spoken ? newTabHint : undefined}
     >
       {children}
-      {variant === "external" ? " (opens in a new tab)" : null}
+      {external && !spoken ? NEW_TAB_HINT : null}
+      {spoken ? <VisuallyHidden>{NEW_TAB_HINT}</VisuallyHidden> : null}
     </a>
   );
 }

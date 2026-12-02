@@ -3,6 +3,7 @@ import {
   classifySaveFailure,
   keysRequired,
   localTimeOfDay,
+  localWeeklyTime,
   offsiteDraftOf,
   offsiteInput,
   offsiteProblems,
@@ -162,6 +163,35 @@ Deno.test("the local time follows daylight saving on the day shown", () => {
   assertEquals(
     localTimeOfDay("12:00", summer, "en-US", "America/New_York"),
     "08:00",
+  );
+});
+
+Deno.test("a weekly time names the day it falls on in the reader's zone", () => {
+  const now = Date.parse("2026-12-02T12:00:00.000Z");
+  assertEquals(localWeeklyTime("04:30", now, "en-US", "America/New_York"), {
+    day: "Sunday",
+    time: "23:30",
+  });
+  assertEquals(localWeeklyTime("10:30", now, "en-US", "America/New_York"), {
+    day: "Monday",
+    time: "05:30",
+  });
+  assertEquals(localWeeklyTime("20:00", now, "en-US", "Asia/Tokyo"), {
+    day: "Tuesday",
+    time: "05:00",
+  });
+  assertEquals(localWeeklyTime("04:30", now, "en-US", "UTC"), null);
+  assertEquals(localWeeklyTime("", now, "en-US", "Asia/Tokyo"), null);
+});
+
+Deno.test("a weekly time follows daylight saving on its own Monday", () => {
+  const saturday = Date.parse("2026-03-07T12:00:00.000Z");
+  assertEquals(
+    localWeeklyTime("12:00", saturday, "en-US", "America/New_York"),
+    {
+      day: "Monday",
+      time: "08:00",
+    },
   );
 });
 

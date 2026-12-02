@@ -154,6 +154,13 @@ input:not([type="hidden"], [type="radio"], [type="checkbox"]) {
 .ui-link--external::after {
   content: " ↗";
 }
+.ui-link--external[data-new-tab="spoken"] {
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.ui-link--external[data-new-tab="spoken"]::after {
+  content: "↗" / "";
+}
 .ui-search-field__message {
   color: var(--color-fg-muted);
   font: var(--type-hint);
