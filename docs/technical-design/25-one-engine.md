@@ -595,7 +595,10 @@ from the host's `workspaces` state and refuses with `workspace_unresolved` while
 the host has not resolved it. The contract rules (`judgeCapture`, the files
 manifest and revision, `conflictingWriters`) live in
 `packages/contracts/src/workspace-contract.ts`. The revision chain table and the
-compile-time one-writer check across parallel lanes are the next slices.
+compile-time one-writer check across parallel lanes shipped next. A parallel
+lane names a `workspace` alias or none. For the one-writer rule a lane that names
+none may share every workspace, and such a lane cannot be split into a child
+task.
 
 ### 15.3 Kernel, review loop module and packs
 

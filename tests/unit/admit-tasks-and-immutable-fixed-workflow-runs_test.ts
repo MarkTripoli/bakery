@@ -746,7 +746,7 @@ const CONTAINER_NODES: [string, unknown][] = [
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "main", steps: [noopAction("work_a")] },
+        { id: "lane_a", workspace: "main", steps: [noopAction("work_a")] },
       ],
     },
   }],

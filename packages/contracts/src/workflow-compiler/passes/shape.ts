@@ -211,7 +211,7 @@ const WAIT_BODY_KEYS: ReadonlySet<string> = new Set([
 export const LANE_ID = /^[a-z][a-z0-9_]{1,63}$/;
 export const INPUT_NAME = /^[a-z][A-Za-z0-9]{0,63}$/;
 export const OUTPUT_NAME = /^[a-z][A-Za-z0-9]{0,63}$/;
-const LANE_REPOSITORY = /^[a-z][a-z0-9_-]{0,63}$/;
+const LANE_WORKSPACE = /^[a-z][a-z0-9_-]{0,63}$/;
 const EVENT_NAME = /^[a-z][A-Za-z0-9_.]{0,63}$/;
 const AGENT_VERSION_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -1692,7 +1692,7 @@ function shapeWait(
 const LANE_KEYS: ReadonlySet<string> = new Set([
   "id",
   "needs",
-  "repository",
+  "workspace",
   "steps",
 ]);
 
@@ -1741,22 +1741,27 @@ function shapeLane(
   if (id === undefined) failed = true;
   const needs = readNeeds(context, raw, path);
   if (!needs) failed = true;
-  let repository = "";
-  if (
-    typeof raw["repository"] !== "string" ||
-    !LANE_REPOSITORY.test(raw["repository"])
-  ) {
-    report(context, [...path, "repository"], "lane_repository_invalid");
-    failed = true;
-  } else {
-    repository = raw["repository"];
+  let workspace: string | undefined;
+  if (Object.hasOwn(raw, "workspace")) {
+    const named = raw["workspace"];
+    if (typeof named === "string" && LANE_WORKSPACE.test(named)) {
+      workspace = named;
+    } else {
+      report(context, [...path, "workspace"], "lane_workspace_invalid");
+      failed = true;
+    }
   }
   const steps = Object.hasOwn(raw, "steps")
     ? shapeNodeList(context, raw["steps"], [...path, "steps"], false)
     : (report(context, [...path, "steps"], "field_missing"), undefined);
   if (!steps) failed = true;
   if (failed || id === undefined || !needs || !steps) return undefined;
-  const lane: WorkflowLane = { id, needs, repository, steps };
+  const lane: WorkflowLane = {
+    id,
+    needs,
+    ...(workspace === undefined ? {} : { workspace }),
+    steps,
+  };
   context.locations.set(lane, path);
   return lane;
 }
