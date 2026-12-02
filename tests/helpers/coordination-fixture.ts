@@ -687,23 +687,23 @@ export function fourLaneWorkflowDocument() {
         join: "all-required",
         failurePolicy: "stop-dependent",
         branches: [
-          { id: "contract", repository: "api", steps: [step("define")] },
+          { id: "contract", workspace: "api", steps: [step("define")] },
           {
             id: "web",
             needs: ["contract"],
-            repository: "web",
+            workspace: "web",
             steps: [step("build")],
           },
           {
             id: "mobile",
             needs: ["contract"],
-            repository: "mobile",
+            workspace: "mobile",
             steps: [step("build")],
           },
           {
             id: "integration",
             needs: ["web", "mobile"],
-            repository: "integration",
+            workspace: "integration",
             steps: [step("verify")],
           },
         ],

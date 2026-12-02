@@ -530,7 +530,7 @@ steps:
       failurePolicy: stop-dependent
       branches:
         - id: verify
-          repository: primary
+          workspace: primary
           steps:
             - id: verification
               uses: agent.freeform
@@ -541,7 +541,7 @@ steps:
               outputs: {verification: {kind: bakery.verification@1}}
               with: {prompt: "Re-run every check and acceptance item; record observed output.", maxTurns: 50, timeout: 60m, maxCostUsd: 6, allowedTools: [read, grep, glob, shell]}
         - id: code
-          repository: primary
+          workspace: primary
           steps:
             - id: code_review
               uses: review.independent

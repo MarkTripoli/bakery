@@ -180,11 +180,11 @@ function base(): Def {
           join: "all-required",
           failurePolicy: "stop-dependent",
           branches: [
-            { id: "lane_a", repository: "main", steps: [noop("work_a")] },
+            { id: "lane_a", workspace: "main", steps: [noop("work_a")] },
             {
               id: "lane_b",
               needs: ["lane_a"],
-              repository: "main",
+              workspace: "main",
               steps: [noop("work_b")],
             },
           ],
@@ -265,12 +265,12 @@ steps:
       failurePolicy: stop-dependent
       branches:
         - id: lane_a
-          repository: main
+          workspace: main
           steps:
             - {id: work_a, uses: workflow.noop}
         - id: lane_b
           needs: [lane_a]
-          repository: main
+          workspace: main
           steps:
             - {id: work_b, uses: workflow.noop}
       outputs:
@@ -284,10 +284,8 @@ steps:
     timeout: 45m
 `;
 
-// Compiler version 2. The version is part of the digest: this document at
-// version 1 hashed to c7c1e23e…, and the version is the only difference.
 const PINNED_BASE_DIGEST =
-  "53690667877bd3fa31bd1d8606d86b546e9aa6b021c54dd3c55d6533fa261a38";
+  "3471a8608668df602d6515673d0a71a424c27a74b4e96b6d174a300974c612dd";
 
 async function digestOf(definition: unknown): Promise<string> {
   const result = await compileWorkflowDocument(
@@ -492,7 +490,7 @@ Deno.test("execution-affecting edits change the digest, pairwise distinct", asyn
     }],
     ["change a lane repository", (d) => {
       const lanes = (step(d, "fan")["parallel"] as Def)["branches"] as Def[];
-      lanes[0]!["repository"] = "other";
+      lanes[0]!["workspace"] = "other";
     }],
     ["rename a step id", (d) => {
       step(d, "research")["id"] = "discover";

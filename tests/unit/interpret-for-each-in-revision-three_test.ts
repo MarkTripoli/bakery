@@ -101,10 +101,10 @@ Deno.test("without a forEach revision 3 answers exactly as revision 2", async ()
         join: "all-required",
         failurePolicy: "stop-dependent",
         branches: [
-          { id: "lane_a", repository: "main", steps: [noop("a1")] },
+          { id: "lane_a", workspace: "main", steps: [noop("a1")] },
           {
             id: "lane_b",
-            repository: "main",
+            workspace: "main",
             steps: [
               noop("b1", { files: { read: ["inputs"], write: ["outputs"] } }),
             ],
