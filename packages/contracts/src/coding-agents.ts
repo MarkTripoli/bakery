@@ -216,8 +216,8 @@ function registryProgramAllowed(agentSlug: string, program: string): boolean {
   return ACP_PROGRAM_PATTERN.test(program) &&
     !ACP_REFUSED_PROGRAMS.has(program) &&
     !ACP_REFUSED_PROGRAM_PATTERN.test(program) &&
-    (program === agentSlug || `${program}-acp` === agentSlug ||
-      program === `${agentSlug}-acp`);
+    program.endsWith("-acp") &&
+    (program === agentSlug || program === `${agentSlug}-acp`);
 }
 
 export function registryLaunchAllowed(

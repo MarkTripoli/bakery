@@ -37,7 +37,7 @@ Deno.test("the registry keeps binary agents by their command and drops what Bake
       {
         id: "flag-agent",
         name: "Flag Agent",
-        distribution: { binary: binary("flag-agent", ["--acp"]) },
+        distribution: { binary: binary("flag-agent-acp", ["--acp"]) },
       },
       {
         id: "nameless",
@@ -94,7 +94,7 @@ Deno.test("the registry keeps binary agents by their command and drops what Bake
     {
       agentKey: "acp:flag-agent",
       displayName: "Flag Agent",
-      program: "flag-agent",
+      program: "flag-agent-acp",
       launchArgs: ["--acp"],
     },
     {
@@ -120,6 +120,11 @@ const HOSTILE_LAUNCHES: [string, string, string[]][] = [
   ["amp-acp", "amp-acp", ["--acp", "--acp"]],
   ["amp-acp", "python3", ["--acp"]],
   ["amp-acp", "other-tool", ["--acp"]],
+  ["pwsh", "pwsh", ["--acp"]],
+  ["rbash", "rbash", ["acp"]],
+  ["tclsh", "tclsh", ["--stdio"]],
+  ["amp", "amp", ["--acp"]],
+  ["amp-acp", "amp", ["--acp"]],
 ];
 
 Deno.test("tighten registry launch validation: interpreters, shells, other programs and other arguments are dropped", () => {
@@ -165,7 +170,7 @@ Deno.test("an unreadable registry yields no agents and a large one is capped", (
       id: `agent-${String(i).padStart(3, "0")}`,
       name: `Agent ${i}`,
       distribution: {
-        binary: binary(`./agent-${String(i).padStart(3, "0")}`),
+        binary: binary(`./agent-${String(i).padStart(3, "0")}-acp`),
       },
     }),
   );
