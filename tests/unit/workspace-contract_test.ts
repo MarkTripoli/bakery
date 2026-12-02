@@ -65,6 +65,19 @@ Deno.test("a manifest refuses unsafe or repeated paths (#438)", () => {
   );
 });
 
+Deno.test("a manifest refuses two paths that differ only in letter case (#438)", () => {
+  assert(
+    !FilesManifestSchema.safeParse({
+      entries: [entry("Docs/A.txt", "a"), entry("docs/a.txt", "b")],
+    }).success,
+  );
+  assert(
+    FilesManifestSchema.safeParse({
+      entries: [entry("docs/a.txt", "a"), entry("docs/b.txt", "b")],
+    }).success,
+  );
+});
+
 Deno.test("a capture must start at the head, change it, and come from a writer (#438)", () => {
   assert(
     WorkspaceCaptureSchema.safeParse({

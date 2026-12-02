@@ -43,9 +43,7 @@ const MANIFEST_PATH_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9 _.@+-]*$/;
 export const FilesManifestPathSchema = z.string().min(1).max(512).refine(
   (value) =>
     value.split("/").length <= 16 &&
-    value.split("/").every((part) =>
-      MANIFEST_PATH_SEGMENT.test(part) && part !== "." && part !== ".."
-    ),
+    value.split("/").every((part) => MANIFEST_PATH_SEGMENT.test(part)),
   "Path must be relative, without empty, dot or dot-dot segments.",
 ).describe("Relative path of one file inside a files workspace.");
 
@@ -65,15 +63,16 @@ export const FilesManifestSchema = z.object({
 }).strict().superRefine((manifest, context) => {
   const seen = new Set<string>();
   for (const entry of manifest.entries) {
-    if (seen.has(entry.path)) {
+    const folded = entry.path.toLowerCase();
+    if (seen.has(folded)) {
       context.addIssue({
         code: "custom",
-        message: "Two entries name the same path.",
+        message: "Two entries name the same path, ignoring case.",
         path: ["entries"],
       });
       return;
     }
-    seen.add(entry.path);
+    seen.add(folded);
   }
 }).describe(
   "The files of a files workspace at one revision: paths, artifact versions and hashes.",
