@@ -162,25 +162,13 @@
   color: var(--color-syntax-comment);
 }
 .ui-code-block .ui-syntax-key {
-  color: color-mix(
-    in srgb,
-    var(--color-syntax-key) 45%,
-    var(--color-syntax-foreground)
-  );
+  color: var(--color-syntax-block-key);
 }
 .ui-code-block .ui-syntax-string {
-  color: color-mix(
-    in srgb,
-    var(--color-syntax-string) 45%,
-    var(--color-syntax-foreground)
-  );
+  color: var(--color-syntax-block-string);
 }
 .ui-code-block .ui-syntax-literal {
-  color: color-mix(
-    in srgb,
-    var(--color-syntax-literal) 45%,
-    var(--color-syntax-foreground)
-  );
+  color: var(--color-syntax-block-literal);
 }
 .ui-code-block .ui-syntax-heading {
   color: var(--color-syntax-foreground);
@@ -188,11 +176,7 @@
 .ui-code-block .ui-syntax-comment,
 .ui-code-block .ui-syntax-marker,
 .ui-code-block .ui-syntax-heading.ui-syntax-marker {
-  color: color-mix(
-    in srgb,
-    var(--color-syntax-comment) 45%,
-    var(--color-syntax-foreground)
-  );
+  color: var(--color-syntax-block-comment);
 }
 .ui-code-editor .cm-line.ui-document-editor__marked {
   background: var(--color-status-warning-surface);
