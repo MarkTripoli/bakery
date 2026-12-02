@@ -59,7 +59,11 @@ export function AlertDialog(
     onOpenChange?.(nextOpen);
   };
 
-  useNativeDialogOpen(dialogRef, isOpen, initialFocusSelectors);
+  const reopenIfStillOpen = useNativeDialogOpen(
+    dialogRef,
+    isOpen,
+    initialFocusSelectors,
+  );
 
   return (
     <dialog
@@ -89,7 +93,9 @@ export function AlertDialog(
       onClose={(event) => {
         event.stopPropagation();
         onClose?.(event);
-        if (isOpen) setOpen(false);
+        if (!isOpen) return;
+        setOpen(false);
+        reopenIfStillOpen();
       }}
       ref={dialogRef}
       role="alertdialog"

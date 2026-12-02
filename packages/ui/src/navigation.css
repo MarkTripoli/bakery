@@ -1042,10 +1042,6 @@ a.bakery-application-rail__link:hover {
   position: sticky;
 }
 
-.bakery-app-shell__drawer .ui-dialog__header {
-  align-items: center;
-}
-
 .bakery-app-shell__drawer .ui-sheet--side {
   inline-size: calc(var(--layout-application-rail) + var(--space-16));
   inset-inline-end: auto;

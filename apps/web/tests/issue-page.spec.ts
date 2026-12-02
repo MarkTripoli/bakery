@@ -11,6 +11,7 @@ import { expectBackSkipsDeadEnd } from "./helpers/dead-end.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
 import { still } from "./helpers/stills.ts";
+import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 
 registerPageHealth(test);
 
@@ -415,6 +416,28 @@ for (
       await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
       expect(seen.starts).toHaveLength(1);
       expect(seen.starts[0]!.preset).toBeUndefined();
+    });
+
+    test("Escape pressed again and again keeps the confirm while it starts", async ({ page }) => {
+      const seen = await open(page, READY);
+      const answer = Promise.withResolvers<void>();
+      await page.route(
+        (url) => url.pathname.startsWith("/v1/"),
+        async (route) => {
+          if (route.request().method() === "POST") await answer.promise;
+          await route.fallback();
+        },
+      );
+      await card(page).first().getByRole("button", { name: "Start work" })
+        .click();
+      const dialog = page.getByRole("alertdialog");
+      await dialog.getByRole("button", { name: "Start work" }).click();
+      await expect(dialog).toHaveAttribute("aria-busy", "true");
+      await pressEscapeRepeatedly(page, dialog);
+      answer.resolve();
+      await expect(page.getByText("Work on #201 is starting.")).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+      expect(seen.starts).toHaveLength(1);
     });
 
     test("choosing the other workflow starts this issue with it", async ({ page }) => {

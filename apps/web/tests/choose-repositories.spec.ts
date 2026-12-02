@@ -10,6 +10,7 @@ import {
 import { MOCK_ORGANIZATION_ID } from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { shot } from "./helpers/real-api.ts";
+import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 
 registerPageHealth(test);
 
@@ -241,6 +242,27 @@ for (
       expect(rowTitle).toBeLessThan(title);
       await page.mouse.move(700, 700);
       await shot(page, "choose-repositories", [], { windowOnly: true });
+    });
+
+    test("Escape pressed again and again keeps the sheet while it saves", async ({ page }) => {
+      await fixture(page);
+      const answer = Promise.withResolvers<void>();
+      await page.route(
+        (url) => url.pathname.startsWith("/v1/ticket-sources"),
+        async (route) => {
+          if (route.request().method() !== "GET") await answer.promise;
+          await route.fallback();
+        },
+      );
+      const sheet = await openSheet(page);
+      await sheet.getByRole("switch", {
+        name: "Take issues from this repository",
+      }).first().check();
+      await sheet.getByRole("button", { name: "Save" }).click();
+      await expect(sheet).toHaveAttribute("aria-busy", "true");
+      await pressEscapeRepeatedly(page, sheet);
+      answer.resolve();
+      await expect(sheet).toHaveCount(0);
     });
 
     test("turning a repository on shows the two labels, prefilled, with their help; the same label twice is named and Save waits", async ({ page }) => {

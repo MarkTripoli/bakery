@@ -5,6 +5,7 @@ import { laneBudgetMs } from "./helpers/lane-budget.ts";
 import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 
 registerPageHealth(test);
 
@@ -936,6 +937,47 @@ for (
       await dismiss.click();
       await expect(dialog).toHaveCount(0);
     });
+
+    for (const when of ["made", "shown"] as const) {
+      test(`Escape pressed again and again never loses the key while it is ${when}`, async ({ page }) => {
+        const sent = await fixture(page, {
+          status: {
+            runnerConfigured: false,
+            runnerLastUsedAt: null,
+            state: "failed",
+            lastGoodBackupAt: null,
+          },
+          runs: [],
+        });
+        const answer = Promise.withResolvers<void>();
+        await page.route(
+          (url) => url.pathname === "/v1/installation/backup-runner/credential",
+          async (route) => {
+            await answer.promise;
+            await route.fallback();
+          },
+        );
+        await page.goto("/installation/backups");
+        await page.getByRole("button", { name: "Make the key" }).click();
+        const dialog = page.getByRole("dialog", {
+          name: "The backup service key",
+        });
+        const key = dialog.locator("[data-value='runner-key']");
+        await expect(dialog).toHaveAttribute("aria-busy", "true");
+        if (when === "shown") {
+          answer.resolve();
+          await expect(key).toBeVisible();
+        }
+        await pressEscapeRepeatedly(page, dialog);
+        answer.resolve();
+        await expect(key).toBeVisible();
+        await dialog.getByRole("checkbox", { name: "I have copied it" })
+          .check();
+        await dialog.getByRole("button", { name: "Done" }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(sent.credentials).toHaveLength(1);
+      });
+    }
 
     test("not an administrator: only the sentence, no page", async ({ page }) => {
       await fixture(page, { statusCode: 403 });
