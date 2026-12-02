@@ -1,0 +1,96 @@
+import { contractSchemas } from "@bakery/contracts/contracts";
+import { type PgDatabase, withPgTransaction } from "../../platform/database.ts";
+import type {
+  EngineStepRequest,
+  EngineStepResult,
+  EngineStepRunner,
+} from "../workflow-adapter/engine-steps.ts";
+
+export const ARTIFACT_PUBLISH_ACTION = "artifact.publish";
+
+type StoredVersion = Readonly<{
+  artifact_id: string;
+  task_id: string;
+  sha256: string;
+}>;
+
+type Reference = Readonly<{
+  artifactId: string;
+  versionId: string;
+  sha256: string;
+}>;
+
+function failed(code: string, message: string): EngineStepResult {
+  return { kind: "failed", code, message };
+}
+
+export function judgePublication(
+  taskId: string,
+  reference: Reference,
+  stored: StoredVersion | undefined,
+): EngineStepResult {
+  if (stored === undefined) {
+    return failed(
+      "PUBLISH_ARTIFACT_UNKNOWN",
+      "No such artifact version exists in this organization.",
+    );
+  }
+  if (
+    stored.artifact_id !== reference.artifactId ||
+    stored.sha256 !== reference.sha256
+  ) {
+    return failed(
+      "PUBLISH_ARTIFACT_MISMATCH",
+      "The reference does not match the stored version: its artifact or digest differs.",
+    );
+  }
+  if (stored.task_id !== taskId) {
+    return failed(
+      "PUBLISH_ARTIFACT_OTHER_WORK_ITEM",
+      "The version belongs to another work item, so this run cannot publish it.",
+    );
+  }
+  return { kind: "completed", output: { artifact: reference } };
+}
+
+export function createArtifactPublishStepRunner(
+  deps: Readonly<{ database: PgDatabase }>,
+): EngineStepRunner {
+  async function run(request: EngineStepRequest): Promise<EngineStepResult> {
+    const parsed = contractSchemas.ArtifactPublishInput.safeParse(
+      request.input,
+    );
+    if (!parsed.success) {
+      return failed(
+        "PUBLISH_INPUT_INVALID",
+        "The step input does not match the publish contract.",
+      );
+    }
+    const reference = parsed.data.artifact as unknown as Reference;
+    const stored = await withPgTransaction(deps.database, async (tx) => {
+      const found = await tx.query<StoredVersion>(
+        `select artifact_id, task_id, sha256
+           from bakery.artifact_versions
+          where organization_id = $1 and id = $2`,
+        [request.organizationId, reference.versionId],
+      );
+      return found.rows[0];
+    });
+    return judgePublication(request.taskId, reference, stored);
+  }
+
+  return {
+    handles: (action) => action === ARTIFACT_PUBLISH_ACTION,
+    run(request) {
+      if (request.action !== ARTIFACT_PUBLISH_ACTION) {
+        return Promise.resolve(
+          failed(
+            "PUBLISH_ACTION_UNKNOWN",
+            "This runner does not own that action.",
+          ),
+        );
+      }
+      return run(request);
+    },
+  };
+}

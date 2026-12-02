@@ -1175,6 +1175,7 @@ export const WorkflowRuntimeImplementedAction = Object.freeze(
     // from the plan's terminal projection (docs/technical-design/25-one-engine.md 5).
     CoordinationSplit: "coordination.split",
     PeopleTag: "people.tag",
+    ArtifactPublish: "artifact.publish",
   } as const satisfies Record<string, WorkflowActionName>,
 );
 
@@ -1195,6 +1196,7 @@ export const ENGINE_SETTLED_STEP_ACTIONS = Object.freeze(
     WorkflowRuntimeImplementedAction.ToolCall,
     WorkflowRuntimeImplementedAction.CoordinationSplit,
     WorkflowRuntimeImplementedAction.PeopleTag,
+    WorkflowRuntimeImplementedAction.ArtifactPublish,
   ] as const,
 );
 
