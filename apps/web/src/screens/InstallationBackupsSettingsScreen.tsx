@@ -181,6 +181,7 @@ export function InstallationBackupsSettingsScreen(
         variant="wide"
       >
         <UI.EmptyState
+          headingLevel={1}
           align="start"
           description={translate("installation.backups.notFound.body")}
           layout="centered"

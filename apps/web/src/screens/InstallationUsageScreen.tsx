@@ -82,6 +82,7 @@ export function InstallationUsageScreen(
     return (
       <UI.SettingsContent data-page="installation-usage">
         <UI.EmptyState
+          headingLevel={1}
           align="start"
           description={translate("installation.usage.notFound.body")}
           layout="centered"

@@ -43,6 +43,7 @@ export function RevokeSessionsScreen(
   if (state === "notFound") {
     return (
       <UI.EmptyState
+        headingLevel={1}
         action={
           <UI.Button onClick={onBack} type="button" variant="secondary">
             {translate("auth.settings.sessions.revoke.notFoundBack")}

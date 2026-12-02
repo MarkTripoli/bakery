@@ -97,6 +97,7 @@ export function SharedUnavailable(
     <>
       <ShellActiveNavigation id="work" />
       <UI.EmptyState
+        headingLevel={1}
         title={copy.title}
         description={copy.description}
         variant="filtered"
