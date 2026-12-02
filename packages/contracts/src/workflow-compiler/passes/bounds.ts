@@ -7,6 +7,7 @@ import type {
   WorkflowSemanticDocument,
 } from "../schema.ts";
 import { resolveStepFiles } from "../step-files.ts";
+import { namedWorkspaceWriters } from "./workspace-names.ts";
 import type { NodeLocations } from "./shape.ts";
 
 /** Worst-case totals of a node list or a whole workflow. */
@@ -166,6 +167,28 @@ function concurrentWorkspaceWriters(
   );
 }
 
+function concurrentNamedWorkspaceWriters(
+  node: WorkflowParallelNode,
+): WorkflowNode[] {
+  if (node.maxConcurrency <= 1) return [];
+  const waitsOn = laneWaitsOn(node.lanes);
+  const writing = node.lanes
+    .map((lane) => ({ lane, writers: namedWorkspaceWriters(lane.steps) }))
+    .filter(({ writers }) => writers.length > 0);
+  return writing.flatMap(({ lane, writers }, index) => {
+    const earlierNames = new Set(
+      writing.slice(0, index)
+        .filter(({ lane: earlier }) =>
+          !waitsOn(lane.id, earlier.id) && !waitsOn(earlier.id, lane.id)
+        )
+        .flatMap(({ writers: earlier }) =>
+          earlier.map((writer) => writer.workspace!.name)
+        ),
+    );
+    return writers.filter((writer) => earlierNames.has(writer.workspace!.name));
+  });
+}
+
 function workspaceWriters(nodes: readonly WorkflowNode[]): WorkflowNode[] {
   return nodes.flatMap((node): WorkflowNode[] => {
     switch (node.kind) {
@@ -211,6 +234,12 @@ function checkParallelForEachPolicy(
             "for_each_parallel_workspace_write",
           );
         }
+        if (parallel && node.workspace?.access === "write") {
+          collector.add(
+            pointerOf([...(locations.get(node) ?? []), "workspace"]),
+            "for_each_parallel_workspace_write",
+          );
+        }
         break;
       case "wait":
         break;
@@ -246,6 +275,12 @@ function checkParallelForEachPolicy(
         for (const writer of concurrentWorkspaceWriters(node)) {
           collector.add(
             pointerOf([...(locations.get(writer) ?? []), "files"]),
+            "parallel_lanes_workspace_write",
+          );
+        }
+        for (const writer of concurrentNamedWorkspaceWriters(node)) {
+          collector.add(
+            pointerOf([...(locations.get(writer) ?? []), "workspace"]),
             "parallel_lanes_workspace_write",
           );
         }
