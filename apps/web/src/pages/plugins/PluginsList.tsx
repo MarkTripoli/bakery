@@ -67,7 +67,12 @@ function InstalledAction(
     return (
       <UI.Button
         variant={row.state === "ready" ? "primary" : "secondary"}
-        aria-label={translate("settings.plugins.action.turnOnNamed", { name })}
+        aria-label={translate(
+          row.state === "ready"
+            ? "settings.plugins.action.turnOnNamed"
+            : "settings.plugins.action.manageNamed",
+          { name },
+        )}
         onClick={() => row.state === "ready" ? onTurnOn(row) : onManage(row)}
       >
         {row.state === "ready"

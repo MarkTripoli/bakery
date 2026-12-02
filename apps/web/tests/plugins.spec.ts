@@ -962,12 +962,10 @@ for (
       await expect(versions.getByText("Installed", { exact: true }))
         .toBeVisible();
       await expect(versions.getByText("In use")).toHaveCount(0);
-      // The installed version's badge sits in the action column, level with the
-      // other row's button, and the page tells about the version it runs.
       if (viewport.name === "desktop") {
         const badge = versions.getByText("Installed", { exact: true });
         const button = versions.getByRole("button", {
-          name: "Update to 1.1.0",
+          name: "Review update to 1.1.0",
         });
         await expect.poll(async () => {
           const [b, a] = [
@@ -986,7 +984,7 @@ for (
       await expect(about.getByText("Fingerprint").first()).toBeVisible();
       await expect(about.getByText("abababab…abab")).toBeVisible();
       await expect(
-        versions.getByRole("button", { name: "Update to 1.1.0" }),
+        versions.getByRole("button", { name: "Review update to 1.1.0" }),
       ).toHaveText("Review update");
       await expect(
         page.getByTestId("plugin-more").getByRole("button", { name: "Remove" }),
@@ -1108,10 +1106,9 @@ for (
       const keptRow = page.locator(`[data-plugin-version="${NOTES_V2}"]`);
       await expect(keptRow).toContainText("Cannot read the saved data");
       await expect(keptRow).not.toContainText("Did not start");
-      // Its button opens the restore dialog, so it says that, in the notice's words.
       await expect(
         keptRow.getByRole("button", {
-          name: "Go back to 1.1.0 and restore its data",
+          name: "Go back and restore its data, version 1.1.0",
         }),
       ).toHaveText("Go back and restore its data");
       await notice.getByRole("button", { name: "Go back and restore its data" })
@@ -1235,7 +1232,7 @@ for (
       });
       await page.goto(`/settings/organization/plugins/${NOTES_INSTALL}`);
       await page.getByRole("button", {
-        name: "Go back to 1.1.0 and restore its data",
+        name: "Go back and restore its data, version 1.1.0",
       }).click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toContainText(

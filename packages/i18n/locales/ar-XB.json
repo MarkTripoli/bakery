@@ -4467,7 +4467,6 @@
   "settings.plugins.goBack.body": "⟪{name} switches to {version} after it is checked. If it does not pass, {current} keeps running.⟫",
   "settings.plugins.goBack.refused": "⟪Could not go back to {version}. {current} is still running.⟫",
   "settings.plugins.versions.update": "⟪Review update⟫",
-  "settings.plugins.versions.updateNamed": "⟪Update to {version}⟫",
   "settings.plugins.update.dismiss": "⟪Dismiss⟫",
   "settings.plugins.page.about": "⟪About this version⟫",
   "auth.desktopSignIn.pageTitle": "تسجيل الدخول إلى تطبيق Bakery",
@@ -6225,7 +6224,6 @@
   "settings.plugins.restore.done": "⟪{name} is on version {version} with its data from {date}.⟫",
   "settings.plugins.restore.noCopy": "⟪Bakery has no copy of version {version}'s data. It keeps one copy, from the version {name} last left.⟫",
   "settings.plugins.update.failed.bodyUnknown": "⟪The installed version is still running and nothing was lost. Bakery checked {next} before switching and it did not pass.⟫",
-  "settings.plugins.versions.restoreNamed": "⟪Go back to {version} and restore its data⟫",
   "shell.states.updatePausedTitle": "⟪Bakery is about to be updated.⟫",
   "shell.states.updatePausedDescription": "⟪New work waits and starts by itself afterwards.⟫",
   "shell.states.updatingTitle": "⟪Bakery is being updated⟫",
@@ -8984,5 +8982,7 @@
   "machines.software.op.failed.updateFailed": "⟪The updater stopped before the new version was installed.⟫",
   "machines.software.op.failed.versionMismatch": "⟪After the update the machine still reported a different version.⟫",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫",
-  "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫"
+  "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫",
+  "settings.plugins.versions.restoreNamed": "⟪Go back and restore its data, version {version}⟫",
+  "settings.plugins.versions.updateNamed": "⟪Review update to {version}⟫"
 }

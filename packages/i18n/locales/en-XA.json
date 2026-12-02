@@ -4467,7 +4467,6 @@
   "settings.plugins.goBack.body": "⟦{name} šŵïŧçĥëš ŧô {version} àƒŧëŕ ïŧ ïš çĥëçķëð. Ïƒ ïŧ ðôëš ñôŧ þàšš, {current} ķëëþš ŕûññïñĝ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "settings.plugins.goBack.refused": "⟦Çôûļð ñôŧ ĝô ƀàçķ ŧô {version}. {current} ïš šŧïļļ ŕûññïñĝ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "settings.plugins.versions.update": "⟦Ŕëṽïëŵ ûþðàŧë ŧë⟧",
-  "settings.plugins.versions.updateNamed": "⟦Ûþðàŧë ŧô {version} ŧëšŧ⟧",
   "settings.plugins.update.dismiss": "⟦Ðïšɱïšš…⟧",
   "settings.plugins.page.about": "⟦Àƀôûŧ ŧĥïš ṽëŕšïôñ ŧëšŧ⟧",
   "auth.desktopSignIn.pageTitle": "⟦Ɓàķëŕÿ àþþ šïĝñ-ïñ ŧëšŧ⟧",
@@ -6225,7 +6224,6 @@
   "settings.plugins.restore.done": "⟦{name} ïš ôñ ṽëŕšïôñ {version} ŵïŧĥ ïŧš ðàŧà ƒŕôɱ {date}. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "settings.plugins.restore.noCopy": "⟦Ɓàķëŕÿ ĥàš ñô çôþÿ ôƒ ṽëŕšïôñ {version}'š ðàŧà. Ïŧ ķëëþš ôñë çôþÿ, ƒŕôɱ ŧĥë ṽëŕšïôñ {name} ļàšŧ ļëƒŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "settings.plugins.update.failed.bodyUnknown": "⟦Ŧĥë ïñšŧàļļëð ṽëŕšïôñ ïš šŧïļļ ŕûññïñĝ àñð ñôŧĥïñĝ ŵàš ļôšŧ. Ɓàķëŕÿ çĥëçķëð {next} ƀëƒôŕë šŵïŧçĥïñĝ àñð ïŧ ðïð ñôŧ þàšš. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ⟧",
-  "settings.plugins.versions.restoreNamed": "⟦Ĝô ƀàçķ ŧô {version} àñð ŕëšŧôŕë ïŧš ðàŧà ŧëšŧ çôþÿ ŧë⟧",
   "shell.states.updatePausedTitle": "⟦Ɓàķëŕÿ ïš àƀôûŧ ŧô ƀë ûþðàŧëð. ŧëšŧ çôþ⟧",
   "shell.states.updatePausedDescription": "⟦Ñëŵ ŵôŕķ ŵàïŧš àñð šŧàŕŧš ƀÿ ïŧšëļƒ àƒŧëŕŵàŕðš. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "shell.states.updatingTitle": "⟦Ɓàķëŕÿ ïš ƀëïñĝ ûþðàŧëð ŧëšŧ ç⟧",
@@ -8984,5 +8982,7 @@
   "machines.software.op.failed.updateFailed": "⟦Ŧĥë ûþðàŧëŕ šŧôþþëð ƀëƒôŕë ŧĥë ñëŵ ṽëŕšïôñ ŵàš ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
-  "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "settings.plugins.versions.restoreNamed": "⟦Ĝô ƀàçķ àñð ŕëšŧôŕë ïŧš ðàŧà, ṽëŕšïôñ {version} ŧëšŧ çôþÿ ŧëšŧ⟧",
+  "settings.plugins.versions.updateNamed": "⟦Ŕëṽïëŵ ûþðàŧë ŧô {version} ŧëšŧ çô⟧"
 }

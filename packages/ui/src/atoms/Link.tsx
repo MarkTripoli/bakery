@@ -39,10 +39,10 @@ export function Link({
 }: LinkProps) {
   return (
     <a
-      className={`ui-link ui-link--${variant}`}
       rel={rel ?? (variant === "external" ? "noreferrer" : undefined)}
       target={target ?? (variant === "external" ? "_blank" : undefined)}
       {...props}
+      className={`ui-link ui-link--${variant}`}
       data-state={state}
       data-ui-component="link"
       data-variant={variant}

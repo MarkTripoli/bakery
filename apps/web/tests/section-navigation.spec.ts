@@ -1,5 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { mockBootstrappedInstallation } from "./helpers/mock-session.ts";
+import {
+  mockAuthenticatedSession,
+  mockBootstrappedInstallation,
+} from "./helpers/mock-session.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 
 registerPageHealth(test);
@@ -100,6 +103,13 @@ test.describe("routed Settings navigation", () => {
     });
     await expectNoHorizontalOverflow(page);
   });
+});
+
+test("a link back to the parent settings page keeps its button frame", async ({ page }) => {
+  await mockAuthenticatedSession(page);
+  await page.goto("/settings/security/password");
+  await expect(page.getByRole("link", { name: "Cancel" }))
+    .toHaveClass(/ui-link--button/);
 });
 
 test.describe("coarse Settings targets", () => {
