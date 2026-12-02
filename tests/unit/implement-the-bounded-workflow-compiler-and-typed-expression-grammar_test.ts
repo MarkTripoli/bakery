@@ -4568,6 +4568,100 @@ Deno.test("every forEach shape and scope code reports its exact path", async () 
   ]);
 });
 
+const writes = (name: string): Def => ({
+  workspace: { name, access: "write" },
+});
+const reads = (name: string): Def => ({ workspace: { name, access: "read" } });
+
+Deno.test("two parallel lanes cannot both write one named workspace, but may read it or write others (#438)", async () => {
+  const lanes = (a: Def, b: Def, extra: Def = {}): Def =>
+    parallelNode({}, {
+      branches: [
+        {
+          id: "lane_a",
+          repository: "main",
+          steps: [{ ...noop("work_a"), files: READ_ONLY_FILES, ...a }],
+        },
+        {
+          id: "lane_b",
+          repository: "other",
+          steps: [{ ...noop("work_b"), files: READ_ONLY_FILES, ...b }],
+          ...extra,
+        },
+      ],
+    });
+  await runCases([
+    [
+      "both lanes write the same workspace",
+      workflow([lanes(writes("project"), writes("project"))]),
+      [{
+        path: "/steps/0/parallel/branches/1/steps/0/workspace",
+        code: "parallel_lanes_workspace_write",
+      }],
+    ],
+  ]);
+  await accepted(workflow([lanes(writes("project"), writes("assets"))]));
+  await accepted(workflow([lanes(reads("project"), writes("project"))]));
+  await accepted(workflow([lanes(reads("project"), reads("project"))]));
+  await accepted(workflow([
+    lanes(writes("project"), writes("project"), { needs: ["lane_a"] }),
+  ]));
+  await accepted(workflow([
+    parallelNode({}, {
+      maxConcurrency: 1,
+      branches: [
+        {
+          id: "lane_a",
+          repository: "main",
+          steps: [{
+            ...noop("work_a"),
+            files: READ_ONLY_FILES,
+            ...writes("project"),
+          }],
+        },
+        {
+          id: "lane_b",
+          repository: "other",
+          steps: [{
+            ...noop("work_b"),
+            files: READ_ONLY_FILES,
+            ...writes("project"),
+          }],
+        },
+      ],
+    }),
+  ]));
+});
+
+Deno.test("a parallel forEach refuses a named workspace write (#438)", async () => {
+  const body = (workspace: Def) =>
+    workflow([
+      BUILD,
+      forEachNode({}, {
+        items: "$step.build.artifacts",
+        maxConcurrency: 2,
+        steps: [{ ...noop("work"), files: READ_ONLY_FILES, ...workspace }],
+      }),
+    ]);
+  const refused = await compileWorkflowDocument(
+    plain(body(writes("project"))),
+    { catalog: createDesignCatalog() },
+  );
+  assert(!refused.ok);
+  assertEquals(
+    refused.diagnostics.map(({ path, code }) => ({ path, code })),
+    [{
+      path: "/steps/1/forEach/steps/0/workspace",
+      code: "for_each_parallel_workspace_write",
+    }],
+  );
+  const reader = await compileWorkflowDocument(
+    plain(body(reads("project"))),
+    { catalog: createDesignCatalog() },
+  );
+  assert(reader.ok);
+});
+
 Deno.test("a parallel forEach refuses workspace writes", async () => {
   const result = await compileWorkflowDocument(
     plain(workflow([

@@ -1,14 +1,14 @@
-import type { WorkflowNode } from "../schema.ts";
+import type { WorkflowActionNode, WorkflowNode } from "../schema.ts";
 
-export function declaredWorkspaceNames(
+export function declaredWorkspaceActions(
   nodes: readonly WorkflowNode[],
-): Set<string> {
-  const names = new Set<string>();
+): WorkflowActionNode[] {
+  const actions: WorkflowActionNode[] = [];
   const visit = (children: readonly WorkflowNode[]): void => {
     for (const node of children) {
       switch (node.kind) {
         case "action":
-          if (node.workspace) names.add(node.workspace.name);
+          if (node.workspace) actions.push(node);
           break;
         case "wait":
           break;
@@ -31,5 +31,21 @@ export function declaredWorkspaceNames(
     }
   };
   visit(nodes);
-  return names;
+  return actions;
+}
+
+export function declaredWorkspaceNames(
+  nodes: readonly WorkflowNode[],
+): Set<string> {
+  return new Set(
+    declaredWorkspaceActions(nodes).map((node) => node.workspace!.name),
+  );
+}
+
+export function namedWorkspaceWriters(
+  nodes: readonly WorkflowNode[],
+): WorkflowActionNode[] {
+  return declaredWorkspaceActions(nodes).filter((node) =>
+    node.workspace!.access === "write"
+  );
 }
