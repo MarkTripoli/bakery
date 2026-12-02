@@ -1340,7 +1340,7 @@ const fixedPolicyDraft = {
   ],
   allowedEffects: [
     "artifact_only",
-    "repository_revision",
+    "workspace_revision",
     "evidence_only",
     "projection_only",
   ] as const,

@@ -56,7 +56,7 @@ export type WorkflowActionRetryFault =
   | "REVIEWER_UNAVAILABLE";
 export type WorkflowActionEffectPolicy =
   | "artifact_only"
-  | "repository_revision"
+  | "workspace_revision"
   | "evidence_only"
   | "review_evidence"
   | "external_effect_keyed_reconcile"
@@ -133,7 +133,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       capabilities: ["git", "shell", "web", "model"],
       cancel: "cooperative_fenced",
       retry: { maxAttempts: 1, backoff: "0s", faults: ["WORKER_UNAVAILABLE"] },
-      effectPolicy: "repository_revision",
+      effectPolicy: "workspace_revision",
     }),
     "harness.repair": metadata({
       input: "RepairInput",
@@ -141,7 +141,7 @@ export const WORKFLOW_ACTION_METADATA = Object.freeze(
       capabilities: ["git", "shell", "model"],
       cancel: "cooperative_fenced",
       retry: { maxAttempts: 1, backoff: "0s", faults: ["WORKER_UNAVAILABLE"] },
-      effectPolicy: "repository_revision",
+      effectPolicy: "workspace_revision",
     }),
     "quality.check": metadata({
       input: "CheckInput",

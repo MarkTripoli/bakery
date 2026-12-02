@@ -764,7 +764,7 @@ Deno.test("availability names every failing admission rule from its real cause",
     const permitted = await reasonsFor({
       agentVersionId: await funded("permitted"),
       profileExtra: {
-        fixedPolicy: fixedPolicyDraft(["artifact_only", "repository_revision"]),
+        fixedPolicy: fixedPolicyDraft(["artifact_only", "workspace_revision"]),
       },
     });
     assertEquals(permitted, []);
