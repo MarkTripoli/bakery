@@ -355,14 +355,6 @@ type RepositoryRow = {
   application_archived_at: Date | string | null;
 };
 
-/**
- * Evaluates the rules run admission enforces for the preset's steps. Agent
- * selection reuses the admission resolver and pricing and budget checks reuse
- * the budget predicates, so the verdict cannot drift from admission. Every
- * model step (implement, and for a review loop repair and review) is checked
- * with its own reasons, and the minimum budget is the reservation of one
- * mandatory path plus one repair cycle: implement, review, repair, review.
- */
 export function presetNeedsRepository(
   preset: WorkflowPresetDefinition,
 ): boolean {

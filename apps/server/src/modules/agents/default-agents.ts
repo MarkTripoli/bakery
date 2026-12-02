@@ -1,4 +1,6 @@
+import type { z } from "zod";
 import type { ActionContext } from "@bakery/contracts/action-registry";
+import type { contractSchemas } from "@bakery/contracts/contracts";
 import {
   requireCommandMetadata,
   StandardError,
@@ -15,11 +17,6 @@ import {
   type StoredDefaultAgents,
 } from "../work/default-agents.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
-
-type AgentDefaultsPutInput = {
-  writerAgentId: string | null;
-  reviewerAgentId: string | null;
-};
 
 async function choice(
   transaction: PgTransactionClient,
@@ -79,12 +76,11 @@ function assertExpectedVersion(
 
 export async function putAgentDefaults(
   context: ActionContext,
-  input: unknown,
+  input: z.output<typeof contractSchemas.AgentDefaultsPut>,
 ) {
   const { transaction, organizationId, principalId } = requireWorkTransaction(
     context,
   );
-  const value = input as AgentDefaultsPutInput;
   const stored = await readDefaultAgents(transaction, organizationId, {
     lock: true,
   });
@@ -93,7 +89,7 @@ export async function putAgentDefaults(
     requireCommandMetadata(context).expectedVersion,
   );
   for (const role of DEFAULT_AGENT_ROLES) {
-    const agentId = value[`${role}AgentId`];
+    const agentId = input[`${role}AgentId`];
     if (agentId !== null && agentId !== defaultAgentId(stored, role)) {
       await assertNewChoiceUsable(transaction, organizationId, role, agentId);
     }
@@ -113,8 +109,8 @@ export async function putAgentDefaults(
      returning version`,
     [
       organizationId,
-      value.writerAgentId,
-      value.reviewerAgentId,
+      input.writerAgentId,
+      input.reviewerAgentId,
       principalId,
       stored?.version ?? 0,
     ],
