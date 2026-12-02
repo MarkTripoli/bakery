@@ -477,7 +477,7 @@ Deno.test("sentinels in output names are rejected without echo", async () => {
       failurePolicy: "stop-dependent",
       branches: [{
         id: "lane_a",
-        repository: "main",
+        workspace: "main",
         steps: [action({ id: "work_a" })],
       }],
       outputs: { lane_a: { [SENTINEL]: "x" } },
@@ -1089,7 +1089,7 @@ function sinks(reference: string): [string, Def][] {
           failurePolicy: "stop-dependent",
           branches: [{
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             steps: [action({ id: "a_step" })],
           }],
           outputs: { lane_a: { copy: reference } },
@@ -1492,7 +1492,7 @@ function keyProbes(bad: unknown): [string, Def][] {
           failurePolicy: "stop-dependent",
           branches: [{
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             steps: [action({ id: "work_a" })],
           }],
           outputs: { lane_a: { result: candidate } },
@@ -1691,7 +1691,7 @@ function declaredNameProbes(bad: unknown = { deep: 1 }): [string, Def][] {
           failurePolicy: "stop-dependent",
           branches: [{
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             steps: [action({ id: "work_a" })],
           }],
           outputs: { lane_a: { hunter_pw2: bad } },
@@ -1922,7 +1922,7 @@ Deno.test("declared names extend the pointer under sequence, repeat, seed and la
           failurePolicy: "stop-dependent",
           branches: [{
             id: "lane_a",
-            repository: "main",
+            workspace: "main",
             steps: [innerBranch(bad)],
           }],
           outputs: { lane_a: { result: "x" } },
@@ -2039,7 +2039,7 @@ Deno.test("chained lane exports with shared subtypes terminate", async () => {
         failurePolicy: "stop-dependent",
         branches: [{
           id: "lane_a",
-          repository: "main",
+          workspace: "main",
           steps: [action({ id: `w${level}` })],
         }],
         outputs: { lane_a: { result: { aa: prev, bb: prev } } },

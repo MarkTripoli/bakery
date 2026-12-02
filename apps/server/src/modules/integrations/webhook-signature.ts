@@ -197,7 +197,10 @@ export async function signWebhookDelivery(input: {
   if (!DELIVERY_VALUE.test(input.deliveryId)) {
     throw new TypeError("invalid_delivery_identity");
   }
-  if (!Number.isSafeInteger(input.timestamp) || input.timestamp < 0) {
+  if (
+    !Number.isSafeInteger(input.timestamp) || input.timestamp < 0 ||
+    String(input.timestamp).length > 12
+  ) {
     throw new TypeError("invalid_timestamp");
   }
   if (input.secret.byteLength === 0) {

@@ -1,4 +1,9 @@
 import {
+  createDestination,
+  updateDestination,
+  WEBHOOK_ENDPOINT_KIND,
+} from "./destinations.ts";
+import {
   type ActionAuthorityRunner,
   type ActionContext,
   type ActionDefinition,
@@ -884,6 +889,15 @@ export function createIntegrationsActionRegistry(
     policy: memberQuery,
     handler: lists.listResources,
   }).register({
+    name: IntegrationsImplementedAction.IntegrationDestinationsList,
+    method: HttpMethod.Get,
+    path: "/v1/integration-connections/:id/destinations",
+    input: contractSchemas.IntegrationResourceQuery,
+    output: contractSchemas["Page<IntegrationResource>"],
+    policy: memberQuery,
+    handler: (context, input) =>
+      lists.listResources(context, { ...input, kind: WEBHOOK_ENDPOINT_KIND }),
+  }).register({
     // #20: a connection's grants, revoked included.
     name: IntegrationsImplementedAction.IntegrationGrantsList,
     method: HttpMethod.Get,
@@ -982,6 +996,24 @@ export function createIntegrationsActionRegistry(
     policy: adminEdit,
     explicitIdempotency: "key-and-if-match",
     handler: updateResource,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationDestinationsCreate,
+    method: HttpMethod.Post,
+    path: "/v1/integration-connections/:id/destinations",
+    input: contractSchemas.IntegrationDestinationCreate,
+    output: contractSchemas.IntegrationResource,
+    policy: adminEdit,
+    explicitIdempotency: "key",
+    handler: createDestination,
+  }).register({
+    name: IntegrationsImplementedAction.IntegrationDestinationsUpdate,
+    method: HttpMethod.Patch,
+    path: "/v1/integration-connections/:id/destinations/:destinationId",
+    input: contractSchemas.IntegrationDestinationUpdate,
+    output: contractSchemas.IntegrationResource,
+    policy: adminEdit,
+    explicitIdempotency: "key-and-if-match",
+    handler: updateDestination,
   }).register({
     name: IntegrationsImplementedAction.IntegrationConnectionsCheck,
     method: HttpMethod.Post,
