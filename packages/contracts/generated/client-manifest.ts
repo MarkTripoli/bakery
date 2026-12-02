@@ -12367,6 +12367,81 @@ export const clientManifest = {
       "implemented": true
     },
     {
+      "group": "Integrations",
+      "method": "GET",
+      "path": "/v1/integration-connections/{id}/destinations",
+      "action": "integrationDestinations.list",
+      "access": "Developer",
+      "permission": "integrationDestination:read",
+      "input": "IntegrationResourceQuery",
+      "output": "Page<IntegrationResource>",
+      "event": "",
+      "mcp": "bakery_integrationDestinations_list",
+      "idempotency": "read",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "INVALID_CURSOR",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integrations",
+      "method": "POST",
+      "path": "/v1/integration-connections/{id}/destinations",
+      "action": "integrationDestinations.create",
+      "access": "Admin",
+      "permission": "integrationDestination:manage",
+      "input": "IntegrationDestinationCreate",
+      "output": "IntegrationResource",
+      "event": "integration.resources_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
+      "group": "Integrations",
+      "method": "PATCH",
+      "path": "/v1/integration-connections/{id}/destinations/{destinationId}",
+      "action": "integrationDestinations.update",
+      "access": "Admin",
+      "permission": "integrationDestination:manage",
+      "input": "IntegrationDestinationUpdate",
+      "output": "IntegrationResource",
+      "event": "integration.resources_changed",
+      "mcp": "",
+      "idempotency": "Idempotency-Key + If-Match required",
+      "errors": [
+        "AUTH_REQUIRED",
+        "AUTH_FORBIDDEN",
+        "RESOURCE_NOT_FOUND",
+        "UNPROCESSABLE",
+        "STATE_CONFLICT",
+        "PRECONDITION_FAILED",
+        "IDEMPOTENCY_PAYLOAD_MISMATCH",
+        "MALFORMED_REQUEST",
+        "SCOPE_REQUIRED"
+      ],
+      "organizationContext": "required_authenticated_context",
+      "implemented": true
+    },
+    {
       "group": "Integration identity",
       "method": "GET",
       "path": "/v1/integration-connections/{id}/identity-links",
@@ -27690,6 +27765,60 @@ export const clientManifest = {
       },
       "additionalProperties": false,
       "description": "Filters the external effects dispatched through this connection, scoped to resources the caller has read access to."
+    },
+    "IntegrationDestinationCreate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Admin-facing label identifying this new webhook destination in the UI. IntegrationDestinationCreate.displayName must contain at most 200 characters."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Fixed HTTPS origin and path events are delivered to; contains no credentials, fragments or per-event substitutions and is checked against the outbound DNS/IP/redirect policy. Changing the URL requires creating a new destination. IntegrationDestinationCreate.url must contain at most 2000 characters."
+        },
+        "secretId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+          "description": "References the stored secret used to sign outbound deliveries to this destination; kept separate from the destination's URL and never returned by the API."
+        },
+        "enabled": {
+          "description": "Whether this destination starts out accepting deliveries; a subscription can be created before its destination is enabled, but a disabled destination blocks dispatch immediately.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "displayName",
+        "url",
+        "secretId"
+      ],
+      "additionalProperties": false,
+      "description": "Registers a new outbound webhook endpoint resource that a subscription can later target; the URL and its DNS/redirect profile are reviewed and become immutable once created."
+    },
+    "IntegrationDestinationUpdate": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "description": "Replacement admin-facing label for this destination; renaming does not affect its URL or delivery behavior. IntegrationDestinationUpdate.displayName must contain at most 200 characters.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "enabled": {
+          "description": "Enables or disables this destination; disabling blocks unsent deliveries but does not affect effects already submitted.",
+          "type": "boolean"
+        },
+        "archived": {
+          "description": "Marks the destination retired: subscriptions targeting it can no longer dispatch new deliveries.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Renames, enables/disables or archives an existing webhook destination; its URL and external identity cannot change here, since a new URL requires creating a new destination."
     },
     "TicketSourceQuery": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",

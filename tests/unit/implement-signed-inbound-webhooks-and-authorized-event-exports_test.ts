@@ -212,6 +212,17 @@ Deno.test("the signer refuses a timestamp or secret it cannot honestly sign", as
   await assertRejects(
     () =>
       signWebhookDelivery({
+        timestamp: 1_000_000_000_000,
+        deliveryId: "d",
+        raw,
+        secret,
+      }),
+    TypeError,
+    "invalid_timestamp",
+  );
+  await assertRejects(
+    () =>
+      signWebhookDelivery({
         timestamp: 1.5,
         deliveryId: "d",
         raw,

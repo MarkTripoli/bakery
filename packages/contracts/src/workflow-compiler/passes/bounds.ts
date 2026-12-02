@@ -158,13 +158,18 @@ function concurrentWorkspaceWriters(
     .filter(({ writers }) => writers.length > 0);
   return writing.flatMap(({ lane, writers }, index) =>
     writing.slice(0, index).some(({ lane: earlier }) =>
-        earlier.repository === lane.repository &&
+        mayShareWorkspace(earlier, lane) &&
         !waitsOn(lane.id, earlier.id) &&
         !waitsOn(earlier.id, lane.id)
       )
       ? writers
       : []
   );
+}
+
+function mayShareWorkspace(left: WorkflowLane, right: WorkflowLane): boolean {
+  return left.workspace === undefined || right.workspace === undefined ||
+    left.workspace === right.workspace;
 }
 
 function concurrentNamedWorkspaceWriters(

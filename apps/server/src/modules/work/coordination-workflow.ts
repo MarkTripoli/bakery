@@ -58,8 +58,8 @@ const ParallelNodeSchema = z.object({
       needs: z.array(identifierSchema).describe(
         "Identifiers of lanes that must finish before this lane starts.",
       ),
-      repository: z.string().describe(
-        "Repository alias the lane runs against, mapped one to one to a coordination repository alias.",
+      workspace: z.string().optional().describe(
+        "Workspace alias the lane runs against, mapped one to one to a coordination repository alias; a lane that names none cannot be split.",
       ),
       steps: z.array(z.unknown().describe("One authored workflow node."))
         .describe(
@@ -205,10 +205,11 @@ export function lowerParallelNode(
     outputsByLane.set(lane.id, keys);
   });
   const lanes = node.lanes.map((lane, index) => {
-    if (!COORDINATION_KEY_PATTERN.test(lane.repository)) {
+    const alias = lane.workspace;
+    if (alias === undefined || !COORDINATION_KEY_PATTERN.test(alias)) {
       throw new WorkflowMappingError(
         "workflow_lane_key_unmappable",
-        ["lanes", index, "repository"],
+        ["lanes", index, "workspace"],
       );
     }
     const prerequisites = lane.needs.map((need) =>
@@ -249,7 +250,7 @@ export function lowerParallelNode(
     }
     return {
       key: keyByLane.get(lane.id) as string,
-      repositoryAlias: lane.repository,
+      repositoryAlias: alias,
       title: lane.id,
       instructions,
       authored: {
@@ -312,7 +313,7 @@ export function raiseToParallelNode(
     lanes: spec.lanes.map((lane) => ({
       id: idByKey.get(lane.key) as string,
       needs: lane.prerequisites.map((key) => idByKey.get(key) as string),
-      repository: lane.repositoryAlias,
+      workspace: lane.repositoryAlias,
       steps: lane.authored?.steps ?? [],
     })),
     outputs,
