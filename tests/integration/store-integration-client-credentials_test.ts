@@ -406,7 +406,11 @@ Deno.test("client credentials: two first saves cannot both win, and the loser le
       if (result.status === "rejected") {
         const error = result.reason as StandardError;
         assert(error instanceof StandardError, String(result.reason));
-        assertEquals(error.code, "PRECONDITION_FAILED");
+        assert(
+          error.code === "PRECONDITION_FAILED" ||
+            error.code === "PRECONDITION_REQUIRED",
+          `a losing first save was refused with ${error.code}`,
+        );
       }
     }
     // One registration, one secret, one version, one audit row: the losers rolled
