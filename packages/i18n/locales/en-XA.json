@@ -8983,5 +8983,6 @@
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
   "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
-  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "installation.backups.settings.schedule.localWeekly": "⟦{day} {time} ÿôûŕ ŧïɱë. ŧëšŧ ç⟧"
 }

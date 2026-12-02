@@ -8983,5 +8983,6 @@
   "machines.software.op.failed.versionMismatch": "⟪After the update the machine still reported a different version.⟫",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫",
   "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫",
-  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}.⟫"
+  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}.⟫",
+  "installation.backups.settings.schedule.localWeekly": "⟪{day} {time} your time.⟫"
 }

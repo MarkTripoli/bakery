@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
 
@@ -820,8 +821,22 @@ for (
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Back up now" }))
         .toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Read the guide" }))
-        .toHaveAttribute("href", /docs\/runbooks\/backups\.md/);
+      const guide = page.getByRole("link", { name: "Read the guide" });
+      await expect(guide).toHaveAttribute(
+        "href",
+        /docs\/runbooks\/backups\.md/,
+      );
+      await expect(guide).toHaveAccessibleName(
+        "Read the guide (opens in a new tab)",
+      );
+      expect(
+        await guide.evaluate((link) => {
+          const label = document.createRange();
+          label.selectNodeContents(link.firstChild as Node);
+          return label.getClientRects().length;
+        }),
+      ).toBe(1);
+      await expect(guide).toHaveCSS("white-space", "nowrap");
       await accessible(page);
       await page.mouse.move(5, 5);
       await still(page, "backups-no-service");
@@ -883,12 +898,12 @@ for (
       await page.goto("/installation/backups");
       const failed = page.locator("[data-result='load-failed']");
       await expect(failed).toContainText("Backups could not be loaded.");
+      await readsSettled(() => served.statusReads.length);
+      const tryAgain = failed.getByRole("button", { name: "Try again" });
+      await expect(tryAgain).toBeVisible();
       const readsBefore = served.statusReads.length;
       served.stopRefusing();
-      const tryAgain = failed.getByRole("button", { name: "Try again" });
-      if (await tryAgain.isVisible()) {
-        await tryAgain.click({ timeout: 5_000 }).catch(() => undefined);
-      }
+      await tryAgain.click();
       await expect(page.locator("[data-notice='protected']")).toBeVisible();
       expect(served.statusReads.length).toBeGreaterThan(readsBefore);
     });
