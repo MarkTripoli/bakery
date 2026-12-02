@@ -7,10 +7,11 @@ import {
 } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import {
+  onlineManager,
   useQueryClient,
   useQueryErrorResetBoundary,
 } from "@tanstack/react-query";
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import {
@@ -147,14 +148,33 @@ function usePausedWithoutData(): boolean {
   );
 }
 
+function usePathShownWhenConnectionDropped(): string | null {
+  const client = useQueryClient();
+  const router = useRouter();
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() =>
+    onlineManager.subscribe((online) => {
+      const stillLoading = client.getQueryCache().findAll({
+        predicate: (query) =>
+          query.state.data === undefined && query.state.fetchStatus !== "idle",
+      }).length > 0;
+      setShown(online || stillLoading ? null : router.state.location.pathname);
+    }), [client, router]);
+  return shown;
+}
+
 export function OfflineGate({ children }: { readonly children: ReactNode }) {
   const { translate } = useI18n();
   const router = useRouter();
   const waitingForConnection = usePausedWithoutData();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const keptPath = usePathShownWhenConnectionDropped();
   useEffect(() => {
     preloadOfflineScenes();
   }, []);
-  if (!waitingForConnection) return <>{children}</>;
+  if (!waitingForConnection || keptPath === pathname) return <>{children}</>;
   return (
     <OfflineStatus
       action={
