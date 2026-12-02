@@ -222,6 +222,7 @@ export type Options = {
   /** A second repository that is taking issues (acme/api, repository uuid(913)), with no issues of its own. */
   secondSource?: boolean;
   sourcesOff?: boolean;
+  firstSourceOff?: boolean;
   work?: WorkSeed;
   /** The work that exists once somebody else's start has been refused (start: "alreadyRunning"). */
   workWhenRunning?: WorkSeed;
@@ -287,6 +288,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
     /** Set by a test once the server reports the stopped work as ended. */
     stopEnded: false,
     sourcesOff: options.sourcesOff === true,
+    firstSourceOff: options.firstSourceOff === true,
   };
   await page.route(
     `**/v1/organizations/${MOCK_ORGANIZATION_ID}/effective-access`,
@@ -356,7 +358,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
               applicationId: uuid(904),
               repositoryId: uuid(903),
               externalContainerId: "5001",
-              enabled: !seen.sourcesOff,
+              enabled: !seen.sourcesOff && !seen.firstSourceOff,
               policy: options.sourcePreset === null
                 ? {}
                 : { preset: options.sourcePreset ?? "fixed-coding" },

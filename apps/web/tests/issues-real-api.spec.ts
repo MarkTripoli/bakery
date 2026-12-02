@@ -162,8 +162,9 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     });
 
     await page.goto("/issues");
-    await expect(page.getByText("Choose where Bakery takes issues from"))
-      .toBeVisible();
+    await expect(
+      page.getByText("Bakery isn't taking issues from any repository"),
+    ).toBeVisible();
     await shot(page, "issues-real-first-use");
     await page.getByRole("button", { name: "Choose repositories" }).first()
       .click();
@@ -199,8 +200,9 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await shot(page, "issues-real-choose");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(chooseSheet(page)).toHaveCount(0);
-    await expect(page.getByText("Bakery has not read GitHub yet."))
+    await expect(page.getByText("Bakery hasn't read your repositories yet"))
       .toBeVisible();
+    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(1);
 
     const [source] = await sourcesOnServer();
     expect(source?.enabled).toBe(true);
@@ -212,14 +214,12 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     test.setTimeout(laneBudgetMs(120_000));
     await open(page, baseURL);
     await page.goto("/issues");
-    await expect(page.getByText("Bakery has not read GitHub yet."))
+    await expect(page.getByText("Bakery hasn't read your repositories yet"))
       .toBeVisible();
-    await page.getByTestId("issues-page").getByRole("button", {
-      name: "Refresh",
-    }).click();
+    await page.getByRole("button", { name: "Refresh" }).click();
     await expect(page.getByText("Updated from GitHub just now")).toBeVisible();
     const reading = page.getByText(
-      "Bakery is reading GitHub. The list updates when it is done.",
+      "Bakery is reading GitHub. The list updates when it's done.",
     );
     await expect(reading).toHaveCount(0);
     await shot(page, "issues-real-read");
@@ -234,6 +234,18 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
       .toBe(false);
     await expect(reading).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
+    await expect(
+      page.getByText("Bakery isn't taking issues from any repository"),
+    ).toBeVisible();
     await shot(page, "issues-real-off");
+    await page.getByRole("button", { name: "Choose repositories" }).last()
+      .click();
+    await repositorySwitch(page).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(chooseSheet(page)).toHaveCount(0);
+    await expect.poll(async () => (await sourcesOnServer())[0]?.enabled)
+      .toBe(true);
+    await expect(page.getByText("Updated from GitHub just now")).toBeVisible();
+    await shot(page, "issues-real-on-again");
   });
 });

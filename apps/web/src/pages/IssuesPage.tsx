@@ -43,6 +43,7 @@ import {
   issueSnapshot,
   startOffer,
   troubleOf,
+  unreadableOf,
 } from "./issue-state.ts";
 
 /** Issues are read 25 at a time. */
@@ -144,7 +145,16 @@ export function IssuesPage() {
     () => issues.data?.pages.flatMap((page) => page.items) ?? [],
     [issues.data],
   );
-  const visible = rows.filter((row) => issueMatchesFilter(row, filter));
+  const offSourceIds = new Set(
+    (sources.data?.items ?? []).filter((source) => !source.enabled).map((
+      source,
+    ) => source.id),
+  );
+  const repositoryOff = (row: IssueRow) => offSourceIds.has(row.ticketSourceId);
+  const visible = rows.filter((row) =>
+    issueMatchesFilter(row, filter, repositoryOff(row))
+  );
+  const loading = issues.isPending || sources.isPending;
   const searchable = filter === "canStart" || filter === "inProgress";
   const pagesRead = issues.data?.pages.length ?? 0;
   // Nothing matches yet but more pages exist: keep looking rather than say
@@ -154,7 +164,7 @@ export function IssuesPage() {
     pagesRead < MAX_SEARCH_PAGES;
   // The search gave up at the page limit: say how far it looked.
   const searchedPartly = searchable && visible.length === 0 &&
-    issues.hasNextPage && !searching && !issues.isPending;
+    issues.hasNextPage && !searching && !loading;
   const fetchMore = issues.fetchNextPage;
   const fetchingMore = issues.isFetchingNextPage;
   useEffect(() => {
@@ -215,6 +225,21 @@ export function IssuesPage() {
   const age = ageOf(lastSyncedAt, Date.now());
   const health = enabledSources.map((source) => source.syncHealth);
   const trouble = troubleOf(health);
+  const unreadable = unreadableOf(trouble);
+  const neverRead = trouble === "unknown";
+  const switchedOff = sourceId === ""
+    ? offSourceIds.size
+    : Number(offSourceIds.has(sourceId));
+  const emptyDescription = [
+    translate(`issues.empty.${filter}.description` as never),
+    ...(filter === "canStart" && switchedOff > 0
+      ? [
+        translate("issues.empty.canStart.switchedOff" as never, {
+          count: switchedOff,
+        }),
+      ]
+      : []),
+  ].join(" ");
 
   // The page's one action: in the top bar on a wide screen, under the title on a
   // phone (the page header hides its actions on a wide one).
@@ -273,8 +298,8 @@ export function IssuesPage() {
     const trouble = troubleOf(
       sourceFor(row) ? [sourceFor(row)!.syncHealth] : [],
     );
-    return startOffer(row) === "start" && !offline &&
-      trouble !== "authRequired" && trouble !== "degraded";
+    return !repositoryOff(row) && startOffer(row) === "start" && !offline &&
+      unreadableOf(trouble) === null;
   };
   const forbidden = issues.isError && isForbiddenFailure(issues.error);
   const loadOffline = issues.isError &&
@@ -310,34 +335,31 @@ export function IssuesPage() {
               : null}
           />
         ))}
-        {refresh.isPending
-          ? (
-            <UI.InlineNotice tone="success">
-              {translate("issues.refreshing" as never)}
-            </UI.InlineNotice>
-          )
-          : null}
         <StartWorkNotices
           number={workStarted === false ? null : workStarted}
           started={workStarted !== false}
           refusal={refusal}
           onDismiss={() => setRefusal(null)}
         />
-        {refresh.isError && enabledSources.length > 0
+        {unreadable !== null
+          ? (
+            <IssuesTroubleBanner
+              trouble={unreadable}
+              admin={isAdmin}
+              refreshRefused={refresh.isError}
+            />
+          )
+          : refresh.isPending
+          ? (
+            <UI.AlertBanner tone="information">
+              {translate("issues.refreshing" as never)}
+            </UI.AlertBanner>
+          )
+          : refresh.isError && enabledSources.length > 0
           ? (
             <UI.InlineNotice tone="error">
               {translate("issues.refreshFailed" as never)}
             </UI.InlineNotice>
-          )
-          : null}
-        {trouble !== null
-          ? (
-            <IssuesTroubleBanner
-              trouble={trouble}
-              admin={isAdmin}
-              refreshDisabled={refresh.isPending || offline}
-              onRefresh={() => refresh.mutate()}
-            />
           )
           : null}
         {forbidden
@@ -348,43 +370,44 @@ export function IssuesPage() {
               variant="firstUse"
             />
           )
-          : noSources
+          : noSources && !connected
           ? (
             <UI.EmptyState
-              title={translate(
-                (connected
-                  ? "issues.noSources.title"
-                  : "issues.noGithub.title") as never,
-              )}
+              title={translate("issues.noGithub.title" as never)}
+              description={translate("issues.noGithub.description" as never)}
+              action={
+                <UI.Button
+                  variant="secondary"
+                  onClick={() =>
+                    void navigate({
+                      to: "/settings/organization/integrations",
+                    })}
+                >
+                  {translate("issues.noGithub.connect" as never)}
+                </UI.Button>
+              }
+              variant="firstUse"
+            />
+          )
+          : sources.isSuccess && enabledSources.length === 0
+          ? (
+            <UI.EmptyState
+              title={translate("issues.notTaking.title" as never)}
               description={translate(
-                (!isAdmin
-                  ? "issues.noSources.adminOnly"
-                  : connected
-                  ? "issues.noSources.description"
-                  : "issues.noGithub.description") as never,
+                (isAdmin
+                  ? "issues.notTaking.description"
+                  : "issues.notTaking.askAdmin") as never,
               )}
               action={isAdmin
-                ? connected
-                  ? (
-                    <UI.Button
-                      variant="primary"
-                      disabled={offline}
-                      onClick={() => setChoosing(true)}
-                    >
-                      {translate("issues.choose.title" as never)}
-                    </UI.Button>
-                  )
-                  : (
-                    <UI.Button
-                      variant="secondary"
-                      onClick={() =>
-                        void navigate({
-                          to: "/settings/organization/integrations",
-                        })}
-                    >
-                      {translate("issues.noGithub.connect" as never)}
-                    </UI.Button>
-                  )
+                ? (
+                  <UI.Button
+                    variant="primary"
+                    disabled={offline}
+                    onClick={() => setChoosing(true)}
+                  >
+                    {translate("issues.choose.title" as never)}
+                  </UI.Button>
+                )
                 : undefined}
               variant="firstUse"
             />
@@ -464,25 +487,35 @@ export function IssuesPage() {
                   </UI.Text>
                 )
                 : null}
-              {visible.length === 0 && !issues.isPending && searching
+              {visible.length === 0 && !loading && searching
                 ? (
                   <UI.Text variant="muted" role="status">
                     {translate(`issues.searching.${filter}` as never)}
                   </UI.Text>
                 )
-                : visible.length === 0 && !issues.isPending && searchedPartly
+                : visible.length === 0 && !loading && searchedPartly
                 ? (
                   <UI.InlineNotice tone="information">
                     {translate(`issues.partial.${filter}` as never)}
                   </UI.InlineNotice>
                 )
-                : visible.length === 0 && !issues.isPending
+                : visible.length === 0 && !loading && neverRead
+                ? (
+                  <UI.EmptyState
+                    title={translate("issues.neverRead.title" as never)}
+                    description={translate(
+                      (isAdmin
+                        ? "issues.neverRead.description"
+                        : "issues.neverRead.askAdmin") as never,
+                    )}
+                    variant="firstUse"
+                  />
+                )
+                : visible.length === 0 && !loading
                 ? (
                   <UI.EmptyState
                     title={translate(`issues.empty.${filter}.title` as never)}
-                    description={translate(
-                      `issues.empty.${filter}.description` as never,
-                    )}
+                    description={emptyDescription}
                     action={filter === "canStart"
                       ? (
                         <UI.Button
@@ -500,6 +533,7 @@ export function IssuesPage() {
                   <div data-paged-list="issues">
                     <IssuesList
                       offered={startOffered}
+                      repositoryOff={repositoryOff}
                       inBatch={inBatch}
                       onStart={(row) => {
                         opener.current = document.activeElement instanceof
@@ -510,8 +544,8 @@ export function IssuesPage() {
                         setWorkStarted(false);
                         setStartFor(row);
                       }}
-                      rows={visible}
-                      loading={issues.isPending}
+                      rows={loading ? [] : visible}
+                      loading={loading}
                       phone={phone}
                       translate={translate}
                     />

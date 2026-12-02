@@ -43,6 +43,7 @@ import {
   reasonAction,
   startOffer,
   troubleOf,
+  unreadableOf,
 } from "./issue-state.ts";
 
 const BADGE_TONE = {
@@ -53,6 +54,7 @@ const BADGE_TONE = {
   waitingToStart: "warning",
   paused: "danger",
   closed: "neutral",
+  repositoryOff: "neutral",
   unknown: "neutral",
 } as const satisfies Record<
   IssueStatus,
@@ -338,26 +340,26 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
 
   const number = issueNumber(row);
   const snapshot = issueSnapshot(row);
-  const trouble = troubleOf(source ? [source.syncHealth] : []);
-  // While GitHub cannot be read as usual, what depends on a fresh read is not
-  // known: the answer is "not checked" and Start work is not offered.
-  const guarded = trouble === "authRequired" || trouble === "degraded";
-  const verdict = issueStatus(row);
+  const repositoryOff = source !== undefined && !source.enabled;
+  const trouble = source?.enabled
+    ? unreadableOf(troubleOf([source.syncHealth]))
+    : null;
+  const guarded = trouble !== null;
+  const verdict = issueStatus(row, repositoryOff);
   const status: IssueStatus = guarded && verdict.status !== "closed" &&
       verdict.status !== "inProgress"
     ? "unknown"
     : verdict.status;
-  const reason = guarded && status === "unknown"
-    ? "provider_unavailable"
-    : verdict.reason;
-  const offer = guarded || offline ? "none" : startOffer(row);
+  const reason = guarded && status === "unknown" ? null : verdict.reason;
+  const offer = guarded || repositoryOff || offline ? "none" : startOffer(row);
+  const verdictHidden = guarded || status === "repositoryOff";
   const links = issueLinks(row);
   const description = issueBody(row);
   const checks = issueChecks(row);
-  const failing = guarded
+  const failing = verdictHidden
     ? []
     : checks.filter((entry) => entry.status !== "pass");
-  const passing = guarded ? 0 : checks.length - failing.length;
+  const passing = verdictHidden ? 0 : checks.length - failing.length;
   // The reason line the card shows when no check names one itself.
   const cardReasonLine = failing.length === 0 && status !== "canStart" &&
       status !== "closed" && status !== "waitingToStart" && reason !== null
@@ -367,11 +369,22 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
   const cardReasons = [
     ...failing.map((entry) => entry.reason),
     ...(cardReasonLine === null ? [] : [cardReasonLine]),
+    ...(status === "repositoryOff" ? ["source_disabled"] : []),
   ];
   const closed = snapshot.state === "closed";
   const checkedAt = issueCheckedAt(row);
-  // While GitHub cannot be read the answer is "not checked", so no check age.
-  const checkedAge = guarded ? null : ageOf(checkedAt, Date.now());
+  const checkedAge = verdictHidden ? null : ageOf(checkedAt, Date.now());
+  const headerRefresh = isAdmin && trouble === "degraded"
+    ? (
+      <UI.Button
+        variant="secondary"
+        disabled={refresh.isPending || offline}
+        onClick={() => refresh.mutate()}
+      >
+        {translate("issues.refresh" as never)}
+      </UI.Button>
+    )
+    : null;
   const canAsk = !offline && !check.isPending && policyRevision !== null &&
     !closed;
   // A refused start because the issue changed leaves nothing started and the
@@ -452,6 +465,26 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         ))}
         {cardReasonLine !== null && !dependsOnSaid(cardReasonLine)
           ? <UI.Text>{reasonSentence(row, cardReasonLine, translate)}</UI.Text>
+          : null}
+        {status === "repositoryOff"
+          ? (
+            <UI.Stack gap="compact">
+              <UI.Text>
+                {translate("issues.card.repositoryOff" as never, {
+                  repository: snapshot.repository,
+                })}
+              </UI.Text>
+              <ReasonNext
+                code="source_disabled"
+                row={row}
+                disabled={!canAsk}
+                isAdmin={isAdmin}
+                repositoryId={source?.repositoryId ?? null}
+                onCheck={() => check.mutate()}
+                onStart={() => openDialog("start")}
+              />
+            </UI.Stack>
+          )
           : null}
       </UI.Stack>
       {offer !== "none"
@@ -544,30 +577,32 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
           </UI.Stack>
         )
         : null}
-      <UI.Inline gap="compact">
-        {checkedAge !== null
-          ? (
-            <UI.Text variant="muted">
-              {checkedAge === "now"
-                ? translate("issues.card.checkedNow" as never)
-                : translate("issues.card.checked" as never, {
-                  age: translate(`issues.age.${checkedAge.unit}` as never, {
-                    count: checkedAge.count,
-                  }),
-                })}
-            </UI.Text>
-          )
-          : null}
-        <UI.Button
-          variant="quiet"
-          disabled={!canAsk}
-          aria-busy={check.isPending || undefined}
-          onClick={() => check.mutate()}
-        >
-          {translate("issues.card.checkAgain" as never)}
-        </UI.Button>
-      </UI.Inline>
-      {check.isError
+      {verdictHidden ? null : (
+        <UI.Inline gap="compact">
+          {checkedAge !== null
+            ? (
+              <UI.Text variant="muted">
+                {checkedAge === "now"
+                  ? translate("issues.card.checkedNow" as never)
+                  : translate("issues.card.checked" as never, {
+                    age: translate(`issues.age.${checkedAge.unit}` as never, {
+                      count: checkedAge.count,
+                    }),
+                  })}
+              </UI.Text>
+            )
+            : null}
+          <UI.Button
+            variant="quiet"
+            disabled={!canAsk}
+            aria-busy={check.isPending || undefined}
+            onClick={() => check.mutate()}
+          >
+            {translate("issues.card.checkAgain" as never)}
+          </UI.Button>
+        </UI.Inline>
+      )}
+      {check.isError && !verdictHidden
         ? (
           <UI.InlineNotice tone="error">
             {translate("issues.card.checkFailed" as never)}
@@ -633,24 +668,22 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
         />
       </ShellSlot>
       {phone ? null : <ShellSlot name="inspector">{card}</ShellSlot>}
+      {headerRefresh !== null && !phone
+        ? <ShellSlot name="actions">{headerRefresh}</ShellSlot>
+        : null}
       <UI.Stack gap="spacious" data-testid="issue-page">
         {back}
+        {headerRefresh !== null && phone
+          ? <UI.Inline gap="compact">{headerRefresh}</UI.Inline>
+          : null}
         {trouble !== null
           ? (
             <IssuesTroubleBanner
               trouble={trouble}
               subject="issue"
               admin={isAdmin}
-              refreshDisabled={refresh.isPending || offline}
-              onRefresh={source?.enabled ? () => refresh.mutate() : undefined}
+              refreshRefused={refresh.isError}
             />
-          )
-          : null}
-        {refresh.isError && source?.enabled
-          ? (
-            <UI.InlineNotice tone="error">
-              {translate("issues.refreshFailed" as never)}
-            </UI.InlineNotice>
           )
           : null}
         <IssueWorkBanner

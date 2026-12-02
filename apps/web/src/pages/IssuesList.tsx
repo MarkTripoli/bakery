@@ -19,6 +19,7 @@ const BADGE_TONE = {
   waitingToStart: "warning",
   paused: "danger",
   closed: "neutral",
+  repositoryOff: "neutral",
   unknown: "neutral",
   needsAnswer: "warning",
 } as const satisfies Record<
@@ -41,9 +42,13 @@ export function reasonSentence(
  * first, then what to know about the issue when there is something (why it is
  * not startable, or that Bakery is working on it).
  */
-export function issueLine(row: IssueRow, translate: Translator): string {
-  const { status, reason } = issueStatus(row);
-  const note = listedStatus(row) === "needsAnswer"
+export function issueLine(
+  row: IssueRow,
+  translate: Translator,
+  repositoryOff: boolean,
+): string {
+  const { status, reason } = issueStatus(row, repositoryOff);
+  const note = listedStatus(row, repositoryOff) === "needsAnswer"
     ? translate("issues.line.needsAnswer" as never)
     : status === "inProgress"
     ? translate("issues.line.inProgress" as never)
@@ -55,9 +60,13 @@ export function issueLine(row: IssueRow, translate: Translator): string {
 
 /** The row's one status. */
 function StatusBadge(
-  { row, translate }: { row: IssueRow; translate: Translator },
+  { row, repositoryOff, translate }: {
+    row: IssueRow;
+    repositoryOff: boolean;
+    translate: Translator;
+  },
 ) {
-  const status = listedStatus(row);
+  const status = listedStatus(row, repositoryOff);
   return (
     <UI.Badge tone={BADGE_TONE[status]}>
       {translate(`issues.status.${status}` as never)}
@@ -76,13 +85,20 @@ function InBatchBadge({ translate }: { translate: Translator }) {
 
 /** The table's status cell: the status, and "In the batch" beside it when a live batch has the issue. */
 function IssueBadge(
-  { row, inBatch, translate }: {
+  { row, inBatch, repositoryOff, translate }: {
     row: IssueRow;
     inBatch: boolean;
+    repositoryOff: boolean;
     translate: Translator;
   },
 ) {
-  const badge = <StatusBadge row={row} translate={translate} />;
+  const badge = (
+    <StatusBadge
+      row={row}
+      repositoryOff={repositoryOff}
+      translate={translate}
+    />
+  );
   if (!inBatch) return badge;
   return (
     <UI.Inline gap="compact">
@@ -102,22 +118,24 @@ function issueTitle(row: IssueRow): string {
 function rowName(
   row: IssueRow,
   inBatch: boolean,
+  repositoryOff: boolean,
   translate: Translator,
 ): string {
-  const status = listedStatus(row);
+  const status = listedStatus(row, repositoryOff);
   const batch = inBatch
     ? `, ${translate("issues.batch.inBatch" as never)}`
     : "";
   return `${issueTitle(row)}, ${
     translate(`issues.status.${status}` as never)
-  }${batch}, ${issueLine(row, translate)}`;
+  }${batch}, ${issueLine(row, translate, repositoryOff)}`;
 }
 
 /** The issue's title as a link to its page, named with its status and reason. */
 function IssueTitle(
-  { row, inBatch, translate }: {
+  { row, inBatch, repositoryOff, translate }: {
     row: IssueRow;
     inBatch: boolean;
+    repositoryOff: boolean;
     translate: Translator;
   },
 ) {
@@ -127,7 +145,7 @@ function IssueTitle(
       href={`/issues/${row.id}`}
       variant="quiet"
       data-row-title="true"
-      aria-label={rowName(row, inBatch, translate)}
+      aria-label={rowName(row, inBatch, repositoryOff, translate)}
       onClick={(event) => {
         event.preventDefault();
         void navigate({ to: "/issues/$issueId", params: { issueId: row.id } });
@@ -184,17 +202,19 @@ function RowAction(
  * control. A table on a wide screen, stacked rows on a phone.
  */
 export function IssuesList(
-  { offered, inBatch, onStart, rows, loading, phone, translate }: {
-    /** Whether Start work is offered on this row (can start, GitHub readable, online). */
-    offered: (row: IssueRow) => boolean;
-    /** The ids of the issues a live batch has started or merged. */
-    inBatch: ReadonlySet<string>;
-    onStart: (row: IssueRow) => void;
-    rows: readonly IssueRow[];
-    loading: boolean;
-    phone: boolean;
-    translate: Translator;
-  },
+  { offered, inBatch, repositoryOff, onStart, rows, loading, phone, translate }:
+    {
+      repositoryOff: (row: IssueRow) => boolean;
+      /** Whether Start work is offered on this row (can start, GitHub readable, online). */
+      offered: (row: IssueRow) => boolean;
+      /** The ids of the issues a live batch has started or merged. */
+      inBatch: ReadonlySet<string>;
+      onStart: (row: IssueRow) => void;
+      rows: readonly IssueRow[];
+      loading: boolean;
+      phone: boolean;
+      translate: Translator;
+    },
 ) {
   if (loading && rows.length === 0) {
     return (
@@ -233,10 +253,17 @@ export function IssuesList(
                 <IssueTitle
                   row={row}
                   inBatch={inBatch.has(row.id)}
+                  repositoryOff={repositoryOff(row)}
                   translate={translate}
                 />
               }
-              status={<StatusBadge row={row} translate={translate} />}
+              status={
+                <StatusBadge
+                  row={row}
+                  repositoryOff={repositoryOff(row)}
+                  translate={translate}
+                />
+              }
             >
               {inBatch.has(row.id)
                 ? (
@@ -245,7 +272,9 @@ export function IssuesList(
                   </UI.Inline>
                 )
                 : null}
-              <UI.Text variant="caption">{issueLine(row, translate)}</UI.Text>
+              <UI.Text variant="caption">
+                {issueLine(row, translate, repositoryOff(row))}
+              </UI.Text>
               <RowAction
                 offered={offered(row)}
                 onStart={onStart}
@@ -280,9 +309,12 @@ export function IssuesList(
               <IssueTitle
                 row={row}
                 inBatch={inBatch.has(row.id)}
+                repositoryOff={repositoryOff(row)}
                 translate={translate}
               />
-              <UI.Text variant="caption">{issueLine(row, translate)}</UI.Text>
+              <UI.Text variant="caption">
+                {issueLine(row, translate, repositoryOff(row))}
+              </UI.Text>
             </UI.Stack>
           ),
         },
@@ -294,6 +326,7 @@ export function IssuesList(
             <IssueBadge
               row={row}
               inBatch={inBatch.has(row.id)}
+              repositoryOff={repositoryOff(row)}
               translate={translate}
             />
           ),

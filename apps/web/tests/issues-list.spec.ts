@@ -196,7 +196,7 @@ for (
       await issuesFixture(page, { sources: "none" });
       await page.goto("/issues");
       await expect(page.getByRole("heading", {
-        name: "Choose where Bakery takes issues from",
+        name: "Bakery isn't taking issues from any repository",
       })).toBeVisible();
       // The way forward is the Choose repositories sheet.
       await expect(
@@ -209,7 +209,7 @@ for (
       await issuesFixture(page, { sources: "degraded" });
       await page.goto("/issues");
       await expect(page.getByText(
-        "Bakery is having trouble reading GitHub. This list may be out of date.",
+        "Bakery can't read GitHub right now, so this list may be out of date.",
       )).toBeVisible();
       // The age is said once, under the filter.
       await expect(page.getByText("Updated from GitHub 5 minutes ago"))
@@ -230,12 +230,14 @@ for (
       );
       await page.goto("/issues");
       const reading = page.getByText(
-        "Bakery is reading GitHub. The list updates when it is done.",
+        "Bakery is reading GitHub. The list updates when it's done.",
       );
       await expect(row(page, 201)).toBeVisible();
       await expect(reading).toHaveCount(0);
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(reading).toBeVisible();
+      await expect(page.getByRole("button", { name: "Refresh" }))
+        .toBeDisabled();
       await shot(page, "issues-reading");
       finishRead();
       await expect(reading).toHaveCount(0);
@@ -261,24 +263,124 @@ for (
     const refreshFailed = (page: Page) =>
       page.getByText("Bakery could not ask GitHub for new issues. Try again.");
 
-    test("with every repository switched off, no Refresh is offered", async ({ page }) => {
+    const banners = (page: Page) =>
+      page.getByTestId("issues-page").getByText(
+        /Bakery (can't|still can't|is) read|GitHub no longer accepts/,
+      );
+    const refreshButtons = (page: Page) =>
+      page.getByRole("button", { name: "Refresh" });
+    const unreadable =
+      "Bakery can't read GitHub right now, so this list may be out of date.";
+    const notTaking = (page: Page) =>
+      page.getByRole("heading", {
+        name: "Bakery isn't taking issues from any repository",
+      });
+
+    test("with every repository switched off, the list says so and offers Choose repositories, no Refresh and no banner", async ({ page }) => {
       const seen = await issuesFixture(page, {
         secondSource: true,
         sources: "degraded",
         sourcesOff: true,
       });
       await page.goto("/issues");
-      await expect(row(page, 201)).toBeVisible();
+      await expect(notTaking(page)).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Choose repositories" }),
+        page.getByRole("button", { name: "Choose repositories" }).last(),
       ).toBeVisible();
-      await expect(page.getByRole("button", { name: "Refresh" }))
-        .toHaveCount(0);
-      await expect(page.getByText(
-        "Bakery is having trouble reading GitHub. This list may be out of date.",
-      )).toHaveCount(0);
+      await expect(row(page, 201)).toHaveCount(0);
+      await expect(refreshButtons(page)).toHaveCount(0);
+      await expect(banners(page)).toHaveCount(0);
       expect(seen.syncs).toBe(0);
       await shot(page, "issues-all-off");
+    });
+
+    test("with every repository switched off, a member is told to ask an administrator", async ({ page }) => {
+      await issuesFixture(page, { sourcesOff: true, role: "developer" });
+      await page.goto("/issues");
+      await expect(notTaking(page)).toBeVisible();
+      await expect(page.getByText(
+        "Ask an organization administrator to choose repositories.",
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Choose repositories" }))
+        .toHaveCount(0);
+      await shot(page, "issues-all-off-member");
+    });
+
+    test("a switched-off repository's issues read Repository off with only Open, until it is switched on again", async ({ page }) => {
+      const seen = await issuesFixture(page, {
+        secondSource: true,
+        firstSourceOff: true,
+      });
+      await page.goto("/issues");
+      await expect(page.getByText(
+        "1 repository is switched off, so its issues aren't listed.",
+      )).toBeVisible();
+      await expect(row(page, 201)).toHaveCount(0);
+      await expect(banners(page)).toHaveCount(0);
+      await shot(page, "issues-mixed-can-start");
+      await chooseFilter(page, "All open");
+      await expect(row(page, 201)).toContainText("Repository off");
+      await expect(row(page, 202)).toContainText("Repository off");
+      await expect(row(page, 204)).toContainText("In progress");
+      await expect(page.getByRole("button", { name: /^Start work on/ }))
+        .toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Open #201 Add invoice export" }),
+      ).toBeVisible();
+      await shot(page, "issues-repository-off");
+      seen.firstSourceOff = false;
+      await page.reload();
+      await expect(row(page, 201)).toContainText("Can start");
+      await expect(
+        page.getByRole("button", {
+          name: "Start work on #201 Add invoice export",
+        }),
+      ).toBeVisible();
+    });
+
+    test("when GitHub cannot be read there is one banner, one Refresh and no Start work, and a refused Refresh rewords the banner", async ({ page }) => {
+      await issuesFixture(page, { sources: "degraded" });
+      await page.route(syncsPath, (route) => route.fulfill(refused));
+      await page.goto("/issues");
+      await expect(row(page, 201)).toBeVisible();
+      await expect(page.getByText(unreadable)).toBeVisible();
+      await expect(refreshButtons(page)).toHaveCount(1);
+      await expect(page.getByRole("button", { name: /^Start work on/ }))
+        .toHaveCount(0);
+      await refreshButtons(page).click();
+      await expect(page.getByText(
+        "Bakery still can't read GitHub. Try Refresh again in a few minutes.",
+      )).toBeVisible();
+      await expect(banners(page)).toHaveCount(1);
+      await expect(refreshFailed(page)).toHaveCount(0);
+      await shot(page, "issues-refresh-refused-unreadable");
+    });
+
+    test("a repository never read shows one empty state, no banner and only the header Refresh", async ({ page }) => {
+      await issuesFixture(page, { sources: "unknown", open: [] });
+      await page.goto("/issues");
+      await expect(page.getByRole("heading", {
+        name: "Bakery hasn't read your repositories yet",
+      })).toBeVisible();
+      await expect(page.getByText("Use Refresh at the top to read them now."))
+        .toBeVisible();
+      await expect(refreshButtons(page)).toHaveCount(1);
+      await expect(banners(page)).toHaveCount(0);
+      await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
+      await shot(page, "issues-never-read");
+    });
+
+    test("a member is told who can read a repository never read", async ({ page }) => {
+      await issuesFixture(page, {
+        sources: "unknown",
+        open: [],
+        role: "developer",
+      });
+      await page.goto("/issues");
+      await expect(page.getByText(
+        "Ask an organization administrator to read them with Refresh.",
+      )).toBeVisible();
+      await expect(refreshButtons(page)).toHaveCount(0);
     });
 
     for (
@@ -318,21 +420,18 @@ for (
       await page.goto("/issues");
       await expect(row(page, 201)).toBeVisible();
       await page.getByRole("button", { name: "Refresh" }).click();
-      await expect(page.getByRole("button", { name: "Refresh" }))
-        .toHaveCount(0);
+      await expect(notTaking(page)).toBeVisible();
+      await expect(refreshButtons(page)).toHaveCount(0);
       await expect(refreshFailed(page)).toHaveCount(0);
     });
 
-    test("offline, neither Refresh can be pressed", async ({ page, context }) => {
+    test("offline, Refresh cannot be pressed", async ({ page, context }) => {
       await issuesFixture(page, { sources: "degraded" });
       await page.goto("/issues");
       await expect(row(page, 201)).toBeVisible();
-      const refresh = page.getByRole("button", { name: "Refresh" });
-      await expect(refresh).toHaveCount(2);
+      await expect(refreshButtons(page)).toHaveCount(1);
       await context.setOffline(true);
-      for (const button of await refresh.all()) {
-        await expect(button).toBeDisabled();
-      }
+      await expect(refreshButtons(page)).toBeDisabled();
     });
 
     test("Load more adds the next page and puts focus on the first issue it added", async ({ page }) => {

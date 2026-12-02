@@ -12,6 +12,7 @@ export type IssueStatus =
   | "waitingToStart"
   | "paused"
   | "closed"
+  | "repositoryOff"
   | "unknown";
 
 /** The list's filters: what can be started, everything open, what is being worked on, and closed. */
@@ -96,13 +97,9 @@ export function decidingCheck(row: IssueRow): IssueCheck | null {
     checks.find((check) => check.status === "wait") ?? null;
 }
 
-/**
- * The one status of an issue and the reason behind it, from, in this order:
- * the request already running for it, whether it is closed, and its latest
- * readiness verdict. An issue never read is "unknown", never "can start".
- */
 export function issueStatus(
   row: IssueRow,
+  repositoryOff = false,
 ): { status: IssueStatus; reason: string | null } {
   const request = record(row.activeRequest);
   const disposition = text(request.disposition);
@@ -124,6 +121,7 @@ export function issueStatus(
   if (issueSnapshot(row).state === "closed") {
     return { status: "closed", reason: "ticket_closed" };
   }
+  if (repositoryOff) return { status: "repositoryOff", reason: null };
   const readiness = record(row.latestReadiness);
   const verdict = text(readiness.verdict);
   if (verdict === "ready") return { status: "canStart", reason: null };
@@ -142,8 +140,11 @@ export function issueStatus(
  * answer", as the issue page's progress badge does. The count is the server's,
  * for the task of the issue's running request, so the list needs no second read.
  */
-export function listedStatus(row: IssueRow): IssueStatus | "needsAnswer" {
-  const { status } = issueStatus(row);
+export function listedStatus(
+  row: IssueRow,
+  repositoryOff: boolean,
+): IssueStatus | "needsAnswer" {
+  const { status } = issueStatus(row, repositoryOff);
   return status === "inProgress" && (row.openQuestionCount ?? 0) > 0
     ? "needsAnswer"
     : status;
@@ -153,8 +154,9 @@ export function listedStatus(row: IssueRow): IssueStatus | "needsAnswer" {
 export function issueMatchesFilter(
   row: IssueRow,
   filter: IssueFilter,
+  repositoryOff = false,
 ): boolean {
-  const { status } = issueStatus(row);
+  const { status } = issueStatus(row, repositoryOff);
   if (filter === "canStart") return status === "canStart";
   if (filter === "inProgress") {
     return status === "inProgress" || status === "waitingToStart" ||
@@ -436,6 +438,14 @@ export type SourceHealth = "unknown" | "healthy" | "degraded" | "auth_required";
 
 /** What the page tells about GitHub: the worst trouble among the repositories read. */
 export type GitHubTrouble = "authRequired" | "degraded" | "unknown";
+
+export type UnreadableGitHub = Exclude<GitHubTrouble, "unknown">;
+
+export function unreadableOf(
+  trouble: GitHubTrouble | null,
+): UnreadableGitHub | null {
+  return trouble === "unknown" ? null : trouble;
+}
 
 /**
  * Trouble to show for the sources in question. Unknown counts only when no

@@ -727,33 +727,57 @@ for (
       await expect.poll(() => seen.checks).toBe(1);
     });
 
-    test("trouble reading GitHub says so, shows the answer as not checked and offers no Start work", async ({ page }) => {
+    test("when GitHub cannot be read the issue says it once, shows Not checked and offers no Start work or Check again", async ({ page }) => {
       await open(page, READY, { sources: "degraded" });
       await expect(page.getByText(
-        "Bakery is having trouble reading GitHub. This issue may be out of date.",
+        "Bakery can't read GitHub right now, so this issue may be out of date.",
       )).toBeVisible();
       await expect(page.getByRole("button", { name: "Refresh" }))
-        .toBeVisible();
+        .toHaveCount(1);
       const side = card(page).first();
       await expect(side.getByText("Not checked", { exact: true }))
         .toBeVisible();
+      await expect(side.getByText("GitHub is not answering right now."))
+        .toHaveCount(0);
       await expect(side.getByText(/^Checked /)).toHaveCount(0);
+      await expect(side.getByRole("button", { name: "Check again" }))
+        .toHaveCount(0);
       await expect(side.getByRole("button", { name: "Start work" }))
         .toHaveCount(0);
       await page.mouse.move(700, 700);
       await shot(page, "issue-github-trouble");
     });
 
-    test("an issue whose repository is switched off offers no Refresh", async ({ page }) => {
-      await open(page, READY, { sources: "degraded", sourcesOff: true });
-      await expect(page.getByText(
-        "Bakery is having trouble reading GitHub. This issue may be out of date.",
-      )).toBeVisible();
-      await expect(page.getByRole("button", { name: "Refresh" }))
-        .toHaveCount(0);
-    });
+    for (const role of ["admin", "developer"] as const) {
+      test(`a switched-off repository's issue reads Repository off with no Start work (${role})`, async ({ page }) => {
+        await open(page, READY, {
+          sources: "degraded",
+          sourcesOff: true,
+          role,
+        });
+        const side = card(page).first();
+        await expect(side.getByText("Repository off", { exact: true }))
+          .toBeVisible();
+        await expect(
+          side.getByText("Bakery isn't taking issues from acme/web."),
+        ).toBeVisible();
+        await expect(side.getByRole("button", { name: "Choose repositories" }))
+          .toHaveCount(role === "admin" ? 1 : 0);
+        await expect(side.getByText("Ask an organization administrator."))
+          .toHaveCount(role === "admin" ? 0 : 1);
+        await expect(side.getByRole("button", { name: "Start work" }))
+          .toHaveCount(0);
+        await expect(side.getByRole("button", { name: "Check again" }))
+          .toHaveCount(0);
+        await expect(page.getByRole("button", { name: "Refresh" }))
+          .toHaveCount(0);
+        await expect(page.getByText(/can't read GitHub/)).toHaveCount(0);
+        await page.mouse.move(700, 700);
+        await shot(page, `issue-repository-off-${role}`);
+      });
+    }
 
-    test("a refused Refresh on an issue says so", async ({ page }) => {
+    test("a refused Refresh on an unreadable issue rewords the one banner", async ({ page }) => {
       await open(page, READY, { sources: "degraded" });
       await page.route(
         (url) => /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname),
@@ -775,9 +799,14 @@ for (
       await page.getByRole("button", { name: "Refresh" }).click();
       await expect(
         page.getByText(
-          "Bakery could not ask GitHub for new issues. Try again.",
+          "Bakery still can't read GitHub. Try Refresh again in a few minutes.",
         ),
       ).toBeVisible();
+      await expect(
+        page.getByText(
+          "Bakery could not ask GitHub for new issues. Try again.",
+        ),
+      ).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
       await shot(page, "issue-refresh-refused");
     });

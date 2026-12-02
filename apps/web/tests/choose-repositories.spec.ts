@@ -510,8 +510,9 @@ for (
     test("with no repository in use, an administrator is offered Choose repositories, or Connect GitHub when there is no connection", async ({ page }) => {
       await fixture(page);
       await page.goto("/issues");
-      await expect(page.getByText("Choose where Bakery takes issues from"))
-        .toBeVisible();
+      await expect(
+        page.getByText("Bakery isn't taking issues from any repository"),
+      ).toBeVisible();
       await page.getByRole("button", { name: "Choose repositories" }).first()
         .click();
       await expect(page.getByRole("dialog", { name: "Choose repositories" }))
