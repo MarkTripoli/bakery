@@ -23,6 +23,7 @@ import {
   versionInUseWords,
   versionStatusWords,
   withoutFrontMatter,
+  workflowsBehind,
 } from "../../apps/web/src/pages/library/skills-state.ts";
 import { libraryTab } from "../../apps/web/src/pages/library/library-state.ts";
 
@@ -345,4 +346,24 @@ Deno.test("an agent is behind only when its version in use pins an older version
   assertEquals(behind(1), []);
   assertEquals(behind(null), []);
   assertEquals(behind(4, false), []);
+});
+
+Deno.test("a workflow is behind only when it pins an older version than the one given out", () => {
+  const usage = (kind: string, skillVersionIds: string[]) =>
+    ({ kind, skillVersionIds }) as never;
+  const items = [
+    usage("workflow", ["sv-1"]),
+    usage("workflow", ["sv-3"]),
+    usage("agent", ["sv-1"]),
+  ];
+  const versions = [1, 2, 3].map((revision) => ({
+    id: `sv-${revision}`,
+    revision,
+  }));
+  const behind = (given: number | null, enabled = true) =>
+    workflowsBehind(items, { enabled, activeRevision: given }, versions).length;
+  assertEquals(behind(3), 1);
+  assertEquals(behind(1), 0);
+  assertEquals(behind(null), 0);
+  assertEquals(behind(3, false), 0);
 });
