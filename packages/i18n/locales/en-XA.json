@@ -8952,6 +8952,7 @@
   "tasks.conversation.proposal.locked.hasCopyLoading": "⟦{organization} àļŕëàðÿ ĥàš à çôþÿ. ŧëšŧ çôþÿ⟧",
   "tasks.conversation.proposal.locked.openCopy": "⟦Ôþëñ ŧĥë çôþÿ ŧë⟧",
   "tasks.conversation.proposal.locked.loadFailed": "⟦Ŧĥë ŵôŕķƒļôŵ ŧô çôþÿ çôûļð ñôŧ ƀë ļôàðëð. ŧëšŧ çôþÿ ŧë⟧",
+  "library.skill.usedBy.workflowsBehind": "⟦À ŵôŕķƒļôŵ çĥàñĝëš ïŧš šķïļļ ṽëŕšïôñš ïñ ïŧš ôŵñ ëðïŧôŕ. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.agents.col.menu": "⟦Šëŧŧïñĝš…⟧",
   "machines.agents.status.updating": "⟦Ûþðàŧïñĝ…⟧",
   "machines.agents.status.updateFailed": "⟦Ûþðàŧë ƒàïļëð ŧë⟧",
@@ -8978,9 +8979,9 @@
   "machines.agents.dialog.autoUpdate.body": "⟦Ŵĥëñ à ñëŵëŕ šûþþôŕŧëð ṽëŕšïôñ ïš ôûŧ, Ɓàķëŕÿ ïñšŧàļļš ïŧ ôñ {machine} ŧĥë ñëẋŧ ŧïɱë {agent} ĥàš ñôŧĥïñĝ ŕûññïñĝ ŧĥëŕë. Ïŧ ñëṽëŕ šŧôþš ŵôŕķ ŧô ûþðàŧë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.agents.dialog.autoUpdate.external": "⟦{agent} ŵàš ïñšŧàļļëð ŵïŧĥôûŧ Ɓàķëŕÿ. Ŧûŕñïñĝ ŧĥïš ôñ ļëŧš Ɓàķëŕÿ ûþðàŧë ŧĥïš çôþÿ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.agents.dialog.autoUpdate.confirm": "⟦Ŧûŕñ ôñ…⟧",
+  "machines.software.confirm.patience": "⟦Ïƒ {name} ïš šŧïļļ ƀûšÿ àƒŧëŕ 30 ɱïñûŧëš, ñôŧĥïñĝ çĥàñĝëš àñð ÿôû çàñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "machines.software.confirm.external": "⟦{name} ŵàš ïñšŧàļļëð ôñ ŧĥïš ɱàçĥïñë ŵïŧĥôûŧ Ɓàķëŕÿ. Ûþðàŧïñĝ ïŧ ļëŧš Ɓàķëŕÿ ûþðàŧë ŧĥïš çôþÿ ƒŕôɱ ñôŵ ôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
   "machines.software.op.failed.updateFailed": "⟦Ŧĥë ûþðàŧëŕ šŧôþþëð ƀëƒôŕë ŧĥë ñëŵ ṽëŕšïôñ ŵàš ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
-  "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
-  "machines.software.confirm.patience": "⟦Ïƒ {name} ïš šŧïļļ ƀûšÿ àƒŧëŕ 30 ɱïñûŧëš, ñôŧĥïñĝ çĥàñĝëš àñð ÿôû çàñ ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧"
 }

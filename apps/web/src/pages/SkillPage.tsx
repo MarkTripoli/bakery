@@ -59,6 +59,7 @@ import {
   usedByGroups,
   versionStatusWords,
   type Words,
+  workflowsBehind,
 } from "./library/skills-state.ts";
 
 /** A card's own small failure: what did not load, and Try again. */
@@ -446,6 +447,7 @@ function UsedByCard(
   const canUpdate = access.data?.role === "admin";
   const inUse = useAgentVersionsInUse(items, canUpdate);
   const behind = canUpdate ? agentsBehind(items, inUse, skill, versions) : [];
+  const workflowBehind = workflowsBehind(items, skill, versions).length > 0;
   const [asked, setAsked] = useState<readonly SkillUsage[] | null>(null);
   const [outcome, setOutcome] = useState<
     { readonly result: UpdateOutcome; readonly total: number } | null
@@ -535,6 +537,13 @@ function UsedByCard(
                 </UI.Inline>
               </div>
             ))}
+            {kind === "workflows" && workflowBehind
+              ? (
+                <UI.Text variant="muted">
+                  {translate("library.skill.usedBy.workflowsBehind")}
+                </UI.Text>
+              )
+              : null}
           </UI.Stack>
         }
       />

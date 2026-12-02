@@ -261,6 +261,19 @@ export function usedByGroups(items: readonly SkillUsage[]): {
   };
 }
 
+export function workflowsBehind(
+  items: readonly SkillUsage[],
+  skill: Pick<SkillResponse, "enabled" | "activeRevision">,
+  versions: readonly Pick<SkillVersionResponse, "id" | "revision">[],
+): SkillUsage[] {
+  const given = skill.activeRevision;
+  if (!skill.enabled || given === null) return [];
+  return items.filter((item) =>
+    item.kind === "workflow" &&
+    pinnedRevisions(item, versions).some((revision) => revision < given)
+  );
+}
+
 export function agentsBehind(
   items: readonly SkillUsage[],
   versionInUse: ReadonlyMap<string, string | null>,

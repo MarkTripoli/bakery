@@ -361,6 +361,15 @@ for (
       expect(checked).toBeGreaterThan(0);
     });
 
+    test("a workflow that is behind says it changes in its own editor", async ({ page }) => {
+      const { used } = await open(page);
+      await expect(used.getByText(
+        "A workflow changes its skill versions in its own editor.",
+      )).toBeVisible();
+      await expect(used.getByRole("button", { name: "Update Release" }))
+        .toHaveCount(0);
+    });
+
     test("a person who cannot administer sees no Update", async ({ page }) => {
       const { used } = await open(page, { role: "developer" });
       await expect(used.getByRole("button", { name: /^Update/ }))
