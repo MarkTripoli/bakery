@@ -1030,7 +1030,10 @@ function shapeAction(
     [...path, "workspace"],
   );
   if (workspace === null) failed = true;
-  else if (workspace?.access === "write" && requires.includes("reviewer")) {
+  else if (
+    workspace?.access === "write" &&
+    (requires.includes("reviewer") || role === "reviewer")
+  ) {
     report(
       context,
       [...path, "workspace", "access"],

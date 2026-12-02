@@ -4802,22 +4802,43 @@ Deno.test("a step declares a named workspace and later steps read its revision",
   const node = accepted.document.steps[0];
   assert(node !== undefined && node.kind === "action");
   assertEquals(node.workspace, { name: "project", access: "write" });
-  const reviewer = await compileWorkflowDocument(
+  assertEquals(
+    accepted.plan.steps.find((step) => step.qualifiedId === "edit")?.workspace,
+    { name: "project", access: "write" },
+  );
+  const reviewerFlow = (workspace: Def) =>
     workflow([
       declared,
+      { ...chk("verify"), needs: ["edit"] },
       {
         ...rev("look", { revision: "$workspace.project.revision" }),
-        needs: ["edit"],
-        workspace: { name: "project", access: "read" },
+        needs: ["verify"],
+        ...workspace,
       },
-    ]),
+    ]);
+  const reviewer = await compileWorkflowDocument(
+    reviewerFlow({ workspace: { name: "project", access: "read" } }),
   );
-  assert(
-    reviewer.ok ||
-      !reviewer.diagnostics.some((d) =>
-        d.code === "action_workspace_reviewer_write" ||
-        d.code === "reference_workspace_unknown"
-      ),
+  assert(reviewer.ok, reviewer.ok ? "" : JSON.stringify(reviewer.diagnostics));
+  const refusedReviewer = await compileWorkflowDocument(
+    reviewerFlow({ workspace: { name: "project", access: "write" } }),
+  );
+  assert(!refusedReviewer.ok);
+  assertEquals(
+    refusedReviewer.diagnostics[0]?.code,
+    "action_workspace_reviewer_write",
+  );
+  const namedReviewer = await compileWorkflowDocument(
+    workflow([{
+      ...noop("look"),
+      role: "reviewer",
+      workspace: { name: "project", access: "write" },
+    }]),
+  );
+  assert(!namedReviewer.ok);
+  assertEquals(
+    namedReviewer.diagnostics[0]?.code,
+    "action_workspace_reviewer_write",
   );
   const unknown = await compileWorkflowDocument(
     workflow([declared, reader("$workspace.other.revision")]),
@@ -4839,6 +4860,61 @@ Deno.test("a step declares a named workspace and later steps read its revision",
   );
   assert(!none.ok);
   assertEquals(none.diagnostics[0]?.code, "reference_workspace_unknown");
+});
+
+Deno.test("a workspace declared inside any container can be read later (#438)", async () => {
+  const declaring = (name: string): Def => ({
+    ...noop("inner"),
+    workspace: { name, access: "write" },
+  });
+  const reader: Def = {
+    ...chk("verify"),
+    needs: ["holder"],
+    with: {
+      repositoryId: "$input.repositoryId",
+      revision: "$workspace.nested.revision",
+    },
+  };
+  const holders: Array<[string, Def]> = [
+    ["sequence", { id: "holder", steps: [declaring("nested")] }],
+    [
+      "branch",
+      branchNode({ id: "holder" }, { then: [declaring("nested")], else: [] }),
+    ],
+    [
+      "parallel lane",
+      parallelNode({ id: "holder" }, {
+        branches: [
+          { id: "lane_a", repository: "main", steps: [declaring("nested")] },
+          { id: "lane_b", repository: "other", steps: [noop("other")] },
+        ],
+      }),
+    ],
+    [
+      "forEach",
+      forEachNode({ id: "holder" }, {
+        items: "$step.prepare.cases",
+        steps: [{
+          ...noop("inner"),
+          files: READ_ONLY_FILES,
+          workspace: { name: "nested", access: "read" },
+        }],
+      }),
+    ],
+  ];
+  for (const [name, holder] of holders) {
+    const result = await compileWorkflowDocument(
+      plain(workflow([noop("prepare"), holder, reader])),
+      { catalog: createDesignCatalog() },
+    );
+    assert(
+      result.ok ||
+        !result.diagnostics.some((d) =>
+          d.code === "reference_workspace_unknown"
+        ),
+      `${name}: ${result.ok ? "" : JSON.stringify(result.diagnostics)}`,
+    );
+  }
 });
 
 Deno.test("every closed diagnostic code is exercised by this suite", () => {

@@ -473,8 +473,7 @@ function resolveStep(
  * declared workflow input; `$task.*` walks the catalog task type;
  * `$repeat.currentCandidate.*` reads the enclosing repeat's candidate;
  * `$each.<as>.*` reads the current item of the enclosing forEach named `as`;
- * `$workspace.<name>.revision` reads the revision of a workspace some step
- * declares; `$step.*` walks absolute node paths from the workflow root, descending into
+ * `$step.*` walks absolute node paths from the workflow root, descending into
  * containers by the scope rules and stopping at an action output or a
  * container export. A failure carries only a code: nothing submitted is
  * echoed.
