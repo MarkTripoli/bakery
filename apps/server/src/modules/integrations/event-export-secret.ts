@@ -6,15 +6,6 @@ import {
   SecretCipherSchema,
 } from "../secrets/crypto.ts";
 
-/**
- * Reads a destination's signing secret (#21).
- *
- * The destination stores a reference to a secret version, never the material, so
- * the worker opens it here at send time. A secret that cannot be opened answers
- * null rather than throwing: the dispatch path treats a missing secret as a
- * terminal signing failure, which is the honest outcome - the export cannot be
- * signed, so it must not be sent.
- */
 export function createDestinationSecretReader(
   database: PgDatabase,
   secretsKey: SecretsKeyConfig | undefined,

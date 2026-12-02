@@ -5,19 +5,6 @@ import { readInngestRuntimeConfig } from "@bakery/config";
 import { createFakeGitHubApp } from "../helpers/fake-github-app.ts";
 import { createInstallationTokenBroker } from "../../apps/server/src/modules/integrations/token-broker.ts";
 
-/**
- * The export worker must be reachable from the PRODUCTION function list.
- *
- * This test exists because the worker was registered with a trigger nothing
- * emitted: `bakery/source-event.recorded` had no producer outside tests, so the
- * function was registered and never fired. A registration is not a feature, and
- * a test that calls the worker directly cannot tell the difference - it proves
- * the code works, not that anything runs it.
- *
- * So this reads the same list the server builds, and asserts the trigger is one
- * that fires without another module's cooperation.
- */
-
 const EXPORT_FUNCTION_ID = "bakery-integration-event-export";
 
 function productionFunctions() {
@@ -42,8 +29,6 @@ function productionFunctions() {
     integrations: {
       github,
       broker: createInstallationTokenBroker({ github }),
-      // An empty registry is enough: this test is about the trigger, and the
-      // registry only decides which providers a function may resolve.
       registry: { integrations: [], get: () => undefined } as never,
       secretsKey: undefined,
     },
@@ -76,8 +61,6 @@ Deno.test("the export worker fires on a schedule, not on an event nobody sends",
     "the export worker has no cron trigger, so nothing fires it in production",
   );
 
-  // And specifically not the event trigger that had no producer: an event
-  // trigger here would be the same defect wearing a different shape.
   const events = (triggers ?? []).filter((t) => typeof t.event === "string");
   assertEquals(
     events.some((t) => t.event === "bakery/source-event.recorded"),

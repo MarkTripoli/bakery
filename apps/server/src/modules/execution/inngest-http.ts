@@ -108,13 +108,6 @@ export type IntegrationsBackgroundDependencies =
     "database"
   >
   & {
-    /**
-     * The activated registry, so a background function that holds a provider name
-     * resolves it instead of re-deriving which providers exist. Optional because
-     * a caller that wires no export worker needs no registry: the export
-     * function is only registered when one is supplied, which is honest - a
-     * worker with no registry could not authorize anything anyway.
-     */
     readonly registry?: ActiveIntegrationRegistry;
   };
 
@@ -276,10 +269,6 @@ export function createDefaultInngestFunctions(options: {
           client: options.client,
           database: options.database,
         }),
-        // The export worker: reads completed intake routes and dispatches once
-        // per subscriber. Every adapter below is production, which is the point
-        // - the dispatch path's refusals only mean something if something calls
-        // it outside a test.
         ...(options.integrations.registry
           ? [
             createIntegrationEventExport({

@@ -66,11 +66,6 @@ export type DeliveryTransport = {
   send(input: {
     readonly origin: string;
     readonly path: string;
-    /**
-     * The addresses that were checked. The transport must connect to these
-     * rather than resolving the host again: a second resolution is the rebinding
-     * window this check exists to close.
-     */
     readonly addresses: readonly string[];
     readonly raw: Uint8Array<ArrayBuffer>;
     readonly headers: Readonly<Record<string, string>>;
@@ -167,12 +162,6 @@ export async function dispatchEventExport(input: {
   readonly sign: (
     deliveryIdentity: string,
   ) => Promise<Readonly<Record<string, string>>>;
-  /**
-   * Resolves the destination host, once, for this attempt.
-   *
-   * Injected because the check only means anything if the addresses judged are
-   * the addresses connected to, and that is a property of the caller.
-   */
   readonly resolve: (host: string) => Promise<readonly string[]>;
   /**
    * Reloads the authority just before the send.
@@ -199,18 +188,12 @@ export async function dispatchEventExport(input: {
   // A refusal ends here. Nothing is written and nothing is sent.
   if (!decision.ok) return { ok: false, reason: decision.reason };
 
-  // Authorization passed, so the destination is worth looking at. The URL shape
-  // is judged before any resolution, so a malformed or non-https destination
-  // costs no DNS query.
   const shape = checkDestinationUrl(
     input.destination.origin,
     input.destination.path,
   );
   if (!shape.ok) return { ok: false, reason: shape.reason };
 
-  // Resolved once, here, and the result is both judged and handed to the
-  // transport. Judging one set of addresses and connecting to another is the
-  // rebinding attack, so the two cannot be separate steps.
   const host = new URL(`${input.destination.origin}${input.destination.path}`)
     .hostname;
   const addresses = await input.resolve(host);

@@ -1,15 +1,6 @@
 import type { PgDatabase } from "../../platform/database.ts";
 import type { DeliveryLedger } from "./event-export-dispatch.ts";
 
-/**
- * The production delivery ledger (#21).
- *
- * The dispatch path decides; this only writes what it decided. Recording and
- * settling are separate statements because they are separate facts: the row
- * exists from the moment an attempt is prepared, and what the receiver did is
- * known only afterwards. A single upsert would lose the window in which an
- * attempt is in flight, which is exactly the window a recovery sweep reads.
- */
 export function createPostgresDeliveryLedger(
   database: PgDatabase,
 ): DeliveryLedger {
@@ -43,9 +34,6 @@ export function createPostgresDeliveryLedger(
     },
 
     async settle(input) {
-      // `not_before` is what the recovery sweep reads to decide when a retry is
-      // due, so it is written with the outcome rather than computed later from
-      // the attempt time: a bounded backoff is a property of the outcome.
       await database.query(
         `update bakery.integration_deliveries
             set status = $2,

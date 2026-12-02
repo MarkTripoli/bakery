@@ -342,7 +342,59 @@ async function seed(admin: Db): Promise<void> {
   );
 }
 
+const recordedEvents: string[] = [];
+
+async function recordEvent(
+  admin: Db,
+  route: { resourceId: string | null; status: string } | null = {
+    resourceId,
+    status: "accepted",
+  },
+): Promise<string> {
+  const eventId = crypto.randomUUID();
+  recordedEvents.push(eventId);
+  const registration = await q<{ id: string }>(
+    admin,
+    "select id from bakery.integration_app_registrations limit 1",
+  );
+  await q(
+    admin,
+    `insert into bakery.inbound_events (
+       id, provider, registration_id, external_delivery_id, payload_digest,
+       event_kind, normalized_projection, status, received_at, expires_at
+     ) values ($1, 'github', $2, $3, 'digest', 'issue.opened',
+       '{"event":"issue.opened"}'::jsonb, 'accepted', now(), now() + interval '1 day')`,
+    [eventId, registration[0]!.id, `delivery-${eventId}`],
+  );
+  if (route !== null) {
+    await q(
+      admin,
+      `insert into bakery.inbound_event_routes (
+         id, inbound_event_id, organization_id, connection_id, installation_id,
+         resource_id, purpose, status, created_at, updated_at, version
+       ) values ($1, $2, $3, $4, $5, $6, 'route', $7, now(), now(), 1)`,
+      [
+        crypto.randomUUID(),
+        eventId,
+        organizationId,
+        connectionId,
+        installationId,
+        route.resourceId,
+        route.status,
+      ],
+    );
+  }
+  return eventId;
+}
+
 async function cleanup(admin: Db): Promise<void> {
+  await q(
+    admin,
+    "delete from bakery.inbound_events where id = any($1::uuid[])",
+    [
+      recordedEvents.splice(0),
+    ],
+  );
   await q(
     admin,
     "delete from bakery.integration_deliveries where organization_id = $1",
@@ -639,7 +691,6 @@ Deno.test("a destination resolving to a private address sends nothing", async ()
   try {
     await seed(admin);
 
-    // The rebinding shape: the registered URL is fine, the answer is not.
     for (
       const addresses of [
         ["127.0.0.1"],
@@ -661,8 +712,6 @@ Deno.test("a destination resolving to a private address sends nothing", async ()
     }
     assertEquals(await deliveryRows(app), 0);
 
-    // The same database still sends to a public address, so the zeros above are
-    // the refusal and not a fixture that never sends.
     const allowed = await dispatch(app, { addresses: ["93.184.216.34"] });
     assertEquals(allowed.transport.sent, 1);
     assertEquals(await deliveryRows(app), 1);
@@ -680,8 +729,6 @@ Deno.test("the transport is told the addresses that were checked", async () => {
   try {
     await seed(admin);
 
-    // Judging one set of addresses and connecting to another is the rebinding
-    // attack, so the transport must receive exactly what was judged.
     const { transport } = await dispatch(app, {
       addresses: ["93.184.216.34", "93.184.216.35"],
     });
@@ -721,10 +768,6 @@ Deno.test("the worker dispatches a recorded event to its subscriber", async () =
   try {
     await seed(admin);
 
-    // This is the production caller: a recorded source event, subscriptions
-    // found from the database, and one dispatch per subscription. Everything
-    // below it had no caller before, so its refusals and checks were unreachable
-    // in production.
     const transport = recordingTransport();
     const result = await exportSourceEvent(
       {
@@ -742,7 +785,7 @@ Deno.test("the worker dispatches a recorded event to its subscriber", async () =
         sourceEventId: "evt-worker-1",
         eventKind: "issue.opened",
         sourceResourceId: resourceId,
-        payload: '{"event":"issue.opened"}',
+        payload: '{"event": "issue.opened"}',
       },
     );
 
@@ -750,7 +793,6 @@ Deno.test("the worker dispatches a recorded event to its subscriber", async () =
     assertEquals(result.dispatched, 1);
     assertEquals(result.refused, 0);
 
-    // It actually sent, to the address that was checked, with a signed request.
     assertEquals(transport.sent, 1);
     assertEquals(transport.addresses, ["93.184.216.34"]);
 
@@ -775,7 +817,7 @@ Deno.test("a second run of the same event is a new attempt, not a new delivery",
   await ensureMigrated();
   try {
     await seed(admin);
-    const run = (options?: { retryExisting?: boolean }) =>
+    const run = (options?: { retrySubscriptionId?: string }) =>
       exportSourceEvent(
         {
           database: app,
@@ -790,20 +832,14 @@ Deno.test("a second run of the same event is a new attempt, not a new delivery",
           sourceEventId: "evt-worker-2",
           eventKind: "issue.opened",
           sourceResourceId: resourceId,
-          payload: '{"event":"issue.opened"}',
+          payload: '{"event": "issue.opened"}',
         },
         options,
       );
 
     await run();
-    // A second pass is a retry, and a retry asks for it explicitly: the sweep
-    // otherwise offers an event once, so re-reading the same completed route
-    // cannot export it again.
-    await run({ retryExisting: true });
+    await run({ retrySubscriptionId: subscriptionId });
 
-    // Retrying is possible at all only because 0191 keys the unique index on
-    // (identity, attempt): the delivery identity is stable across attempts, so a
-    // unique on the identity alone made the second attempt impossible.
     const rows = await q<{ attempt: number; delivery_identity: string }>(
       app,
       `select attempt, delivery_identity from bakery.integration_deliveries
@@ -814,7 +850,6 @@ Deno.test("a second run of the same event is a new attempt, not a new delivery",
     assertEquals(rows.length, 2);
     assertEquals(rows[0]!.attempt, 1);
     assertEquals(rows[1]!.attempt, 2);
-    // One delivery to the receiver, attempted twice.
     assertEquals(rows[0]!.delivery_identity, rows[1]!.delivery_identity);
   } finally {
     await cleanup(admin);
@@ -833,9 +868,6 @@ Deno.test("the worker refuses a subscription whose authority lapsed", async () =
     const result = await exportSourceEvent(
       {
         database: app,
-        // The subscription row is still active; the authority behind it is not.
-        // The query found it, and the predicate is what refuses it - which is
-        // why AC2 is about the predicate and not about the query.
         authority: {
           load: () =>
             Promise.resolve(snapshot({ connectionState: "disabled" })),
@@ -850,7 +882,7 @@ Deno.test("the worker refuses a subscription whose authority lapsed", async () =
         sourceEventId: "evt-worker-3",
         eventKind: "issue.opened",
         sourceResourceId: resourceId,
-        payload: '{"event":"issue.opened"}',
+        payload: '{"event": "issue.opened"}',
       },
     );
 
@@ -888,7 +920,7 @@ Deno.test("the worker does not send to a private address either", async () => {
         sourceEventId: "evt-worker-4",
         eventKind: "issue.opened",
         sourceResourceId: resourceId,
-        payload: '{"event":"issue.opened"}',
+        payload: '{"event": "issue.opened"}',
       },
     );
 
@@ -910,11 +942,6 @@ Deno.test("the sweep does not export the same event twice", async () => {
   try {
     await seed(admin);
 
-    // The worker reads completed intake routes on a cron, so the same route is
-    // seen on every pass. Without the delivery row as the marker it would export
-    // the event again each time - and a receiver deduplicating on the identity
-    // would see the same delivery repeated rather than one delivery attempted
-    // once.
     const transport = recordingTransport();
     const dependencies = {
       database: app,
@@ -929,7 +956,7 @@ Deno.test("the sweep does not export the same event twice", async () => {
       sourceEventId: "evt-sweep-1",
       eventKind: "issue.opened",
       sourceResourceId: resourceId,
-      payload: '{"event":"issue.opened"}',
+      payload: '{"event": "issue.opened"}',
     };
 
     const first = await exportSourceEvent(dependencies, event);
@@ -949,38 +976,13 @@ Deno.test("the sweep does not export the same event twice", async () => {
 });
 
 Deno.test("an uncertain attempt is retried, but not before its backoff", async () => {
-  // An `uncertain` attempt is the one status that must be retried: the receiver
-  // may or may not have acted. Before this, nothing read `not_before`, so an
-  // uncertain delivery was written and then forgotten - which turns "the receiver
-  // might have it" into "the receiver will never get it".
-  //
-  // The event is a real recorded one, because the retry pass reads its payload
-  // from `bakery.inbound_events`: a delivery row holds a digest, not the bytes, so
-  // a retry that could not find its source could not resend the same body.
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
   try {
     await seed(admin);
-    const eventId = crypto.randomUUID();
-    const registration = await q<{ id: string }>(
-      admin,
-      "select id from bakery.integration_app_registrations limit 1",
-    );
-    await q(
-      admin,
-      `insert into bakery.inbound_events (
-         id, provider, registration_id, external_delivery_id, payload_digest,
-         event_kind, normalized_projection, status, received_at, expires_at
-       ) values ($1, 'github', $2, $3, 'digest', 'issue.opened',
-         '{"event":"issue.opened"}'::jsonb, 'accepted', now(), now() + interval '1 day')`,
-      [eventId, registration[0]!.id, `delivery-${eventId}`],
-    );
+    const eventId = await recordEvent(admin);
 
-    // The sweep is deliberately global (one cron tick serves every tenant), so
-    // this test settles any uncertain row another test left behind. Otherwise the
-    // counts below would depend on which test ran first, and a test that passes
-    // only in one order is a test that will fail in CI.
     await q(
       admin,
       `update bakery.integration_deliveries
@@ -1002,10 +1004,9 @@ Deno.test("an uncertain attempt is retried, but not before its backoff", async (
       sourceEventId: eventId,
       eventKind: "issue.opened",
       sourceResourceId: resourceId,
-      payload: '{"event":"issue.opened"}',
+      payload: '{"event": "issue.opened"}',
     };
 
-    // First pass: the transport says it does not know what happened.
     const first = await exportSourceEvent(
       deps(recordingTransport({ kind: "uncertain", reason: "no_response" })),
       event,
@@ -1024,14 +1025,11 @@ Deno.test("an uncertain attempt is retried, but not before its backoff", async (
       "an uncertain attempt needs a backoff",
     );
 
-    // A retry pass before the backoff elapses must do NOTHING. This is the
-    // property `not_before` exists for, and nothing read it before.
     const transport = recordingTransport();
     const early = await retryDueUncertainAttempts(deps(transport), 10);
     assertEquals(early.retried, 0);
     assertEquals(transport.sent, 0);
 
-    // Move the backoff into the past: now it is due.
     await q(
       admin,
       `update bakery.integration_deliveries
@@ -1043,8 +1041,6 @@ Deno.test("an uncertain attempt is retried, but not before its backoff", async (
     assertEquals(due.retried, 1);
     assertEquals(transport.sent, 1);
 
-    // The retry is attempt 2 with the SAME delivery identity, which is what makes
-    // the receiver's dedupe work across the two attempts.
     const attempts = await q<{ attempt: number; delivery_identity: string }>(
       admin,
       `select attempt, delivery_identity from bakery.integration_deliveries
@@ -1065,31 +1061,183 @@ Deno.test("an uncertain attempt is retried, but not before its backoff", async (
   }
 });
 
-Deno.test("a recorded source event becomes exactly one delivery through the sweep", async () => {
-  // The production path, end to end: a completed intake route is read by the sweep
-  // that the cron function calls, and the sweep dispatches it. Neither
-  // `dispatchEventExport` nor `exportSourceEvent` is called directly here, which is
-  // the point - the wiring itself is what this asserts. A worker whose parts all
-  // pass in isolation and whose assembly nobody runs is the defect this replaces.
+async function withRetryHarness(
+  body: (harness: {
+    admin: Db;
+    eventId: string;
+    exportOnce: (outcome: DeliveryOutcome) => Promise<void>;
+    makeDue: () => Promise<void>;
+    retry: () => Promise<{ retried: number; sent: number }>;
+    rows: () => Promise<
+      {
+        subscription_id: string;
+        attempt: number;
+        status: string;
+        outcome_code: string | null;
+      }[]
+    >;
+  }) => Promise<void>,
+  route: { resourceId: string | null; status: string } | null = {
+    resourceId,
+    status: "accepted",
+  },
+): Promise<void> {
   const admin = openPgDatabase(adminUrl);
   const app = openPgDatabase(appUrl);
   await ensureMigrated();
   try {
     await seed(admin);
-    const eventId = crypto.randomUUID();
-    const registration = await q<{ id: string }>(
-      admin,
-      "select id from bakery.integration_app_registrations limit 1",
-    );
+    const eventId = await recordEvent(admin, route);
     await q(
       admin,
-      `insert into bakery.inbound_events (
-         id, provider, registration_id, external_delivery_id, payload_digest,
-         event_kind, normalized_projection, status, received_at, expires_at
-       ) values ($1, 'github', $2, $3, 'digest', 'issue.opened',
-         '{"event":"issue.opened"}'::jsonb, 'accepted', now(), now() + interval '1 day')`,
-      [eventId, registration[0]!.id, `delivery-${eventId}`],
+      `update bakery.integration_deliveries
+          set status = 'failed', not_before = null
+        where status = 'uncertain' and source_event_id <> $1`,
+      [eventId],
     );
+    const deps = (transport: DeliveryTransport) => ({
+      database: app,
+      authority: { load: () => Promise.resolve(snapshot()) },
+      registry: {} as never,
+      transport,
+      resolve: () => Promise.resolve(["93.184.216.34"]),
+      secretFor: () => Promise.resolve("a".repeat(32)),
+    });
+    await body({
+      admin,
+      eventId,
+      exportOnce: async (outcome) => {
+        await exportSourceEvent(deps(recordingTransport(outcome)), {
+          organizationId,
+          sourceEventId: eventId,
+          eventKind: "issue.opened",
+          sourceResourceId: resourceId,
+          payload: '{"event": "issue.opened"}',
+        });
+      },
+      makeDue: async () => {
+        await q(
+          admin,
+          `update bakery.integration_deliveries
+              set not_before = now() - interval '1 minute'
+            where organization_id = $1 and source_event_id = $2
+              and not_before is not null`,
+          [organizationId, eventId],
+        );
+      },
+      retry: async () => {
+        const transport = recordingTransport();
+        const result = await retryDueUncertainAttempts(deps(transport), 10);
+        return { retried: result.retried, sent: transport.sent };
+      },
+      rows: () =>
+        q(
+          admin,
+          `select subscription_id::text, attempt, status, outcome_code
+             from bakery.integration_deliveries
+            where organization_id = $1 and source_event_id = $2
+            order by subscription_id, attempt`,
+          [organizationId, eventId],
+        ),
+    });
+  } finally {
+    await cleanup(admin);
+    await admin.end();
+    await app.end();
+  }
+}
+
+Deno.test("an uncertain attempt is not resent once a later attempt is acknowledged", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    assertEquals((await h.rows()).map((row) => row.status), [
+      "uncertain",
+      "delivered",
+    ]);
+  });
+});
+
+Deno.test("a retry goes only to the subscription whose attempt is uncertain", async () => {
+  await withRetryHarness(async (h) => {
+    const other = crypto.randomUUID();
+    await q(
+      h.admin,
+      `insert into bakery.integration_event_subscriptions (
+         id, organization_id, connection_id, installation_id, destination_id,
+         source_resource_id, event_kinds, authorization_revision, status,
+         created_at, updated_at, version
+       ) values ($1, $2, $3, $4, $5, $6, '{issue.opened}', 1, 'active',
+         now(), now(), 1)`,
+      [
+        other,
+        organizationId,
+        connectionId,
+        installationId,
+        destinationId,
+        resourceId,
+      ],
+    );
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await q(
+      h.admin,
+      `update bakery.integration_deliveries
+          set status = 'delivered', acknowledgement_state = 'acknowledged',
+              not_before = null
+        where subscription_id = $1 and source_event_id = $2`,
+      [other, h.eventId],
+    );
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 1, sent: 1 });
+    const rows = await h.rows();
+    assertEquals(rows.filter((row) => row.subscription_id === other).length, 1);
+    assertEquals(
+      rows.filter((row) => row.subscription_id === subscriptionId).length,
+      2,
+    );
+  });
+});
+
+Deno.test("a changed payload is never resent under the old delivery identity", async () => {
+  await withRetryHarness(async (h) => {
+    await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+    await q(
+      h.admin,
+      `update bakery.inbound_events
+          set normalized_projection = '{"event":"issue.edited"}'::jsonb
+        where id = $1`,
+      [h.eventId],
+    );
+    await h.makeDue();
+    assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    const rows = await h.rows();
+    assertEquals(rows.length, 1);
+    assertEquals(rows[0]!.status, "failed");
+    assertEquals(rows[0]!.outcome_code, "payload_changed");
+  });
+});
+
+Deno.test("an event routed to no resource of this subscription is not retried", async () => {
+  await withRetryHarness(
+    async (h) => {
+      await h.exportOnce({ kind: "uncertain", reason: "no_response" });
+      await h.makeDue();
+      assertEquals(await h.retry(), { retried: 0, sent: 0 });
+    },
+    { resourceId: null, status: "accepted" },
+  );
+});
+
+Deno.test("a recorded source event becomes exactly one delivery through the sweep", async () => {
+  const admin = openPgDatabase(adminUrl);
+  const app = openPgDatabase(appUrl);
+  await ensureMigrated();
+  try {
+    await seed(admin);
+    const eventId = await recordEvent(admin, null);
     const connection = await q<{ id: string; installation_id: string }>(
       admin,
       `select connection_id as id, installation_id
@@ -1128,8 +1276,6 @@ Deno.test("a recorded source event becomes exactly one delivery through the swee
     assertEquals(transport.sent, 1);
     assertEquals(await deliveryRowsFor(app, eventId), 1);
 
-    // A second tick finds nothing new: the delivery row is the marker, so the
-    // schedule cannot export the same event again.
     const second = await exportPendingIntakeEvents(dependencies, 10);
     assertEquals(second.events, 0);
     assertEquals(transport.sent, 1);

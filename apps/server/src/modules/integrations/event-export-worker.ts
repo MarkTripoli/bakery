@@ -17,41 +17,14 @@ import {
 } from "./webhook-signature.ts";
 import { createPostgresDeliveryLedger } from "./event-export-ledger.ts";
 
-/**
- * The export worker (#21).
- *
- * Before this existed, `dispatchEventExport` was a predicate with no caller:
- * every refusal it can return, and every check slice 4 added, would have been
- * dead code in production. This is the caller - it runs on a recorded source
- * event, finds the subscriptions that name that event kind for that resource,
- * and dispatches once per subscription.
- *
- * One subscription failing never stops the others: each is its own attempt, and
- * a refusal is a decision rather than an exception, so the loop records it and
- * moves on.
- */
-
 const EXPORT_FUNCTION_ID = "bakery-integration-event-export";
 
-/**
- * Every two minutes. The intake route is already durable, so a short delay costs
- * nothing but latency, while a tighter tick would spend more on empty queries
- * than on deliveries.
- */
 const EXPORT_SWEEP_CRON = "*/2 * * * *";
 
-/**
- * How many times one delivery may be attempted before it is settled failed.
- *
- * An endpoint that has never acknowledged in this many tries is broken rather
- * than slow, and retrying it forever spends the sweep budget on it.
- */
 const EXPORT_MAX_ATTEMPTS = 8;
 
-/** Most subscriptions one source event is fanned out to in one run. */
 export const EXPORT_FAN_OUT_LIMIT = 50;
 
-/** The event the worker runs on. */
 export type SourceEventRecorded = {
   readonly organizationId: string;
   readonly sourceEventId: string;
@@ -67,26 +40,14 @@ type SubscriptionRow = {
   origin: string;
   path: string;
   destination_status: string;
-  /**
-   * The principal the export runs as.
-   *
-   * Taken from the connection rather than the destination: a destination has no
-   * recipient principal, and inventing one is how this query first failed on a
-   * fresh database. The connection records who granted it, and the export is an
-   * act of that connection.
-   */
   created_by: string;
   secret_version_id: string;
 };
 
 export type ExportRunResult = {
-  /** Subscriptions the event was offered to. */
   readonly offered: number;
-  /** Attempts that reached an acknowledged, refused or uncertain outcome. */
   readonly dispatched: number;
-  /** Attempts that never left because a check said no. */
   readonly refused: number;
-  /** Refusal reasons, counted, so a run is diagnosable without logging payloads. */
   readonly reasons: Readonly<Record<string, number>>;
 };
 
@@ -96,27 +57,14 @@ export async function exportSourceEvent(
     readonly authority: AuthoritySnapshotPort;
     readonly registry: ActiveIntegrationRegistry;
     readonly transport: DeliveryTransport;
-    /** Resolves a host exactly once per attempt; the result is what is judged. */
     readonly resolve: (host: string) => Promise<readonly string[]>;
     readonly secretFor: (secretVersionId: string) => Promise<string>;
   },
   event: SourceEventRecorded,
   options?: {
-    /**
-     * Offers the event to subscriptions that already hold an attempt.
-     *
-     * Off by default, and that default is the idempotency: the sweep re-reads
-     * completed routes every couple of minutes, so without this a single event
-     * would be exported again on every pass. A retry is a different act with its
-     * own backoff, so it asks for this explicitly.
-     */
-    readonly retryExisting?: boolean;
+    readonly retrySubscriptionId?: string;
   },
 ): Promise<ExportRunResult> {
-  // Only subscriptions that name this exact event kind for this exact resource,
-  // and that are still active. A revoked subscription is excluded by the query
-  // and refused again by the authorization check, which is the point: the query
-  // is an optimisation, and the decision is the predicate's.
   const subscriptions = await dependencies.database.query<SubscriptionRow>(
     `select subscription.id as subscription_id,
             subscription.connection_id,
@@ -137,7 +85,8 @@ export async function exportSourceEvent(
         and subscription.source_resource_id = $2
         and subscription.status = 'active'
         and $3 = any(subscription.event_kinds)
-        and ($5::boolean or not exists (
+        and ($5::uuid is null or subscription.id = $5::uuid)
+        and ($5::uuid is not null or not exists (
           select 1 from bakery.integration_deliveries as attempt
            where attempt.subscription_id = subscription.id
              and attempt.source_event_id = $6
@@ -149,7 +98,7 @@ export async function exportSourceEvent(
       event.sourceResourceId,
       event.eventKind,
       EXPORT_FAN_OUT_LIMIT,
-      options?.retryExisting === true,
+      options?.retrySubscriptionId ?? null,
       event.sourceEventId,
     ],
   );
@@ -161,8 +110,6 @@ export async function exportSourceEvent(
   let refused = 0;
 
   for (const row of subscriptions.rows) {
-    // The attempt number is read per subscription, so a retry appends an attempt
-    // rather than colliding with the one before it.
     const attempt = await nextAttempt(
       dependencies.database,
       row.subscription_id,
@@ -228,12 +175,6 @@ export async function exportSourceEvent(
   };
 }
 
-/**
- * Loads the live authority for one subscription's connection and resource.
- *
- * Answers an authority that authorizes nothing when the port cannot bind the
- * key, so a missing or foreign record refuses the export instead of throwing.
- */
 async function loadAuthority(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   event: SourceEventRecorded,
@@ -279,18 +220,8 @@ async function digest(raw: Uint8Array<ArrayBuffer>): Promise<string> {
     .join("");
 }
 
-/** Most completed routes one sweep pass exports. */
 export const EXPORT_SWEEP_BATCH = 50;
 
-/**
- * Exports the completed intake routes that no subscription has been offered yet.
- *
- * This is what makes the worker reachable without an emitter in another module:
- * the source events are already recorded, so the worker reads them rather than
- * waiting for a second module to remember to tell it. A route is offered once -
- * the delivery row is the marker - so a pass that overlaps another cannot send
- * the same event twice.
- */
 export async function exportPendingIntakeEvents(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   limit = EXPORT_SWEEP_BATCH,
@@ -341,20 +272,6 @@ export async function exportPendingIntakeEvents(
   return { offered, events: due.rows.length };
 }
 
-/**
- * Retries uncertain attempts whose backoff has elapsed.
- *
- * An `uncertain` attempt means the receiver may or may not have acted, so it is
- * the one status that must be retried - and the only safe way to retry it is with
- * the same delivery identity, which is what makes the receiver's dedupe work.
- * `not_before` is when that becomes allowed; nothing else was reading it, so
- * uncertain attempts were written and then forgotten, which turned "the receiver
- * might have it" into "the receiver will never get it".
- *
- * Attempts are capped: past `EXPORT_MAX_ATTEMPTS` the delivery is settled failed
- * rather than retried forever, because an endpoint that has never acknowledged in
- * that many tries is broken, not slow.
- */
 export async function retryDueUncertainAttempts(
   dependencies: Parameters<typeof exportSourceEvent>[0],
   limit = EXPORT_SWEEP_BATCH,
@@ -369,32 +286,40 @@ export async function retryDueUncertainAttempts(
     source_resource_id: string;
     attempt: number;
     delivery_id: string;
+    payload_digest: string;
   }>(
-    `select attempt.organization_id,
-            attempt.destination_id,
-            attempt.subscription_id,
-            attempt.source_event_id,
-            attempt.event_kind,
+    `select latest.organization_id,
+            latest.destination_id,
+            latest.subscription_id,
+            latest.source_event_id,
+            latest.event_kind,
+            latest.payload_digest,
             coalesce(receipt.normalized_projection::text, '{}') as payload,
             subscription.source_resource_id,
-            (array_agg(attempt.id order by attempt.attempt desc))[1] as delivery_id,
-            max(attempt.attempt) as attempt
-       from bakery.integration_deliveries as attempt
+            latest.id as delivery_id,
+            latest.attempt
+       from (
+         select distinct on (attempt.subscription_id, attempt.source_event_id)
+                attempt.*
+           from bakery.integration_deliveries as attempt
+          order by attempt.subscription_id, attempt.source_event_id,
+                   attempt.attempt desc
+       ) as latest
        join bakery.integration_event_subscriptions as subscription
-         on subscription.id = attempt.subscription_id
+         on subscription.organization_id = latest.organization_id
+        and subscription.id = latest.subscription_id
        join bakery.inbound_events as receipt
-         on receipt.id::text = attempt.source_event_id
-      where attempt.status = 'uncertain'
-        and (attempt.not_before is null or attempt.not_before <= now())
+         on receipt.id::text = latest.source_event_id
+      where exists (
+        select 1 from bakery.inbound_event_routes as route
+         where route.inbound_event_id = receipt.id
+           and route.organization_id = latest.organization_id
+           and route.resource_id = subscription.source_resource_id
+      )
+        and latest.status = 'uncertain'
+        and (latest.not_before is null or latest.not_before <= now())
         and subscription.status = 'active'
-      group by attempt.organization_id,
-               attempt.destination_id,
-               attempt.subscription_id,
-               attempt.source_event_id,
-               attempt.event_kind,
-               receipt.normalized_projection,
-               subscription.source_resource_id
-      order by attempt.source_event_id
+      order by latest.source_event_id, latest.subscription_id
       limit $1`,
     [limit],
   );
@@ -402,8 +327,6 @@ export async function retryDueUncertainAttempts(
   let retried = 0;
   for (const row of due.rows) {
     if (Number(row.attempt) >= EXPORT_MAX_ATTEMPTS) {
-      // Out of retries: settle the attempt so it stops being swept. The identity
-      // is unchanged, so a receiver that did act can still dedupe.
       const ledger = createPostgresDeliveryLedger(dependencies.database);
       await ledger.settle({
         deliveryId: row.delivery_id,
@@ -415,6 +338,19 @@ export async function retryDueUncertainAttempts(
       }).catch(() => undefined);
       continue;
     }
+    const unchanged = await digest(new TextEncoder().encode(row.payload)) ===
+      row.payload_digest;
+    if (!unchanged) {
+      await createPostgresDeliveryLedger(dependencies.database).settle({
+        deliveryId: row.delivery_id,
+        status: "failed",
+        acknowledgementState: "uncertain",
+        responseStatus: null,
+        outcomeCode: "payload_changed",
+        notBefore: null,
+      });
+      continue;
+    }
     await exportSourceEvent(
       dependencies,
       {
@@ -424,30 +360,13 @@ export async function retryDueUncertainAttempts(
         sourceResourceId: row.source_resource_id,
         payload: row.payload,
       },
-      { retryExisting: true },
+      { retrySubscriptionId: row.subscription_id },
     );
     retried += 1;
   }
   return { retried };
 }
 
-/**
- * Sweeps for exportable source events on a schedule.
- *
- * A cron, not an event trigger, and that is the whole point: an event trigger
- * needs something in another module to emit `bakery/source-event.recorded`, and
- * nothing in production does. A function nothing triggers is not a feature, it is
- * a registration - the same shape as an uncalled predicate, which this issue has
- * already been sent back for twice.
- *
- * Reading the source events itself costs one indexed query per tick and makes the
- * worker self-sufficient: it exports whatever completed intake routes have no
- * delivery row yet, including anything a previous tick missed.
- *
- * Retries are left to the delivery ledger. An uncertain attempt is rescheduled by
- * the sweep with its own backoff (`not_before`), so the worker retrying as well
- * would send the same delivery twice for two different reasons.
- */
 export function createIntegrationEventExport(
   options: {
     readonly client: Inngest;
@@ -464,8 +383,6 @@ export function createIntegrationEventExport(
       await step.run(
         "export-pending-events",
         async () => {
-          // Both paths run: the sweep for anything unnoticed, and the retry pass
-          // for uncertain attempts whose backoff has elapsed.
           const swept = await exportPendingIntakeEvents(options);
           const retried = await retryDueUncertainAttempts(options);
           return { ...swept, retried };
