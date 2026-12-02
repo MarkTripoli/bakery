@@ -5634,7 +5634,7 @@ const transportSchemas = {
             "acp_known",
             "acp_registry"
           ],
-          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker. acp_registry is reserved for the public ACP registry. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
+          "description": "Which list the agent came from: builtin for claude_code, codex and pi, acp_known for an ACP agent on the list shipped with the worker, acp_registry for an ACP agent from the public ACP registry that the server sent in the heartbeat. Only with agentKey; omitted reads builtin for a built-in key and is refused for an acp: key."
         },
         {
           "name": "featureSteering",
