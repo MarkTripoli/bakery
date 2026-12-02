@@ -26,7 +26,7 @@ export const laneImplement = (id: string) => ({
 /** A lane of a parallel group: its steps run in order on one repository. */
 export const lane = (id: string, steps: readonly unknown[]) => ({
   id,
-  repository: "repo",
+  workspace: "repo",
   steps,
 });
 

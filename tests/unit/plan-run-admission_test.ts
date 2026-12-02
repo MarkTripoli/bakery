@@ -466,8 +466,8 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "repo_a", steps: [noop("work_a")] },
-        { id: "lane_b", repository: "repo_b", steps: [noop("work_b")] },
+        { id: "lane_a", workspace: "repo_a", steps: [noop("work_a")] },
+        { id: "lane_b", workspace: "repo_b", steps: [noop("work_b")] },
       ],
     },
   };
@@ -478,10 +478,10 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
       join: "all-required",
       failurePolicy: "stop-dependent",
       branches: [
-        { id: "lane_a", repository: "repo_a", steps: [noop("work_a")] },
+        { id: "lane_a", workspace: "repo_a", steps: [noop("work_a")] },
         {
           id: "lane_b",
-          repository: "repo_a",
+          workspace: "repo_a",
           steps: [{
             ...noop("work_b"),
             files: { read: ["inputs"], write: ["outputs"] },
@@ -523,10 +523,10 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
         parallel: {
           ...sameAlias.parallel,
           branches: [
-            { id: "lane_c", repository: "repo_b", steps: [noop("work_c")] },
+            { id: "lane_c", workspace: "repo_b", steps: [noop("work_c")] },
             {
               id: "lane_d",
-              repository: "repo_b",
+              workspace: "repo_b",
               steps: [{
                 ...noop("work_d"),
                 files: { read: ["inputs"], write: ["outputs"] },
@@ -543,12 +543,12 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
         branches: [
           {
             id: "lane_a",
-            repository: "repo_a",
+            workspace: "repo_a",
             steps: [wait],
           },
           {
             id: "lane_b",
-            repository: "repo_a",
+            workspace: "repo_a",
             steps: [{
               ...noop("work_b"),
               files: { read: ["inputs"], write: ["outputs"] },
@@ -594,6 +594,20 @@ Deno.test("an event wait or a group with lanes of several repository aliases is 
     ["actions", [noop("alpha"), noop("beta", { needs: ["alpha"] })]],
     ["a parallel group whose lanes share one repository alias", [sameAlias]],
     ["a group inside a sequence", [{ id: "outer", steps: [sameAlias] }]],
+    ["a group whose other lane names no workspace", [{
+      id: "fan",
+      parallel: {
+        ...sameAlias.parallel,
+        branches: [
+          { id: "lane_a", workspace: "repo_a", steps: [noop("work_a")] },
+          {
+            id: "lane_b",
+            needs: ["lane_a"],
+            steps: [noop("work_b")],
+          },
+        ],
+      },
+    }]],
     ["top-level duration wait", [sleep]],
     ["duration wait in a sequence", [{
       id: "seq",

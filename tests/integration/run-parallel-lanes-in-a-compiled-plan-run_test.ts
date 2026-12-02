@@ -21,7 +21,7 @@ import { compiled, noop, type Step } from "../helpers/workflow-interpreter.ts";
 
 const lane = (id: string, steps: Step[], needs: string[] = []): Step => ({
   id,
-  repository: "repo",
+  workspace: "repo",
   ...(needs.length === 0 ? {} : { needs }),
   steps,
 });
