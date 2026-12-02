@@ -370,6 +370,49 @@ for (
       await shot(page, "issues-never-read");
     });
 
+    test("while the first read runs, the reading banner is the only message", async ({ page }) => {
+      await issuesFixture(page, { sources: "unknown", open: [] });
+      let finishRead = () => {};
+      const read = new Promise<void>((resolve) => finishRead = resolve);
+      await page.route(
+        (url) => /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname),
+        async (route) => {
+          await read;
+          await route.fallback();
+        },
+      );
+      await page.goto("/issues");
+      const neverRead = page.getByRole("heading", {
+        name: "Bakery hasn't read your repositories yet",
+      });
+      await expect(neverRead).toBeVisible();
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(page.getByText(
+        "Bakery is reading GitHub. The list updates when it's done.",
+      )).toBeVisible();
+      await expect(banners(page)).toHaveCount(1);
+      await expect(neverRead).toHaveCount(0);
+      await expect(page.getByText("Use Refresh at the top to read them now."))
+        .toHaveCount(0);
+      await expect(page.getByText("No issue is ready to start")).toHaveCount(0);
+      await shot(page, "issues-never-read-reading");
+      finishRead();
+      await expect(neverRead).toBeVisible();
+    });
+
+    test("a repository read and then switched off lends no age to one not read yet", async ({ page }) => {
+      await issuesFixture(page, {
+        secondSource: "unread",
+        firstSourceOff: true,
+        open: [],
+      });
+      await page.goto("/issues");
+      await expect(page.getByRole("heading", {
+        name: "Bakery hasn't read your repositories yet",
+      })).toBeVisible();
+      await expect(page.getByText(/^Updated from GitHub/)).toHaveCount(0);
+    });
+
     test("a member is told who can read a repository never read", async ({ page }) => {
       await issuesFixture(page, {
         sources: "unknown",

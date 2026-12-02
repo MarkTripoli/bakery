@@ -222,11 +222,11 @@ export function IssuesPage() {
     .filter((value): value is string => typeof value === "string")
     .sort()
     .at(-1) ?? null;
-  const age = ageOf(lastSyncedAt, Date.now());
   const health = enabledSources.map((source) => source.syncHealth);
   const trouble = troubleOf(health);
   const unreadable = unreadableOf(trouble);
   const neverRead = trouble === "unknown";
+  const age = neverRead ? null : ageOf(lastSyncedAt, Date.now());
   const switchedOff = sourceId === ""
     ? offSourceIds.size
     : Number(offSourceIds.has(sourceId));
@@ -500,7 +500,7 @@ export function IssuesPage() {
                   </UI.InlineNotice>
                 )
                 : visible.length === 0 && !loading && neverRead
-                ? (
+                ? refresh.isPending ? null : (
                   <UI.EmptyState
                     title={translate("issues.neverRead.title" as never)}
                     description={translate(

@@ -220,7 +220,7 @@ export type Options = {
    */
   batches?: readonly { repositoryId: string }[];
   /** A second repository that is taking issues (acme/api, repository uuid(913)), with no issues of its own. */
-  secondSource?: boolean;
+  secondSource?: boolean | "unread";
   sourcesOff?: boolean;
   firstSourceOff?: boolean;
   work?: WorkSeed;
@@ -342,8 +342,12 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 enabled: !seen.sourcesOff,
                 policy: {},
                 policyRevision: 1,
-                syncHealth: "healthy",
-                lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+                syncHealth: options.secondSource === "unread"
+                  ? "unknown"
+                  : "healthy",
+                lastSyncedAt: options.secondSource === "unread"
+                  ? null
+                  : new Date(Date.now() - 5 * 60_000).toISOString(),
                 lastProblemCode: null,
                 createdAt: "2026-01-01T00:00:00.000Z",
                 updatedAt: "2026-01-01T00:00:00.000Z",
@@ -370,7 +374,9 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 : sourcesMode === "unknown"
                 ? "unknown"
                 : "healthy",
-              lastSyncedAt: new Date(Date.now() - 5 * 60_000).toISOString(),
+              lastSyncedAt: sourcesMode === "unknown"
+                ? null
+                : new Date(Date.now() - 5 * 60_000).toISOString(),
               lastProblemCode: null,
               createdAt: "2026-01-01T00:00:00.000Z",
               updatedAt: "2026-01-01T00:00:00.000Z",
