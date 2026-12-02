@@ -156,12 +156,17 @@ export function createInstallationListHandler(cursorSecret: string) {
   };
 }
 
-const DECLARED_SCOPES: ReadonlySet<string> = new Set(
-  deployedIntegrations.flatMap((integration) => [
-    ...integration.manifest.bakery.required,
-    ...integration.manifest.bakery.optional,
-  ]),
-);
+function declaredScopes(provider: string): ReadonlySet<string> {
+  const integration = deployedIntegrations.find((candidate) =>
+    candidate.manifest.id === `bakery.${provider}`
+  );
+  return new Set(
+    integration === undefined ? [] : [
+      ...integration.manifest.bakery.required,
+      ...integration.manifest.bakery.optional,
+    ],
+  );
+}
 
 export async function updateInstallation(
   context: ActionContext,
@@ -171,17 +176,20 @@ export async function updateInstallation(
   const expectedVersion = requireExpectedVersion(context);
   const id = contractSchemas.IdPath.parse({ id: context.params.id }).id;
   const scopes = [...new Set(input.approvedScopes)].sort();
-  if (scopes.some((scope) => !DECLARED_SCOPES.has(scope))) {
-    throw new StandardError({ code: "UNPROCESSABLE" });
-  }
-  const current = await value.transaction.query<{ version: number }>(
-    `select version from bakery.integration_installations
+  const current = await value.transaction.query<
+    { version: number; provider: string }
+  >(
+    `select version, provider from bakery.integration_installations
       where id = $1 for update`,
     [id],
   );
   const row = current.rows[0];
   if (row === undefined) {
     throw new StandardError({ code: "RESOURCE_NOT_FOUND" });
+  }
+  const declared = declaredScopes(row.provider);
+  if (scopes.some((scope) => !declared.has(scope))) {
+    throw new StandardError({ code: "UNPROCESSABLE" });
   }
   if (row.version !== expectedVersion) {
     throw new StandardError({ code: "PRECONDITION_FAILED" });

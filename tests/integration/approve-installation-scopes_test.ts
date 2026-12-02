@@ -113,6 +113,25 @@ Deno.test("a scope the provider does not declare cannot be approved", async () =
   });
 });
 
+Deno.test("a scope only another provider declares cannot be approved", async () => {
+  await withFixture(async (f) => {
+    const c = await connected(f);
+    await f.pgDatabase.query(
+      "update bakery.integration_installations set provider = 'slack' where id = $1",
+      [c.installation_id],
+    );
+    const before = await current(f, c.installation_id);
+    const refused = await approve(
+      f,
+      c.installation_id,
+      ["events:subscribe"],
+      before.version,
+    );
+    assertEquals(refused.status, 422, await refused.clone().text());
+    assertEquals((await current(f, c.installation_id)).approvedScopes, []);
+  });
+});
+
 Deno.test("an approval needs the current version", async () => {
   await withFixture(async (f) => {
     const c = await connected(f);
