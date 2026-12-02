@@ -1622,6 +1622,55 @@ test("an unset default agent sends the person to Default agents (#442)", async (
   expect(seen.tasks).toHaveLength(0);
 });
 
+test("after the defaults are saved the composer never repeats the old reason (#442)", async ({ page }) => {
+  await mockComposer(page, { repositories: [] });
+  const reread = Promise.withResolvers<void>();
+  let saved = false;
+  await page.route("**/v1/workflow-presets*", async (route) => {
+    const unset = writtenContent({
+      status: "setup_required",
+      reasons: ["default_writer_agent_unset"],
+    });
+    if (saved) await reread.promise;
+    await route.fulfill({
+      json: { items: [saved ? writtenContent() : unset], nextCursor: null },
+    });
+  });
+  const agent = {
+    agentId: "00000000-0000-4000-8000-000000000401",
+    name: "Drafting agent",
+    state: "ready",
+  };
+  await page.route(
+    "**/v1/agent-defaults/options*",
+    (route) => route.fulfill({ json: { items: [agent], nextCursor: null } }),
+  );
+  await page.route("**/v1/agent-defaults", (route) => {
+    saved = route.request().method() === "PUT";
+    return route.fulfill({
+      json: {
+        writer: saved ? agent : null,
+        reviewer: null,
+        version: saved ? 1 : 0,
+      },
+    });
+  });
+  const refused = page.getByText("This workflow cannot start here yet");
+  await page.goto("/tasks/new");
+  await expect(refused).toBeVisible();
+  await form(page).getByRole("link", { name: "Default agents" }).click();
+  await page.getByRole("combobox", { name: "Writing agent" })
+    .selectOption(agent.agentId);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Default agents saved.")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Loading workflows…")).toBeVisible();
+  await expect(refused).toHaveCount(0);
+  reread.resolve();
+  await expect(field.preset(page)).toHaveValue("content-factory");
+  await expect(refused).toHaveCount(0);
+});
+
 test("a draft task with no repository starts Written content from its own page (#442)", async ({ page }) => {
   const seen = await mockComposer(page, {
     presets: [preset(), writtenContent()],
