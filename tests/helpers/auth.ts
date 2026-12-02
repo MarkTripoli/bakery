@@ -397,7 +397,7 @@ export function authRequest(
 }
 
 export function sessionCookie(response: Response): string {
-  const cookie = response.headers.getSetCookie().findLast((value) =>
+  const cookie = response.headers.getSetCookie().find((value) =>
     value.startsWith("better-auth.session_token=")
   );
   if (!cookie) throw new Error("SESSION_COOKIE_REQUIRED");

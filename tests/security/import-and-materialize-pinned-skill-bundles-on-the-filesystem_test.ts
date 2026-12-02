@@ -131,20 +131,16 @@ Deno.test("authenticated publication rejects hostile callers and bundle boundari
       path: "SKILL.md",
       content: new TextEncoder().encode("changed license\n"),
     }], { revision: 2, license: "Apache-2.0" });
-    const changedResponse = await context.publish(
-      licenseSkill.id,
-      changed,
-      "phase3-license-changed",
+    await assertProblem(
+      await context.publish(
+        licenseSkill.id,
+        changed,
+        "phase3-license-changed",
+      ),
+      409,
+      "STATE_CONFLICT",
+      [root, changed.digest],
     );
-    const changedText = await changedResponse.clone().text();
-    assertEquals(changedResponse.status, 201, changedText);
-    assertEquals(changedText.includes(root), false);
-    const changedVersion = await changedResponse.json() as {
-      revision: number;
-      manifest: { license: string };
-    };
-    assertEquals(changedVersion.revision, 2);
-    assertEquals(changedVersion.manifest.license, "Apache-2.0");
   } finally {
     await context?.close(true);
     await Deno.remove(root, { recursive: true });
