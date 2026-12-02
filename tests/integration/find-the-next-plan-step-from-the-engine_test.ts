@@ -609,7 +609,7 @@ Deno.test("an engine failure between plan steps ends the run, by owner object an
     }
   }));
 
-Deno.test("a flat run is still served by the row-order loop", () =>
+Deno.test("a run admitted without a plan gets nothing to run", () =>
   withWorkerFixture(async (fixture) => {
     const job = await seedFundedModelJob(
       fixture.pgDatabase,
@@ -626,9 +626,8 @@ Deno.test("a flat run is still served by the row-order loop", () =>
       60_000,
     );
     assert(owner !== undefined);
-    const key = await repository.findNext(job.runId, owner);
-    assertEquals(key?.runId, job.runId);
-    assertEquals(key?.iteration, 0);
+    assertEquals(await repository.findNext(job.runId, owner), undefined);
+    assertEquals(await repository.findNextSet(job.runId, owner), []);
   }));
 
 // --- coverage QA found missing at 28e62793 (#282 review), each pinned by a mutant
@@ -819,52 +818,4 @@ Deno.test("an engine failure from a superseded owner token cannot end an open pl
     assertEquals(end.run.status, "running");
     assertEquals(end.task.status, "active");
     assertEquals(await audit(fixture, seeded), []);
-  }));
-
-Deno.test("a flat run's findNext does not wait on a lock another transaction holds on its task", () =>
-  withWorkerFixture(async (fixture) => {
-    const job = await seedFundedModelJob(
-      fixture.pgDatabase,
-      fixture.organizationId,
-      fixture.principalId,
-    );
-    await fixture.pgDatabase.query(
-      `update bakery.workflow_runs set status = 'running' where organization_id = $1 and id = $2`,
-      [fixture.organizationId, job.runId],
-    );
-    const repository = createBakeryPostgresWorkflowRepository({
-      database: fixture.pgDatabase,
-      maxAttempts: 3,
-    });
-    const owner = await repository.acquireEngineOwner(
-      job.runId,
-      `flat-${crypto.randomUUID()}`,
-      60_000,
-    );
-    assert(owner !== undefined);
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    let locked = false;
-    const holder = withPgTransaction(fixture.pgDatabase, async (tx) => {
-      await tx.query(`select 1 from bakery.tasks where id = $1 for update`, [
-        job.taskId,
-      ]);
-      locked = true;
-      await gate;
-    });
-    while (!locked) await new Promise((resolve) => setTimeout(resolve, 10));
-    try {
-      // Only a plan run needs the run and task rows locked to decide; a flat
-      // run's answer must not queue behind whoever holds them.
-      const answered = await Promise.race([
-        repository.findNext(job.runId, owner).then(() => true),
-        new Promise<boolean>((resolve) =>
-          setTimeout(() => resolve(false), 3_000)
-        ),
-      ]);
-      assertEquals(answered, true, "the flat findNext waited on the task lock");
-    } finally {
-      release();
-      await holder;
-    }
   }));

@@ -314,8 +314,6 @@ export type BakeryPostgresWorkflowRepository = Readonly<{
     runId: string,
     owner?: EngineOwner,
   ): Promise<LogicalInvocationKey | undefined>;
-  /** Whether the run is a compiled plan (its end is decided by its interpreter). */
-  isPlanRun(runId: string, owner?: EngineOwner): Promise<boolean>;
   /**
    * The steps that may run now: for a compiled-plan run under interpreter
    * revision 2 inside a parallel group, one next step for each running lane
@@ -987,8 +985,7 @@ async function askPlan(
 }
 
 /**
- * What the engine does next for a compiled-plan run, or `null` for a flat run,
- * which keeps the row-order loop. The run's own interpreter revision answers
+ * What the engine does next for a compiled-plan run. The run's own interpreter revision answers
  * from the frozen document and the stored rows: a dispatch gets its step row
  * appended on demand (idempotent, so a replay finds the same row) and the key
  * goes to the engine; inside a parallel group the answer is a set of steps,
@@ -1001,19 +998,9 @@ async function findNextPlanKeys(
   runId: string,
   owner: EngineOwner | undefined,
   planHost?: PlanHostReader,
-): Promise<readonly LogicalInvocationKey[] | undefined | null> {
-  // A flat run is served by the row-order loop and must not queue behind a lock
-  // on its run or task row, which only deciding a plan run needs. A run's
-  // snapshot never changes after admission, so a plain read says which kind it
-  // is; only a plan run is then read again, locked.
-  const kind = await transaction.query<{ runtime: boolean }>(
-    `select snapshot ? 'runtime' as runtime
-       from bakery.workflow_runs where id = $1`,
-    [runId],
-  );
-  if (kind.rows[0]?.runtime !== true) return null;
+): Promise<readonly LogicalInvocationKey[] | undefined> {
   const context = await loadRunEndContext(transaction, runId);
-  if (!context || !carriesPlanRuntime(context.runSnapshot)) return null;
+  if (!context || !carriesPlanRuntime(context.runSnapshot)) return undefined;
   if (context.runStatus !== "queued" && context.runStatus !== "running") {
     return undefined;
   }
@@ -2170,19 +2157,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           owner,
           options.planHost,
         );
-        if (planKeys !== null) return planKeys?.[0];
-        return await loadNext(transaction, runId);
-      });
-    },
-    async isPlanRun(runId, owner) {
-      return await withPgTransaction(options.database, async (transaction) => {
-        await requireEngineOwner(transaction, runId, owner);
-        const kind = await transaction.query<{ runtime: boolean }>(
-          `select snapshot ? 'runtime' as runtime
-             from bakery.workflow_runs where id = $1`,
-          [runId],
-        );
-        return kind.rows[0]?.runtime === true;
+        return planKeys?.[0];
       });
     },
     async findNextSet(runId, owner) {
@@ -2194,9 +2169,7 @@ export function createBakeryPostgresWorkflowRepository(options: {
           owner,
           options.planHost,
         );
-        if (planKeys !== null) return planKeys ?? [];
-        const key = await loadNext(transaction, runId);
-        return key === undefined ? [] : [key];
+        return planKeys ?? [];
       });
     },
     async admitSet(keys, owner) {
@@ -3137,13 +3110,6 @@ export function createBakeryFixedWorkflow(options: {
         );
         if (!acquiredOwner) return { status: "superseded" };
         owner = acquiredOwner;
-        // A plan run's end is decided by its interpreter from the rows, so a
-        // failed step does not end the function run: the next answer projects
-        // the halt (and the other lanes go on). A flat run ends at the failure.
-        const planRun = await step.run(
-          "read-run-kind",
-          () => repository.isPlanRun(runId, owner),
-        );
         let checkpoint = 0;
         /**
          * Drives one step of the answer to its end. A returned value ends the
@@ -3300,11 +3266,7 @@ export function createBakeryFixedWorkflow(options: {
             }
             if (outcome.decision.kind === "waiting") continue;
             if (outcome.decision.kind === "failed") {
-              // A plan run goes on: the rows say the step failed and the next
-              // answer projects the halt. Not for a cancel the worker has not
-              // acted on yet: the row is not over, the same step would be
-              // found again at once, so the run is left to the cancel as before.
-              if (planRun && outcome.decision.reason !== CANCEL_REQUESTED) {
+              if (outcome.decision.reason !== CANCEL_REQUESTED) {
                 return undefined;
               }
               await releaseOwner();

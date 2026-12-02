@@ -303,10 +303,7 @@ Deno.test("Postgres admission and concurrent delivery are durable", async () => 
       maxAttempts: 3,
       budgetPolicy: fundedModelPolicy,
     });
-    const logical = await repository.findNext(runId);
-    assert(logical);
-    const expected = key(runId, workflowVersionId);
-    assertEquals(logical, expected);
+    const logical = key(runId, workflowVersionId);
     const admissions = await Promise.all([
       repository.admit(logical),
       repository.admit(logical),
@@ -499,8 +496,7 @@ Deno.test("Postgres admission and concurrent delivery are durable", async () => 
           traceId: expiryTraceId,
         }),
     );
-    const expiryLogical = await repository.findNext(expiryRunId);
-    assert(expiryLogical);
+    const expiryLogical = key(expiryRunId, workflowVersionId);
     await repository.admit(expiryLogical);
     const expiryStateWithoutAttempts = await repository.read(expiryLogical);
     assert(expiryStateWithoutAttempts);
