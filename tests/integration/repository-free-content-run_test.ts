@@ -5,9 +5,11 @@ import type { WorkerResultRequest } from "../../apps/worker/src/types.ts";
 import { createBakeryPostgresWorkflowRepository } from "../../apps/server/src/modules/workflow-adapter/bakery-postgres-store.ts";
 import {
   apiCall,
+  createPresetTask,
   expectJson,
   presetBudgetEnv,
   presetBudgetPolicy,
+  presetRunBody,
   seedFundedCodingAgent,
   seedPresetRepository,
 } from "../helpers/fixed-coding-preset.ts";
@@ -322,5 +324,38 @@ Deno.test("a repository-free content run is admitted with the organization's def
         await save(fixture, null, reviewer.agentId, 4),
         422,
       )).includes("agent_turned_off"),
+    );
+  }, { env: presetBudgetEnv }));
+
+Deno.test("a repository's own agents win over the organization's default agents", () =>
+  withWorkerFixture(async (fixture) => {
+    const own = await activeAgent(fixture, "repository-writer");
+    const repository = await seedPresetRepository(fixture.pgDatabase, fixture, {
+      profileExtra: { agentBindings: { "agent.freeform": own.versionId } },
+    });
+    const writer = await activeAgent(fixture, "writer");
+    const reviewer = await activeAgent(fixture, "reviewer");
+    await expectJson(
+      await save(fixture, writer.agentId, reviewer.agentId),
+      200,
+    );
+    const task = await createPresetTask(fixture, fixture, repository, {
+      taskType: "maintenance",
+    });
+    const run = await expectJson<{ id: string }>(
+      await apiCall(fixture, fixture, "POST", `/v1/tasks/${task.id}/runs`, {
+        body: presetRunBody(repository, { presetId: "content-factory" }),
+      }),
+      201,
+    );
+    const frozen = JSON.stringify(
+      (await fixture.pgDatabase.query<{ snapshot: unknown }>(
+        "select snapshot from bakery.workflow_runs where id = $1",
+        [run.id],
+      )).rows[0]!.snapshot,
+    );
+    assertEquals(
+      [own, writer, reviewer].map((agent) => frozen.includes(agent.versionId)),
+      [true, false, false],
     );
   }, { env: presetBudgetEnv }));
