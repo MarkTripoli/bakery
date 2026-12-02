@@ -216,13 +216,29 @@ for (
       await shot(page, "issues-degraded");
     });
 
-    test("Refresh asks the server to read GitHub again and says so", async ({ page }) => {
+    test("Refresh says Bakery is reading GitHub only while the read is unfinished", async ({ page }) => {
       const seen = await issuesFixture(page);
+      let finishRead = () => {};
+      const read = new Promise<void>((resolve) => finishRead = resolve);
+      await page.route(
+        (url) => /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname),
+        async (route) => {
+          await read;
+          await route.fallback();
+        },
+      );
       await page.goto("/issues");
-      await page.getByRole("button", { name: "Refresh" }).click();
-      await expect(page.getByText(
+      const reading = page.getByText(
         "Bakery is reading GitHub. The list updates when it is done.",
-      )).toBeVisible();
+      );
+      await expect(row(page, 201)).toBeVisible();
+      await expect(reading).toHaveCount(0);
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(reading).toBeVisible();
+      await shot(page, "issues-reading");
+      finishRead();
+      await expect(reading).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
       expect(seen.syncs).toBe(1);
     });
 

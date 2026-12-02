@@ -71,7 +71,6 @@ export function IssuesPage() {
   const phone = useShellViewport() === "phone";
   const [filter, setFilter] = useState<IssueFilter>("canStart");
   const [sourceId, setSourceId] = useState("");
-  const [started, setStarted] = useState(false);
   // The Choose repositories sheet: opened here, or by an issue that says its repository is off.
   const search = useSearch({ strict: false }) as {
     choose?: boolean;
@@ -203,10 +202,7 @@ export function IssuesPage() {
         if (!result.ok) throw result.error;
       }
     },
-    onSuccess: () => {
-      setStarted(true);
-      void queryClient.invalidateQueries({ queryKey: ["protected"] });
-    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
   const lastSyncedAt = (sources.data?.items ?? [])
@@ -313,7 +309,7 @@ export function IssuesPage() {
               : null}
           />
         ))}
-        {started
+        {refresh.isPending
           ? (
             <UI.InlineNotice tone="success">
               {translate("issues.refreshing" as never)}

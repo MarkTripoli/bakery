@@ -210,17 +210,21 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await shot(page, "issues-real-chosen");
   });
 
-  test("Refresh asks the server to read GitHub, and turning the repository off stops it", async ({ page, baseURL }) => {
+  test("Refresh reads GitHub and says so only until the read is done, then the repository is turned off", async ({ page, baseURL }) => {
     test.setTimeout(laneBudgetMs(120_000));
     await open(page, baseURL);
     await page.goto("/issues");
+    await expect(page.getByText("Bakery has not read GitHub yet."))
+      .toBeVisible();
     await page.getByTestId("issues-page").getByRole("button", {
       name: "Refresh",
     }).click();
-    await expect(page.getByText(
+    await expect(page.getByText("Updated from GitHub just now")).toBeVisible();
+    const reading = page.getByText(
       "Bakery is reading GitHub. The list updates when it is done.",
-    )).toBeVisible();
-    await shot(page, "issues-real-reading");
+    );
+    await expect(reading).toHaveCount(0);
+    await shot(page, "issues-real-read");
 
     await page.getByRole("button", { name: "Choose repositories" }).first()
       .click();
@@ -230,5 +234,6 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await expect(chooseSheet(page)).toHaveCount(0);
     await expect.poll(async () => (await sourcesOnServer())[0]?.enabled)
       .toBe(false);
+    await expect(reading).toHaveCount(0);
   });
 });
