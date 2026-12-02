@@ -275,6 +275,7 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
         id: "00000000-0000-4000-8000-00000000e001",
         workerHostId: MACHINE_ID,
         verb: "refresh_inventory",
+        trigger: "manual",
         componentKey: null,
         targetVersion: null,
         targetDigest: null,
