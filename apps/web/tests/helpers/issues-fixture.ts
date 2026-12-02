@@ -334,7 +334,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
                 integrationResourceId: uuid(911),
                 applicationId: uuid(904),
                 repositoryId: uuid(913),
-                externalContainerId: "acme/api",
+                externalContainerId: "5002",
                 enabled: true,
                 policy: {},
                 policyRevision: 1,
@@ -353,7 +353,7 @@ export async function issuesFixture(page: Page, options: Options = {}) {
               integrationResourceId: uuid(902),
               applicationId: uuid(904),
               repositoryId: uuid(903),
-              externalContainerId: "acme/web",
+              externalContainerId: "5001",
               enabled: true,
               policy: options.sourcePreset === null
                 ? {}
