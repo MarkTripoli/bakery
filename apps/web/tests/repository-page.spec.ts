@@ -986,6 +986,80 @@ test.describe("the readiness check", () => {
     await expect(scripts.getByText("Show all")).toHaveCount(0);
   });
 
+  test("a script file the check skipped is named with its reason, and the repository still reads ready", async ({ page }) => {
+    await open(page, { ...WORLD, check: "skippedOne" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    await expect(step(page)).toHaveAttribute("data-state", "done");
+    const skipped = page.locator('[data-check-id="manifest.skipped"]');
+    await expect(skipped).toContainText("1 script file Bakery couldn't read");
+    await expect(skipped).toContainText(
+      "Bakery skips some files when it reads the repository, so it couldn't check the scripts that use these.",
+    );
+    await expect(skipped).toContainText("packages/app-1/scripts/build.mjs");
+    await expect(skipped).toContainText("It's over 1 MiB.");
+    await expect(skipped).not.toContainText("Scripts Bakery can't run yet");
+    await expect(skipped).not.toContainText("A check Bakery does not know");
+    await expect(skipped).not.toContainText("Not supported");
+    await expect(skipped).not.toContainText("Ready isn't affected");
+    await expect(skipped.getByText("Optional", { exact: true })).toHaveCount(1);
+    await expect(skipped.getByText("Show all")).toHaveCount(0);
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-skipped-one");
+  });
+
+  test("several skipped script files each say why; the first five show and Show all lists the rest", async ({ page }) => {
+    await open(page, { ...WORLD, check: "skippedMany" });
+    await run(page).click();
+    await expect(step(page)).toContainText("All 3 required checks passed", {
+      timeout: 15_000,
+    });
+    const skipped = page.locator('[data-check-id="manifest.skipped"]');
+    await expect(skipped).toContainText(
+      "10 script files Bakery couldn't read",
+    );
+    const reasons = [
+      "It's a link to another file.",
+      "It's in a submodule.",
+      "It's over 1 MiB.",
+      "Bakery stopped reading after its file limit.",
+      "It's a link to another file.",
+    ];
+    for (const [index, reason] of reasons.entries()) {
+      const line = skipped.getByTestId("skipped-file").nth(index);
+      await expect(line).toContainText(
+        `packages/app-${index + 1}/scripts/build.mjs`,
+      );
+      await expect(line).toContainText(reason);
+    }
+    await expect(skipped.getByText("packages/app-6/scripts/build.mjs"))
+      .toBeHidden();
+    if (test.info().project.name === "mobile") {
+      const control = (await skipped.locator("summary").boundingBox())!;
+      const line = (await skipped.getByTestId("skipped-file").first()
+        .boundingBox())!;
+      expect(control.width).toBeGreaterThanOrEqual(line.width - 1);
+    }
+    await skipped.getByText("Show all").click();
+    await expect(skipped.getByText("packages/app-6/scripts/build.mjs"))
+      .toBeVisible();
+    await expect(skipped.getByTestId("skipped-file")).toHaveCount(10);
+    await expect(
+      skipped.getByTestId("skipped-file").filter({
+        hasText: "packages/app-9/scripts/build.mjs",
+      }),
+    ).toContainText("Reason not recorded.");
+    await expect(
+      skipped.getByTestId("skipped-file").filter({
+        hasText: "packages/app-10/scripts/build.mjs",
+      }),
+    ).toContainText("Reason not recorded.");
+    await page.mouse.move(700, 700);
+    await shot(page, "repository-check-skipped-many");
+  });
+
   test("over the listed limit the row counts every package file and Show all says the list is cut", async ({ page }) => {
     await open(page, { ...WORLD, check: "scriptsCut" });
     await run(page).click();
