@@ -8,6 +8,7 @@ import {
   adminRequest,
   problemCode,
   registeredWorker,
+  type WorkerFixture,
   workerFixtureCapabilities,
   workerRequest,
 } from "../helpers/worker-execution.ts";
@@ -302,59 +303,81 @@ Deno.test("externally managed and unknown components are refused", () =>
     assertEquals(missingVersion.status, 422);
   }));
 
+async function codexAutoUpdateHost(
+  fixture: WorkerFixture,
+  name: string,
+  autoUpdate: boolean,
+  slots = 1,
+) {
+  const worker = await registeredWorker(fixture, { name, slots });
+  await reportMaintenanceInventory(fixture, worker, 1, [{
+    componentKey: "harness.codex",
+    kind: "harness",
+    actualVersion: "0.50.0",
+    installOwner: "external",
+    adapterVersion: "agent-detection-1",
+    observedAt: new Date().toISOString(),
+    capabilities: [],
+    maintenanceSupport: { remoteLogin: "none", verbs: ["update_component"] },
+    agentKey: "codex",
+    signIn: "signed_in",
+    detectionTrigger: "start",
+  }]);
+  await fixture.pgDatabase.query(
+    `update bakery.worker_agent_settings
+        set auto_update = $3, auto_update_set_by = $2,
+            auto_update_set_at = now()
+      where worker_host_id = $1 and agent_key = 'codex'`,
+    [worker.registration.workerHostId, fixture.principalId, autoUpdate],
+  );
+  return worker;
+}
+
+async function autoOperations(fixture: WorkerFixture, hostIds: string[]) {
+  const rows = await fixture.pgDatabase.query<{
+    worker_host_id: string;
+    component_key: string;
+    target_version: string;
+    requested_by: string;
+    phase: string;
+    trigger: string;
+  }>(
+    `select worker_host_id, component_key, target_version, requested_by,
+            phase, trigger
+       from bakery.worker_maintenance_operations
+      where worker_host_id = any($1::uuid[]) and trigger = 'auto'`,
+    [hostIds],
+  );
+  return rows.rows;
+}
+
+async function withCodexRelease(
+  fixture: WorkerFixture,
+  body: () => Promise<void>,
+): Promise<void> {
+  await recordAgentReleases(fixture.pgDatabase, [
+    { agentKey: "codex", version: "0.64.0" },
+  ], new Date());
+  try {
+    await body();
+  } finally {
+    await fixture.pgDatabase.query(
+      `delete from bakery.coding_agent_releases where agent_key = 'codex'`,
+    );
+  }
+}
+
 Deno.test("auto-update queues one automatic update to a newer supported release and never repeats it", () =>
   withWorkerFixture(async (fixture) => {
-    const hosts = [];
-    for (const name of ["issue1136-auto-on", "issue1136-auto-off"]) {
-      const worker = await registeredWorker(fixture, { name });
-      await reportMaintenanceInventory(fixture, worker, 1, [{
-        componentKey: "harness.codex",
-        kind: "harness",
-        actualVersion: "0.50.0",
-        installOwner: "external",
-        adapterVersion: "agent-detection-1",
-        observedAt: new Date().toISOString(),
-        capabilities: [],
-        maintenanceSupport: {
-          remoteLogin: "none",
-          verbs: ["update_component"],
-        },
-        agentKey: "codex",
-        signIn: "signed_in",
-        detectionTrigger: "start",
-      }]);
-      hosts.push(worker.registration.workerHostId);
-    }
-    const onHost = hosts[0];
-    await fixture.pgDatabase.query(
-      `update bakery.worker_agent_settings
-          set auto_update = true, auto_update_set_by = $2,
-              auto_update_set_at = now()
-        where worker_host_id = $1 and agent_key = 'codex'`,
-      [onHost, fixture.principalId],
-    );
-    await recordAgentReleases(fixture.pgDatabase, [
-      { agentKey: "codex", version: "0.64.0" },
-    ], new Date());
-    try {
+    const on = await codexAutoUpdateHost(fixture, "issue1136-auto-on", true);
+    const off = await codexAutoUpdateHost(fixture, "issue1136-auto-off", false);
+    const onHost = on.registration.workerHostId;
+    const offHost = off.registration.workerHostId;
+    await withCodexRelease(fixture, async () => {
       assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 1);
       assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 0);
-      const operations = await fixture.pgDatabase.query<{
-        worker_host_id: string;
-        component_key: string;
-        target_version: string;
-        requested_by: string;
-        phase: string;
-        trigger: string;
-      }>(
-        `select worker_host_id, component_key, target_version, requested_by,
-                phase, trigger
-           from bakery.worker_maintenance_operations
-          where worker_host_id = any($1::uuid[])`,
-        [hosts],
-      );
-      assertEquals(operations.rows, [{
-        worker_host_id: onHost!,
+      assertEquals(await autoOperations(fixture, [onHost, offHost]), [{
+        worker_host_id: onHost,
         component_key: "harness.codex",
         target_version: "0.64.0",
         requested_by: fixture.principalId,
@@ -375,11 +398,51 @@ Deno.test("auto-update queues one automatic update to a newer supported release 
         items.map((item) => [item.trigger, item.targetVersion]),
         [["auto", "0.64.0"]],
       );
-    } finally {
-      await fixture.pgDatabase.query(
-        `delete from bakery.coding_agent_releases where agent_key = 'codex'`,
+    });
+  }));
+
+Deno.test("an automatic update on a busy machine waits for its running work", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await codexAutoUpdateHost(
+      fixture,
+      "issue1136-auto-busy",
+      true,
+      2,
+    );
+    await seedEligibleNonmodelJob(
+      fixture.pgDatabase,
+      fixture.organizationId,
+      fixture.principalId,
+    );
+    await claimAssignment(fixture, worker);
+    await withCodexRelease(fixture, async () => {
+      assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 1);
+      assertEquals(
+        (await autoOperations(fixture, [worker.registration.workerHostId]))
+          .map((operation) => operation.phase),
+        ["waiting_for_idle"],
       );
-    }
+    });
+  }));
+
+Deno.test("no automatic update is queued while another change is open on the machine", () =>
+  withWorkerFixture(async (fixture) => {
+    const worker = await codexAutoUpdateHost(
+      fixture,
+      "issue1136-auto-open",
+      true,
+    );
+    const hostId = worker.registration.workerHostId;
+    const manual = await createMaintenance(fixture, hostId, {
+      verb: "update_component",
+      componentKey: "harness.bakery",
+      targetVersion: "1.1",
+    });
+    assertEquals(manual.status, 201, await manual.clone().text());
+    await withCodexRelease(fixture, async () => {
+      assertEquals(await queueAutomaticAgentUpdates(fixture.pgDatabase), 0);
+      assertEquals(await autoOperations(fixture, [hostId]), []);
+    });
   }));
 
 Deno.test("only a newer supported release is an automatic update", () => {
