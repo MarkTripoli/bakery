@@ -1004,7 +1004,8 @@ export function createIntegrationsActionRegistry(
     output: contractSchemas.IntegrationResource,
     policy: adminEdit,
     explicitIdempotency: "key",
-    handler: createDestination,
+    handler: (context, input) =>
+      createDestination(context, input, dependencies.localReceiver),
   }).register({
     name: IntegrationsImplementedAction.IntegrationDestinationsUpdate,
     method: HttpMethod.Patch,

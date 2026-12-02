@@ -197,3 +197,29 @@ export function checkResolvedAddresses(
   }
   return allow;
 }
+
+export type LocalReceiver = Readonly<{ origin: string }>;
+
+export function isLocalReceiverOrigin(
+  origin: string,
+  local: LocalReceiver | undefined,
+): boolean {
+  return local !== undefined && origin === local.origin;
+}
+
+function isLoopbackAddress(address: string): boolean {
+  const octets = parseIpv4(address);
+  if (octets !== null) return octets[0] === 127;
+  const parsed = parseIpv6(address);
+  return parsed !== null && parsed.slice(0, 15).every((part) => part === 0) &&
+    parsed[15] === 1;
+}
+
+export function checkLocalReceiverAddresses(
+  addresses: readonly string[],
+): DestinationDecision {
+  if (addresses.length === 0) return refuse("unresolved");
+  return addresses.every(isLoopbackAddress)
+    ? allow
+    : refuse("resolves_to_private_address");
+}

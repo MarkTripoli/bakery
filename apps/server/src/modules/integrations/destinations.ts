@@ -10,7 +10,9 @@ import { organizationActor } from "./auth-attempts.ts";
 import { resourceColumns } from "./connections.ts";
 import {
   checkDestinationUrl,
+  isLocalReceiverOrigin,
   isPrivateAddress,
+  type LocalReceiver,
   parseIpv4,
   parseIpv6,
 } from "./destination-safety.ts";
@@ -34,7 +36,10 @@ export type DestinationAddress = {
   readonly url: string;
 };
 
-export function parseDestinationUrl(raw: string): DestinationAddress {
+export function parseDestinationUrl(
+  raw: string,
+  local?: LocalReceiver,
+): DestinationAddress {
   let url: URL;
   try {
     url = new URL(raw);
@@ -61,6 +66,9 @@ export function parseDestinationUrl(raw: string): DestinationAddress {
   }
   if (url.search !== "" || raw.includes("?")) {
     throw unprocessable(["url"], "The address cannot carry a query string.");
+  }
+  if (isLocalReceiverOrigin(url.origin, local)) {
+    return { origin: url.origin, path: url.pathname, url: url.href };
   }
   const checked = checkDestinationUrl(url.origin, url.pathname);
   if (!checked.ok) {
@@ -159,11 +167,12 @@ function isUniqueViolation(error: unknown): boolean {
 export async function createDestination(
   context: ActionContext,
   input: DestinationCreate,
+  local?: LocalReceiver,
 ): Promise<Resource> {
   const { context: value, actor } = organizationActor(context);
   const connectionId = connectionPath(value);
   const { transaction } = value;
-  const address = parseDestinationUrl(input.url);
+  const address = parseDestinationUrl(input.url, local);
   const { installationId } = await requireLiveConnection(
     transaction,
     actor.organizationId,

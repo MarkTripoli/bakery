@@ -1,4 +1,5 @@
-import { request } from "node:https";
+import { request as httpRequest } from "node:http";
+import { request as httpsRequest } from "node:https";
 import type {
   DeliveryOutcome,
   DeliveryTransport,
@@ -113,11 +114,13 @@ export function createPinnedHttpsTransport(
           resolve(outcome);
         };
 
+        const plain = url.protocol === "http:";
+        const request = plain ? httpRequest : httpsRequest;
         const outgoing = request(
           {
-            protocol: "https:",
+            protocol: plain ? "http:" : "https:",
             hostname: url.hostname,
-            port: url.port === "" ? 443 : Number(url.port),
+            port: url.port === "" ? (plain ? 80 : 443) : Number(url.port),
             path: `${url.pathname}${url.search}`,
             method: "POST",
             headers: {
