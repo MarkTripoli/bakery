@@ -123,6 +123,8 @@ test.describe("the Library against the real API", () => {
       page.getByRole("heading", { name: "Our release flow", level: 1 }),
     ).toBeVisible();
     await expect(page.getByText("No version in use")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Edit", exact: true }))
+      .toHaveCount(1);
     await shot(page, "library-real-in-use");
   });
 
@@ -151,7 +153,7 @@ test.describe("the Library against the real API", () => {
     await expect(
       page.getByRole("heading", { name: "Our release flow", level: 1 }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Rename", exact: true }))
+    await expect(page.getByRole("link", { name: "Edit", exact: true }))
       .toHaveCount(0);
     await shot(page, "library-real-member");
   });
