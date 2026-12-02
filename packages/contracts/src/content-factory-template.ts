@@ -68,4 +68,4 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
         }),
       }),
     ]),
-  }) as unknown as WorkflowPresetDocument;
+  });
