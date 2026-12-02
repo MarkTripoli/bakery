@@ -29,6 +29,10 @@ import {
 } from "./inspection-budget.ts";
 import { changedRetainedFields } from "./rules-retention.ts";
 import { requireWorkTransaction } from "../work/work-transaction.ts";
+import {
+  ensureProjectTree,
+  storageQueryOf,
+} from "../knowledge/storage-tree.ts";
 
 const IDENTITY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 const REPOSITORY_SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,198}[a-z0-9])?$/;
@@ -557,6 +561,11 @@ export const createApplication = async (
   );
   const row = inserted.rows[0];
   if (!row) throw new Error("PROJECTS_APPLICATION_INSERT_FAILED");
+  await ensureProjectTree(storageQueryOf(transaction), {
+    organizationId,
+    applicationId: id,
+    slug: row.slug,
+  });
   await recordAudit(transaction, {
     organizationId,
     principalId,

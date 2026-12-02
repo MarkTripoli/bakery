@@ -11,7 +11,7 @@ import {
 
 const entry = (path: string, seed: string) => ({
   path,
-  artifactVersionId: crypto.randomUUID(),
+  fileVersionId: crypto.randomUUID(),
   sha256: seed.repeat(64).slice(0, 64),
 });
 
@@ -48,7 +48,7 @@ Deno.test("a files revision is the digest of its manifest and ignores entry orde
 
 Deno.test("a manifest refuses unsafe or repeated paths (#438)", () => {
   for (
-    const path of ["/abs", "a//b", "../up", "a/./b", ".hidden", "", "a/"]
+    const path of ["/abs", "a//b", "../up", "a/./b", "a\u0001b", "", "a/"]
   ) {
     assert(
       !FilesManifestSchema.safeParse({ entries: [entry(path, "a")] }).success,
@@ -60,10 +60,14 @@ Deno.test("a manifest refuses unsafe or repeated paths (#438)", () => {
       entries: [entry("a.txt", "a"), entry("a.txt", "b")],
     }).success,
   );
-  assert(
-    FilesManifestSchema.safeParse({ entries: [entry("a/b c.txt", "a")] })
-      .success,
-  );
+  for (
+    const path of ["a/b c.txt", ".hidden", "Aufnahmen/Szene – 1 (final).mov"]
+  ) {
+    assert(
+      FilesManifestSchema.safeParse({ entries: [entry(path, "a")] }).success,
+      path,
+    );
+  }
 });
 
 Deno.test("a manifest refuses two paths that differ only in letter case (#438)", () => {

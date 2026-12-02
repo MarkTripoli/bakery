@@ -162,7 +162,10 @@ function containerNamesRepository(value: RecordValue): boolean {
     inputReferencesRepository(value.input);
 }
 
-function parallelNeedsRepository(parallel: RecordValue): boolean {
+function parallelNeedsRepository(
+  parallel: RecordValue,
+  folderWorkspaces: ReadonlySet<string>,
+): boolean {
   const branches = parallel.branches;
   if (!Array.isArray(branches) || branches.length === 0) {
     throw invalidWorkflowVersion();
@@ -172,7 +175,11 @@ function parallelNeedsRepository(parallel: RecordValue): boolean {
     if (!isRecord(lane)) {
       throw invalidWorkflowVersion();
     }
-    if (containerNamesRepository(lane) || Object.hasOwn(lane, "workspace")) {
+    if (
+      containerNamesRepository(lane) ||
+      (Object.hasOwn(lane, "workspace") &&
+        !folderWorkspaces.has(String(lane.workspace)))
+    ) {
       repositoryRequired = true;
     }
     assertStepSequence(lane.steps);
@@ -180,7 +187,10 @@ function parallelNeedsRepository(parallel: RecordValue): boolean {
   return repositoryRequired;
 }
 
-function stepNeedsRepository(value: RecordValue): boolean {
+function stepNeedsRepository(
+  value: RecordValue,
+  folderWorkspaces: ReadonlySet<string>,
+): boolean {
   const registration = Object.entries(WORKFLOW_ACTION_METADATA).find(([name]) =>
     name === value.uses
   )?.[1];
@@ -225,7 +235,9 @@ function stepNeedsRepository(value: RecordValue): boolean {
     if (!isRecord(parallel)) {
       throw invalidWorkflowVersion();
     }
-    if (parallelNeedsRepository(parallel)) repositoryRequired = true;
+    if (parallelNeedsRepository(parallel, folderWorkspaces)) {
+      repositoryRequired = true;
+    }
   }
   if (Object.hasOwn(value, "branch")) {
     const branch = value.branch;
@@ -246,6 +258,7 @@ function stepNeedsRepository(value: RecordValue): boolean {
  */
 export function deriveRunWorkspaceRequirement(
   normalizedSpec: unknown,
+  folderWorkspaces: ReadonlySet<string> = new Set(),
 ): WorkspaceRequirement {
   if (!isRecord(normalizedSpec)) {
     throw invalidWorkflowVersion();
@@ -253,7 +266,9 @@ export function deriveRunWorkspaceRequirement(
   const steps = Array.isArray(normalizedSpec.steps) ? normalizedSpec.steps : [];
   try {
     return deriveWorkspaceRequirement(steps, {
-      stepRequiresWorkspace: stepNeedsRepository,
+      folderWorkspaces,
+      stepRequiresWorkspace: (step) =>
+        stepNeedsRepository(step, folderWorkspaces),
     });
   } catch (error) {
     if (error instanceof WorkspaceDeclarationError) {
@@ -263,8 +278,12 @@ export function deriveRunWorkspaceRequirement(
   }
 }
 
-export function workflowRequiresRepository(normalizedSpec: unknown): boolean {
-  return deriveRunWorkspaceRequirement(normalizedSpec).required;
+export function workflowRequiresRepository(
+  normalizedSpec: unknown,
+  folderWorkspaces?: ReadonlySet<string>,
+): boolean {
+  return deriveRunWorkspaceRequirement(normalizedSpec, folderWorkspaces)
+    .required;
 }
 
 /**

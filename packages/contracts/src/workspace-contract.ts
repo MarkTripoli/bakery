@@ -4,7 +4,6 @@ import { canonicalJson, sha256Hex } from "./workflow-compiler/canonical.ts";
 export const WORKSPACE_KINDS = Object.freeze(["files", "repository"] as const);
 export const WORKSPACE_ACCESS = Object.freeze(["read", "write"] as const);
 export const WORKSPACE_REVISION_PREFIX = "files:sha256:";
-export const FILES_MANIFEST_MAX_ENTRIES = 10000;
 
 export const WorkspaceKindSchema = z.enum(WORKSPACE_KINDS).describe(
   "How a workspace stores its files: files is a plain tree owned by the kernel, repository is the software-delivery pack's git checkout.",
@@ -38,19 +37,24 @@ export const WorkspaceCaptureSchema = z.object({
   "A writer's capture of a mount into a new revision, naming the revision the writer started from.",
 );
 
-const MANIFEST_PATH_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9 _.@+-]*$/;
+const isPlainCharacter = (character: string) => {
+  const code = character.codePointAt(0) ?? 0;
+  return code > 0x1f && code !== 0x7f;
+};
 
-export const FilesManifestPathSchema = z.string().min(1).max(512).refine(
-  (value) =>
-    value.split("/").length <= 16 &&
-    value.split("/").every((part) => MANIFEST_PATH_SEGMENT.test(part)),
-  "Path must be relative, without empty, dot or dot-dot segments.",
+const isPathPart = (part: string) =>
+  part !== "" && part !== "." && part !== ".." &&
+  [...part].every(isPlainCharacter);
+
+export const FilesManifestPathSchema = z.string().min(1).refine(
+  (value) => value.split("/").every(isPathPart),
+  "Path must be relative, without empty, dot or dot-dot segments or control characters.",
 ).describe("Relative path of one file inside a files workspace.");
 
 export const FilesManifestEntrySchema = z.object({
   path: FilesManifestPathSchema,
-  artifactVersionId: z.uuid().describe(
-    "Immutable artifact version that holds this file's bytes.",
+  fileVersionId: z.uuid().describe(
+    "Immutable storage file version that holds this file's bytes.",
   ),
   sha256: z.string().regex(/^[0-9a-f]{64}$/).describe(
     "Lowercase SHA-256 digest of the file's bytes.",
@@ -58,8 +62,9 @@ export const FilesManifestEntrySchema = z.object({
 }).strict().describe("One file of a files workspace revision.");
 
 export const FilesManifestSchema = z.object({
-  entries: z.array(FilesManifestEntrySchema).max(FILES_MANIFEST_MAX_ENTRIES)
-    .describe("Every file of the workspace at one revision."),
+  entries: z.array(FilesManifestEntrySchema).describe(
+    "Every file of the workspace at one revision.",
+  ),
 }).strict().superRefine((manifest, context) => {
   const seen = new Set<string>();
   for (const entry of manifest.entries) {
@@ -75,9 +80,10 @@ export const FilesManifestSchema = z.object({
     seen.add(folded);
   }
 }).describe(
-  "The files of a files workspace at one revision: paths, artifact versions and hashes.",
+  "The files of a files workspace at one revision: paths, file versions and hashes.",
 );
 
+export type WorkspaceAccess = z.output<typeof WorkspaceAccessSchema>;
 export type WorkspaceDeclaration = z.output<typeof WorkspaceDeclarationSchema>;
 export type WorkspaceCapture = z.output<typeof WorkspaceCaptureSchema>;
 export type FilesManifest = z.output<typeof FilesManifestSchema>;

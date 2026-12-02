@@ -648,9 +648,12 @@ async function appendVersion(
   );
   if (prune.length > 0) {
     await tx.query(
-      "delete from bakery.storage_file_versions" +
-        " where organization_id = $1 and entry_id = $2" +
-        " and revision = any($3::int[])",
+      "delete from bakery.storage_file_versions as version" +
+        " where version.organization_id = $1 and version.entry_id = $2" +
+        " and version.revision = any($3::int[])" +
+        " and not exists (select 1 from bakery.storage_snapshot_files pin" +
+        " where pin.organization_id = version.organization_id" +
+        " and pin.file_version_id = version.id)",
       [input.organizationId, input.entry.id, prune],
     );
   }

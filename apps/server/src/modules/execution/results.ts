@@ -51,6 +51,7 @@ import {
   usageAttributes,
 } from "./telemetry.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import { captureStepWorkspace } from "../work/files-workspaces.ts";
 
 import { appendAudit } from "@bakery/persistence/event-audit";
 import { createResultsRepository } from "@bakery/persistence/results";
@@ -258,6 +259,12 @@ async function finalizeRunStep(
     principalId,
     metadata,
   }) as FinalizedRunStep;
+  if (finalized.stepStatus === "completed") {
+    await captureStepWorkspace(transaction, {
+      organizationId: finalized.organizationId,
+      runStepId: finalized.runStepId,
+    });
+  }
   // Same transaction, after the task terminal update (persistence cannot
   // import the server): keep the coordination plan/lane projection current.
   if (["completed", "failed", "canceled"].includes(finalized.runStatus)) {

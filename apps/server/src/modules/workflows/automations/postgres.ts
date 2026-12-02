@@ -22,7 +22,7 @@ import {
 } from "../../../platform/cursor.ts";
 import { canonicalJson, sha256Hex } from "../../../platform/canonical-json.ts";
 import { validateBudgetLimitUsd } from "../../work/run-command.ts";
-import { workflowRequiresRepository } from "../../work/run-steps.ts";
+import { resolveProjectWorkspaces } from "../../work/files-workspaces.ts";
 import { requireWorkTransaction } from "../../work/work-transaction.ts";
 import { appendFacts } from "./facts.ts";
 import { hasActiveRun } from "./overlap.ts";
@@ -574,11 +574,15 @@ export async function createAutomationVersion(
   }
   // A workflow that works on a repository cannot start without one: refuse the
   // version now, not every firing later.
-  if (
-    target.repositoryId === null &&
-    workflowRequiresRepository(pinned.normalized_spec)
-  ) {
-    throw unprocessable(["repositoryId"], "repository_required");
+  if (target.repositoryId === null) {
+    const { requirement } = await resolveProjectWorkspaces(transaction, {
+      organizationId,
+      applicationId: target.applicationId,
+      normalizedSpec: pinned.normalized_spec,
+    });
+    if (requirement.required) {
+      throw unprocessable(["repositoryId"], "repository_required");
+    }
   }
   const highest = await transaction.query<{ revision: number | null }>(
     `select max(revision) as revision from bakery.automation_versions

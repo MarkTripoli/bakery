@@ -15,6 +15,7 @@ import {
 import { executionJobInputFitsTransport } from "@bakery/persistence/repository-admission";
 import { releaseCanceledUnclaimedJobReservation } from "../work/budget.ts";
 import { appendDecision } from "../work/human-approval-store.ts";
+import { captureStepWorkspace } from "../work/files-workspaces.ts";
 import { MAX_NOTES_PER_STEP } from "./step-notes.ts";
 import {
   RUN_STEP_COLUMNS,
@@ -219,6 +220,10 @@ export async function takeOverRunStep(
   );
   const completed = settled.rows[0];
   if (!completed) conflict("step_finished");
+  await captureStepWorkspace(transaction, {
+    organizationId,
+    runStepId: stepRow.id,
+  });
 
   // A run that has not left `queued` is now running, as when a worker's first
   // result lands. The engine decides everything else from the step rows.

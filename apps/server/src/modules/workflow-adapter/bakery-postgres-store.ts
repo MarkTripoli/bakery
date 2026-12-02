@@ -44,6 +44,7 @@ import {
 } from "@bakery/contracts/workflow-interpreter";
 import { canonicalJson } from "../../platform/canonical-json.ts";
 import { reconcileCoordinationForTerminalTask } from "../work/coordination-projection.ts";
+import { workspaceHeads } from "../work/workspace-revisions.ts";
 import { requestHumanApproval, stopRun } from "../work/human-approval-store.ts";
 import {
   budgetContentDigest,
@@ -982,6 +983,10 @@ async function askPlan(
     task: planTaskFromSnapshot(run.runSnapshot),
     ...(delivery === undefined ? {} : { delivery }),
     ...(repeatExtra === undefined ? {} : { repeatExtra }),
+    workspaces: await workspaceHeads(transaction, {
+      organizationId: run.organizationId,
+      runId: run.runId,
+    }),
     rows: rows.rows,
   });
 }
