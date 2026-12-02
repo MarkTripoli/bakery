@@ -23,6 +23,7 @@ import {
 import {
   keysRequired,
   localTimeOfDay,
+  localWeeklyTime,
   type OffsiteDraft,
   offsiteProblems,
   offsiteReady,
@@ -360,9 +361,17 @@ function ScheduleSection(
   const saving = status === "saving";
   const problems = scheduleProblems(draft);
   const hourly = draft.interval === "hourly";
-  const local = hourly
-    ? null
-    : localTimeOfDay(draft.time, props.nowMs, locale, timeZone);
+  const weekly = draft.interval === "weekly"
+    ? localWeeklyTime(draft.time, props.nowMs, locale, timeZone)
+    : null;
+  const daily = draft.interval === "daily"
+    ? localTimeOfDay(draft.time, props.nowMs, locale, timeZone)
+    : null;
+  const localHint = weekly !== null
+    ? translate("installation.backups.settings.schedule.localWeekly", weekly)
+    : daily !== null
+    ? translate("installation.backups.settings.schedule.local", { time: daily })
+    : undefined;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving || props.offline) return;
@@ -430,15 +439,9 @@ function ScheduleSection(
           />
           <UI.Field
             error={timeError === undefined ? undefined : translate(timeError)}
-            hint={local === null
-              ? hourly
-                ? translate(
-                  "installation.backups.settings.schedule.minute.hint",
-                )
-                : undefined
-              : translate("installation.backups.settings.schedule.local", {
-                time: local,
-              })}
+            hint={hourly
+              ? translate("installation.backups.settings.schedule.minute.hint")
+              : localHint}
             htmlFor={ids.time}
             label={translate(
               hourly

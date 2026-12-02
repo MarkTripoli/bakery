@@ -151,10 +151,14 @@ export function useFormatters(): Formatters {
 }
 
 function GuideLink(
-  { href, children }: { readonly href: string; readonly children: ReactNode },
+  { href, children, newTabHint }: {
+    readonly href: string;
+    readonly children: ReactNode;
+    readonly newTabHint?: "shown" | "spoken";
+  },
 ) {
   return (
-    <UI.Link href={href} variant="external">
+    <UI.Link href={href} newTabHint={newTabHint} variant="external">
       {children}
     </UI.Link>
   );
@@ -307,7 +311,7 @@ function NoRunner(props: InstallationBackupsScreenProps) {
             >
               {translate("installation.backups.empty.makeKey")}
             </UI.Button>
-            <GuideLink href={BACKUPS_RUNNER_GUIDE_HREF}>
+            <GuideLink href={BACKUPS_RUNNER_GUIDE_HREF} newTabHint="spoken">
               {translate("installation.backups.empty.guide")}
             </GuideLink>
           </UI.Inline>

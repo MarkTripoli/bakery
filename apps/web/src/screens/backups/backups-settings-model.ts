@@ -111,6 +111,33 @@ export function scheduleChanged(
     draft.daysToKeep !== base.daysToKeep;
 }
 
+function utcInstant(onMs: number, time: string, daysLater = 0): number {
+  const day = new Date(onMs);
+  return Date.UTC(
+    day.getUTCFullYear(),
+    day.getUTCMonth(),
+    day.getUTCDate() + daysLater,
+    Number(time.slice(0, 2)),
+    Number(time.slice(3)),
+  );
+}
+
+export function localWeeklyTime(
+  time: string,
+  nowMs: number,
+  locale: string,
+  timeZone: string,
+): { readonly day: string; readonly time: string } | null {
+  if (!TIME_OF_DAY.test(time)) return null;
+  const untilMonday = (8 - new Date(nowMs).getUTCDay()) % 7;
+  const slot = utcInstant(nowMs, time, untilMonday);
+  const local = localTimeOfDay(time, slot, locale, timeZone);
+  if (local === null) return null;
+  const day = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone })
+    .format(slot);
+  return { day, time: local };
+}
+
 export function localTimeOfDay(
   time: string,
   nowMs: number,
@@ -118,14 +145,7 @@ export function localTimeOfDay(
   timeZone: string,
 ): string | null {
   if (!TIME_OF_DAY.test(time)) return null;
-  const day = new Date(nowMs);
-  const at = Date.UTC(
-    day.getUTCFullYear(),
-    day.getUTCMonth(),
-    day.getUTCDate(),
-    Number(time.slice(0, 2)),
-    Number(time.slice(3)),
-  );
+  const at = utcInstant(nowMs, time);
   const options = {
     hour: "2-digit",
     minute: "2-digit",
