@@ -240,6 +240,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await shot(page, "issues-real-off");
     await page.getByRole("button", { name: "Choose repositories" }).last()
       .click();
+    await expect(repositorySwitch(page)).not.toBeChecked();
     await repositorySwitch(page).click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(chooseSheet(page)).toHaveCount(0);

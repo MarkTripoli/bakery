@@ -342,6 +342,34 @@ for (
       });
     });
 
+    test("reopened after a save, the sheet shows what is saved now, not the switches from before", async ({ page }) => {
+      await fixture(page, { sources: [LEDGER_SOURCE] });
+      const sheet = await openSheet(page);
+      const ledger = sheet.getByRole("group", { name: "acme/ledger" })
+        .getByRole("switch");
+      await ledger.click();
+      await sheet.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(
+        page.getByText("Bakery isn't taking issues from any repository"),
+      ).toBeVisible();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => release = resolve);
+      await page.route(
+        (url) => url.pathname === "/v1/ticket-sources",
+        async (route) => {
+          await held;
+          await route.fallback();
+        },
+      );
+      await page.getByRole("button", { name: "Choose repositories" }).first()
+        .click();
+      await expect(sheet.getByRole("status")).toBeVisible();
+      await expect(sheet.getByRole("switch")).toHaveCount(0);
+      release();
+      await expect(ledger).not.toBeChecked();
+    });
+
     test("a refused save says so in warning tone, keeps the sheet and shows what is there now", async ({ page }) => {
       await fixture(page, { save: "conflict" });
       const sheet = await openSheet(page);

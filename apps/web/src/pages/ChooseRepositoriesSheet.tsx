@@ -62,8 +62,9 @@ export function ChooseRepositoriesSheet({ onClose }: { onClose: () => void }) {
   );
   const draftFor = (row: SourceRow) =>
     drafts.get(row.repository.id) ?? draftOf(row);
+  const rereadingSources = sources.isFetching && !sources.isFetchedAfterMount;
   const loading = repositories.isPending || connection.isPending ||
-    sources.isPending;
+    sources.isPending || rereadingSources;
   const loadFailed = repositories.isError || connection.isError ||
     sources.isError;
   const changes = changesOf(rows, drafts);
