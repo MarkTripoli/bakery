@@ -17,12 +17,21 @@ import {
   isBlocking,
   missingTools,
   resultOrder,
+  type SkipReason,
 } from "./check-state.ts";
 import { isCheckMade } from "./repository-state.ts";
 import type { CheckInfo } from "./use-check-view.ts";
 import { type StartFailureKind, useStartCheck } from "./use-readiness-check.ts";
 
 const SHOWN_FILES = 3;
+const SHOWN_SKIPPED_FILES = 5;
+
+const SKIP_REASON_KEYS = {
+  symlink: "symlink",
+  submodule: "submodule",
+  too_large: "tooLarge",
+  over_limit: "overLimit",
+} as const satisfies Record<SkipReason, string>;
 
 const START_FAILURE_ACTIONS: Partial<
   Record<
@@ -170,7 +179,13 @@ export function ReadinessStep(
     outcome: CheckOutcome,
   ):
     | Readonly<
-      { name: string; text: string; paths: readonly string[]; count: number }
+      {
+        name: string;
+        text: string;
+        paths: readonly string[];
+        count: number;
+        reasons?: ReadonlyMap<string, SkipReason>;
+      }
     >
     | null => {
     const { paths, count } = outcome.files.get(result.id) ??
@@ -188,6 +203,20 @@ export function ReadinessStep(
       };
     }
     if (paths.length === 0) return null;
+    if (result.id === GROUPED_CHECK.skippedScripts) {
+      return {
+        name: translate(
+          "projects.repository.check.group.skippedScripts.name" as never,
+          { count },
+        ),
+        text: translate(
+          "projects.repository.check.group.skippedScripts.text" as never,
+        ),
+        paths,
+        count,
+        reasons: outcome.skipped,
+      };
+    }
     const key = result.id === GROUPED_CHECK.unreadable
       ? "unreadable"
       : result.id === GROUPED_CHECK.scripts
@@ -207,6 +236,69 @@ export function ReadinessStep(
       count,
     };
   };
+  const skippedFile = (
+    path: string,
+    reasons: ReadonlyMap<string, SkipReason>,
+  ) => {
+    const reason = reasons.get(path);
+    const text = translate(
+      `projects.repository.check.skipped.${
+        reason === undefined ? "unrecorded" : SKIP_REASON_KEYS[reason]
+      }` as never,
+    );
+    const Layout = phone ? UI.Stack : UI.Inline;
+    return (
+      <div key={path} role="listitem" data-testid="skipped-file">
+        <Layout gap="compact">
+          <UI.DataText variant="code" state="wrapped">{path}</UI.DataText>
+          <UI.Text variant="muted">{text}</UI.Text>
+        </Layout>
+      </div>
+    );
+  };
+  const skippedFiles = (
+    grouped: Readonly<
+      {
+        paths: readonly string[];
+        count: number;
+        reasons: ReadonlyMap<string, SkipReason>;
+      }
+    >,
+  ) => (
+    <UI.Stack gap="compact" role="list">
+      {grouped.paths.slice(0, SHOWN_SKIPPED_FILES).map((path) =>
+        skippedFile(path, grouped.reasons)
+      )}
+      {grouped.paths.length > SHOWN_SKIPPED_FILES
+        ? (
+          <UI.Disclosure
+            variant="row"
+            summary={translate(
+              "projects.repository.check.group.showAll" as never,
+            )}
+          >
+            <UI.Stack gap="compact" role="list">
+              {grouped.paths.slice(SHOWN_SKIPPED_FILES).map((path) =>
+                skippedFile(path, grouped.reasons)
+              )}
+              {grouped.count > grouped.paths.length
+                ? (
+                  <div role="listitem">
+                    <UI.Text variant="muted">
+                      {translate(
+                        "projects.repository.check.group.listCut" as never,
+                        { shown: grouped.paths.length, count: grouped.count },
+                      )}
+                    </UI.Text>
+                  </div>
+                )
+                : null}
+            </UI.Stack>
+          </UI.Disclosure>
+        )
+        : null}
+    </UI.Stack>
+  );
   const badges = (result: CheckResult) =>
     result.id === GROUPED_CHECK.scripts && !result.required
       ? (
@@ -223,11 +315,15 @@ export function ReadinessStep(
                 : "projects.repository.check.optional") as never,
             )}
           </UI.Badge>
-          <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
-            {translate(
-              `projects.repository.check.outcome.${result.status}` as never,
+          {result.id === GROUPED_CHECK.skippedScripts
+            ? null
+            : (
+              <UI.Badge tone={isBlocking(result) ? "danger" : "warning"}>
+                {translate(
+                  `projects.repository.check.outcome.${result.status}` as never,
+                )}
+              </UI.Badge>
             )}
-          </UI.Badge>
         </>
       );
   const failedList = (outcome: CheckOutcome): ReactNode => {
@@ -257,7 +353,9 @@ export function ReadinessStep(
                 <UI.Text variant="muted">
                   {grouped?.text ?? reasonOf(result, outcome)}
                 </UI.Text>
-                {grouped !== null && grouped.count > SHOWN_FILES
+                {grouped?.reasons !== undefined
+                  ? skippedFiles({ ...grouped, reasons: grouped.reasons })
+                  : grouped !== null && grouped.count > SHOWN_FILES
                   ? (
                     <UI.Disclosure
                       summary={translate(

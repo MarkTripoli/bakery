@@ -8894,6 +8894,13 @@
   "library.suggested.refusal.blocked": "⟦Ŧĥïš çàñ'ŧ ƀë àþþļïëð. Šëë ŧĥë ñôŧë àƀôṽë. ŧëšŧ çôþÿ ŧë⟧",
   "library.evaluations.rowLine": "⟦{set}, {cases, plural, one {# test case} other {# test cases}} · {started} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "library.evaluation.used.testCasesValue": "⟦{set}, {cases, plural, one {# test case} other {# test cases}}, àš ïŧ šŧôôð ôñ {date} ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çô⟧",
+  "projects.repository.check.group.skippedScripts.name": "⟦{count, plural, one {# script file} other {# script files}} Ɓàķëŕÿ çôûļðñ'ŧ ŕëàð ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "projects.repository.check.skipped.symlink": "⟦Ïŧ'š à ļïñķ ŧô àñôŧĥëŕ ƒïļë. ŧëšŧ çô⟧",
+  "projects.repository.check.skipped.submodule": "⟦Ïŧ'š ïñ à šûƀɱôðûļë. ŧëšŧ⟧",
+  "projects.repository.check.skipped.tooLarge": "⟦Ïŧ'š ôṽëŕ 1 ṀïƁ. ŧëš⟧",
+  "projects.repository.check.skipped.overLimit": "⟦Ɓàķëŕÿ šŧôþþëð ŕëàðïñĝ àƒŧëŕ ïŧš ƒïļë ļïɱïŧ. ŧëšŧ çôþÿ ŧëš⟧",
+  "projects.repository.check.skipped.unrecorded": "⟦Ŕëàšôñ ñôŧ ŕëçôŕðëð. ŧëšŧ⟧",
+  "projects.repository.check.group.skippedScripts.text": "⟦Ɓàķëŕÿ šķïþš šôɱë ƒïļëš ŵĥëñ ïŧ ŕëàðš ŧĥë ŕëþôšïŧôŕÿ, šô ïŧ çôûļðñ'ŧ çĥëçķ ŧĥë šçŕïþŧš ŧĥàŧ ûšë ŧĥëšë. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëš⟧",
   "tasks.agentWait.badge": "⟦Ŵàïŧïñĝ ôñ àñ àĝëñŧ ŧëšŧ⟧",
   "tasks.agentWait.title": "⟦Ŵàïŧïñĝ: {agent} ïš ŧûŕñëð ôƒƒ ŧëšŧ çôþ⟧",
   "tasks.agentWait.agentUnknown": "⟦ŧĥë àĝëñŧ ŧ⟧",
@@ -8901,6 +8908,7 @@
   "tasks.agentWait.subject.unnamed": "⟦Ŧĥë ñëẋŧ šŧëþ ŧë⟧",
   "tasks.agentWait.text.one": "⟦{subject} ŕûñš ôñ {agent}. {agent} ïš ŧûŕñëð ôƒƒ ôñ {machine}, ŧĥë ôñļÿ ɱàçĥïñë ŧĥàŧ ĥàš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "tasks.agentWait.text.many": "⟦{subject} ŕûñš ôñ {agent}. {agent} ïš ŧûŕñëð ôƒƒ ôñ àļļ {count} ɱàçĥïñëš ŧĥàŧ ĥàṽë ïŧ: ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
+  "tasks.agentWait.text.none": "⟦Ŧĥïš šŧëþ ŕûñš ôñ {agent}, ŵĥïçĥ ïš ŧûŕñëð ôƒƒ ôñ ëṽëŕÿ ɱàçĥïñë ŧĥàŧ ĥàš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
   "tasks.agentWait.second": "⟦Ŧĥë šŧëþ šŧàŕŧš àš šôôñ àš {agent} ïš ŧûŕñëð ôñ. Ɓàķëŕÿ ĥàš ñôŧ ɱôṽëð ŧĥïš ŵôŕķ ŧô àñôŧĥëŕ àĝëñŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "tasks.agentWait.more": "⟦àñð {count} ɱôŕë ŧëš⟧",
   "tasks.agentWait.openMachines": "⟦Ôþëñ Ṁàçĥïñëš ŧë⟧",
@@ -8911,7 +8919,6 @@
   "tasks.agentWait.adminOnly": "⟦Ôñļÿ àñ àðɱïñïšŧŕàŧôŕ çàñ ŧûŕñ {agent} ôñ. ŧëšŧ çôþÿ ŧë⟧",
   "tasks.agentWait.stepRow": "⟦Ŵàïŧïñĝ ƒôŕ {agent} ŧô ƀë ŧûŕñëð ôñ. ŧëšŧ çôþÿŧ⟧",
   "tasks.agentWait.failed": "⟦Ɓàķëŕÿ çôûļð ñôŧ ŧûŕñ {agent} ôñ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëš⟧",
-  "tasks.agentWait.conflict": "⟦Šôɱëôñë ëļšë çĥàñĝëð {machine}'š çôðïñĝ àĝëñŧš. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
-  "tasks.agentWait.text.none": "⟦Ŧĥïš šŧëþ ŕûñš ôñ {agent}, ŵĥïçĥ ïš ŧûŕñëð ôƒƒ ôñ ëṽëŕÿ ɱàçĥïñë ŧĥàŧ ĥàš ïŧ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ⟧",
-  "tasks.agentWait.undoFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŧûŕñ {agent} ƀàçķ ôƒƒ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧŧ⟧"
+  "tasks.agentWait.undoFailed": "⟦Ɓàķëŕÿ çôûļðñ'ŧ ŧûŕñ {agent} ƀàçķ ôƒƒ. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧŧ⟧",
+  "tasks.agentWait.conflict": "⟦Šôɱëôñë ëļšë çĥàñĝëð {machine}'š çôðïñĝ àĝëñŧš. Ŧŕÿ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧"
 }

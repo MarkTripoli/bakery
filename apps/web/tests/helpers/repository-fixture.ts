@@ -57,6 +57,8 @@ export type Options = {
     | "grouped"
     | "scriptsOnly"
     | "scriptsCut"
+    | "skippedOne"
+    | "skippedMany"
     | "failed"
     | "canceled"
     | "stuck"
@@ -168,6 +170,36 @@ const CUT_FILES = Array.from(
   (_, index) => `packages/p${String(index).padStart(2, "0")}/package.json`,
 );
 const UNREADABLE_FILES = ["vendor/huge/package.json"];
+const SKIPPED_REASONS = [
+  "symlink",
+  "submodule",
+  "too_large",
+  "over_limit",
+  "symlink",
+  "too_large",
+  "submodule",
+  "over_limit",
+] as const;
+const SKIPPED_FILES = Array.from(
+  { length: 10 },
+  (_, index) => `packages/app-${index + 1}/scripts/build.mjs`,
+);
+const skippedEntries = (mode: string) =>
+  mode === "skippedOne"
+    ? [{ path: SKIPPED_FILES[0], reason: "too_large" }]
+    : mode === "skippedMany"
+    ? SKIPPED_REASONS.map((reason, index) => ({
+      path: SKIPPED_FILES[index],
+      reason,
+    }))
+    : [];
+const sourceFor = (mode: string) => ({
+  ...SOURCE,
+  skipped: {
+    count: skippedEntries(mode).length,
+    entries: skippedEntries(mode),
+  },
+});
 const filesFor = (mode: string) =>
   mode === "grouped"
     ? [
@@ -178,6 +210,14 @@ const filesFor = (mode: string) =>
     ? [{ id: "manifest.unsupported", paths: SCRIPT_FILES.slice(0, 2) }]
     : mode === "scriptsCut"
     ? [{ id: "manifest.unsupported", paths: CUT_FILES, count: 75 }]
+    : mode === "skippedOne"
+    ? [{ id: "manifest.skipped", paths: SKIPPED_FILES.slice(0, 1) }]
+    : mode === "skippedMany"
+    ? [{
+      id: "manifest.skipped",
+      paths: SKIPPED_FILES,
+      count: SKIPPED_FILES.length,
+    }]
     : [];
 const rowsFor = (mode: string): CheckRow[] =>
   mode === "grouped"
@@ -189,6 +229,8 @@ const rowsFor = (mode: string): CheckRow[] =>
     ]
     : mode === "scriptsOnly" || mode === "scriptsCut"
     ? [...PASSING, unsupportedRow("manifest.unsupported", false)]
+    : mode === "skippedOne" || mode === "skippedMany"
+    ? [...PASSING, unsupportedRow("manifest.skipped", false)]
     : mode === "blocked"
     ? [
       PASSING[0],
@@ -705,7 +747,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
           profileId: mode === "stale" ? profileId(0) : profileId(observed),
           profileRevision: observed,
           profileDigest: "a".repeat(64),
-          source: SOURCE,
+          source: sourceFor(mode),
           receipt: {
             inspectionId: CHECK_ID,
             jobId: JOB_ID,
@@ -713,7 +755,7 @@ export async function repositoryFixture(page: Page, options: Options = {}) {
             applicationId: APPLICATION_ID,
             repositoryId: REPOSITORY_ID,
             inputDigest: "d".repeat(64),
-            source: SOURCE,
+            source: sourceFor(mode),
             attemptId: uuid(703),
             fence: "1",
             workerHostId: uuid(900),
