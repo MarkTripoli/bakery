@@ -85934,7 +85934,7 @@ export const clientManifest = {
           "type": "string",
           "enum": [
             "artifact_only",
-            "repository_revision",
+            "workspace_revision",
             "evidence_only",
             "review_evidence",
             "external_effect_keyed_reconcile",
@@ -86100,7 +86100,7 @@ export const clientManifest = {
                 "type": "string",
                 "enum": [
                   "artifact_only",
-                  "repository_revision",
+                  "workspace_revision",
                   "evidence_only",
                   "review_evidence",
                   "external_effect_keyed_reconcile",

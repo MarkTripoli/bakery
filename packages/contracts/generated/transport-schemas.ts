@@ -28072,7 +28072,7 @@ const transportSchemas = {
         "capabilities": "enum(model|web|paper|git|shell|browser|reviewer|integration|delivery|storage|secret.identity)[]",
         "cancel": "enum(immediate|cooperative|cooperative_fenced)",
         "retry": "WorkflowActionRetry",
-        "effectPolicy": "enum(artifact_only|repository_revision|evidence_only|review_evidence|external_effect_keyed_reconcile|projection_only|external_prepare|external_effect_keyed|none|memory_write|evaluation_write)",
+        "effectPolicy": "enum(artifact_only|workspace_revision|evidence_only|review_evidence|external_effect_keyed_reconcile|projection_only|external_prepare|external_effect_keyed|none|memory_write|evaluation_write)",
         "modelBillingRequired": "boolean"
       },
       "description": "Declaration of one registered workflow action at one registry version: its input and output schema names, the capabilities it needs, how it cancels, its retry policy, its effect policy, and whether it needs a billed model agent.",

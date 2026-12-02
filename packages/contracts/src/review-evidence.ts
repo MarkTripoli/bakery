@@ -296,6 +296,6 @@ export function isReviewLoopSpec(spec: unknown): boolean {
   return steps.slice(0, repair[0]).some((step) =>
     (REPOSITORY_FIXED_POLICY_ACTION_EFFECTS as Readonly<
       Record<string, string | undefined>
-    >)[step.uses] === "repository_revision"
+    >)[step.uses] === "workspace_revision"
   );
 }

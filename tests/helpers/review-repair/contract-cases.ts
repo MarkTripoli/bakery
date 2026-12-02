@@ -928,7 +928,7 @@ function registerRegistryCases(): void {
     });
     const all = [
       "artifact_only",
-      "repository_revision",
+      "workspace_revision",
       "evidence_only",
       "review_evidence",
       "projection_only",

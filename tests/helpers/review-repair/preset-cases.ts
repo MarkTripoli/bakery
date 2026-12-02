@@ -1049,7 +1049,7 @@ function registerProfileAndCopyCases(): void {
   });
   const ALL = [
     "artifact_only",
-    "repository_revision",
+    "workspace_revision",
     "evidence_only",
     "review_evidence",
   ];
@@ -1089,7 +1089,7 @@ function registerProfileAndCopyCases(): void {
     assertFalse(
       denies({
         schemaVersion: 1,
-        fixedPolicy: policy(["artifact_only", "repository_revision"]),
+        fixedPolicy: policy(["artifact_only", "workspace_revision"]),
       }),
     );
     assert(
