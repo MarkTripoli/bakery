@@ -487,7 +487,9 @@ function agentSource(
 ): AgentSource | null {
   if (!isMachineAgentKey(agentKey)) return null;
   const expected = agentSourceOf(agentKey);
-  if (expected === "acp_registry") return null;
+  if (expected === "acp_registry") {
+    return reported === "acp_registry" ? expected : null;
+  }
   if (expected === "builtin") {
     return reported === null || reported === "builtin" ? "builtin" : null;
   }

@@ -15,7 +15,10 @@ import {
   workerRequest,
 } from "../helpers/worker-execution.ts";
 import { sha256Hex } from "../../apps/server/src/platform/canonical-json.ts";
-import { recordAgentReleases } from "../../apps/server/src/modules/execution/agent-releases.ts";
+import {
+  recordAcpRegistryAgents,
+  recordAgentReleases,
+} from "../../apps/server/src/modules/execution/agent-releases.ts";
 import {
   claimAssignment,
   heartbeatRequest,
@@ -1418,6 +1421,77 @@ Deno.test("an ACP agent on a machine lists with its known name and can be turned
       [hostId],
     );
     assertEquals(defaults.rows, []);
+  }));
+
+Deno.test("a registry agent the machine found lists under the registry's name, last, on and never the default", () =>
+  withWorkerFixture(async (fixture) => {
+    await recordAcpRegistryAgents(fixture.pgDatabase, [{
+      agentKey: "acp:amp-acp",
+      displayName: "Amp",
+      program: "amp-acp",
+      launchArgs: [],
+    }], new Date());
+    try {
+      const worker = await registeredWorker(fixture, {
+        name: "issue1136-acp-registry",
+        capabilities: [...workerFixtureCapabilities],
+      });
+      const hostId = worker.registration.workerHostId;
+      const beat = await heartbeatRequest(fixture, worker, {});
+      assertEquals(beat.status, 200, await beat.clone().text());
+      const offered = (await beat.json() as {
+        acpRegistryAgents?: unknown[];
+      }).acpRegistryAgents;
+      assertEquals(offered, [{
+        agentKey: "acp:amp-acp",
+        displayName: "Amp",
+        program: "amp-acp",
+        launchArgs: [],
+      }]);
+      await reportComponents(fixture, worker, [
+        codexComponent(),
+        {
+          ...geminiComponent(),
+          componentKey: "harness.acp:amp-acp",
+          agentKey: "acp:amp-acp",
+          actualVersion: "0.13.0",
+          source: "acp_registry",
+        },
+      ]);
+      const list = await adminRequest(
+        fixture,
+        `/v1/workers/${hostId}/agents`,
+        undefined,
+        { method: "GET" },
+      );
+      assertEquals(list.status, 200, await list.clone().text());
+      const items = (await list.json() as {
+        items: {
+          agentKey: string;
+          displayName: string;
+          source: string;
+          enabled: boolean;
+          isDefault: boolean;
+          support: string | null;
+        }[];
+      }).items;
+      assertEquals(
+        items.map((item) => [
+          item.agentKey,
+          item.displayName,
+          item.source,
+          item.enabled,
+          item.isDefault,
+          item.support,
+        ]),
+        [
+          ["codex", "Codex", "builtin", true, true, "supported"],
+          ["acp:amp-acp", "Amp", "acp_registry", true, false, "supported"],
+        ],
+      );
+    } finally {
+      await recordAcpRegistryAgents(fixture.pgDatabase, [], new Date());
+    }
   }));
 
 Deno.test("a newer published release shows as the agent's latest version and offers an update", () =>
