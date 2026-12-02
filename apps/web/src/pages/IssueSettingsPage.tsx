@@ -328,7 +328,9 @@ export function IssueSettingsPage({ sourceId }: { sourceId: string }) {
 
   const since = automaticSinceOf(saved);
   const badge = badgeOf(saved);
-  const snapshotName = saved?.externalContainerId ?? "";
+  const snapshotName = saved?.repositoryId == null
+    ? ""
+    : repositoryName(saved.repositoryId);
   const labelsDisabled = !isAdmin || save.isPending;
 
   return (
