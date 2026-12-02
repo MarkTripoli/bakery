@@ -21,6 +21,7 @@ import {
   WORKFLOW_STRUCTURED_INPUT_TYPES,
   WORKFLOW_TOOL_ENTRY_NAME,
 } from "../schema.ts";
+import { WorkspaceDeclarationSchema } from "../../workspace-contract.ts";
 import {
   DEFAULT_STEP_FILES,
   isBoundConnectionId,
@@ -105,6 +106,7 @@ const ACTION_KEYS: ReadonlySet<string> = new Set([
   "inputs",
   "outputs",
   "files",
+  "workspace",
   "sealed",
   "requires",
   "checks",
@@ -469,6 +471,20 @@ function readSealed(
 
 function sameAreas(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((area, index) => area === b[index]);
+}
+
+function readStepWorkspace(
+  context: Context,
+  raw: unknown,
+  path: Path,
+): WorkflowActionNode["workspace"] | null {
+  if (raw === undefined) return undefined;
+  const parsed = WorkspaceDeclarationSchema.safeParse(raw);
+  if (!parsed.success) {
+    report(context, path, "action_workspace_invalid");
+    return null;
+  }
+  return parsed.data;
 }
 
 /**
@@ -1008,6 +1024,23 @@ function shapeAction(
   if (files === null) failed = true;
   const sealedFiles = readSealed(context, raw, files, path, action);
   if (sealedFiles === null) failed = true;
+  const workspace = readStepWorkspace(
+    context,
+    raw["workspace"],
+    [...path, "workspace"],
+  );
+  if (workspace === null) failed = true;
+  else if (
+    workspace?.access === "write" &&
+    (requires.includes("reviewer") || role === "reviewer")
+  ) {
+    report(
+      context,
+      [...path, "workspace", "access"],
+      "action_workspace_reviewer_write",
+    );
+    failed = true;
+  }
 
   let limits: WorkflowActionNode["limits"];
   if (Object.hasOwn(raw, "limits")) {
@@ -1067,6 +1100,7 @@ function shapeAction(
   if (outputSlots) node.outputs = outputSlots;
   if (sealedFiles) node.files = sealedFiles;
   else if (files) node.files = files;
+  if (workspace) node.workspace = workspace;
   if (checks) node.checks = checks;
   if (effectKey) node.effectKey = effectKey;
   if (limits) node.limits = limits;

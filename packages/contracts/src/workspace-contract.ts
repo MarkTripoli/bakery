@@ -14,9 +14,9 @@ export const WorkspaceAccessSchema = z.enum(WORKSPACE_ACCESS).describe(
   "Whether a step may only read its mount of the workspace or may also write it and capture a new revision.",
 );
 
-export const WorkspaceNameSchema = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/)
+export const WorkspaceNameSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/)
   .describe(
-    "Alias a workflow uses for one workspace; $workspace.<name>.revision reads its current revision.",
+    "Alias a workflow uses for one workspace, lower case letters, digits and underscores only; $workspace.<name>.revision reads its current revision.",
   );
 
 export const WorkspaceDeclarationSchema = z.object({

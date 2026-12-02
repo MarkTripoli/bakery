@@ -54,6 +54,7 @@ function pushStep(
         ? {}
         : { agentVersionId: node.agentVersionId }),
       ...(node.files === undefined ? {} : { files: node.files }),
+      ...(node.workspace === undefined ? {} : { workspace: node.workspace }),
       timeoutMs: node.timeoutMs,
       retry: node.retry,
       loops: [...frame.loops],

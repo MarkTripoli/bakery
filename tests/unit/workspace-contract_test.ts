@@ -23,6 +23,7 @@ Deno.test("a workspace declaration names an alias and an access, nothing else (#
   for (
     const bad of [
       { name: "Footage", access: "write" },
+      { name: "raw-footage", access: "write" },
       { name: "footage", access: "append" },
       { name: "footage", access: "read", kind: "git" },
       { access: "read" },

@@ -6,6 +6,10 @@ import {
   type WorkflowStepFiles,
   WorkflowStepFilesSchema,
 } from "./step-files.ts";
+import {
+  type WorkspaceDeclaration,
+  WorkspaceDeclarationSchema,
+} from "../workspace-contract.ts";
 
 const IDENTIFIER = /^[a-z][a-z0-9_]{1,63}$/;
 const FIELD_SEGMENT = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
@@ -61,11 +65,11 @@ export const WorkflowJsonValueSchema: z.ZodType<WorkflowJsonValue> = z.lazy(
 );
 
 export const WORKFLOW_REFERENCE_ROOTS = Object.freeze(
-  ["input", "task", "step", "repeat", "delivery", "each"] as const,
+  ["input", "task", "step", "repeat", "delivery", "each", "workspace"] as const,
 );
 
 const referenceRootSchema = z.enum(WORKFLOW_REFERENCE_ROOTS).describe(
-  "Namespace a reference reads: workflow input, task, completed step, enclosing repeat, the run's delivery state, or the current item of an enclosing forEach (`each`, whose first path segment is the loop's `as` name).",
+  "Namespace a reference reads: workflow input, task, completed step, enclosing repeat, the run's delivery state, the current item of an enclosing forEach (`each`, whose first path segment is the loop's `as` name), or a declared workspace (`workspace`, whose path is its name and then `revision`).",
 );
 
 const referencePathSchema = z.array(
@@ -325,6 +329,7 @@ export type WorkflowActionNode = {
   outputs?: WorkflowOutputSlot[] | undefined;
   /** Storage areas the step may read and write; absent means O44 and O45. */
   files?: WorkflowStepFiles | undefined;
+  workspace?: WorkspaceDeclaration | undefined;
   requires: string[];
   checks?: string[] | undefined;
   effectKey?: z.infer<typeof WorkflowEffectKeySchema> | undefined;
@@ -481,6 +486,7 @@ const actionNodeSchema = z.object({
     "Named output slots the step must publish when it completes; a declared slot with nothing published fails the step.",
   ),
   files: WorkflowStepFilesSchema.optional(),
+  workspace: WorkspaceDeclarationSchema.optional(),
   requires: z.array(described(z.string().max(64), "Capability name.")).max(32)
     .describe(
       "Sorted union of declared and registry capabilities.",
@@ -803,6 +809,9 @@ export const WorkflowPlanStepSchema = z.object({
   ),
   files: WorkflowStepFilesSchema.optional().describe(
     "The files section the step declared, carried so the session claim mints its read and write scopes; absent means the O44 and O45 defaults.",
+  ),
+  workspace: WorkspaceDeclarationSchema.optional().describe(
+    "The workspace the step declared and how it uses it, carried so the engine can bind the step to the workspace's revision chain.",
   ),
   timeoutMs: durationMsSchema.describe("Timeout applied to each attempt."),
   retry: retrySchema,

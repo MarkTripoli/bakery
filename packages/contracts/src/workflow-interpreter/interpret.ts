@@ -37,6 +37,7 @@ export type RunState = Readonly<{
   task: JsonValue;
   /** `$delivery`, resolved by the host from run state; absent until it is. */
   delivery?: JsonValue;
+  workspaces?: Readonly<Record<string, Readonly<{ revision: string }>>>;
   /**
    * Tries the host allowed beyond a repeat's own `max`, by the repeat's step
    * key (`repair`). The document stays pinned; the host records each allowance
@@ -270,6 +271,15 @@ class Run {
             throw new WorkflowInterpreterError("delivery_unresolved");
           }
           return readFields(this.state.delivery, reference.path);
+        case "workspace": {
+          const revision = first === undefined
+            ? undefined
+            : this.state.workspaces?.[first]?.revision;
+          if (revision === undefined || rest.join(".") !== "revision") {
+            throw new WorkflowInterpreterError("workspace_unresolved");
+          }
+          return revision;
+        }
         case "repeat": {
           // The innermost repeat that has an accumulator. While a repeat builds
           // its own seed it has none, so `$repeat` means the repeat around it.
