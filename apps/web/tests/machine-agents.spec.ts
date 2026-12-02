@@ -308,7 +308,18 @@ async function open(page: Page, w: World, path = `/machines/${MACHINE_ID}`) {
       if (canceled && method === "POST") {
         w.maintenanceCancels.push(canceled[1]!);
       } else if (method === "POST") {
-        w.maintenanceCreates.push(route.request().postDataJSON());
+        const body = route.request().postDataJSON() as {
+          verb: string;
+          componentKey?: string;
+          targetVersion?: string;
+        };
+        w.maintenanceCreates.push(body);
+        if (body.verb === "update_component") {
+          w.operations.unshift(updateOperation("waiting_for_idle", {
+            componentKey: body.componentKey,
+            targetVersion: body.targetVersion,
+          }));
+        }
       }
       const phase = w.maintenance.length > 1
         ? w.maintenance.shift()!
@@ -738,6 +749,8 @@ test.describe("the Coding agents rows", () => {
       componentKey: "harness.claude",
       targetVersion: "2.2.0",
     }]);
+    await expect(row(page, "claude")).toContainText("Updating");
+    await expect(row(page, "claude").getByRole("button")).toHaveCount(0);
   });
 
   test("an agent Bakery did not install says so in the dialog before it updates it", async ({ page }) => {
