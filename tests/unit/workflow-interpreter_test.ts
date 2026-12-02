@@ -1,4 +1,9 @@
-import { assert, assertEquals, assertThrows } from "@std/assert";
+import {
+  assert,
+  assertEquals,
+  assertNotEquals,
+  assertThrows,
+} from "@std/assert";
 import {
   compileWorkflowDocument,
   type WorkflowExpressionNode,
@@ -1384,6 +1389,42 @@ Deno.test("a workspace revision the host has not resolved is refused when read",
   assertEquals(
     next.kind === "dispatch" && (next.step as ActionDispatch).input,
     { revision: "files:sha256:abc" },
+  );
+});
+
+Deno.test("a workspace read of any field but revision is refused", async () => {
+  const document = await compiled([
+    noop("edit", { workspace: { name: "project", access: "write" } }),
+    noop("check", {
+      needs: ["edit"],
+      with: { revision: "$workspace.project.revision" },
+    }),
+  ]);
+  const widenPath = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(widenPath);
+    if (typeof node !== "object" || node === null) return node;
+    const entries = Object.entries(node).map(([key, value]) => [
+      key,
+      widenPath(value),
+    ]);
+    const widened = Object.fromEntries(entries);
+    return widened.root === "workspace" && Array.isArray(widened.path)
+      ? { ...widened, path: [...widened.path, "digest"] }
+      : widened;
+  };
+  const widened = widenPath(document) as typeof document;
+  assertNotEquals(JSON.stringify(widened), JSON.stringify(document));
+  assertEquals(
+    refusal(() =>
+      nextStep(
+        widened,
+        stateOf({
+          steps: new Map([["edit", completed()]]),
+          workspaces: { project: { revision: "files:sha256:abc" } },
+        }),
+      )
+    ),
+    "workspace_unresolved",
   );
 });
 
