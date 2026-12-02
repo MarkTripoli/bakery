@@ -10,6 +10,7 @@ const PAGE = `/library/skills/${IDS.writingGuide}`;
 const REVIEWER = uuid(601);
 const PLANNER = uuid(604);
 const CODER = uuid(605);
+const WRITER = uuid(606);
 const AT = "2026-11-20T10:00:00.000Z";
 
 const usage = (
@@ -36,6 +37,8 @@ const USAGE = [
   usage("agent", CODER, "Coder", uuid(615), 1, [3]),
   usage("workflow", uuid(602), "Release", uuid(612), 2, [1]),
 ];
+
+const WRITER_USAGE = usage("agent", WRITER, "Writer", uuid(616), 3, [1]);
 
 type StubAgent = {
   id: string;
@@ -71,6 +74,14 @@ const agents = (): StubAgent[] => [
     versions: [{ id: uuid(615), revision: 1, pinned: 3 }],
   },
 ];
+
+const writerAgent = (): StubAgent => ({
+  id: WRITER,
+  name: "Writer",
+  activeVersionId: uuid(616),
+  version: 1,
+  versions: [{ id: uuid(616), revision: 3, pinned: 1 }],
+});
 
 const json = (body: unknown, status = 200) => ({
   status,
@@ -117,8 +128,14 @@ const configOf = (pinned: number) => ({
   skillBindings: { "writing-guide": versionId(IDS.writingGuide, pinned) },
 });
 
-async function stubAgents(page: Page, failures: Failures = {}): Promise<Stub> {
-  const state = agents();
+async function stubAgents(
+  page: Page,
+  failures: Failures = {},
+  withWriter = false,
+): Promise<Stub> {
+  const state = withWriter
+    ? [...agents().slice(0, 2), writerAgent(), ...agents().slice(2)]
+    : agents();
   const stub: Stub = { created: [], activated: [], moved: new Set() };
   const agentBody = (agent: StubAgent) => ({
     id: agent.id,
@@ -232,13 +249,23 @@ for (
 
     const open = async (
       page: Page,
-      options: { role?: "admin" | "developer"; failures?: Failures } = {},
+      options: {
+        role?: "admin" | "developer";
+        failures?: Failures;
+        withWriter?: boolean;
+      } = {},
     ) => {
       await skillsFixture(page, {
         role: options.role ?? "admin",
-        usedByItems: USAGE,
+        usedByItems: options.withWriter
+          ? [...USAGE.slice(0, 3), WRITER_USAGE, ...USAGE.slice(3)]
+          : USAGE,
       });
-      const stub = await stubAgents(page, options.failures);
+      const stub = await stubAgents(
+        page,
+        options.failures,
+        options.withWriter ?? false,
+      );
       await page.goto(PAGE);
       const used = page.getByTestId("skill-used-by");
       await expect(used.getByText("Version 4, uses version 1")).toBeVisible();
@@ -449,23 +476,27 @@ for (
       await still(page, `skill-used-by-update-mixed-${viewport.name}`);
     });
 
-    test("a lost connection names the agents it left alone", async ({ page }) => {
+    test("a lost connection lists the agent that hit it and every one after it", async ({ page }) => {
       const { stub, used } = await open(page, {
         failures: { create: { [PLANNER]: 0 } },
+        withWriter: true,
       });
-      await used.getByRole("button", { name: "Update both to version 3" })
+      await used.getByRole("button", { name: "Update all 3 to version 3" })
         .click();
       await page.getByRole("alertdialog").getByRole("button", {
-        name: "Update 2 agents",
+        name: /^Update 3 agents/,
       }).click();
       const notice = used.getByRole("status");
-      await expect(notice).toContainText("Updated 1 of 2.");
+      await expect(notice).toContainText("Updated 1 of 3.");
       await expect(notice.getByRole("link", { name: "Planner" }))
         .toHaveAttribute("href", `/library/agents/${PLANNER}`);
-      await expect(notice).toContainText(
-        "Not updated: the connection was lost. Try again.",
-      );
+      await expect(notice.getByRole("link", { name: "Writer" }))
+        .toHaveAttribute("href", `/library/agents/${WRITER}`);
+      await expect(
+        notice.getByText("Not updated: the connection was lost. Try again."),
+      ).toHaveCount(2);
       expect(stub.activated.map((row) => row.agentId)).toEqual([REVIEWER]);
+      await still(page, `skill-used-by-update-lost-${viewport.name}`);
     });
 
     test("a failed save keeps the dialog open and says so", async ({ page }) => {
