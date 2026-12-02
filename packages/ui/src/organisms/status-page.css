@@ -48,6 +48,9 @@
   .ui-status-page {
     padding: var(--space-6) var(--space-4);
   }
+  .bakery-app-shell[data-main-inset="padded"] .ui-status-page {
+    padding-inline: var(--space-0);
+  }
   .ui-status-page__scene {
     inline-size: calc(var(--layout-field-label) + var(--space-10));
   }

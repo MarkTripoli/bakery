@@ -214,3 +214,16 @@ for (
     });
   });
 }
+
+test("on a very narrow screen a status page keeps one 16 px margin each side", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await organizationsAnswer(page, "ok");
+  await page.goto("/no-such-page");
+  const action = page.getByTestId("status-not-found").getByRole("button", {
+    name: "Go to Work",
+  });
+  await expect(action).toBeVisible();
+  const box = await action.boundingBox();
+  expect(Math.round(box!.x)).toBe(16);
+  expect(Math.round(box!.x + box!.width)).toBe(304);
+});
