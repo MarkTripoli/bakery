@@ -2,8 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { mockAuthenticatedSession } from "./helpers/mock-session.ts";
 import { laneBudgetMs } from "./helpers/lane-budget.ts";
+import { readsSettled } from "./helpers/reads-settled.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
 import { still } from "./helpers/stills.ts";
+import { pressEscapeRepeatedly } from "./helpers/press-escape.ts";
 
 registerPageHealth(test);
 
@@ -575,7 +577,6 @@ for (
           said: [
             "Backup requested",
             "Waiting for the backup service to start it.",
-            "It starts when the backup service picks it up.",
           ],
           button: "Backing up…",
         },
@@ -821,8 +822,22 @@ for (
       ).toBeVisible();
       await expect(page.getByRole("button", { name: "Back up now" }))
         .toHaveCount(0);
-      await expect(page.getByRole("link", { name: "Read the guide" }))
-        .toHaveAttribute("href", /docs\/runbooks\/backups\.md/);
+      const guide = page.getByRole("link", { name: "Read the guide" });
+      await expect(guide).toHaveAttribute(
+        "href",
+        /docs\/runbooks\/backups\.md/,
+      );
+      await expect(guide).toHaveAccessibleName(
+        "Read the guide (opens in a new tab)",
+      );
+      expect(
+        await guide.evaluate((link) => {
+          const label = document.createRange();
+          label.selectNodeContents(link.firstChild as Node);
+          return label.getClientRects().length;
+        }),
+      ).toBe(1);
+      await expect(guide).toHaveCSS("white-space", "nowrap");
       await accessible(page);
       await page.mouse.move(5, 5);
       await still(page, "backups-no-service");
@@ -865,6 +880,105 @@ for (
         .toContain("It has not signed in for the first time yet.");
     });
 
+    test("while the key is made the close button stays on the title line and waits", async ({ page }) => {
+      await fixture(page, {
+        status: {
+          runnerConfigured: false,
+          runnerLastUsedAt: null,
+          state: "failed",
+          lastGoodBackupAt: null,
+        },
+        runs: [],
+      });
+      const answer = Promise.withResolvers<void>();
+      await page.route(
+        (url) => url.pathname === "/v1/installation/backup-runner/credential",
+        async (route) => {
+          await answer.promise;
+          await route.fallback();
+        },
+      );
+      await page.goto("/installation/backups");
+      await page.getByRole("button", { name: "Make the key" }).click();
+      const dialog = page.getByRole("dialog", {
+        name: "The backup service key",
+      });
+      const title = dialog.getByRole("heading", {
+        name: "The backup service key",
+      });
+      const dismiss = dialog.locator(".ui-feedback-dismiss");
+      await expect(dialog).toHaveAttribute("aria-busy", "true");
+      await expect(dismiss).toBeDisabled();
+      const [heading, close] = [
+        (await title.boundingBox())!,
+        (await dismiss.boundingBox())!,
+      ];
+      expect(
+        Math.abs(
+          close.y + close.height / 2 - (heading.y + heading.height / 2),
+        ),
+      ).toBeLessThanOrEqual(4);
+      expect(close.x).toBeGreaterThanOrEqual(heading.x + heading.width);
+      await page.mouse.move(5, 5);
+      await still(page, "backups-key-making", dialog);
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      answer.resolve();
+      await expect(dialog.locator("[data-value='runner-key']")).toBeVisible();
+      await expect(dialog).not.toContainText(
+        "Tick this once you have copied the key.",
+      );
+      await expect(dismiss).toBeEnabled();
+      await dismiss.click();
+      await expect(dialog).toContainText(
+        "Tick this once you have copied the key.",
+      );
+      await dialog.getByRole("checkbox", { name: "I have copied it" }).check();
+      await dismiss.click();
+      await expect(dialog).toHaveCount(0);
+    });
+
+    for (const when of ["made", "shown"] as const) {
+      test(`Escape pressed again and again never loses the key while it is ${when}`, async ({ page }) => {
+        const sent = await fixture(page, {
+          status: {
+            runnerConfigured: false,
+            runnerLastUsedAt: null,
+            state: "failed",
+            lastGoodBackupAt: null,
+          },
+          runs: [],
+        });
+        const answer = Promise.withResolvers<void>();
+        await page.route(
+          (url) => url.pathname === "/v1/installation/backup-runner/credential",
+          async (route) => {
+            await answer.promise;
+            await route.fallback();
+          },
+        );
+        await page.goto("/installation/backups");
+        await page.getByRole("button", { name: "Make the key" }).click();
+        const dialog = page.getByRole("dialog", {
+          name: "The backup service key",
+        });
+        const key = dialog.locator("[data-value='runner-key']");
+        await expect(dialog).toHaveAttribute("aria-busy", "true");
+        if (when === "shown") {
+          answer.resolve();
+          await expect(key).toBeVisible();
+        }
+        await pressEscapeRepeatedly(page, dialog);
+        answer.resolve();
+        await expect(key).toBeVisible();
+        await dialog.getByRole("checkbox", { name: "I have copied it" })
+          .check();
+        await dialog.getByRole("button", { name: "Done" }).click();
+        await expect(dialog).toHaveCount(0);
+        expect(sent.credentials).toHaveLength(1);
+      });
+    }
+
     test("not an administrator: only the sentence, no page", async ({ page }) => {
       await fixture(page, { statusCode: 403 });
       await page.goto("/installation/backups");
@@ -884,12 +998,12 @@ for (
       await page.goto("/installation/backups");
       const failed = page.locator("[data-result='load-failed']");
       await expect(failed).toContainText("Backups could not be loaded.");
+      await readsSettled(() => served.statusReads.length);
+      const tryAgain = failed.getByRole("button", { name: "Try again" });
+      await expect(tryAgain).toBeVisible();
       const readsBefore = served.statusReads.length;
       served.stopRefusing();
-      const tryAgain = failed.getByRole("button", { name: "Try again" });
-      if (await tryAgain.isVisible()) {
-        await tryAgain.click({ timeout: 5_000 }).catch(() => undefined);
-      }
+      await tryAgain.click();
       await expect(page.locator("[data-notice='protected']")).toBeVisible();
       expect(served.statusReads.length).toBeGreaterThan(readsBefore);
     });
