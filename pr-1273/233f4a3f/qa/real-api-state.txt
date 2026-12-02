@@ -1,0 +1,7 @@
+QA real-server run at 233f4a3f (desktop, local Postgres 18, real API, Deno child; draft state read from the API after each step)
+A before 1 true false proposed
+A applied 2 false true applied
+A undone 3 true false
+A reloaded 3 true false
+B rejected 1 true false rejected
+columns: step, draft version, draft has step "first", draft has step "proposed", proposal status
