@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "c5e6cce0cc9d8951e580f1d592a35ab8b339e730"
+    "1a31062aa5c0ad18257b38345fda04545b83d18f"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab",
-  "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main c5e6cce0. The earlier approval for ce8b4dd3 and 2edb1573 is displaced.",
+  "targetCompatibilityDigest": "sha256:5b5d71ab1a40233588e0f99fa4f9bd279831a460f237c5014142522eee031a98",
+  "reason": "Rename the effect policy repository_revision to workspace_revision (#438), onto main 1a31062a. The earlier approval for c5e6cce0 is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "c5e6cce0cc9d8951e580f1d592a35ab8b339e730"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:25270bf19f8cf9a8cea75b993ea54f845f32962ffe818b59d3fa1e3d4ad3ddab",
+      "reason": "Maintenance operations say whether an Admin or auto-update started them (#1136), onto main c5e6cce0. The earlier approval for ce8b4dd3 and 2edb1573 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

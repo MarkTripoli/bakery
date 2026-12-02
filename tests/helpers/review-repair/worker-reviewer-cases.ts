@@ -924,7 +924,7 @@ export function registerWorkerReviewerCases(): void {
         // A profile that does not allow review evidence is rejected outright.
         const noReview = await reviewProfile({
           baseSha: rig.repository.baseSha,
-          allowedEffects: ["repository_revision", "evidence_only"],
+          allowedEffects: ["workspace_revision", "evidence_only"],
         });
         await assertRejects(
           () =>

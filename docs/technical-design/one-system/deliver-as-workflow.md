@@ -93,7 +93,7 @@ So today the review-and-repair loop lives only in the flat executor and the cont
    - its **named input slots**, each a pinned `ArtifactRef` of a declared kind, or a bounded list of them (section 4.3);
    - its **skills**, pinned versions only (the agent's bindings plus any the step adds, G13);
    - the **repository profile** revision pinned on the run;
-   - the **repository at a pinned commit**, read-only unless the action's effect policy is `repository_revision`.
+   - the **repository at a pinned commit**, read-only unless the action's effect policy is `workspace_revision`.
 
    That list is resolved once at step admission and frozen into `run_steps.input`; retries reuse it (`06-workflows-delivery-and-acceptance.md:88-90`, `14-artifacts.md:73`). Nothing else reaches the session: no earlier conversation, no other step's output stream, no "current" artifact pointer.
 3. **Transcripts are never handed on implicitly.** A step's output stream is archived as a transcript for people and audits (`06-workflows-delivery-and-acceptance.md:2524-2538`), but it is not an artifact kind any step can declare as an input by default, and a reviewer step cannot declare it at all (rule 4). What a later step needs from an earlier one must be in an artifact the earlier step was required to write.

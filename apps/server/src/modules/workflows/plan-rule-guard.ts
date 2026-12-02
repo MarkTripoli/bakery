@@ -90,7 +90,7 @@ function checkCoverage(input: WorkflowValueNode): Coverage {
 }
 
 const changesRevision = (action: string): boolean =>
-  ACTION_EFFECTS[action] === "repository_revision";
+  ACTION_EFFECTS[action] === "workspace_revision";
 
 /** True when any node at any depth runs an action that changes the revision. */
 function containsRevision(nodes: readonly WorkflowNode[]): boolean {
