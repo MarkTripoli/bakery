@@ -233,5 +233,7 @@ test.describe("Issues against the real API and the fake GitHub App", () => {
     await expect.poll(async () => (await sourcesOnServer())[0]?.enabled)
       .toBe(false);
     await expect(reading).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Refresh" })).toHaveCount(0);
+    await shot(page, "issues-real-off");
   });
 });

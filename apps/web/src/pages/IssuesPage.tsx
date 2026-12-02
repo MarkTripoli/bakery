@@ -188,21 +188,23 @@ export function IssuesPage() {
     if (source !== undefined) setSourceId(source.id);
   }, [sources.data, search.repository, scope.organizationId]);
 
+  const enabledSources =
+    sources.data?.items.filter((source) => source.enabled) ?? [];
   const refresh = useMutation({
     mutationKey: ["ticketSources.sync"],
     mutationFn: async () => {
-      const enabled = sources.data?.items.filter((source) => source.enabled) ??
-        [];
-      for (const source of enabled) {
+      const refusals: unknown[] = [];
+      for (const source of enabledSources) {
         const result = await api.tickets.sync({
           organizationId: scope.organizationId as string,
           sourceId: source.id,
           idempotencyKey: crypto.randomUUID(),
         });
-        if (!result.ok) throw result.error;
+        if (!result.ok) refusals.push(result.error);
       }
+      if (refusals.length > 0) throw refusals[0];
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
   const lastSyncedAt = (sources.data?.items ?? [])
@@ -211,7 +213,7 @@ export function IssuesPage() {
     .sort()
     .at(-1) ?? null;
   const age = ageOf(lastSyncedAt, Date.now());
-  const health = (sources.data?.items ?? []).map((source) => source.syncHealth);
+  const health = enabledSources.map((source) => source.syncHealth);
   const trouble = troubleOf(health);
 
   // The page's one action: in the top bar on a wide screen, under the title on a
@@ -219,14 +221,13 @@ export function IssuesPage() {
   const refreshButton = (
     <UI.Button
       variant="secondary"
-      disabled={refresh.isPending}
+      disabled={refresh.isPending || offline}
       onClick={() => refresh.mutate()}
     >
       {translate("issues.refresh" as never)}
     </UI.Button>
   );
-  const canRefresh = isAdmin && sources.isSuccess &&
-    sources.data.items.length > 0;
+  const canRefresh = isAdmin && sources.isSuccess && enabledSources.length > 0;
   // Administrators also reach Choose repositories from a button beside Refresh.
   const moreMenu = isAdmin && sources.isSuccess
     ? (
@@ -322,7 +323,7 @@ export function IssuesPage() {
           refusal={refusal}
           onDismiss={() => setRefusal(null)}
         />
-        {refresh.isError
+        {refresh.isError && enabledSources.length > 0
           ? (
             <UI.InlineNotice tone="error">
               {translate("issues.refreshFailed" as never)}
@@ -334,7 +335,7 @@ export function IssuesPage() {
             <IssuesTroubleBanner
               trouble={trouble}
               admin={isAdmin}
-              refreshing={refresh.isPending}
+              refreshDisabled={refresh.isPending || offline}
               onRefresh={() => refresh.mutate()}
             />
           )

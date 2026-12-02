@@ -5,6 +5,7 @@ import {
   OPEN,
   ready,
   type Seed,
+  SOURCE_ID,
   uuid,
 } from "./helpers/issues-fixture.ts";
 import { registerPageHealth } from "./helpers/page-health.ts";
@@ -240,6 +241,98 @@ for (
       await expect(reading).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
       expect(seen.syncs).toBe(1);
+    });
+
+    const syncsPath = (url: URL) =>
+      /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname);
+    const refused = {
+      status: 409,
+      contentType: "application/problem+json",
+      body: JSON.stringify({
+        type: "https://bakery.example/problems/test",
+        title: "Request refused",
+        detail: "Request refused.",
+        status: 409,
+        code: "STATE_CONFLICT",
+        retryable: false,
+        requestId: "00000000-0000-4000-8000-000000000999",
+      }),
+    };
+    const refreshFailed = (page: Page) =>
+      page.getByText("Bakery could not ask GitHub for new issues. Try again.");
+
+    test("with every repository switched off, no Refresh is offered", async ({ page }) => {
+      const seen = await issuesFixture(page, {
+        secondSource: true,
+        sources: "degraded",
+        sourcesOff: true,
+      });
+      await page.goto("/issues");
+      await expect(row(page, 201)).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Choose repositories" }),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Refresh" }))
+        .toHaveCount(0);
+      await expect(page.getByText(
+        "Bakery is having trouble reading GitHub. This list may be out of date.",
+      )).toHaveCount(0);
+      expect(seen.syncs).toBe(0);
+      await shot(page, "issues-all-off");
+    });
+
+    for (
+      const { which, sourceId } of [
+        { which: "first", sourceId: uuid(910) },
+        { which: "second", sourceId: SOURCE_ID },
+      ]
+    ) {
+      test(`when the ${which} repository refuses a Refresh, both are still asked and the list is read again`, async ({ page }) => {
+        const seen = await issuesFixture(page, { secondSource: true });
+        const asked: string[] = [];
+        await page.route(syncsPath, async (route) => {
+          const id = new URL(route.request().url()).pathname.split("/")[3]!;
+          asked.push(id);
+          if (id === sourceId) await route.fulfill(refused);
+          else await route.fallback();
+        });
+        await page.goto("/issues");
+        await expect(row(page, 201)).toBeVisible();
+        const listsBefore = seen.lists.length;
+        await page.getByRole("button", { name: "Refresh" }).click();
+        await expect(refreshFailed(page)).toBeVisible();
+        expect(asked).toEqual([uuid(910), SOURCE_ID]);
+        await expect.poll(() => seen.lists.length).toBeGreaterThan(listsBefore);
+        await expect(page.getByRole("button", { name: "Refresh" }))
+          .toBeEnabled();
+        if (which === "second") await shot(page, "issues-refresh-refused");
+      });
+    }
+
+    test("a Refresh refused because the repository was switched off leaves no Try again behind", async ({ page }) => {
+      const seen = await issuesFixture(page);
+      await page.route(syncsPath, async (route) => {
+        seen.sourcesOff = true;
+        await route.fulfill(refused);
+      });
+      await page.goto("/issues");
+      await expect(row(page, 201)).toBeVisible();
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(page.getByRole("button", { name: "Refresh" }))
+        .toHaveCount(0);
+      await expect(refreshFailed(page)).toHaveCount(0);
+    });
+
+    test("offline, neither Refresh can be pressed", async ({ page, context }) => {
+      await issuesFixture(page, { sources: "degraded" });
+      await page.goto("/issues");
+      await expect(row(page, 201)).toBeVisible();
+      const refresh = page.getByRole("button", { name: "Refresh" });
+      await expect(refresh).toHaveCount(2);
+      await context.setOffline(true);
+      for (const button of await refresh.all()) {
+        await expect(button).toBeDisabled();
+      }
     });
 
     test("Load more adds the next page and puts focus on the first issue it added", async ({ page }) => {

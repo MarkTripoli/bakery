@@ -3,17 +3,11 @@ import * as UI from "@bakery/ui";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { GitHubTrouble } from "./issue-state.ts";
 
-/**
- * What the Issues pages say when GitHub cannot be read as usual, from the
- * health of the repository's connection: degraded and not-yet-read offer
- * Refresh, an access GitHub no longer accepts offers Reconnect GitHub. Both
- * actions are administrators'; everyone else is told what is wrong.
- */
 export function IssuesTroubleBanner(
-  { admin, onRefresh, refreshing, subject = "list", trouble }: {
+  { admin, onRefresh, refreshDisabled, subject = "list", trouble }: {
     readonly admin: boolean;
-    readonly onRefresh: () => void;
-    readonly refreshing: boolean;
+    readonly onRefresh?: () => void;
+    readonly refreshDisabled: boolean;
     /** What the page shows: the list says "This list", an issue says "This issue". */
     readonly subject?: "list" | "issue";
     readonly trouble: GitHubTrouble;
@@ -31,10 +25,12 @@ export function IssuesTroubleBanner(
         {translate("issues.trouble.reconnect" as never)}
       </UI.Button>
     )
+    : onRefresh === undefined
+    ? undefined
     : (
       <UI.Button
         variant="secondary"
-        disabled={refreshing}
+        disabled={refreshDisabled}
         onClick={onRefresh}
       >
         {translate("issues.refresh" as never)}

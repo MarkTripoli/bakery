@@ -253,8 +253,7 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
       });
       if (!result.ok) throw result.error;
     },
-    onSuccess: () =>
-      void queryClient.invalidateQueries({ queryKey: ["protected"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["protected"] }),
   });
 
   const notFound = !wellFormed ||
@@ -642,9 +641,16 @@ export function IssuePage({ issueId }: { readonly issueId: string }) {
               trouble={trouble}
               subject="issue"
               admin={isAdmin}
-              refreshing={refresh.isPending}
-              onRefresh={() => refresh.mutate()}
+              refreshDisabled={refresh.isPending || offline}
+              onRefresh={source?.enabled ? () => refresh.mutate() : undefined}
             />
+          )
+          : null}
+        {refresh.isError && source?.enabled
+          ? (
+            <UI.InlineNotice tone="error">
+              {translate("issues.refreshFailed" as never)}
+            </UI.InlineNotice>
           )
           : null}
         <IssueWorkBanner

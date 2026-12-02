@@ -744,6 +744,44 @@ for (
       await shot(page, "issue-github-trouble");
     });
 
+    test("an issue whose repository is switched off offers no Refresh", async ({ page }) => {
+      await open(page, READY, { sources: "degraded", sourcesOff: true });
+      await expect(page.getByText(
+        "Bakery is having trouble reading GitHub. This issue may be out of date.",
+      )).toBeVisible();
+      await expect(page.getByRole("button", { name: "Refresh" }))
+        .toHaveCount(0);
+    });
+
+    test("a refused Refresh on an issue says so", async ({ page }) => {
+      await open(page, READY, { sources: "degraded" });
+      await page.route(
+        (url) => /^\/v1\/ticket-sources\/[^/]+\/syncs$/.test(url.pathname),
+        (route) =>
+          route.fulfill({
+            status: 409,
+            contentType: "application/problem+json",
+            body: JSON.stringify({
+              type: "https://bakery.example/problems/test",
+              title: "Request refused",
+              detail: "Request refused.",
+              status: 409,
+              code: "STATE_CONFLICT",
+              retryable: false,
+              requestId: uuid(999),
+            }),
+          }),
+      );
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(
+        page.getByText(
+          "Bakery could not ask GitHub for new issues. Try again.",
+        ),
+      ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Refresh" })).toBeEnabled();
+      await shot(page, "issue-refresh-refused");
+    });
+
     test("an access GitHub no longer accepts offers Reconnect GitHub", async ({ page }) => {
       await open(page, READY, { sources: "authRequired" });
       await expect(page.getByText(
