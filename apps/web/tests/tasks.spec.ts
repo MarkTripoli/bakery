@@ -1089,6 +1089,43 @@ test("inbox keeps results visible through reconnecting refresh", async ({ page, 
   await expect(inbox).toHaveAttribute("data-state", "ready");
 });
 
+test("a search typed while reconnecting keeps the results and the reconnecting state", async ({ page, context }) => {
+  let holdRefresh = false;
+  let release!: () => void;
+  const refresh = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/v1/tasks?*", async (route) => {
+    if (holdRefresh) await refresh;
+    await route.fulfill({
+      json: {
+        items: [{ ...task, title: "Reconnected task" }],
+        nextCursor: null,
+      },
+    });
+  });
+  await page.goto("/tasks");
+  const inbox = page.locator('[data-ui-component="taskInbox"]');
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  holdRefresh = true;
+  const search = await searchField(page);
+  await context.setOffline(true);
+  await expect(inbox).toHaveAttribute("data-state", "offline");
+  await context.setOffline(false);
+  await expect(inbox).toHaveAttribute("data-state", "reconnecting");
+  const searched = page.waitForRequest((request) =>
+    new URL(request.url()).searchParams.get("search") === "reconnect"
+  );
+  await search.fill("reconnect");
+  await searched;
+  await expect(inbox).toHaveAttribute("data-state", "reconnecting");
+  await expect(page.getByRole("link", { name: "Reconnected task" }))
+    .toBeVisible();
+  release();
+  await expect(inbox).toHaveAttribute("data-state", "ready");
+});
+
 test("invalid deep link never requests invented task identity", async ({ page }) => {
   let calls = 0;
   await page.route("**/v1/tasks/**", (route) => {
