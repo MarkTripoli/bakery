@@ -70,7 +70,7 @@ export const CONTENT_FACTORY_DEFINITION: WorkflowPresetDocument = Object
         needs: Object.freeze(["review"]),
         uses: "human.approval",
         with: Object.freeze({
-          prompt: "Approve the reviewed draft for publication.",
+          prompt: "Approve the reviewed draft.",
         }),
       }),
       Object.freeze({

@@ -48,7 +48,7 @@ import { TaskRunArtifactCard } from "./TaskRunArtifactCard.tsx";
 import { TaskStartRun } from "./TaskStartRun.tsx";
 import { RunPreviewCard } from "./RunPreviewCard.tsx";
 import { TaskSessionView } from "./task-session-view.tsx";
-import { questionOptions } from "./task-conversation/model.ts";
+import { isContentTask, questionOptions } from "./task-conversation/model.ts";
 import {
   QuestionAnswer,
   type QuestionAnswerProps,
@@ -639,6 +639,7 @@ function Detail(
             ? (
               <StepApprovalPane
                 key={task.currentRunId}
+                content={isContentTask(task)}
                 taskId={id}
                 runId={task.currentRunId}
                 layout={layout}
@@ -670,6 +671,7 @@ function Detail(
                 key={task.currentRunId}
                 taskId={id}
                 runId={task.currentRunId}
+                fromStepKey={isContentTask(task) ? "draft" : undefined}
                 connectivity={syncConnectivity}
               />
             </UI.Stack>
@@ -836,6 +838,7 @@ function TaskLiveReads(
     ? (
       <TaskRunSection
         key={runId}
+        content={isContentTask(task)}
         taskId={task.id}
         runId={runId}
         enabled={enabled}

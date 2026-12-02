@@ -127974,11 +127974,26 @@ export const clientManifest = {
                     }
                   ],
                   "description": "EvaluationPinDefinition.name may be null in this transport value."
+                },
+                "catalogKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                 }
               },
               "required": [
                 "definitionId",
-                "name"
+                "name",
+                "catalogKey"
               ],
               "additionalProperties": false,
               "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -128062,11 +128077,26 @@ export const clientManifest = {
                     }
                   ],
                   "description": "EvaluationPinDefinition.name may be null in this transport value."
+                },
+                "catalogKey": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 65536,
+                      "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                    },
+                    {
+                      "type": "null",
+                      "description": "Null indicates that the value is unavailable."
+                    }
+                  ],
+                  "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                 }
               },
               "required": [
                 "definitionId",
-                "name"
+                "name",
+                "catalogKey"
               ],
               "additionalProperties": false,
               "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."
@@ -129040,11 +129070,26 @@ export const clientManifest = {
                           }
                         ],
                         "description": "EvaluationPinDefinition.name may be null in this transport value."
+                      },
+                      "catalogKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                       }
                     },
                     "required": [
                       "definitionId",
-                      "name"
+                      "name",
+                      "catalogKey"
                     ],
                     "additionalProperties": false,
                     "description": "The definition the candidate pin names and its current name, for display; null when the pin names no definition."
@@ -129128,11 +129173,26 @@ export const clientManifest = {
                           }
                         ],
                         "description": "EvaluationPinDefinition.name may be null in this transport value."
+                      },
+                      "catalogKey": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 65536,
+                            "description": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
+                          },
+                          {
+                            "type": "null",
+                            "description": "Null indicates that the value is unavailable."
+                          }
+                        ],
+                        "description": "EvaluationPinDefinition.catalogKey may be null in this transport value."
                       }
                     },
                     "required": [
                       "definitionId",
-                      "name"
+                      "name",
+                      "catalogKey"
                     ],
                     "additionalProperties": false,
                     "description": "The definition the baseline pin names and its current name, for display; null without a baseline or when the pin names no definition."

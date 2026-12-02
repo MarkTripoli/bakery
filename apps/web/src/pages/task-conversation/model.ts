@@ -5,16 +5,43 @@ import type {
   QuestionResponse,
   TaskResponse,
 } from "../../api/client.ts";
+import { CONTENT_TASK_TYPE } from "../content-task.ts";
 
-export type StageId = "discuss" | "plan" | "implement" | "review";
+export type StageId =
+  | "discuss"
+  | "plan"
+  | "implement"
+  | "review"
+  | "draft"
+  | "approve";
 export type StageWait = "human_approval" | "automatic";
 
-export const STAGES: readonly StageId[] = [
+const BUILD_STAGES: readonly StageId[] = [
   "discuss",
   "plan",
   "implement",
   "review",
 ];
+
+const CONTENT_STAGES: readonly StageId[] = ["draft", "review", "approve"];
+
+export function isContentTask(task: TaskResponse): boolean {
+  return task.taskType === CONTENT_TASK_TYPE;
+}
+
+export function stagesOf(task: TaskResponse): readonly StageId[] {
+  return isContentTask(task) ? CONTENT_STAGES : BUILD_STAGES;
+}
+
+export function contentStage(
+  task: TaskResponse,
+  stepKeys: readonly string[],
+): StageId {
+  if (task.status === "completed" || stepKeys.includes("approve")) {
+    return "approve";
+  }
+  return stepKeys.includes("review") ? "review" : "draft";
+}
 
 export type PlanBody = Readonly<{
   title: string;
@@ -60,6 +87,9 @@ export function planPolicy(task: TaskResponse): StageWait {
  * policy when the task stored one. Discuss and implement run automatically.
  */
 export function stageWait(task: TaskResponse, stage: StageId): StageWait {
+  if (isContentTask(task)) {
+    return stage === "approve" ? "human_approval" : "automatic";
+  }
   if (stage === "plan") return planPolicy(task);
   const policy = task.approvalPolicy;
   return stage === "review" && isRecord(policy) &&

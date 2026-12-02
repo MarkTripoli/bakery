@@ -37,11 +37,11 @@ import {
 import {
   composerLabels,
   composerSetupReasons,
-  CONTENT_TASK_TYPE,
   isRepositoryFreePreset,
   presetCopy,
   validBudget,
 } from "./task-composer-labels.ts";
+import { CONTENT_TASK_TYPE } from "./content-task.ts";
 import {
   admissionRefusal,
   writeAdmissionRefusal,

@@ -11,8 +11,6 @@ const PROJECTS_REASONS: ReadonlySet<TaskComposerSetupReason> = new Set([
   "no_active_profile",
 ]);
 
-export const CONTENT_TASK_TYPE = "content";
-
 export function isRepositoryFreePreset(presetId: string): boolean {
   return presetId === "content-factory";
 }

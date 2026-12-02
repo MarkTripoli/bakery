@@ -561,11 +561,11 @@ function deliverPreset(id: DeliverTemplateId): WorkflowPresetDefinition {
 function contentFactoryPreset(): WorkflowPresetDefinition {
   return Object.freeze({
     id: "content-factory",
-    revision: 1,
+    revision: 2,
     slug: "preset:content-factory",
     nameKey: "workflowPresets.contentFactory.name",
     defaultBudgetLimitUsd: "10.00",
-    digest: "efa87ac2ee96e74fc335ebb95978386bbab76dc90e33326f39944ec3706b62c4",
+    digest: "d9d929537d8d8c30a4b0a40027c88b940aaff072bc48cc912088d1dada333fd3",
     sourceYaml: JSON.stringify(CONTENT_FACTORY_DEFINITION, null, 2),
     spec: CONTENT_FACTORY_DEFINITION,
     stages: Object.freeze([]),

@@ -1,18 +1,23 @@
 import * as UI from "@bakery/ui";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
-import { type Person, type StageId, STAGES, type StageWait } from "./model.ts";
+import { type Person, type StageId, type StageWait } from "./model.ts";
 
 export type StageStripProps = Readonly<{
+  stages: readonly StageId[];
   current: StageId;
   wait: (stage: StageId) => StageWait;
   /** Phone chips with a summary line instead of the stage cards. */
   compact?: boolean;
   people?: readonly Person[];
-  planningOnly: boolean;
-  planningOnlyDisabled: boolean;
-  planningOnlyFailed: boolean;
+  planning?: PlanningOnlyControl;
+}>;
+
+export type PlanningOnlyControl = Readonly<{
+  on: boolean;
+  disabled: boolean;
+  failed: boolean;
   runCurrent: boolean;
-  onPlanningOnly: (value: boolean) => void;
+  onChange: (value: boolean) => void;
 }>;
 
 export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
@@ -26,22 +31,14 @@ export function planningOnlyHintKey(on: boolean, runCurrent: boolean) {
     : "tasks.conversation.stage.planningOnlyHint.off";
 }
 
-/**
- * The fixed build workflow stages with the policy each waits on, and the
- * planning-only switch. Only server state is shown; the strip owns no
- * workflow state of its own.
- */
 export function StageStrip(
   {
     compact = false,
     people = [],
+    stages,
     current,
     wait,
-    planningOnly,
-    planningOnlyDisabled,
-    planningOnlyFailed,
-    runCurrent,
-    onPlanningOnly,
+    planning,
   }: StageStripProps,
 ) {
   const { translate: t } = useI18n();
@@ -78,7 +75,7 @@ export function StageStrip(
           )
           : undefined}
         label={t("tasks.conversation.stage.label")}
-        stages={STAGES.map((stage, index) => {
+        stages={stages.map((stage, index) => {
           const name = t(`tasks.conversation.stage.${stage}`);
           const number = String(index + 1);
           return {
@@ -94,23 +91,23 @@ export function StageStrip(
             current: stage === current,
           };
         })}
-        trailing={compact ? undefined : (
+        trailing={compact || !planning ? undefined : (
           <UI.Switch
             aria-describedby="stage-planning-only-hint"
-            checked={planningOnly}
-            disabled={planningOnlyDisabled}
-            onChange={(event) => onPlanningOnly(event.currentTarget.checked)}
+            checked={planning.on}
+            disabled={planning.disabled}
+            onChange={(event) => planning.onChange(event.currentTarget.checked)}
           >
             {t("tasks.conversation.stage.planningOnly")}
           </UI.Switch>
         )}
       />
-      {!compact && (
+      {!compact && planning && (
         <UI.Text id="stage-planning-only-hint" variant="hint">
-          {t(planningOnlyHintKey(planningOnly, runCurrent))}
+          {t(planningOnlyHintKey(planning.on, planning.runCurrent))}
         </UI.Text>
       )}
-      {planningOnlyFailed && (
+      {planning?.failed && (
         <UI.InlineNotice tone="warning">
           {t("tasks.conversation.stage.planningOnlyFailed")}
         </UI.InlineNotice>

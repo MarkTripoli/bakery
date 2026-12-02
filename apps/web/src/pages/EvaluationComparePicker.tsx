@@ -8,6 +8,7 @@ import { useProtectedScope } from "../app/query-scope-context.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { olderFirst, pickerSections } from "./library/evaluations-compare.ts";
+import { useBuiltInNames } from "./library/built-in-names.ts";
 import { gateLine, pinTitle, runBadge } from "./library/evaluations-state.ts";
 
 export const COMPARE_OPENER = "evaluation-compare-opener";
@@ -19,13 +20,14 @@ function RunChoices(
   },
 ) {
   const { translate, locale, timeZone } = useI18n();
+  const named = useBuiltInNames();
   const when = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(
       new Date(iso),
     );
   return (
     <UI.Stack gap="none" role="list">
-      {runs.map((run) => {
+      {runs.map(named).map((run) => {
         const words = pinTitle(run.candidate, run.candidateDefinition);
         const title = translate(words.key, words.values);
         const badge = runBadge(run);

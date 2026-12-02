@@ -27,6 +27,7 @@ import {
   questionsQueryOptions,
   repositoryQueryOptions,
   runQueryOptions,
+  runStepsListQueryOptions,
 } from "../../api/query.ts";
 import { useLiveEvents } from "../../api/use-live-events.ts";
 import { useConnectivity } from "../../app/connectivity.ts";
@@ -58,14 +59,17 @@ import {
   approvalFor,
   chronological,
   commandFailure,
+  contentStage,
   currentStage,
   expiredApproval,
+  isContentTask,
   latestRevision,
   participantsOf,
   planBody,
   type PlanRefusal,
   planRefusal,
   questionOptions,
+  stagesOf,
   stageWait,
 } from "./model.ts";
 import {
@@ -477,13 +481,30 @@ export function TaskConversation(
   );
   const sectionError = !sectionForbidden &&
     sectionReads.some((read) => read.isError);
-  const stage = currentStage(
-    task,
-    revision,
-    (questions.data?.items ?? []).some((question) =>
-      question.kind !== "approval" && question.status === "open"
-    ),
-  );
+  const content = isContentTask(task);
+  const contentSteps = useQuery({
+    ...runStepsListQueryOptions(api, scope, task.currentRunId ?? "", {
+      cursor: undefined,
+      limit: 25,
+    }),
+    enabled: enabled && content && task.currentRunId !== null,
+    refetchInterval: poll,
+  });
+  const stage = content
+    ? contentStage(
+      task,
+      (contentSteps.data?.items ?? []).map((step) => step.stepKey),
+    )
+    : currentStage(
+      task,
+      revision,
+      (questions.data?.items ?? []).some((question) =>
+        question.kind !== "approval" && question.status === "open"
+      ),
+    );
+  const paneHeading = content
+    ? t("tasks.conversation.details.heading")
+    : t("tasks.conversation.plan.heading");
   const openQuestions = (questions.data?.items ?? []).filter((question) =>
     question.kind !== "approval"
   ).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -631,6 +652,12 @@ export function TaskConversation(
       >
         <UI.Skeleton shape="row" />
       </UI.Stack>
+    )
+    : content && !shownQuestions[0]
+    ? (
+      <UI.Button variant="text" onClick={() => setPlanOpen(true)}>
+        {t("tasks.conversation.details.open")}
+      </UI.Button>
     )
     : (
       <UI.PlanSummaryCard
@@ -793,17 +820,17 @@ export function TaskConversation(
         {!phone && !renderStepReview?.("rail") && (
           <ShellSlot name="inspector" size="medium">
             <UI.SessionPane
-              label={t("tasks.conversation.plan.heading")}
+              label={paneHeading}
               layout="sections"
               header={
                 <>
-                  <UI.IconGlyph name="plan" />
+                  <UI.IconGlyph name={content ? "file" : "plan"} />
                   <UI.Text>
                     {revision
                       ? t("tasks.conversation.plan.revision", {
                         revision: String(revision.revision),
                       })
-                      : t("tasks.conversation.plan.heading")}
+                      : paneHeading}
                   </UI.Text>
                 </>
               }
@@ -817,29 +844,31 @@ export function TaskConversation(
           <UI.Sheet
             open={planOpen}
             onOpenChange={setPlanOpen}
-            title={t("tasks.conversation.plan.heading")}
+            title={paneHeading}
             dismissLabel={t("tasks.conversation.sheet.close")}
             data-ui-region="plan-sheet"
           >
-            <UI.PaneSection ruled>
-              <UI.Stack gap="tight">
-                <UI.Switch
-                  aria-describedby="stage-planning-only-hint-phone"
-                  checked={planningPending ?? task.planningOnly ?? false}
-                  disabled={planningPending !== null || !online}
-                  onChange={(event) =>
-                    void setPlanningOnly(event.currentTarget.checked)}
-                >
-                  {t("tasks.conversation.stage.planningOnly")}
-                </UI.Switch>
-                <UI.Text id="stage-planning-only-hint-phone" variant="hint">
-                  {t(planningOnlyHintKey(
-                    planningPending ?? task.planningOnly ?? false,
-                    runActive || runBlocked,
-                  ))}
-                </UI.Text>
-              </UI.Stack>
-            </UI.PaneSection>
+            {!content && (
+              <UI.PaneSection ruled>
+                <UI.Stack gap="tight">
+                  <UI.Switch
+                    aria-describedby="stage-planning-only-hint-phone"
+                    checked={planningPending ?? task.planningOnly ?? false}
+                    disabled={planningPending !== null || !online}
+                    onChange={(event) =>
+                      void setPlanningOnly(event.currentTarget.checked)}
+                  >
+                    {t("tasks.conversation.stage.planningOnly")}
+                  </UI.Switch>
+                  <UI.Text id="stage-planning-only-hint-phone" variant="hint">
+                    {t(planningOnlyHintKey(
+                      planningPending ?? task.planningOnly ?? false,
+                      runActive || runBlocked,
+                    ))}
+                  </UI.Text>
+                </UI.Stack>
+              </UI.PaneSection>
+            )}
             {paneContent}
             {coordinationLink && (
               <UI.PaneSection>
@@ -889,13 +918,16 @@ export function TaskConversation(
               <StageStrip
                 compact={phone}
                 people={people}
+                stages={stagesOf(task)}
                 current={stage}
                 wait={(id) => stageWait(task, id)}
-                planningOnly={planningPending ?? task.planningOnly ?? false}
-                planningOnlyDisabled={planningPending !== null || !online}
-                planningOnlyFailed={planningFailed}
-                runCurrent={runActive || runBlocked}
-                onPlanningOnly={(value) => void setPlanningOnly(value)}
+                planning={content ? undefined : {
+                  on: planningPending ?? task.planningOnly ?? false,
+                  disabled: planningPending !== null || !online,
+                  failed: planningFailed,
+                  runCurrent: runActive || runBlocked,
+                  onChange: (value) => void setPlanningOnly(value),
+                }}
               />
               {banner}
             </>

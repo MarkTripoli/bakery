@@ -149,7 +149,7 @@ Deno.test("two versions of one named thing read as one title, anything else as t
     name: string | null,
   ) => ({
     candidate: { kind: "agent", id: definitionId, version },
-    candidateDefinition: { definitionId, name },
+    candidateDefinition: { definitionId, name, catalogKey: null },
   });
   const nameOf = () => ({
     key: "library.evaluations.title.versionUnversioned" as const,

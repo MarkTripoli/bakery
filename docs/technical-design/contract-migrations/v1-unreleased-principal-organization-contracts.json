@@ -1,13 +1,23 @@
 {
   "id": "v1-unreleased-principal-organization-contracts",
   "fromBaseRefs": [
-    "52123eaec678e5bed4a665a192c3fc5be242713e"
+    "c2ba1023e31fda5cb230297aec915b823bc2cd50"
   ],
   "status": "approved",
   "allowBreaking": true,
-  "targetCompatibilityDigest": "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b",
-  "reason": "Written content runs without a repository (#442): availability gains four default-agent reasons and the preset lists gain content-factory, onto main 52123eae. The earlier approval for dacd3c45 is displaced.",
+  "targetCompatibilityDigest": "sha256:be4e858046b3767022bbebaaa50896526b7faa84c8dbaad0a2ceb339a687f685",
+  "reason": "Evaluation pin definitions say which built-in workflow they stand for (#442): EvaluationPinDefinition gains a required, nullable catalogKey, onto main c2ba1023. The earlier approval for 52123eae is displaced.",
   "priorApprovals": [
+    {
+      "id": "v1-unreleased-principal-organization-contracts",
+      "fromBaseRefs": [
+        "52123eaec678e5bed4a665a192c3fc5be242713e"
+      ],
+      "status": "displaced",
+      "allowBreaking": true,
+      "targetCompatibilityDigest": "sha256:f0621aca7c83114016cb0c573ffeced16c4e942d617636525679709e84111f5b",
+      "reason": "Written content runs without a repository (#442): availability gains four default-agent reasons and the preset lists gain content-factory, onto main 52123eae. The earlier approval for dacd3c45 is displaced."
+    },
     {
       "id": "v1-unreleased-principal-organization-contracts",
       "fromBaseRefs": [

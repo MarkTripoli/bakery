@@ -9026,5 +9026,16 @@
   "settings.defaultAgents.saveError": "⟪Default agents were not saved. Try again.⟫",
   "settings.defaultAgents.readOnly": "⟪Only an organization administrator can change these.⟫",
   "settings.defaultAgents.none": "⟪No agent is turned on in this organization yet.⟫",
-  "settings.defaultAgents.openMachines": "⟪Open Machines⟫"
+  "settings.defaultAgents.openMachines": "⟪Open Machines⟫",
+  "tasks.conversation.stage.draft": "⟪Draft⟫",
+  "tasks.conversation.stage.approve": "⟪Approve⟫",
+  "tasks.conversation.details.heading": "⟪Details⟫",
+  "tasks.conversation.details.open": "⟪Task details and people⟫",
+  "tasks.stepApproval.content.title": "⟪Draft⟫",
+  "tasks.stepApproval.content.line": "⟪The draft needs your approval before Bakery publishes it.⟫",
+  "tasks.stepApproval.content.review": "⟪Review the draft⟫",
+  "tasks.stepApproval.content.changesTitle": "⟪Ask for changes to the draft?⟫",
+  "tasks.stepApproval.content.rejectTitle": "⟪Reject the draft?⟫",
+  "tasks.stepApproval.content.rejectBody": "⟪This ends the run, and nothing is published. Your decision is recorded on the task.⟫",
+  "tasks.stepApproval.content.rejected": "⟪{name} rejected the draft.⟫"
 }

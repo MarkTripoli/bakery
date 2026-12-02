@@ -39641,19 +39641,23 @@
     "EvaluationPinDefinition": {
       "fields": [
         "definitionId",
-        "name"
+        "name",
+        "catalogKey"
       ],
       "fieldTypes": {
         "definitionId": "uuid",
-        "name": "string|null"
+        "name": "string|null",
+        "catalogKey": "string|null"
       },
       "nullableFields": [
-        "name"
+        "name",
+        "catalogKey"
       ],
       "description": "The definition an evaluation pin names, for display: the pin stays the record of what was measured.",
       "fieldDescriptions": {
         "definitionId": "The agent or workflow definition the pin names, for linking to it.",
-        "name": "Its current name; null when this organization cannot resolve it."
+        "name": "Its current name; null when this organization cannot resolve it.",
+        "catalogKey": "The built-in workflow a saved definition stands for, so a page can use its plain name; null for agents and for anything a person made or copied."
       }
     },
     "EvaluationBatch": {

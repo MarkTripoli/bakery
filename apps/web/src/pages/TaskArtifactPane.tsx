@@ -34,21 +34,11 @@ function isForbidden(error: unknown): boolean {
     (error.problem as { status?: number }).status === 403;
 }
 
-/**
- * This run's artifact beside its session: the first task artifact with a
- * version published by one of the run's steps, preferring patches, together
- * with its immutable versions and a bounded plain-text extract of the
- * selected one. Patches win when the run owns both a patch and another type
- * (the task brief is a markdown document the brief step publishes before any
- * patch exists). Diffs (`text/x-diff`) are not extractable media, so their
- * pane shows metadata, download and open with the unavailable-preview copy.
- * Bytes never become HTML, and nothing here fabricates a version or text the
- * server did not return.
- */
 export function TaskArtifactPane(
-  { taskId, runId, connectivity = "online" }: {
+  { taskId, runId, fromStepKey, connectivity = "online" }: {
     taskId: string;
     runId: string;
+    fromStepKey?: string;
     connectivity?: DurableSyncConnectivity;
   },
 ) {
@@ -114,7 +104,12 @@ export function TaskArtifactPane(
   ).sort((a, b) =>
     (a.artifactType === "patch" ? 0 : 1) - (b.artifactType === "patch" ? 0 : 1)
   );
-  const stepIds = steps.data ?? [];
+  const stepIds = fromStepKey === undefined
+    ? steps.data ?? []
+    : stepNames.data?.items.filter((item) => item.stepKey === fromStepKey)
+      .map((item) => item.id) ?? [];
+  const stepsUnread = steps.data === undefined ||
+    (fromStepKey !== undefined && stepNames.isPending);
   // Candidates unlock one at a time, in list order.
   const [unlocked, setUnlocked] = useState(1);
   const versionQueries = useQueries({
@@ -170,7 +165,7 @@ export function TaskArtifactPane(
   const versions = matchIndex >= 0
     ? versionQueries[matchIndex]!
     : { data: undefined, error: null, isPending: false };
-  const resolving = steps.data === undefined ||
+  const resolving = stepsUnread ||
     (matchIndex < 0 && (versionQueries.some((q) => q.isPending) ||
       !pageSettled || unlocked < candidates.length ||
       (nextCursor !== null && cursors.length < 20)));

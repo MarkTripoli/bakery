@@ -167,6 +167,7 @@ const run = (
   candidateDefinition: {
     definitionId: IDS.workflow,
     name: "Reviewed coding",
+    catalogKey: null,
   },
   baseline: null,
   baselineDefinition: null,
@@ -344,7 +345,11 @@ export async function evaluationsFixture(
     run(IDS.running, 1, {
       state: "running",
       candidate: { kind: "agentVersion", id: IDS.agent, version: 3 },
-      candidateDefinition: { definitionId: IDS.agent, name: "Reviewer" },
+      candidateDefinition: {
+        definitionId: IDS.agent,
+        name: "Reviewer",
+        catalogKey: null,
+      },
       measuredCount: 4,
       counts: { ...ZERO, passed: 3, failed: 1, missing: 6 },
       gate: {
@@ -361,11 +366,16 @@ export async function evaluationsFixture(
       baselineDefinition: {
         definitionId: IDS.workflow,
         name: "Reviewed coding",
+        catalogKey: null,
       },
     }),
     run(IDS.notMet, 3, {
       candidate: { kind: "agentVersion", id: IDS.agent, version: 2 },
-      candidateDefinition: { definitionId: IDS.agent, name: "Reviewer" },
+      candidateDefinition: {
+        definitionId: IDS.agent,
+        name: "Reviewer",
+        catalogKey: null,
+      },
       counts: { ...ZERO, passed: 6, failed: 4 },
       gate: {
         decision: "not_met",
@@ -417,7 +427,11 @@ export async function evaluationsFixture(
     run(IDS.noName, 7, {
       candidate: { kind: "agentVersion", id: uuid(998), version: 4 },
       // The pin names a definition the server cannot name.
-      candidateDefinition: { definitionId: uuid(998), name: null },
+      candidateDefinition: {
+        definitionId: uuid(998),
+        name: null,
+        catalogKey: null,
+      },
     }),
     run(IDS.everyState, 8, {
       state: "completed_with_errors",
