@@ -629,6 +629,62 @@ Deno.test("a package file the source read skipped for its size or a limit is a r
   assertEquals(readinessWhenEveryRunnableCheckPasses(config), "blocked");
 });
 
+Deno.test("a script whose file the source read skipped names that file in its own optional row, not the package file", async () => {
+  const envelope = await source({
+    "package.json": JSON.stringify({
+      scripts: {
+        check: "node --check main.js",
+        linked: "node --check scripts/linked.mjs",
+        vendored: "deno check vendor/a.ts vendor/b.ts",
+      },
+    }),
+    "deno.json": "{}",
+    "main.js": "const answer = 42;",
+  });
+  envelope.source.skipped = {
+    count: 2,
+    entries: [
+      { path: "scripts/linked.mjs", reason: "symlink" },
+      { path: "vendor/b.ts", reason: "too_large" },
+    ],
+  };
+  const config = deriveRepositoryInspectionConfig(baseline, envelope);
+  const skipped = config.checkPolicy.checks.find((check) =>
+    check.id === "manifest.skipped"
+  );
+  assertEquals(skipped, {
+    id: "manifest.skipped",
+    template: "unsupported.v1",
+    tool: null,
+    paths: ["scripts/linked.mjs", "vendor/b.ts"],
+    required: false,
+    count: 2,
+  });
+  assertEquals(
+    config.checkPolicy.checks.some((check) =>
+      check.id === "manifest.unsupported"
+    ),
+    false,
+  );
+  assertEquals(readinessWhenEveryRunnableCheckPasses(config), "eligible");
+});
+
+Deno.test("a script pointing at a file that is simply missing still marks its package file as not runnable", async () => {
+  const config = deriveRepositoryInspectionConfig(
+    baseline,
+    await source({
+      "package.json": JSON.stringify({
+        scripts: { check: "node --check scripts/gone.mjs" },
+      }),
+    }),
+  );
+  assertEquals(
+    config.checkPolicy.checks.some((check) => check.id === "manifest.skipped"),
+    false,
+  );
+  assertEquals(manifestChecks(config), [scriptsNotRun("package.json")]);
+});
+
 Deno.test("seventy-five package files with scripts Bakery cannot run make one optional row counting all of them", async () => {
   const files: Record<string, string> = {};
   for (let index = 0; index < 75; index++) {
