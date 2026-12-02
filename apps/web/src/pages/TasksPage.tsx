@@ -2,6 +2,7 @@ import {
   type MouseEvent,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -38,7 +39,7 @@ import { useConnectivity } from "../app/connectivity.ts";
 import { useShellViewport } from "../app/responsive.ts";
 import { ShellFlushMain, ShellSlot } from "../shell/shell-slots.tsx";
 import { focusAfterPaint } from "../app/focus.ts";
-import { NewTaskComposer } from "./NewTaskComposer.tsx";
+import { type ComposerDraft, NewTaskComposer } from "./NewTaskComposer.tsx";
 import { MenuPicker } from "../screens/MenuPicker.tsx";
 import { TaskArtifactPane } from "./TaskArtifactPane.tsx";
 import { TaskRunSection } from "./TaskRunSection.tsx";
@@ -98,6 +99,10 @@ export function TasksPage(
   const scopeRestore = useRestoreOrganizationScope();
   const phone = useShellViewport() === "phone";
   const scopeKey = `${scope.sessionGeneration}:${scope.organizationId}`;
+  const draft = useMemo(
+    (): { current: ComposerDraft | null } => ({ current: null }),
+    [scopeKey, composing],
+  );
   if (composing && phone) {
     // Phones get the composer as a full page, not a panel beside the queue.
     return (
@@ -113,7 +118,7 @@ export function TasksPage(
             <UI.IconGlyph name="plus" size="large" />
           </RouterLink>
         </ShellSlot>
-        <NewTaskComposer key={scopeKey} layout="sheet" />
+        <NewTaskComposer key={scopeKey} draft={draft} layout="sheet" />
       </>
     );
   }
@@ -121,7 +126,9 @@ export function TasksPage(
     ? (
       <Inbox
         key={scopeKey}
-        composer={composing ? <NewTaskComposer layout="rail" /> : undefined}
+        composer={composing
+          ? <NewTaskComposer draft={draft} layout="rail" />
+          : undefined}
         scopeRestore={scopeRestore}
       />
     )

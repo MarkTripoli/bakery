@@ -100,6 +100,10 @@ export function OrganizationDefaultAgentsPage() {
       );
       discard();
       setOutcome("saved");
+      await queryClient.invalidateQueries({
+        predicate: ({ queryKey: key }) =>
+          key[0] === "protected" && key[3] === "workflowPresets.list",
+      });
       return;
     }
     if (

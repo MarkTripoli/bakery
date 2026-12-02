@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { RouterLink } from "../app/router-link.tsx";
@@ -48,6 +48,13 @@ import {
 } from "./run-admission-refusal.ts";
 
 type Values = UI.TaskComposerValues;
+
+export type ComposerDraft = Readonly<{
+  values: Values;
+  planFirst: boolean;
+  approval: boolean;
+  budgetTyped: boolean;
+}>;
 
 const TASK_TITLE_LIMIT = 500;
 
@@ -116,7 +123,10 @@ function useOnlineStatus(onBack: () => Promise<unknown>) {
  * same-key retry whenever the server's outcome is unknown.
  */
 export function NewTaskComposer(
-  { layout }: { layout: "rail" | "sheet" },
+  { draft, layout }: {
+    draft: RefObject<ComposerDraft | null>;
+    layout: "rail" | "sheet";
+  },
 ) {
   const api = useBakeryApi();
   const scope = useProtectedScope();
@@ -138,14 +148,15 @@ export function NewTaskComposer(
     [intentKey, store],
   );
   const record = useRef<IntentRecord<ComposerSubmission> | null>(initial);
+  const kept = initial?.submission ? null : draft.current;
   const [values, setValues] = useState<Values>(() =>
-    initial?.submission ? valuesFrom(initial.submission) : EMPTY
+    initial?.submission ? valuesFrom(initial.submission) : kept?.values ?? EMPTY
   );
   const [phase, setPhase] = useState<UI.TaskComposerSubmitState>(() =>
     initial?.submission ? "unknown" : "idle"
   );
   const [planFirst, setPlanFirst] = useState(
-    () => initial?.submission?.run === null,
+    () => kept?.planFirst ?? initial?.submission?.run === null,
   );
   const [branchChangedFor, setBranchChangedFor] = useState<string | null>(null);
   const branchNotice = useRef<HTMLDivElement>(null);
@@ -167,7 +178,7 @@ export function NewTaskComposer(
   const [descriptionRefusals, setDescriptionRefusals] = useState(0);
   const [briefMissing, setBriefMissing] = useState(false);
   const [approval, setApproval] = useState(
-    () => initial?.submission?.run?.gates !== "none",
+    () => kept?.approval ?? initial?.submission?.run?.gates !== "none",
   );
   const alive = useRef(true);
   useEffect(() => {
@@ -203,7 +214,10 @@ export function NewTaskComposer(
   const offersRepositoryFree =
     presets.data?.items.some((item) => isRepositoryFreePreset(item.id)) ===
       true;
-  const [budgetTyped, setBudgetTyped] = useState(false);
+  const [budgetTyped, setBudgetTyped] = useState(kept?.budgetTyped ?? false);
+  useEffect(() => {
+    draft.current = { values, planFirst, approval, budgetTyped };
+  }, [draft, values, planFirst, approval, budgetTyped]);
   const change = (field: keyof Values, value: string) => {
     if (field === "budget") setBudgetTyped(true);
     if (field === "title") setTitleCount(null);

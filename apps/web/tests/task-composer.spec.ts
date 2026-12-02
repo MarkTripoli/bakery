@@ -789,6 +789,41 @@ test("a reload during an unknown outcome restores the frozen draft and its inten
   expect(seen.runs[1]).toEqual(seen.runs[0]);
 });
 
+test("what was typed stays when the window crosses the phone width and back", async ({ page }) => {
+  await mockComposer(page, { presets: [preset(), writtenContent()] });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/tasks/new");
+  await field.repository(page).selectOption(repositoryId);
+  await field.preset(page).selectOption("content-factory");
+  await field.title(page).fill("Release notes");
+  await brief(page).fill("Release notes for administrators, one page.");
+  await field.budget(page).fill("7.50");
+  for (
+    const size of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]
+  ) {
+    await page.setViewportSize(size);
+    await expect(field.preset(page)).toHaveValue("content-factory");
+    await expect(field.title(page)).toHaveValue("Release notes");
+    await expect(brief(page)).toHaveValue(
+      "Release notes for administrators, one page.",
+    );
+    await expect(field.budget(page)).toHaveValue("7.50");
+  }
+});
+
+test("a composer left for the task list opens empty again", async ({ page }) => {
+  await mockComposer(page);
+  await page.goto("/tasks");
+  await page.getByRole("link", { name: "New task", exact: true })
+    .or(page.getByRole("button", { name: "New task", exact: true }))
+    .first().click();
+  await fill(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await page.goForward();
+  await expect(field.title(page)).toHaveValue("");
+});
+
 test("Discard drops the draft and the stored intent", async ({ page }) => {
   await mockComposer(page, {
     runReply: (route) => route.abort("failed"),
