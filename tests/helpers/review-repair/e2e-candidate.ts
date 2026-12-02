@@ -42,7 +42,7 @@ export const LOOP_COMMANDS: readonly LoopCommand[] = Object.freeze([
 export const LOOP_EFFECTS = Object.freeze(
   [
     "artifact_only",
-    "repository_revision",
+    "workspace_revision",
     "evidence_only",
     "review_evidence",
   ] as const,
