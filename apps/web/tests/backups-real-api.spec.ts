@@ -90,6 +90,12 @@ test.describe("Backups and restore against the real API", () => {
     await page.getByRole("button", { name: "Back up now" }).click();
     await expect.poll(async () => (await status()).waitingRunId).not.toBeNull();
     const asked = (await status()).waitingRunId;
+    await expect(
+      page.getByText("Waiting for the backup service to start it."),
+    ).toBeVisible();
+    await expect(
+      page.getByText("It starts when the backup service picks it up."),
+    ).toHaveCount(0);
     await shot(page, "backups-real-waiting");
 
     const claim = await asBackupService<
@@ -188,6 +194,8 @@ test.describe("Backups and restore against the real API", () => {
     expect(after.body.releasedAt).not.toBeNull();
     await page.reload();
     await expect(page.getByText("Restore finished")).toBeVisible();
+    await expect(page.getByText(/then look at the 3 held outside actions\.$/))
+      .toBeVisible();
     await shot(page, "backups-real-restore-finished");
   });
 

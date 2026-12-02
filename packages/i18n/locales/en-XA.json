@@ -5768,7 +5768,6 @@
   "installation.restore.finished.title": "⟦Ŕëšŧôŕë ƒïñïšĥëð ŧëš⟧",
   "installation.restore.finished.body": "⟦Ŧĥë ĥôļð ĥàš ëñðëð. Ɓàķëŕÿ ïš ŧàķïñĝ àñð ŕûññïñĝ ŵôŕķ àĝàïñ. ŧëšŧ çôþÿ ŧëšŧ çôþ⟧",
   "installation.restore.finished.nextTitle": "⟦Ŵĥàŧ ŧô ðô ñëẋŧ ŧëš⟧",
-  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. Ŧĥïš þàĝë ŵïļļ ñôŧ šĥôŵ ŧĥë ŕëšŧôŕë àĝàïñ; ïŧ ïš ķëþŧ ïñ ŧĥë àûðïŧ ŧŕàïļ. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧ⟧",
   "installation.restore.finished.openMachines": "⟦Ôþëñ Ṁàçĥïñëš ŧë⟧",
   "installation.restore.steps.label": "⟦Ŧûŕñ Ɓàķëŕÿ ƀàçķ ôñ, ïñ ŧĥïš ôŕðëŕ ŧëšŧ çôþÿ⟧",
   "installation.restore.step.status.done": "⟦Ðôñë⟧",
@@ -6796,7 +6795,6 @@
   "installation.backups.notice.running.started": "⟦Ŧĥë ƀàçķûþ šëŕṽïçë ĥàš šŧàŕŧëð ïŧ. ŧëšŧ çôþÿ⟧",
   "installation.backups.notice.running.waiting": "⟦Ŵàïŧïñĝ ƒôŕ ŧĥë ƀàçķûþ šëŕṽïçë ŧô šŧàŕŧ ïŧ. ŧëšŧ çôþÿ ŧëš⟧",
   "installation.backups.notice.waiting.title": "⟦Ɓàçķûþ ŕëǫûëšŧëð ŧëš⟧",
-  "installation.backups.notice.waiting.starts": "⟦Ïŧ šŧàŕŧš ŵĥëñ ŧĥë ƀàçķûþ šëŕṽïçë þïçķš ïŧ ûþ. ŧëšŧ çôþÿ ŧëšŧ⟧",
   "installation.backups.notice.notCopied.title": "⟦Ɓàçķëð ûþ, ƀûŧ ñôŧ çôþïëð ôƒƒ-šïŧë ŧëšŧ çôþÿ⟧",
   "installation.backups.notice.notCopied.cause": "⟦Ŧĥë ôƒƒ-šïŧë çôþÿ ƒàïļëð: {cause}. {fix}. ŧëšŧ çôþÿ ŧë⟧",
   "installation.backups.notice.notCopied.causeOnly": "⟦Ŧĥë ôƒƒ-šïŧë çôþÿ ƒàïļëð: {cause}. ŧëšŧ çôþÿ⟧",
@@ -8984,5 +8982,6 @@
   "machines.software.op.failed.updateFailed": "⟦Ŧĥë ûþðàŧëŕ šŧôþþëð ƀëƒôŕë ŧĥë ñëŵ ṽëŕšïôñ ŵàš ïñšŧàļļëð. ŧëšŧ çôþÿ ŧëšŧ çô⟧",
   "machines.software.op.failed.versionMismatch": "⟦Àƒŧëŕ ŧĥë ûþðàŧë ŧĥë ɱàçĥïñë šŧïļļ ŕëþôŕŧëð à ðïƒƒëŕëñŧ ṽëŕšïôñ. ŧëšŧ çôþÿ ŧëšŧ çôþÿŧ⟧",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟦Ŧĥë ñëŵ ṽëŕšïôñ ïš ñôŧ ôñë Ɓàķëŕÿ šûþþôŕŧš. ŧëšŧ çôþÿ ŧëš⟧",
-  "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧"
+  "machines.software.confirm.replaces": "⟦Ɓàķëŕÿ çàñçëļš ŧĥë šŧûçķ ûþðàŧë àñð šŧàŕŧš à ñëŵ ôñë. ŧëšŧ çôþÿ ŧëšŧ ç⟧",
+  "installation.restore.finished.next": "⟦Çĥëçķ ŧĥàŧ ëàçĥ ɱàçĥïñë šĥôŵš àš çôññëçŧëð, ŧĥëñ ļôôķ àŧ ŧĥë {count, plural, one {# held outside action} other {# held outside actions}}. ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧ çôþÿ ŧëšŧŧ⟧"
 }

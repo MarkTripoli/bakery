@@ -575,7 +575,6 @@ for (
           said: [
             "Backup requested",
             "Waiting for the backup service to start it.",
-            "It starts when the backup service picks it up.",
           ],
           button: "Backing up…",
         },

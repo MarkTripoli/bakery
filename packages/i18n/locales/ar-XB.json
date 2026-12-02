@@ -5767,7 +5767,6 @@
   "installation.restore.finished.title": "⟪Restore finished⟫",
   "installation.restore.finished.body": "⟪The hold has ended. Bakery is taking and running work again.⟫",
   "installation.restore.finished.nextTitle": "⟪What to do next⟫",
-  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}. This page will not show the restore again; it is kept in the audit trail.⟫",
   "installation.restore.finished.openMachines": "⟪Open Machines⟫",
   "installation.restore.steps.label": "⟪Turn Bakery back on, in this order⟫",
   "installation.restore.step.status.done": "⟪Done⟫",
@@ -6796,7 +6795,6 @@
   "installation.backups.notice.running.started": "⟪The backup service has started it.⟫",
   "installation.backups.notice.running.waiting": "⟪Waiting for the backup service to start it.⟫",
   "installation.backups.notice.waiting.title": "⟪Backup requested⟫",
-  "installation.backups.notice.waiting.starts": "⟪It starts when the backup service picks it up.⟫",
   "installation.backups.notice.notCopied.title": "⟪Backed up, but not copied off-site⟫",
   "installation.backups.notice.notCopied.cause": "⟪The off-site copy failed: {cause}. {fix}.⟫",
   "installation.backups.notice.notCopied.causeOnly": "⟪The off-site copy failed: {cause}.⟫",
@@ -8984,5 +8982,6 @@
   "machines.software.op.failed.updateFailed": "⟪The updater stopped before the new version was installed.⟫",
   "machines.software.op.failed.versionMismatch": "⟪After the update the machine still reported a different version.⟫",
   "machines.software.op.failed.unsupportedAfterUpdate": "⟪The new version is not one Bakery supports.⟫",
-  "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫"
+  "machines.software.confirm.replaces": "⟪Bakery cancels the stuck update and starts a new one.⟫",
+  "installation.restore.finished.next": "⟪Check that each machine shows as connected, then look at the {count, plural, one {# held outside action} other {# held outside actions}}.⟫"
 }

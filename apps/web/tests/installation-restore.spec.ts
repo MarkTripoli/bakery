@@ -317,7 +317,7 @@ test("after the last step the hold has ended and the page says what to do next",
   );
   // What to do next names the held actions and offers both places to look.
   await expect(page.getByText("What to do next")).toBeVisible();
-  await expect(page.getByText(/then look at the 12 held outside actions\./))
+  await expect(page.getByText(/then look at the 12 held outside actions\.$/))
     .toBeVisible();
   // The two places to look are the buttons that end the page.
   await expect(page.getByRole("button", { name: "Open Machines" }))
