@@ -271,7 +271,7 @@ export function AgentWaiting(
             {wait.machines.length === 0
               ? (
                 <>
-                  {t("tasks.agentWait.text.none", { subject, agent })}{" "}
+                  {t("tasks.agentWait.text.none", { agent })}{" "}
                   {openMachines(t("tasks.agentWait.openMachines"))}
                 </>
               )

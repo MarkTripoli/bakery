@@ -1179,6 +1179,19 @@ test("a change someone else made first says so, and any other failure says it co
   );
 });
 
+test("an Undo that fails says the agent could not be turned back off", async ({ page }) => {
+  const state = await openWaiting(page, [], { runOver: agentWait() });
+  await turnOn(page).click();
+  const notice = page.getByTestId("agent-wait-notice");
+  await expect(notice).toContainText("Claude Code is on for Mac mini");
+  state.agentReply = (route) =>
+    problemReply(route, problemBody(500, "INTERNAL_ERROR"));
+  await notice.getByRole("button", { name: "Undo" }).click();
+  await expect(notice).toContainText(
+    "Bakery couldn't turn Claude Code back off. Try again.",
+  );
+});
+
 test("a run that waits on an agent and a model says agent, because the step cannot start at all", async ({ page }) => {
   await openWaiting(page, [offerRow()], { runOver: agentWait() });
   await expect(page.getByText("Waiting on an agent", { exact: true }))
@@ -1190,7 +1203,7 @@ test("a run that waits on an agent and a model says agent, because the step cann
 test("when the run names no machine the card says every machine and links to Machines", async ({ page }) => {
   await openWaiting(page, [], { runOver: agentWait([]) });
   await expect(agentCard(page)).toContainText(
-    "runs on Claude Code, which is turned off on every machine that has it.",
+    "This step runs on Claude Code, which is turned off on every machine that has it.",
   );
   await expect(agentCard(page).getByRole("link", { name: "Open Machines" }))
     .toHaveAttribute("href", "/machines");
