@@ -488,7 +488,7 @@ Deno.test("execution-affecting edits change the digest, pairwise distinct", asyn
     ["change the effect key", (d) => {
       step(d, "design")["effectKey"] = ["design", "$input.retries"];
     }],
-    ["change a lane repository", (d) => {
+    ["change a lane workspace", (d) => {
       const lanes = (step(d, "fan")["parallel"] as Def)["branches"] as Def[];
       lanes[0]!["workspace"] = "other";
     }],
