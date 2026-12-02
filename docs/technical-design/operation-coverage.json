@@ -121,21 +121,6 @@
       "owner": "#21",
       "reason": "Export delivery history arrives with signed webhooks and exports."
     },
-    "integrationDestinations.create": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export destinations arrive with signed webhooks and exports."
-    },
-    "integrationDestinations.list": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export destinations arrive with signed webhooks and exports."
-    },
-    "integrationDestinations.update": {
-      "state": "unbuilt",
-      "owner": "#21",
-      "reason": "Event export destinations arrive with signed webhooks and exports."
-    },
     "integrationEffects.reconcile": {
       "state": "unbuilt",
       "owner": "#3",
