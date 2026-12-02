@@ -1,4 +1,15 @@
 import { assert, assertEquals } from "@std/assert";
+import type { JsonValue } from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import {
+  type ActionDispatch,
+  pinWorkflowRuntime,
+} from "../../packages/contracts/src/workflow-interpreter/mod.ts";
+import { contractSchemas } from "../../packages/contracts/src/contracts.ts";
+import {
+  nextPlanStep,
+  planRuntimeFromSnapshot,
+  type PlanStepRow,
+} from "../../apps/server/src/modules/workflow-adapter/plan-state.ts";
 import { CONTENT_FACTORY_DEFINITION } from "../../packages/contracts/src/content-factory-template.ts";
 import { compileWorkflowDocumentDetailed } from "../../packages/contracts/src/workflow-compiler/compile.ts";
 import { defaultWorkflowCompilerCatalog } from "../../packages/contracts/src/workflow-compiler/default-catalog.ts";
@@ -46,4 +57,65 @@ Deno.test("the content factory uses only actions a run can admit (#442)", () => 
   for (const action of new Set(actionsOf())) {
     workflowActionBinding(action);
   }
+});
+
+Deno.test("publish receives the draft's artifact reference out of a freeform step's output (#442)", async () => {
+  const { document } = await compile();
+  const draft = {
+    artifactId: crypto.randomUUID(),
+    versionId: crypto.randomUUID(),
+    sha256: "a".repeat(64),
+  };
+  const outputs: Record<string, JsonValue> = {
+    draft: {
+      sessionId: crypto.randomUUID(),
+      status: "completed",
+      artifacts: [draft],
+    },
+    review: {
+      sessionId: crypto.randomUUID(),
+      status: "completed",
+      artifacts: [],
+    },
+    approve: {
+      decision: "approve",
+      decidedBy: crypto.randomUUID(),
+      decidedAt: "2026-12-02T00:00:00.000Z",
+      approvalId: crypto.randomUUID(),
+    },
+  };
+  const runtime = await planRuntimeFromSnapshot(
+    JSON.parse(
+      JSON.stringify({
+        schemaVersion: 1,
+        inputs: {},
+        runtime: { pin: await pinWorkflowRuntime(document), document },
+      }),
+    ),
+  );
+  assert(runtime !== null);
+  const rows: PlanStepRow[] = [];
+  let publishInput: unknown;
+  for (let guard = 0; guard < 10 && publishInput === undefined; guard += 1) {
+    const next = nextPlanStep(runtime, {
+      inputs: { brief: "A short post." },
+      task: {},
+      rows: JSON.parse(JSON.stringify(rows)),
+    });
+    assert(next.kind === "dispatch");
+    const key = next.step.key;
+    if (key === "publish") {
+      publishInput = (next.step as ActionDispatch).input;
+      break;
+    }
+    rows.push({
+      stepKey: key,
+      iteration: 0,
+      status: "completed",
+      output: outputs[key] ?? null,
+    });
+  }
+  const parsed = contractSchemas.ArtifactPublishInput.safeParse(publishInput);
+  assert(parsed.success, JSON.stringify(publishInput));
+  assertEquals<unknown>(parsed.data.artifact, draft);
 });

@@ -20,6 +20,15 @@ type Reference = Readonly<{
   sha256: string;
 }>;
 
+function referenceOf(value: unknown): Reference | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { artifactId, versionId, sha256 } = value as Record<string, unknown>;
+  return typeof artifactId === "string" && typeof versionId === "string" &&
+      typeof sha256 === "string"
+    ? { artifactId, versionId, sha256 }
+    : null;
+}
+
 function failed(code: string, message: string): EngineStepResult {
   return { kind: "failed", code, message };
 }
@@ -60,13 +69,13 @@ export function createArtifactPublishStepRunner(
     const parsed = contractSchemas.ArtifactPublishInput.safeParse(
       request.input,
     );
-    if (!parsed.success) {
+    const reference = parsed.success ? referenceOf(parsed.data.artifact) : null;
+    if (reference === null) {
       return failed(
         "PUBLISH_INPUT_INVALID",
         "The step input does not match the publish contract.",
       );
     }
-    const reference = parsed.data.artifact as unknown as Reference;
     const stored = await withPgTransaction(deps.database, async (tx) => {
       const found = await tx.query<StoredVersion>(
         `select artifact_id, task_id, sha256
